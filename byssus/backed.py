@@ -15,7 +15,7 @@ import functools
 import os
 import threading
 from contextlib import contextmanager
-from typing import Any, Callable, Iterator, Optional
+from typing import Any, Callable, Iterable, Iterator, Optional
 
 Convert = tuple[Callable[[Any], Any], Callable[[Any], Any]]
 BACKENDS = ('python', 'chyp', 'both')
@@ -91,4 +91,12 @@ def items(v: Any) -> list[Any]:
     while v:
         out.append(v[0])
         v = v[1]
+    return out
+
+
+def as_list(xs: Iterable[Any]) -> Any:
+    """The other way."""
+    out: Any = 0
+    for x in reversed([*xs]):
+        out = (x, out)
     return out

@@ -7,9 +7,9 @@ import pytest
 
 from byssus.cli import main
 from byssus.runtime import deeply
-from byssus.x86 import build
 from byssus.specialize import PRELUDE
-from byssus.x86.readback import Differs, NotRead, Reader, read_back
+from byssus.x86 import build
+from byssus.x86.readback import Differs, read_back
 from test_must_equal import without_rules
 
 EXAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'examples', 'native')
@@ -80,33 +80,22 @@ def main = one.argument ; (grow ; fst ; fst) * id ; print
 '''
 
 
-def test_a_function_that_does_not_look_at_the_stack_is_refused(compiled, tmp_path, monkeypatch):
-    """`grow` calls itself, so it has to stop before the stack is full."""
+def test_a_function_that_cannot_be_followed_is_named_and_not_refused(compiled, tmp_path, monkeypatch, capfd):
+    """The processors share the calls, and what the answers are is only known when they are there. The function that takes them looks at the stack first."""
     (tmp_path / 'tree.chyp').write_text(TREE)
     got = []
     real = build.translated
     monkeypatch.setattr(build, 'translated', lambda *a, **k: got.append(real(*a, **k)) or got[-1])
     assert main(['compile', str(tmp_path / 'tree.chyp')]) == 0
+    r = read(got[-1], got[-1].text_out)
+    assert [n for n, _ in r.unread] == ['tree_parts_grow.top']
+    # without its look at the stack it is refused, read or not
     text = got[-1].text_out
-    assert not read(got[-1], text).unread
-    look = '\tcmpq\t$stack.floor, %rsp\n\tjb\t.Lgrow.too.deep\n'
-    assert look in text
+    start = text.index('\ntree_parts_grow.top:\n')
+    look = '\tcmpq\t$stack.floor, %rsp\n\tjb\t.Ltree_parts_grow.top.too.deep\n'
+    at = text.index(look, start)
     with pytest.raises(Differs):
-        read(got[-1], text.replace(look, ''))
-
-
-def test_what_cannot_be_read_is_named_and_not_refused(compiled, monkeypatch):
-    c = compiled('power')
-    one = min(f.name for f in c.functions.values())
-
-    def run(self):
-        if self.f.name == one:
-            raise NotRead('it is not known')
-        return real(self)
-    real = Reader.run
-    monkeypatch.setattr(Reader, 'run', run)
-    lines = read(c, c.text_out).lines()
-    assert f'{len(c.functions) - 1} of {len(c.functions)}' in lines[0] and f'  NOT read back, it is not known: {one}' in lines
+        read(got[-1], text[:at] + text[at + len(look):])
 
 
 def test_a_sum_that_has_to_be_equal_to_a_part_of_it(compiled, tmp_path, capfd):

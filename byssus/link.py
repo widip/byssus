@@ -18,7 +18,9 @@ The functions of byssus itself use `backed` in backed.py, where Python runs unle
 from __future__ import annotations
 
 import functools
+import hashlib
 import inspect
+import marshal
 import os
 from types import CodeType
 from typing import Any, Callable, Optional
@@ -142,6 +144,7 @@ def chyp(path: str, definition: Optional[str] = None, convert: Optional[Convert]
                 return deeply(lambda: inside(rt.run_code, code, x))
 
         first = tuple(known[p.name] for p in params[:len(known)])
+        compared: set[bytes] = set()        # inputs on which the two have given the same
 
         def python(args: tuple[Any, ...]) -> Any:
             try:
@@ -158,6 +161,14 @@ def chyp(path: str, definition: Optional[str] = None, convert: Optional[Convert]
             which = chosen('chyp')
             if which == 'python':
                 return python(args)
+            mark = b''
+            if which == 'both':
+                try:
+                    mark = hashlib.blake2b(marshal.dumps(args, 2), digest_size=16).digest()
+                except ValueError:                   # something that is not a number, a text or made of these
+                    pass
+                if mark in compared:
+                    return python(args)
             answer = run(args)
             if convert:
                 answer = convert[1](answer)
@@ -165,6 +176,8 @@ def chyp(path: str, definition: Optional[str] = None, convert: Optional[Convert]
                 other = python(args)
                 if not (_alike(answer, other) if convert else _eq(answer, to_chyp(other))):
                     raise Disagree(f'{fn.__name__}{args!r:.500}: {path} gives {answer!r:.500}, and Python {other!r:.500}')
+                if mark:
+                    compared.add(mark)
             return answer
 
         del linked.__wrapped__

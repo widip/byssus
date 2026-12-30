@@ -1,8 +1,8 @@
 """One walk through a program, for any idea of what a value is.
 
 A program is id, const, op, seq, fork, if or call. `drive` is the only place that knows what these mean. What a value is, and
-what is known about it, is a Domain: a plain value (runtime.Runtime), the text of a Python expression (runtime.Emitter), or a place
-in the input (ends.Walk).
+what is known about it, is a Domain: a plain value (runtime.Runtime), or the text of a Python expression (runtime.Emitter). follow.py
+has its own walk, because it is made into Chyp too.
 """
 from __future__ import annotations
 
@@ -10,15 +10,10 @@ from typing import Any
 
 
 class Domain:
-    """`ctx` is what is handed down: whether this is the last step, or what tests have shown. None if there is nothing to hand down."""
-    counts = False                               # whether `step` wants to know about every program on the way
-
+    """`ctx` is what is handed down: whether this is the last step. None if there is nothing to hand down."""
     def inner(self, ctx: Any) -> Any:
         """For a part that is not the last step."""
         return ctx
-
-    def step(self) -> None:
-        pass
 
     def done(self, v: Any, ctx: Any) -> Any:
         """The answer."""
@@ -53,8 +48,6 @@ class Domain:
 def drive(d: Domain, c: Any, v: Any, ctx: Any = None) -> Any:
     low = None if ctx is None else d.inner(ctx)
     while type(c) is tuple:
-        if d.counts:
-            d.step()
         tag, a = c
         if tag == 'op':
             return d.box(a, v, ctx)

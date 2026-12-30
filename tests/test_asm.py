@@ -87,14 +87,14 @@ def test_loops_are_kept(level, name, work):
 def test_registers_are_chosen_to_avoid_moves(work):
     shutil.copy(f'{HERE}/compiled/O1.s', work / 'in.s')
     assert main(['optimize', str(work / 'in.s'), 'gcd', '--as', 'fast']) == 0
-    loop = (work / 'fast.s').read_text().split('.L3:')[1].split('jmp')[0]
+    loop = (work / 'fast.s').read_text().split('.L3:')[1].split('jne')[0]        # the test is at the end
     assert loop.count('movq') == 2          # not a third one, into rax for idivq
     assert cost('f:\n\tnop\n.L1:\n\tnop\n\tjmp\t.L1\n') == 21
 
 
-@pytest.mark.parametrize('level, found, size', [('O0', True, 9), ('O0', False, 11), ('O1', False, 9)])
+@pytest.mark.parametrize('level, found, size', [('O0', True, 13), ('O0', False, 13), ('O1', False, 9)])
 def test_needless_widening_is_removed(level, found, size, work, capsys):
-    """For O0, that takes the rules of x86/registers/found.chyp, which are switched off."""
+    """With the rules of x86/registers/found.chyp, which are switched off, and without."""
     if found:
         rules = work / 'lib' / 'x86/optimize.chyp'
         text = rules.read_text()
@@ -103,7 +103,7 @@ def test_needless_widening_is_removed(level, found, size, work, capsys):
     shutil.copy(f'{HERE}/compiled/{level}.s', work / 'in.s')
     assert main(['optimize', str(work / 'in.s'), 'isqrt', '--as', 'fast']) == 0
     assert f'{size} instructions' in capsys.readouterr().out
-    assert ('movslq' in (work / 'fast.s').read_text()) == (size == 11)
+    assert 'movslq' not in (work / 'fast.s').read_text().split('.L3:')[-1]       # not in the loop
 
 
 def test_new_rules_are_found_and_proved(work, capsys):

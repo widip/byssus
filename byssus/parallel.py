@@ -10,6 +10,8 @@ and gives what is a few calls further down to the processors. The program that i
                   which call to take at each step. Threads take one part after another until none is left (parts.chyp)
     the top       the same program for the steps above, which reads the answers of the parts. So + may be any program: nothing is regrouped
 
+An answer that is more than a number is copied to memory that all threads have at the same address (answers.chyp).
+
 One thread begins. Only when that has taken a while are the others started, so a short job doesn't pay for them. An answer that is not there,
 because a thread was stopped, is worked out again."""
 from __future__ import annotations
@@ -27,7 +29,7 @@ from .release import Calls, plain
 MOST = 256                       # parts
 WAIT = 300_000                   # nanoseconds of work before other threads are started: starting them takes about 200,000
 HUGE = 1 << 62
-NUMBERS = {'add', 'sub', 'mul', 'div', 'mod', 'band', 'bor', 'bxor', 'shl', 'shr', 'eq', 'lt', 'pairp'}      # what gives a number
+NUMBERS = {'add', 'sub', 'mul', 'div', 'mod', 'band', 'bor', 'bxor', 'shl', 'shr', 'lt'}      # what takes numbers and gives one: a pair counts as 0 here
 WORLD = ('linux.', 'syscall.', 'clib.', 'qemu.', 'program.', 'x86.', 'heap.', 'jit.')
 STATE = {'poke', 'stop', 'checked', 'write', 'read', 'exit', 'body', 'jit'}
 
@@ -39,6 +41,7 @@ class Tree:
     inputs: int
     ways: int
     levels: int
+    numbers: bool                # whether it is enough to know the answers of the calls as numbers. Otherwise they may be anything (answers.chyp)
 
 
 def label(g: Graph, e: int) -> str:
@@ -101,6 +104,28 @@ def branches(prog: Loaded, name: str) -> Optional[tuple[int, int, str, str]]:
     return (run, ite, names[0], names[1]) if len(names) == 2 and all(n in prog.defs for n in names) else None
 
 
+def branch_inputs(prog: Loaded, name: str, found: tuple[int, int, str, str]) -> tuple[Graph, list[int]]:
+    """The wires of f for its test, and for what the branches get."""
+    g = prog.defs[name]
+    return g, [g.source(found[1])[0], g.source(found[0])[1]]
+
+
+def only_numbers(g: Graph, calls: list[int]) -> bool:
+    """Whether the answers of these calls only go to boxes that take numbers, and the diagram gives a number itself."""
+    todo = [v for e in calls for v in g.target(e)]
+    while todo:
+        v = todo.pop()
+        if v in g.outputs():
+            return False
+        for e in g.out_edges(v):
+            if label(g, e) == 'copy':
+                todo += g.target(e)
+            elif label(g, e) not in NUMBERS:
+                return False
+    last = maker(g, g.outputs()[0]) if len(g.outputs()) == 1 else None
+    return last is not None and label(g, last) in NUMBERS
+
+
 def tree(prog: Loaded, calls: Calls, name: str) -> Optional[Tree]:
     """Whether the calls of this program can be shared out."""
     found = branches(prog, name) if name in prog.defs else None
@@ -112,22 +137,17 @@ def tree(prog: Loaded, calls: Calls, name: str) -> Optional[Tree]:
     if len(more) != 1 or name in calls.reached(others[0]) or name in {label(prog.defs[name], e) for e in prog.defs[name].edges()}:
         return None
     g = prog.defs[str(found[2 + ways.index(more[0])])]
-    last = maker(g, g.outputs()[0]) if len(g.outputs()) == 1 else None
-    # an answer in shared memory is a number: a pair would be an address in the memory of one thread
-    if last is None or label(g, last) not in NUMBERS:
-        return None
     # what else the branch does stays with every step, so it must not lead back to f
     if any(name in calls.reached(label(g, e).removeprefix('quote.')) for e in g.edges() if label(g, e) != name):
         return None
     # every part finds its inputs again from the first ones, and the threads would all do the work of a program that goes through a list there
-    f = prog.defs[name]
-    steps = [(f, [f.source(found[1])[0], f.source(found[0])[1]]), (g, [v for e in more[0] for v in g.source(e)])]
+    steps = [branch_inputs(prog, name, found), (g, [v for e in more[0] for v in g.source(e)])]
     if any(calls.again & (calls.reached(label(h, e).removeprefix('quote.')) | {label(h, e).removeprefix('quote.')}) for h, wires in steps for e in before(h, wires)):
         return None
     n, levels = len(more[0]), 0
     while n ** (levels + 1) <= MOST:
         levels += 1
-    return Tree(name, len(prog.defs[name].inputs()), n, levels) if levels else None
+    return Tree(name, len(prog.defs[name].inputs()), n, levels, only_numbers(g, more[0])) if levels else None
 
 
 def copied(d: Diagram, g: Graph, inputs: list[int], outputs: list[int], instead: Callable[[int, list[int]], Optional[list[int]]]) -> list[int]:
@@ -166,6 +186,7 @@ class Writer:
         self.out: list[str] = []
         self.gens: dict[str, str] = {}
         self.count = t.ways ** t.levels
+        self.kept, self.bytes = ('parts', 16) if t.numbers else ('answers', 32)      # the boxes for the answers, and how much memory one takes
 
     def define(self, name: str, inputs: int, draw: Callable[..., Any], about: str = '') -> None:
         d = Diagram(inputs)
@@ -201,7 +222,7 @@ class Writer:
         leaf = no if forked == yes else yes
         body = self.prog.defs[forked]
         calls = apart(body, f) or []
-        size, last = 16 * count, count - 1
+        size = self.bytes * count
         n = lambda d, k: d.value(k)
         b = lambda d, box, *a: d.box(box, list(a))[0]
         own = lambda name: self.stem + name
@@ -244,11 +265,11 @@ class Writer:
         # ---- the steps above the parts
         def read(d: Diagram, x: int) -> int:
             power, part, base, memory, given = d.unpack(x, 5)
-            return self.choose(d, d.box('parts.there', [base, part, memory])[0], 'ready', 'again', x)
+            return self.choose(d, d.box(self.kept + '.there', [base, part, memory])[0], 'ready', 'again', x)
 
         def ready(d: Diagram, x: int) -> int:
             power, part, base, memory, given = d.unpack(x, 5)
-            return b(d, 'parts.get', base, part, memory)
+            return b(d, self.kept + '.get', base, part, memory)
 
         def more(d: Diagram, x: int) -> int:
             power, part, base, memory, given = d.unpack(x, 5)
@@ -273,7 +294,7 @@ class Writer:
         first_power = t.ways ** (t.levels - 1)
 
         def work(d: Diagram, part: int, base: int, x: int, w: int) -> int:
-            return d.box('parts.put', [base, part, b(d, own('walk'), d.pack([n(d, first_power), part, self.filled(d, x, w)])), w])[0]
+            return d.box(self.kept + '.put', [base, part, b(d, own('walk'), d.pack([n(d, first_power), part, self.filled(d, x, w)])), w])[0]
 
         def take(d: Diagram, x: int) -> int:
             file, base, given, w = d.unpack(x, 4)
@@ -297,6 +318,8 @@ class Writer:
         def child(d: Diagram, x: int) -> int:
             k, others, file, base, given, w = d.unpack(x, 6)
             w = d.box('parts.helper', [w])[0]
+            if not t.numbers:
+                w = d.box('answers.mine', [b(d, 'add', k, n(d, 1)), w])[0]
             code, w = d.box('program.end', [n(d, 0), b(d, own('take'), d.pack([file, base, given, w]))], 2)
             return b(d, 'cons', code, w)
 
@@ -328,7 +351,12 @@ class Writer:
                 quota, w = d.box('parts.quota', [w], 2)
                 threads = smaller(d, threads, quota)
             threads = smaller(d, threads, b(d, 'sub', n(d, count), part))
-            return self.choose(d, b(d, 'lt', n(d, 1), threads), 'pipe', 'alone', d.pack([part, until, threads, base, given, w]))
+            return self.choose(d, b(d, 'lt', n(d, 1), threads), 'pipe' if t.numbers else 'rooms', 'alone', d.pack([part, until, threads, base, given, w]))
+
+        def rooms(d: Diagram, x: int) -> int:
+            part, until, threads, base, given, w = d.unpack(x, 6)
+            there, w = d.box('answers.rooms', [b(d, 'sub', threads, n(d, 1)), w], 2)
+            return self.choose(d, there, 'pipe', 'alone', d.pack([part, until, threads, base, given, w]))
 
         def pipe(d: Diagram, x: int) -> int:
             part, until, threads, base, given, w = d.unpack(x, 6)
@@ -362,6 +390,8 @@ class Writer:
         self.define('no.pipe', 1, no_pipe)
         self.define('fill', 1, fill)
         self.define('pipe', 1, pipe)
+        if not t.numbers:
+            self.define('rooms', 1, rooms)
         self.define('spread', 1, spread)
         self.define('one', 1, one)
         self.define('some', 1, some)
@@ -479,7 +509,7 @@ def share_out(prog: Loaded, folder: str, build: str, stem: str, threads: int, ma
     path = os.path.join(build, f'{stem}.chyp')
     if os.path.exists(path):
         os.remove(path)
-    text, main = '', prog.defs['main']
+    text, main, library = '', prog.defs['main'], 'parts'
     for call in list(main.edges()):
         name = label(main, call)
         t = tree(prog, calls, name) if len(main.target(call)) == 1 else None
@@ -493,13 +523,14 @@ def share_out(prog: Loaded, folder: str, build: str, stem: str, threads: int, ma
         if name not in done:
             text += '\n' + Writer(prog, t, own + '.', threads, holes).text()
             done.append(name)
+            library = 'parts' if t.numbers else 'answers'
         break                            # one after another would each start its threads: the first is enough for now
     if not done:
         return []
-    add_prelude(folder, 'parts')
+    add_prelude(folder, library)
     module = os.path.splitext(os.path.basename(prog.path))[0]
     with open(path, 'w') as f:
-        f.write(f'{made}\n# The calls of {", ".join(done)} side by side, for several processors.\nimport {module}\nimport lib.parts\n{text}')
+        f.write(f'{made}\n# The calls of {", ".join(done)} side by side, for several processors.\nimport {module}\nimport lib.{library}\n{text}')
     new = loaded(path)
     for n in new.defs:
         if n not in prog.defs:

@@ -145,3 +145,13 @@ def again.more = unpair ; (id * n.1 ; sub) * (copy ; both ; fst) ; cons ; again
 def again = copy ; (fst * quote.again.more * quote.again.end ; ite) * id ; run
 def main = two.arguments ; (cons ; again) * id ; print"""))
     assert f(20000, 3000) == (0, '3000\n')          # 120 million pairs, and there is room for 33 million
+
+
+def test_a_value_compared_with_itself(folder):
+    """No instruction looks if a number is itself, with the rules or without them."""
+    without_rules(folder)
+    _, f = native(folder, 'itself', """import lib.process
+def f = copy ; fst * snd ; id * copy ; sw[2, 1, 0] ; must.equal * id ; copy * id ; sw[1, 0, 2] ; must.equal * id ; copy * id ; sw[1, 2, 0] ; must.equal * id ; cons
+def main = two.arguments ; (cons ; f) * id ; print.value
+""")
+    assert f(4, 4) == (0, '(4 . 4)\n') and f(4, 5) == WRONG

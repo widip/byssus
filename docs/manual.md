@@ -9,6 +9,8 @@ program, and chyp proofs that what the supercompiler produces is right.
     pip install .
     byssus new my-program          # a directory with the prelude, an example and AGENTS.md
     byssus check my-program        # errors, proofs, and what is taken on trust
+    byssus moves FILE NAME         # a proof as a diagram, and the rules that fit it; --page to choose them with the mouse
+    byssus draw FILE NAME          # a definition as SVG, or a page with a picture of every step of a proof
     byssus run my-program/hello.chyp scale n.3 n.4                # n.13
     byssus specialize examples/basics/power.chyp power n.5 --as power5
 
@@ -18,7 +20,13 @@ A whole program, with a `main`, runs from its directory. It needs only the files
     byssus run todo.chyp -- buy some bread         # one file; its arguments come after --
     byssus run --release search -n TODO .          # specialized first, see "Releases"
 
-Agents should read `AGENTS.md`, which `byssus new` puts in the directory. Programs with text, files and arguments are in
+A hello world, for `byssus run hello_world.chyp --`:
+
+    import lib.io
+    gen s.hello_world : 0 -> 1
+    def main = no.arguments ; s.hello_world * id ; put.text ; exit.zero
+
+Agents should read `AGENTS.md`, which `byssus new` puts in the directory. It has the boxes for `main`, printing and reading next to their C. Programs with text, files and arguments are in
 [Apps](#apps-strings-files-and-other-programs). `check` leaves out the files in `lib/` that are as byssus ships them, which take a minute; `--lib` checks them too.
 
 Inputs are diagrams too, in chyp's own syntax, and so is what `run` prints. So an answer can be the next input:
@@ -191,10 +199,10 @@ So `byssus check` refuses such a rule if f is not known to end:
 
     zero.chyp:7: rule drop_forever erases forever, which is not known to end: it calls itself, and its input is not seen to get smaller
 
-A recursion is known to end when each call to itself gets a smaller input: a part of a pair, a number above 0 made smaller, or a count
-that goes up to a fixed number. `ends.py` looks for that without running anything, so it can be too careful. `power` is not known to
-end, for a good reason: `power(-1, 2)` runs forever. The same goes for a program that can reach `stop`, and for one that runs a program
-from its input, such as `run` itself. Say which program it is, and the rule is accepted:
+A recursion is known to end when each call to itself gets a smaller input: a part of a pair, a number above 0 made smaller, or a count that
+goes up to a fixed number. `follow.py` (in Chyp: `lib/compiler/follow.chyp`) looks for that without running anything, so it can be too
+careful. `power` is not known to end, for a good reason: `power(-1, 2)` runs forever. The same goes for a program that can reach `stop`, and
+for one that runs a program from its input, such as `run` itself. Say which program it is, and the rule is accepted:
 
     rule ends : quote.formula * id ; run ; del = del
 
@@ -255,8 +263,8 @@ diagram; if the results differ after simplifying, that is a new equation. The wa
 from one to the other is its proof, and the chyp kernel checks it.
 `x86/registers/found.chyp` was made this way. Run it again after changing `x86/registers/width.chyp`. Its 444 rules
 are not used unless you take the `#` away in front of `import lib.x86.registers.found` in `lib/x86/optimize.chyp`:
-of six functions from `gcc -O0` they made one shorter (`isqrt`, 10 instructions in place of 12), and
-most took longer.
+of six functions from `gcc -O0` they made one shorter (`isqrt`), and most took longer. The few rules that `isqrt` needs
+are now in `x86/registers/sums.chyp`, which is always used.
 
     byssus discover lib/x86/registers/width.chyp --orders
 
@@ -451,6 +459,8 @@ imports them in the order they are tried:
 | `x86/shift/equal.chyp` | only for `equal`: 32-bit shifts |
 | `x86/logical/equal.chyp` | only for `equal`: `or` that is a sum |
 | `x86/arithmetic/division.chyp` | dividing by a known number with a product and shifts |
+| `x86/arithmetic/multiple.chyp` | whether a known number divides `x`, with one product and one comparison |
+| `x86/registers/sums.chyp` | cutting to 32 bits inside a sum of which only 32 bits count |
 | `x86/memory/overlap.chyp` | a load does not see a store to another place, and boxes that say that places are apart |
 | `x86/flags/tests.chyp` | choices that are already made |
 | `x86/flags/choices.chyp` | the same test twice, minimum and maximum |
@@ -470,7 +480,7 @@ imports them in the order they are tried:
 | `x86/memory/laws.chyp` | the laws of loads and stores, for any address (used in proofs, not tried by itself) |
 | `x86/memory/places.chyp` | reading and writing one place in memory, for any address and size (used in proofs, not tried by itself) |
 | `x86/arithmetic/products.chyp` | the two halves of a 128-bit product |
-| `x86/logical/optimize.chyp`, `same.chyp` | a value xor itself is 0; a value and itself is that value |
+| `x86/logical/optimize.chyp`, `same.chyp` | a value xor itself is 0, also with other values in between (`x ^ y ^ x` is `y`); a value and itself is that value |
 
 Many of these rules are proved, as `rewrite`s, from general laws: that the boxes can be copied and erased (`category/products/`, `x86/copying.chyp`), how numbers are
 cut to n bits (`machine/cuts.chyp`), and how one place in memory is read and written (`x86/memory/places.chyp`). `tests/test_general_laws.py` asks z3 about the last two.
@@ -480,6 +490,13 @@ The rules that are still `rule`s are assumed. A program that imports a file does
 A division rule holds for all inputs because it asks first whether the numbers fit:
 `ite (x86_fits_div (d, m, s), x*m >> (64+s), x / d)`. Python only suggests `m` and `s`, and the
 proof runs the test. The rules in `x86/arithmetic/division.chyp` themselves are tested, not proved.
+`x % d == 0` needs less than the remainder, and `x86/arithmetic/multiple.chyp` asks in the same way whether its numbers fit.
+Four of the laws in these files are only tested, on many numbers and the ones at the edges: `rem_is_0`, `urem_is_0` and `rem_is_0_mask` there, and `low_rem`
+in `x86/arithmetic/optimize.chyp` (a remainder of two numbers of 64 bits has 64 bits), which z3 does not decide in the time we give it.
+
+A loop is written with its test at the end, so that each turn takes one jump. `x86/optimize.py` chooses for that where the
+loop starts, between the test and the rest, and unfolds the test once before it. That is a rewrite like the others, so the proof covers it.
+A branch whose sides only pick a value becomes a choice (`cmov`), or the answer of the test itself (`sete`).
 
 A rule has to be true for every number, also for those that no register holds: with a rule that is only true for
 64 bits, such as `x & x = x`, a proof could show 0 = 1. So such a rule asks for the cut to 64 bits, `x86_low64`,
@@ -673,8 +690,8 @@ decides, the data in the file, and whether a write or a stop comes first where t
 is on trust itself, with the meaning of the instructions in `lib/x86/`.
 `tests/test_native.py` compares programs, random ones too, with the Python runtime.
 
-A product that is still pending can get too big in a loop although the final answer would
-fit, as in 0 times something large. Then the program stops too: it gives an error, not a wrong answer.
+A product or a sum that is still pending can get too big in a loop although the final answer would
+fit, as in 0 times something large, or a large number and its opposite. Then the program stops too: it gives an error, not a wrong answer.
 
 **Checks.** `must.equal` gives a value if its two inputs are the same, and stops the program if not. For numbers it is one comparison
 and one jump. After it, both inputs and the answer are one value, so whatever else uses an input can take the answer, and a second check
@@ -764,18 +781,27 @@ that start with `heap.` or `jit.` are taken.
 ### Several processors
 
 Boxes that stand side by side have no wire between them, so a diagram doesn't say which of them runs first. `compile` uses that for one kind of
-program: `main` calls a program that calls itself several times side by side and puts the answers together with an operation on numbers, as
-`fib` in `examples/native` does. The calls a few steps down become up to 256 parts, and the processors take one after another. Nothing is regrouped,
-so the operation may also be a `-`.
+program: `main` calls a program that calls itself several times side by side and puts the answers together, as `fib` in `examples/native` does.
+The calls a few steps down become up to 256 parts, and the processors take one after another. Nothing is regrouped, so any program may put the answers
+together: a `-`, a pair, or one that merges two sorted lists.
 
+- An answer may be anything: a number, a pair, a list, a tree, a program. Each thread is a process with memory of its own, so a pair that it gives
+  away is copied to memory that all of them see (`lib/answers.chyp`). There is room for 640 MB of such pairs. What finds no room is worked out again.
 - The other processors start only after 0.3 ms of work. A short job takes about 0.1 to 0.2 ms longer than without sharing.
 - How many: as many as the process may use when it runs (`taskset`, or the limit of a container). `byssus compile FILE --threads N` sets the
   number, and `--threads 1` turns sharing off. The compiled bytes don't depend on the machine that compiles.
-- On 4 processors `fib` took 37% of the time that one needs, the median of 50 runs.
-- A program that starts processes itself is left alone, and so is an answer that is a pair. Only the first such call in `main` is shared.
+- Time next to one thread, on 4 processors (medians of 9 runs): 55% with 2 threads and 30% with 4 for a tree whose ends take work, 71% and 57% for a
+  sorted list, 88% and 82% for a tree whose ends take none. 8 or 16 threads
+  on 4 processors take the same as 4, up to 3% apart.
+- A program that starts processes itself is left alone, and so is one that needs a recursive program to find what a call gets, such as one half of a
+  list: every part would go through the list again. Only the first such call in `main` is shared.
 
-That each part is worked out once, in whatever order the threads come, is proved for a model. The program that `compile` writes is tested, also with
-threads that are killed on the way.
+Proved in Chyp, for every program of this form and any answers: the steps above the parts, reading a table of answers, give what the plain program gives.
+The table may have the parts in any order, some twice or not at all, as when a thread is killed. The proof has finite tables in place of the test and
+the other programs, because a rule about programs is only true for those that end; a run that ends asks finitely many questions, so tables cover it. It is in `sharing/` of
+byssus-proofs, beside each release.
+Not proved, only tested: that the program which `compile` writes does what the proved one says, and the copying of pairs. On trust: that Linux gives
+each part to one thread and shows all of them the same memory.
 
 ## Running a directory, and releases
 
@@ -954,7 +980,7 @@ at most 6, and the memory last, and gives a number and the memory. The def is wh
 - **What a library does is assumed.** Chyp can't look inside, and a wrong address there can break anything.
 - A proof can open such a def, also one of `lib/x86/system/calls.chyp`, and then it is about a machine without Linux and without the library: "making a folder
   never works" holds there. `check` names these defs after `assumes:`.
-- A C `int` fills half of the register, so take the lower half: `id * n.4294967295 ; band`.
+- A C `int` fills half of the register, so take the lower half with its sign: `n.32 * id ; wrap`, one instruction. For an `unsigned` it is `id * n.4294967295 ; band`.
 - C only writes what `printf` and `puts` keep when it is told to, with `clib.c.fflush` of 0.
 - Not there: numbers with decimals, functions that call back into the program, and QEMU.
 
@@ -1191,13 +1217,13 @@ What is not about a processor is at the top, of `byssus/` and of its `prelude/`.
 |---|---|
 | `inputs.py` | inputs of `run` and `specialize`, read as chyp diagrams |
 | `kernel/` | chyp's proof checker with small changes, listed there |
-| `loader.py`, `walk.py`, `runtime.py`, `values.py` | diagrams to programs, and those to Python |
+| `loader.py`, `coding.py`, `walk.py`, `runtime.py`, `values.py` | diagrams to programs (in Chyp: `lib/compiler/coding.chyp`), and those to Python |
 | `export.py`, `specialize.py`, `prove.py`, `diagram.py` | write specialized programs as chyp, and find the proofs |
 | `rewriter.py`, `accumulate.py` | apply rules until none matches, and keep the steps; make loops that way |
-| `check.py`, `ends.py`, `mutate.py` | check files; find which programs are known to end; break files to test their tests |
+| `check.py`, `ends.py` and `follow.py`, `mutate.py` | check files; find which programs are known to end; break files to test their tests |
 | `files.py`, `link.py`, `cli.py`, `boot.py` | program directories, the Python decorator, the commands, starting QEMU |
 | `x86/registers.py`, `syntax.py`, `decode.py`, `draw.py` | from assembly to a diagram: names, text, instructions, wires |
-| `x86/optimize.py` | apply the rules to it, with `memory.py`, `choices.py`, `ranges.py`, `paths.py` and `overlap.py` for the rules of those names, `frame.py` for what a function reads and stores outside its own stack, `given.py` for what the caller says, and `idioms.py` for those that are tried last |
+| `x86/optimize.py` | apply the rules to it, with `memory.py`, `choices.py`, `multiples.py`, `xors.py`, `ranges.py`, `paths.py` and `overlap.py` for the rules of those names, `frame.py` for what a function reads and stores outside its own stack, `given.py` for what the caller says, and `idioms.py` for those that are tried last |
 | `x86/emit.py` | from that diagram to assembly |
 | `x86/native.py`, `pieces.py`, `select.py`, `write.py`, `program.py` | from a chyp program to assembly: cut it into pieces, pick instructions, choose registers, add the start |
 | `x86/assembly.py`, `execute.py`, `build.py`, `discover.py` | the commands `optimize` and `equal`, `execute`, `compile`, `discover` |

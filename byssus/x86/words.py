@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from .optimize import Optimizer
 
 LOW = 'x86_low64'
-RULES = ('and_same', 'or_same', 'low64_sar64', 'wide_sign64', 'sign_top', 'or_zero_r', 'or_zero_l')
+RULES = ('and_same', 'or_same', 'low64_sar64', 'wide_sign64', 'sign_top', 'or_zero_r', 'or_zero_l', 'xor_zero_low', 'sar_none')
 TWICE = {'blsr_sub': 'sub_low_l', 'blsr_add': 'add_low_l', 'blsi_sub': 'sub_low_r', 'blsi_mul': 'mul_low_l'}      # and the cut in front of this too
 
 
@@ -33,18 +33,69 @@ class Words:
             if len(left) == 2 and left[1] == LOW and right == left[:1]:
                 self.low[left[0]] = name
         late = [n for n in optimizer.late if n[:-2] in TWICE]
-        self.bare = {n: Rule(g, g) for n in (*RULES, *late) if n in optimizer.rules for g in [without_cut(optimizer.rules[n].lhs)]}
+        self.bare = {n: Rule(g, g) for n in (*RULES, 'low_rem', *late) if n in optimizer.rules for g in [without_cut(optimizer.rules[n].lhs)]}
 
     def steps(self, g: Graph) -> Iterator[Try]:
         have = names(g)
         for name, bare in self.bare.items():
-            if not names(bare.lhs) <= have:
+            if name == 'low_rem' or not names(bare.lhs) <= have:         # only where a remainder is compared with 0
                 continue
             for m in match_rule(bare, g):
                 e = next(iter(g.in_edges(m.vertex_map[bare.lhs.inputs()[0]])), None)
                 if e is not None and (made := self.made(g, e)):
                     yield self.after(name, *made), (e, *m.edge_image)
                     return
+        if {LOW, 'x86_high64'} <= have and 'low_high' in self.o.rules:
+            yield from self.high(g)
+
+        if 'x86_uhigh64' in have and 'uhigh_low_r' in self.o.rules:
+            yield from self.signed(g)
+
+    def signed(self, g: Graph) -> Iterator[Try]:
+        """A known number of 64 bits is written with its sign, for a product that does not look at the sign too."""
+        for e in sorted(g.edges()):
+            if str(g.edge_data(e).value) != 'x86_uhigh64':
+                continue
+            for i, v in enumerate(g.source(e)):
+                label = self.o.label(g, v)
+                known, c = self.o.const_value(label)
+                if known and isinstance(c, int) and 2**63 <= c < 2**64:
+                    d = Diagram(1)
+                    ins = [d.inputs[0], d.box(label, [])[0]]
+                    yield self.o.add_lemma(f'x86_uhigh64_{label}_{"lr"[i]}', d.graph(d.box('x86_uhigh64', ins if i else ins[::-1])),
+                                           ['-uhigh_low_' + 'lr'[i], self.o.result_of(LOW, [c])]), (e, next(iter(g.in_edges(v))))
+                    return
+
+    def high(self, g: Graph) -> Iterator[Try]:
+        """low_high where an input is a known number, or has 64 bits already."""
+        for e in sorted(g.edges()):
+            f = next(iter(g.in_edges(g.source(e)[0])), None) if str(g.edge_data(e).value) == LOW else None
+            if f is None or str(g.edge_data(f).value) != 'x86_high64':
+                continue
+            wires: list[tuple[str, int]] = []                # what makes each input, and how many inputs it has
+            cut: list[str] = []
+            place = [e, f]
+            for v in g.source(f):
+                label = self.o.label(g, v)
+                known, c = self.o.const_value(label)
+                h = next(iter(g.in_edges(v)), None)
+                if known and isinstance(c, int) and -2**63 <= c < 2**63:
+                    cut.append(self.o.result_of(LOW, [c]))
+                elif label in self.low:
+                    cut.append(self.low[label])
+                elif label != LOW:
+                    break
+                if h is None:
+                    break
+                wires.append((label, len(g.source(h))))
+                place.append(h)
+            if len(wires) == 2:
+                d = Diagram(sum(n for _, n in wires))
+                k = wires[0][1]
+                ins = [d.box(b, ws)[0] for (b, _), ws in zip(wires, (d.inputs[:k], d.inputs[k:]))]
+                yield self.o.add_lemma('_'.join(['low_high', *(b for b, _ in wires)]), d.graph(d.box(LOW, d.box('x86_high64', ins))),
+                                       [*('-' + r for r in cut), 'low_high', *cut]), tuple(place)
+                return
 
     def made(self, g: Graph, e: int) -> Optional[tuple[str, list[str], list[str]]]:
         """If the result of this box has 64 bits: the box, its known inputs, and the rules that drop a cut after it."""
@@ -74,6 +125,41 @@ class Words:
         if LOW in names(rule.rhs):
             way += drop
         return self.o.add_lemma(lemma, d.graph([wire[v] for v in bare.outputs()]), way)
+
+
+    # --- a division of a value that has 64 bits already
+    def above(self, g: Graph, v: int) -> Optional[tuple[int, ...]]:
+        """The box that makes this value and the copy boxes on the way down, or None if it isn't known to have 64 bits."""
+        copies = [c for c, _ in self.o.copies(g, v)]
+        e = next(iter(g.in_edges(g.source(copies[0])[0] if copies else v)), None)
+        made = None if e is None else self.made(g, e)
+        if e is None or made is None or copies and any(made[1]):
+            return None
+        return e, *copies
+
+    def divided(self, g: Graph, name: str, box: str, by: str, place: tuple[int, ...], is_0: bool = False) -> str:
+        """The rule for a division, for what the box at place[0] gives. Where that is used elsewhere too, the box
+        is written twice in between, and then once again."""
+        made = self.made(g, place[0])
+        assert made is not None
+        maker, known, drop = made
+        place = place[:-1] if is_0 else place
+        way = [w for c, d in zip(place[1:], place[2:]) for w in [int(g.target(c)[1] in g.source(d))]]
+        d = Diagram(known.count(''))
+        wires = iter(d.inputs)
+        v = d.box(maker, [d.box(k, [])[0] if k else next(wires) for k in known])[0]
+        ends = []
+        for side in way:
+            pair = d.box('copy', [v], 2)
+            ends.append(pair[1 - side])
+            v = pair[side]
+        dup = [self.o.dup(maker, len(known))] * len(way) if way else []
+        lemma = '_'.join([name.removesuffix('_' + by), by, maker, *filter(None, known), *map(str, way)])
+        last = d.box(box, [v, d.box(by, [])[0]])[0]
+        if is_0:
+            last = d.box('x86_equal', [last, d.box(self.o.const_label(0), [])[0]])[0]
+        return self.o.add_lemma(lemma, d.graph([*ends, last]),
+                                [*dup, *('-' + r for r in reversed(drop)), name, *drop, *('-' + r for r in dup)])
 
 
 def names(g: Graph) -> set[str]:

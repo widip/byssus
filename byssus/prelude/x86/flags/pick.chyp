@@ -12,7 +12,12 @@ rule pick_below32 : x86_below32 = sw ; x86.cmpl ; x86.if_b * n.0 ; x86.set
 # --- comparing with 0 needs no constant, and no copy of what `and` gives
 rule pick_zero     : x86_low64 * n.0 ; x86_equal = x86_low64 ; copy ; x86.testq ; x86.if_e * n.0 ; x86.set
 rule pick_and_zero : x86_and * n.0 ; x86_equal   = sw ; x86.testq ; x86.if_e * n.0 ; x86.set
+# --- the sign of a number is a flag, which most instructions leave for the number that they give
+rule pick_negative : x86_low64 * n.0 ; x86_less = x86_low64 ; copy ; x86.testq ; x86.if_s * n.0 ; x86.set
 # --- jumping when a test fails
+rewrite pick_not_s : x86.if_s ; x86_not
+  = del * del * del * id ; id * n.0 ; x86_less ; x86_not by x86.if_s_def
+  = x86.if_ns by -x86.if_ns_def
 rewrite pick_not_e : x86.if_e ; x86_not
   = x86_equal * del * del ; x86_not by x86.if_e_def
   = x86.if_ne by -x86.if_ne_def

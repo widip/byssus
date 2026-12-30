@@ -186,26 +186,32 @@ def ours(path: str) -> bool:
     return bool(found) and os.path.isfile(shipped) and filecmp.cmp(path, shipped, shallow=False)
 
 
-TRIED: dict[Any, tuple[str, str]] = {}          # what came out for a rule, because many files use the same ones
+TRIED: dict[Any, tuple[str, str]] = {}          # what came out for a rule, because many files use the same ones, or copies of them
 
 
 def tried(prog: Loaded, rt: Runtime, name: str) -> tuple[str, str]:
-    """try_rule, once for the same rule with the same definitions, by the files and lines where they are."""
+    """try_rule, once for the same rule with the same definitions, wherever they are written."""
     rule = prog.state.rules[name]
-    known, todo = {name}, [rule.lhs, rule.rhs]
-    while todo:
-        for new in {meant(l) for l in labels(todo.pop())} & set(prog.defs) - known:
-            known.add(new)
-            todo.append(prog.defs[new])
-    places = [(n, *prog.state.where[n]) for n in sorted(known)]
-    files = {place[1] for place in places}
-    try:
-        key = tuple(places), tuple((f, os.stat(f).st_mtime_ns, os.stat(f).st_size) for f in sorted(files))
-    except OSError:
-        return try_rule(prog, rt, rule)
+    key = whole(prog, rule)
     if key not in TRIED:
         TRIED[key] = try_rule(prog, rt, rule)
     return TRIED[key]
+
+
+def whole(prog: Loaded, rule: Rule) -> tuple[Any, ...]:
+    """The rule, and all the definitions that it can reach."""
+    known: dict[str, tuple[Any, ...]] = {}
+    todo = [rule.lhs, rule.rhs]
+    while todo:
+        for new in {meant(l) for l in labels(todo.pop())} & prog.defs.keys() - known.keys():
+            known[new] = plainly(prog.defs[new])
+            todo.append(prog.defs[new])
+    return plainly(rule.lhs), plainly(rule.rhs), tuple(sorted(known.items(), key=lambda d: d[0]))
+
+
+def plainly(g: Graph) -> tuple[Any, ...]:
+    """A diagram as it is stored: its boxes in their order, and which wires they share."""
+    return tuple(g.inputs()), tuple(g.outputs()), tuple((str(d.value), tuple(d.s), tuple(d.t)) for d in map(g.edge_data, g.edges()))
 
 
 def labels(g: Graph) -> list[str]:

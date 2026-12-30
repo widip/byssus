@@ -56,7 +56,7 @@ ARRAYS = ('array.sized', 'array.size', 'array.at', 'array.in', 'array.stored', '
 # How the interpreter does calls and operations in a program that is running: what `heap.run` in interpreter.chyp gives to `heap.run.with`
 HOW = ('pair', ('quote', 'heap.run.enter'), ('pair', ('quote', 'heap.run.do'), ('quote', 'heap.run.nothing')))
 KEPT = ('write', 'write.some', 'write.text', 'write.symbol', 'read', 'exit', 'fits', 'truth', 'heap.words', 'heap.enter', 'jit.room', 'jit.taken', 'jit.byte',
-        'jit.put.word', 'jit.letters', 'jit.file', 'jit.process', 'jit.fetch', 'jit.close', 'jit.name', 'jit.address', 'jit.interpreter',
+        'jit.put.word', 'jit.letters', 'jit.file', 'jit.process', 'jit.fetch', 'jit.close', 'jit.name', 'jit.address', 'jit.interpreter', 'answers.save', 'answers.load',
         *PLACES)      # boxes that are not opened
 COUNTING = ('keep', 'drop', 'keep.pair', 'drop.pair', 'open', 'open.first', 'open.second')      # in heap.chyp: who uses a pair
 NUMBERS = ('add', 'sub', 'mul', 'div', 'mod')
@@ -109,7 +109,9 @@ class Function:
     pieces: dict[Any, Piece] = field(default_factory=dict)
     first: Any = None
     result: Any = None                           # its shape
+    boxes: set[str] = field(default_factory=set)         # its instructions, without those that nobody needs: known when all functions are compiled
     stops: bool = False                          # whether it may give up, with the reason in TROUBLE
+    asked: bool = False                          # whether code that is not known calls it, and looks at TROUBLE then
     recurs: bool = False                         # whether it is called again before it is finished
     wider: bool = False                          # its result, or a loop, turned out to have less of a known form
     uses: dict[Any, Any] = field(default_factory=dict)       # the functions that it calls -> what they were taken to give
@@ -243,8 +245,8 @@ class Compiler:
             for p in f.pieces.values():
                 if p.end == 'stop':
                     found |= {p.trouble} if p.trouble is not None else TROUBLES
-                for box in names(p.picked):
-                    found |= {TOO_BIG} if box.endswith('.jo') else {NOT_EQUAL} if box.endswith('.jne') else set()
+            for box in f.boxes:
+                found |= {TOO_BIG} if box.endswith('.jo') else {NOT_EQUAL} if box.endswith('.jne') else set()
         return found
 
     def is_trouble(self, k: int) -> Optional[bool]:
@@ -288,7 +290,7 @@ class Compiler:
         self.labels.add(label)
         f = self.functions[key] = Function(name, label, kinds(key[0]) + kinds(key[1]))
         if entry:
-            f.result, f.recurs, f.stops = ANY_SHAPE, True, True      # nobody knows what will call it
+            f.result, f.recurs, f.stops, f.asked = ANY_SHAPE, True, True, True      # nobody knows what will call it
         self.open.append(key)
         f.first = key
         todo: list[Any] = [key]
@@ -1088,6 +1090,11 @@ class Drawing:
         if box == 'add' and name == 'counted.more' and self.c.library(name):
             # this only runs after a test that the number is less than another, so one more still fits: less_fits in machine/limits.chyp
             return self.box('wrap', [('k', 64), *self.box('add', a)])
+        if p == 'wrap' and a[0][0] == 'k' and not self.c.special(name):          # the lower part of a number, such as an `int` of C
+            if a[0][1] == 64:
+                return [self.number(a[1])]       # every number here fits
+            if a[0][1] in (8, 16, 32):
+                return self.box(p, a)
         if p in NUMBERS and not self.c.special(name) or p in SHIFTS and 'native_' + p in defs:
             return self.call('native_' + p, a, last)
         if p in NUMBERS or p in WORDS or p == 'lt' or p == 'wrap' and self.c.special(name):
@@ -1199,6 +1206,11 @@ class Drawing:
             return self.box(box, a)[0]
         if box.startswith('jit.'):
             return self.machine(box, a)
+        if box == 'answers.save':                # its kind and word as numbers, so the value still belongs to this piece
+            return self.apart(('quote', 'heap.answers.put'), pack([self.number(a[0]), *self.any(a[1])[1:], ('mem', self.world(a[2], 'mem'))]))
+        if box == 'answers.load':
+            found = self.apart(('quote', 'heap.answers.get'), pack([self.number(a[0]), ('mem', self.world(a[1], 'mem'))]))
+            return self.hold(('any', *found[1:]))
         mem, out = [self.world(self.part(a[-1], i), k) for i, k in enumerate(('mem', 'out'))]
         if box == 'exit':
             # a system call that takes the memory may be the last thing that the program does, so the memory is needed until the end
@@ -1241,7 +1253,7 @@ class Drawing:
             return self.apart(('quote', 'heap.for.ever'), ('pair', self.any(a[0])[2], self.heap()))[1]
         # jit.interpreter: machine code goes there with the kind and word of a program, and those of its input
         f, _ = self.c.function(('quote', 'heap.run.with'), ('pair', HOW, ('pair', *[('any', ('w', 0), ('w', 0))] * 2)))
-        f.stops = True
+        f.stops = f.asked = True
         self.f.uses[f.first] = ANY_SHAPE
         return self.box('code.' + f.label, [])[0]
 

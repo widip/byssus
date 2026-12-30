@@ -12,7 +12,7 @@ from test_memory_laws import memory, number, place  # noqa: E402
 from z3_laws import PRELUDE, File, prove  # noqa: E402
 
 CUTS, PLACES = (load(os.path.join(PRELUDE, f)).state for f in ('machine/cuts.chyp', 'x86/memory/places.chyp'))
-SIZED = {n: 0 for n in ('cut_add', 'cut_sub', 'cut_mul', 'cut_and', 'cut_or', 'cut_xor', 'cut_sub_r', 'cut_number', 'wrap_number')}
+SIZED = {n: 0 for n in ('cut_add', 'cut_sub', 'cut_mul', 'cut_and', 'cut_or', 'cut_xor', 'cut_xor_cut', 'cut_sub_r', 'cut_number', 'wrap_number')}
 
 
 def with_size(st, name, at, size):

@@ -18,6 +18,7 @@ from .kernel.parts import Part, ProofQedPart, ProofStepPart, RewritePart, Theore
 from .kernel.proofstate import Goal, ProofState
 from .kernel.rewrite import dpo
 from .kernel.rule import Rule
+from . import loader
 from .loader import Loaded, ProgramState, load
 
 GAP = 30          # between columns
@@ -382,10 +383,14 @@ def load_closed(path: str, name: str) -> Loaded:
         if word != name and word in self.graphs and self._file().replace(os.sep, '/').endswith('/pure/wires.chyp'):
             g = self.graphs[word]
             self.graphs[word] = gen(word, g.domain(), g.codomain())
-    ProgramState._named = closed                                    # type: ignore[method-assign]
+    known = dict(loader.befores)                 # the library as it was read before has these names open
+    loader.befores.clear()
+    ProgramState._named = closed                                    # type: ignore[assignment, method-assign]
     try:
         return load(path)
     finally:
+        loader.befores.clear()                   # and no other file may get them closed
+        loader.befores.update(known)
         ProgramState._named = named                                 # type: ignore[method-assign]
 
 

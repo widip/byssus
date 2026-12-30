@@ -55,7 +55,7 @@ def test_the_command():
     run = lambda *a: subprocess.run([sys.executable, str(FOLDER / 'translate.py'), *map(str, a)], capture_output=True, text=True)
     r = run(FOLDER / 'examples' / 'gcd.py')
     assert r.returncode == 0 and 'def gcd.loop = ' in r.stdout, r.stderr
-    r = run(FOLDER / 'lib' / '..' / '..' / 'examples' / 'basics' / 'power.chyp', 'power')
+    r = run(FOLDER.parent / 'basics' / 'power.chyp', 'power')
     scope = {}
     exec(r.stdout, scope)
     name = [n for n in scope if n != '__builtins__'][-1]
@@ -89,7 +89,7 @@ def outcome(source, folder, native=False):
             return 'a number of more than 64 bits'
         got = 'answer', (r.returncode, r.stdout)
     else:
-        got = answer(interpreted, str(folder / 'p.chyp'))
+        got = answer(interpreted, str(folder / 'p.chyp'), seconds=60)      # Python has ended by now. Reading the library alone can take 2 seconds
     if got[0] in ('late', 'deep'):
         return 'Chyp ' + got[0]
     assert got == ('answer', (0, want)), source

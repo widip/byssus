@@ -60,6 +60,8 @@ class Match:
             raise ValueError("Must provide either a match or a pair of graphs")
 
     def __str__(self) -> str:
+        if not DEBUG_MATCH:              # added by byssus: only the log asks, and it asked at every step
+            return ''
         return (f'\tVertex map: {str(self.vertex_map)}'
                 + f'\n\tEdge map: {str(self.edge_map)}')
 

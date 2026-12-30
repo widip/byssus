@@ -1,7 +1,9 @@
 """Read a chyp file and translate its definitions to program bodies (code data)."""
 from __future__ import annotations
 
+import copy
 import gc
+import hashlib
 import os
 import re
 from contextlib import contextmanager
@@ -10,10 +12,11 @@ from typing import Any, Collection, Iterator, Optional
 
 from lark import UnexpectedInput, v_args
 
-from .backed import backed, items
+from .backed import as_list, backed, inside, items
+from .coding import code
 from .kernel import parser as kparser
 from .kernel.graph import Graph
-from .kernel.parts import ApplyTacticPart, Part, ProofQedPart, ProofStartPart, ProofStepPart, RewritePart, TheoremPart
+from .kernel.parts import ApplyTacticPart, ImportPart, Part, ProofQedPart, ProofStartPart, ProofStepPart, RewritePart, TheoremPart
 from .kernel.rule import Rule
 from .kernel.state import State, module_filename
 from .kernel import checker
@@ -44,6 +47,18 @@ class ProgramError(Exception):
 STATEMENT = re.compile(r'^(?=[a-z])', re.M)
 PROOF = re.compile(r'rewrite\s+([\w.]+)\s*:')
 proofs_of: dict[str, tuple[float, dict[str, str]]] = {}      # imported file -> when it was written, and its proofs that were left out
+trees: dict[bytes, tuple[Any, dict[str, str]]] = {}         # text of a file -> its tree without proofs, and those proofs. Copies of the library share it
+hashes: dict[str, tuple[tuple[int, int, int], bytes]] = {}  # file -> when it was written, its size and which one it is, and the hash of its text
+MANY = 200                                                   # of each that are remembered
+
+
+def text_hash(path: str) -> bytes:
+    s = os.stat(path)
+    now = s.st_mtime_ns, s.st_size, s.st_ino
+    if path not in hashes or hashes[path][0] != now:
+        with open(path, 'rb') as f:
+            hashes[path] = now, hashlib.sha256(f.read()).digest()
+    return hashes[path][1]
 
 
 def without_proofs(text: str) -> tuple[str, dict[str, str]]:
@@ -61,6 +76,49 @@ def without_proofs(text: str) -> tuple[str, dict[str, str]]:
         out.append(piece)
         at += len(piece)
     return ''.join(out), left_out
+
+
+class Before:
+    """What there is after a file has imported some files of the library, and nothing else, so that the next file that begins in the same way starts
+    from here. It holds while each of those files is at the same place, seen from the folder of the file that imports, and has the same text.
+
+    Diagrams are shared, as they are inside one state: whoever changes one copies it first."""
+    SHARED = 'graphs', 'rules', 'rule_sequence', 'proofs', 'defs', 'theorems'
+    OWN = 'where', 'first'
+
+    def __init__(self, st: ProgramState) -> None:
+        self.read = [(name, path, text_hash(path)) for name, path in st.reading.items()]
+        self.shared = {f: dict(getattr(st, f)) for f in (*self.SHARED, *self.OWN, 'left_out')}
+        self.asked, self.stated, self.sequence, self.proving = st.asked, list(st.stated), st.sequence, st.proving
+        self.proofs = {n: [copy.copy(p) for p in ps] for n, ps in st.imported_proofs.items()}
+        self.alone: Optional[Alone] = None
+
+    def again(self, st: ProgramState) -> Optional[dict[str, str]]:
+        """Where these files are for another program, or nothing if one is not the same."""
+        moved: dict[str, str] = {}
+        for name, path, text in self.read:
+            now = st.module_path(name)
+            try:
+                if text_hash(now) != text or moved.setdefault(path, now) != now:
+                    return None
+            except OSError:
+                return None
+        return moved
+
+    def give(self, st: ProgramState, moved: dict[str, str]) -> None:
+        for f in self.SHARED:
+            setattr(st, f, dict(self.shared[f]))
+        same = all(a == b for a, b in moved.items())
+        for f in self.OWN:
+            setattr(st, f, dict(self.shared[f]) if same else {n: (moved[path], line) for n, (path, line) in self.shared[f].items()})
+        st.left_out = {n: (moved[path], text) for n, (path, text) in self.shared['left_out'].items()}
+        st.stated, st.imported_proofs = list(self.stated), {n: [copy.copy(p) for p in ps] for n, ps in self.proofs.items()}
+        st.sequence, st.proving = self.sequence, self.proving
+        st.reading = {name: moved[path] for name, path, _ in self.read}
+        st.imported |= {(os.path.realpath(path), '') for path in st.reading.values()}
+
+
+befores: dict[tuple[str, ...], list[Before]] = {}          # by the names that were imported
 
 
 class ProgramState(State):
@@ -85,10 +143,17 @@ class ProgramState(State):
         self.proving = ''                 # the one that is being read
         self.file_stack = [file_name]
         self.home = home(file_name)
+        self.only_imports = True          # so far
+        self.tangled = False              # files import each other, or under other names
+        self.before: Optional[Before] = None      # what those imports gave, if it is all that the file has imported
+        self.asked: tuple[str, ...] = ()          # the names of those imports
+        self.reading: dict[str, str] = {}         # the files that they ask for, those that these files import too: name and place
 
     def add_part(self, p: Part) -> None:
         """The kernel only keeps the parts of the top file. Proofs in imported files are kept on the side."""
         super().add_part(p)
+        if not isinstance(p, ImportPart):
+            self.only_imports = False
         if isinstance(p, (RewritePart, ApplyTacticPart)):
             for a in map(str, p.tactic_args):
                 name = a.strip().removeprefix('-')
@@ -118,19 +183,28 @@ class ProgramState(State):
             self.errors[before:] = [(path, line, msg) for _, line, msg in self.errors[before:] if not msg.startswith(again)]
         return self.imported_proofs.get(name, [])
 
-    def shorten(self, path: str) -> None:
-        """Give the kernel the tree of this file without the steps of its proofs."""
+    def shorten(self, path: str) -> dict[str, tuple[str, str]]:
+        """Give the kernel the tree of this file without the steps of its proofs, which are returned."""
         when = os.path.getmtime(path)
         if path not in proofs_of or proofs_of[path][0] != when:
-            with open(path) as f:
-                text, left_out = without_proofs(f.read())
-            try:
-                kparser.parse_cache[path] = when, kparser.GRAMMAR.parse(text)
-            except UnexpectedInput:                           # the kernel reads it whole, and says what is wrong
-                kparser.parse_cache.pop(path, None)
-                left_out = {}
+            left_out: dict[str, str] = {}
+            mark = text_hash(path)
+            if mark in trees:
+                tree, left_out = trees[mark]
+                kparser.parse_cache[path] = when, tree
+            else:
+                with open(path) as f:
+                    text, left_out = without_proofs(f.read())
+                try:
+                    kparser.parse_cache[path] = when, kparser.GRAMMAR.parse(text)
+                    if len(trees) >= 2 * MANY:
+                        trees.clear()
+                    trees[mark] = kparser.parse_cache[path][1], left_out
+                except UnexpectedInput:                       # the kernel reads it whole, and says what is wrong
+                    kparser.parse_cache.pop(path, None)
+                    left_out = {}
             proofs_of[path] = when, left_out
-        self.left_out |= {n: (path, text) for n, text in proofs_of[path][1].items() if n not in self.rules}
+        return {n: (path, text) for n, text in proofs_of[path][1].items() if n not in self.rules}
 
     def module_path(self, name: str) -> str:
         path, inside = super().module_path(name), os.path.join(self.home, module_filename(name.removeprefix(LIBRARY + '.'), ''))
@@ -142,6 +216,37 @@ class ProgramState(State):
 
     @v_args(meta=True)
     def import_statement(self, meta: Any, items: list[Any]) -> None:
+        """An import before anything else but imports, here and in the files that import this one: as it was the last time, if the files are the same."""
+        name = items[0]
+        path = self.module_path(name)
+        again = not items[1] and not self.namespace and not any(items[2:])
+        if not again or self.tangled or self.errors or not name.startswith(LIBRARY + '.') or not self.only_imports:
+            self.tangled = self.tangled or not again
+            self.import_now(meta, items)
+            self.reading[name] = path
+            return
+        if (os.path.realpath(path), '') in self.imported:
+            self.tangled = self.tangled or path not in self.reading.values()      # a file that is being read imports itself
+            self.reading[name] = path
+            return
+        asked = *self.asked, name
+        for known in befores.get(asked, []):
+            moved = known.again(self)
+            if moved is not None and set(moved.values()).isdisjoint(self.file_stack):
+                known.give(self, moved)
+                self.before, self.asked = known, asked
+                self.add_part(ImportPart(meta.start_pos, meta.end_pos, meta.line, path))
+                return
+        self.import_now(meta, items)
+        self.reading[name], self.asked = path, asked
+        self.only_imports = not self.errors and not self.tangled
+        if self.only_imports:
+            if sum(map(len, befores.values())) >= MANY:
+                befores.clear()
+            self.before = Before(self)
+            befores.setdefault(asked, []).append(self.before)
+
+    def import_now(self, meta: Any, items: list[Any]) -> None:
         namespace = items[1] or ''
         # like Chyp, look from the folder of the file that is checked, whichever file has the import
         top, user = self.file_stack[0], self._file()
@@ -153,12 +258,14 @@ class ProgramState(State):
         self.imported.add(key)
         before = len(self.errors)
         self.file_stack.append(path)
+        left_out = {}
         try:
             if not full and os.path.exists(path):
-                self.shorten(path)
+                left_out = self.shorten(path)
             super().import_statement(meta, items)
         finally:
             self.file_stack.pop()
+            self.left_out |= left_out         # not before, or it would be taken for something that the files imported by this one leave out
         for i in range(before, len(self.errors)):
             f, line, msg = self.errors[i]
             if msg == f'File not found: {path}':
@@ -371,7 +478,7 @@ def check_proofs(st: ProgramState) -> list[StepReport]:
             r = out.setdefault((p.name, 0), StepReport(p.name, p.line, True))
             if p.status != Part.VALID and r.ok:
                 r.ok, r.line = False, p.line
-                r.detail = 'no proof steps' if p.stub else f'step by {" ".join(p.tactic_args) or p.tactic} does not hold'
+                r.detail = 'no proof steps' if p.stub else f'step by {" ".join(p.tactic_args) or p.tactic} does not hold: delete it and what follows, and `byssus moves` shows the rules that fit there'
         elif isinstance(p, TheoremPart):
             ok = p.status == Part.VALID
             theorem = StepReport(p.name, p.line, ok, '' if ok else 'the proof is missing or incomplete')
@@ -445,26 +552,65 @@ def prim_name(name: str) -> Optional[str]:
 
 # ------------------------------------------------------------ diagram -> code data
 
-ID = ('id', 0)
+Kinds = tuple[dict[str, int], set[str], set[str]]        # the ring of each definition by way of branches, the cyclic ones, and those by way of branches
 
 
-def seq(f: Any, g: Any) -> Any:
-    if f == ID:
-        return g
-    if g == ID:
-        return f
-    return ('seq', (f, g))
+def boxes(g: Graph, defs: Collection[str]) -> list[tuple[str, str, bool]]:
+    """For each box its label, the program that it quotes if it does, and whether a `run` chooses that one with an `ite`."""
+    chosen: set[int] = set()
+    for e in g.edges():
+        label = str(g.edge_data(e).value)
+        if prim_name(label) == 'run' and label not in defs and (src := list(g.in_edges(g.source(e)[0]))) and prim_name(str(g.edge_data(src[0]).value)) == 'ite':
+            for v in g.source(src[0])[1:]:
+                chosen |= g.in_edges(v)
+    labels = [(e, str(g.edge_data(e).value)) for e in g.edges()]
+    return [(label, str(c.name) if isinstance(c := constant(label), Name) else '', e in chosen) for e, label in labels]
 
 
-def fork(f: Any, g: Any) -> Any:
-    return ('fork', (f, g))
+def kinds_of(defs: dict[str, Graph], every: Collection[str]) -> Kinds:
+    """`every`: also the definitions that are not asked for, because none of these is in a ring with them."""
+    plain: dict[str, set[str]] = {n: set() for n in defs}
+    branch: dict[str, set[str]] = {n: set() for n in defs}
+    for name, g in defs.items():
+        for label, quoted, by_run in boxes(g, every):
+            if label in defs:
+                plain[name].add(label)
+            elif quoted in defs:
+                (branch if by_run else plain)[name].add(quoted)
+    _, cyclic = components({n: plain[n] | branch[n] for n in defs})
+    comp_branch, branch_cyclic = components(branch)
+    return comp_branch, cyclic, branch_cyclic
 
 
-def op(name: str) -> Any:
-    return ('op', name)
+class Alone:
+    """What is known of the library that a program begins with, without looking at the program."""
+
+    def __init__(self, defs: dict[str, Graph]) -> None:
+        self.defs = defs
+        st = ProgramState('')
+        st.defs = defs
+        prog = Loaded('', st)
+        tr = Translator(prog)
+        tr.run()
+        self.kinds: Kinds = tr.comp_branch, tr.cyclic, tr.branch_cyclic
+        self.codes, self.errors = dict(prog.codes), [msg for _, _, msg in prog.errors]
+        self.top = max(tr.comp_branch.values(), default=0) + 1
+        self.boxes = {label for g in defs.values() for box in boxes(g, defs) for label in box[:2]} - defs.keys()
+        tr.keep_running()
+        self.stays = {n: (es, prog.codes[n]) for n, es in prog.stays.items()}
 
 
-FST, SND = op('fst'), op('snd')
+def library_of(st: ProgramState) -> Optional[Alone]:
+    """If the definitions of the library mean the same here as alone. They do not if the program gives a meaning to a box that they use and
+    that had none, or if one was replaced."""
+    if not st.before:
+        return None
+    known = st.before.shared['defs']
+    if len(known) > len(st.defs) or any(st.defs.get(n) is not g for n, g in known.items()):
+        return None
+    if not st.before.alone:
+        st.before.alone = inside(Alone, known)
+    return None if any(n in st.before.alone.boxes for n in st.defs if n not in known) else st.before.alone
 
 
 class Translator:
@@ -479,6 +625,7 @@ class Translator:
     def __init__(self, prog: Loaded) -> None:
         self.prog = prog
         self.defs = prog.state.defs
+        self.known: Optional[Alone] = None
         self.strangers = False         # whether a box without a definition counts as an operation
 
     @classmethod
@@ -497,7 +644,13 @@ class Translator:
 
     def run(self) -> None:
         self.kinds()
+        if self.known:
+            self.prog.codes.update(self.known.codes)
+            for msg in self.known.errors:
+                self.error(*msg.split(': ', 1))
         for name, g in self.defs.items():
+            if self.known and name in self.known.defs:
+                continue
             try:
                 self.prog.codes[name] = self.translate(name, g)
             except ProgramError as e:
@@ -505,51 +658,35 @@ class Translator:
 
     def keep_running(self) -> None:
         """Erasing the result of a program that never ends is not the same as leaving the program out."""
-        from .ends import not_to_be_left_out
+        from .ends import not_to_be_left_out, throws_away
+        if self.known and not any(throws_away(self.defs, g) for n, g in self.defs.items() if n not in self.known.defs):
+            self.prog.stays = {n: set(es) for n, (es, _) in self.known.stays.items()}
+            self.prog.codes.update({n: code for n, (_, code) in self.known.stays.items()})
+            return
         self.prog.stays = not_to_be_left_out(self, self.prog.codes)[0]
         for name in self.prog.stays:
             self.prog.codes[name] = self.translate(name, self.defs[name], self.prog.stays[name])
 
     # --- which calls can recur
     def kinds(self) -> None:
-        plain: dict[str, set[str]] = {n: set() for n in self.defs}
-        branch: dict[str, set[str]] = {n: set() for n in self.defs}
-        for name, g in self.defs.items():
-            branches = set()
-            for e in g.edges():
-                if self.is_run_of_ite(g, e):
-                    ite = next(iter(g.in_edges(g.source(e)[0])))
-                    for v in g.source(ite)[1:]:
-                        for q in g.in_edges(v):
-                            if isinstance(constant(str(g.edge_data(q).value)), Name):
-                                branches.add(q)
-            for e in g.edges():
-                label = str(g.edge_data(e).value)
-                if label in self.defs:
-                    plain[name].add(label)
-                    continue
-                c = constant(label)
-                if isinstance(c, Name) and c.name in self.defs:
-                    (branch if e in branches else plain)[name].add(c.name)
-        both = {n: plain[n] | branch[n] for n in self.defs}
-        _, self.cyclic = components(both)
-        self.comp_branch, self.branch_cyclic = components(branch)
+        known = library_of(self.prog.state) if self.defs is self.prog.state.defs else None
+        if known:
+            comp, cyclic, branch_cyclic = kinds_of({n: g for n, g in self.defs.items() if n not in known.defs}, self.defs)
+            self.comp_branch = {**known.kinds[0], **{n: r + known.top for n, r in comp.items()}}
+            self.cyclic, self.branch_cyclic = known.kinds[1] | cyclic, known.kinds[2] | branch_cyclic
+        else:
+            self.comp_branch, self.cyclic, self.branch_cyclic = kinds_of(self.defs, self.defs)
+        self.known = known
 
     def call(self, caller: str, target: str, is_branch: bool = False) -> Any:
         if is_branch:
-            rec = (self.comp_branch[caller] == self.comp_branch[target] and caller in self.branch_cyclic)
+            rec = (self.comp_branch.get(caller) == self.comp_branch[target] and caller in self.branch_cyclic)
         else:
             rec = target in self.cyclic
         return ('mcall' if rec else 'call', Name(target))
 
     def quoted(self, target: str) -> Any:
         return ('mcall' if target in self.cyclic else 'call', Name(target))
-
-    def is_run_of_ite(self, g: Graph, e: int) -> bool:
-        if prim_name(str(g.edge_data(e).value)) != 'run' or str(g.edge_data(e).value) in self.defs:
-            return False
-        src = list(g.in_edges(g.source(e)[0]))
-        return bool(src) and prim_name(str(g.edge_data(src[0]).value)) == 'ite'
 
     def quote_target(self, caller: str, c: Name) -> str:
         if c.name not in self.defs:
@@ -561,133 +698,34 @@ class Translator:
 
     # --- one definition
     def translate(self, name: str, g: Graph, stays: Collection[int] = ()) -> Any:
-        ins, outs = list(g.inputs()), list(g.outputs())
-        val: dict[int, Any] = {}
-        for i, v in enumerate(ins):
-            val[v] = ('in', i)
-        lets: list[Any] = []
-        run: list[Any] = []            # what is worked out although nobody uses it
-
-        def cheap(x: Any) -> bool:
-            return x[0] in ('in', 'let', 'const') or (x[0] == 'prim' and x[1] in ('fst', 'snd') and cheap(x[2][0]))
-
-        def share(x: Any) -> Any:
-            if cheap(x):
-                return x
-            lets.append(x)
-            return ('let', len(lets) - 1)
-
+        """See coding.py. `stays` has the boxes that have to run although nobody uses their results."""
+        boxes = []
         for e in topological(g):
-            label = str(g.edge_data(e).value)
-            src = [val[v] for v in g.source(e)]
-            tgt = list(g.target(e))
-            if label in self.defs:
-                res = ('call', self.call(name, label), src)
-                if len(tgt) == 1:
-                    val[tgt[0]] = share(res) if e in stays else res
-                    run += [val[tgt[0]]] if e in stays else []
-                elif tgt:
-                    base = share(res)
-                    if e in stays:
-                        run.append(base)
-                    for i, v in enumerate(tgt):
-                        r = base
-                        for _ in range(i):
-                            r = ('prim', 'snd', [r])
-                        val[v] = ('prim', 'fst', [r]) if i < len(tgt) - 1 else r
-                continue
-            c = constant(label)
-            if c is not None:
-                if len(src) or len(tgt) != 1:
-                    raise ProgramError(f'the constant {label} must have type 0 -> 1')
-                val[tgt[0]] = ('const', self.quoted(self.quote_target(name, c)) if isinstance(c, Name) else c)
-                continue
-            p = prim_name(label)
-            if p is None and self.strangers and tgt:
-                val.update(dict.fromkeys(tgt, share(('prim', label, src))))
-                continue
-            if p is None:
-                raise ProgramError(f'{label} has no definition, so it cannot run'
-                                   ' (add a def, or use n.<number>, s.<symbol> or quote.<definition>)')
-            if (len(src), len(tgt)) != PRIMS[p]:
-                raise ProgramError(f'{label} must have type {PRIMS[p][0]} -> {PRIMS[p][1]}')
-            if p == 'copy':
-                x = share(src[0])
-                val[tgt[0]] = val[tgt[1]] = x
-            elif p == 'del':
-                pass
-            elif p == 'run' and src[0][0] == 'prim' and src[0][1] == 'ite':
-                test, a, b = src[0][2]
-                val[tgt[0]] = ('if', test, a, b, share(src[1]))
-            else:
-                val[tgt[0]] = ('prim', p, src)
-            if e in stays:
-                val[tgt[0]] = share(val[tgt[0]])
-                run.append(val[tgt[0]])
+            made, target = self.meaning(name, str(g.edge_data(e).value), g, e), g.target(e)
+            boxes.append((made, (as_list(g.source(e)), (as_list(target), int(e in stays)))))
+        return code(as_list(boxes), as_list(g.inputs()), as_list(g.outputs()))
 
-        # drop bindings nobody uses
-        results = [val[v] for v in outs]
-        used: set[int] = set()
-
-        def visit(x: Any) -> None:
-            if x[0] == 'let':
-                if x[1] not in used:
-                    used.add(x[1])
-                    visit(lets[x[1]])
-            elif x[0] in ('prim', 'call'):
-                for y in x[2]:
-                    visit(y)
-            elif x[0] == 'if':
-                for y in x[1:]:
-                    visit(y)
-
-        for r in [*run, *results]:
-            visit(r)
-        order = [i for i in range(len(lets)) if i in used]
-        slot = {i: k for k, i in enumerate(order)}
-
-        def path(steps: list[Any]) -> Any:
-            c = ID
-            for s in steps:
-                c = seq(c, s)
-            return c
-
-        def tuple_of(items: list[Any]) -> Any:
-            if not items:
-                return ('const', 0)
-            c = items[-1]
-            for i in reversed(items[:-1]):
-                c = fork(i, c)
-            return c
-
-        def render(x: Any, depth: int) -> Any:
-            if x[0] == 'in':
-                steps = [FST] * depth + [SND] * x[1] + ([FST] if x[1] < len(ins) - 1 else [])
-                return path(steps)
-            if x[0] == 'let':
-                return path([FST] * (depth - 1 - slot[x[1]]) + [SND])
-            if x[0] == 'const':
-                return x
-            if x[0] == 'prim':
-                args = [render(a, depth) for a in x[2]]
-                if x[1] == 'cons':
-                    return fork(args[0], args[1])
-                return seq(tuple_of(args), op(x[1]))
-            if x[0] == 'call':
-                return seq(tuple_of([render(a, depth) for a in x[2]]), x[1])
-            _, test, a, b, arg = x
-            arg_c = render(arg, depth)
-
-            def side(f: Any) -> Any:
-                if f[0] == 'const' and isinstance(f[1], tuple) and isinstance(f[1][1], Name):
-                    return seq(arg_c, self.call(name, f[1][1].name, is_branch=True))
-                return seq(fork(render(f, depth), arg_c), op('run'))
-            return ('if', (render(test, depth), (side(a), side(b))))
-
-        code = tuple_of([render(r, len(order)) for r in results])
-        for k in reversed(range(len(order))):
-            code = seq(fork(ID, render(lets[order[k]], k)), code)
-        return code
+    def meaning(self, name: str, label: str, g: Graph, e: int) -> tuple[str, Any]:
+        """What a box in the definition `name` is, as coding.py wants it."""
+        size = len(g.source(e)), len(g.target(e))
+        if label in self.defs:
+            return 'call', self.call(name, label)
+        c = constant(label)
+        if c is not None:
+            if size != (0, 1):
+                raise ProgramError(f'the constant {label} must have type 0 -> 1')
+            if isinstance(c, Name):
+                return 'quoted', (self.quoted(self.quote_target(name, c)), self.call(name, c.name, is_branch=True))
+            return 'const', c
+        p = prim_name(label)
+        if p is None and self.strangers and size[1]:
+            return 'strange', label
+        if p is None:
+            raise ProgramError(f'{label} has no definition, so it cannot run'
+                               ' (add a def, or use n.<number>, s.<symbol> or quote.<definition>)')
+        if size != PRIMS[p]:
+            raise ProgramError(f'{label} must have type {PRIMS[p][0]} -> {PRIMS[p][1]}')
+        return (p, 0) if p in ('copy', 'del') else ('prim', p)
 
 
 def erased(g: Graph) -> list[int]:

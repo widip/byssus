@@ -19,7 +19,7 @@ A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.
     $ examples/native/build/todo
     1. buy some bread
 
-[`echo.chyp`](examples/native/echo.chyp) is small enough to show here. It writes every line that it reads, in 194 instructions:
+[`echo.chyp`](examples/native/echo.chyp) is small enough to show here. It writes every line that it reads, in 186 instructions:
 
     def echo = read.line ; copy * id ; ((id * n.0 ; lt) * quote.echo.end * quote.echo.line ; ite) * cons ; run
     def echo.line = unpair ; copy * id ; id * (n.1 * read.room * id * id ; write) ; ((id * n.4095 ; lt) * quote.echo.newline * quote.same ; ite) * id ; run ; echo
@@ -32,8 +32,13 @@ A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.
 A [hello world](examples/native/hello.chyp) is one line, and [`greet.chyp`](examples/native/greet.chyp) asks for a name first. `import lib.io` has a box for each end of
 C's `main`, and for printing and reading a line:
 
-    def greeting = (s.hello_ ; string.text) * id ; list.join
-    def main = no.arguments ; (s.what_is_your_name ; string.text) * id ; ask.line ; greeting * id ; put.line ; exit.zero
+    def greeting = (s.hello_ ; string.text) * id ; list.join         # "Ana" -> "hello Ana"
+
+    def main =
+      no.arguments                                                   # world
+      ; (s.what_is_your_name ; string.text) * id ; ask.line          # the answer, world
+      ; greeting * id ; put.line                                     # world
+      ; exit.zero
 
 A folder is a program too. [`examples/search`](examples/search) holds only the code of a file searcher, in Chyp:
 
@@ -82,7 +87,7 @@ writes a page with one diagram for each step.
     mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.0.0/byssus-linux-x86_64
     chmod +x ~/.local/bin/byssus && ~/.local/bin/byssus
 
-`byssus` is also one native program of about 2.3 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
+`byssus` is also one native program of about 2.7 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
 
 - `byssus` opens a live shell, and `byssus FILE.chyp` opens it with a file. It runs what you type, and loads the file again when you save it.
 - `byssus run FILE NAME INPUTS` runs a definition, and `byssus FILE -c DIAGRAM` one line, for scripts and agents.
@@ -105,6 +110,7 @@ and the searcher again and compares. It leaves out two files: the long proofs, w
 | `run` | run a folder with a `main` as a program, or one definition of a file |
 | `laws` | whether a program keeps the laws that you wrote, in one line; `--seal` refuses changed laws, so a coding agent can't change them unseen |
 | `draw` | a definition as SVG, a proof step by step |
+| `moves` | a proof as a diagram and the rules that fit it, to choose the next step from; `--page` for the mouse |
 | `compile` | make a Linux program, without libc. `--release` runs the strongest supercompiler first. Calls that stand side by side are shared over the cores; `--threads 1` turns that off |
 | `specialize` | fix the first inputs, with a supercompiler that is itself a chyp program |
 | `mutate` | break a program on purpose, to see whether its tests notice |

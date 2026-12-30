@@ -26,20 +26,24 @@ from ..rewriter import LAWS, Part, Rewriter, Try, build, names, pieces, redraw, 
 from .choices import Choices
 from .idioms import Idioms
 from .memory import STORES, Memory
+from .multiples import Multiples
 from .parted import parted, stored_at
 from .paths import Paths
 from .ranges import Ranges
 from .sums import SUMS, box_at, next_known, next_last, next_shifts, parts, tree
 from .terms import join, meet, pair
 from .words import Words
+from .xors import Xors
 
 MAX_SLOTS = 64
+COMPARE = ('x86_equal', 'x86_less', 'x86_below', 'x86_equal32', 'x86_less32', 'x86_below32', 'x86_not')
 CUTS = ('x86_low8', 'x86_zero8', 'x86_low16', 'x86_zero16', 'x86_low32', 'x86_zero32')
 COSTS = {'x86_add32': 2, 'x86_sub32': 2, 'x86_mul32': 2}      # and a widening, when written as assembly
 SEARCH = 'x86/arithmetic/widen.chyp'
 PRODUCTS = 'x86/arithmetic/digits.chyp'
 EQUAL = ('x86/shift/equal.chyp', 'x86/logical/equal.chyp')
-KNOWN = {'known_times_times', 'known_plus_times', 'known_minus', 'known_shift', 'or_as_sum',      # used by `multiples`
+KNOWN = {'xor_same', 'xor_same_r', 'xor_same_low', 'xor_same_low_r', 'xor_same_low32', 'xor_same_low32_r', 'xor_low32', 'xor_zero_low32', 'sub_is_0', 'low_rem',                                  # used by xors.py
+         'known_times_times', 'known_plus_times', 'known_minus', 'known_shift', 'or_as_sum',      # used by `multiples`
          *(f'join_{n}{b}' for n in ('or', 'add', 'xor') for b in (32, 64))}                       # and by `joined`
 FACTS = {'add64_low', 'sub64_low', 'mul64_low', 'mul64_add', 'mul64_add_r', 'mul64_regroup', 'sub64_as_sum',
          'law_mul_add', 'law_sub', 'law_shl'}                         # only used in proofs
@@ -47,14 +51,17 @@ DIVISIONS = {'x86_div': 'div', 'x86_rem': 'rem', 'x86_udiv64': 'udiv', 'x86_urem
 LATE = ('x86/arithmetic/carry.chyp', 'x86/bit/optimize.chyp', 'x86/transfer/optimize.chyp')               # tried when known numbers have been worked out
 RECENT = {'x86/bit/count.chyp': 2, 'x86/bmi/optimize.chyp': 3}              # late too, from this x86-64 version on: --march
 OTHERS = ('x86/memory/overlap.chyp', 'x86/flags/choices.chyp', 'x86/flags/ranges.chyp', 'x86/flags/paths.chyp')      # for the files of those names
-BY_RULES = {f'{n}_by_{w}' for n in DIVISIONS.values() for w in ('magic', 'shift', 'mask', 'div')}      # by `divisions`
+BY_RULES = {f'{n}_by_{w}' for n in DIVISIONS.values() for w in ('magic', 'shift', 'mask', 'div')} | {'rem_is_0', 'urem_is_0', 'rem_is_0_mask'}      # by `divisions`
 MIN_MAX = [f'x86_{m}64' for m in ('min', 'max', 'umin', 'umax')]
-ORDERING = {'xor_assoc', 'xor_comm', 'xor_swap', 'mul_comm', 'uhigh_comm',
+ORDERING = {'xor_assoc', 'xor_comm', 'xor_swap', 'mul_comm', 'uhigh_comm', 'high_comm',
             'sum64_assoc', 'sum64_comm', 'sum64_swap', 'mulu_comm', 'or_comm'}      # used by `arranged`
 MAX_FOUND = 200
-COMMUTES = {'x86_mul64': 'mul_comm', 'x86_uhigh64': 'uhigh_comm', 'x86_mulu32': 'mulu_comm', 'x86_or': 'or_comm'}
+COMMUTES = {'x86_mul64': 'mul_comm', 'x86_high64': 'high_comm', 'x86_uhigh64': 'uhigh_comm', 'x86_mulu32': 'mulu_comm', 'x86_or': 'or_comm'}
 REGROUPS = {'x86_xor': 'xor', 'x86_add64': 'sum64'}      # these also regroup: sum64_assoc, ...
 JOINS = {'x86_or': 'or_comm', 'x86_xor': 'xor_comm', 'x86_add64': 'sum64_comm'}      # which join two shifts, and turn around
+MOST_CHOICES = 4                # tests that are written as choices
+MOST_BLOCKS = 200                # definitions, one for each instruction
+LONGEST_TEST = 6                # instructions of a loop's test, which is written twice; moves are not counted
 MAX_PIECES = 8                  # in a rule that is used backwards
 
 
@@ -98,6 +105,7 @@ class Optimizer(Rewriter, Memory):
         self.pointers = pointers
         self.data = data                     # the box that puts the files' tables in that memory
         self.ordered = pointers is not None  # put operands that may change places in one order
+        self.choosing, self.chosen = True, False       # write tests as choices where that may be done, and whether that was done
         self.searching = True              # try the rules of x86/arithmetic/widen.chyp
         self.widening = False              # or use them wherever they match: not cheaper, but always the same form
         self.by_digits = False             # open products with the rules of x86/arithmetic/digits.chyp
@@ -111,7 +119,7 @@ class Optimizer(Rewriter, Memory):
         self.openings = [n for k, n in here if files[k] == SEARCH]
         self.late = [n for f in (*LATE, *(f for f, v in RECENT.items() if v <= version)) for k, n in here if files[k] == f]
         self.choices, self.ranges, self.paths, self.words = Choices(self), Ranges(self), Paths(self), Words(self)
-        self.idioms = Idioms(self)
+        self.idioms, self.xors, self.divides = Idioms(self), Xors(self), Multiples(self)
         self.same_form = [n for k, n in here if files[k] in EQUAL]
         self.loop_starts = self.headers()
         self.open: set[tuple[str, tuple[int, ...]]] = set()    # places in a loop's input that vary
@@ -139,6 +147,7 @@ class Optimizer(Rewriter, Memory):
         self.rules, self.gens, self.support = dict(self.first_rules), {}, []
         self.values, self.meaning, self.needs = {}, {}, {}
         self.arguments = self.lemma_steps = 0
+        self.divides.seen.clear()
         self.inside = False                # a block, rather than the whole program
         n = len(self.defs[self.source].inputs())
         left = n - len(self.known) - self.fixed(n)
@@ -189,6 +198,8 @@ class Optimizer(Rewriter, Memory):
         if header:
             self.arrange(steps, header)
             header = self.header(steps[-1][0])
+        elif self.choosing and self.undecided(steps[-1][0]):
+            self.as_choice(steps)
         if self.searching:
             self.explore(steps)
         if self.by_digits:
@@ -213,6 +224,50 @@ class Optimizer(Rewriter, Memory):
         if not find_iso(end, g):
             raise ProofFailed(f'{name}: the two sides end up different:\n  {term(g)}\n  {term(end)}')
         self.parts.append(Part(name, start, steps, back, goal))
+
+    def as_choice(self, steps: list[Step]) -> None:
+        """Do both sides of a test and choose, instead of going one way, where both sides only give values that are there
+        already. To compare programs, always, so that it does not matter which of the two a compiler wrote."""
+        ahead = list(steps)
+        for _ in range(MOST_CHOICES):
+            g = ahead[-1][0]
+            if not self.ends_soon(g):
+                return
+            ahead.append((self.apply(g, 'run_ite', None), 'run_ite'))
+            self.settle(ahead)
+            if 'run' not in names(ahead[-1][0]):
+                break
+        while 'run' not in names(ahead[-1][0]) and (h := next(self.results(ahead[-1][0], '-x86_choose_def'), None)):
+            ahead.append((h, '-x86_choose_def'))
+            self.settle(ahead)
+        g = ahead[-1][0]
+        more = names(g) - names(steps[-1][0])
+        if 'run' in names(g) or any(b.startswith('quote.') or b in self.defs and b in self.loop_starts for b in names(g)) or not self.widening and any(
+                box.startswith('x86_') and box not in (*COMPARE, 'x86_choose', 'x86_low64', *CUTS) or box in ('cons', 'ite') for box in more):
+            return
+        asked = [frozenset(self.uncut_origin(g, v) for v in g.source(e)) for e in g.edges() if str(g.edge_data(e).value) in COMPARE]
+        if not self.widening and len(set(asked)) < len(asked):
+            return                           # what one test says may decide the other, which paths.py sees
+        steps[:] = ahead
+        self.chosen = True
+
+    def uncut_origin(self, g: Graph, v: int) -> Any:
+        box, e = self.choices.maker(g, v)
+        return self.choices.origin(g, g.source(e)[0] if box == 'x86_low64' or box in CUTS else v)
+
+    def ends_soon(self, g: Graph) -> bool:
+        """Whether the two programs of a test have no loop and are short."""
+        todo = [b[6:] for b in names(g) if b.startswith('quote.')]
+        seen: set[str] = set()
+        while todo:
+            n = todo.pop()
+            if n in self.loop_starts or len(seen) > MOST_BLOCKS:
+                return False
+            if n in seen or n not in self.defs:
+                continue
+            seen.add(n)
+            todo += [b for b in (l.removeprefix('quote.') for l in names(self.defs[n])) if b in self.defs and not b.startswith('x86')]
+        return True
 
     def open_products(self, steps: list[Step]) -> None:
         """Rewrite 64-bit products as vector code has to work them out, from 32-bit ones."""
@@ -282,7 +337,50 @@ class Optimizer(Rewriter, Memory):
             elif m not in state:
                 state[m] = 1
                 work.append((m, iter(after[m])))
-        return found
+        return {self.lowest(n, after, steps) for n in found}
+
+    def lowest(self, start: str, after: dict[str, list[str]], steps: set[str]) -> str:
+        """`below`, for each of several tests that come one after the other. The first of all if there is nothing else."""
+        seen = [start]
+        while (n := self.below(seen[-1], after, steps)) != seen[-1]:
+            if n in seen:
+                return start
+            seen.append(n)
+        return n
+
+    def below(self, start: str, after: dict[str, list[str]], steps: set[str]) -> str:
+        """Where a loop starts, given the place that it comes back to. If that is a short test that may end the loop,
+        this is what comes after the test. The test is then done once before the loop, and once at the end of every
+        round, which takes one jump less."""
+        def goes(n: str) -> bool:
+            """Whether it comes back from here."""
+            return n == start or any(start in after[m] for m in self.until(n, start, after))
+        def work(n: str) -> int:
+            return sum(k for b, k in names(self.defs[n]).items() if b in steps and not b.startswith(('at.', 'mov', 'xchg', 'jmp', 'go')))
+        inside = [n for n in after[start] if goes(n)]
+        if work(start) > LONGEST_TEST or len(inside) != 1 or len(after[start]) < 2:
+            return start
+        rest = self.until(inside[0], start, after)
+        if not any(work(n) for n in rest):          # its test is at the end already
+            return start
+        if any(b.startswith('call') for n in (start, *rest) for b in names(self.defs[n])):       # not a loop, but a recursion
+            return start
+        n = inside[0]
+        while len(after[n]) == 1 and not steps & names(self.defs[n]).keys():       # it only goes on to another
+            n = after[n][0]
+        return n
+
+    @staticmethod
+    def until(first: str, last: str, after: dict[str, list[str]]) -> set[str]:
+        """The places that come after `first`, and it, without going on from `last`."""
+        seen: set[str] = set()
+        todo = [first]
+        while todo:
+            n = todo.pop()
+            if n not in seen and n != last:
+                seen.add(n)
+                todo += after[n]
+        return seen
 
     def last_box(self, g: Graph) -> Optional[int]:
         return next(iter(g.in_edges(g.outputs()[0])), None) if len(g.outputs()) == 1 else None
@@ -558,14 +656,20 @@ class Optimizer(Rewriter, Memory):
             yield from self.joined(g)
         if 'known_minus' in self.rules:       # x86/arithmetic/multiples.chyp is there
             yield from self.multiples(g)
+        if 'xor_same' in self.rules:          # x86/logical/optimize.chyp
+            yield from self.xors.steps(g)
         if 'choose_same' in self.rules:       # x86/flags/choices.chyp
             yield from self.choices.steps(g)
         if 'less_yes' in self.rules:          # x86/flags/ranges.chyp
             yield from self.ranges.steps(g)
         if self.paths.on:                     # x86/flags/paths.chyp
             yield from self.paths.steps(g)
+        if 'rem_is_0' in self.rules:          # x86/arithmetic/multiple.chyp
+            yield from self.divides.steps(g)
         if 'div_by_magic' in self.rules:      # and x86/arithmetic/division.chyp
             yield from self.divisions(g)
+        if 'sub_is_0' in self.rules and not self.divides.busy and not self.inside:       # last: a remainder is seen by its difference
+            yield 'sub_is_0'
 
     def opens(self, name: str) -> bool:
         return not name.startswith('x86_')
@@ -620,7 +724,7 @@ class Optimizer(Rewriter, Memory):
                 if box in cuts and len(way) > 1:
                     yield self.past_boxes(first, way, box), tuple(edges)
                     return
-                if f'low_{box[4:]}_low_{"lr"[side]}' not in rules:
+                if side > 1 or f'low_{box[4:]}_low_{"lr"[side]}' not in rules:
                     break
                 way.append((box, side))
                 v = g.target(f)[0]
@@ -675,7 +779,7 @@ class Optimizer(Rewriter, Memory):
                 rule, ways = found
                 yield self.as_shift(t[2]) if rule == 'shift' else (rule, tuple(box_at(g, e, w) for w in ways))
                 return
-            if box not in SUMS or user[0] in SUMS:
+            if box not in SUMS or user[0] in SUMS and (f is None or user[0] == 'x86_add64' or g.source(f)[0] == g.target(e)[0]):
                 continue                    # part of a longer sum, seen from its last step
 
             # the terms of the whole sum, and the boxes that add them
@@ -761,8 +865,10 @@ class Optimizer(Rewriter, Memory):
             x, by = [self.label(g, v) for v in g.source(e)]
             known, d = self.const_value(by)
             signs = box in ('x86_div', 'x86_rem')
-            if not known or not isinstance(d, int) or not 2 <= d < 2**63 or self.const_value(x)[0] or signs and x != 'x86_low64':
+            above = [] if not signs or x == 'x86_low64' else self.words.above(g, g.source(e)[0])
+            if not known or not isinstance(d, int) or not 2 <= d < 2**63 or self.const_value(x)[0] or above is None:
                 continue
+            place = (*above, e)
             power = power_of_two(d)
             if power >= 0:
                 extra = [power]
@@ -770,17 +876,19 @@ class Optimizer(Rewriter, Memory):
                 continue
             kind = DIVISIONS[box]
             if box in ('x86_rem', 'x86_urem64') and power < 0:
-                yield kind + '_by_div'
-                return
-            way = 'magic' if power < 0 else 'shift' if box in ('x86_div', 'x86_udiv64') else 'mask'
-            yield self.divide(box, by, extra, f'{kind}_by_{way}')
+                rule = kind + '_by_div'
+            else:
+                way = 'magic' if power < 0 else 'shift' if box in ('x86_div', 'x86_udiv64') else 'mask'
+                rule = self.divide(box, by, extra, f'{kind}_by_{way}')
+            yield (self.words.divided(g, rule, box, by, place) if above else rule), place
             return
 
-    def divide(self, box: str, by: str, extra: list[int], rule: str) -> str:
+    def divide(self, box: str, by: str, extra: list[int], rule: str, is_0: bool = False) -> str:
         """The rule for this divisor, with the numbers that fit it put in."""
         def slow(d: Diagram) -> int:
             x = d.inputs[0] if box.startswith('x86_u') else d.box('x86_low64', [d.inputs[0]])[0]
-            return d.box(box, [x, d.box(by, [])[0]])[0]
+            out = d.box(box, [x, d.box(by, [])[0]])[0]
+            return d.box('x86_equal', [out, d.box(self.const_label(0), [])[0]])[0] if is_0 else out
         labels = [self.const_label(v) for v in extra]
         d = Diagram(1)
         w = slow(d)

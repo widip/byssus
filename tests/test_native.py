@@ -123,7 +123,7 @@ def test_rules_at_the_edges_of_64_bits(folder):
                 args = [*args[:2], 1, *args[3:]][:n]
             assert result(left, args) == result(right, args), (name, args)
         count += 1
-    assert count == 46
+    assert count == 49
 
 
 def test_arithmetic(folder):

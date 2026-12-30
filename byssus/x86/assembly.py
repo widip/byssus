@@ -120,54 +120,64 @@ def optimize(file: str, name: str, inputs: list[Any], out: str, pointers: Option
     source = draw_asm(file, name, drawn, folder, writes, reads, void=void, kept=use.kept, least=use.arguments)
     print(f'wrote {source}')
 
-    def rewrite(path: str, function: str, values: list[Any], use: Use, apart: list[Apart]) -> Optimizer:
-        o = optimizer(path, function, values, out, use, apart, version=VERSIONS[march])
-        o.run_rules()
-        return o
-    o = deeply(lambda: rewrite(source, drawn, known, use, given.apart))
-    said = ' '.join(map(str, inputs)) or 'nothing'
-    about = f'{MADE[2:]}\n{name} of {os.path.basename(file)}, with known arguments: {said}'
-    with open(paths['.chyp'], 'w') as f:
-        f.write(o.program(about))
-    print(f'wrote {paths[".chyp"]}: {sum(p.body.num_edges() for p in o.parts)} boxes, after {o.count} rewrites')
-    with open(paths['_proof.chyp'], 'w') as f:
-        f.write(o.proof(about, drawn))
-    r = quick(lambda: check_file(paths['_proof.chyp']))
-    if not r.ok:
-        raise Rejected(rejected(r, 'the proof'))
-    print(f'wrote {paths["_proof.chyp"]}, and checked it: {r.meaning}')
-    if os.path.exists(paths['.s']):
-        os.remove(paths['.s'])         # it was about the previous version
-    add_prelude(folder, 'x86.pick')
-    rules = picks(library(folder))
-    left = [p - len(known) for p in pointers]
-    apart = [Apart(tuple(p - len(known) for p in a.pointers), a.size) for a in given.apart]
-    text = f'{MADE}\n# {name} with known arguments: {said}\n' + assembly(o.parts, rules, reads or writes, left if writes else (), apart)
+    def attempt(choosing: bool) -> tuple[bool, bool]:
+        """Whether it was written, and whether a test was written as a choice."""
+        def rewrite(path: str, function: str, values: list[Any], use: Use, apart: list[Apart]) -> Optimizer:
+            o = optimizer(path, function, values, out, use, apart, version=VERSIONS[march])
+            o.choosing = choosing
+            o.run_rules()
+            return o
+        o = deeply(lambda: rewrite(source, drawn, known, use, given.apart))
+        said = ' '.join(map(str, inputs)) or 'nothing'
+        about = f'{MADE[2:]}\n{name} of {os.path.basename(file)}, with known arguments: {said}'
+        with open(paths['.chyp'], 'w') as f:
+            f.write(o.program(about))
+        print(f'wrote {paths[".chyp"]}: {sum(p.body.num_edges() for p in o.parts)} boxes, after {o.count} rewrites')
+        with open(paths['_proof.chyp'], 'w') as f:
+            f.write(o.proof(about, drawn))
+        r = quick(lambda: check_file(paths['_proof.chyp']))
+        if not r.ok:
+            raise Rejected(rejected(r, 'the proof'))
+        print(f'wrote {paths["_proof.chyp"]}, and checked it: {r.meaning}')
+        if os.path.exists(paths['.s']):
+            os.remove(paths['.s'])         # it was about the previous version
+        add_prelude(folder, 'x86.pick')
+        rules = picks(library(folder))
+        left = [p - len(known) for p in pointers]
+        apart = [Apart(tuple(p - len(known) for p in a.pointers), a.size) for a in given.apart]
+        text = f'{MADE}\n# {name} with known arguments: {said}\n' + assembly(o.parts, rules, reads or writes, left if writes else (), apart)
 
-    # read the new assembly back: its diagram must rewrite to the same one
-    with tempfile.TemporaryDirectory() as tmp:
-        lib = os.path.join(tmp, LIBRARY)
-        shutil.copytree(PRELUDE, lib)
-        used = library(folder)
-        for path in glob.glob(os.path.join(used, '**', '*.chyp'), recursive=True):        # the rules may have been changed there
-            to = os.path.join(lib, os.path.relpath(path, used))
-            if used != folder or os.path.exists(to):
-                os.makedirs(os.path.dirname(to), exist_ok=True)
-                shutil.copy(path, to)
-        for f_name in rule_files(folder):                 # and some may be next to the program
-            if not os.path.exists(os.path.join(lib, f_name)):
-                shutil.copy(os.path.join(folder, f_name), tmp)
-        back = os.path.join(tmp, out + '.s')
-        with open(back, 'w') as f:
+        # read the new assembly back: its diagram must rewrite to the same one
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = os.path.join(tmp, LIBRARY)
+            shutil.copytree(PRELUDE, lib)
+            used = library(folder)
+            for path in glob.glob(os.path.join(used, '**', '*.chyp'), recursive=True):        # the rules may have been changed there
+                to = os.path.join(lib, os.path.relpath(path, used))
+                if used != folder or os.path.exists(to):
+                    os.makedirs(os.path.dirname(to), exist_ok=True)
+                    shutil.copy(path, to)
+            for f_name in rule_files(folder):                 # and some may be next to the program
+                if not os.path.exists(os.path.join(lib, f_name)):
+                    shutil.copy(os.path.join(folder, f_name), tmp)
+            back = os.path.join(tmp, out + '.s')
+            with open(back, 'w') as f:
+                f.write(text)
+            again = deeply(lambda: rewrite(draw_asm(back, out, out + '_read', tmp, writes, reads, void=void, least=use.arguments - len(known)), out + '_read', [],
+                                           replace(use, pointers=left), apart))
+            if not same_program(o.parts, again.parts, rules, reads or writes, left if writes else ()):
+                return False, o.chosen or again.chosen
+        with open(paths['.s'], 'w') as f:
             f.write(text)
-        again = deeply(lambda: rewrite(draw_asm(back, out, out + '_read', tmp, writes, reads, void=void, least=use.arguments - len(known)), out + '_read', [],
-                                       replace(use, pointers=left), apart))
-        if not same_program(o.parts, again.parts, rules, reads or writes, left if writes else ()):
-            raise Rejected('FAIL the assembly does not mean the same when read back, so it was not written')
-    with open(paths['.s'], 'w') as f:
-        f.write(text)
-    count = sum(l.startswith('\t') and not l.startswith('\t.') for l in text.splitlines())
-    print(f'wrote {paths[".s"]}: {count} instructions, which mean the same when read back')
+        count = sum(l.startswith('\t') and not l.startswith('\t.') for l in text.splitlines())
+        print(f'wrote {paths[".s"]}: {count} instructions, which mean the same when read back')
+        return True, o.chosen
+
+    done, chosen = attempt(True)
+    if not done and chosen:                  # the choices were not found again
+        done, _ = attempt(False)
+    if not done:
+        raise Rejected('FAIL the assembly does not mean the same when read back, so it was not written')
 
 
 def data_module(name: str, tables: dict[int, tuple[int, int]]) -> str:

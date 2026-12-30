@@ -8,6 +8,14 @@ symbol, a pair, or a program. Check after every edit, and run what you wrote:
 
 To write a program that reads or prints text, read "Programs that read and print" first.
 
+**Think in diagrams, not in text.** A term is one of many ways to write a diagram down: what counts is which box is wired to
+which. So look at the diagram before you change it, and again after:
+
+    byssus moves hello.chyp scale              # its boxes and wires, and the rules that fit
+    byssus draw hello.chyp scale               # the same as a picture, scale.svg
+
+When you explain a program or a proof to a person, show the picture, and say which boxes you mean.
+
 ## The language
 
 `;` is "then", `*` is "beside", and `*` binds tighter. `id` is a plain wire,
@@ -24,7 +32,7 @@ Operations: `add sub mul div mod eq lt` (2 -> 1), `cons` (2 -> 1), `fst snd pair
 (1 -> 1), `assoc` (key, list of pairs -> value or 0), `ite` (test, x, y -> x, or y
 when the test is 0), `run` (program, input -> output). They never fail: what is
 not a number counts as 0 in a sum, so adding a pair and 5 gives 5, and `fst` of a number
-is 0. A crossed wire gives no message, so run each definition on a small input. `let` names a diagram without making it a
+is 0. A crossed wire gives no message, so look at the wires with `byssus moves FILE NAME`, and run each definition on a small input. `let` names a diagram without making it a
 definition.
 
 A pair is `n.1 * n.2 ; cons`, and a list is pairs that end in 0:
@@ -156,14 +164,51 @@ what `byssus check` is for.
 
 ## Proofs
 
+A proof is a walk from one diagram to another. Each step finds the left side of one rule at one place in the diagram and puts the
+right side there:
+
+    import lib.laws
+
+    def double = copy ; add
+
     rewrite double_copy :
       double ; copy
       = copy ; add ; copy by double_def
       = copy ; copy * copy ; id * sw * id ; add * add by copy_add
 
-Each step names one rule, `-name` to use it backwards. A `rewrite` can be used as a
-rule, a `theorem` can't. `def f` gives the rule `f_def`; the rest are in `lib/laws.chyp`. `byssus check` has the chyp kernel verify
-every step. A `rule` is an axiom: `check` runs both sides on sample inputs,
+One step is one use of one rule at one place: two uses are two steps, and opening `f` leaves the definitions inside it closed.
+Only the wiring counts, so `sw` and the order of `*` and `;` need no step of their own. The outputs of a `copy` do have an order:
+to exchange them is a step, `copy_comm`. `-name` uses a rule backwards, `def f` gives the rule `f_def`, and a `rewrite` can be used as
+a rule (a `theorem` can't), so prove a part that you need twice on its own,
+such as `add * add ; add = id * sw * id ; add * add ; add`.
+
+| rules | what they say | import |
+| --- | --- | --- |
+| `copy_add`, `copy_mul`, `copy_cons` | `add ; copy = copy * copy ; id * sw * id ; add * add` | `lib.laws` |
+| `copy_comm`, `copy_assoc` | `copy ; sw = copy`, and three copies in either order | `lib.laws` |
+| `copy_del_l`, `copy_del_r`, `del_add` | a copy that is thrown away, a result that is thrown away | `lib.laws` |
+| `fst_cons`, `snd_cons`, `unpair_cons` | `cons ; copy ; fst * snd = id * id` | `lib.laws` |
+| `regroup_mul`, `regroup_add` | `id * add ; add = add * id ; add` | `lib.laws`, `lib.loops` |
+| `turn_add`, `turn_mul` | `add = sw ; add` | `lib.loops` |
+
+For others: `grep -rnE '^(rule|rewrite) .*add' lib/`.
+
+**Look at the diagram** when a step does not hold, when you don't know which rule comes next, or when more than about four wires are around.
+Put in the file only the steps that you are sure of, and ask
+
+    byssus moves hello.chyp scale_copy --to 'mul ; id * n.1 ; copy * copy ; id * sw * id ; add * add'
+
+It shows the diagram after the last step as a table of boxes and wires, and every imported rule that fits, with the boxes that it replaces and the
+diagram that it gives. `--near 3,4` keeps the rules that replace those boxes, `--by=-double_def` only that rule, and `--take 2` writes
+move 2 of the same list into the file, with the wires right. Repeat until a move says `REACHES IT`.
+
+Compare both ends before you start. Often it works to open definitions (`f_def`), move copies towards the inputs (`copy_add`),
+regroup, and close the definitions (`-f_def`).
+
+A person can do the same with the mouse: add `--page`. Each step is written to the file, and the page follows the file, so you can both work
+on one proof. `byssus draw hello.chyp scale_copy` makes a page with a picture of every step, to show what you proved.
+
+`byssus check` has the chyp kernel verify every step. A `rule` is an axiom: `check` runs both sides on sample inputs,
 rejects it if they differ, and lists it as "assumes" if it cannot be run. That goes
 for every rule that a proof uses, also from an imported file. Samples can miss a false rule, and one false rule proves anything, so
 `check` names the rules of yours that a proof rests on ("only if these rules hold"), and `check --strict` exits with 1 for them. Prove

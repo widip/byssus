@@ -4,6 +4,8 @@
 # and 9 times a number. The address (%rax,%rcx,4) is rax + 4*rcx.
 import lib.x86.shift.pick
 
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
 gen n.3 : 0 -> 1
 gen n.4 : 0 -> 1
 gen n.5 : 0 -> 1
@@ -14,8 +16,20 @@ def x86.leaq.sum = x86_add64                                   # x, y -> x + y, 
 def x86.leaq.2 = copy ; id * (id * n.2 ; x86_mul64) ; x86_add64    # x -> x + 2*x, as (x,x,2)
 def x86.leaq.4 = copy ; id * (id * n.4 ; x86_mul64) ; x86_add64
 def x86.leaq.8 = copy ; id * (id * n.8 ; x86_mul64) ; x86_add64
+def x86.leaq.minus = x86_sub64                                 # x, y -> x - y for a known y, as -y(x)
+def x86.leaq.twice = id * n.1 ; x86_shl64                      # x -> 2*x, as (x,x)
+def x86.leaq.times_4 = id * n.2 ; x86_shl64                    # x -> 4*x, as 0(,x,4)
+def x86.leaq.times_8 = id * n.3 ; x86_shl64
 rewrite lea_sum : x86_add64
   = x86.leaq.sum by -x86.leaq.sum_def
 rule pick_times_3 : id * n.3 ; x86_mul64 = x86.leaq.2
 rule pick_times_5 : id * n.5 ; x86_mul64 = x86.leaq.4
 rule pick_times_9 : id * n.9 ; x86_mul64 = x86.leaq.8
+rewrite lea_minus : x86_sub64
+  = x86.leaq.minus by -x86.leaq.minus_def
+rewrite lea_twice : id * n.1 ; x86_shl64
+  = x86.leaq.twice by -x86.leaq.twice_def
+rewrite lea_times_4 : id * n.2 ; x86_shl64
+  = x86.leaq.times_4 by -x86.leaq.times_4_def
+rewrite lea_times_8 : id * n.3 ; x86_shl64
+  = x86.leaq.times_8 by -x86.leaq.times_8_def

@@ -40,12 +40,69 @@ rewrite xor_zero_low : x86_low64 * n.0 ; x86_xor
   = n.64 * id * n.0 ; wrap * id ; add by x86_low64_def
   = n.64 * id ; wrap by wrap_number
   = x86_low64 by -x86_low64_def
-rule low_xor       : x86_low64 * x86_low64 ; x86_xor ; x86_low64 = x86_low64 * x86_low64 ; x86_xor
+rewrite xor_zero_low32 : x86_low32 * n.0 ; x86_xor
+  = x86_low32 * n.0 ; bxor by x86_xor_def
+  = x86_low32 * n.0 ; add by xor_none
+  = n.32 * id * n.0 ; wrap * id ; add by x86_low32_def
+  = n.32 * id ; wrap by wrap_number
+  = x86_low32 by -x86_low32_def
+rewrite low_xor : x86_low64 * x86_low64 ; x86_xor ; x86_low64
+  = n.64 * n.64 * id * n.64 * id ; id * wrap * wrap ; id * bxor ; wrap by simp(+nodefs, x86_low64_def, x86_xor_def)
+  = n.64 * id * id ; (copy ; id * copy) * id * id ; sw[0, 1, 3, 2, 4] ; id * wrap * wrap ; id * bxor ; wrap by simp(+nodefs, dup_n.64)
+  = n.64 * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; bxor by cut_xor_cut
+  = x86_low64 * x86_low64 ; x86_xor by simp(+nodefs, dup_n.64, x86_low64_def, x86_xor_def)
+rewrite low_xor32 : x86_low32 * x86_low32 ; x86_xor ; x86_low32
+  = n.32 * n.32 * id * n.32 * id ; id * wrap * wrap ; id * bxor ; wrap by simp(+nodefs, x86_low32_def, x86_xor_def)
+  = n.32 * id * id ; (copy ; id * copy) * id * id ; sw[0, 1, 3, 2, 4] ; id * wrap * wrap ; id * bxor ; wrap by simp(+nodefs, dup_n.32)
+  = n.32 * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; bxor by cut_xor_cut
+  = x86_low32 * x86_low32 ; x86_xor by simp(+nodefs, dup_n.32, x86_low32_def, x86_xor_def)
 
 # --- cutting the result to 64 bits is cutting both inputs, bit by bit
-rule xor_low : x86_xor ; x86_low64 = x86_low64 * x86_low64 ; x86_xor
+rewrite xor_low : x86_xor ; x86_low64
+  = n.64 * id * id ; id * bxor ; wrap by simp(+nodefs, x86_low64_def, x86_xor_def)
+  = n.64 * id * id ; copy * id * id ; id * wrap * id ; id * bxor ; wrap by -cut_xor
+  = n.64 * id * id ; copy * id * id ; id * wrap * id ; id * sw ; id * bxor ; wrap by xor_turn
+  = n.64 * id * id ; copy * id * id ; id * wrap * id ; id * sw ; copy * id * id ; id * wrap * id ; id * bxor ; wrap by -cut_xor
+  = n.64 * id * id ; (copy ; id * copy) * id * id ; sw[0, 1, 3, 2, 4] ; id * wrap * wrap ; id * sw ; id * bxor ; wrap by simp(+nodefs, dup_n.64)
+  = n.64 * id * id ; (copy ; id * copy) * id * id ; sw[0, 1, 3, 2, 4] ; id * wrap * wrap ; id * bxor ; wrap by -xor_turn
+  = n.64 * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; bxor by cut_xor_cut
+  = x86_low64 * x86_low64 ; x86_xor by simp(+nodefs, dup_n.64, x86_low64_def, x86_xor_def)
+rewrite xor_low32 : x86_xor ; x86_low32
+  = n.32 * id * id ; id * bxor ; wrap by simp(+nodefs, x86_low32_def, x86_xor_def)
+  = n.32 * id * id ; copy * id * id ; id * wrap * id ; id * bxor ; wrap by -cut_xor
+  = n.32 * id * id ; copy * id * id ; id * wrap * id ; id * sw ; id * bxor ; wrap by xor_turn
+  = n.32 * id * id ; copy * id * id ; id * wrap * id ; id * sw ; copy * id * id ; id * wrap * id ; id * bxor ; wrap by -cut_xor
+  = n.32 * id * id ; (copy ; id * copy) * id * id ; sw[0, 1, 3, 2, 4] ; id * wrap * wrap ; id * sw ; id * bxor ; wrap by simp(+nodefs, dup_n.32)
+  = n.32 * id * id ; (copy ; id * copy) * id * id ; sw[0, 1, 3, 2, 4] ; id * wrap * wrap ; id * bxor ; wrap by -xor_turn
+  = n.32 * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; bxor by cut_xor_cut
+  = x86_low32 * x86_low32 ; x86_xor by simp(+nodefs, dup_n.32, x86_low32_def, x86_xor_def)
 rule or_low  : x86_or ; x86_low64 = x86_low64 * x86_low64 ; x86_or
 rewrite or_comm : sw ; x86_or
   = sw ; bor by x86_or_def
   = bor by -or_turn
   = x86_or by -x86_or_def
+
+# --- a number and itself cancel, wherever they are: x ^ (y ^ x) = y. `cancelled` in x86/xors.py brings them together
+rewrite xor_same : copy ; x86_xor
+  = copy ; bxor by x86_xor_def
+  = del * n.0 by xor_self
+rewrite xor_same_r : copy * id ; id * x86_xor ; x86_xor
+  = copy * id ; x86_xor * id ; x86_xor by -xor_assoc
+  = del * n.0 * id ; x86_xor by xor_same
+  = del * (id * n.0 ; x86_xor) by -xor_comm
+rewrite xor_same_low : copy ; x86_low64 * x86_low64 ; x86_xor
+  = x86_low64 ; copy ; x86_xor by simp(+nodefs, dup_x86_low64)
+  = x86_low64 ; del * n.0 by xor_same
+  = del * n.0 by simp(+nodefs, drop_x86_low64)
+rewrite xor_same_low_r : copy * id ; x86_low64 * x86_low64 * id ; id * x86_xor ; x86_xor
+  = x86_low64 * id ; copy * id ; id * x86_xor ; x86_xor by simp(+nodefs, dup_x86_low64)
+  = x86_low64 * id ; del * (id * n.0 ; x86_xor) by xor_same_r
+  = del * (id * n.0 ; x86_xor) by simp(+nodefs, drop_x86_low64)
+rewrite xor_same_low32 : copy ; x86_low32 * x86_low32 ; x86_xor
+  = x86_low32 ; copy ; x86_xor by simp(+nodefs, dup_x86_low32)
+  = x86_low32 ; del * n.0 by xor_same
+  = del * n.0 by simp(+nodefs, drop_x86_low32)
+rewrite xor_same_low32_r : copy * id ; x86_low32 * x86_low32 * id ; id * x86_xor ; x86_xor
+  = x86_low32 * id ; copy * id ; id * x86_xor ; x86_xor by simp(+nodefs, dup_x86_low32)
+  = x86_low32 * id ; del * (id * n.0 ; x86_xor) by xor_same_r
+  = del * (id * n.0 ; x86_xor) by simp(+nodefs, drop_x86_low32)

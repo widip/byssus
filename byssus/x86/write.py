@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 import os
+import re
 from copy import copy
-from typing import Any
+from typing import Any, Optional
 
 from ..diagram import Unsupported
 from ..partly import pairs_at
 from ..shapes import ANY_SHAPE, kinds, rows
 from .execute import SYSCALLS
 from .native import ARGS, NOT_EQUAL, NUMBER, PAIR, RESULTS, TOO_BIG, TOO_DEEP, Compiler, Function, TooMany, pair_count
-from .moves import in_order, set_number
+from .moves import PARTS, SPANS, in_order, set_number, span
 from .pieces import ADDRESSES, CLIB, DEVICES, LINUX_CALLS, PLACES, SHORT, Held, Hints, Piece, outside
 from .plan import after_each, free, homes, soonest
 from .registers import REG
@@ -43,11 +44,11 @@ def numbered(s: Any) -> list[bool]:
     return [r for r, k in zip(rows(s), kinds(s)) if k == 'number']
 
 
-def written(c: Compiler, f: Function) -> str:
+def written(c: Compiler, f: Function, ready: Optional[Writer] = None) -> str:
     """The text of a function."""
     labels = c.labels.copy()
     try:
-        w = Writer(c, f)
+        w = ready or Writer(c, f)
         text = w.run()
     except TooMany:
         c.labels = labels
@@ -134,6 +135,15 @@ class Writer:
         self.world = set().union(*(b.world for b in self.blocks.values()))
         self.given = [v for v in self.given if v not in self.world]
 
+    def needed(self) -> set[str]:
+        """The boxes of this function that become instructions. A sum that always fits is without its .jo."""
+        out = set()
+        for self.key, b in self.blocks.items():
+            out |= {op.box.removesuffix('.jo') if op.box.endswith('.jo') and self.fits(b, op.box, op.args) else op.box for op in b.ops}
+            if b.test and b.test.box.endswith('.jne'):
+                out.add(b.test.box)
+        return out
+
     # --- numbers that are not at the end of the range
     def limits(self) -> dict[str, dict[Any, set[Var]]]:
         """Which inputs of pieces are less than some number, or greater than one, on every way to the piece. Those are not
@@ -164,10 +174,21 @@ class Writer:
         """Whether this instruction in this piece can't give a number that is too big. A number that was made in the piece itself
         is only tested at its end."""
         source, to = args
+        if box in ('x86.addq.jo', 'x86.subq.jo') and span(box[:-3], *(self.span(b, o) for o in args)):
+            return True
         less, more = (self.apart[n][self.key] for n in ('less', 'more'))
         if box == 'x86.addq.jo':
             return source == 1 and to in less or to == 1 and source in less
         return box == 'x86.subq.jo' and source == 1 and to in more
+
+    def span(self, b: Block, o: Operand, deep: int = 4) -> Optional[tuple[int, int]]:
+        """The least and the greatest number that this can be, if that is seen in the piece itself."""
+        if isinstance(o, int):
+            return o, o
+        op = next((op for op in b.ops if o in op.outs), None)
+        if op is None or deep == 0 or op.box.removesuffix('.jo') not in SPANS:
+            return None
+        return span(op.box.removesuffix('.jo'), *(self.span(b, a, deep - 1) for a in op.args[:2]))
 
     # --- pairs in memory: who still needs them
     def handed(self, p: Piece) -> list[list[Any]]:
@@ -568,10 +589,28 @@ class Writer:
         """The register an operand is in, after putting it in one if it is a constant."""
         if isinstance(o, Var):
             return where[o]
-        r = self.fresh(busy)
+        r = self.loaded(o, busy)
+        if r is None:
+            r = self.fresh(busy)
+            self.load(o, r)
         busy.add(r)
-        self.load(o, r)
         return r
+
+    def loaded(self, n: int, busy: set[str]) -> Optional[str]:
+        """A register where this large number still is, from an instruction or two ago."""
+        if -2**31 <= n < 2**31:
+            return None
+        changed: set[str] = set()
+        for line in reversed(self.lines):
+            m = re.fullmatch(r'\t(\w+)\t(.*?)(?:, )?%?(\w+)', line)
+            if line.startswith('\tjo\t'):
+                continue
+            if not m or m[1] not in ('movabsq', 'movq', 'leaq', 'addq', 'subq', 'imulq', 'andq', 'orq', 'xorq', 'cmpq') or m[3] not in POOL:
+                return None
+            if m[1] == 'movabsq' and m[2] == f'${n}' and m[3] not in changed | busy:
+                return m[3]
+            changed.add(m[3])
+        return None
 
     def load(self, n: int, r: str) -> None:
         self.put(set_number(n, r))
@@ -652,6 +691,11 @@ class Writer:
             self.used.add(self.jne)
             kept = args[1] if isinstance(args[1], Var) else args[0]
             where[out] = self.own(kept, where, now, later, busy)
+        elif box in PARTS:                      # the lower part of a register to a whole one, with its sign
+            assert out
+            source = self.held(args[0], where, busy)
+            where[out] = self.fresh({where[v] for v in later if v in where})
+            self.put(f'{box[4:]} %{SMALL[source][PARTS[box]]}, %{where[out]}')
         elif box == 'x86.set':
             assert out
             self.compare(args[:2], op.test, where, busy)
@@ -842,7 +886,7 @@ class Writer:
         where.update(zip(given, RESULTS))
         if checked:
             where[numbers[0]] = TROUBLE
-            if f.stops and given:                # it stopped somewhere on its way: what it gives is 0 then, as in process.chyp
+            if f.stops and given and not self.asked_at_once(b, op, given):       # it stopped somewhere on its way: what it gives is 0 then, as in process.chyp
                 label = self.new_label('went_well')
                 self.put(f'cmpq $0, %{TROUBLE}')
                 self.put(f'je {label}')
@@ -853,6 +897,12 @@ class Writer:
             self.put(f'cmpq $0, %{TROUBLE}')
             self.put(f'jne {self.out}')
             self.used.add(self.out)
+
+    def asked_at_once(self, b: Block, op: Op, given: list[Var]) -> bool:
+        """Whether the piece ends with a test if it stopped, and what it gives is only used if not."""
+        if op is not b.ops[-1] or not b.test or b.test.test not in ('e', 'ne') or not any(a is op.outs[0] for a in b.test.args) or 0 not in b.test.args:
+            return False
+        return not variables(b.outputs[b.test.test == 'e']) & set(given)
 
     def move(self, moves: list[tuple[str, Any]]) -> None:
         """Set several registers at once."""

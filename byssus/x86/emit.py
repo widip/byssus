@@ -21,6 +21,7 @@ from ..loader import Loaded, constant, load, topological
 from ..rewriter import Part
 from ..specialize import PRELUDE
 from ..numbers import signed
+from .decide import WIDE
 from .said import Apart
 from .moves import in_order
 from .places import Bytes, firsts, known_apart
@@ -57,14 +58,14 @@ class Picks:
     def __init__(self, prog: Loaded) -> None:
         self.of: dict[tuple[str, ...], Choice] = {}
         self.unless: dict[str, str] = {}             # a condition -> the opposite one
-        self.apart: dict[str, str] = {}              # a box -> an instruction that keeps both operands
+        self.apart: dict[tuple[str, ...], str] = {}  # a box, and a constant before it -> an instruction that keeps the operands
         turned: list[set[str]] = []
         for name, rule in prog.state.rules.items():
             left, right = boxes(rule.lhs), boxes(rule.rhs)
             if name.startswith('turn_') and left == right:
                 turned.append(instructions(left))
             elif name.startswith('lea_'):
-                self.apart[left[0]] = right[0][len('x86.'):]
+                self.apart[tuple(sorted(left))] = right[0][len('x86.'):]
             elif name.startswith('pick_') and left[0].startswith('x86.if_') and left[1:] == ['x86_not']:
                 self.unless[left[0][len('x86.if_'):]] = right[0][len('x86.if_'):]
             elif name.startswith('pick_') and all(b.startswith(('x86_', 'n.')) for b in left):
@@ -115,6 +116,7 @@ def picks(folder: str = PRELUDE) -> Picks:
 WITH_CARRY = ('x86_adc64', 'x86_sbb64', 'x86_borrows64')
 CARRIES = ('x86_below', 'x86_below32', 'x86_carry64', 'x86_bt64')          # boxes that an instruction leaves in the carry flag
 KEEPS_FLAGS = ('movq', 'movl', 'movabsq', 'leaq', 'movslq')
+SETS_FLAGS = ('addq', 'subq', 'andq', 'orq', 'xorq', 'negq', 'shlq', 'shrq', 'sarq')         # by their result, which is not 0 places for a shift
 
 
 class Var:
@@ -372,6 +374,12 @@ class Program:
                     b.ops.remove(made)
         for op in list(b.ops):
             box, out, args = op
+            if box == 'x86_equal' and args[1] == 0 and args[0] not in after and uses[args[0]] == 1 and (
+                    made := next((o for o in b.ops if o[1] is args[0] and len(o[2]) == 2 and o[0] in self.rules.single and self.rules.get(o[0]).flag), None)):
+                b.ops[b.ops.index(op)] = ('not ' + made[0], out, made[2])
+                b.ops.remove(made)
+        for op in list(b.ops):
+            box, out, args = op
             made = next((o for o in b.ops if box == 'x86_choose' and o[1] is args[0] and o[0] != 'x86_choose' and len(o[2]) == 2
                          and o[0] in self.rules.single and self.rules.get(o[0]).flag), None)
             if made and args[0] not in after and uses[args[0]] == 1:
@@ -597,6 +605,9 @@ class Emitter:
             flag = self.compare(box.split()[1], left, right, where, now | {k for k, x in where.items() if x in (r, other)})
             self.put(f'cmov{flag if swap else self.rules.opposite(flag)} %{other}, %{r}')
             return r
+        if box.startswith('not '):
+            flag = self.rules.opposite(self.compare(box[4:], *args, where, now))
+            return self.set(flag, where, now)
         if box.startswith(WITH_CARRY):
             box, *how = box.split()
             name = self.rules.get(box).name.removesuffix('.c')
@@ -678,11 +689,12 @@ class Emitter:
             if c.turns and self.turned(a, b, where, later):
                 a, b = b, a
             small = isinstance(b, int) and -2**31 <= b < 2**31
-            if (box in self.rules.apart and isinstance(a, Var) and (isinstance(b, Var) and a is not b or small)
+            minus = box == 'x86_sub64'
+            if ((box,) in self.rules.apart and isinstance(a, Var) and (isinstance(b, Var) and a is not b and not minus or small and b != -2**31)
                     and (self.pick.random() < (0.7 if a in later else 0.3) if self.pick else a in later)):
                 # no copy of a is needed when the answer goes to a register of its own
                 r = self.fresh(where, now | later)
-                self.put(f'leaq {b}(%{where[a]}), %{r}' if small else f'leaq (%{where[a]},%{where[b]}), %{r}')
+                self.put(f'leaq {-b if minus else b}(%{where[a]}), %{r}' if small else f'leaq (%{where[a]},%{where[b]}), %{r}')
                 return r
             if a is not b and isinstance(b, Var) and not (isinstance(a, Var) and a not in later):
                 now = now | {b}
@@ -711,7 +723,13 @@ class Emitter:
         if name[:3] in ('shl', 'shr', 'sar', 'rol', 'ror'):
             if not isinstance(args[1], int):
                 raise Unsupported('a shift by an unknown number of places cannot be written as assembly yet')
-            r = own(args[0])
+            a, by = args
+            if (isinstance(a, Var) and (as_lea := self.rules.apart.get(tuple(sorted((box, atom(by))))))
+                    and (self.pick.random() < (0.7 if a in later else 0.3) if self.pick else a in later)):
+                r = self.fresh(where, now | later)
+                self.put(f'leaq (%{where[a]},%{where[a]}), %{r}' if as_lea == 'leaq.twice' else f'leaq 0(,%{where[a]},{as_lea.split("_")[1]}), %{r}')
+                return r
+            r = own(a)
             short = name.endswith('l')
             self.put(f'{name} ${args[1] % (32 if short else 64)}, %{LOW32[r] if short else r}')
             self.widen(c, r)
@@ -727,11 +745,7 @@ class Emitter:
         if name == 'cqto':
             return self.divide(c, args, where, now, later)
         if c.names[-1] == 'set':
-            flag = self.compare(box, args[0], args[1], where, now)
-            r = self.fresh(where, now)
-            self.put(f'set{flag} %{LOW8[r]}')
-            self.put(f'movzbl %{LOW8[r]}, %{LOW32[r]}')
-            return r
+            return self.set(self.compare(box, args[0], args[1], where, now), where, now)
         if c.names != ['testq', 'cmovq']:
             raise Unsupported(f'writing {" and ".join(c.names)} for the box {box} is not supported')
         test, a, b = args
@@ -741,6 +755,12 @@ class Emitter:
         r = own(a)
         self.put(f'{name} %{t}, %{t}')
         self.put(f'cmov{c.flag} %{other}, %{r}')
+        return r
+
+    def set(self, flag: str, where: dict[Var, str], now: set[Var]) -> str:
+        r = self.fresh(where, now)
+        self.put(f'set{flag} %{LOW8[r]}')
+        self.put(f'movzbl %{LOW8[r]}, %{LOW32[r]}')
         return r
 
     def other(self, v: Var, where: dict[Var, str], now: set[Var], later: set[Var]) -> str:
@@ -837,7 +857,8 @@ class Emitter:
             return c.flag
         left = self.held(a, where, live)
         if isinstance(b, int) and b == 0 and (zero := self.rules.of.get(tuple(sorted((box, 'n.0'))))):
-            self.put(f'{zero.name} %{left}, %{left}')
+            if not self.told(left):
+                self.put(f'{zero.name} %{left}, %{left}')
             return zero.flag
         right = self.operand(b, where, live)
         if c.name.endswith('l'):
@@ -845,9 +866,22 @@ class Emitter:
         self.put(f'{c.name} {right}, %{left}')
         return c.flag
 
+    def told(self, r: str) -> bool:
+        """Whether the flags already say if this register is 0 or negative, since the instruction that wrote it."""
+        for line in reversed(self.lines):
+            name, *rest = line.split()
+            to = rest[-1] if rest else ''
+            if name in SETS_FLAGS:
+                return to == '%' + r and not rest[0].startswith('$0')
+            if name not in KEEPS_FLAGS or to in ('%' + r, '%' + LOW32[r]):
+                return False
+        return False
+
     def test(self, b: Block, where: dict[Var, str], live: set[Var]) -> None:
         assert b.branch
         box, left, right, yes, no = b.branch
+        if not self.pick or self.pick.random() < 0.8:
+            self.ready(b, where, live)
         last = self.lines[-1].split() if self.lines else []
         if (box == 'x86_equal' and isinstance(right, int) and right == 0 and isinstance(left, Var)
                 and left not in yes.before() | no.before() and b.ops and b.ops[-1][1] is left
@@ -876,6 +910,23 @@ class Emitter:
         self.block(no, dict(where))
         self.lines.append(there + ':')
         self.block(yes, dict(where))
+
+    def ready(self, b: Block, where: dict[Var, str], live: set[Var]) -> None:
+        """Before the test at the end of a loop, move what the next round needs to its place, if the test and the way out
+        find what they need there too. Then one jump goes round."""
+        assert b.branch
+        _, left, right, yes, no = b.branch
+        for arm, other in ((yes, no), (no, yes)):
+            if not arm.jump or arm.ops or arm.jump[0] not in self.at:
+                continue
+            regs, args = self.at[arm.jump[0]][1], arm.jump[1]
+            there = {v: r for r, v in zip(regs, args) if isinstance(v, Var)}
+            others = (needs([left, right]) | other.before()) - there.keys()
+            if any(where[v] in regs for v in others):
+                continue
+            self.move([(r, v if isinstance(v, int) else where[v]) for r, v in zip(regs, args)])
+            where.update(there)
+            return
 
     def go(self, loop: str, args: list[Value], where: dict[Var, str]) -> None:
         first = loop not in self.at
@@ -937,10 +988,10 @@ def weight(lines: tuple[tuple[int, int], ...]) -> int:
 
 
 def cost(text: str) -> int:
-    """How many instructions there are, where one in a loop counts as ten."""
+    """How many instructions there are, where one in a loop counts as ten, and an exchange takes as long as three moves."""
     lines = [l.split() for l in text.splitlines() if l.strip()]
     labels = {l[0][:-1]: i for i, l in enumerate(lines) if l[0].endswith(':')}
-    return weight(tuple((int(l[0][0] != '.' and l[0][-1] != ':'), labels[l[1]] if l[0][0] == 'j' and l[0][-1] != ':' else -1) for l in lines))
+    return weight(tuple((3 if l[0] == 'xchgq' else int(l[0][0] != '.' and l[0][-1] != ':'), labels[l[1]] if l[0][0] == 'j' and l[0][-1] != ':' else -1) for l in lines))
 
 
 # ------------------------------------------------------------ do two programs do the same steps?
@@ -957,6 +1008,8 @@ def same_program(first: list[Part], second: list[Part], rules: Picks, reads: boo
 
     terms: dict[str, list[str]] = {}         # what an xor puts together, however it is grouped
 
+    differ: dict[str, list[str]] = {}        # two values that are equal when this is 0
+
     def digest(box: str, args: list[str]) -> str:
         if box in ('x86_and', 'x86_or') and args[0] == args[1]:
             return args[0]                   # and_same, or_same: here every value is a register, which has 64 bits
@@ -967,8 +1020,22 @@ def same_program(first: list[Part], second: list[Part], rules: Picks, reads: boo
             args = [str(int(args[0]) % 2 ** LOW_BITS[box]), *args[1:]]
         if box == 'x86_adc64':
             args = sorted([args[0], args[2]]) + [args[1]]
+        if box == 'x86_equal' and '0' in args and (two := differ.get(args[args[0] == '0'])):
+            args = two                       # a difference is 0 when the two are equal, and `subq` sets the flags like `cmpq`
+        apart = args
+        if box in WIDE:
+            return digest('x86_low32', [digest(WIDE[box], args)])
+        if box == 'x86_sub64' and args[0] == '0':
+            box, args = 'x86_mul64', [args[1], '-1']
+        if box == 'x86_sub64' and args[1].lstrip('-').isdigit():
+            box, args = 'x86_add64', [args[0], str(signed(-int(args[1]), 64))]          # as `leaq -5(%rax)` does
+            apart = [args[0], str(signed(-int(args[1]), 64))]
+        elif box == 'x86_add64' and args[1].lstrip('-').isdigit():
+            apart = [args[0], str(signed(-int(args[1]), 64))]
         turns = box in rules.single and rules.single[box].turns or box == 'x86_carry64'
         out = hashlib.sha256(' '.join([box, *(sorted(args) if turns else args)]).encode()).hexdigest()
+        if box == 'x86_sub64' or box == 'x86_add64' and apart is not args:
+            differ[out] = apart
         if box == 'x86_xor':
             terms[out] = args
             if len(args) == 1:

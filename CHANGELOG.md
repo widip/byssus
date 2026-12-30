@@ -10,7 +10,7 @@ with proofs for the steps that changed it.
 - `byssus run FOLDER ARGUMENTS` runs a folder of Chyp files as a program. The folder needs nothing but its own code:
   `byssus run examples/search -n TODO .` runs a file searcher, in the clone of byssus. The first run compiles the searcher.
 - `--release`, for `run` and `compile`, runs the strongest supercompiler first. That specializes calls whose first inputs are written in the program: a small
-  interpreter with the factorial in it goes from 1,574 instructions to 260. Programs whose loops work on memory, such as the file searcher, gain nothing.
+  interpreter with the factorial in it goes from 1,606 instructions to 292. Programs whose loops work on memory, such as the file searcher, gain nothing.
 - `examples/from-python` translates a small part of Python into Chyp: functions, whole numbers, pairs, `if`, `while`, `for`, `break` and `print`. It refuses the rest, with
   the line and the reason. That a translation does what Python does is tested, not proved.
 - `byssus compile` makes a native program for Linux on x86-64, without libc: whole numbers, lists, strings, files, the network, installed C libraries.
@@ -18,8 +18,9 @@ with proofs for the steps that changed it.
   AGENTS.md lists them next to their C.
 - `compile` reads the assembly that it wrote back, and compares every way through each function with the diagram of its instructions. If they differ, there is no
   program. It names the functions that it could not follow. Whether the diagrams do what the source says is tested, not proved.
-- `compile` shares work over the cores by itself, when `main` calls a program that calls itself several times side by side and the answer is a number. Three such
-  programs took about a third to 40% of the time with one thread, on 4 cores. `--threads 1` turns sharing off. Sharing is tested, not proved.
+- `compile` shares work over the cores by itself, when `main` calls a program that calls itself several times side by side. The answer can be a number, a pair, a list or a tree. Three such
+  programs with a number as answer took about a third to 40% of the time with one thread, on 4 cores; sorting a list took 57%. `--threads 1` turns sharing off. That the
+  answers of the parts give the answer of the whole is proved in Chyp, in `byssus-proofs`. That the compiled program does the same is tested, not proved.
 - `byssus-linux-x86_64`, attached to this release: a live shell for Chyp and `byssus run` in one native program, written in Chyp, that
   needs nothing installed. The other commands need Python and the byssus package. Numbers in it have 64 bits. Tested, not proved, and tried on Linux 6.18 only.
 
@@ -30,8 +31,13 @@ with proofs for the steps that changed it.
 - x86-64 assembly is a source language, like Chyp: from gcc, from clang or written by hand. `byssus optimize` rewrites it and can fix its inputs, `byssus equal`
   proves two functions equal, `byssus execute` runs a whole program step by step, and `byssus asm` draws it. Not all of x86-64: of the 130 functions of zlib 1.3.1,
   compiled by `gcc -O2`, byssus reads 37. Most of the others call a function of another file.
+- `optimize` writes the test of a loop at its end, `x % d == 0` as one product and one comparison, and a branch that only picks a value without a jump. Of nine loops from
+  Rosetta Code, compiled by `gcc -O0`, it made six about as fast as `gcc -O3` does. The other three take 21 to 48% longer. The proof covers these steps too, and four of the laws
+  that they use are only tested: `rem_is_0`, `urem_is_0`, `rem_is_0_mask` and `low_rem`.
 - `optimize` takes functions that read memory and test a length that isn't known, such as rapidhash for keys of up to 16 bytes. Loops that read memory are still refused.
 - `byssus check` says what each proof rests on, and refuses what it can't see to be true. `byssus draw` shows a proof as pictures.
+- `byssus moves` shows a proof as a diagram with the rules that fit it, and writes the one that you choose as the next step: in text for an agent, or with
+  `--page` in the browser with the mouse. Every step goes through `byssus check` like any other.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
   can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
 - `theorems/`: a library of pure mathematics in Chyp, 88 theories and 4,834 theorems.
@@ -39,7 +45,7 @@ with proofs for the steps that changed it.
   separate parts can change order. That Linux keeps the laws about files is assumed: they are tested on real files, not proved.
 - `theorems/unification` proves that `unify` gives the most general answer, with 48,000 steps in place of 115,000. That the
   programs in it always end is taken on trust. Chyp accepts every theory in `theorems/`, which takes about half an hour on 4 cores.
-- `byssus-proofs`, attached to this release, has the proofs of eleven library theorems that are too long for the repository. Its
+- `byssus-proofs`, attached to this release, has the proof about sharing work, and those of eleven library theorems that are too long for the repository. Its
   README says which of them were checked again in this form: the longest was not, to the end. It also has AlphaEvolve's 4×4 matrix
   product with 48 multiplications, and the rational version by Dumas, Pernet and Sedoglavic, derived from the general theorem in `theorems/bilinear`, also for matrices
   cut into blocks again and again.
@@ -47,24 +53,24 @@ with proofs for the steps that changed it.
 
 **What is proved, and what is trusted**
 
-The library has 1,984 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 877 laws:
+The library has 2,044 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 892 laws:
 
 | Laws | | |
 |---|---|---|
-| Proved in Chyp | 1,107 | 56% |
+| Proved in Chyp | 1,152 | 56% |
 | Follow from other laws, and the proofs are not written in Chyp yet | 40 | 2% |
-| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 306 | 15% |
-| True if every program is a function: its result can be copied and erased | 302 | 15% |
-| Only tested | 229 | 12% |
+| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 316 | 16% |
+| True if every program is a function: its result can be copied and erased | 303 | 15% |
+| Only tested | 233 | 11% |
 
-The code of byssus is about 18,200 lines of Python, without empty lines and comments:
+The code of byssus is about 19,900 lines of Python, without empty lines and comments:
 
 | Code | | What checks what it makes |
 |---|---|---|
 | Finding proofs, optimizing, picking instructions, specializing | 33% | a proof, or, for the assembly of `optimize`, reading it back |
 | byssus's checker, a copy of Chyp's, and what reads the files | 22% | Chyp accepts the same proofs, step by step |
-| Compiler | 24% | tests, and reading its assembly back, from the picked instructions on |
-| Commands and the rest | 10% | nothing is claimed about it |
+| Compiler | 23% | tests, and reading its assembly back, from the picked instructions on |
+| Commands and the rest | 11% | nothing is claimed about it |
 | Turning assembly into diagrams | 8% | tests on the processor |
 | Python runtime | 3% | tests |
 

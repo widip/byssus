@@ -23,12 +23,12 @@ def deep.end = del ; n.0
 def deep.more = copy ; (id * n.1 ; sub ; deep) * id ; sw ; sub
 def deep = copy ; (id * quote.deep.more * quote.deep.end ; ite) * id ; run
 """
-# main -> the troubles it can have, and arguments that give some of them. Every program has 3: `enter` in process.chyp adds 8
+# main -> the troubles it can have, and arguments that give some of them. One that can't stop has none
 # to an address, and the compiler does not know that this always fits.
 PROGRAMS = {
-    'nothing': ('def main = del * del * n.0 * id ; cons', {3}, {}),
+    'nothing': ('def main = del * del * n.0 * id ; cons', set(), {}),
     'count': ('def main = one.argument ; del * id ; n.0 * id ; cons', {1, 2, 3}, {(): 1, (1, 2): 1, ('x',): 2, (10 ** 30,): 3}),
-    'only_five': ('def main = (id * n.1 ; eq ; five.if.0) * del * id ; cons', {3, 5}, {(1,): 5}),
+    'only_five': ('def main = (id * n.1 ; eq ; five.if.0) * del * id ; cons', {5}, {(1,): 5}),
     'gap': ('def main = one.argument ; five.if.0 * id ; cons', {1, 2, 3, 5}, {(0,): 5, (): 1, ('x',): 2}),
     'equal': ('def main = two.arguments ; must.equal * id ; cons', {1, 2, 3, 7}, {(1, 2): 7, (1,): 1, (1, 'x'): 2}),
     'deep': ('def main = one.argument ; deep * id ; print', {1, 2, 3, 4, 8}, {(10 ** 9,): 4, ('x',): 2}),

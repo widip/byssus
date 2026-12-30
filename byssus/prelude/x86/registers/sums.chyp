@@ -1,0 +1,43 @@
+# A cut to 32 bits inside a sum, when only the low 32 bits of the sum count.
+# The loop of an integer square root has it: (int) (i + 1) + 1, squared and compared as an int.
+import lib.x86.registers.width
+
+# --- for a product of 32 bits
+rewrite mul32_low64_l : x86_low64 * id ; x86_mul32
+  = x86_low64 * id ; x86_low32 * id ; x86_mul32 by -mul32_low_l
+  = x86_low32 * id ; x86_mul32 by low32_low64
+  = x86_mul32 by mul32_low_l
+rewrite mul32_low64_r : id * x86_low64 ; x86_mul32
+  = id * x86_low64 ; id * x86_low32 ; x86_mul32 by -mul32_low_r
+  = id * x86_low32 ; x86_mul32 by low32_low64
+  = x86_mul32 by mul32_low_r
+rewrite mul32_sum_l_l : x86_low32 * id * id ; x86_add64 * id ; x86_mul32
+  = x86_low32 * id * id ; x86_add64 * id ; x86_low32 * id ; x86_mul32 by -mul32_low_l
+  = x86_add64 * id ; x86_low32 * id ; x86_mul32 by low_add64_low_l
+  = x86_add64 * id ; x86_mul32 by mul32_low_l
+rewrite mul32_sum_l_r : id * x86_low32 * id ; id * x86_add64 ; x86_mul32
+  = id * x86_low32 * id ; id * x86_add64 ; id * x86_low32 ; x86_mul32 by -mul32_low_r
+  = id * x86_add64 ; id * x86_low32 ; x86_mul32 by low_add64_low_l
+  = id * x86_add64 ; x86_mul32 by mul32_low_r
+rewrite mul32_sum_r_l : id * x86_low32 * id ; x86_add64 * id ; x86_mul32
+  = id * x86_low32 * id ; x86_add64 * id ; x86_low32 * id ; x86_mul32 by -mul32_low_l
+  = x86_add64 * id ; x86_low32 * id ; x86_mul32 by low_add64_low_r
+  = x86_add64 * id ; x86_mul32 by mul32_low_l
+rewrite mul32_sum_r_r : id * id * x86_low32 ; id * x86_add64 ; x86_mul32
+  = id * id * x86_low32 ; id * x86_add64 ; id * x86_low32 ; x86_mul32 by -mul32_low_r
+  = id * x86_add64 ; id * x86_low32 ; x86_mul32 by low_add64_low_r
+  = id * x86_add64 ; x86_mul32 by mul32_low_r
+
+# --- a product of 32 bits is cut already, so a comparison need not cut it
+rewrite equal_product_l : x86_mul32 * x86_low32 ; x86_equal
+  = x86_mul32 * x86_low32 ; x86_low32 * id ; x86_equal by -low32_mul32
+  = x86_mul32 * id ; x86_equal32 by equal_short
+rewrite equal_product_r : x86_low32 * x86_mul32 ; x86_equal
+  = x86_low32 * x86_mul32 ; id * x86_low32 ; x86_equal by -low32_mul32
+  = id * x86_mul32 ; x86_equal32 by equal_short
+rewrite less_product_l : x86_mul32 * x86_low32 ; x86_less
+  = x86_mul32 * x86_low32 ; x86_low32 * id ; x86_less by -low32_mul32
+  = x86_mul32 * id ; x86_less32 by less_short
+rewrite less_product_r : x86_low32 * x86_mul32 ; x86_less
+  = x86_low32 * x86_mul32 ; id * x86_low32 ; x86_less by -low32_mul32
+  = id * x86_mul32 ; x86_less32 by less_short

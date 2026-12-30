@@ -30,10 +30,10 @@ def alarm(*_):
 STOPS = (TypeError, ZeroDivisionError, ValueError, UnboundLocalError, NameError, IndexError, OverflowError, MemoryError)
 
 
-def answer(f, *a):
+def answer(f, *a, seconds=2):
     """('answer', v), or why there is none. Some made-up programs never end"""
     before = signal.signal(signal.SIGALRM, alarm)
-    signal.setitimer(signal.ITIMER_REAL, 2)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
     try:
         return ('answer', f(*a))
     except Late:

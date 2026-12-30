@@ -1,0 +1,96 @@
+# Answers that are more than numbers, for programs that `byssus compile` splits over the processors: pairs, and so lists and trees.
+import lib.parts
+import lib.heap
+
+gen n.m1 : 0 -> 1
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.24 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.240 : 0 -> 1
+gen n.248 : 0 -> 1
+gen n.1064993 : 0 -> 1
+gen n.671088640 : 0 -> 1
+gen n.805306368 : 0 -> 1
+gen n.1476395008 : 0 -> 1
+gen n.4294967296 : 0 -> 1
+gen quote.heap.answers.all.used : 0 -> 1
+gen quote.heap.answers.copied : 0 -> 1
+gen quote.heap.answers.done : 0 -> 1
+gen quote.heap.answers.field : 0 -> 1
+gen quote.heap.answers.first : 0 -> 1
+gen quote.heap.answers.full : 0 -> 1
+gen quote.heap.answers.kept : 0 -> 1
+gen quote.heap.answers.last : 0 -> 1
+gen quote.heap.answers.none : 0 -> 1
+gen quote.heap.answers.other : 0 -> 1
+gen quote.heap.answers.own : 0 -> 1
+gen quote.heap.answers.pair : 0 -> 1
+gen quote.heap.answers.pairs : 0 -> 1
+gen quote.heap.answers.ready : 0 -> 1
+gen quote.heap.answers.room : 0 -> 1
+gen quote.heap.answers.share : 0 -> 1
+gen quote.heap.answers.single : 0 -> 1
+gen quote.heap.answers.skip : 0 -> 1
+gen heap.answers.go : 1 -> 1
+
+# ------------------------------------------------------------ memory for the pairs of each thread
+# how many threads, world -> 1 if there is memory for their pairs, world. It is 640 MB, below 2^31 because a free pair has only 4 bytes for an address (heap.chyp)
+def answers.rooms = n.1476395008 * n.671088640 * n.3 * n.1064993 * n.m1 * n.0 * n.1476395008 * parts.room * n.240 * n.32 * n.671088640 * id * n.8 * n.32 * copy ; id * id * id * id * id * id * id * sw[7, 0, 1, 2, 3, 4, 5, 6] * id ; id * id * id * id * id * id * id * fst * add * id * div * id * id * snd ; id * id * id * id * id * id * sw * id * sw[2, 1, 0] * id * id ; linux.mmap * id * cons * div * id * id ; id * sw * id * id * id * id ; eq * id * id * mul * id ; id * id * cons * id ; id * sw * id ; id * poke * id ; id * cons
+# which thread, from 1, world -> world. From here on it puts what it gives away in its own part: the first word there says where the next pair goes, the second where it ends
+def answers.mine = n.1 * id * copy * n.240 * parts.room * n.248 * parts.room ; sw * id * id * sw * sw ; sub * fst * snd * n.8 * add * n.8 * add ; id * id * id * sw * sw ; id * copy * id * cons * cons ; id * sw[1, 3, 0, 2] * id ; id * id * peek * id * id ; id * id * copy * id * id ; sw * id * id * id * id ; id * n.1476395008 * mul * id * id * id ; id * add * id * id * id ; id * copy * id * id * id ; id * sw[1, 2, 4, 0, 3] ; id * n.32 * copy * id * cons * id ; sw[2, 1, 5, 0, 3, 4] * id ; add * poke * n.8 * copy * id * id ; id * id * sw * id * id * id ; id * id * cons * n.8 * copy * id * id ; sw[1, 2, 0] * sw * id * id * id ; id * cons * n.8 * add * add * id ; sw * sw * id * id ; poke * cons * id * id ; id * cons * id ; sw * id ; poke * id ; cons
+
+# ------------------------------------------------------------ an answer in memory that all threads see: 32 bytes for each part, a 1 when it is there, and the kind and word of the answer
+# address, part -> where its answer is
+def answers.at = id * id * n.32 ; id * mul ; add
+# address, part, memory -> 1 if the answer is there
+def answers.there = id * id * n.32 * n.8 * id ; id * mul * id * id ; add * id * id ; cons * id ; peek
+# Python knows these two. The first is heap.answers.put with the kind and the word of the value, and the second is heap.answers.get.
+# A pair that one thread made is at an address that the others don't know. So it is copied to memory that all have at the same address
+# In the Python runtime values have no address: there nothing is kept, so an answer is not there and is worked out again
+def answers.save = del * del * id      # where, value, memory -> memory
+def answers.load = del * del ; n.0     # where, memory -> value. Only once for each answer: whoever takes it is now its only user
+# address, part, answer, world -> world
+def answers.put = id * id * n.32 * id * copy ; id * mul * id * fst * snd ; add * id * id * id ; answers.save * id ; cons
+# address, part, memory -> the answer
+def answers.get = id * id * n.32 * id ; id * mul * id ; add * id ; answers.load
+
+# ------------------------------------------------------------ copying
+# A pair has two fields of 16 bytes, each with a kind and a word (heap.chyp), and an answer has one. A field that leads to a pair gets a copy of it,
+# whose own fields still lead to the old ones. The copies stand one after the other, so going over them from the first to the last does the rest.
+# There is no recursion, so a list may be as long as the memory. A pair that is written in the file (count 0) stays where it is.
+# (field . (where the next pair goes . (end . memory))) -> the same for the next field, when the pair that this one leads to has a copy
+def heap.answers.copy = copy ; fst * snd ; n.8 * copy * copy ; sw * id * id * id ; n.8 * add * n.16 * n.8 * copy * fst * snd ; sw * sw[2, 0, 3, 1] * id * id ; cons * n.64 * add * n.8 * add * n.8 * copy * copy ; id * id * id * sw * sw * id * id * id ; id * wrap * cons * cons * n.8 * copy * fst * snd ; id * id * id * id * sw * id * id * id ; id * id * id * id * n.8 * add * n.16 * copy * id * copy ; sw[1, 2, 3, 5, 4, 0] * sw[4, 1, 0, 2, 3] * id ; id * id * id * cons * peek * n.8 * add * n.24 * copy * id * id ; id * id * id * id * id * sw * sw * id * id * id ; id * id * id * id * n.4 * copy * cons * n.8 * add * n.32 * copy * id * id ; id * sw[1, 2, 4, 3, 5, 0] * sw[5, 0, 2, 1, 4, 3] * id * id ; id * id * id * cons * n.8 * copy * cons * id * cons * n.64 * add * id * copy ; id * id * id * sw[2, 1, 3, 4, 5, 0] * sw[4, 0, 1, 2, 3] * id ; id * id * id * n.8 * add * n.16 * n.24 * copy * id * id * n.4294967296 * peek * id * wrap * id * copy ; id * id * id * sw * sw[2, 0, 3, 1] * id * id * sw * id * id * id * id * id ; id * id * id * cons * n.4 * add * n.8 * add * id * id * n.64 * add * id * id * id * id * copy ; id * id * id * sw[2, 1, 4, 3, 5, 6, 0] * sw[5, 0, 1, 2, 3, 4] * id * id ; id * id * id * cons * cons * id * id * peek * wrap * id * id * id * id * copy ; id * id * sw[6, 0, 5, 3, 4, 1, 10, 2, 11, 7, 8, 9] * id ; id * cons * cons * id * id * peek * peek * id * id * id * id ; id * sw[1, 2, 3, 4, 0] * sw[4, 1, 0, 2, 3] ; id * id * id * cons * poke * cons * id * id ; id * sw * sw * id * id * id ; id * id * poke * id * id * id * id ; id * id * sw * id * id * id ; id * id * poke * id * id * id ; id * id * sw * id * id ; id * id * poke * id * id ; id * poke * id * id ; id * sw[1, 2, 0] ; id * id * cons ; id * cons ; cons
+def heap.answers.next = copy * n.64 * n.16 ; sw * id * id ; snd * fst * id * id ; id * sw * id ; copy * id * add ; fst * snd * wrap ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * sw * id ; id * id * cons ; sw * id ; id * cons ; cons
+def heap.answers.pair = copy * n.8 * n.8 * n.4 * n.4 * quote.heap.answers.room * quote.heap.answers.skip ; fst * copy * id * id * id * id * id * id ; sw * sw[1, 2, 0] * id * id * id * id ; snd * add * id * id * id * id * id * id ; snd * cons * id * id * id * id * id ; snd * id * id * id * id * id * id ; sw * id * id * id * id * id ; id * copy * id * id * id * id * id ; id * id * id * sw * id * id * id ; peek * id * id * id * id * id * id ; id * sw * sw * id * id ; add * id * id * id * id * id ; id * sw * sw * id ; cons * id * id * id * id ; id * id * id * sw ; peek * id * id * id ; ite * id ; run
+def heap.answers.room = copy * n.64 * n.32 * quote.heap.answers.full * quote.heap.answers.copied ; snd * copy * id * id * id * id ; id * id * sw * id * id * id ; snd * snd * id * id * id * id * id ; fst * fst * id * id * id * id * id ; id * sw * sw * id * id ; id * id * add * id * id * id ; id * wrap * id * id * id ; id * id * sw * id ; lt * id * id * id ; id * id * sw ; ite * id ; run
+def heap.answers.full = n.0 * snd ; id * snd ; id * snd ; cons
+def heap.answers.copied = heap.answers.copy ; heap.answers.go
+def heap.answers.skip = heap.answers.next ; heap.answers.go
+def heap.answers.field = copy * n.4 * n.1 * quote.heap.answers.pair * quote.heap.answers.skip ; id * sw * id * id * id ; fst * id * copy * id * id * id ; id * id * id * sw * id * id ; cons * snd * id * id * id * id ; id * snd * id * id * id * id ; id * snd * id * id * id * id ; id * id * id * sw * id ; peek * id * id * id * id ; eq * id * id * id ; id * id * sw ; ite * id ; run
+def heap.answers.done = snd ; copy ; fst * snd ; id * snd ; cons
+# (field . (where the next pair goes . (end . memory))) -> (where the next pair goes . memory), when all fields up to there are done, or (0 . memory) if there is no more room
+def heap.answers.go = copy * quote.heap.answers.field * quote.heap.answers.done ; fst * copy * id * id ; id * id * sw * id ; id * snd * id * id * id ; id * fst * id * id * id ; id * id * id * sw ; lt * id * id * id ; ite * id ; run
+def heap.answers.ready = n.1 * copy * n.8 * n.8 ; sw * sw * id ; fst * id * id * snd * id ; id * sw * id * id ; cons * id * copy * id ; id * id * sw * id ; cons * snd * fst * id ; id * copy * cons ; id * id * sw ; id * fst * id * snd ; id * sw * id ; id * cons * id ; id * poke ; poke
+def heap.answers.none = snd ; snd ; snd
+# (where . (own part . (next . memory))) -> memory. Without room nothing is there, and the answer will be worked out again
+def heap.answers.close = copy * quote.heap.answers.ready * quote.heap.answers.none ; id * sw * id ; snd * id * id * id ; snd * id * id * id ; fst * id * id * id ; id * id * sw ; ite * id ; run
+def heap.answers.first = copy ; fst * snd ; n.16 * copy * copy ; sw * id * id * id ; n.64 * add * id * fst * snd ; wrap * id * id * copy ; id * id * id * fst * snd ; id * id * id * id * snd ; id * id * id * id * copy ; id * id * id * id * fst * snd ; id * id * id * copy * cons ; id * id * id * sw * id ; id * id * id * id * cons ; sw[1, 2, 0] * sw ; id * id * cons * id ; id * id * heap.answers.copy * id ; id * id * snd * id ; id * id * copy * id ; id * id * fst * snd * id ; id * id * id * copy * id ; id * id * id * fst * snd * id ; id * id * id * cons * id ; id * id * cons * id ; id * id * sw ; id * id * cons ; id * id * heap.answers.go ; id * id * copy ; id * id * fst * snd ; id * id * cons ; id * cons ; cons ; heap.answers.close
+def heap.answers.last = snd ; snd ; snd ; snd ; snd
+def heap.answers.share = copy * quote.heap.answers.last * n.8 * quote.heap.answers.first * n.8 * n.8 * n.32 * n.64 ; fst * snd * id * id * id * id * id * id * id ; id * copy * id * id * id * id * id * id * id ; id * fst * snd * id * id * id * id * id * id * id ; id * id * id * sw * sw * id * id * id ; id * copy * copy * id * id * id * id * id * id * id ; id * sw * sw[2, 0, 1] * sw * sw * id * id ; id * copy * cons * id * copy * id * id * id * id * id * id ; id * sw[1, 2, 3, 4, 0] * sw * sw * sw[1, 2, 0] ; id * id * peek * id * add * id * id * id * id * id * id ; id * id * id * id * id * sw * sw[1, 2, 0] * id ; id * id * copy * id * cons * id * id * id * id * id ; id * id * sw[1, 3, 2, 0] * sw[1, 2, 0] * id * id ; id * id * id * peek * add * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * copy * wrap * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * lt * cons * id * id ; id * id * id * cons * id * id ; id * id * cons * id * id ; id * cons * id * id ; cons * id * id ; copy * id * id ; id * sw * id ; snd * id * id * id ; snd * id * id * id ; snd * id * id * id ; fst * id * id * id ; id * id * sw ; ite * id ; run
+def heap.answers.single = n.8 * copy * n.1 ; sw * sw ; fst * id * id * snd ; cons * id * snd ; cons * id ; poke
+def heap.answers.pairs = copy * n.24 * n.8 * n.4 * n.4 * quote.heap.answers.share * quote.heap.answers.single ; id * sw * id * id * id * id * id ; fst * id * copy * id * id * id * id * id ; id * id * id * sw * id * id * id * id ; add * snd * id * id * id * id * id * id ; id * sw * id * id * id * id * id ; cons * snd * id * id * id * id * id ; id * copy * id * id * id * id * id ; id * id * id * sw * id * id * id ; peek * id * id * id * id * id * id ; id * sw * sw * id * id ; add * id * id * id * id * id ; id * sw * sw * id ; cons * id * id * id * id ; id * id * id * sw ; peek * id * id * id ; ite * id ; run
+def heap.answers.kept = copy * n.1 * n.16 * n.4 * n.8 * n.24 * n.8 ; id * sw * id * id * id * id * id ; fst * id * snd * id * id * id * id * id ; id * id * sw * sw * id * id ; copy * id * id * snd * id * id * id * id ; sw[1, 2, 0] * id * sw * id * id * id ; copy * id * add * id * copy * id * id * id ; sw[1, 4, 2, 5, 3, 7, 0, 8, 6] * id ; cons * id * id * cons * add * copy * id ; id * id * sw * sw * sw ; cons * peek * id * cons * id ; id * id * sw * id ; id * id * peek * id ; id * heap.keep ; poke
+def heap.answers.all.used = snd ; snd
+# All answers wait for the end, and the program may have been written so that it never needs many at once. So they get a quarter of the memory, and what comes later is worked out again when it is needed
+def heap.answers.own = heap.free * n.8 * copy * n.64 * heap.end * n.805306368 * quote.heap.answers.kept * quote.heap.answers.all.used ; cons * snd * id * id * sub * id * id ; id * snd * id * wrap * id * id ; id * id * sw * id * id ; peek * id * id * id * id ; id * id * sw * id ; lt * id * id * id ; id * id * sw ; ite * id ; run
+def heap.answers.other = copy * n.16 * n.4 * n.1 * quote.heap.answers.pairs * quote.heap.answers.single ; id * sw * id * id * id * id ; fst * id * copy * id * id * id * id ; id * id * id * sw * id * id * id ; add * snd * id * id * id * id * id ; id * sw * sw * id * id ; cons * snd * id * id * id * id ; id * id * id * sw * id ; peek * id * id * id * id ; eq * id * id * id ; id * id * sw ; ite * id ; run
+# where, kind, word, memory -> memory. The first thread keeps its own pairs where they are: they have one more user
+def heap.answers.put = parts.room * n.248 * copy * n.16 * n.8 * n.24 * n.8 * quote.heap.answers.other * n.8 * quote.heap.answers.own * id * id * id ; sw[3, 0, 1, 4, 5, 2] * id * id * id * id * sw[2, 1, 0] * id ; copy * add * id * id * add * id * id * id * id * id * id * id ; sw[1, 2, 4, 0, 3] * sw[2, 1, 0] * id * id * id * id * id ; id * cons * add * id * id * cons * id * id * id * id ; id * id * sw * id * id * id * id * id * id ; id * id * id * cons * cons * id * id * id ; id * id * id * sw * id * sw ; id * id * id * id * cons * id * id ; id * id * id * id * poke * id ; id * sw * id * id * id ; id * id * id * poke * id ; id * id * id * copy * id ; sw * id * id * sw ; id * id * peek * id * id ; id * id * copy * id * id ; sw[3, 0, 4, 1, 2] * id ; ite * id * cons ; id * cons ; run
+# where, memory -> kind, word
+def heap.answers.get = n.16 * copy * n.4 * n.24 * n.8 * copy ; sw * sw * id * sw * id ; add * id * add * id * id * id ; id * id * sw * id * id ; cons * id * cons * id ; peek * peek

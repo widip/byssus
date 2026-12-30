@@ -27,6 +27,26 @@ def order(moves: list[Move]) -> list[tuple[str, Move]]:
     return steps
 
 
+PARTS = {'x86.movsbq': 8, 'x86.movswq': 16, 'x86.movslq': 32}      # the lower bits of a number, with their sign -> how many bits
+SPANS = ('x86.andq', 'x86.orq', 'x86.xorq', 'x86.addq', 'x86.subq', *PARTS)
+
+
+def span(box: str, *given: tuple[int, int] | None) -> tuple[int, int] | None:
+    """The least and the greatest number that an instruction may give, from those of its operands, source first. None: any that fits."""
+    if box in PARTS:
+        return -(1 << PARTS[box] - 1), (1 << PARTS[box] - 1) - 1
+    if box == 'x86.andq':                        # one number that is not below 0 is enough
+        high = [r[1] for r in given if r and r[0] >= 0]
+        return (0, min(high)) if high else None
+    if len(given) != 2 or None in given:
+        return None
+    (a, b), (c, d) = given                       # type: ignore[misc]
+    if box in ('x86.orq', 'x86.xorq'):
+        return (0, (1 << max(b, d).bit_length()) - 1) if min(a, c) >= 0 else None
+    exact = (a + c, b + d) if box == 'x86.addq' else (c - b, d - a) if box == 'x86.subq' else None
+    return exact if exact and -2**63 <= exact[0] and exact[1] < 2**63 else None
+
+
 def set_number(n: int, register: str) -> str:
     return f'movq ${n}, %{register}' if -2**31 <= n < 2**31 else f'movabsq ${n}, %{register}'
 

@@ -32,6 +32,7 @@ from .files import Problem, Rejected, add_prelude, loaded, ours, rejected
 from .inputs import InputError, read_all
 from .laws import check_laws
 from .loader import LIBRARY, Loaded, check_proofs, home
+from . import moves
 from .mutate import SLOW, SURVIVED, Judge, Mutant, mutants, program_folder, try_mutants
 from .loader import library
 from .prove import ProofFailed, Prover
@@ -435,6 +436,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument('--strict', action='store_true', help='exit with 1 also when a proof rests on a rule of yours that is not proved')
     p.add_argument('--json', action='store_true')
     p.set_defaults(fn=cmd_check)
+    p = sub.add_parser('moves', help='show a proof as a diagram, and the rules that fit it; --take writes one as the next step')
+    moves.arguments(p)
+    p.set_defaults(fn=moves.show)
     p = sub.add_parser('laws', help='check that a program keeps its laws: laws.chyp says them, proof.chyp proves them')
     p.add_argument('dir', nargs='?', default='.')
     p.add_argument('--seal', help='refuse laws other than the ones with this seal, which the last line of an earlier run shows')

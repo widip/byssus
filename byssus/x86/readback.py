@@ -30,8 +30,10 @@ from ..partly import places
 from ..shapes import ANY_SHAPE, kinds, rows
 from .decode import Instruction, Source, table
 from .execute import SYSCALLS
+from .moves import SPANS, span
 from .native import ARGS, COUNTING, NOT_EQUAL, NUMBER, PAIR, RESULTS, TOO_BIG, TOO_DEEP, Compiler, Function, pair_count
 from .pieces import ADDRESSES, CLIB, LINUX_CALLS, PLACES, Hints, Piece, outside
+from .program import reads
 from .registers import CONDITIONS, FLAGS, MEM, REG, WIDE
 from .syntax import AsmError
 from .write import GIVES, KEEPS, NEW_ROWS, POOL, TROUBLE, row_count
@@ -291,12 +293,12 @@ class Reader:
             inner = [self.plain(w, a) for a in args]
             if head == 'box' and what[0] in ZEROS and inner[0] == inner[1]:
                 inner = [self.t.number(0)] * 2   # as in Terms.box
-            if head == 'sum':
+            if head == 'same' and inner[0] == inner[1]:
+                new = inner[0]
+            elif head == 'sum':
                 new = self.t.total(zip(inner, what[1]), what[0])
             else:
                 new = self.t.make(head, what, sorted(inner) if head == 'eq' or head == 'box' and what[0] in EITHER else inner)
-            if head == 'same' and inner[0] == inner[1]:              # must.equal of a value and itself gives it
-                new = inner[0]
             if new != t and new in w.same:
                 new = self.plain(w, new)
         done[t] = new
@@ -375,6 +377,8 @@ class Reader:
         if outside(name):                        # a C library
             return [t.make('system', (name, i), args) for i in range(n)]
         if name == 'x86.cmpq.jne':
+            if args[0] == args[1]:
+                return [args[0]]                 # nothing to look at
             value = t.make('same', None, args)
             w.checks[value] = 'equal', value
             return [value]
@@ -403,11 +407,22 @@ class Reader:
             w.seen.update(outs)
         return [value[v] for v in g.outputs()]
 
-    def onward(self, w: Way) -> bool:
-        """Go into the next piece, if it is clear which one that is."""
+    def passes(self, w: Way) -> bool:
+        """Whether it is clear which piece comes next: this one jumps there, or it asks again if a function stopped."""
         if w.waits is None and w.piece and w.piece.end == 'jump':
             w.waits = w.piece.to[0][0], w.ends
-        if w.waits is None:
+        if w.waits is None and w.piece and w.piece.end == 'branch':
+            test = self.plain(w, w.ends[0])
+            head, _, inner = self.t.nodes[test]
+            head, _, inner = self.t.nodes[inner[0]] if head == 'not' else (head, None, inner)
+            if head == 'eq' and any(self.t.nodes[v][0] == 'trouble' for v in inner) and (known := self.answer(w, test)) is not None:
+                self.checked(w, w.ends[:1])
+                self.side(w, known)
+        return w.waits is not None
+
+    def onward(self, w: Way) -> bool:
+        """Go into the next piece, if it is clear which one that is."""
+        if not self.passes(w):
             return False
         self.steps += 1
         if self.steps > MOST:
@@ -435,7 +450,7 @@ class Reader:
         return t
 
     def until(self, w: Way, ends: tuple[str, ...], what: str) -> Piece:
-        while not w.piece or w.waits or w.piece.end == 'jump':
+        while not w.piece or w.waits or w.piece.end == 'jump' or w.piece.end not in ends and self.passes(w):
             self.onward(w)
         if w.piece.end not in ends:
             raise Differs(f'the code {what} where the diagram ends with {w.piece.end}')
@@ -475,6 +490,8 @@ class Reader:
             seen.add(t)
             todo += self.t.nodes[t][2]
             check = w.checks.get(t)
+            if check and check[0] == 'equal' and self.equal(w, *self.t.nodes[t][2]):
+                continue                         # seen on this way that they are the same
             if check and self.plain_check(w, check) not in did and not (check[0] == 'fits' and self.inside(w, t)):
                 raise Differs(f'the code does not check that {self.t.shown(t)} ' + {'fits': 'fits in 64 bits', 'equal': 'are the same'}.get(check[0], check[0]))
 
@@ -484,12 +501,23 @@ class Reader:
         return check[0], self.plain(w, check[1])
 
     def inside(self, w: Way, t: int) -> bool:
-        """Whether this sum or difference fits because of less_fits or more_fits in machine/limits.chyp."""
+        """Whether this sum or difference fits because of its operands, or of less_fits or more_fits in machine/limits.chyp."""
         _, what, args = self.t.nodes[self.plain(w, t)]
         one = self.t.number(1)
+        if self.span(w, t):
+            return True
         if what == ('x86.addq', 0):
             return any(a == one and self.between(w, b, 'less') for a, b in (args, args[::-1]))
         return what == ('x86.subq', 0) and args[0] == one and self.between(w, args[1], 'more')
+
+    def span(self, w: Way, t: int, deep: int = 6) -> Optional[tuple[int, int]]:
+        """The least and the greatest number that this value can be. A constant that a bit pattern was cut with says a lot."""
+        head, what, args = self.t.nodes[self.plain(w, t)]
+        if head == 'n':
+            return what, what
+        if deep == 0 or head != 'box' or what[1] != 0 or what[0] not in SPANS:
+            return None
+        return span(what[0], *(self.span(w, a, deep - 1) for a in args[:2]))
 
     def between(self, w: Way, t: int, side: str) -> bool:
         """Whether this value is less, or more, than some number."""
@@ -689,10 +717,9 @@ class Reader:
     def arrive(self, w: Way, keys: list[Any]) -> Any:
         """The code gets to the label of a piece. The diagrams have to go there too, with the same values."""
         while True:
-            if w.waits is None and w.piece and w.piece.end == 'jump':
-                w.waits = w.piece.to[0][0], w.ends
-            if w.waits is None:
+            if not self.passes(w):
                 raise Differs(f'the code goes on at {self.f.pieces[keys[0]].name} where the diagram ends with {w.piece.end if w.piece else ""}')
+            assert w.waits
             if w.waits[0] in keys:
                 break
             self.onward(w)
@@ -967,8 +994,9 @@ class Reader:
                     if any(t.nodes[s][0] == 'checked' and t.nodes[s][1][0] == label for s in w.seen):
                         return self.well_or_not(w, there, apart, v)
         self.until(w, ('branch',), 'tests something')
-        wanted = self.plain(w, w.ends[0])
         test = self.plain(w, test)
+        while (wanted := self.plain(w, w.ends[0])) not in (test, t.opposite(test)) and self.passes(w):
+            self.until(w, ('branch',), 'tests something')
         if test not in (wanted, t.opposite(wanted)):
             raise Differs(f'the code tests {t.shown(test)} and the diagram {t.shown(wanted)}')
         self.checked(w, w.ends[:1])
@@ -1251,7 +1279,7 @@ def vector_boxes() -> set[str]:
 
 # ------------------------------------------------------------ the whole program
 
-START = re.compile(r'\t\.text\n\t\.globl\t_start\n_start: *(?:#.*)?\n\tmovq\t%(?:rsp|rdx), %rdi\n(\tmovq\t\$stack\.top, %rsp\n)?\s*')
+START = re.compile(r'\t\.text\n\t\.globl\t_start\n_start: *(?:#.*)?\n(\tmovq\t%(?:rsp|rdx), %rdi\n)?(\tmovq\t\$stack\.top, %rsp\n)?\s*')
 
 
 def parts_of(text: str, labels: set[str], first: str) -> dict[str, str]:
@@ -1271,9 +1299,12 @@ def parts_of(text: str, labels: set[str], first: str) -> dict[str, str]:
     for line in ''.join(data).splitlines():
         if not re.fullmatch(r'\s*(#.*)?|\t\..*|[\w.$]+:', line) or line.startswith('\t.text') or re.match(r'\t\.section\t\.text', line):
             raise Differs(f'`{line.strip()}` is in the data')
-    if 'stack.floor' in code and not m.group(1):
+    if 'stack.floor' in code and not m.group(2):
         raise Differs('the stack is not where the program looks for its end')
-    return {n: '\n'.join(ls) + '\n' for n, ls in parts}
+    texts = {n: '\n'.join(ls) + '\n' for n, ls in parts}
+    if not m.group(1) and reads(texts, first, 'rdi'):
+        raise Differs('the first function looks for what the system gives, and does not get it')
+    return texts
 
 
 def changed_registers(texts: dict[str, str]) -> dict[str, set[str]]:

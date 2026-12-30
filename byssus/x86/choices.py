@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Iterator, Optional, Union
 
 from ..diagram import Diagram
 from ..kernel.graph import Graph
-from .decide import PICKS, picks, turns
+from .decide import CUTS, PICKS, picks, turns
 from .sums import tree
 
 if TYPE_CHECKING:
@@ -41,7 +41,7 @@ class Choices:
     def steps(self, g: Graph) -> Iterator[Try]:
         for e in sorted(g.edges()):
             box = str(g.edge_data(e).value)
-            if box in (CHOOSE, 'ite') and (step := self.turned(g, e)):
+            if (box in (CHOOSE, 'ite') or box == 'x86_not' and self.o.widening) and (step := self.turned(g, e)):
                 yield step
                 return
             if box in ('x86_and', 'x86_or') and (step := self.itself(g, e)):
@@ -112,12 +112,24 @@ class Choices:
         return None
 
     def once(self, g: Graph, e: int, f: int) -> Optional[Try]:
-        """The next step to do two tests of the same values in one box, or None if they are not the same."""
+        """The next step to do two tests of the same values in one box, or None if they are not the same.
+        If the values are cuts of the same ones, those are made once first."""
         box = str(g.edge_data(e).value)
         pairs = list(zip(g.source(e), g.source(f)))
         origins = [self.origin(g, a) for a, _ in pairs]
-        if origins != [self.origin(g, b) for _, b in pairs]:
-            return None
+        low = []                       # which of them are the low 64 bits of the same value: low_copy keeps those apart
+        for i, ((a, b), o) in enumerate(zip(pairs, origins)):
+            low.append(o != self.origin(g, b))
+            if low[i]:
+                (one, x), (two, y) = self.maker(g, a), self.maker(g, b)
+                if one != two or one not in ('x86_low64', *CUTS):
+                    return None
+                if one != 'x86_low64':
+                    return self.once(g, x, y)
+                o = self.origin(g, g.source(x)[0])
+                if not isinstance(o, int) or o != self.origin(g, g.source(y)[0]):
+                    return None
+                origins[i], pairs[i] = o, (g.source(x)[0], g.source(y)[0])
         for (a, b), o in zip(pairs, origins):
             if isinstance(o, int) and (step := self.o.together(g, a, b)):
                 return step
@@ -125,9 +137,10 @@ class Choices:
         d = Diagram(labels.count(''))
         wires = list(d.inputs)
         args = [d.box(l, [])[0] if l else wires.pop(0) for l in labels]
-        both = [d.box(box, [d.box(l, [])[0] if l else w for l, w in zip(labels, args)])[0] for _ in range(2)]
-        name = '_'.join(['once', box, *(l or 'x' for l in labels)])
-        way = ['-' + self.o.dup(l, 0) for l in labels if l]
+        both = [d.box(box, [d.box(l, [])[0] if l else d.box('x86_low64', [w])[0] if cut else w for l, w, cut in zip(labels, args, low)])[0]
+                for _ in range(2)]
+        name = '_'.join(['once', box, *(l or ('low' if cut else 'x') for l, cut in zip(labels, low))])
+        way = ['-' + self.o.dup(l, 0) for l in labels if l] + ['-low_copy'] * sum(low)
         return self.o.add_lemma(name, d.graph(both), [*way, '-' + self.o.dup(box, len(labels))]), (e, f)
 
     def smaller(self, g: Graph, e: int) -> Optional[Try]:

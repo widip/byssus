@@ -9,7 +9,8 @@ from ..diagram import Unsupported, term
 from ..rewriter import names
 from ..shapes import rows
 from .native import ARGS, CELL, COUNTING, LINUX, NAME, SYMBOL, Compiler, Function, pack, pair_count
-from .write import POOL, SMALL, row_count, written
+from .registers import REG
+from .write import POOL, SMALL, Writer, row_count, written
 
 ENTRY = 'start'                                  # in process.chyp
 ROOM = 32                                        # bytes, for `room`
@@ -63,6 +64,73 @@ def proof_file(proofs: list[Proof]) -> str:
     return '\n'.join(lines) + '\n' + '\n'.join(f'rewrite {p.name} :\n{p.text}' for p in proofs)
 
 
+def settle_stops(c: Compiler) -> dict[str, Writer]:
+    """Which functions may really stop, now that all are compiled: a check counted while they were drawn, and may be of a number
+    that nobody needs. Gives what write.py has found for each of them."""
+    writers = {f.label: Writer(c, f) for f in c.functions.values()}
+    users: dict[str, set[str]] = {}
+    for f in c.functions.values():
+        f.boxes = writers[f.label].needed()
+        for n in f.boxes:
+            if n.startswith('call.'):
+                users.setdefault(n[5:], set()).add(f.label)
+    stops = {f.label for f in c.functions.values() if f.asked or f.recurs or any(p.end in ('stop', 'leave') for p in f.pieces.values())
+             or any(n.endswith(('.jo', '.jne')) for n in f.boxes)}
+    todo = list(stops)
+    while todo:
+        new = users.get(todo.pop(), set()) - stops
+        stops |= new
+        todo += new
+    for f in c.functions.values():
+        f.stops = f.label in stops
+    return writers
+
+
+def reads(texts: dict[str, str], label: str, register: str) -> bool:
+    """Whether a function may look at what is in this register when it starts."""
+    own = {n for n, (whole, _) in REG.items() if whole == register}
+    asked, starts = {label}, [label]
+    while starts:
+        name = starts.pop()
+        if name not in texts:
+            return True                          # a C library, or an address
+        lines = texts[name].splitlines()
+        labels = {l[:-1]: i for i, l in enumerate(lines) if l.endswith(':')}
+        todo, seen = [0], set()
+        while todo:
+            i = todo.pop()
+            if i in seen or i >= len(lines):
+                continue
+            seen.add(i)
+            line = re.sub(r'#.*', '', lines[i]).rstrip()
+            if not line or line.endswith(':'):
+                todo.append(i + 1)
+                continue
+            op, _, given = line.strip().partition('\t')
+            if op in ('ret', 'hlt'):
+                continue
+            if op == 'syscall' or op.startswith('rep'):
+                return True
+            if op == 'call' or op == 'jmp' and given not in labels:
+                if given not in asked:
+                    asked.add(given)
+                    starts.append(given)
+                continue                         # after a call it is another number
+            if op[0] == 'j':
+                todo += [labels[given]] if given in labels else []
+                todo += [i + 1] if op != 'jmp' else []
+                if given not in labels:
+                    return True
+                continue
+            found = re.findall(r'%(\w+)', given)
+            if own & set(found):
+                if op in ('movq', 'movabsq', 'leaq') and given.endswith(f'%{register}') and sum(r in own for r in found) == 1:
+                    continue                     # it gets another number
+                return True
+            todo.append(i + 1)
+    return False
+
+
 def compiled(c: Compiler) -> str:
     """The whole program, from `_start`."""
     program = ('quote', ENTRY)
@@ -71,8 +139,6 @@ def compiled(c: Compiler) -> str:
     if first.stops:
         raise Unsupported(f'{ENTRY} itself may stop, and nothing would say why')
     given, remark = STARTS[c.system]
-    parts = [f'\t.text\n\t.globl\t_start\n_start:                                  # {remark}\n'
-             f'\tmovq\t%{given}, %rdi\n']
     entries: dict[str, Function] = {}
     pairs: list[str] = []
     while True:
@@ -98,9 +164,11 @@ def compiled(c: Compiler) -> str:
             assert not c.functions[pair_count(name)].stops
             c.wipes[c.functions[pair_count(name)].label] = set(POOL)
     # Now it is known why the program may stop, so compile the start again, with only the messages for that
+    writers = settle_stops(c)
     c.troubles = c.found_troubles()
     c.forget(first.first)
     first, _ = c.function(program, start)
+    writers = {n: w for n, w in writers.items() if any(w.f is f for f in c.functions.values())}
     boxes = {n for f in c.functions.values() for p in f.pieces.values() for n in names(p.picked)}
     c.texts = {t: l for t, l in c.texts.items() if 'text.' + l.removeprefix('.L') in boxes}
     for f in c.functions.values():
@@ -108,18 +176,19 @@ def compiled(c: Compiler) -> str:
             if k not in c.functions or form not in (None, c.functions[k].result) or f.calls.get(k, c.functions[k].label) != c.functions[k].label:
                 raise Unsupported(f'{f.name} was compiled for another version of what it calls; please report this')
     recurs = any(f.recurs for f in c.functions.values())
-    if recurs:
-        parts[0] += '\tmovq\t$stack.top, %rsp\n'
     c.starts = first.label
     order = [first, *(f for f in c.functions.values() if f is not first)]
     texts = {}
     for name in COUNTING if c.wipes else ():
         f = c.functions[pair_count(name)]
-        texts[f.label] = text = written(c, f)
+        texts[f.label] = text = written(c, f, writers.get(f.label))
         calls = re.findall(r'call\t(\S+)', text)
         c.wipes[f.label] = {*ARGS[:len(f.inputs) - 1], *(r for r in POOL if any('%' + n in text for n in [r, *SMALL[r].values()]))}.union(
             *(c.wipes[n] for n in calls))
-    parts += [texts.get(f.label) or written(c, f) for f in order]
+    texts = {f.label: texts.get(f.label) or written(c, f, writers.get(f.label)) for f in order}
+    # argc and argv are only passed on if the program may look at them
+    head = f'\t.text\n\t.globl\t_start\n_start:                                  # {remark}\n' + f'\tmovq\t%{given}, %rdi\n' * reads(texts, first.label, 'rdi')
+    parts = [head + '\tmovq\t$stack.top, %rsp\n' * recurs, *texts.values()]
     if c.texts:
         parts.append('\n\t.section\t.rodata\n' + ''.join(
             f'{l}:\n\t.ascii\t"{t.replace("_", " ")}\\n"\n' for t, l in ((t.rstrip(chr(10)), l) for t, l in c.texts.items())))

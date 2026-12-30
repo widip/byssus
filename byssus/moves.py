@@ -1,0 +1,191 @@
+"""Work on a proof as a diagram: what it looks like now, which laws match and where, and one step more.
+
+The proof file is the only state. The diagram "now" is the last one of a `rewrite`, or its first when it has no
+steps. A move is one use of one rule, forwards or backwards, found by Chyp's own matcher. Taking it adds the line
+`= TERM by RULE` to the file, which `byssus check` then judges like any other.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass, field
+from typing import Iterable, Optional
+
+from .diagram import term
+from .files import Problem, loaded
+from .kernel.graph import Graph
+from .kernel.matcher import find_iso, match_rule
+from .kernel.parser import GRAMMAR
+from .kernel.parts import RewritePart
+from .kernel.rewrite import dpo
+from .loader import Loaded
+
+
+@dataclass
+class Move:
+    rule: str                    # with a - when it is used from right to left
+    boxes: tuple[int, ...]       # the boxes of the diagram that it replaces, by their numbers in `numbered`
+    result: Graph
+    made: set[int]               # the boxes that it puts there
+    done: bool = False           # it gives the goal
+    places: list[tuple[int, ...]] = field(default_factory=list)      # all the choices of boxes that give this result
+
+
+@dataclass
+class Work:
+    prog: Loaded
+    name: str
+    now: Graph
+    end: int                     # where the next step goes in the text
+    sequence: int
+    steps: int
+    start: int                   # where the proof starts in the text
+    goal: Optional[Graph]
+
+
+def work(path: str, name: str, goal: str = '') -> Work:
+    prog = loaded(path)
+    parts = [p for p in prog.state.parts if isinstance(p, RewritePart) and p.name == name]
+    if not parts and name in prog.defs:                     # a program: everything in the file may be used on it
+        return Work(prog, name, prog.defs[name], -1, prog.state.sequence + 1, 0, 0, None)
+    if not parts:
+        raise Problem(f'{path} has no `rewrite {name}`. Start one with only its left side: rewrite {name} : DIAGRAM')
+    last = parts[-1]
+    now = last.lhs if last.stub else last.rhs
+    if now is None:
+        raise Problem(f'the last step of {name} has no diagram')
+    return Work(prog, name, now, last.end, last.sequence, 0 if last.stub else len(parts), parts[0].start, read(prog, goal) if goal else None)
+
+
+def read(prog: Loaded, text: str) -> Graph:
+    """A diagram written with the names of the file."""
+    word, st = '_goal_', prog.state
+    before = len(st.errors)
+    st.transform(GRAMMAR.parse(f'let {word} = {text}'))
+    if len(st.errors) > before or word not in st.graphs:
+        raise Problem(f'not a diagram of this file: {text}: ' + '; '.join(m for _, _, m in st.errors[before:]))
+    return st.graphs.pop(word)
+
+
+def numbered(g: Graph) -> dict[int, int]:
+    """Boxes get numbers from left to right: a box comes after those that it needs."""
+    maker = {v: e for e in g.edges() for v in g.target(e)}
+    out: dict[int, int] = {}
+    left = sorted(g.edges())
+    while left:
+        ready = [e for e in left if all(maker[v] in out for v in g.source(e) if v in maker)]
+        for e in ready:
+            out[e] = len(out) + 1
+        left = [e for e in left if e not in out]
+    return out
+
+
+def text_picture(g: Graph) -> str:
+    """The diagram as a table: one line for each box, with the wires that go in and out."""
+    number = numbered(g)
+    wire: dict[int, str] = {v: f'in{i}' for i, v in enumerate(g.inputs(), 1)}
+    lines = []
+    for e in number:
+        for v in g.target(e):
+            wire[v] = f'w{sum(name.startswith("w") for name in wire.values()) + 1}'
+        ins, outs = ' '.join(wire[v] for v in g.source(e)), ' '.join(wire[v] for v in g.target(e))
+        lines.append(f'  [{number[e]}] {g.edge_data(e).value} : {ins or "nothing"} -> {outs or "nothing"}')
+    return '\n'.join([*lines, '  out: ' + (' '.join(wire[v] for v in g.outputs()) or 'nothing')])
+
+
+def moves(w: Work, near: Iterable[int] = (), only: Iterable[str] = (), anywhere: bool = False) -> list[Move]:
+    """Every use of a rule that the proof may use here, each result once. `near`: only those that replace all these
+    boxes. A side that is only wires fits on every wire, so such a rule is left out unless it is named, or `anywhere`."""
+    st, number = w.prog.state, numbered(w.now)
+    near, only = set(near), set(only)
+    out: list[Move] = []
+    for name, sequence in st.rule_sequence.items():
+        if sequence >= w.sequence or name not in st.rules:
+            continue
+        for back in (False, True):
+            expr = '-' * back + name
+            if only and expr not in only or back and not st.rules[name].equiv:
+                continue
+            rule = st.rules[name].converse() if back else st.rules[name]
+            if not rule.lhs.num_edges() and not anywhere and expr not in only:
+                continue
+            for match in match_rule(rule, w.now):
+                boxes = tuple(sorted(number[e] for e in match.edge_map.values()))
+                for m in dpo(rule, match):
+                    if find_iso(m.codomain, w.now):
+                        continue
+                    same = next((o for o in out if o.rule.removeprefix('-') == name and find_iso(o.result, m.codomain)), None)
+                    if same:
+                        same.places.append(boxes)
+                        continue
+                    done = w.goal is not None and find_iso(m.codomain, w.goal) is not None
+                    out.append(Move(expr, boxes, m.codomain, set(m.edge_map.values()), done, [boxes]))
+    for o in out:
+        o.boxes = next((p for p in o.places if near <= set(p)), ())
+    out = [o for o in out if o.boxes or not near]
+    # what finishes the proof first, then what makes the diagram smaller
+    return sorted(out, key=lambda m: (not m.done, m.result.num_edges()))
+
+
+def take(w: Work, move: Move) -> str:
+    """Write the move into the file, and give the line."""
+    if w.end < 0:
+        raise Problem(f'{w.name} is a definition. To rewrite it, start a proof: rewrite {w.name}_same : {w.name}')
+    with open(w.prog.path, encoding='utf-8') as f:
+        text = f.read()
+    line = f'  = {term(move.result)} by {move.rule}'
+    with open(w.prog.path, 'w', encoding='utf-8') as f:
+        f.write(text[:w.end].rstrip() + '\n' + line + text[w.end:])
+    return line.strip()
+
+
+def undo(w: Work) -> None:
+    """Take the last step out of the file."""
+    parts = [p for p in w.prog.state.parts if isinstance(p, RewritePart) and p.name == w.name]
+    if w.end < 0 or not w.steps:
+        raise Problem(f'{w.name} has no steps')
+    with open(w.prog.path, encoding='utf-8') as f:
+        text = f.read()
+    # the first part starts with the statement itself, so look for the end of what its left side says
+    start = parts[-1].start if len(parts) > 1 else text.rindex('=', 0, parts[-1].term_pos[0])
+    with open(w.prog.path, 'w', encoding='utf-8') as f:
+        f.write(text[:start].rstrip() + text[parts[-1].end:])
+
+
+def arguments(ap: argparse.ArgumentParser) -> None:
+    ap.add_argument('file')
+    ap.add_argument('name', help='a `rewrite` or a `def` of the file')
+    ap.add_argument('--to', default='', metavar='DIAGRAM', help='what the proof should reach; the move that does is marked')
+    ap.add_argument('--near', default='', metavar='BOXES', help='only moves that replace all these boxes, such as 2,3')
+    ap.add_argument('--by', action='append', default=[], metavar='RULE', help='only this rule; --by=-RULE for backwards')
+    ap.add_argument('--anywhere', action='store_true', help='also rules that put boxes on a bare wire')
+    ap.add_argument('--take', type=int, metavar='N', help='write move N of this list into the file')
+    ap.add_argument('--page', action='store_true', help='open it as a page, to choose boxes and rules with the mouse')
+    ap.add_argument('--limit', type=int, default=30, help='how many moves to show (default: 30)')
+
+
+def show(a: argparse.Namespace) -> int:
+    if a.page:
+        from .board import serve
+        return serve(a.file, a.name, a.to)
+    w = work(a.file, a.name, a.to)
+    finished = w.goal is not None and find_iso(w.now, w.goal) is not None
+    found = [] if finished else moves(w, [int(n) for n in a.near.split(',') if n], a.by, a.anywhere)
+    if a.take is not None and not finished:
+        if not 1 <= a.take <= len(found):
+            raise Problem(f'there is no move {a.take}: there are {len(found)}')
+        print('wrote ' + take(w, found[a.take - 1]))
+        finished = found[a.take - 1].done
+        w = work(a.file, a.name, a.to)
+        found = moves(w)
+    if finished:
+        print(f'{a.name} reaches it after {w.steps} steps. Now: byssus check {a.file}')
+        return 0
+    print(f'{a.name}{f", after {w.steps} steps" * (w.end >= 0)}: {term(w.now)}\n{text_picture(w.now)}\n{len(found)} move{"s" * (len(found) != 1)}')
+    for i, m in enumerate(found[:a.limit], 1):
+        on = ','.join(map(str, m.boxes)) or 'a wire'
+        print(f'  {i}. {m.rule} on {on}{"  REACHES IT" if m.done else ""}\n       {term(m.result)}')
+    if len(found) > a.limit:
+        print(f'  and {len(found) - a.limit} more: narrow them with --near or --by')
+    if not found:
+        print('  No imported rule fits here. The rule may be in another file of lib/, or the step before went the wrong way.')
+    return 0
