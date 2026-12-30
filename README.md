@@ -71,7 +71,7 @@ writes a page with one diagram for each step.
 
 ## One file, without Python
 
-    mkdir -p ~/.local/bin && curl -Lo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.0.0/byssus-linux-x86_64
+    mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.0.0/byssus-linux-x86_64
     chmod +x ~/.local/bin/byssus && ~/.local/bin/byssus
 
 `byssus` is also one native program of about 2.3 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):

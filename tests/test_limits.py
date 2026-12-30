@@ -68,10 +68,15 @@ class Slow(Exception):
 def ends(fn, seconds):
     """(True, answer), or (False, None) when there is none in this time"""
     def stop(*_): raise Slow()
-    old = signal.signal(signal.SIGALRM, stop); signal.setitimer(signal.ITIMER_REAL, seconds)
-    try: return True, fn()
-    except (Slow, RecursionError): return False, None
-    finally: signal.setitimer(signal.ITIMER_REAL, 0); signal.signal(signal.SIGALRM, old)
+    old = signal.signal(signal.SIGALRM, stop)
+    try:
+        try:
+            signal.setitimer(signal.ITIMER_REAL, seconds)
+            return True, fn()
+        except RecursionError: return False, None
+        finally: signal.setitimer(signal.ITIMER_REAL, 0)
+    except Slow: return False, None                 # also when the time is over while the RecursionError is on its way
+    finally: signal.signal(signal.SIGALRM, old)
 
 Q = lambda n: ('call', Name(n))
 YES, NO = Q('pure.yes'), Q('pure.no')

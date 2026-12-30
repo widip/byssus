@@ -1,6 +1,7 @@
 """Rules that nobody proved: `check` has to notice when one of them is false. The files in zero_is_one/ prove 0 = 1."""
 import random
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -53,6 +54,7 @@ def test_numbers_inside_definitions_count(judged):
 def test_slow_is_not_false(judged, monkeypatch):
     """A program that ends, but not soon: nothing is wrong, and nothing was confirmed."""
     monkeypatch.setattr(check, 'SECONDS', 0.0001)
+    monkeypatch.setattr(check, 'AGAIN', 0.0001)
     r = judged('import lib.laws\nimport lib.category.numbers.induction\nrule slow : nat.where ; del = nat.where ; del\n')
     assert r.ok
 
@@ -121,3 +123,18 @@ rewrite here :
         said.append(' '.join(m for _, _, m in check_file(str(path)).errors))
     assert 'one_side only holds' not in said[0]
     assert 'one_side only holds' in said[1]
+
+
+def test_a_pause_of_the_machine(tmp_path, monkeypatch):
+    """A busy machine can stop for longer than one input may take. That says nothing about the rule."""
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    prog = load(str(tmp_path / 'lib/x86/arithmetic/pick_checked.chyp'))
+    real, calls = check.outcome, []
+
+    def paused(*given):
+        calls.append(1)
+        if len(calls) == 5:
+            time.sleep(1.5 * check.SECONDS)
+        return real(*given)
+    monkeypatch.setattr(check, 'outcome', paused)
+    assert try_rule(prog, Runtime(prog), prog.state.rules['pick_add']) == ('held', '')

@@ -76,6 +76,7 @@ built once from `examples/shell`, and no second build was compared with it.
 - Native programs are for Linux on x86-64 only. Whole numbers of 64 bits, no floating point.
 - A native program stops with `a number does not fit in 64 bits` when a sum gets too large on the way, even if the end result would fit.
 - `optimize` takes one function at a time, and can take from seconds to many minutes.
+- Specializing the supercompiler itself to an interpreter works in seconds with `mix`, as the manual does. With `smix` it had not ended after 4 minutes.
 - `app.print` to a full disk loses the text, and the program still exits with 0. `app.write` reports it.
 - Compiling several files at the same moment in a new folder can stop with `../lib: File exists`. Running it again works.
 - 1.0.0 is a number, not a promise of maturity: this is a research tool, and commands may still change.

@@ -24,6 +24,7 @@ PROOF_SUFFIX = '_proof.chyp'
 RUNS = 60                 # of a rule, on inputs of any form
 NEAR = 2000               # and on numbers near the ones in the rule: a false rule is often false only there
 SECONDS = 1.0             # for one input
+AGAIN = 5.0               # for the side that gave nothing in that time while the other did: a busy machine can stop for a second
 CANNOT_RUN = 'has no definition, so it cannot run'        # but a proof about it holds, whatever the box is
 
 
@@ -350,11 +351,16 @@ def try_rule(prog: Loaded, rt: Runtime, rule: Rule, runs: int = RUNS, close: int
             right = answer(rt, sides[1], x, wait) if left is not NoAnswer or not slow else left
         except RunError:
             continue
+        if not slow and (left is NoAnswer) != (right is NoAnswer):
+            if left is NoAnswer:
+                left = answer(rt, sides[0], x, AGAIN)
+            else:
+                right = answer(rt, sides[1], x, AGAIN)
         given = show_inputs(args, 80) or 'no input'
         if left is NoAnswer or right is NoAnswer:
             slow += 1
             if left is not right and slow == 1:
-                endless = f'on {given} one side gives {show_value(right if left is NoAnswer else left, 80)}, and the other has not ended after {SECONDS:g} s'
+                endless = f'on {given} one side gives {show_value(right if left is NoAnswer else left, 80)}, and the other has not ended after {AGAIN:g} s'
             if slow == 20:
                 break
             continue
