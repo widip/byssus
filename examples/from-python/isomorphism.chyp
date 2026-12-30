@@ -1,0 +1,59 @@
+# "Programs as Diagrams" (arXiv 2208.03817v4), section 8.3.3: any two programming languages are isomorphic.
+#
+# Here they are Chyp and Python. A Chyp program is a value: whole numbers, pairs and some words (py.closed). A Python
+# program is a text (py.text), and what it means is what its translation does (run.python). A text that the
+# translator does not know means 0, as a value that is no program does in Chyp.
+#
+#   kappa : a Chyp program -> a Python program      chi : a Python program -> a Chyp program
+#
+#   py.closed ; kappa ; chi = py.closed             kappa * id ; run.python = run
+#   py.text   ; chi ; kappa = py.text               chi * id ; run = run.python
+#
+# isomorphism_proof.chyp proves these four.
+import to_chyp
+
+gen s.op : 0 -> 1
+gen s.snd : 0 -> 1
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen quote.kept.text : 0 -> 1
+gen quote.kept.program : 0 -> 1
+gen quote.into.python : 0 -> 1
+gen quote.into.chyp : 0 -> 1
+gen quote.side.chyp.on : 0 -> 1
+gen quote.side.chyp.end : 0 -> 1
+gen quote.side.python.on : 0 -> 1
+gen quote.side.python.end : 0 -> 1
+gen side.chyp : 1 -> 1
+gen side.python : 1 -> 1
+
+# a Python program, an input -> its answer. A Chyp program runs with `run`
+def run.python = py.to_chyp * id ; run
+
+# ------------------------------------------------------------ the two embeddings. Each keeps the program that it translates
+# x -> a text that starts with "# Chyp: x" and does the same as x
+def into.python = py.closed ; py.to_python
+# y -> "pair y with what comes in, forget y again, then do what y does"
+def forget = s.op * s.snd ; cons
+def into.chyp = py.text ; copy ; (forget * py.to_chyp ; comp) * id ; pev
+
+# ------------------------------------------------------------ and back: the program that is kept inside, if there is one
+def kept.program = py.read_source ; py.closed
+def kept.text = snd ; fst ; snd ; fst ; snd ; py.text
+# is x the translation of what is kept in it?
+def from.python = copy ; (kept.text ; into.chyp) * id ; eq
+def from.chyp = copy ; (kept.program ; into.python) * id ; eq
+
+# ------------------------------------------------------------ walk back until a program is no translation. Every step gives a shorter one
+# On which side does the walk end? 0 is Chyp, 1 is Python
+def side.chyp.on = kept.text ; side.python
+def side.chyp.end = del ; n.0
+def side.chyp = copy ; (from.python * quote.side.chyp.on * quote.side.chyp.end ; ite) * id ; run
+def side.python.on = kept.program ; side.chyp
+def side.python.end = del ; n.1
+def side.python = copy ; (from.chyp * quote.side.python.on * quote.side.python.end ; ite) * id ; run
+
+# ------------------------------------------------------------ the isomorphism
+# if the walk ends at a Python program, x came from Python: take it out. If not, translate it
+def kappa = copy ; (side.chyp * quote.kept.text * quote.into.python ; ite) * id ; run
+def chi = copy ; (side.python * quote.into.chyp * quote.kept.program ; ite) * id ; run

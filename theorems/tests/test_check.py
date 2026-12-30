@@ -180,7 +180,7 @@ def test_relations_are_a_model_of_the_axioms():
     lines = lambda t: [l.split(' : ')[1].split(' = ') for l in t.strip().split('\n')] if t else []
     for name, case in CASES.items():
         if name in ('sets/extensionality', 'sets/processes', 'sets/programs', 'sets/replacement', 'sets/infinity', 'sets/power', 'sets/pairs', 'relations/pairs', 'relations/fixed', 'relations/seen', 'relations/trees',
-                    'relations/tree_induction') or name.startswith(('programs/', 'terms/', 'categories/', 'algebra/', 'bilinear/', 'numbers/', 'lenses/')):      # see the next tests
+                    'relations/tree_induction') or name.startswith(('programs/', 'terms/', 'categories/', 'algebra/', 'bilinear/', 'numbers/', 'lenses/', 'worlds/')):      # see the next tests
             continue
         ops['member'] = lambda m=pick(): m
         for a, b in lines(case.get('defs')):

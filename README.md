@@ -12,7 +12,7 @@ programs. When it specializes a program, turns a recursion into a loop or picks 
 [optimize it](#byssus-also-optimizes-what-gcc-wrote), fix its inputs, prove two functions equal, run it step by step, and write assembly again, with the proof.
 It reads the whole-number instructions that compilers use most, and refuses the rest with the line and the reason.
 
-A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.chyp) keeps a list in a file, in about 50 lines:
+A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.chyp) keeps a list in a file, in about 100 lines:
 
     $ byssus compile examples/native/todo.chyp
     $ examples/native/build/todo buy some bread
@@ -29,6 +29,12 @@ A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.
 
 ![echo.line as a string diagram: it writes the line, ends it unless it was too long to read at once, and starts again](docs/images/echo-line.svg)
 
+A [hello world](examples/native/hello.chyp) is one line, and [`greet.chyp`](examples/native/greet.chyp) asks for a name first. `import lib.io` has a box for each end of
+C's `main`, and for printing and reading a line:
+
+    def greeting = (s.hello_ ; string.text) * id ; list.join
+    def main = no.arguments ; (s.what_is_your_name ; string.text) * id ; ask.line ; greeting * id ; put.line ; exit.zero
+
 A folder is a program too. [`examples/search`](examples/search) holds only the code of a file searcher, in Chyp:
 
     $ byssus run examples/search -n '^def main' examples/native
@@ -36,8 +42,9 @@ A folder is a program too. [`examples/search`](examples/search) holds only the c
 The first run compiles the searcher, in about a minute. Later runs start the program that was kept. The searcher gives the lines that ripgrep gives, and in the
 searches that we timed on the Linux sources it was faster than ripgrep: numbers and limits are [there](examples/search).
 
-Other examples: a [small web server](examples/native/serve.chyp), and
-[questions to a SQLite database](examples/native/query.chyp).
+Other examples: a [small web server](examples/native/serve.chyp),
+[questions to a SQLite database](examples/native/query.chyp), and
+[a translator from a small part of Python](examples/from-python).
 
 byssus doesn't try to bring a library for everything. Its own library is for what can be stated, and in part proved, about
 diagrams: laws, loops, arrays, instructions. For the rest, a program calls what is installed: a box `clib.sqlite3.sqlite3_open` is a
@@ -82,6 +89,8 @@ writes a page with one diagram for each step.
 
 `check`, `compile` and the other commands need the Python part, which is what the line at the top installs. The native program starts it when it is there.
 It is tested, not proved, and tried on Linux 6.18 only. Numbers in it have 64 bits. The Python part goes on with larger ones, and is what the tests compare the interpreter with.
+The native program also lacks the boxes `wrap`, `shl`, `shr`, `peek` and `poke`, so a definition that needs them stops there with a message. `byssus run` of the Python part then runs it itself.
+A program that looks inside another one, with `body` or `fst`, may see it written in another way there than in Python. The supercompiler does look, so the programs that it makes there can be larger; they give the same answers.
 
 ## Make the same files again
 
@@ -135,7 +144,7 @@ computed address, 14 are too large or carry large tables, and 7 have an instruct
 | | |
 |---|---|
 | **Proved**, step by step, from the rules | An optimized, specialized or looped program equals its source, when byssus writes a `_proof.chyp` for it. The choice of each instruction in `compile` |
-| **Tested**, not proved | The rules that proofs start from: `check` tries nearly all of them, each on about 2,000 inputs, and names the few that it can't run; z3 proves many of those about numbers. Reading and writing assembly. Registers, the stack and memory in `compile`. `jit`, `--release`, `specialize --whole`, the file searcher and the native `byssus` |
+| **Tested**, not proved | The rules that proofs start from: `check` tries nearly all of them, each on about 2,000 inputs, and names the few that it can't run; z3 proves many of those about numbers. Reading and writing assembly. How `compile` takes a program apart into instructions; registers, the stack and memory, though it reads its assembly back and compares it with the diagrams. `jit`, `--release`, `specialize --whole`, the file searcher and the native `byssus` |
 | **Assumed** | The proof checker, Python, the assembler, Linux and the processor. What C libraries and other programs do. That a program stops, where a proof doesn't need it: proofs are equations |
 
 Eleven theorems stand in the library as rules without their proofs: seven about unification (`unify_laws.chyp`) and four about products of matrices
@@ -144,8 +153,8 @@ that compares what they prove with the rules here. If you don't check them, coun
 unification, 13 MB, is in [`theorems/unification`](theorems/unification).
 
 A proof is about the `.chyp` text. The program file comes from the same text by steps that are partly tested only, so a fault in the compiler can still make
-a wrong program. The last two that we found and fixed, just before this release: loops with six or more values, and a choice that compares
-with a number beyond 32 bits, could give a wrong answer.
+a wrong program. Among those that we found and fixed just before this release: loops with six or more values, a choice that compares
+with a number beyond 32 bits, and work shared over the cores could give a wrong answer.
 
 Erasing a program that never ends is enough to prove 0 = 1, so `byssus check` refuses that unless it can see that the program ends:
 [`examples/unsound`](examples/unsound/zero_is_one.chyp). A way to 0 = 1 that `check` accepts is a bug, and we want to know.
@@ -159,7 +168,7 @@ You need Python, git and this repository. byssus doesn't have to be installed: t
     git clone https://github.com/akissinger/chyp /tmp/chyp
     PYTHONPATH=/tmp/chyp python tools/upstream_check.py examples/*/*_proof.chyp examples/linux/*_run.chyp
 
-It takes a few minutes, and all 14 files hold. For each one it says what is proved and how many rules that takes on trust. `--rules` prints them,
+It takes a few minutes, and all 15 files hold. For each one it says what is proved and how many rules that takes on trust. `--rules` prints them,
 and they are for you to judge: a proof is as good as its rules. A rule such as `power5_spec` only gives a name to what the proof is about.
 
 The [script](tools/upstream_check.py) is ours, and short enough to read. Chyp judges the steps. The script gives it the imported files too,
@@ -194,8 +203,8 @@ Most of the code was written by an AI, Claude, directed by a person.
 
 ## The theorems
 
-[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 79 theories and 4,763 theorems about logic, relations, programs,
-sets, orders, algebra and categories. People read what is assumed and what is stated. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it.
+[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 88 theories and 4,834 theorems about logic, relations, programs,
+programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it.
 
 ## The name
 

@@ -1,0 +1,42 @@
+# A wire that carries a state through a program: memory, what was printed, the files of a computer, or all of it.
+#
+# A step P is a program from a pair (state, input) to a pair (next state, output). after(P, Q) from lenses/fitted is one step after the other.
+#
+# pure(F)     the program F as a step: it doesn't look at the state and doesn't change it
+# beside(P)   P with something else beside its input, on the right, that is passed on. aside(P) has it on the left
+# neat(P)     P, where what it gives is made a pair. A step already gives a pair, so this is P
+#
+# Nothing else is assumed: these are the programs themselves.
+import lenses.fitted.given
+import lenses.pairs.given
+
+gen pure : 1 -> 1
+gen beside : 1 -> 1
+gen aside : 1 -> 1
+gen neat : 1 -> 1
+
+# ------------------------------------------------------------ definitions
+# state_after(x, y, z) = first(do(x, pair(y, z)))
+def state_after = id * pair ; do ; first
+# answer(x, y, z) = second(do(x, pair(y, z)))
+def answer = id * pair ; do ; second
+
+# ------------------------------------------------------------ axioms
+# do(pure(x), pair(y, z)) = pair(y, do(x, z))
+rule do_pure : pure * pair ; do = sw * id ; id * do ; pair
+# do(beside(x), pair(y, pair(z, w))) = pair(first(do(x, pair(y, z))), pair(second(do(x, pair(y, z))), w))
+rule do_beside : beside * id * pair ; id * pair ; do = copy * copy * copy * id ; id * sw[1, 3, 0, 2] * id * id ; id * pair * id * pair * id ; do * do * id ; first * second * id ; id * pair ; pair
+# do(aside(x), pair(y, pair(z, w))) = pair(first(do(x, pair(y, w))), pair(z, second(do(x, pair(y, w)))))
+rule do_aside : aside * id * pair ; id * pair ; do = copy * copy * id * copy ; id * sw[1, 4, 0, 3, 2] * id ; id * pair * id * id * pair ; id * id * sw * id ; do * id * do ; first * id * second ; id * pair ; pair
+# do(neat(x), y) = pair(first(do(x, y)), second(do(x, y)))
+rule do_neat : neat * id ; do = copy * copy ; id * sw * id ; do * do ; first * second ; pair
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.pure : pure ; copy = copy ; pure * pure
+rule drop.pure : pure ; del = del
+rule dup.beside : beside ; copy = copy ; beside * beside
+rule drop.beside : beside ; del = del
+rule dup.aside : aside ; copy = copy ; aside * aside
+rule drop.aside : aside ; del = del
+rule dup.neat : neat ; copy = copy ; neat * neat
+rule drop.neat : neat ; del = del

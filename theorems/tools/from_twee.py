@@ -55,6 +55,26 @@ def begin(spec):
         if b not in old and b not in ('copy', 'del'): c.natural(b, 'copy'); c.natural(b, 'del')
     return ax, defs, goals, [b for b in W.AR if b not in old and b not in defs and b not in ('copy', 'del')]
 
+def unfolded(l, r, names):
+    """The two sides rewritten from left to right with these rules until they meet, or None. Twee is slow where a rule repeats its variables."""
+    def match(p, t, env):
+        if p[0] == 'v': return env.setdefault(p[1], t) == t
+        return p[0] == t[0] and len(p) == len(t) and all(match(x, y, env) for x, y in zip(p[1:], t[1:]))
+    fill = lambda t, env: env[t[1]] if t[0] == 'v' else (t[0], *(fill(x, env) for x in t[1:]))
+    def once(t):
+        if t[0] == 'v': return None
+        for i, x in enumerate(t[1:], 1):
+            if (new := once(x)): return (*t[:i], new[0], *t[i + 1:]), new[1]
+        for n in names:
+            env = {}
+            if match(eqs[n][0], t, env): return fill(eqs[n][1], env), n
+    def down(t):
+        way = [t]
+        while len(way) < 400 and (new := once(way[-1])): way += [(new[1], 1), new[0]]
+        return way
+    a, b = down(l), down(r)
+    if a[-1] == b[-1]: return a + [(x[0], -1) if i % 2 else x for i, x in enumerate(b[-2::-1], 1)]
+
 below, todo = [], list(spec.get('on', []))                     # the theories under this one, the lowest first
 while todo:
     x = todo.pop(0); below.insert(0, x); todo += CASES[x].get('on', [])
@@ -70,6 +90,9 @@ ax, defs, goals, new_boxes = begin(spec)
 total, count, hints = 0, 0, spec.get('use_for', {})
 for g, (l, r) in goals.items():
     if g in c.rules: sys.exit(f'{g}: a theory below has a rule of this name')
+    if (way := unfolded(l, r, [k for k in hints.get(g, '').split() if k in eqs])):
+        W.theorem(c, g, way, eqs); eqs[g] = (l, r); total += len(way) // 2
+        continue
     P = [f'cnf({k},axiom,{show(a)}={show(b)}).' for k, (a, b) in eqs.items() if not k.startswith('step.') and (g not in hints or k in hints[g].split())] + [f'cnf(goal,negated_conjecture,{show(const(l))}!={show(const(r))}).']
     with tempfile.NamedTemporaryFile('w', suffix='.p', delete=False) as f: f.write('\n'.join(P) + '\n')
     out = subprocess.run([twee, f.name, '--no-colour', '--no-flatten-goal'], capture_output=True, text=True, timeout=int(os.environ.get('SECONDS_EACH', '100'))).stdout

@@ -1,6 +1,9 @@
 """Specialize a definition by running the chyp supercompiler on it."""
 from __future__ import annotations
 
+import glob
+import hashlib
+import json
 import os
 from typing import Any
 
@@ -16,12 +19,46 @@ PREFIX = 'supercompiler'
 def with_supercompiler(prog: Loaded, whole: bool = False) -> Runtime:
     """A runtime for prog that can also run the supercompiler, under names of its own. `whole`: the one of turchin.chyp too."""
     file = 'supercompiler.chyp'
+    rt = Runtime(prog)
+    rt.codes = {**programs(file), **prog.codes}
+    return rt
+
+
+def programs(file: str) -> dict[str, Any]:
+    """The definitions of a library file as programs. Reading the supercompiler takes longer than most of its work, so they are kept
+    in `~/.cache/byssus`, under a hash of all that they depend on. Where that can't be written, they are read each time."""
+    from .saved import cache, digest            # which needs PRELUDE
+    here = os.path.dirname(PRELUDE)
+    parts = [*glob.glob(os.path.join(here, '**', '*.py'), recursive=True), *glob.glob(os.path.join(PRELUDE, '**', '*.chyp'), recursive=True)]
+    names = '\n'.join(os.path.relpath(f, here) for f in sorted(parts))
+    place = os.path.join(cache('programs-of-the-library'), hashlib.sha256(digest(*sorted(parts)) + f'{file}\n{names}'.encode()).hexdigest())
+    try:
+        with open(place) as f:
+            return {n: from_json(c) for n, c in json.load(f).items()}
+    except (OSError, ValueError):
+        pass
     tool = load(os.path.join(PRELUDE, file), PREFIX)
     if tool.errors:
         raise RunError(f'{file} is broken: {tool.errors[0]}')
-    rt = Runtime(prog)
-    rt.codes = {**tool.codes, **prog.codes}
-    return rt
+    try:
+        os.makedirs(os.path.dirname(place), exist_ok=True)
+        for old in sorted(glob.glob(os.path.join(os.path.dirname(place), '*')), key=os.path.getmtime)[:-4]:
+            os.remove(old)          # of another version
+        new = f'{place}.{os.getpid()}'
+        with open(new, 'w') as f:
+            json.dump({n: to_json(c) for n, c in tool.codes.items()}, f)
+        os.replace(new, place)
+    except OSError:
+        pass
+    return tool.codes
+
+
+def to_json(c: Any) -> Any:
+    return [to_json(x) for x in c] if isinstance(c, tuple) else {'name': c.name} if isinstance(c, Name) else c
+
+
+def from_json(c: Any) -> Any:
+    return tuple(from_json(x) for x in c) if isinstance(c, list) else Name(c['name']) if isinstance(c, dict) else c
 
 
 def specialize(rt: Runtime, name: str, known: list[Any], runs: bool = False, whole: bool = False, inside: bool = False) -> Any:

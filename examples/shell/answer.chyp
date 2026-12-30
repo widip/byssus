@@ -129,8 +129,11 @@ def print.answer.none = snd ; snd
 let print.answer = pair3 ; copy ; ((snd ; fst ; pairp) * quote.print.answer.some * quote.print.answer.none ; ite) * id ; run
 # what to do, world -> world.  For Ctrl-C, which is signal 2: 0 ends the program, 1 does nothing
 def on.ctrl.c = id * (file.room * id) ; app.write.word ; n.0 * (file.room ; id * n.8 ; add) * id ; app.write.word ; n.0 * (file.room ; id * n.16 ; add) * id ; app.write.word ; n.0 * (file.room ; id * n.24 ; add) * id ; app.write.word ; unpair ; (n.2 * file.room * n.0 * n.8 * id ; linux.sigaction ; del * id) * id ; cons
+# world -> world. A process that worked out an answer would go on for ever if only the one that waits for it is stopped, as `timeout` in a program
+# does it. So the kernel ends it then: 9 is the signal that does it
+let ends.with.parent = unpair ; (n.1 * n.9 * id ; linux.prctl ; del * id) * id ; cons
 # These take (0 or the number of the process . (question . world)) and give (status . world).  question: (whether to draw . (words . table))
 let answer.end = quote.answer.troubled * quote.answer.fine
-def answer.child = snd ; unpair ; copy * (n.0 * id ; on.ctrl.c) ; (snd ; snd) * (quote.answer.inside * id * id ; checked ; unpair) ; sw * id ; copy * id * id ; (id * answer.end ; ite) * pair3 ; run ; unpair3 ; copy * id * id ; id * (id * n.1 ; add) * id * id ; id * print.answer ; program.end ; cons
+def answer.child = snd ; unpair ; copy * (ends.with.parent ; n.0 * id ; on.ctrl.c) ; (snd ; snd) * (quote.answer.inside * id * id ; checked ; unpair) ; sw * id ; copy * id * id ; (id * answer.end ; ite) * pair3 ; run ; unpair3 ; copy * id * id ; id * (id * n.1 ; add) * id * id ; id * print.answer ; program.end ; cons
 def answer.parent = unpair ; id * snd ; program.wait ; cons
 def answer.apart = id * program.fork ; sw * id ; pair3 ; copy ; (fst * quote.answer.parent * quote.answer.child ; ite) * id ; run ; unpair       # question, world -> status, world

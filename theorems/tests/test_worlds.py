@@ -1,0 +1,149 @@
+"""The axioms and theorems of worlds/ on real programs: a step is a Python function, a state is a tuple, a text or a pair of states.
+
+The proofs are checked by Chyp. This asks another question: are the axioms true of anything, and of the things that they are meant for? The lenses
+here cut what they are given, as memory does, and tidy up the whole."""
+import os
+import random
+import re
+import sys
+
+import pytest
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(HERE, 'tools'))
+from theories import CASES
+
+WORLDS = [n for n in CASES if n.startswith('worlds/')]
+lines = lambda t: [l.split(' : ', 1)[1].split(' = ') for l in (t or '').strip().split('\n') if l.strip()]
+
+
+def below(name):
+    out = []
+    for x in CASES[name].get('on', []):
+        out += [y for y in [*below(x), x] if y not in out]
+    return out
+
+
+# ------------------------------------------------------------ values: numbers, texts, pairs, and wholes of three parts
+first = lambda x: x[0] if isinstance(x, tuple) and len(x) == 2 else ('half', 1, x)
+second = lambda x: x[1] if isinstance(x, tuple) and len(x) == 2 else ('half', 2, x)
+norm = lambda x: x % 8 if isinstance(x, int) else tuple(map(norm, x)) if isinstance(x, tuple) else x
+whole = lambda x: x if isinstance(x, tuple) and len(x) == 3 else (x, x, x)
+as_text = lambda x: x if isinstance(x, str) else f'<{x}>'
+join = lambda a, b: b if a == '' else a if b == '' else as_text(a) + as_text(b)
+
+
+def get(l, s):
+    if l[0] == 'both': return get(l[2], get(l[1], s))
+    if l[0] == 'half': return (first, second)[l[1]](s)
+    return norm(whole(s)[l[1]]) if l[0] == 'cuts' else whole(s)[l[1]]
+
+
+def put(l, a, s):
+    if l[0] == 'both': return put(l[1], put(l[2], a, get(l[1], s)), s)
+    if l[0] == 'half': return (first(s), a) if l[1] else (a, second(s))
+    new = tuple(a if i == l[1] else x for i, x in enumerate(whole(s)))
+    return norm(new) if l[0] == 'cuts' else new
+
+
+fit = lambda l, a: fit(l[2], a) if l[0] == 'both' else norm(a) if l[0] == 'cuts' else a
+neat = lambda p: lambda x: (first(p(x)), second(p(x)))
+through = lambda l, p: lambda x: (put(l, first(p((get(l, first(x)), second(x)))), first(x)), second(p((get(l, first(x)), second(x)))))
+kept = lambda l: lambda x: (fit(l, first(x)), second(x))
+say = lambda x: (join(first(x), second(x)), None)
+round_ = lambda p, q: lambda x: through(('half', 1), q)(through(('half', 0), p)(x))
+OPS = dict(pair=lambda a, b: (a, b), first=first, second=second, get=get, put=put, fit=fit, join=join, empty='', nothing=None,
+    do=lambda f, a: f(a), after=lambda f, g: lambda a: g(f(a)), stay=lambda a: a, fitted=lambda l: lambda a: fit(l, a),
+    pure=lambda f: lambda x: (first(x), f(second(x))), neat=neat, through=through, kept=kept, say=say,
+    beside=lambda p: lambda x: (first(p((first(x), first(second(x))))), (second(p((first(x), first(second(x))))), second(second(x)))),
+    aside=lambda p: lambda x: (first(p((first(x), second(second(x))))), (first(second(x)), second(p((first(x), second(second(x))))))),
+    look=lambda f: lambda x: (first(x), f(x)), forget=lambda a: None, twice=lambda a: (a, a),
+    outer=lambda p: p[0], inner=lambda p: p[1], within=lambda p: ('both', *p), one=lambda p: p[0], other=lambda p: p[1],
+    left=first, right=second,
+    large=lambda x: x[0], small=lambda x: x[1], seen=lambda x: x[2], on_state=lambda f: lambda x: (f(first(x)), second(x)), reads=lambda l: lambda s: get(l, s),
+    after_text=lambda t: lambda s: join(t, s), join_both=lambda x: join(first(x), second(x)),
+    file=lambda n: ('keeps', n), loading=lambda x: (first(x), first(x)), saving=lambda x: (second(x), None),
+    round=round_, on_right=lambda f: lambda t: (first(t), f(second(t))), mine=('half', 0), theirs=('half', 1))
+
+
+# ------------------------------------------------------------ random things of each kind
+def some(rng, deep=2):
+    k = rng.randrange(6 if deep else 2)
+    return rng.randrange(40) if k == 0 else rng.choice(('', 'a', 'bc', 'def')) if k < 3 else \
+        tuple(some(rng, deep - 1) for _ in range(2 if k < 5 else 3))
+
+
+def program(rng):
+    """a function with an answer for everything, mostly a pair, and always the same one"""
+    key = rng.random()
+    def f(x):
+        r = random.Random(f'{key}{x!r}')
+        return some(r) if r.random() < .2 else (some(r), some(r))
+    return f
+
+
+def lens(rng):
+    return rng.choice((('cuts', rng.randrange(3)), ('cuts', rng.randrange(3)), ('keeps', rng.randrange(3)), ('half', rng.randrange(2)),
+                       ('both', ('cuts', rng.randrange(3)), ('cuts', rng.randrange(3)))))
+
+
+def worlds(rng):
+    """two steps and a way to see the small state in the large one: the same step, a part of a whole, or what was printed after some other text"""
+    p, l, k = program(rng), lens(rng), rng.randrange(3)
+    if k == 0: return neat(p), neat(p), lambda s: s
+    if k == 1: return through(l, p), lambda x: kept(l)(neat(p)(x)), lambda s: get(l, s)
+    t, q = rng.choice(('', 'x', 'yz')), program(rng)
+    says = lambda x: (join(first(x), first(q(second(x)))), second(q(second(x))))
+    return says, says, lambda s: join(t, s)
+
+
+def things(rng, theory):
+    env = {v: some(rng) for v in 'SAWBDTC'} | {v: program(rng) for v in 'FGPQR'} | {'L': lens(rng), 'N': rng.randrange(3)}
+    if theory in ('lenses/inside', 'worlds/inside'):
+        env['P' if theory == 'lenses/inside' else 'X'] = tuple(('cuts', rng.randrange(3)) for _ in range(2))
+    elif theory in ('lenses/apart', 'worlds/apart'):
+        env['P' if theory == 'lenses/apart' else 'X'] = tuple(('cuts', i) for i in rng.sample(range(3), 2))
+    else:
+        env['X'] = worlds(rng)
+    return env
+
+
+def told(name):
+    """the boxes that a theory defines"""
+    out = dict(OPS)
+    for x in [*below(name), name]:
+        for a, b in lines(CASES[x].get('defs')):
+            out[re.match(r'\w+', a)[0]] = eval(f'lambda {", ".join(re.findall(r"[A-Z]", a))}: {b}', out)
+    return out
+
+
+@pytest.mark.parametrize('name', WORLDS)
+def test_axioms_and_theorems_hold_of_real_programs(name):
+    rng = random.Random(name)
+    for theory in dict.fromkeys([*below(name), name]):
+        if theory == 'lenses/pairs' and name != 'worlds/steps': continue
+        ops = told(theory)
+        for a, b in lines(CASES[theory].get('axioms')) + lines(CASES[theory]['goals']):
+            for _ in range(200):
+                env = things(rng, theory)
+                if theory == 'worlds/inside' and a.startswith(('get(', 'put(')): env['P'] = env['X']
+                assert eval(a, {**ops, **env}) == eval(b, {**ops, **env}), (theory, a, b, env)
+
+
+@pytest.mark.parametrize('law, lenses', [('steps_turn', [('cuts', 1), ('cuts', 1)]), ('others_stay', [('cuts', 1), ('cuts', 1)])])
+def test_apart_is_needed(law, lenses):
+    """The same part twice: two names of one file. Then the laws about parts that are apart are false."""
+    a, b = dict((l.split(' : ')[0].strip(), l.split(' : ')[1].split(' = ')) for l in CASES['worlds/apart']['goals'].strip().split('\n'))[law]
+    rng, ops = random.Random(5), told('worlds/apart')
+    envs = [things(rng, 'worlds/apart') | {'X': tuple(lenses)} for _ in range(50)]
+    assert sum(eval(a, {**ops, **e}) != eval(b, {**ops, **e}) for e in envs) > 40
+
+
+def test_not_every_step_is_a_look():
+    """reading the next line is a step whose order counts, which can't go when its answer is not used, and which is not the same done twice"""
+    laws = dict((l.split(' : ')[0].strip(), l.split(' : ')[1].split(' = ')) for l in CASES['worlds/looks']['goals'].strip().split('\n'))
+    line = lambda x: (first(x)[1:], first(x)[:1])
+    env = told('worlds/looks') | {'S': 'abcd', 'A': 1, 'B': 2, 'F': None, 'G': None, 'look': lambda _: line}
+    for law in 'look_turn', 'look_gone', 'look_once':
+        a, b = laws[law]
+        assert eval(a, env) != eval(b, env)

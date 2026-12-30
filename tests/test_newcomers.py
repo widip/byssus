@@ -115,6 +115,13 @@ def test_main_without_an_exit_status(new, end, capsys):
     assert 'm.chyp:3: main has to give (status . world)' in capsys.readouterr().err
 
 
+def test_main_that_does_not_take_the_arguments(new, capsys):
+    (new / 'm.chyp').write_text('import lib.io\ngen s.hi : 0 -> 1\ndef main = s.hi * id ; put.text ; exit.zero\n')
+    assert main(['compile', str(new / 'm.chyp')]) == 1
+    err = capsys.readouterr().err
+    assert 'm.chyp:3: ' in err and 'main takes argc, argv, world, and here it has 1 input: start it with `no.arguments`' in err
+
+
 def test_branches_that_end_differently(new, capsys):
     (new / 'b.chyp').write_text('import lib.app\ngen quote.b.one : 0 -> 1\ngen quote.b.two : 0 -> 1\ndef b.one = unpair ; print\ndef b.two = unpair ; del * id\n'
                                 'gen b : 1 -> 1\ndef b = copy ; (fst * quote.b.one * quote.b.two ; ite) * id ; run\n'

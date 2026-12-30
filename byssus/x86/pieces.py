@@ -59,4 +59,13 @@ class Piece:
     steps: list[tuple[str, dict[str, tuple[int, int]], str]] = field(default_factory=list)
 
 
+@dataclass
+class Hints:
+    """What write.py says about a function, for readback.py: for each piece that has a label, the label, the register of each
+    input (or None if it is not needed), and the inputs that are less, or greater, than some number."""
+    labels: dict[Any, tuple[str, list[Optional[str]]]]
+    less: dict[Any, set[int]]
+    more: dict[Any, set[int]]
+
+
 CALLS: dict[str, list[str]] = {}                 # box of a call -> the kinds of what it gives

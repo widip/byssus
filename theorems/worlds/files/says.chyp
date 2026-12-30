@@ -1,0 +1,45 @@
+import worlds.files.given
+
+# load(x, y) = get(file(x), y)
+rule load_is : load
+  = file * id ; get
+
+# save(x, y, z) = put(file(x), y, z)
+rule save_is : save
+  = file * id * id ; put
+
+# load(x, save(x, y, z)) = y
+rule load_saved : copy * id * id ; id * save ; load
+  = del * id * del
+
+# save(x, y, save(x, z, w)) = save(x, y, w)
+rule save_last : copy * id * id * id ; id * sw * id * id ; id * id * save ; save
+  = id * id * sw ; save * del
+
+# save(x, y, save(x, load(x, z), z)) = save(x, y, z)
+rule save_loaded : copy * id * copy ; id * sw * id * id ; id * id * copy * id * id ; id * id * id * load * id ; id * id * save ; save
+  = save
+
+# load(x, add(x, y, z)) = join(load(x, z), y)
+rule load_added : copy * id * id ; id * add ; load
+  = id * sw ; load * id ; join
+
+# add(x, y, save(x, z, w)) = save(x, join(z, y), w)
+rule add_saved : copy * id * id * id ; id * sw * id * id ; id * id * save ; add
+  = id * sw * id ; id * join * id ; save
+
+# add(x, y, add(x, z, w)) = add(x, join(z, y), w)
+rule add_twice : copy * id * id * id ; id * sw * id * id ; id * id * add ; add
+  = id * sw * id ; id * join * id ; add
+
+# add(x, y, save(x, empty, z)) = save(x, y, z)
+rule add_new : copy * id * empty * id ; id * sw * id * id ; id * id * save ; add
+  = save
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.load : load ; copy = copy * copy ; sw[0, 2, 1, 3] ; load * load
+rule drop.load : load ; del = del * del
+rule dup.save : save ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; save * save
+rule drop.save : save ; del = del * del * del
+rule dup.add : add ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; add * add
+rule drop.add : add ; del = del * del * del

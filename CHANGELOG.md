@@ -11,7 +11,13 @@ with proofs for the steps that changed it.
   `byssus run examples/search -n TODO .` runs a file searcher, in the clone of byssus. The first run compiles the searcher.
 - `--release`, for `run` and `compile`, runs the strongest supercompiler first. That specializes calls whose first inputs are written in the program: a small
   interpreter with the factorial in it goes from 1,574 instructions to 260. Programs whose loops work on memory, such as the file searcher, gain nothing.
+- `examples/from-python` translates a small part of Python into Chyp: functions, whole numbers, pairs, `if`, `while`, `for`, `break` and `print`. It refuses the rest, with
+  the line and the reason. That a translation does what Python does is tested, not proved.
 - `byssus compile` makes a native program for Linux on x86-64, without libc: whole numbers, lists, strings, files, the network, installed C libraries.
+- `lib/io.chyp` has a box for each end of C's `main` and for printing and reading a line, so a first program moves none of those wires by hand. `byssus new`'s
+  AGENTS.md lists them next to their C.
+- `compile` reads the assembly that it wrote back, and compares every way through each function with the diagram of its instructions. If they differ, there is no
+  program. It names the functions that it could not follow. Whether the diagrams do what the source says is tested, not proved.
 - `compile` shares work over the cores by itself, when `main` calls a program that calls itself several times side by side and the answer is a number. Three such
   programs took about a third to 40% of the time with one thread, on 4 cores. `--threads 1` turns sharing off. Sharing is tested, not proved.
 - `byssus-linux-x86_64`, attached to this release: a live shell for Chyp and `byssus run` in one native program, written in Chyp, that
@@ -28,9 +34,11 @@ with proofs for the steps that changed it.
 - `byssus check` says what each proof rests on, and refuses what it can't see to be true. `byssus draw` shows a proof as pictures.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
   can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
-- `theorems/`: a library of pure mathematics in Chyp, 79 theories and 4,763 theorems.
+- `theorems/`: a library of pure mathematics in Chyp, 88 theories and 4,834 theorems.
+- `theorems/worlds`: programs that carry a state, such as memory, files or what was printed. A step on a part is a step on the whole, and steps on
+  separate parts can change order. That Linux keeps the laws about files is assumed: they are tested on real files, not proved.
 - `theorems/unification` proves that `unify` gives the most general answer, with 48,000 steps in place of 115,000. That the
-  programs in it always end is taken on trust. Chyp accepts all 79 theories, which takes 17 minutes on 4 cores.
+  programs in it always end is taken on trust. Chyp accepts every theory in `theorems/`, which takes about half an hour on 4 cores.
 - `byssus-proofs`, attached to this release, has the proofs of eleven library theorems that are too long for the repository. Its
   README says which of them were checked again in this form: the longest was not, to the end. It also has AlphaEvolve's 4×4 matrix
   product with 48 multiplications, and the rational version by Dumas, Pernet and Sedoglavic, derived from the general theorem in `theorems/bilinear`, also for matrices
@@ -39,24 +47,24 @@ with proofs for the steps that changed it.
 
 **What is proved, and what is trusted**
 
-The library has 1,975 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 877 laws:
+The library has 1,984 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 877 laws:
 
 | Laws | | |
 |---|---|---|
-| Proved in Chyp | 1,098 | 56% |
+| Proved in Chyp | 1,107 | 56% |
 | Follow from other laws, and the proofs are not written in Chyp yet | 40 | 2% |
 | Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 306 | 15% |
 | True if every program is a function: its result can be copied and erased | 302 | 15% |
 | Only tested | 229 | 12% |
 
-The code is about 16,600 lines of Python:
+The code of byssus is about 18,200 lines of Python, without empty lines and comments:
 
 | Code | | What checks what it makes |
 |---|---|---|
-| Finding proofs, optimizing, picking instructions, specializing | 36% | a proof, or, for the assembly of `optimize`, reading it back |
-| byssus's checker, a copy of Chyp's, and what reads the files | 24% | Chyp accepts the same proofs, step by step |
-| Compiler | 18% | tests |
-| Commands and the rest | 11% | nothing is claimed about it |
+| Finding proofs, optimizing, picking instructions, specializing | 33% | a proof, or, for the assembly of `optimize`, reading it back |
+| byssus's checker, a copy of Chyp's, and what reads the files | 22% | Chyp accepts the same proofs, step by step |
+| Compiler | 24% | tests, and reading its assembly back, from the picked instructions on |
+| Commands and the rest | 10% | nothing is claimed about it |
 | Turning assembly into diagrams | 8% | tests on the processor |
 | Python runtime | 3% | tests |
 
@@ -75,6 +83,7 @@ built once from `examples/shell`, and no second build was compared with it.
   tested, not proved.
 - Native programs are for Linux on x86-64 only. Whole numbers of 64 bits, no floating point.
 - A native program stops with `a number does not fit in 64 bits` when a sum gets too large on the way, even if the end result would fit.
+- `compile` can refuse a correct program with `does not do what its diagrams say`, if its reader is wrong about the assembly. Please report it.
 - `optimize` takes one function at a time, and can take from seconds to many minutes.
 - Specializing the supercompiler itself to an interpreter works in seconds with `mix`, as the manual does. With `smix` it had not ended after 4 minutes.
 - `byssus check` only tests the rules that you write yourself, so it can miss a false one, and a false rule proves anything. It names the rules that a proof rests on, and `--strict` exits with 1 for them.

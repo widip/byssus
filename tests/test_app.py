@@ -2,6 +2,7 @@
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -130,17 +131,70 @@ def test_other_programs(programs):
     assert start('seq', '50000') == b''.join(b'%d\n' % i for i in range(1, 50001)) + b'0\n'      # more than a pipe holds
 
 
-def test_todo(programs, tmp_path):
-    def todo(*args):
-        out = subprocess.run([programs / 'todo', *args], cwd=tmp_path, capture_output=True, text=True, timeout=20)
-        assert out.returncode == 0
-        return out.stdout + out.stderr
-    assert todo() == 'nothing to do\n'
-    assert todo('buy', 'some', 'bread') == todo('feed the ñandú') == todo('third') == ''
-    assert todo() == '1. buy some bread\n2. feed the ñandú\n3. third\n'
-    assert todo('done', '2') == todo('done', '9') == ''
-    assert todo('done', 'x') == todo('done') == todo('done', '0') == 'which number is done\n'
-    assert (tmp_path / 'todo.txt').read_text() == 'buy some bread\nthird\n'
+@pytest.fixture
+def todo(programs, tmp_path):
+    """Runs todo in an empty folder, and gives (exit status, what it printed, what it complained about)."""
+    def run(*args, cwd=tmp_path, **more):
+        out = subprocess.run([programs / 'todo', *args], cwd=cwd, capture_output=True, text=True, timeout=20, **more)
+        return out.returncode, out.stdout, out.stderr
+    run.program = programs / 'todo'
+    return run
+
+
+def test_todo(todo, tmp_path):
+    good = (0, '', '')
+    assert todo() == (0, 'nothing to do\n', '')
+    assert todo('buy', 'some', 'bread') == todo('feed the ñandú') == todo('third') == good
+    assert todo() == (0, '1. buy some bread\n2. feed the ñandú\n3. third\n', '')
+    assert todo('done', '2') == good
+    assert todo('done deal') == todo('x' * 10000) == good
+    assert (tmp_path / 'todo.txt').read_text() == 'buy some bread\nthird\ndone deal\n' + 'x' * 10000 + '\n'
+    for _ in range(4):
+        assert todo('done', '1') == good
+    assert (tmp_path / 'todo.txt').read_text() == '' and todo() == (0, 'nothing to do\n', '')
+
+
+def test_todo_says_what_it_can_not_do(todo, tmp_path):
+    def bad(text):
+        return 1, '', text + '\n'
+    file = tmp_path / 'todo.txt'
+    assert todo('done', '1') == bad('the list has no such number') and not file.exists()
+    file.write_text('a\nb\n')
+    for args in ('done',), ('done', 'x'), ('done', '0'), ('done', '-1'), ('done', ''), ('done', 'deal'):
+        assert todo(*args) == bad('which number is done')
+    assert todo('done', '3') == todo('done', '9') == bad('the list has no such number')
+    assert todo('done', '1', '2') == todo('done', 'this', 'one', 'too') == bad('only one number at a time')
+    assert todo('') == todo(' ', '') == todo('\n') == bad('there is nothing to add')
+    assert todo('done', str(2 ** 64 + 1))[0] == 1               # does not fit in 64 bits, and is not number 1
+    assert file.read_text() == 'a\nb\n'
+    assert todo('c', cwd='/proc') == bad('the list cannot be saved')              # nobody can make a file there
+    with open('/dev/full', 'w') as full:
+        out = subprocess.run(todo.program, cwd=tmp_path, stdout=full, stderr=subprocess.PIPE, text=True, timeout=20)
+    assert (out.returncode, out.stderr) == bad('the output cannot be written')[::2]
+    file.unlink()
+    file.mkdir()
+    assert todo() == todo('c') == todo('done', '1') == bad('the list cannot be read')
+
+
+def test_todo_with_files_from_elsewhere(todo, tmp_path):
+    file = tmp_path / 'todo.txt'
+    file.write_bytes(b'a\nb')                                   # the last line has no end
+    assert todo('c') == (0, '', '') and file.read_bytes() == b'a\nb\nc\n'
+    assert todo('d\ne', 'f') == (0, '', '') and file.read_bytes() == b'a\nb\nc\nd e f\n'     # one thing is one line
+    file.write_bytes(b'a\nb')
+    assert todo('done', '1') == (0, '', '') and file.read_bytes() == b'b\n'
+    file.write_bytes(b'a\r\nb\r\nc\r\n')                       # from Windows
+    assert todo() == (0, '1. a\n2. b\n3. c\n', '')
+    assert todo('done', '2') == (0, '', '') and file.read_bytes() == b'a\r\nc\r\n'
+
+
+def test_todo_with_a_long_list(todo, tmp_path):
+    """The time grows with the list, not with its square: 20,000 things took 23 seconds before, and now a fraction of one."""
+    things = [f'{i} something to do' for i in range(20000)]
+    (tmp_path / 'todo.txt').write_text('\n'.join(things) + '\n')
+    start = time.monotonic()
+    assert todo()[1] == ''.join(f'{i}. {t}\n' for i, t in enumerate(things, 1))
+    assert time.monotonic() - start < 5
 
 
 def test_last_call_before_the_end(programs, tmp_path):

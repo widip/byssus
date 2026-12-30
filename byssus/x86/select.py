@@ -44,6 +44,7 @@ class Picker:
 
     def __init__(self, prog: Loaded) -> None:
         self.known = prog.state.graphs
+        self.defs = prog.defs                    # what its boxes are made of
         self.files = {f for f, _ in prog.state.where.values()}
         self.done: dict[Any, tuple[Graph, list[Step]]] = {}
         self.rules: dict[str, Rule] = {}

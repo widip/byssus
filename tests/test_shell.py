@@ -19,6 +19,7 @@ import pytest
 from byssus.cli import main
 from byssus.loader import load
 from byssus.runtime import Runtime
+from byssus.values import show_value
 from byssus.x86 import build
 from test_native import needs_tools
 
@@ -339,3 +340,63 @@ def test_the_supercompiler_runs_there(ask, tmp_path):
     (tmp_path / 'power.chyp').write_text(POWER)
     assert ask('power.chyp', '-c', '(quote.pow * n.3 ; smix) * n.5 ; run') == (0, 'n.125\n', '')
     assert 's.rec' in ask('run', 'power.chyp', 'smix', 'quote.pow', 'n.3')[1]
+
+
+def test_no_process_goes_on_when_the_program_is_stopped(shell, tmp_path):
+    """The answer is worked out in a process of its own, and `kill` or a time limit in another program only stop the one that waits for it."""
+    (tmp_path / 'ever.chyp').write_text('gen run : 2 -> 1\ngen quote.on : 0 -> 1\ngen on : 1 -> 1\ndef on = quote.on * id ; run\n')
+    for words in (['run', 'ever.chyp', 'on', 'n.1'], ['ever.chyp', '-c', 'n.1 ; on']):
+        waits = subprocess.Popen([shell, *words], cwd=tmp_path, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        children = Path(f'/proc/{waits.pid}/task/{waits.pid}/children')
+        end = time.time() + 20
+        while not (found := children.read_text().split()) and time.time() < end:
+            time.sleep(0.01)
+        assert found and waits.poll() is None
+        time.sleep(0.2)
+        waits.kill()
+        waits.wait()
+        while any(state(p) not in ('gone', 'Z') for p in found) and time.time() < end:
+            time.sleep(0.01)
+        left = [p for p in found if state(p) not in ('gone', 'Z')]
+        for p in left:
+            os.kill(int(p), 9)
+        assert not left
+
+
+def state(process):
+    """The letter that Linux has for what a process does now: Z has ended."""
+    try:
+        return Path(f'/proc/{process}/stat').read_text().rsplit(')', 1)[1].split()[0]
+    except (FileNotFoundError, ProcessLookupError):
+        return 'gone'
+
+
+PARTS = """gen n.0 : 0 -> 1
+gen n.7 : 0 -> 1
+gen copy : 1 -> 2
+gen fst : 1 -> 1
+gen snd : 1 -> 1
+gen cons : 2 -> 1
+gen two : 1 -> 2
+def again = copy ; fst * snd ; cons
+def two = copy ; fst * snd
+def called = two ; cons
+def inner = copy ; (fst ; again) * snd ; cons
+let shared = copy ; fst * snd
+gen run : 2 -> 1
+gen quote.join : 0 -> 1
+def join = cons
+def one.for.two = quote.join * id ; run
+def by.let = shared ; cons
+"""
+
+
+def test_the_parts_of_what_is_no_pair(ask, tmp_path):
+    """fst and snd of a number or a symbol give 0, so the pair of both is a pair of zeros, and not what went in.
+    A program with two inputs that gets a number takes them the same way."""
+    (tmp_path / 'parts.chyp').write_text(PARTS)
+    rt = Runtime(load(str(tmp_path / 'parts.chyp')))
+    for name in ('again', 'called', 'inner', 'by.let', 'one.for.two'):
+        for x, value in (('n.7', 7), ('n.0', 0), ('n.7 * n.0 ; cons', (7, 0)), ('n.0 * (n.7 * n.0 ; cons) ; cons', (0, (7, 0)))):
+            assert ask('run', 'parts.chyp', name, x) == (0, show_value(rt.call(name, [value]), 10 ** 9) + '\n', '')
+        assert ask('run', 'parts.chyp', name, 's.red')[1] == ask('run', 'parts.chyp', name, 'n.7')[1]

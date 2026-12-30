@@ -1,0 +1,30 @@
+# Two processes on two parts of one state: neither changes what the other one has, and they can change order.
+# Import this from a file with proofs. The general theorems, for all lenses that are apart, are in the library: theorems/worlds/apart.
+import lib.through_laws
+
+let part.step = id * cons ; run ; copy ; fst * snd                                                    # process, state of a part, input -> its next state, answer
+let state.first.step  = part.first * id * id * id ; state.through * id * id ; state.step.of          # process on the first part, state, input -> next state, answer
+let state.second.step = part.second * id * id * id ; state.through * id * id ; state.step.of
+# the same, with the state in its two parts
+let first.opened  = id * id * sw ; part.step * id ; id * sw ; cons * id                              # process, first part, second part, input -> next state, answer
+let second.opened = id * id * sw ; part.step * id ; id * sw ; sw * id ; cons * id                    # process, second part, first part, input -> next state, answer
+
+# --- process on the first part, first part, second part, input -> both parts after the step, answer. The second part is as it was.
+# (Not said as "forget the first part, and the second is there": the process may never end, and then nothing is there.)
+rewrite state.through.first.leaves :
+  id * cons * id ; state.first.step ; copy * id ; fst * snd * id
+  = first.opened ; copy * id ; fst * snd * id by state.through.first
+  = id * id * sw ; part.step * id ; id * sw by simp(+nodefs, copy_cons, snd_cons, fst_cons, copy_del_l, copy_del_r)
+# --- process on the second part, second part, first part, input -> both parts after the step, answer. The first part is as it was.
+rewrite state.through.second.leaves :
+  id * sw * id ; id * cons * id ; state.second.step ; copy * id ; snd * fst * id
+  = second.opened ; copy * id ; snd * fst * id by state.through.second
+  = id * id * sw ; part.step * id ; id * sw by simp(+nodefs, copy_cons, snd_cons, fst_cons, copy_del_l, copy_del_r)
+
+# --- process on the first part, process on the second, the two parts, an input for each -> next state, both answers
+rewrite state.through.turn :
+  id * id * cons * id * id ; sw[0, 2, 3, 1, 4] ; state.first.step * id * id ; sw[2, 0, 3, 1] ; state.second.step * id ; id * sw
+  = sw[0, 2, 3, 4, 1, 5] ; first.opened * id * id ; sw[2, 0, 3, 1] ; state.second.step * id ; id * sw by state.through.first
+  = sw[0, 2, 4, 3, 1, 5] ; part.step * id * id * id ; sw[3, 2, 0, 4, 1] ; second.opened * id ; id * sw by state.through.second
+  = sw[1, 3, 2, 5, 0, 4] ; second.opened * id * id ; sw[2, 0, 3, 1] ; state.first.step * id by -state.through.first
+  = id * id * cons * id * id ; sw[1, 2, 4, 0, 3] ; state.second.step * id * id ; sw[2, 0, 3, 1] ; state.first.step * id by -state.through.second

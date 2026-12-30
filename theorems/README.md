@@ -5,7 +5,7 @@ programs import (`byssus/prelude`), and it needs no byssus, except to test two t
 
     pip install lark
     git clone https://github.com/akissinger/chyp /tmp/chyp && git -C /tmp/chyp checkout 3d2848361e261b07a86daaacf70b2b4b018affcf
-    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it, 17 minutes on 4 cores, nearly all for unification/
+    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it, about half an hour on 4 cores, nearly all for unification/
     PYTHONPATH=/tmp/chyp python tools/check.py sets.russell --rules   # one theory, and what it assumes
 
 ## What to read, and what not
@@ -85,6 +85,15 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `lenses/pairs` | the two halves of a pair are lenses, and they are apart | 54 |
 | `numbers/cuts` | numbers cut to 8, 16, 32 and 64 bits: 175 rules of byssus from 41 laws | 2,612 |
 | `lenses/processor` | memory, registers and arrays of byssus are lenses: 50 of its rules follow | 1,698 |
+| `worlds/steps` | a wire that carries a state through a program: one step after another, with something beside it, and programs that don't touch the state | 94 |
+| `worlds/looks` | steps that only look: they can change order, be done once instead of twice, or be left out | 80 |
+| `worlds/through` | a step on a part of the state is a step on the whole | 181 |
+| `worlds/inside` | going into a part of a part is going in once | 29 |
+| `worlds/apart` | steps on two parts that are apart can change order, and neither sees the other, whatever programs they are | 227 |
+| `worlds/imitates` | a world that gives the same answers as another can take its place | 218 |
+| `worlds/printing` | what was printed only grows at its end, and what was there before changes nothing | 47 |
+| `worlds/files` | saving and loading, if files are lenses that give back what was put | 457 |
+| `worlds/talk` | a program and the world in turns: a small world that a larger one imitates can stand for it | 110 |
 
 The theorems about sets are short because the work is in theories that are not about sets. In `relations/inside` the notion is an adjunction
 (`inside_use` and `inside_make`): before it, the prover did not find in 40 seconds that "is a subset of" is transitive; with it, 10 steps.
@@ -162,6 +171,22 @@ still has these rules on trust, one by one: its optimizer reads them there.
 That a load doesn't see a store at another place is `get_past`, for lenses that are known to be apart. The rule of byssus, `peek_past`, asks if the two places
 overlap, and is not proved here.
 
+## Worlds
+
+A program that reads and writes hands on the world: a wire with its memory, what it printed, and all else that it can change. `worlds/` is about such a wire. A
+step is a program from (state, input) to (next state, output), and what is said holds for all steps at once, because a step is a wire too:
+
+- **A step on a part** is a step on the whole: `through(L, P)`, for any lens L. Going in and out between two steps changes nothing (`through_after`).
+- **Two parts that are apart** (`steps_turn`, `others_stay`, `others_unseen`): the steps can change order, and neither changes what the other one has.
+- **A step that only looks** can be left out, moved, or done once instead of twice (`worlds/looks`).
+- **One world for another** (`worlds/imitates`, `worlds/talk`): if each step of a large world looks like a step of a small one, a program that talks to them gets the same answer in every round. Tests with a small world rest on this.
+
+What it doesn't prove is that Linux keeps `worlds/files`: that a file gives back what was saved there, that two names are two files, and that nobody else writes to it. For a function of
+a C library one assumption is enough, that it is a step through one part: the rest is `worlds/apart`, which asks nothing about what the function does there.
+
+Every step has an answer here, so a program that never ends is no step (`drop.do`). `tests/test_worlds.py` tries the axioms and theorems on random Python functions with
+states of three kinds, and shows that the laws of `worlds/apart` are false for one part under two names, and those of `worlds/looks` for a step that reads the next line.
+
 ## Categories
 
 `categories/` is from the lambda calculus: terms with beta and eta, and arrows with products and functions, each satisfy the laws of the other, and
@@ -202,7 +227,7 @@ find x and y in the pairs of 4 sets. The axiom of pairs itself needs infinitely 
   and "there is no" is about `not` and `all`. That is why sets start from relations here (Tarski and Givant, 1987).
 - **For every property**, as in replacement or induction: no. Each use is a rule of its own, and `check.py` lists it.
 
-A theory chooses its own foundation. Here a wire is a value in `algebra/`, `numbers/` and `lenses/`, a program in `computability/`, a term or an arrow in `categories/`, and a relation in `relations/`, `programs/`, `terms/` and `sets/`. Rules of one are
+A theory chooses its own foundation. Here a wire is a value in `algebra/`, `numbers/`, `lenses/` and `worlds/`, a program in `computability/`, a term or an arrow in `categories/`, and a relation in `relations/`, `programs/`, `terms/` and `sets/`. Rules of one are
 not true in the others, so theories that mix them need a proof that they may.
 
 ## How to add a theorem
@@ -212,7 +237,7 @@ answer as a theory, with `python tools/from_twee.py TWEE sets/pairs`; the questi
 
 ## What is missing
 
-- **Size.** 79 theories and 4,763 theorems. 1,365 of these are the tables of `algebra/multiples`, `algebra/vectors` and `bilinear/lists`, and 1,233 are small steps about wires and choices in `unification/copies` and `unification/choices`. mathlib's page says 301,380 theorems.
+- **Size.** 88 theories and 4,834 theorems. 1,365 of these are the tables of `algebra/multiples`, `algebra/vectors` and `bilinear/lists`, and 1,233 are small steps about wires and choices in `unification/copies` and `unification/choices`. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.

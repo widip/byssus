@@ -11,7 +11,7 @@ from ..shapes import ANY_SHAPE, kinds, rows
 from .execute import SYSCALLS
 from .native import ARGS, NOT_EQUAL, NUMBER, PAIR, RESULTS, TOO_BIG, TOO_DEEP, Compiler, Function, TooMany, pair_count
 from .moves import in_order, set_number
-from .pieces import ADDRESSES, CLIB, DEVICES, LINUX_CALLS, PLACES, SHORT, Held, Piece, outside
+from .pieces import ADDRESSES, CLIB, DEVICES, LINUX_CALLS, PLACES, SHORT, Held, Hints, Piece, outside
 from .plan import after_each, free, homes, soonest
 from .registers import REG
 from .select import Block, Op, Operand, Var, block, stores, variables
@@ -47,10 +47,14 @@ def written(c: Compiler, f: Function) -> str:
     """The text of a function."""
     labels = c.labels.copy()
     try:
-        return Writer(c, f).run()
+        w = Writer(c, f)
+        text = w.run()
     except TooMany:
         c.labels = labels
-        return Writer(c, f, spill=True).run()
+        w = Writer(c, f, spill=True)
+        text = w.run()
+    c.hints[f.label] = w.hints()
+    return text
 
 
 class Writer:
@@ -60,6 +64,7 @@ class Writer:
         self.frame = 0                                             # how many this piece keeps there
         self.back: list[tuple[str, str, int]] = []                 # labels: from a piece with a frame, to, and its bytes
         self.blocks = {k: block(p) for k, p in f.pieces.items()}
+        self.asked = {k: list(b.inputs) for k, b in self.blocks.items()}
         self.rows = {k: {v for v, r in zip(b.inputs, rows(k[0]) + rows(k[1])) if r} for k, b in self.blocks.items()}
         for b in self.blocks.values():
             b.ways = [pairs_at(outs, s) for outs, s in zip(b.outputs, self.handed(b.piece))]
@@ -78,6 +83,15 @@ class Writer:
         self.out = f'.L{f.label}.give.up'                          # when a function that it called gave up
         self.deep = f'.L{f.label}.too.deep'
         self.used: set[str] = set()                                # which of these three
+
+    def hints(self) -> Hints:
+        """Where the inputs of the pieces are, for readback.py, which does not believe it."""
+        labels, sides = {}, {n: {k: {i for i, v in enumerate(vs) if v in self.apart[n][k]} for k, vs in self.asked.items()} for n in self.apart}
+        for k, (label, regs) in self.placed.items():
+            if k in self.asked:
+                where = dict(zip(self.blocks[k].inputs, regs))
+                labels[k] = label, [where.get(v) for v in self.asked[k]]
+        return Hints(labels, sides['less'], sides['more'])
 
     def trim(self) -> None:
         """Drop what nobody needs, also what is only handed round a loop."""

@@ -664,6 +664,13 @@ its proof depends on: a definition that it reaches, the library, or byssus:
 
 What is proved: the loop, and each piece's rewriting with the rules of `x86/pick_checked.chyp`. What is
 only tested: those rules (also at the edges of 64 bits), and everything that `x86/native.py` does.
+
+`compile` also reads its assembly back, as CompCert checks some of its steps after the fact (`x86/readback.py`). It follows every way through each function,
+from one label to the next, and compares what is in the registers, on the stack, in memory and in the output with the diagram of the instructions.
+It looks at overflow checks, at the room left on the stack, and that a pair is not used after it was dropped. If something differs, there is no program.
+It says how many functions it read, and names the others with the reason. Not covered: whether the diagrams do what the source says, which `x86/native.py`
+decides, the data in the file, and whether a write or a stop comes first where the diagram does not say it (those functions are named). The reader
+is on trust itself, with the meaning of the instructions in `lib/x86/`.
 `tests/test_native.py` compares programs, random ones too, with the Python runtime.
 
 A product that is still pending can get too big in a loop although the final answer would
@@ -904,7 +911,7 @@ numbers, and one dimension. In the Python runtime, `array.at` walks along the li
 
 ## Apps: strings, files and other programs
 
-A program written only in chyp can be a normal command line tool. `examples/native/todo.chyp` is one, about 50 lines long: a list of things
+A program written only in chyp can be a normal command line tool. `examples/native/todo.chyp` is one, about 100 lines long: a list of things
 to do in a file.
 
     byssus compile examples/native/todo.chyp
@@ -918,6 +925,7 @@ to do in a file.
 | `lib/list.chyp` | lists of anything: `list.join`, `turn`, `size`, `at`, `take`, `skip`, `map`, `keep`, `fold`, `each`, `sort` |
 | `lib/string.chyp` | a string is the list of its characters: `string.split`, `merge`, `find`, `replace`, `lines`, `words`, `trim`, `upper`, `number`, `show`, ... |
 | `lib/app.chyp` | with strings: `app.arguments`, `print`, `input`, `read`, `save`, `append`, `list`, `kind`, `folder`, `variable`, and `app.start`, which runs an installed program and gives what it printed |
+| `lib/io.chyp` | for a first program: the two ends of C's `main` (`no.arguments`, `first.argument`, `exit.zero`, `exit.status`, `exit.trouble`), and `put.text`, `put.line`, `put.number`, `put.value`, `get.line`, `get.lines`, `ask.line`. `examples/native/greet.chyp` uses it |
 | `lib/file.chyp` | the same with addresses, without copying: `file.map` has a file of any size in memory at once |
 | `lib/net.chyp` | connections over TCP: `net.connect`, `serve`, `accept`, `receive`. `app.write` and `app.fetch` work on them. `examples/native/serve.chyp` is a small web server |
 | `lib/interact_app.chyp` | files, folders and other programs as requests, for a program that never has the world (see `interact.chyp`) |
@@ -1081,8 +1089,9 @@ take the world. It gives requests, and `interact` does them (see "Native program
 `state.through` takes a part and a process on it, and gives the process on the whole. A part is a lens written as a value, the
 pair (get . put) of two programs. So a counter can be written once, and keep its number in half of a pair, a place of an array
 (`lib/array_part.chyp`) or a word of memory (`lib/memory_part.chyp`): see `examples/native/parts.chyp`. `lib/through_laws.chyp`
-proves what one step does for any part, and that in half of a pair the other half stays as it is. Arrays and memory are
-tested. Where an array has no such place, the process sees 0 and what it puts back is lost.
+proves what one step does for any part, and that in half of a pair the other half stays as it is. `lib/through_apart.chyp` proves that
+steps on the two halves can change order, and `lib/world_apart.chyp` that printing a text and writing to memory can: the world of a
+program is such a pair. `theorems/worlds` has the general theorems. Arrays and memory are tested. Where an array has no such place, the process sees 0 and what it puts back is lost.
 
 ## Regular expressions as a language
 
@@ -1200,7 +1209,7 @@ What is not about a processor is at the top, of `byssus/` and of its `prelude/`.
 | `bits.chyp`, `loops.chyp`, `category/numbers/` | whole numbers, bits, and the laws of loops |
 | `supercompiler.chyp`, `mix.chyp`, `turchin_laws.chyp`, `computer_laws.chyp`, `category/traced/fixpoint.chyp`, `stateful.chyp`, `stateful_laws.chyp`, `array.chyp`, `array_laws.chyp` | programs about programs, processes with a state, and arrays |
 | `processor.chyp`, `processor_known.chyp`, `processor_laws.chyp` | a processor as a process: the program counter is part of its state |
-| `list.chyp`, `string.chyp`, `file.chyp`, `app.chyp`, `net.chyp`, `interact.chyp`, `interact_app.chyp` | for apps: strings, files, other programs, and a program and the world as processes |
+| `list.chyp`, `string.chyp`, `file.chyp`, `app.chyp`, `io.chyp`, `net.chyp`, `interact.chyp`, `interact_app.chyp` | for apps: strings, files, other programs, and a program and the world as processes |
 | `unify.chyp`, `unify_laws.chyp` | unification of terms, and what is proved about it |
 | `regex/` | regular expressions as a language, see that section |
 | `process.chyp`, `system.chyp`, `native.chyp`, `heap.chyp`, `interpreter.chyp`, `jit.chyp`, `array_native.chyp` | native programs |

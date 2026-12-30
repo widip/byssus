@@ -33,6 +33,7 @@ from ..runtime import deeply
 from ..saved import cache, saved_loop
 from .native import LINUX, MANY, Compiler, NotLast, TooMany
 from .program import Proof, compiled, picked, proof_file
+from .readback import Differs, look_again
 from .select import Picker
 
 MADE = '# Made by byssus compile.'
@@ -106,6 +107,11 @@ def compile_program(path: str, out: str = '', system: str = LINUX, release: bool
     before = check_picked(build, proofs, picker)
     print(f'wrote {how}, and checked it: the instructions of {len(proofs)} pieces, picked by {sum(p.size for p in proofs)} rewrites'
           + (f'; {before} of the pieces were checked before' if before else ''))
+    try:
+        print('\n'.join(deeply(partial(look_again, c, target)).lines()))
+    except Differs as e:
+        os.remove(target)
+        raise Rejected(f'the assembly of {os.path.basename(path)} does not do what its diagrams say, so there is no program: {e}. Please report this') from None
     assemble(target, program, system, c.libraries)
 
 

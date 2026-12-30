@@ -1,6 +1,7 @@
 """The Python runtime: compiles program bodies to Python functions and runs them."""
 from __future__ import annotations
 
+import re
 import sys
 import threading
 from functools import partial
@@ -156,6 +157,7 @@ BINARY = {
     'symbyte': '_symbyte({0}, {1})', 'peek': '_peek({0}, {1})', 'poke': '_poke({0}, {1})',
 }
 
+CALLS = re.compile(r'\b(g\d+|r\d+|_run|_body|_stop|_checked)\(')
 INLINE_LINES = 4000   # stop inlining branches into a function past this size
 MAX_NEST = 60         # Python allows 100 levels of indentation
 
@@ -170,6 +172,8 @@ class Emitter(Domain):
         self.lines: list[str] = []
         self.n = 0
         self.nest = 2
+        self.seen: dict[Any, Any] = {}          # what was worked out on every way to here, so that it is not worked out again
+        self.whole: set[str] = set()            # variables that are whole numbers
 
     def put(self, text: str) -> None:
         self.lines.append(' ' * self.nest + text)
@@ -178,6 +182,24 @@ class Emitter(Domain):
         self.n += 1
         self.put(f't{self.n} = {expr}')
         return ('v', f't{self.n}')
+
+    def once(self, expr: str, args: list[Any], number: bool = False) -> Any:
+        """A new variable for an operation without effects, or the one that has it already."""
+        for a in args:
+            if a[0] == 'v' and a[1] in self.whole or a[0] == 'k' and type(a[1]) is int:
+                expr = expr.replace(f'_num({self.expr(a)})', self.expr(a))
+        if expr in self.seen:
+            return self.seen[expr]
+        r = self.var(expr)
+        if number:
+            self.whole.add(r[1])
+        if not any(a[0] == 'v' and a[1][0] == 'v' for a in args):          # v1, v2, ... of a made program can get new values
+            self.seen[expr] = r
+        return r
+
+    def forget(self, since: int) -> None:
+        while len(self.seen) > since:
+            self.seen.popitem()
 
     def expr(self, s: Any) -> str:
         if s[0] == 'v':
@@ -206,6 +228,10 @@ class Emitter(Domain):
         e = self.expr(s)
         return e if s[0] != 'p' else self.var(e)[1]
 
+    def simple(self, s: Any) -> Any:
+        """The same, as a variable or a constant."""
+        return s if s[0] != 'p' else self.var(self.expr(s))
+
     # --- operations with whatever is known about the argument
     def prim(self, name: str, s: Any) -> Any:
         if s[0] == 'k':
@@ -224,24 +250,33 @@ class Emitter(Domain):
                 return y if test == ('k', 0) else x
             return self.var(f'({self.name(x)} if {test[1]} != 0 else {self.name(y)})')
         if name in UNARY:
-            return self.var(UNARY[name].format(self.name(s)))
+            if name in ('body', 'stop', 'checked'):
+                return self.var(UNARY[name].format(self.name(s)))
+            s = self.simple(s)
+            return self.once(UNARY[name].format(self.expr(s)), [s], name in ('pairp', 'symsize'))
         if name not in BINARY:
             return ('k', 0)
         if s[0] == 'p':
             a, b = s[1], s[2]
         else:
             a, b = self.prim('fst', s), self.prim('snd', s)
+        if a[0] == b[0] == 'k' and name != 'run':
+            return ('k', self.rt.op(name, (a[1], b[1])))
         if name == 'eq':
             # comparing with a number or symbol needs no structural walk
             for x, y in ((a, b), (b, a)):
                 if x[0] == 'k' and type(x[1]) in (int, str):
                     if y[0] == 'p':
                         return ('k', 0)
-                    return self.var(f'(1 if {self.name(y)} == {self.expr(x)} else 0)')
+                    return self.once(f'(1 if {self.expr(y)} == {self.expr(x)} else 0)', [y], True)
         if name == 'wrap' and a[0] == 'k' and type(a[1]) is int and 0 < a[1] <= 65536:
             half = 1 << a[1] - 1
-            return self.var(f'((_num({self.name(b)}) + {half}) & {2 * half - 1}) - {half}')
-        return self.var(BINARY[name].format(self.name(a), self.name(b)))
+            b = self.simple(b)
+            return self.once(f'(((_num({self.expr(b)}) + {half}) & {2 * half - 1}) - {half})', [b], True)
+        if name == 'run':
+            return self.var(BINARY[name].format(self.name(a), self.name(b)))
+        a, b = self.simple(a), self.simple(b)
+        return self.once(BINARY[name].format(self.expr(a), self.expr(b)), [a, b], name not in ('assoc', 'pev', 'comp', 'poke'))
 
     # --- source bodies, as walk.py follows them
     def code(self, c: Any, s: Any, tail: bool) -> Any:
@@ -278,7 +313,16 @@ class Emitter(Domain):
         if name.name not in self.rt.codes:
             raise RunError(f'{name.name} has no definition')
         if tag == 'call' and len(self.lines) < INLINE_LINES and self.nest < MAX_NEST:
-            return self.code(self.rt.codes[name.name], s, tail)
+            if tail or s[0] != 'v' or s[1][0] == 'v':
+                return self.code(self.rt.codes[name.name], s, tail)
+            key = name.name, s[1]
+            if key not in self.seen:
+                start = len(self.lines)
+                r = self.code(self.rt.codes[name.name], s, tail)
+                if any(CALLS.search(line) for line in self.lines[start:]):
+                    return r
+                self.seen[key] = r
+            return self.seen[key]
         if tail and name == self.self_key:
             self.put(f'x = {self.expr(s)}')
             self.put('continue')
@@ -294,9 +338,11 @@ class Emitter(Domain):
 
     def choice(self, t: Any, yes: Callable[[bool], Any], no: Callable[[bool], Any], tail: bool) -> Any:
         self.put(f'if {t[1]} != 0:')
+        since = len(self.seen)
         if tail:
             self.nest += 1
             yes(True)
+            self.forget(since)
             self.nest -= 1
             no(True)
             return None
@@ -308,6 +354,7 @@ class Emitter(Domain):
             self.nest += 1
             r = side(False)
             self.put(f'{out} = {self.expr(r)}')
+            self.forget(since)
             self.nest -= 1
         return ('v', out)
 

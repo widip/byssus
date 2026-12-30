@@ -1,0 +1,40 @@
+# The world of process.chyp is (memory . what was printed): two parts. What prints leaves the memory alone, and what writes to memory leaves the
+# printed text alone, so a print and a write to memory can change order. (Printing a number is more than a print: `print` writes its digits to
+# memory first.) All of this is about the defs in system.chyp. That Linux does what they say is assumed, as the README of byssus says.
+import lib.system
+import lib.laws
+
+let world.open = copy ; fst * snd                                                          # world -> memory, what was printed
+
+# --- file, text, memory, what was printed
+rewrite write.text.leaves :
+  id * id * cons ; write.text ; world.open
+  = id * id * cons ; id * id * unpair ; sw[2, 3, 0, 1] ; pair4 ; world.open by write.text_def
+  = sw[2, 3, 0, 1] ; id * pair3 by simp(+nodefs, copy_cons, fst_cons, snd_cons, del_cons, copy_del_l, copy_del_r)
+# --- file, address, how many bytes, memory, what was printed
+rewrite write.leaves :
+  id * id * id * cons ; write ; world.open
+  = id * id * id * cons ; id * id * id * (unpair ; copy * id) ; sw[4, 5, 0, 1, 2, 3] ; id * id * id * linux.bytes ; pair4 ; world.open by write_def
+  = id * id * id * copy * id ; sw[4, 5, 0, 1, 2, 3] ; id * id * id * linux.bytes ; id * pair3 by simp(+nodefs, copy_cons, fst_cons, snd_cons, del_cons, copy_del_l, copy_del_r)
+# --- value, address, memory, what was printed
+rewrite write.byte.leaves :
+  id * id * cons ; write.byte ; world.open
+  = id * id * cons ; sw * unpair ; ((id * n.1 ; cons) * id ; cons) * id * id ; poke * id ; cons ; world.open by write.byte_def
+  = sw * id * id ; ((id * n.1 ; cons) * id ; cons) * id * id ; poke * id by simp(+nodefs, copy_cons, fst_cons, snd_cons, del_cons, copy_del_l, copy_del_r)
+
+# --- file, text, value, address, memory, what was printed -> world. Both orders give the same
+let both.written = id * id * (sw * id * id ; ((id * n.1 ; cons) * id ; cons) * id * id ; poke * id) ; sw[2, 3, 0, 1] ; pair4
+rewrite write.byte.then.text :
+  id * id * id * id * cons ; id * id * write.byte ; write.text
+  = id * id * id * id * cons ; id * id * (sw * unpair ; ((id * n.1 ; cons) * id ; cons) * id * id ; poke * id ; cons) ; write.text by write.byte_def
+  = id * id * id * id * cons ; id * id * (sw * unpair ; ((id * n.1 ; cons) * id ; cons) * id * id ; poke * id ; cons) ; (id * id * unpair ; sw[2, 3, 0, 1] ; pair4) by write.text_def
+  = both.written by simp(+nodefs, copy_cons, fst_cons, snd_cons, del_cons, copy_del_l, copy_del_r)
+rewrite write.text.then.byte :
+  id * id * id * id * cons ; sw[2, 3, 0, 1, 4] ; id * id * write.text ; write.byte
+  = id * id * id * id * cons ; sw[2, 3, 0, 1, 4] ; id * id * (id * id * unpair ; sw[2, 3, 0, 1] ; pair4) ; write.byte by write.text_def
+  = id * id * id * id * cons ; sw[2, 3, 0, 1, 4] ; id * id * (id * id * unpair ; sw[2, 3, 0, 1] ; pair4) ; (sw * unpair ; ((id * n.1 ; cons) * id ; cons) * id * id ; poke * id ; cons) by write.byte_def
+  = both.written by simp(+nodefs, copy_cons, fst_cons, snd_cons, del_cons, copy_del_l, copy_del_r)
+rewrite write.text.turn :
+  id * id * id * id * cons ; id * id * write.byte ; write.text
+  = both.written by write.byte.then.text
+  = id * id * id * id * cons ; sw[2, 3, 0, 1, 4] ; id * id * write.text ; write.byte by -write.text.then.byte

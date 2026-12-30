@@ -110,6 +110,7 @@ def compiled(c: Compiler) -> str:
     recurs = any(f.recurs for f in c.functions.values())
     if recurs:
         parts[0] += '\tmovq\t$stack.top, %rsp\n'
+    c.starts = first.label
     order = [first, *(f for f in c.functions.values() if f is not first)]
     texts = {}
     for name in COUNTING if c.wipes else ():

@@ -15,6 +15,7 @@ import lib.interpreter
 gen stop : 1 -> 1
 gen made : 1 -> 1
 gen picked : 1 -> 1
+gen final : 1 -> 1
 gen ways : 1 -> 1
 gen renewed : 1 -> 1
 gen n.0 : 0 -> 1
@@ -40,6 +41,7 @@ gen s.del : 0 -> 1
 gen s.div : 0 -> 1
 gen s.dyn : 0 -> 1
 gen s.eq : 0 -> 1
+gen s.first.part : 0 -> 1
 gen s.fork : 0 -> 1
 gen s.free : 0 -> 1
 gen s.fst : 0 -> 1
@@ -59,6 +61,7 @@ gen s.par : 0 -> 1
 gen s.perm : 0 -> 1
 gen s.pev : 0 -> 1
 gen s.run : 0 -> 1
+gen s.second.part : 0 -> 1
 gen s.seq : 0 -> 1
 gen s.snd : 0 -> 1
 gen s.stop : 0 -> 1
@@ -78,7 +81,11 @@ gen quote.boxes.second : 0 -> 1
 gen quote.boxes.stop : 0 -> 1
 gen quote.boxes.symbyte : 0 -> 1
 gen quote.boxes.symsize : 0 -> 1
+gen quote.final.if : 0 -> 1
+gen quote.final.op : 0 -> 1
+gen quote.final.two : 0 -> 1
 gen quote.heap.run.do : 0 -> 1
+gen quote.input.part : 0 -> 1
 gen quote.is.no.const : 0 -> 1
 gen quote.made : 0 -> 1
 gen quote.made.any : 0 -> 1
@@ -133,11 +140,12 @@ let make.const = s.const * id ; cons
 let make.id = s.id * n.0 ; cons
 let make.fork = s.fork * cons ; cons
 let make.call = s.name * id ; cons ; s.mcall * id ; cons                     # (key . text) -> the program that calls it
-let make.first = s.fst ; make.op
-let make.second = s.snd ; make.op
+let make.first = s.first.part ; make.op                                      # of a pair that this file makes. `final` turns it into fst
+let make.second = s.second.part ; make.op
 let is.id = fst ; id * s.id ; eq
 def then = (copy ; id * copy) * (copy ; id * copy) ; sw[0, 3, 4, 1, 2, 5] ; is.id * id * is.id * id * (s.seq * cons ; cons) ; id * id * ite ; ite       # f, g -> first f, and then g
-# --- the pair of f and g. If they are the two parts of what p gives, it is p
+# --- the pair of f and g. If they are the two parts of what p gives, it is p. For fst and snd in a file that would be wrong: they give 0 and 0 for a
+# number, and the pair of those is not the number. So the parts that this file takes, always of a pair, have names of their own until the end
 let split.is.first = (copy ; copy * copy) ; (id * make.first ; eq) * make.id * ((fst ; id * s.seq ; eq) * (snd ; snd ; id * make.first ; eq) ; mul) * (snd ; fst) ; id * id * (id * id * n.0 ; ite) ; ite
 def fork = copy * copy ; sw[0, 2, 1, 3] ; split.is.first * id * make.fork ; (copy ; id * copy) * id * id ; sw[0, 1, 3, 2, 4] ; id * (id * make.second ; then) * id * id * id ; id * id * id * id * id ; pairp * eq * id * id ; mul * id * id ; ite
 
@@ -218,8 +226,17 @@ def made.call = copy ; (fst ; snd ; snd ; snd ; copy ; (id * s.copy ; eq) * quot
 def made.kinds = (s.seq * quote.made.seq ; cons) * (s.par * quote.made.par ; cons) * (s.call * quote.made.call ; cons) * (s.perm * quote.made.perm ; cons) * (s.const * quote.made.const ; cons) * (s.id * quote.made.id ; cons) * ((s.large * quote.made.large ; cons) * n.0 ; cons) ; id * id * id * pair4 ; pair4
 def made = unpair ; unpair * id ; (id * made.kinds ; assoc) * cons ; run      # (node . (where . (done . wires)))
 
+# program -> the same, with fst and snd for the parts
+def final.two = unpair ; id * unpair ; id * final * final ; id * cons ; cons
+def final.if = unpair ; id * unpair ; id * id * unpair ; id * final * final * final ; id * (id * cons ; cons) ; cons
+def final.op = copy ; id * copy ; (id * make.first ; eq) * ((id * make.second ; eq) * id ; id * (s.snd ; make.op) * id ; ite) ; id * (s.fst ; make.op) * id ; ite
+let final.kind = copy ; (copy ; (id * s.seq ; eq) * (id * s.fork ; eq) ; add) * (id * s.if ; eq) ; id * quote.final.two * (id * quote.final.if * quote.final.op ; ite) ; ite
+def final = copy ; (fst ; final.kind) * id ; run
+
 # how many inputs, node -> the program
-def program.of = sw ; id * (make.id * id ; cons ; ways) ; id * (n.0 * (make.id * id ; cons) ; cons) ; cons ; made ; unpair ; id * tuple ; then
+# What runs a program may give it a number where it wants several inputs. Then they are all 0, so the inputs are taken with fst and snd
+def input.part = unpair ; id * final ; cons
+def program.of = sw ; id * (quote.input.part * (make.id * id ; cons ; ways) ; list.map) ; id * (n.0 * (make.id * id ; cons) ; cons) ; cons ; made ; unpair ; id * tuple ; then ; final
 
 # ------------------------------------------------------------ what the interpreter needs to know: names, boxes, and the table
 # Both get (how . (name . input)), and give the answer. A quoted definition that nobody wrote stops the program

@@ -64,10 +64,34 @@ A result that is thrown away may never be computed.
 
 ## Programs that read and print
 
-`import lib.app` brings text, lists, files, arguments and other programs. This one, `count.chyp`,
+A hello world, `hello_world.chyp`:
+
+    import lib.io
+
+    gen s.hello_world : 0 -> 1
+
+    def main = no.arguments ; s.hello_world * id ; put.text ; exit.zero
+
+`byssus run hello_world.chyp --` compiles it and runs it. `main` takes argc, argv and the world, and gives `(status . world)`. The world is one
+wire that goes through every box that reads or prints. `lib/io.chyp` has a box for each end of `main`, and for what is between them:
+
+| C | box | wires |
+| --- | --- | --- |
+| `int main(void)` | `no.arguments` | argc, argv, world to world |
+| `int main(int argc, char **argv)` | `app.arguments` | the same to texts, world (without the program's name) |
+| only `argv[1]` | `first.argument` | the same to text, world |
+| `argv[1]`, `argv[2]` as numbers | `one.argument`, `two.arguments` | the same to one or two numbers, world |
+| `return 0;` | `exit.zero` | world to `(status . world)` |
+| `return n;` | `exit.status` | number, world to `(status . world)` |
+| `return trouble != 0;` | `exit.trouble` | trouble, world to `(status . world)` |
+| `puts`, `printf("%d\n", n)` | `put.text` (a symbol), `put.line` (a text), `put.number`, `put.value` | what to print, world to world |
+| `getline` | `get.line`, or `get.lines` for all that is left | world to text, world |
+| a question, then `getline` | `ask.line` | text, world to text, world |
+
+`import lib.io` also brings `lib.app`: text, lists, files, arguments and other programs. This one, `count.chyp`,
 prints how many words a file has:
 
-    import lib.app
+    import lib.io
 
     gen s.words : 0 -> 1
 
@@ -76,13 +100,12 @@ prints how many words a file has:
       string.words ; list.size ; string.show        # how many, as text
       ; id * (n.32 * (s.words ; string.of) ; cons)  # that, and " words"
       ; list.join
-      ; id * n.10 ; list.add                        # the end of the line
 
     def main =
-      app.arguments                                 # the arguments, world
-      ; fst * id ; app.read                         # trouble, what is in the file, world
-      ; del * report * id ; app.print               # world
-      ; n.0 * id ; cons                             # (exit status . world)
+      first.argument                                # the name of the file, world
+      ; app.read                                    # trouble, what is in the file, world
+      ; id * (report * id ; put.line)               # trouble, world
+      ; exit.trouble                                # (exit status . world)
 
     byssus compile count.chyp && build/count some.txt        # 12 words
     byssus run count.chyp -- some.txt                        # the same in one step; `byssus run .` for a directory
@@ -95,8 +118,9 @@ prints how many words a file has:
 - `lib/list.chyp`: `list.size`, `at`, `take`, `skip`, `join`, `add`, `turn`, and with a program `map`, `keep`, `fold`, `sort`, `each`. The program
   comes first: `quote.double * id ; list.map`. To give it something more, fix its first input: `(quote.scale * n.3 ; pev) * id ; list.map`.
 - `lib/app.chyp`: `app.arguments`, `print`, `complain`, `input`, `read`, `save`, `append`, `list`, `start`. The top of the file says what goes in and out.
-- The world is one wire that goes through every box that reads or prints. `main` ends with the exit status in front of it.
 - Take names of your own: every file that you import shares its names, and `print`, `number`, `show` and `read.line` are taken.
+- Start `main` with a box that takes argc and argv, and end it with one that gives the status. Don't write `del * del * id` or `n.0 * id ; cons`
+  there: `no.arguments` and `exit.zero` say what they are for.
 - Write long definitions with one step per line and what is on the wires behind it, as above.
 
 ## Files
@@ -202,8 +226,9 @@ A file with `import lib.process` and a `main` can become a Linux program:
 `must.equal` (2 -> 1) gives a value if both inputs are the same, and stops the program if not.
 
 `main` takes argc, argv and the world (memory and what was printed) and gives
-(status . world). Pass the world on; there is only one. End with
-`print` for a number, or `print.value` for any value, such as a list. The program stops
+(status . world). Pass the world on; there is only one. `print` (a number), `print.text` (a symbol) and `print.value` (any value, such as
+a list) are the last box of `main`: they print and give status 0. To print and go on, use `put.number`, `put.text` and `put.value` of
+`lib/io.chyp`, and end with `exit.zero`. The program stops
 with an error where a number does not fit in 64 bits, where a recursion is too deep for
 its 256 MB stack, or after 33,554,432 pairs at the same time. Lists can
 hold programs, and `run` runs them, also those that were made while running, but such a program only prints through `lib.interact`, see below.

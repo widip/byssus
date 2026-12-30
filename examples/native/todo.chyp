@@ -2,52 +2,98 @@
 #
 #     todo                    shows the list, with a number for each
 #     todo buy some bread     puts it at the end of the list
+#     todo "done deal"        the same, for something that starts with the word done
 #     todo done 2             takes number 2 out
-import lib.app
+#
+# When something can't be done, it says why, and the exit status is 1.
+import lib.io
 
 gen s.todo : 0 -> 1
 gen s.txt : 0 -> 1
 gen s.done : 0 -> 1
 gen s.nothing_to_do : 0 -> 1
+gen s.there_is_nothing_to_add : 0 -> 1
 gen s.which_number_is_done : 0 -> 1
+gen s.only_one_number_at_a_time : 0 -> 1
+gen s.the_list_has_no_such_number : 0 -> 1
+gen s.the_list_cannot_be_read : 0 -> 1
+gen s.the_list_cannot_be_saved : 0 -> 1
 gen quote.todo.line : 0 -> 1
 gen quote.todo.item : 0 -> 1
 gen quote.todo.none : 0 -> 1
 gen quote.todo.show : 0 -> 1
 gen quote.todo.new : 0 -> 1
+gen quote.todo.empty : 0 -> 1
+gen quote.todo.add : 0 -> 1
 gen quote.todo.done : 0 -> 1
-gen quote.todo.change : 0 -> 1
-gen quote.todo.take : 0 -> 1
+gen quote.todo.many : 0 -> 1
+gen quote.todo.one : 0 -> 1
 gen quote.todo.which : 0 -> 1
+gen quote.todo.find : 0 -> 1
+gen quote.todo.missing : 0 -> 1
+gen quote.todo.take : 0 -> 1
+gen quote.todo.change : 0 -> 1
 gen quote.todo.look : 0 -> 1
+gen quote.todo.choose : 0 -> 1
+gen quote.todo.unread : 0 -> 1
+gen quote.todo.unsaved : 0 -> 1
+gen quote.todo.saved : 0 -> 1
+gen n.m2 : 0 -> 1
 gen n.10 : 0 -> 1
+gen n.13 : 0 -> 1
 gen n.32 : 0 -> 1
 gen n.46 : 0 -> 1
 
 let todo.file = (s.todo ; string.of) * (n.46 * (s.txt ; string.of) ; cons) ; list.join          # todo.txt
+let todo.space = n.32 ; string.one
+let todo.newline = n.10 ; string.one
 def todo.line = id * n.10 ; list.add                                                           # string -> the same with the end of a line
-# world -> the things to do, world       none, if there is no file
-def todo.things = todo.file * id ; app.read ; del * string.lines * id
+# world -> trouble, what is in the file, world       a file that is not there (-2) is an empty list, and no trouble
+def todo.read = todo.file * id ; app.read ; (copy ; (id * n.m2 ; eq) * n.0 * id ; ite) * id * id
+
+# ------------------------------------------------------------ how it ends: each gives (exit status . world)
+def todo.fail = (string.text ; todo.line) * id ; app.complain ; n.1 * id ; exit.status        # what to say, world
+def todo.unread = snd ; snd ; snd ; s.the_list_cannot_be_read * id ; todo.fail
+def todo.unsaved = s.the_list_cannot_be_saved * id ; todo.fail
+def todo.saved = exit.zero
+let todo.end = (id * quote.todo.unsaved * quote.todo.saved ; ite) * id ; run                   # trouble, world
 
 # ------------------------------------------------------------ todo
-# ((number . text so far) . thing) -> (next number . text)
-let todo.number = string.show ; id * (n.46 * (n.32 ; string.one) ; cons) ; list.join           # 1 -> "1. "
-def todo.item = unpair ; unpair * todo.line ; copy * id * id ; id * todo.number * id * id ; id * sw * id ; (id * n.1 ; add) * id * list.join ; id * list.join ; cons
-def todo.show = unpair ; (quote.todo.item * (n.1 * n.0 ; cons) * id ; list.fold ; snd) * id ; app.print
-def todo.none = snd ; (s.nothing_to_do ; string.text ; todo.line) * id ; app.print
+# ((number . lines so far, the last one first) . thing) -> (next number . lines)
+let todo.number = string.show ; id * (n.46 * todo.space ; cons) ; list.join                    # 1 -> "1. "
+def todo.item = unpair ; unpair * todo.line ; (copy ; (id * n.1 ; add) * todo.number) * id * id ; id * sw * id ; id * id * list.join ; id * sw ; id * cons ; cons
+# what is in the file -> what is shown       the lines of a file from Windows also have a 13 at the end, which is left out
+def todo.text = id * (n.13 ; string.one) * n.0 ; string.replace ; string.lines ; quote.todo.item * (n.1 * n.0 ; cons) * id ; list.fold ; snd ; list.turn ; id * n.0 ; string.merge
+def todo.show = unpair ; todo.text * id ; app.print ; exit.zero
+def todo.none = snd ; s.nothing_to_do * id ; put.text ; exit.zero
+# (arguments . (what is in the file . world)), without arguments
+def todo.look = snd ; copy ; ((fst ; pairp) * quote.todo.show * quote.todo.none ; ite) * id ; run
 
 # ------------------------------------------------------------ todo buy some bread
-# (arguments . world) -> world
-def todo.new = unpair ; (id * (n.32 ; string.one) ; string.merge ; todo.line) * id ; todo.file * id * id ; app.append ; del * id
+# what is in the file -> what goes before a new line: the end of the last one, if it has none
+def todo.before = copy ; pairp * (id * todo.newline ; string.ends) ; id * (id * n.0 * todo.newline ; ite) ; id * id * n.0 ; ite
+def todo.words = id * todo.space ; string.merge ; id * todo.newline * todo.space ; string.replace       # arguments -> one line
+# (new thing . (what is in the file . world))
+def todo.empty = snd ; snd ; s.there_is_nothing_to_add * id ; todo.fail
+def todo.add = unpair3 ; todo.line * todo.before * id ; (sw ; list.join) * id ; todo.file * id * id ; app.append ; todo.end
+# (arguments . (what is in the file . world))
+def todo.new = unpair ; (todo.words ; copy ; (string.trim ; pairp) * id) * id ; (id * quote.todo.add * quote.todo.empty ; ite) * cons ; run
 
 # ------------------------------------------------------------ todo done 2
-# (number . world): the things before it, and those after it
-def todo.take = unpair ; id * todo.things ; copy * copy * id ; id * sw * id * id ; (sw ; id * (id * n.1 ; sub) ; list.take) * (sw ; list.skip) * id ; (list.join ; quote.todo.line * id ; list.map ; id * n.0 ; string.merge) * id ; todo.file * id * id ; app.save ; del * id
-def todo.which = snd ; (s.which_number_is_done ; string.text ; todo.line) * id ; app.complain
-# (arguments . world), and the first argument is done
-def todo.done = unpair ; (snd ; fst ; string.number ; snd ; copy) * id ; (n.0 * id ; lt) * cons ; (id * quote.todo.take * quote.todo.which ; ite) * id ; run
+# (number . (things . world))
+def todo.missing = snd ; snd ; s.the_list_has_no_such_number * id ; todo.fail
+def todo.take = unpair3 ; copy * copy * id ; id * sw * id * id ; (sw ; id * (id * n.1 ; sub) ; list.take) * (sw ; list.skip) * id ; (list.join ; quote.todo.line * id ; list.map ; id * n.0 ; string.merge) * id ; todo.file * id * id ; app.save ; todo.end
+# (number . (what is in the file . world))
+def todo.which = snd ; snd ; s.which_number_is_done * id ; todo.fail
+def todo.find = unpair3 ; id * string.lines * id ; copy * copy * id ; id * sw * id * id ; ((sw ; list.size * id ; lt) * quote.todo.missing * quote.todo.take ; ite) * pair3 ; run
+# (what comes after the word done . (what is in the file . world))
+def todo.one = unpair ; (fst ; string.number ; snd ; copy) * id ; ((n.0 * id ; lt) * quote.todo.find * quote.todo.which ; ite) * cons ; run
+def todo.many = snd ; snd ; s.only_one_number_at_a_time * id ; todo.fail
+# (arguments . (what is in the file . world)), and the first argument is done
+def todo.done = unpair ; (snd ; copy ; (snd ; pairp) * id) * id ; (id * quote.todo.many * quote.todo.one ; ite) * cons ; run
 
 # ------------------------------------------------------------ which of the three
 def todo.change = copy ; ((fst ; fst ; id * (s.done ; string.of) ; eq) * quote.todo.done * quote.todo.new ; ite) * id ; run
-def todo.look = snd ; todo.things ; copy * id ; (pairp * quote.todo.show * quote.todo.none ; ite) * cons ; run
-def main = app.arguments ; copy * id ; (pairp * quote.todo.change * quote.todo.look ; ite) * cons ; run ; exit.zero
+# (trouble . (arguments . (what is in the file . world)))
+def todo.choose = snd ; copy ; ((fst ; pairp) * quote.todo.change * quote.todo.look ; ite) * id ; run
+def main = app.arguments ; id * todo.read ; sw * id * id ; (copy ; (id * quote.todo.unread * quote.todo.choose ; ite) * id) * pair3 ; id * cons ; run

@@ -1,0 +1,99 @@
+# What the proof in isomorphism_proof.chyp rests on, besides lib/laws.chyp.
+#
+# All of them are tested, not proved: tests/test_translate.py of byssus. Those about the translator and the walk back are what the
+# proof is about. The others say how choices and equality work, and hold for any values of programs that end.
+import isomorphism
+import lib.laws
+
+gen quote.into.chyp : 0 -> 1
+gen quote.into.python : 0 -> 1
+gen quote.kept.program : 0 -> 1
+gen quote.kept.text : 0 -> 1
+gen quote.side.chyp.end : 0 -> 1
+gen quote.side.chyp.on : 0 -> 1
+gen quote.side.python.end : 0 -> 1
+gen quote.side.python.on : 0 -> 1
+gen s.seq : 0 -> 1
+gen s.fork : 0 -> 1
+gen s.const : 0 -> 1
+gen s.id : 0 -> 1
+
+# ------------------------------------------------------------ the translator
+rule closed_closed : py.closed ; py.closed
+  = py.closed
+rule text_text : py.text ; py.text
+  = py.text
+# the first line of a translation gives the Chyp program back
+rule read_back : py.closed ; py.to_python ; py.read_source ; py.closed
+  = py.closed
+# a Chyp program and its translation give the same answer, when both end
+rule same_answers : py.closed * id ; py.to_python * id ; py.to_chyp * id ; run
+  = py.closed * id ; run
+# the walk back ends, on both sides
+rule del_side.chyp : side.chyp ; del = del
+rule del_side.python : side.python ; del = del
+
+# ------------------------------------------------------------ programs
+rule run_forget : s.op * s.snd * id ; cons * id ; run
+  = snd
+# pev as a value
+rule pev_made : pev
+  = sw ; s.seq * s.fork * s.const * s.id * id * n.0 * id ; id * id * id * sw * id * id ; id * id * cons * cons * id ; id * id * cons * id ; id * cons * id ; id * cons ; cons
+
+# ------------------------------------------------------------ choices
+rule ite_kappa : ite ; kappa
+  = id * kappa * kappa ; ite
+rule ite_chi : ite ; chi
+  = id * chi * chi ; ite
+rule ite_translated : ite ; py.to_chyp
+  = id * py.to_chyp * py.to_chyp ; ite
+rule ite_again : copy * id * id * id ; sw[1, 2, 0] * id * id ; id * id * ite ; ite
+  = id * id * sw ; ite * del
+rule ite_again_then : copy * id * id * id ; sw * id * id * id ; id * ite * id ; ite
+  = id * id * sw ; ite * del
+rule ite_and : id * id * n.0 * id * id ; ite * id * id ; ite
+  = id * id * id * copy ; id * ite * id ; ite
+rule ite_or_not : id * id * n.1 * id * id ; ite * id * id ; ite
+  = id * id * copy * id ; id * id * id * sw ; id * ite * id ; ite
+rule ite_turn : id * id * id * copy ; id * ite * id ; ite
+  = sw * id * id ; id * id * id * copy ; id * ite * id ; ite
+rule ite_turn_not : id * id * copy * id ; id * id * id * sw ; id * ite * id ; ite
+  = sw * id * id ; id * id * copy * id ; id * sw[2, 0, 3, 1] ; id * id * ite ; ite
+
+# ------------------------------------------------------------ equality
+rule eq_same : copy ; eq
+  = del * n.1
+# if a = b, then a, if not, b: always b
+rule eq_either : copy * copy ; id * sw * id ; eq * id * id ; ite
+  = del * id
+
+# ------------------------------------------------------------ the translator, and what is made of it, ends on every input
+rule del_py.to_chyp : py.to_chyp ; del = del
+rule del_into.python : into.python ; del = del
+rule del_into.chyp : into.chyp ; del = del
+rule del_kept.program : kept.program ; del = del
+rule del_kept.text : kept.text ; del = del
+
+# ------------------------------------------------------------ what a quoted program is, and that every box gives one answer
+rule drop_s.seq : s.seq ; del = id0
+rule drop_forget : forget ; del = id0
+rule drop_s.fork : s.fork ; del = id0
+rule drop_s.id : s.id ; del = id0
+rule drop_s.const : s.const ; del = id0
+rule run_side.chyp.on : quote.side.chyp.on * id ; run = side.chyp.on
+rule run_side.chyp.end : quote.side.chyp.end * id ; run = side.chyp.end
+rule copy_kept.text : kept.text ; copy = copy ; kept.text * kept.text
+rule run_side.python.on : quote.side.python.on * id ; run = side.python.on
+rule run_side.python.end : quote.side.python.end * id ; run = side.python.end
+rule copy_kept.program : kept.program ; copy = copy ; kept.program * kept.program
+rule run_kept.text : quote.kept.text * id ; run = kept.text
+rule run_into.python : quote.into.python * id ; run = into.python
+rule run_into.chyp : quote.into.chyp * id ; run = into.chyp
+rule run_kept.program : quote.kept.program * id ; run = kept.program
+rule copy_into.python : into.python ; copy = copy ; into.python * into.python
+rule copy_into.chyp : into.chyp ; copy = copy ; into.chyp * into.chyp
+rule copy_py.closed : py.closed ; copy = copy ; py.closed * py.closed
+rule copy_side.chyp : side.chyp ; copy = copy ; side.chyp * side.chyp
+rule copy_side.python : side.python ; copy = copy ; side.python * side.python
+rule copy_py.text : py.text ; copy = copy ; py.text * py.text
+rule copy_run.python : run.python ; copy = copy * copy ; id * sw * id ; run.python * run.python
