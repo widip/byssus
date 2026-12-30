@@ -167,7 +167,7 @@ def main() -> None:
             'SEARCH_LINES': f'{sum(len(open(f).readlines()) for f in glob.glob(f"{ex}/search/*.chyp")) // 100 * 100:,}',
             'RUN_SEARCH': session(ex, "byssus run search -n '^def main' native"),
             'ECHO': session(native, 'byssus compile echo.chyp', r"printf 'one\ntwo\n' | build/echo"),
-            'ECHO_SOURCE': source(f'{native}/echo.chyp', 'echo', 'echo.line', 'echo.end', 'main'),
+            'ECHO_SOURCE': source(f'{native}/echo.chyp', 'echo', 'echo.line', 'echo.newline', 'echo.end', 'main'),
             'ECHO_DIAGRAM': draw(f'{native}/echo.chyp', 'echo.line'),
             'ECHO_ASM': piece(f'{native}/build/echo.s', 'echo.line'),
             'ECHO_COUNT': str(len(LINE.findall(open(f'{native}/build/echo.s').read()))),

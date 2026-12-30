@@ -49,7 +49,7 @@ The library has 1,975 laws, and proofs start from them. `byssus check` takes eve
 | True if every program is a function: its result can be copied and erased | 302 | 15% |
 | Only tested | 229 | 12% |
 
-The code is 16,541 lines of Python:
+The code is about 16,600 lines of Python:
 
 | Code | | What checks what it makes |
 |---|---|---|
@@ -77,7 +77,8 @@ built once from `examples/shell`, and no second build was compared with it.
 - A native program stops with `a number does not fit in 64 bits` when a sum gets too large on the way, even if the end result would fit.
 - `optimize` takes one function at a time, and can take from seconds to many minutes.
 - Specializing the supercompiler itself to an interpreter works in seconds with `mix`, as the manual does. With `smix` it had not ended after 4 minutes.
-- `app.print` to a full disk loses the text, and the program still exits with 0. `app.write` reports it.
+- `byssus check` only tests the rules that you write yourself, so it can miss a false one, and a false rule proves anything. It names the rules that a proof rests on, and `--strict` exits with 1 for them.
+- A native program that uses lists reserves about 1.3 GB of addresses, not memory, and crashes where `ulimit -v` allows less.
 - Compiling several files at the same moment in a new folder can stop with `../lib: File exists`. Running it again works.
 - 1.0.0 is a number, not a promise of maturity: this is a research tool, and commands may still change.
 

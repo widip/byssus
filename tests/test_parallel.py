@@ -1,4 +1,5 @@
 """`byssus compile` shares the calls that stand side by side out to several processors."""
+import contextlib
 import os
 import platform
 import signal
@@ -151,11 +152,15 @@ def test_memory(tmp_path, capsys):
 def test_a_thread_that_dies(tmp_path, capsys):
     p = built(tmp_path, capsys, FIB, '--threads', '4')
     killed = 0
-    for wait in (0.02, 0.04, 0.08):
+    for wait in (0, 0, 0.005, 0.02, 0.04, 0.08):
         run = subprocess.Popen([p, '38'], stdout=subprocess.PIPE, text=True)
         time.sleep(wait)
-        with open(f'/proc/{run.pid}/task/{run.pid}/children') as f:
-            for child in f.read().split()[:2]:
+        children: list[str] = []
+        while not children and run.poll() is None:           # they may be there for a few milliseconds only
+            with contextlib.suppress(OSError), open(f'/proc/{run.pid}/task/{run.pid}/children') as f:
+                children = f.read().split()[:2]
+        for child in children:
+            with contextlib.suppress(ProcessLookupError):
                 os.kill(int(child), signal.SIGKILL)
                 killed += 1
         assert run.communicate()[0].strip() == str(fib(38))

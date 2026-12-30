@@ -19,14 +19,15 @@ A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.
     $ examples/native/build/todo
     1. buy some bread
 
-[`echo.chyp`](examples/native/echo.chyp) is small enough to show here. It writes every line that it reads, in 137 instructions:
+[`echo.chyp`](examples/native/echo.chyp) is small enough to show here. It writes every line that it reads, in 194 instructions:
 
     def echo = read.line ; copy * id ; ((id * n.0 ; lt) * quote.echo.end * quote.echo.line ; ite) * cons ; run
-    def echo.line = unpair ; n.1 * read.room * id * id ; write ; n.10 * id ; write.char ; echo
+    def echo.line = unpair ; copy * id ; id * (n.1 * read.room * id * id ; write) ; ((id * n.4095 ; lt) * quote.echo.newline * quote.same ; ite) * id ; run ; echo
+    def echo.newline = n.10 * id ; write.char
     def echo.end = snd
-    def main = del * del * echo ; n.0 * id ; cons
+    def main = no.arguments ; echo ; exit.zero
 
-![echo.line as a string diagram: it writes the line, then the end of the line, and starts again](docs/images/echo-line.svg)
+![echo.line as a string diagram: it writes the line, ends it unless it was too long to read at once, and starts again](docs/images/echo-line.svg)
 
 A folder is a program too. [`examples/search`](examples/search) holds only the code of a file searcher, in Chyp:
 
