@@ -5,7 +5,7 @@ programs import (`byssus/prelude`), and it needs no byssus, except to test two t
 
     pip install lark
     git clone https://github.com/akissinger/chyp /tmp/chyp && git -C /tmp/chyp checkout 3d2848361e261b07a86daaacf70b2b4b018affcf
-    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it. Most of the time goes to unification/
+    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it, 17 minutes on 4 cores, nearly all for unification/
     PYTHONPATH=/tmp/chyp python tools/check.py sets.russell --rules   # one theory, and what it assumes
 
 ## What to read, and what not
@@ -216,7 +216,7 @@ answer as a theory, with `python tools/from_twee.py TWEE sets/pairs`; the questi
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.
-- **Fewer rules on trust.** Lean's proofs usually rest on 3 axioms. Here a theory rests on 5 to 141 rules, and in some theories several of them follow from others.
+- **Fewer rules on trust.** Lean's proofs usually rest on 3 axioms. Here a theory rests on 5 to 141 rules, the ones about `unify` on up to 2,011 (nearly all of them say that a quoted program runs as the program and can be copied), and in some theories several of them follow from others.
 - `check.py` starts from zero each time.
 
 ## Licence

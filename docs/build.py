@@ -204,6 +204,8 @@ def main() -> None:
     text['HASHES'] = hashes()
     shutil.copy(os.path.join(HERE, 'card.png'), SITE)
     page = re.sub(r'\{\{(\w+)\}\}', lambda m: text[m[1]], page)
+    if not text['HASHES']:       # no release yet, so nothing to link to
+        page = re.sub(r'<a href="https://github\.com/widip/byssus/releases[^"]*">(.*?)</a>', r'\1 (coming with the release)', page)
     with open(os.path.join(SITE, 'index.html'), 'w') as f:
         f.write(page)
     print(f'wrote site/index.html ({len(page) // 1024} KB) and docs/images/', {k: text[k] for k in ('THEOREMS', 'RULES', 'Z3', 'KERNEL', 'COUNT')})

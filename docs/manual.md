@@ -689,7 +689,7 @@ can make another one while it runs: `special.chyp` has the supercompiler of `lib
 - The code of `f` takes and gives any value, but not the world, so a program in memory can't print by itself. It can ask for it, see below.
 - The operations `shl`, `shr`, `wrap`, `peek`, `poke` and `checked` in a program from memory stop with an error.
   So does `body`, unless the compiled program itself uses `body` (then all programs it may ask for are written in the file).
-- The first time, compiling `special.chyp` takes one or two minutes, most of it for the chyp kernel to check
+- The first time, compiling `special.chyp` takes about three minutes, most of it for the chyp kernel to check
   how the instructions were picked. Later it takes about 20 seconds. With `jit`, as in `sums.chyp`, the first time takes
   three to four minutes, because the compiler also compiles all of `lib/jit.chyp`.
 

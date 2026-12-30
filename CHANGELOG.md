@@ -13,7 +13,7 @@ with proofs for the steps that changed it.
   interpreter with the factorial in it goes from 1,574 instructions to 260. Programs whose loops work on memory, such as the file searcher, gain nothing.
 - `byssus compile` makes a native program for Linux on x86-64, without libc: whole numbers, lists, strings, files, the network, installed C libraries.
 - `compile` shares work over the cores by itself, when `main` calls a program that calls itself several times side by side and the answer is a number. Three such
-  programs took 32 to 37% of the time with one thread, on 4 cores. `--threads 1` turns sharing off. Sharing is tested, not proved.
+  programs took about a third to 40% of the time with one thread, on 4 cores. `--threads 1` turns sharing off. Sharing is tested, not proved.
 - `byssus-linux-x86_64`, attached to this release: a live shell for Chyp and `byssus run` in one native program, written in Chyp, that
   needs nothing installed. The other commands need Python and the byssus package. Numbers in it have 64 bits. Tested, not proved, and tried on Linux 6.18 only.
 
@@ -29,9 +29,8 @@ with proofs for the steps that changed it.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
   can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
 - `theorems/`: a library of pure mathematics in Chyp, 79 theories and 4,763 theorems.
-- `theorems/unification` proves that `unify` gives the most general answer, with 48,000 steps in place of 115,000. Chyp accepted every step when the proof was one
-  file. After that it was split into eight theories, and the library's own checker had not finished its pass over them when this version was put together. That the
-  programs in it always end is taken on trust.
+- `theorems/unification` proves that `unify` gives the most general answer, with 48,000 steps in place of 115,000. That the
+  programs in it always end is taken on trust. Chyp accepts all 79 theories, which takes 17 minutes on 4 cores.
 - `byssus-proofs`, attached to this release, has the proofs of eleven library theorems that are too long for the repository. Its
   README says which of them were checked again in this form: the longest was not, to the end. It also has AlphaEvolve's 4×4 matrix
   product with 48 multiplications, and the rational version by Dumas, Pernet and Sedoglavic, derived from the general theorem in `theorems/bilinear`, also for matrices
