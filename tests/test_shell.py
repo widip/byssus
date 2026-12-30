@@ -355,16 +355,16 @@ def test_no_process_goes_on_when_the_program_is_stopped(shell, tmp_path):
         time.sleep(0.2)
         waits.kill()
         waits.wait()
-        while any(state(p) not in ('gone', 'Z') for p in found) and time.time() < end:
+        while any(state(p) not in ('gone', 'Z', 'X') for p in found) and time.time() < end:
             time.sleep(0.01)
-        left = [p for p in found if state(p) not in ('gone', 'Z')]
+        left = [p for p in found if state(p) not in ('gone', 'Z', 'X')]
         for p in left:
             os.kill(int(p), 9)
         assert not left
 
 
 def state(process):
-    """The letter that Linux has for what a process does now: Z has ended."""
+    """The letter that Linux has for what a process does now: Z has ended, and X is about to go."""
     try:
         return Path(f'/proc/{process}/stat').read_text().rsplit(')', 1)[1].split()[0]
     except (FileNotFoundError, ProcessLookupError):
