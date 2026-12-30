@@ -918,6 +918,7 @@ to do in a file.
 | `lib/list.chyp` | lists of anything: `list.join`, `turn`, `size`, `at`, `take`, `skip`, `map`, `keep`, `fold`, `each`, `sort` |
 | `lib/string.chyp` | a string is the list of its characters: `string.split`, `merge`, `find`, `replace`, `lines`, `words`, `trim`, `upper`, `number`, `show`, ... |
 | `lib/app.chyp` | with strings: `app.arguments`, `print`, `input`, `read`, `save`, `append`, `list`, `kind`, `folder`, `variable`, and `app.start`, which runs an installed program and gives what it printed |
+| `lib/io.chyp` | for a first program: the two ends of C's `main` (`no.arguments`, `first.argument`, `exit.zero`, `exit.status`, `exit.trouble`), and `put.text`, `put.line`, `put.number`, `put.value`, `get.line`, `get.lines`, `ask.line`. `examples/native/greet.chyp` uses it |
 | `lib/file.chyp` | the same with addresses, without copying: `file.map` has a file of any size in memory at once |
 | `lib/net.chyp` | connections over TCP: `net.connect`, `serve`, `accept`, `receive`. `app.write` and `app.fetch` work on them. `examples/native/serve.chyp` is a small web server |
 | `lib/interact_app.chyp` | files, folders and other programs as requests, for a program that never has the world (see `interact.chyp`) |
@@ -1200,7 +1201,7 @@ What is not about a processor is at the top, of `byssus/` and of its `prelude/`.
 | `bits.chyp`, `loops.chyp`, `category/numbers/` | whole numbers, bits, and the laws of loops |
 | `supercompiler.chyp`, `mix.chyp`, `turchin_laws.chyp`, `computer_laws.chyp`, `category/traced/fixpoint.chyp`, `stateful.chyp`, `stateful_laws.chyp`, `array.chyp`, `array_laws.chyp` | programs about programs, processes with a state, and arrays |
 | `processor.chyp`, `processor_known.chyp`, `processor_laws.chyp` | a processor as a process: the program counter is part of its state |
-| `list.chyp`, `string.chyp`, `file.chyp`, `app.chyp`, `net.chyp`, `interact.chyp`, `interact_app.chyp` | for apps: strings, files, other programs, and a program and the world as processes |
+| `list.chyp`, `string.chyp`, `file.chyp`, `app.chyp`, `io.chyp`, `net.chyp`, `interact.chyp`, `interact_app.chyp` | for apps: strings, files, other programs, and a program and the world as processes |
 | `unify.chyp`, `unify_laws.chyp` | unification of terms, and what is proved about it |
 | `regex/` | regular expressions as a language, see that section |
 | `process.chyp`, `system.chyp`, `native.chyp`, `heap.chyp`, `interpreter.chyp`, `jit.chyp`, `array_native.chyp` | native programs |

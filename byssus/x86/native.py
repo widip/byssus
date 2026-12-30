@@ -1060,8 +1060,8 @@ class Drawing:
         if p == 'checked':
             result = self.apart(a[0], ('pair', a[1], a[2]), checked=True)
             if self.f.first[0] == ('quote', 'start') and not (result[2][0] == result[2][2][0] == 'pair' and [v[0] for v in result[2][2][1:]] == ['mem', 'out']):
-                raise Unsupported(f'{self.c.spot("main")}main has to give (status . world), so that the system gets an exit status: end with `n.0 * id ; cons`, '
-                                  'after a box that gives only the world, such as `app.print`')
+                raise Unsupported(f'{self.c.spot("main")}main has to give (status . world), so that the system gets an exit status: end with `exit.zero`, which is `n.0 * id ; cons`, '
+                                  'after a box that gives only the world, such as `app.print` or `put.line`, and with nothing after `print` or `print.text`, which give the status too')
             return [result]
         if p == 'stop':
             self.f.stops = True
@@ -1181,7 +1181,9 @@ class Drawing:
 
     def world(self, v: Value, kind: str) -> int:
         if v[0] != kind:
-            raise Unsupported(f'{self.piece.name} uses something else as the world')
+            n = len(self.c.defs['main'].inputs())
+            start = f'. main takes argc, argv, world, and here it has {n} input{"s" * (n != 1)}: start it with `no.arguments` or `app.arguments`' if n != 3 else ''
+            raise Unsupported(f'{self.c.spot("main") if start else ""}{self.piece.name} uses something else as the world{start}')
         return int(v[1])
 
     def kept(self, box: str, a: list[Value]) -> Value:

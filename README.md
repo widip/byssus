@@ -29,6 +29,12 @@ A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.
 
 ![echo.line as a string diagram: it writes the line, ends it unless it was too long to read at once, and starts again](docs/images/echo-line.svg)
 
+A [hello world](examples/native/hello.chyp) is one line, and [`greet.chyp`](examples/native/greet.chyp) asks for a name first. `import lib.io` has a box for each end of
+C's `main`, and for printing and reading a line:
+
+    def greeting = (s.hello_ ; string.text) * id ; list.join
+    def main = no.arguments ; (s.what_is_your_name ; string.text) * id ; ask.line ; greeting * id ; put.line ; exit.zero
+
 A folder is a program too. [`examples/search`](examples/search) holds only the code of a file searcher, in Chyp:
 
     $ byssus run examples/search -n '^def main' examples/native

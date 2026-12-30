@@ -12,6 +12,8 @@ with proofs for the steps that changed it.
 - `--release`, for `run` and `compile`, runs the strongest supercompiler first. That specializes calls whose first inputs are written in the program: a small
   interpreter with the factorial in it goes from 1,574 instructions to 260. Programs whose loops work on memory, such as the file searcher, gain nothing.
 - `byssus compile` makes a native program for Linux on x86-64, without libc: whole numbers, lists, strings, files, the network, installed C libraries.
+- `lib/io.chyp` has a box for each end of C's `main` and for printing and reading a line, so a first program moves none of those wires by hand. `byssus new`'s
+  AGENTS.md lists them next to their C.
 - `compile` shares work over the cores by itself, when `main` calls a program that calls itself several times side by side and the answer is a number. Three such
   programs took about a third to 40% of the time with one thread, on 4 cores. `--threads 1` turns sharing off. Sharing is tested, not proved.
 - `byssus-linux-x86_64`, attached to this release: a live shell for Chyp and `byssus run` in one native program, written in Chyp, that
