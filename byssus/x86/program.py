@@ -105,7 +105,7 @@ def compiled(c: Compiler) -> str:
     c.texts = {t: l for t, l in c.texts.items() if 'text.' + l.removeprefix('.L') in boxes}
     for f in c.functions.values():
         for k, form in f.uses.items():
-            if k not in c.functions or form not in (None, c.functions[k].result):
+            if k not in c.functions or form not in (None, c.functions[k].result) or f.calls.get(k, c.functions[k].label) != c.functions[k].label:
                 raise Unsupported(f'{f.name} was compiled for another version of what it calls; please report this')
     recurs = any(f.recurs for f in c.functions.values())
     if recurs:

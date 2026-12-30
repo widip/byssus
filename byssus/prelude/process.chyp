@@ -3,6 +3,10 @@
 #
 #     def main = two.arguments ; power * id ; print
 #
+# and one that prints a line of text is
+#
+#     def main = no.arguments ; s.hello_world * id ; print.text
+#
 # `byssus compile` makes a native program of it. The wires of main are
 #
 #     argc, argv, world -> (status . world)
@@ -10,6 +14,7 @@
 # How that happens on Linux, or on a machine without Linux, is in system.chyp.
 # The world is (memory . what was printed). Everything that reads memory or prints
 # takes it and passes it on, so there is always one of it, and things happen in order.
+# When the output can't be written, as on a full disk, a native program says so and its status is 1. No box is needed for that.
 import lib.run
 import lib.system
 import lib.native
@@ -54,10 +59,14 @@ gen quote.complain.last : 0 -> 1
 gen quote.complain.kind : 0 -> 1
 gen quote.complain.unknown : 0 -> 1
 gen quote.complain.equal : 0 -> 1
+gen quote.complain.same : 0 -> 1
+gen quote.complain.output : 0 -> 1
+gen n.7 : 0 -> 1
 gen s.this_program_takes_another_number_of_arguments : 0 -> 1
 gen s.an_argument_is_not_a_whole_number : 0 -> 1
 gen s.a_number_does_not_fit_in_64_bits : 0 -> 1
 gen s.two_values_that_have_to_be_the_same_are_not : 0 -> 1
+gen s.the_output_cannot_be_written : 0 -> 1
 gen s.the_recursion_is_too_deep : 0 -> 1
 gen s.there_is_no_memory_left_for_more_pairs : 0 -> 1
 gen s.a_program_from_memory_uses_an_operation_that_is_not_supported_yet : 0 -> 1
@@ -66,8 +75,8 @@ gen s.a_program_from_memory_uses_an_operation_that_is_not_supported_yet : 0 -> 1
 def start = cons * id ; quote.enter * id * id ; checked ; copy ; (fst * quote.complain * quote.leave ; ite) * id ; run
 def leave = snd ; unpair ; exit
 
-# The trouble is a number from 1 to 7. A number that does not fit (3), a recursion that is too
-# deep (4), no memory left (5) and an operation that heap.run does not know (6) are only found by a
+# The trouble is a number from 1 to 8. A number that does not fit (3), a recursion that is too
+# deep (4), no memory left (5), an operation that heap.run does not know (6) and output that can't be written (8) are only found by a
 # native program. `trouble.is` asks for one of them, the lowest first. A program has only the messages that it
 # can need: the compiler knows the answer for a trouble that cannot happen, and for the last one that can.
 def trouble.is = eq
@@ -83,7 +92,9 @@ def complain.depth = copy ; ((fst ; id * n.4 ; trouble.is) * quote.complain.deep
 def complain.last = copy ; ((fst ; id * n.5 ; trouble.is) * quote.complain.room * quote.complain.kind ; ite) * id ; run
 def complain.deep   = why ; id * s.the_recursion_is_too_deep * id ; write.text ; failed
 def complain.room   = why ; id * s.there_is_no_memory_left_for_more_pairs * id ; write.text ; failed
-def complain.kind = copy ; ((fst ; id * n.6 ; trouble.is) * quote.complain.unknown * quote.complain.equal ; ite) * id ; run
+def complain.kind = copy ; ((fst ; id * n.6 ; trouble.is) * quote.complain.unknown * quote.complain.same ; ite) * id ; run
+def complain.same = copy ; ((fst ; id * n.7 ; trouble.is) * quote.complain.equal * quote.complain.output ; ite) * id ; run
+def complain.output = why ; id * s.the_output_cannot_be_written * id ; write.text ; failed
 def complain.equal  = why ; id * s.two_values_that_have_to_be_the_same_are_not * id ; write.text ; failed
 def complain.unknown = why ; id * s.a_program_from_memory_uses_an_operation_that_is_not_supported_yet * id ; write.text ; failed
 
@@ -174,6 +185,7 @@ def expect = eq * id ; (id * quote.same * quote.wrong.count ; ite) * id ; run
 def argument = (id * (id * n.8 ; mul) ; add) * id ; read.word ; cons ; number ; unpair
 
 # argc, argv, world -> the numbers, world      (argv starts with the program's own name)
+def no.arguments  = del * del * id                 # -> world, whatever the arguments are, as in C's main(void)
 def one.argument  = id * n.2 * sw ; expect * id ; sw ; id * n.1 * id ; argument
 def two.arguments = id * n.3 * sw ; expect * id ; sw ; copy * id ; id * (id * n.1 * id ; argument) ; sw * id ; id * (id * n.2 * id ; argument)
 
@@ -198,6 +210,11 @@ def write.line = copy * id ; n.1 * id * ((room ; id * n.32 ; add) * id ; sub) * 
 
 # number, world -> (0 . world)
 def print = copy * put.newline ; (id * n.0 ; lt) * ((room ; id * n.30 ; add) * minus.size * id ; show) ; (id * quote.put.minus * quote.same ; ite) * id ; run ; unpair ; write.line ; n.0 * id ; cons
+
+# world -> (0 . world)            the end of a main that has done its work: 0 is the status that means that all went well
+def exit.zero = n.0 * id ; cons
+# text, world -> (0 . world)      s.hello_world is printed as "hello world", on a line of its own
+def print.text = n.1 * id * id ; write.text ; exit.zero
 
 # ------------------------------------------------------------ printing any value, as (1 2 (3 . x) y): a list ends in 0
 

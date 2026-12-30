@@ -194,8 +194,10 @@ def block(piece: Piece) -> Block:
                 kind[b[2][1]] = 'mem'
             elif b[0] == 'syscall.read':
                 kind.update(zip(b[2][1:], ('mem', 'out')))
-            elif stores(b[0]) or b[0] == 'syscall.write':
-                kind[b[2][0]] = 'mem' if stores(b[0]) else 'out'
+            elif b[0] == 'syscall.write':
+                kind[b[2][1]] = 'out'
+            elif stores(b[0]):
+                kind[b[2][0]] = 'mem'
             else:
                 kind.update({w: k for w, k in zip(b[2], CALLS[b[0]])})
     ops: list[Op] = []
@@ -226,8 +228,8 @@ def block(piece: Piece) -> Block:
     ends = [*sorted(outputs, key=lambda w: (kind.get(w, 'number') == 'number', counts(w))), *(wire[v] for v in piece.picked.outputs()[piece.outputs:])]
     # a call that nobody uses is only drawn if it may never end, so make it before anything can be seen
     used = {*ends, *(w for b in d.boxes for w in b[1])}
-    gone = [w for b in d.boxes if b[0].startswith('call.') and used.isdisjoint(b[2]) for w in b[2][:1]]
-    start = [place[id(maker[w])] for w in [*gone, *ends] if w in maker]
+    gone = [i for i, b in enumerate(d.boxes) if b[0].startswith('call.') and used.isdisjoint(b[2])]
+    start = [*gone, *(place[id(maker[w])] for w in ends if w in maker)]
     order = in_turn(start, [(i, list(before(b))) for i, b in enumerate(d.boxes)])
     if start and not order:
         raise Unsupported(f'{piece.name}: the world is changed before something else looks at it')

@@ -1,6 +1,8 @@
 """Check chyp files: errors, proofs, and what the proofs take on trust."""
 from __future__ import annotations
 
+import copy
+import filecmp
 import os
 import random
 import signal
@@ -16,8 +18,9 @@ from .kernel.graph import Graph
 from .kernel.matcher import find_iso
 from .kernel.parts import ApplyTacticPart, RewritePart
 from .kernel.rule import Rule
-from .loader import PRIMS, Loaded, ProgramError, StepReport, Translator, check_imported, check_proofs, constant, load, prim_name, used_rules
+from .loader import LIBRARY, PRIMS, Loaded, ProgramError, StepReport, Translator, check_imported, check_proofs, constant, load, prim_name, used_rules
 from .runtime import Runtime, RunError, Stopped, _poke
+from .specialize import PRELUDE
 from .values import Name, show_inputs, show_value
 
 PROOF_SUFFIX = '_proof.chyp'
@@ -36,6 +39,7 @@ class FileReport:
     proofs: list[StepReport] = field(default_factory=list)
     assumed: list[str] = field(default_factory=list)   # rules that nothing vouches for, imported ones too
     tested: int = 0                                     # rules of this file confirmed by running them
+    trusted: list[str] = field(default_factory=list)   # rules that the proofs use, that were only tried on samples, and that are not byssus's own
     meaning: str = ''                                   # what that program is, as an equation
     covers: str = ''                                    # the program a proof file is about
 
@@ -72,6 +76,7 @@ def check_file(path: str, prog: Optional[Loaded] = None) -> FileReport:
         if not p.ok:
             rep.errors.append((prog.state.where[p.name][0], p.line, f'{p.name}, which this file uses, is not proved: {p.detail}'))
     judge_rules(prog, rep, used)
+    rep.assumed += believed(prog, used, theorems)
     judge_endings(prog, rep, used)
     if path.endswith(PROOF_SUFFIX):
         link(prog, rep)
@@ -79,6 +84,26 @@ def check_file(path: str, prog: Optional[Loaded] = None) -> FileReport:
 
 
 # ------------------------------------------------------------ rules taken on trust
+
+def believed(prog: Loaded, used: set[str], theorems: list[str]) -> list[str]:
+    """The defs of Linux calls and C functions that these proofs open. Such a def says what the box gives where there is no Linux and no library,
+    so what is proved with it may be false for a native program."""
+    from .x86.pieces import outside
+    found = {n for n in used if n.endswith('_def') and outside(n[:-4])}
+    todo: list[str] = []                         # simp opens every def that it meets, without naming it
+    for p in chain(prog.state.parts, *(prog.state.steps_of(n) for n in theorems)):
+        if isinstance(p, (RewritePart, ApplyTacticPart)) and p.tactic == 'simp' and '+nodefs' not in p.tactic_args:
+            rule = prog.state.rules.get(p.name)
+            graphs = [g for g in (p.lhs, p.rhs, rule and rule.lhs, rule and rule.rhs) if g]
+            todo += [str(g.edge_data(e).value) for g in graphs for e in g.edges()]
+    seen: set[str] = set()
+    while todo:
+        box = todo.pop()
+        if box not in seen and box in prog.defs:
+            seen.add(box)
+            todo += [str(prog.defs[box].edge_data(e).value) for e in prog.defs[box].edges()]
+    return sorted(found | {f'{b}_def' for b in seen if outside(b)})
+
 
 def judge_rules(prog: Loaded, rep: FileReport, used: set[str]) -> None:
     """Rules are axioms. Sort the ones stated in this file, and those of imported files that its
@@ -88,6 +113,7 @@ def judge_rules(prog: Loaded, rep: FileReport, used: set[str]) -> None:
         return
     rt = Runtime(prog)
     introduced: set[str] = set()
+    given: dict[str, Rule] = {}                  # the first rule about a new box says what it is
     endless: list[tuple[str, str, bool]] = []
     for name in prog.state.stated:
         rule = prog.state.rules[name]
@@ -96,10 +122,17 @@ def judge_rules(prog: Loaded, rep: FileReport, used: set[str]) -> None:
         new = introduces(rule, prog, introduced)
         if new:
             introduced.add(new)
+            if constant(new) is None:
+                given[new] = rule
             continue
         if name not in here | used:
             continue
         verdict, detail = tried(prog, rt, name)
+        if verdict == 'unknown' and (says := boxes_given(rule, given)):
+            verdict, detail = with_meanings(prog, rule, given)
+            detail += f' (rule {given[says[0]].name} already says what {says[0]} is)'
+        if verdict in ('held', 'slow') and name in used and rule.lhs.inputs() and not chooses(rule) and not ours(prog.state.where[name][0]):
+            rep.trusted.append(name)
         if verdict == 'false':
             rep.errors.append((*prog.state.where[name], f"rule {name} is false: {detail}"))
         elif verdict in ('endless', 'slow'):
@@ -119,6 +152,38 @@ def judge_rules(prog: Loaded, rep: FileReport, used: set[str]) -> None:
                 rep.tested += name in here
             else:
                 rep.assumed.append(name)
+
+
+def boxes_given(rule: Rule, given: dict[str, Rule]) -> list[str]:
+    return [l for l in dict.fromkeys(labels(rule.lhs) + labels(rule.rhs)) if l in given]
+
+
+def with_meanings(prog: Loaded, rule: Rule, given: dict[str, Rule]) -> tuple[str, str]:
+    """try_rule, where a box that an earlier rule introduced is what that rule says. So a second rule can't say something else."""
+    new: dict[str, Graph] = {}
+    todo = boxes_given(rule, given)
+    while todo:
+        box = todo.pop()
+        if box not in new:
+            new[box] = given[box].rhs
+            todo += boxes_given(given[box], {b: r for b, r in given.items() if b not in new})
+    state = copy.copy(prog.state)
+    state.defs = {**prog.defs, **new}
+    more = Loaded(prog.path, state)
+    tr = Translator(more)
+    tr.run()
+    if more.errors:                              # some box in them has no meaning
+        return 'unknown', ''
+    return try_rule(more, Runtime(more), rule)
+
+
+def ours(path: str) -> bool:
+    """Is this a file of byssus's library, as byssus ships it?"""
+    if path.startswith(PRELUDE + os.sep):
+        return True
+    _, found, inside = path.rpartition(f'{os.sep}{LIBRARY}{os.sep}')
+    shipped = os.path.join(PRELUDE, inside)
+    return bool(found) and os.path.isfile(shipped) and filecmp.cmp(path, shipped, shallow=False)
 
 
 TRIED: dict[Any, tuple[str, str]] = {}          # what came out for a rule, because many files use the same ones
@@ -168,6 +233,17 @@ def by_form(rule: Rule) -> bool:
             w = d.box('run', [d.box(q, [])[0], d.pack(d.inputs)])[0]
             return same(rule, d.graph([w]), box_graph(q[len('quote.'):], n, 1))
     return False
+
+
+def chooses(rule: Rule) -> bool:
+    """`n.5 * id * id ; ite = id * del`: what an `ite` takes when its test is a number that is written there."""
+    tests = [c for l in labels(rule.lhs) if type(c := constant(l)) is int]
+    if len(labels(rule.lhs)) != 2 or len(tests) != 1 or len(rule.lhs.inputs()) != 2:
+        return False
+    a, b = Diagram(2), Diagram(2)
+    lhs = a.graph(a.box('ite', [a.box(f'n.{tests[0]}'.replace('-', 'm'), [])[0], *a.inputs]))
+    b.box('del', [b.inputs[1 if tests[0] else 0]], 0)
+    return same(rule, lhs, b.graph([b.inputs[0 if tests[0] else 1]]))
 
 
 def same(rule: Rule, lhs: Graph, rhs: Graph) -> bool:

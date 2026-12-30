@@ -2,7 +2,7 @@
 # what is here, so the same file runs on Linux and on a machine without any system:
 #
 #     enter    how the system starts the program, and gives it its arguments
-#     write    bytes of the memory go out
+#     write    bytes of the memory go out. A native program stops when the output can't be written
 #     read     the next byte that comes in goes to the memory
 #     exit     the end, with a status
 #     room     a place in memory to work in
@@ -24,6 +24,11 @@ gen quote.input.take.here : 0 -> 1
 gen quote.input.take.deeper : 0 -> 1
 gen quote.input.take.first : 0 -> 1
 gen input.take : 1 -> 1
+gen quote.write.rest.more : 0 -> 1
+gen quote.write.rest.end : 0 -> 1
+gen quote.write.rest.on : 0 -> 1
+gen quote.write.rest.bad : 0 -> 1
+gen write.rest : 1 -> 1
 
 # ------------------------------------------------------------ memory
 # --- address, world -> value, world
@@ -39,6 +44,18 @@ def write = id * id * id * (unpair ; copy * id) ; sw[4, 5, 0, 1, 2, 3] ; id * id
 def write.text = id * id * unpair ; sw[2, 3, 0, 1] ; pair4
 # --- file, symbol or name, world -> world      only its text. For anything else, nothing is written
 def write.symbol = id * (id * n.0 ; cons) * unpair ; sw[2, 3, 0, 1] ; pair4
+# --- what `write` is on Linux, where one system call may write less than all, or nothing: then the trouble is 8, and process.chyp
+# has the message for it. What goes to file 2 is not checked, since there is no other place to say so.
+# file, address, how many bytes, world -> how many were written, or less than 0 for an error, world.  Here that is always all
+def write.some = id * id * copy * id ; sw[2, 0, 1, 3, 4] ; id * write
+# (how many are left . (address . (file . world))) -> world
+def write.rest.end  = snd ; snd ; snd
+def write.rest.bad  = del ; n.8 ; stop
+def write.rest.on   = unpair ; copy * unpair3 ; sw[2, 0, 3, 1, 4] ; sub * add * id ; pair3 ; write.rest
+def write.rest.more = unpair4 ; copy * copy * copy * id ; sw[0, 2, 4, 5, 3, 1, 6] ; id * id * id * write.some ; sw[3, 0, 1, 2, 4] ; copy * id * id * id * id ; ((n.0 * id ; lt) * quote.write.rest.on * quote.write.rest.bad ; ite) * (id * pair4 ; cons) ; run
+def write.rest = copy ; ((fst ; n.0 * id ; lt) * quote.write.rest.more * quote.write.rest.end ; ite) * id ; run
+def write.linux = sw[2, 1, 0, 3] ; pair4 ; write.rest
+
 # --- status, world -> (status . what was printed), and nothing after that
 def exit = (id * n.256 ; mod) * snd ; cons
 

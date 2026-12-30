@@ -119,6 +119,11 @@ def tree(prog: Loaded, calls: Calls, name: str) -> Optional[Tree]:
     # what else the branch does stays with every step, so it must not lead back to f
     if any(name in calls.reached(label(g, e).removeprefix('quote.')) for e in g.edges() if label(g, e) != name):
         return None
+    # every part finds its inputs again from the first ones, and the threads would all do the work of a program that goes through a list there
+    f = prog.defs[name]
+    steps = [(f, [f.source(found[1])[0], f.source(found[0])[1]]), (g, [v for e in more[0] for v in g.source(e)])]
+    if any(calls.again & (calls.reached(label(h, e).removeprefix('quote.')) | {label(h, e).removeprefix('quote.')}) for h, wires in steps for e in before(h, wires)):
+        return None
     n, levels = len(more[0]), 0
     while n ** (levels + 1) <= MOST:
         levels += 1

@@ -13,7 +13,8 @@ from byssus.specialize import PRELUDE
 EXAMPLES = pathlib.Path(__file__).parent.parent / 'examples' / 'native'
 MESSAGES = {1: 'this program takes another number of arguments', 2: 'an argument is not a whole number',
             3: 'a number does not fit in 64 bits', 4: 'the recursion is too deep', 5: 'there is no memory left for more pairs',
-            6: 'a program from memory uses an operation that is not supported yet', 7: 'two values that have to be the same are not'}
+            6: 'a program from memory uses an operation that is not supported yet', 7: 'two values that have to be the same are not',
+            8: 'the output cannot be written'}
 DEEP = """
 gen deep : 1 -> 1
 gen quote.deep.more : 0 -> 1
@@ -30,9 +31,9 @@ PROGRAMS = {
     'only_five': ('def main = (id * n.1 ; eq ; five.if.0) * del * id ; cons', {3, 5}, {(1,): 5}),
     'gap': ('def main = one.argument ; five.if.0 * id ; cons', {1, 2, 3, 5}, {(0,): 5, (): 1, ('x',): 2}),
     'equal': ('def main = two.arguments ; must.equal * id ; cons', {1, 2, 3, 7}, {(1, 2): 7, (1,): 1, (1, 'x'): 2}),
-    'deep': ('def main = one.argument ; deep * id ; print', {1, 2, 3, 4}, {(10 ** 9,): 4, ('x',): 2}),
-    'any': ('def main = one.argument ; stop.if.not.0 * id ; cons', {1, 2, 3, 4, 5, 6, 7}, {(n,): n for n in range(1, 8)}),
-    'equal_quoted': ('def main = two.arguments ; (cons ; quote.pair.same * id ; run) * id ; print', {1, 2, 3, 7}, {(1, 2): 7}),
+    'deep': ('def main = one.argument ; deep * id ; print', {1, 2, 3, 4, 8}, {(10 ** 9,): 4, ('x',): 2}),
+    'any': ('def main = one.argument ; stop.if.not.0 * id ; cons', {1, 2, 3, 4, 5, 6, 7, 8}, {(n,): n for n in range(1, 9)}),
+    'equal_quoted': ('def main = two.arguments ; (cons ; quote.pair.same * id ; run) * id ; print', {1, 2, 3, 7, 8}, {(1, 2): 7}),
 }
 HELP = """import lib.process
 gen quote.five : 0 -> 1
@@ -74,8 +75,8 @@ def test_programs(folder, name):
         assert (r.returncode, r.stderr) == (1, MESSAGES[k] + '\n'), args
 
 
-@pytest.mark.parametrize('name, troubles', [('fact', {1, 2, 3}), ('fib', {1, 2, 3, 4}), ('lists', {1, 2, 3, 5}), ('reverse', {1, 2, 3, 4, 5}),
-                                            ('square', {1, 2, 3, 7}), ('steps', {1, 2, 3, 4, 5, 6, 7})])
+@pytest.mark.parametrize('name, troubles', [('fact', {1, 2, 3, 8}), ('fib', {1, 2, 3, 4, 8}), ('lists', {1, 2, 3, 5, 8}), ('reverse', {1, 2, 3, 4, 5, 8}),
+                                            ('square', {1, 2, 3, 7, 8}), ('steps', {1, 2, 3, 4, 5, 6, 7, 8})])
 def test_examples(folder, name, troubles):
     (folder / f'{name}.chyp').write_text((EXAMPLES / f'{name}.chyp').read_text())
     carried, code = compiled(folder / f'{name}.chyp')

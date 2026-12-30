@@ -87,6 +87,9 @@ class Writer:
         live |= {h.word for h in first.pairs if h.owned and h.word in first.inputs}
         # a call that may never end is made even if nobody needs its result
         live |= {op.outs[0] for b in self.blocks.values() for op in b.ops if op.box in self.c.running and op.outs}
+        # what it gives may be known without it, such as one name. Then it has no outputs, and only what goes in is needed
+        silent = {id(op) for b in self.blocks.values() for op in b.ops if op.box in self.c.running and not op.outs}
+        live |= variables([a for b in self.blocks.values() for op in b.ops if id(op) in silent for a in op.args])
         leads: dict[Var, set[Var]] = {}          # a number -> what it is made from, here or in the pieces before
         for b in self.blocks.values():
             for outs, (k, _) in zip(b.outputs, b.piece.to or [(None, 0)]):
@@ -107,7 +110,7 @@ class Writer:
         for b in self.blocks.values():
             b.outputs = [[o for o, i in zip(outs, self.blocks[k].inputs) if i in live] if k is not None else outs
                          for outs, (k, _) in zip(b.outputs, b.piece.to or [(None, 0)])]
-            b.ops = [op for op in b.ops if live & set(op.outs)]
+            b.ops = [op for op in b.ops if live & set(op.outs) or id(op) in silent]
             b.ways = [[(kind, word) for kind, word, i in way if k is None or self.blocks[k].inputs[i] in live]
                              for way, (k, _) in zip(b.ways, b.piece.to or [(None, 0)])]
         for b in self.blocks.values():
@@ -588,6 +591,7 @@ class Writer:
             self.call(b, op, where, now, later)
         elif box == 'syscall.write':
             self.syscall(call_number('write'), args[:3], where, now, later)
+            where[op.outs[0]] = 'rax'
         elif box == 'syscall.read':
             self.syscall(call_number('read'), args[:3], where, now, later)
             where[op.outs[0]] = 'rax'

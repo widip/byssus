@@ -141,7 +141,8 @@ Each step names one rule, `-name` to use it backwards. A `rewrite` can be used a
 rule, a `theorem` can't. `def f` gives the rule `f_def`; the rest are in `lib/laws.chyp`. `byssus check` has the chyp kernel verify
 every step. A `rule` is an axiom: `check` runs both sides on sample inputs,
 rejects it if they differ, and lists it as "assumes" if it cannot be run. That goes
-for every rule that a proof uses, also from an imported file. Prove
+for every rule that a proof uses, also from an imported file. Samples can miss a false rule, and one false rule proves anything, so
+`check` names the rules of yours that a proof rests on ("only if these rules hold"), and `check --strict` exits with 1 for them. Prove
 things instead of adding rules.
 
 A rule `f ; del = del` holds only if `f` ends on every input. `check` refuses it for a program "not known to end": one that calls
@@ -223,4 +224,4 @@ list of inputs) gives `(last state . list of outputs)`, and `state.program` (pro
 `state.run` (program, input) gives its next version and the output. Laws for proofs are in `lib/stateful_laws.chyp`.
 
 To let such a program read and print, `import lib.interact`: its outputs are requests (`to.print`, `to.write`, `to.ask`, `to.read`, `to.line`,
-`to.text`, `to.exit`), its next input is the answer, and `def main = del * del * id ; my.program * id ; interact` runs it.
+`to.text`, `to.exit`), its next input is the answer, and `def main = no.arguments ; my.program * id ; interact` runs it.

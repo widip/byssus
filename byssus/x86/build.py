@@ -98,6 +98,8 @@ def compile_program(path: str, out: str = '', system: str = LINUX, release: bool
         f.write(f'{MADE}\n# {os.path.basename(path)} as a program for {where} on x86-64.\n' + c.text_out)
     count = sum(l.startswith('\t') and not l.startswith('\t.') for l in c.text_out.splitlines())
     print(f'wrote {target}: {count} instructions')
+    if c.unnoticed:
+        print('its lib/ is from an older version of byssus: the program will not notice when its output cannot be written')
     proofs = picked(c)
     with open(how, 'w') as f:
         f.write(f'{MADE}\n{proof_file(proofs)}')

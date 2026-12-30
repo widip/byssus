@@ -60,6 +60,27 @@ def half = copy ; ((fst ; n.1 * id ; lt) * quote.half.more * quote.half.end ; it
 def main = del * copy * id ; id * (id * n.2 * id ; argument) ; sw * id ; id * ((id * n.8 ; add) * id ; read.word ; file.map ; id * del * id) ; id * id * copy ; id * id * fst * id ; half.pack * id ; half * id ; print
 '''
 
+# a sum over a list that is cut in halves: it takes a program to find what a call gets
+HALVES = '''import lib.process
+gen numbers : 1 -> 1
+gen quote.numbers.more : 0 -> 1
+gen quote.numbers.end : 0 -> 1
+def numbers.end = del ; n.0
+def numbers.more = copy ; id * (id * n.1 ; sub ; numbers) ; cons
+def numbers = copy ; ((n.0 * id ; lt) * quote.numbers.more * quote.numbers.end ; ite) * id ; run
+gen every : 1 -> 1
+gen quote.every.more : 0 -> 1
+def every.more = copy ; fst * (snd ; snd ; every) ; cons
+# every other item
+def every = copy ; (pairp * quote.every.more * quote.numbers.end ; ite) * id ; run
+gen total : 1 -> 1
+gen quote.total.more : 0 -> 1
+gen quote.total.end : 0 -> 1
+def total.end = fst
+def total.more = copy ; (every ; total) * (snd ; every ; total) ; add
+def total = copy ; ((snd ; pairp) * quote.total.more * quote.total.end ; ite) * id ; run
+def main = one.argument ; (numbers ; total) * id ; print
+'''
 # every call that ends gives a pair, and + takes it for 0: with depth 8 these are the answers of the parts
 ENDS = '''import lib.process
 gen f : 1 -> 1
@@ -143,6 +164,8 @@ def test_a_thread_that_dies(tmp_path, capsys):
 
 @pytest.mark.parametrize('text, options', [
     (FIB, ['--threads', '1']),
+    # each part would go through the whole list again to find its half
+    (HALVES, []),
     (FIB.replace('; add\n', '; cons\n').replace('fib * id ; print', '(fib ; pairp) * id ; print'), []),      # the answer is a pair
     (FIB.replace('(id * n.1 ; sub ; fib) * (id * n.2 ; sub ; fib) ; add', '(id * n.1 ; sub ; fib) * (id * n.2 ; sub) ; id * (id * n.0 ; mul) ; add ; fib'), []),
 ])

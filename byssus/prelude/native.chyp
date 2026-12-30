@@ -1,6 +1,6 @@
 # What a native program does for whole numbers. Chyp's numbers have no size limit and
 # registers have 64 bits, so a native program stops where a number does not fit.
-# `byssus compile` replaces every add, sub, mul, div and mod by native_add, native_sub, ...
+# `byssus compile` replaces every add, sub, mul, div, mod, shl and shr by native_add, native_sub, ...
 import lib.pure.wires
 import lib.run
 import lib.x86
@@ -59,3 +59,42 @@ def native_div = cons ; copy ; (snd * quote.div.rest * quote.div.by.zero ; ite) 
 def mod.down = unpair ; id * copy ; divide * id ; del * copy * copy ; id * (rounded.up * id * n.0 ; ite) ; add
 def mod.rest = copy ; ((snd ; id * n.m1 ; eq) * quote.div.by.zero * quote.mod.down ; ite) * id ; run
 def native_mod = cons ; copy ; (snd * quote.mod.rest * quote.div.by.zero ; ite) * id ; run
+
+# ------------------------------------------------------------ shifts
+# a shl b is a times 2 to the b, and a shr b is that division, rounded down. With a number that is known while
+# compiling, so is 2 to the b. shl gives 0 for b below 0 or above 65536, and shr gives a for b below 0, as in Chyp's meaning of them.
+gen n.4 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.62 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.65536 : 0 -> 1
+gen n.65537 : 0 -> 1
+gen n.4294967296 : 0 -> 1
+gen quote.shl.near : 0 -> 1
+gen quote.shl.far : 0 -> 1
+gen quote.shl.last : 0 -> 1
+gen quote.shl.beyond : 0 -> 1
+gen quote.shl.none : 0 -> 1
+gen quote.shr.near : 0 -> 1
+gen quote.shr.far : 0 -> 1
+
+# --- b from 0 to 62 -> 2 to the b, as a product of one factor for each bit of b
+let two.low  = copy ; (copy ; ((id * n.1 ; band) * n.2 * n.1 ; ite) * ((id * n.2 ; band) * n.4 * n.1 ; ite) ; mul) * ((id * n.4 ; band) * n.16 * n.1 ; ite) ; mul
+let two.high = copy ; (copy ; ((id * n.8 ; band) * n.256 * n.1 ; ite) * ((id * n.16 ; band) * n.65536 * n.1 ; ite) ; mul) * ((id * n.32 ; band) * n.4294967296 * n.1 ; ite) ; mul
+def two.to = copy ; two.low * two.high ; mul
+
+# --- these take (a . b)
+def shl.none = del ; n.0
+def shl.near = unpair ; id * two.to ; mul
+def shl.last = fst ; id * n.4294967296 ; mul ; id * n.65536 ; mul ; id * n.256 ; mul ; id * n.16 ; mul ; id * n.8 ; mul
+def shl.beyond = fst ; copy ; (id * quote.too.big * quote.same ; ite) * id ; run
+def shl.far = copy ; ((snd ; id * n.64 ; lt) * quote.shl.last * quote.shl.beyond ; ite) * id ; run
+gen quote.shl.up : 0 -> 1
+def shl.up = copy ; ((snd ; n.62 * id ; lt) * quote.shl.far * quote.shl.near ; ite) * id ; run
+def native_shl = cons ; copy ; ((snd ; copy ; (n.m1 * id ; lt) * (id * n.65537 ; lt) ; band) * quote.shl.up * quote.shl.none ; ite) * id ; run
+
+def shr.near = unpair ; id * (copy ; (n.0 * id ; lt) * id * n.0 ; ite ; two.to) ; div
+def shr.far  = fst ; (id * n.0 ; lt) * n.m1 * n.0 ; ite
+def native_shr = cons ; copy ; ((snd ; n.62 * id ; lt) * quote.shr.far * quote.shr.near ; ite) * id ; run

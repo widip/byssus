@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
 TOO_BIG = 3                                      # the trouble, as in native.chyp
 TOO_DEEP = 4                                     # as in process.chyp
-TROUBLES = set(range(1, 8))                      # all that process.chyp has a message for
+TROUBLES = set(range(1, 9))                      # all that process.chyp has a message for
 NOT_EQUAL = 7                                    # as in native.chyp
 UNKNOWN = 6                                      # as in process.chyp
 CELL = 32                                        # bytes of a pair, as in heap.chyp
@@ -55,12 +55,13 @@ LINUX = 'linux'                                  # the system, if nothing else i
 ARRAYS = ('array.sized', 'array.size', 'array.at', 'array.in', 'array.stored', 'array.scan', 'array.outer', 'array.matmul', 'array.fold', 'heap.array.row')      # opened only for what is not such an array
 # How the interpreter does calls and operations in a program that is running: what `heap.run` in interpreter.chyp gives to `heap.run.with`
 HOW = ('pair', ('quote', 'heap.run.enter'), ('pair', ('quote', 'heap.run.do'), ('quote', 'heap.run.nothing')))
-KEPT = ('write', 'write.text', 'write.symbol', 'read', 'exit', 'fits', 'truth', 'heap.words', 'heap.enter', 'jit.room', 'jit.taken', 'jit.byte',
+KEPT = ('write', 'write.some', 'write.text', 'write.symbol', 'read', 'exit', 'fits', 'truth', 'heap.words', 'heap.enter', 'jit.room', 'jit.taken', 'jit.byte',
         'jit.put.word', 'jit.letters', 'jit.file', 'jit.process', 'jit.fetch', 'jit.close', 'jit.name', 'jit.address', 'jit.interpreter',
         *PLACES)      # boxes that are not opened
 COUNTING = ('keep', 'drop', 'keep.pair', 'drop.pair', 'open', 'open.first', 'open.second')      # in heap.chyp: who uses a pair
 NUMBERS = ('add', 'sub', 'mul', 'div', 'mod')
-WORDS = ('band', 'bor', 'bxor', 'shr')
+WORDS = ('band', 'bor', 'bxor')
+SHIFTS = ('shl', 'shr')
 Value = tuple            # ('w', wire), ('k', number), ('pair', a, b), ('quote', name), ('sym', text), ('mem', wire), ...
 #                          ('cell', address) is a pair in memory, and ('any', kind, word) may be anything.
 #                          ('array', size, program) is an array, see array_native.chyp. Where its numbers are in
@@ -112,6 +113,7 @@ class Function:
     recurs: bool = False                         # whether it is called again before it is finished
     wider: bool = False                          # its result, or a loop, turned out to have less of a known form
     uses: dict[Any, Any] = field(default_factory=dict)       # the functions that it calls -> what they were taken to give
+    calls: dict[Any, str] = field(default_factory=dict)      # and the names that it calls them by
     forms: dict[Any, Any] = field(default_factory=dict)      # program -> the form that its loop works on
 
 
@@ -134,6 +136,7 @@ class Compiler:
         self.replaced: set[str] = set()
         self.effects = False                     # whether there are system calls that take the memory, see `exit`
         self.libraries: dict[str, str] = {}      # function of a C library -> the library
+        self.unnoticed = False                   # whether it writes with a library that does not look if that worked
         self.stack = stack
         self.many = many
         self.defs: dict[str, Graph] = {}
@@ -154,6 +157,8 @@ class Compiler:
         self.labels: set[str] = set()
         self.open: list[Any] = []                # functions that are being compiled
         self.likely: dict[Any, Any] = {}         # functions that call each other in turns -> what the pieces of them that end the recursion give
+        self.guessed: list[Any] = []             # those that were compiled with that
+        self.before: dict[Any, str] = {}         # functions that were forgotten -> their names
         self.guess = False                       # whether a function that is not compiled yet may be taken to give that
         self.picker = picker
         self.easy: dict[str, bool] = {}
@@ -275,7 +280,10 @@ class Compiler:
             return f, leaves
         name = self.title(program)
         entry = program[0] == 'entry'
-        label = self.label('run.' + self.spoken(program[1]) if entry else self.spoken(name))
+        label = self.before.get(key, '')             # one that was forgotten has the name again that others may call it by
+        if not label or label in self.labels:
+            label = self.label('run.' + self.spoken(program[1]) if entry else self.spoken(name))
+        self.labels.add(label)
         f = self.functions[key] = Function(name, label, kinds(key[0]) + kinds(key[1]))
         if entry:
             f.result, f.recurs, f.stops = ANY_SHAPE, True, True      # nobody knows what will call it
@@ -291,16 +299,20 @@ class Compiler:
                 if f.result is None and in_turns and tried < len(self.likely) and not self.guess:
                     # find out what it gives, with what is known about the others, and then start again
                     tried = len(self.likely)
-                    self.guess = True
+                    self.guess, uses, calls = True, dict(f.uses), dict(f.calls)
                     try:
                         result = self.first_result(f, later)
                     finally:
-                        self.guess = False
+                        self.guess, f.uses, f.calls = False, uses, calls
+                        for k in self.guessed:           # what was compiled on the way calls functions that are not there
+                            if k in self.functions and k not in self.open:
+                                self.forget(k)
+                        self.guessed.clear()
                     if result is not None:
                         self.forget(key)
                         self.functions[key] = f
                         self.labels.add(f.label)
-                        f.result, f.pieces, f.uses, todo, later = result, {}, {}, [key], []
+                        f.result, f.pieces, f.uses, f.calls, todo, later = result, {}, {}, {}, [key], []
                         continue
                     todo, later = later, []      # perhaps more is known about the others now
                     if tried < len(self.likely):
@@ -331,7 +343,7 @@ class Compiler:
                 self.forget(key)
                 self.functions[key] = f
                 self.labels.add(f.label)
-                f.pieces, f.uses, todo, later = {}, {}, [key], []
+                f.pieces, f.uses, f.calls, todo, later = {}, {}, {}, [key], []
                 continue
             f.pieces[k] = piece
             todo += [t for t, _ in reversed(piece.to)]
@@ -374,7 +386,8 @@ class Compiler:
                 if k not in self.open and used in number:
                     users[number[used]][1].append(number[k])
         for i in reached([number[key]], users):
-            self.labels.discard(self.functions.pop(names[i]).label)
+            self.before[names[i]] = label = self.functions.pop(names[i]).label
+            self.labels.discard(label)
 
     def library(self, name: str) -> bool:
         return os.path.basename(home(self.where.get(name, ('', 0))[0])) == LIBRARY
@@ -906,6 +919,7 @@ class Drawing:
         leaves = []
         key = (shape(p, leaves), shape(x, leaves))
         if self.c.guess and key in self.c.likely and key not in self.c.functions:
+            self.c.guessed.append(self.f.first)
             f = Function(self.c.title(p), 'likely', [])
             f.result, f.first = self.c.likely[key], key
         else:
@@ -915,7 +929,7 @@ class Drawing:
         if f.result is None:
             raise Unsupported(f'{f.name} never gives an answer')
         self.f.stops |= f.stops and not checked
-        self.f.uses[f.first] = f.result
+        self.f.uses[f.first], self.f.calls[f.first] = f.result, f.label
         ks = kinds(f.result)
         box = f'{"checked" if checked else "call"}.{f.label}'
         CALLS[box] = ['number'] * checked + ks
@@ -1001,7 +1015,7 @@ class Drawing:
             n, mem = self.d.box(box, [*(self.wire(self.number(v)) for v in a[:-1]), self.world(a[-1], 'mem')], 2)
             return [('w', n), ('mem', mem)]
         if self.c.kept(box):
-            return unpack(self.kept(box, a), 2) if box == 'read' else [self.kept(box, a)]
+            return unpack(self.kept(box, a), 2) if box in ('read', 'write.some') else [self.kept(box, a)]
         if box == 'must.equal' and all(v[0] in ('w', 'k') for v in a) and not a[0][0] == a[1][0] == 'k':
             return self.box(box, a)
         if box == 'trouble.is' and (known := self.c.is_trouble(int(a[1][1]))) is not None:
@@ -1060,11 +1074,11 @@ class Drawing:
             return [self.same(a[0], a[1])]
         if p in ('peek', 'poke'):
             return [self.memory(p, a)]
-        if p in NUMBERS or p in WORDS or p == 'lt':
+        if p in NUMBERS or p in WORDS or p in SHIFTS or p == 'lt':
             a = [self.number(v) for v in a]
         if p == 'add' and ('k', 0) in a:         # as array.number writes it
             return [a[a[0] == ('k', 0)]]
-        if (p in NUMBERS or p in WORDS or p == 'lt') and a[0][0] == a[1][0] == 'k' and -2**63 <= (
+        if (p in NUMBERS or p in WORDS or p in SHIFTS or p == 'lt') and a[0][0] == a[1][0] == 'k' and -2**63 <= (
                 n := self.c.rt.op(p, (a[0][1], a[1][1]))) < 2**63:
             return [('k', n)]                    # as the Python runtime works it out
         if p in ('div', 'mod') and a[1][0] == 'k' and self.c.picker.knows(p, a[1][1]):
@@ -1072,7 +1086,7 @@ class Drawing:
         if box == 'add' and name == 'counted.more' and self.c.library(name):
             # this only runs after a test that the number is less than another, so one more still fits: less_fits in machine/limits.chyp
             return self.box('wrap', [('k', 64), *self.box('add', a)])
-        if p in NUMBERS and not self.c.special(name):
+        if p in NUMBERS and not self.c.special(name) or p in SHIFTS and 'native_' + p in defs:
             return self.call('native_' + p, a, last)
         if p in NUMBERS or p in WORDS or p == 'lt' or p == 'wrap' and self.c.special(name):
             return self.box(p, a)
@@ -1202,7 +1216,14 @@ class Drawing:
             args = [self.wire(v) for v in a[:3]]
         if 'write' in self.c.replaced:
             return self.call('write', [*(('w', w) for w in args), ('pair', ('mem', mem), ('out', out))], False)[0]
-        return ('pair', ('mem', mem), ('out', self.d.box('syscall.write', [*args, mem, out])[0]))
+        if 'write.linux' not in self.c.defs:     # a copy of the library from before it: a write that fails is not noticed, as then
+            self.c.unnoticed = True
+        elif box != 'write.some' and a[0] != ('k', 2):       # errors go to file 2: there is no other place for what can't be written there
+            file = a[0] if a[0][0] == 'k' else ('w', args[0])
+            return self.call('write.linux', [file, *(('w', w) for w in args[1:]), ('pair', ('mem', mem), ('out', out))], False)[0]
+        n, out = self.d.box('syscall.write', [*args, mem, out], 2)
+        world = ('pair', ('mem', mem), ('out', out))
+        return ('pair', ('w', n), world) if box == 'write.some' else world
 
     def machine(self, box: str, a: list[Value]) -> Value:
         """The boxes of jit.chyp for memory with machine code."""

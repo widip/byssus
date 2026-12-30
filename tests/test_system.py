@@ -221,7 +221,7 @@ def press(path, keys, tmp_path):
 def test_a_keyboard(folder, tmp_path):  # noqa: F811
     path = folder / 'typed.chyp'
     path.write_text((folder / 'echo.chyp').read_text().replace(
-        'def main = del * del * echo', 'gen s.ready : 0 -> 1\ndef main = del * del * (n.1 * s.ready * id ; write.text ; echo)'))
+        'def main = no.arguments ; echo', 'gen s.ready : 0 -> 1\ndef main = no.arguments ; n.1 * s.ready * id ; write.text ; echo'))
     assert main(['compile', str(path), '--for', 'qemu']) == 0
     assert press(path, 'shift-h i shift-1 x backspace left ret ctrl-d'.split(), tmp_path) == (0, b'ready\nHi!x\x08 \x08\nHi!\n')
 

@@ -66,7 +66,7 @@ def report_json(r: FileReport) -> dict[str, Any]:
         'errors': [{'file': f, 'line': l, 'message': m} for f, l, m in r.errors],
         'warnings': [{'file': f, 'line': l, 'message': m} for f, l, m in r.warnings],
         'proofs': [{'name': p.name, 'line': p.line, 'ok': p.ok, 'detail': p.detail} for p in r.proofs],
-        'rules_tested': r.tested, 'rules_assumed': r.assumed, 'proves_program': r.covers, 'meaning': r.meaning,
+        'rules_tested': r.tested, 'rules_assumed': r.assumed, 'rules_trusted': r.trusted, 'proves_program': r.covers, 'meaning': r.meaning,
     }
 
 
@@ -96,10 +96,12 @@ def check_all(a: argparse.Namespace, target: str, name: Callable[[str], str]) ->
         if r.covers and r.ok:
             notes.append(f'every definition in {r.covers} is proved')
         if r.tested:
-            notes.append(f'{r.tested} rules confirmed by running them')
+            notes.append(f'{r.tested} rules tried by running them')
         if r.assumed:
             notes.append(f'assumes: {", ".join(r.assumed)}')
         print(f'{"ok  " if r.ok else "FAIL"} {path}' + (f'  ({"; ".join(notes)})' if notes else ''))
+        if r.ok and r.trusted:
+            print(f'     only if these rules hold, which were tried on examples and are not proved: {", ".join(r.trusted)}')
         if r.meaning and r.ok:
             print(f'     proved: {r.meaning}')
         for f, line, msg in r.errors:
@@ -113,7 +115,7 @@ def check_all(a: argparse.Namespace, target: str, name: Callable[[str], str]) ->
         print(json.dumps([report_json(r) for r in reports], indent=1))
     if left_out:
         print(f'left out: {len(left_out)} files in {LIBRARY}/ that are as byssus ships them (--lib checks them too)', file=sys.stderr if a.json else sys.stdout)
-    return 0 if all(r.ok for r in reports) else 1
+    return 0 if all(r.ok and not (a.strict and (r.trusted or r.assumed)) for r in reports) else 1
 
 
 def cmd_laws(a: argparse.Namespace) -> int:
@@ -430,6 +432,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p = sub.add_parser('check', help='check every .chyp file in a directory: errors, proofs, assumptions')
     p.add_argument('target', nargs='?', default='.')
     p.add_argument('--lib', action='store_true', help=f'also check the files in {LIBRARY}/ that are as byssus ships them')
+    p.add_argument('--strict', action='store_true', help='exit with 1 also when a proof rests on a rule of yours that is not proved')
     p.add_argument('--json', action='store_true')
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser('laws', help='check that a program keeps its laws: laws.chyp says them, proof.chyp proves them')

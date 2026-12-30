@@ -48,6 +48,17 @@ byssus can check those too. A directory whose `lib/` was made before there was a
 `lib/x86/` needs a new `lib/` from `byssus new`
 before `optimize`, `execute` or `compile` work there.
 
+## What a proof rests on
+
+A `rule` is an axiom. `byssus check` runs both sides of it on about 2,000 inputs and refuses it if they differ, but that is a test: a rule can be false on
+an input that wasn't tried, and then it proves anything. So for a proof that uses such a rule of yours, the answer has one more line:
+
+    ok   j_proof.chyp  (1 of 1 proofs hold; 3 rules tried by running them)
+         only if these rules hold, which were tried on examples and are not proved: bad
+
+`--strict` also exits with 1 then, and when a rule can't be run at all (`assumes: ...`). The rules of byssus's own library are on trust too and are not
+in that line; `byssus laws` counts them. A rule without inputs, such as `n.5 * n.2 ; mod = n.1`, is worked out, so nothing is left to trust but the runtime.
+
 ## Laws that a program must keep
 
 When an agent changes a program, `byssus laws DIR` says whether it still does what people asked for. The directory has, next to the program:
@@ -616,6 +627,12 @@ makes an x86-64 Linux program of a chyp file that has a `main`:
 
     def main = two.arguments ; power * id ; print
 
+and one that prints a line of text is
+
+    def main = no.arguments ; s.hello_from_chyp * id ; print.text
+
+`examples/native/functions.chyp` has the four shapes of a C function, `void f()`, `int f()`, `int f(int, int)` and `int f(args...)`, each with a main.
+
 As in C, `main` gets argc and argv, and gives the exit status. `lib/process.chyp` says how:
 how Linux starts it, and reading arguments, printing and exiting. No assembly is written by hand.
 Everything made goes in `build/`, which can be deleted (and what the kernel has checked before, in
@@ -630,7 +647,10 @@ its proof depends on: a definition that it reaches, the library, or byssus:
 | `power_picked.chyp` | how the instructions were picked, checked by the chyp kernel |
 
 - `lib/native.chyp` says what changes because registers have 64 bits: a program stops with
-  an error where a number does not fit. It also has division, which chyp rounds down.
+  an error where a number does not fit. It also has division, which chyp rounds down, and shifts. A step whose
+  result nothing needs is left out, so it doesn't stop the program either: what is printed is right all the same.
+- When the output can't be written, as on a full disk, the program stops with "the output cannot be written" and its status is 1.
+  No box is needed for that. A program that wants to go on uses `app.write`, which gives the trouble as a number.
 - `lib/heap.chyp` says how pairs and symbols look in memory, how a pair is made, and how it is
   taken apart. `lib/interpreter.chyp` runs programs that are values. See below.
 - `lib/x86/pick_checked.chyp` has one rule for each instruction, such as `mul ; fits = sw ; x86.imulq.jo`.
@@ -660,7 +680,8 @@ takes 32 bytes: for both parts a kind (0 number, 1 pair, 2 symbol, 3 name of a d
 number or address.
 `reverse.chyp` is an example, and `print.value` prints any value. There are 1 GB for pairs, which
 is 33,554,432 of them at the same time. When more are needed, the program stops with "there is no memory
-left for more pairs". Linux gives the memory when it is first used, so a machine that has less
+left for more pairs". These addresses are taken at the start: with a limit on them below about 1.3 GB (`ulimit -v`), Linux ends such a
+program with a segmentation fault before its first instruction. Linux gives the memory when it is first used, so a machine that has less
 than that free may end the program without this message.
 
 **When a pair ends.** The memory of a pair is used again when nothing leads to the pair any more. There is no garbage collector: the
@@ -697,7 +718,7 @@ can make another one while it runs: `special.chyp` has the supercompiler of `lib
 `lib/stateful.chyp`: each step takes an answer and gives a request, such as `(print . 7)`, `(ask . word)`, `(read . 0)`, `(line . 0)`,
 `(text . characters)` or `(exit . 0)`. The world is the other process, `(world . request) -> (next world . answer)`, made of the boxes of `process.chyp`:
 
-    def main = del * del * id ; my.program * id ; interact
+    def main = no.arguments ; my.program * id ; interact
 
 So a program that was made or picked while the native program runs can read and print too. The same file runs on Linux and in QEMU.
 `lib/interact_laws.chyp` proves that a request does what its box does (`to.print` is `print.value`), and that one round is a step of the program and then one of
@@ -919,10 +940,12 @@ to do in a file.
     def clib.z.crc32 = del * del * del * n.m1 * id          # so far, address, how many bytes, memory -> the new one, memory
 
 A box `clib.LIBRARY.FUNCTION` is a function of an installed library, here `crc32` of `libz.so`. It takes whole numbers and addresses,
-at most 6, and the memory last, and gives a number and the memory. The def is what `byssus run` gives, which has no C libraries.
+at most 6, and the memory last, and gives a number and the memory. The def is what the Python runtime gives, which has no C libraries.
 `examples/native/query.chyp` is a small `sqlite3` made this way. `ld` joins the library, and needs no headers.
 
 - **What a library does is assumed.** Chyp can't look inside, and a wrong address there can break anything.
+- A proof can open such a def, also one of `lib/x86/system/calls.chyp`, and then it is about a machine without Linux and without the library: "making a folder
+  never works" holds there. `check` names these defs after `assumes:`.
 - A C `int` fills half of the register, so take the lower half: `id * n.4294967295 ; band`.
 - C only writes what `printf` and `puts` keep when it is told to, with `clib.c.fflush` of 0.
 - Not there: numbers with decimals, functions that call back into the program, and QEMU.
