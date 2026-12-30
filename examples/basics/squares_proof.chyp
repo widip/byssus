@@ -1,0 +1,113 @@
+# Made by byssus specialize.
+# map of lists.chyp, with known input: quote.step
+# The theorems say that squares.chyp computes the same thing.
+import lists
+import lib.laws
+
+gen squares : 1 -> 1
+gen squares_then1 : 1 -> 1
+gen squares_arg1 : 1 -> 1
+gen quote.squares_then1 : 0 -> 1
+gen quote.squares_arg1 : 0 -> 1
+gen squares_else1 : 1 -> 1
+gen quote.squares_else1 : 0 -> 1
+gen squares_step_1 : 1 -> 1
+
+rule squares_spec : squares = quote.step * id ; map
+rule squares_arg1_def : squares_arg1 = quote.step * id ; cons
+rule quote_squares_then1_spec : quote.squares_then1 = quote.squares_arg1 * quote.map.cons ; comp
+rule run_quote_squares_then1 : quote.squares_then1 * id ; run = squares_then1
+rule run_quote_squares_arg1 : quote.squares_arg1 * id ; run = squares_arg1
+rule run_quote_map.cons : quote.map.cons * id ; run = map.cons
+rewrite squares_then1_spec :
+  squares_then1
+  = quote.squares_then1 * id ; run by -run_quote_squares_then1
+  = quote.squares_arg1 * quote.map.cons * id ; comp * id ; run by quote_squares_then1_spec
+  = quote.map.cons * quote.squares_arg1 * id ; id * run ; run by run_comp
+  = quote.map.cons * squares_arg1 ; run by run_quote_squares_arg1
+  = squares_arg1 ; map.cons by run_quote_map.cons
+rule quote_squares_else1_spec : quote.squares_else1 = quote.squares_arg1 * quote.map.nil ; comp
+rule run_quote_squares_else1 : quote.squares_else1 * id ; run = squares_else1
+rule run_quote_map.nil : quote.map.nil * id ; run = map.nil
+rewrite squares_else1_spec :
+  squares_else1
+  = quote.squares_else1 * id ; run by -run_quote_squares_else1
+  = quote.squares_arg1 * quote.map.nil * id ; comp * id ; run by quote_squares_else1_spec
+  = quote.map.nil * quote.squares_arg1 * id ; id * run ; run by run_comp
+  = quote.map.nil * squares_arg1 ; run by run_quote_squares_arg1
+  = squares_arg1 ; map.nil by run_quote_map.nil
+rule squares_step_1_spec : squares_step_1 = step
+rule dup_quote.squares_arg1 : quote.squares_arg1 ; copy = quote.squares_arg1 * quote.squares_arg1
+rewrite choose_squares_then1 :
+  id * quote.squares_then1 * quote.squares_else1 ; ite
+  = id * quote.squares_arg1 * quote.map.cons * quote.squares_else1 ; id * comp * id ; ite by quote_squares_then1_spec
+  = quote.squares_arg1 * quote.map.cons * id * quote.squares_arg1 * quote.map.nil ; comp * id * comp ; sw * id ; ite by quote_squares_else1_spec
+  = id * quote.squares_arg1 * quote.map.cons * quote.map.nil ; id * copy * id * id ; id * id * sw * id ; id * comp * comp ; ite by -dup_quote.squares_arg1
+  = quote.squares_arg1 * id * quote.map.cons * quote.map.nil ; id * ite ; comp by -comp_ite
+rule dup_quote.step : quote.step ; copy = quote.step * quote.step
+rule run_quote_step : quote.step * id ; run = step
+rule drop_quote.step : quote.step ; del = id0
+
+theorem squares_def : squares = copy * quote.squares_then1 * quote.squares_else1 ; id * sw * id ; pairp * id * id * id ; id * id * sw ; ite * id ; run
+proof
+  rewrite LHS
+    = quote.step * id ; map by squares_spec
+    = quote.map.cons * copy * quote.step * quote.map.nil ; sw * sw * id ; pairp * id * cons * id ; id * id * sw ; ite * id ; run by map_def
+  rewrite RHS
+    = quote.squares_arg1 * copy * quote.map.cons * quote.map.nil ; sw * sw * id ; pairp * id * id * id * id ; sw * id * sw ; id * ite * id ; comp * id ; run by choose_squares_then1
+    = quote.map.cons * copy * quote.squares_arg1 * quote.map.nil ; sw * sw * id ; pairp * id * run * id ; id * id * sw ; ite * id ; run by run_comp
+    = copy * quote.map.cons * quote.map.nil ; id * sw * id ; pairp * id * squares_arg1 * id ; id * id * sw ; ite * id ; run by run_quote_squares_arg1
+    = quote.map.cons * copy * quote.step * quote.map.nil ; sw * sw * id ; pairp * id * cons * id ; id * id * sw ; ite * id ; run by squares_arg1_def
+qed
+
+theorem squares_then1_def : squares_then1 = copy ; fst * snd ; squares_step_1 * squares ; cons
+proof
+  rewrite LHS
+    = squares_arg1 ; map.cons by squares_then1_spec
+    = squares_arg1 ; copy ; copy * copy ; fst * snd * fst * snd ; id * fst * id * snd ; run * map ; cons by map.cons_def
+    = quote.step * id ; cons ; copy ; copy * copy ; fst * snd * fst * snd ; id * fst * id * snd ; run * map ; cons by squares_arg1_def
+    = copy * quote.step ; id * sw ; id * copy * id ; sw * id * id ; cons * cons ; copy * copy ; fst * snd * fst * snd ; id * fst * id * snd ; run * map ; cons by copy_cons
+    = quote.step * copy * quote.step ; id * id * sw ; cons * cons ; copy * copy ; fst * snd * fst * snd ; id * fst * id * snd ; run * map ; cons by dup_quote.step
+    = quote.step * copy * quote.step ; sw * sw ; copy * copy * cons ; sw[2, 0, 4, 3, 1] ; cons * copy * cons ; id * id * sw ; fst * fst * snd * snd ; id * id * fst * snd ; id * sw * id ; run * map ; cons by copy_cons
+    = copy * quote.step * quote.step ; id * sw * id ; copy * cons * copy ; id * sw[2, 1, 3, 0] ; del * id * copy * cons ; sw * sw ; fst * id * snd * snd ; sw * id * id ; id * id * fst * snd ; id * sw * id ; run * map ; cons by fst_cons
+    = quote.step * copy * quote.step ; sw * sw ; copy * copy * cons ; id * sw * id * id ; del * id * fst * del * copy ; run * fst * snd ; id * id * snd ; id * map ; cons by snd_cons
+    = quote.step * copy * quote.step ; sw * sw ; copy * id * cons ; del * fst * id * copy ; sw * id * id ; run * fst * snd ; id * id * snd ; id * map ; cons by copy_del_r
+    = copy * quote.step ; id * sw ; copy * cons ; del * fst * copy ; step * fst * snd ; id * id * snd ; id * map ; cons by run_quote_step
+    = copy * quote.step ; id * sw ; fst * cons ; step * copy ; id * fst * snd ; id * id * snd ; id * map ; cons by copy_del_l
+    = copy * quote.step ; id * sw ; fst * cons ; copy * copy ; mul * fst * snd ; id * id * snd ; id * map ; cons by step_def
+    = copy * quote.step ; id * sw ; fst * copy * copy ; id * id * sw * id ; copy * cons * cons ; mul * fst * snd ; id * id * snd ; id * map ; cons by copy_cons
+    = copy * quote.step ; fst * copy * copy ; sw * sw[1, 2, 0] ; del * copy * id * cons ; mul * id * snd ; id * id * snd ; id * map ; cons by fst_cons
+    = copy * quote.step ; fst * copy * copy ; sw * sw[2, 1, 0] ; del * copy * del * id * snd ; mul * map ; cons by snd_cons
+    = copy * quote.step ; id * sw ; fst * id * snd ; copy * map ; mul * id ; cons by simp(+nodefs, +nobound, copy_del_r, copy_del_l)
+    = copy * quote.step ; id * sw ; copy * id * snd ; fst * fst * map ; mul * id ; cons by copy_fst
+    = copy * quote.step ; fst * copy * id ; id * id * sw ; id * fst * id * snd ; mul * map ; cons by copy_assoc
+  rewrite RHS
+    = copy ; fst * snd ; step * squares ; cons by squares_step_1_spec
+    = copy * quote.step ; id * sw ; fst * id * snd ; step * map ; cons by squares_spec
+    = copy * quote.step ; id * sw ; fst * id * snd ; copy * map ; mul * id ; cons by step_def
+    = copy * quote.step ; id * sw ; copy * id * snd ; fst * fst * map ; mul * id ; cons by copy_fst
+    = copy * quote.step ; fst * copy * id ; id * id * sw ; id * fst * id * snd ; mul * map ; cons by copy_assoc
+qed
+
+theorem squares_else1_def : squares_else1 = del * n.0
+proof
+  rewrite LHS
+    = squares_arg1 ; map.nil by squares_else1_spec
+    = squares_arg1 * n.0 ; del * id by map.nil_def
+    = n.0 * quote.step * id ; id * cons ; id * del by squares_arg1_def
+    = del * n.0 by simp(+nodefs, +nobound, del_cons, drop_quote.step)
+qed
+
+theorem squares_step_1_def : squares_step_1 = copy ; mul
+proof
+  rewrite LHS
+    = step by squares_step_1_spec
+    = copy ; mul by step_def
+qed
+
+theorem squares_meaning : squares = quote.step * id ; map
+proof
+  rewrite LHS
+    = quote.step * id ; map by squares_spec
+qed
+

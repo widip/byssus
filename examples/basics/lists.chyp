@@ -1,0 +1,28 @@
+# Lists are (a . (b . (c . 0))). Programs passed as inputs are run with `run`.
+import lib.pure.wires
+import lib.run
+
+# map(f, list)
+gen map : 2 -> 1
+gen quote.map.cons : 0 -> 1
+gen quote.map.nil : 0 -> 1
+def map.nil = del ; n.0
+def map.cons = copy ; (unpair ; id * fst ; run) * (unpair ; id * snd ; map) ; cons
+def map = id * copy ; sw * id ; pairp * cons ; (id * quote.map.cons * quote.map.nil ; ite) * id ; run
+
+# fold(f, start, list) = f(a . f(b . ... start))
+gen fold : 3 -> 1
+gen quote.fold.cons : 0 -> 1
+gen quote.fold.nil : 0 -> 1
+def fold.nil = snd ; fst
+def fold.cons =
+  copy ; fst * (copy ; (snd ; snd ; fst) * (copy ; fst * (copy ; (snd ; fst) * (snd ; snd ; snd)) ; fold) ; cons) ; run
+def fold = id * id * copy ; id * sw * id ; sw * id * id ; pairp * pair3
+         ; (id * quote.fold.cons * quote.fold.nil ; ite) * id ; run
+
+def pair.add = unpair ; add
+gen quote.pair.add : 0 -> 1
+def sum = quote.pair.add * n.0 * id ; fold
+gen quote.step : 0 -> 1
+def sum.of.squares = quote.step * id ; map ; sum
+def step = copy ; mul

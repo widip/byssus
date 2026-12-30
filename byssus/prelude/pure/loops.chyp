@@ -1,0 +1,89 @@
+# "Programs as Diagrams", section 4.4.2: while loops.
+#
+# while t(x, b) do x := h(x, b). The value b stays the same. The loop gives the last x, and may never end.
+import lib.pure.search
+
+# --- the input y is ((t . h) . (a . b)). While t(a, b) says yes go on from h(a, b), else the answer is a
+def pure.while.test = unpair ; fst * id ; run
+def pure.while.yes  = unpair3 ; id * copy * (copy ; id * snd) ; id * id * snd * id * id ; id * id * run * id ; id * id * cons ; id * cons ; run
+def pure.while.no   = unpair ; del * snd ; fst
+gen quote.pure.while.test : 0 -> 1
+rule pure.run_while_test  : quote.pure.while.test * id ; run = pure.while.test
+rule pure.copy_while_test : quote.pure.while.test ; copy = quote.pure.while.test * quote.pure.while.test
+rule pure.del_while_test  : quote.pure.while.test ; del = id0
+gen quote.pure.while.yes : 0 -> 1
+rule pure.run_while_yes  : quote.pure.while.yes * id ; run = pure.while.yes
+rule pure.copy_while_yes : quote.pure.while.yes ; copy = quote.pure.while.yes * quote.pure.while.yes
+rule pure.del_while_yes  : quote.pure.while.yes ; del = id0
+gen quote.pure.while.no : 0 -> 1
+rule pure.run_while_no  : quote.pure.while.no * id ; run = pure.while.no
+rule pure.copy_while_no : quote.pure.while.no ; copy = quote.pure.while.no * quote.pure.while.no
+rule pure.del_while_no  : quote.pure.while.no ; del = id0
+
+def pure.while.program = quote.pure.while.test * quote.pure.while.yes * quote.pure.while.no ; pure.again
+def pure.while.go = id * quote.pure.while.yes * quote.pure.while.no * (pure.while.program * id ; cons) ; pure.ite * id ; run      # answer, y -> yes or no goes on
+
+rewrite pure.run_while :                       # first the test, then one of the two
+  pure.while.program * id ; run
+  = quote.pure.while.test * quote.pure.while.yes * quote.pure.while.no * id ; pure.again * id ; run by pure.while.program_def
+  = quote.pure.while.test * quote.pure.while.yes * quote.pure.while.no * id ; copy * copy * copy * id ; id * sw * sw * id * id ; id * id * sw * id * id * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.while.test * (quote.pure.while.yes ; copy) * (quote.pure.while.no ; copy) * quote.pure.while.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_while_test
+  = quote.pure.while.test * quote.pure.while.yes * quote.pure.while.yes * (quote.pure.while.no ; copy) * quote.pure.while.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_while_yes
+  = quote.pure.while.test * quote.pure.while.yes * quote.pure.while.no * quote.pure.while.test * quote.pure.while.yes * quote.pure.while.no * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_while_no
+  = copy ; quote.pure.while.test * id * quote.pure.while.yes * quote.pure.while.no * pure.while.program * id ; run * id * id * cons ; pure.ite * id ; run by -pure.while.program_def
+  = copy ; pure.while.test * id ; id * quote.pure.while.yes * quote.pure.while.no * (pure.while.program * id ; cons) ; pure.ite * id ; run by pure.run_while_test
+  = copy ; pure.while.test * id ; pure.while.go by -pure.while.go_def
+rewrite pure.go_while_yes :
+  quote.pure.yes * id ; pure.while.go
+  = quote.pure.yes * quote.pure.while.yes * quote.pure.while.no * (pure.while.program * id ; cons) ; pure.ite * id ; run by pure.while.go_def
+  = quote.pure.while.yes * quote.pure.while.no * (pure.while.program * id ; cons) ; id * del * id ; run by pure.if_true
+  = quote.pure.while.yes * (pure.while.program * id ; cons) ; run by pure.del_while_no
+  = pure.while.program * id ; cons ; pure.while.yes by pure.run_while_yes
+rewrite pure.go_while_no :
+  quote.pure.no * id ; pure.while.go
+  = quote.pure.no * quote.pure.while.yes * quote.pure.while.no * (pure.while.program * id ; cons) ; pure.ite * id ; run by pure.while.go_def
+  = quote.pure.while.yes * quote.pure.while.no * (pure.while.program * id ; cons) ; del * id * id ; run by pure.if_false
+  = quote.pure.while.no * (pure.while.program * id ; cons) ; run by pure.del_while_yes
+  = pure.while.program * id ; cons ; pure.while.no by pure.run_while_no
+rewrite pure.del_while_program :
+  pure.while.program ; del
+  = quote.pure.while.test * quote.pure.while.yes * quote.pure.while.no ; pure.again ; del by pure.while.program_def
+  = quote.pure.while.test * quote.pure.while.yes * quote.pure.while.no ; del * del * del by pure.del_again
+  = quote.pure.while.yes * quote.pure.while.no ; del * del by pure.del_while_test
+  = quote.pure.while.no ; del by pure.del_while_yes
+  = id0 by pure.del_while_no
+
+def pure.while = cons * cons ; cons ; pure.while.program * id ; run       # t, h, a, b -> the last a
+
+rewrite pure.while_asks :                        # equation 4.29: ask t, and go on with its answer
+  pure.while
+  = cons * cons ; cons ; pure.while.program * id ; run by pure.while_def
+  = cons * cons ; cons ; copy ; pure.while.test * id ; pure.while.go by pure.run_while
+  = cons * cons ; copy * copy ; id * sw * id ; cons * cons ; pure.while.test * id ; pure.while.go by copy_cons
+  = cons * cons ; copy * copy ; id * sw * id ; cons * cons ; unpair * id ; fst * id * id ; run * id ; pure.while.go by pure.while.test_def
+  = cons * cons ; copy * copy ; id * sw * id ; fst * id * cons ; run * id ; pure.while.go by unpair_cons
+  = copy * copy * cons ; id * sw * id * id ; cons * cons * copy ; id * sw * id ; fst * id * cons ; run * id ; pure.while.go by copy_cons
+  = copy * copy * cons ; id * sw * id * id ; id * del * cons * copy ; id * sw * id ; id * id * cons ; run * id ; pure.while.go by fst_cons
+  = copy * id * cons ; id * cons * copy ; id * sw * id ; id * id * cons ; run * id ; pure.while.go by copy_del_l
+rewrite pure.while_no :                          # the test said no: stop with a
+  quote.pure.no * (cons * cons ; cons) ; pure.while.go
+  = pure.while.program * (cons * cons ; cons) ; cons ; pure.while.no by pure.go_while_no
+  = pure.while.program * (cons * cons ; cons) ; cons ; unpair ; del * snd ; fst by pure.while.no_def
+  = pure.while.program * (cons * cons ; cons) ; del * snd ; fst by unpair_cons
+  = cons * cons ; cons ; snd ; fst by pure.del_while_program
+  = cons * cons ; del * fst by snd_cons
+  = cons * (id * del) ; del * id by fst_cons
+  = del * del * id * del by del_cons
+rewrite pure.while_yes :                         # it said yes: go on with h(a, b)
+  quote.pure.yes * (cons * cons ; cons) ; pure.while.go
+  = pure.while.program * (cons * cons ; cons) ; cons ; pure.while.yes by pure.go_while_yes
+  = pure.while.program * (cons * cons ; cons) ; cons ; unpair ; id * unpair ; id * copy * (copy ; id * snd) ; id * id * snd * id * id ; id * id * run * id ; id * id * cons ; id * cons ; run by pure.while.yes_def
+  = pure.while.program * (cons * cons ; cons) ; id * unpair ; id * copy * (copy ; id * snd) ; id * id * snd * id * id ; id * id * run * id ; id * id * cons ; id * cons ; run by unpair_cons
+  = pure.while.program * cons * cons ; id * copy * (copy ; id * snd) ; id * id * snd * id * id ; id * id * run * id ; id * id * cons ; id * cons ; run by unpair_cons
+  = pure.while.program * (copy * copy ; id * sw * id ; cons * (cons ; snd)) * (cons ; copy ; id * snd) ; id * id * run * id ; id * id * cons ; id * cons ; run by copy_cons
+  = pure.while.program * (copy * copy ; id * sw * id ; cons * del * id) * (cons ; copy ; id * snd) ; id * id * run * id ; id * id * cons ; id * cons ; run by snd_cons
+  = pure.while.program * (id * copy ; cons * id) * (cons ; copy ; id * snd) ; id * id * run * id ; id * id * cons ; id * cons ; run by copy_del_r
+  = pure.while.program * (id * copy ; cons * id) * (copy * copy ; id * sw * id ; cons * (cons ; snd)) ; id * id * run * id ; id * id * cons ; id * cons ; run by copy_cons
+  = pure.while.program * (id * copy ; cons * id) * (copy * copy ; id * sw * id ; cons * del * id) ; id * id * run * id ; id * id * cons ; id * cons ; run by snd_cons
+  = pure.while.program * (id * copy ; cons * id) * (id * copy ; cons * id) ; id * id * run * id ; id * id * cons ; id * cons ; run by copy_del_r
+  = id * copy * (id * copy ; cons * id) ; id * id * run * id ; pure.while by -pure.while_def

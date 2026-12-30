@@ -1,0 +1,77 @@
+import relations.pairs.given
+
+# or(and(turn(then(x, y)), turn(z)), turn(then(and(x, then(z, turn(y))), y))) = turn(then(and(x, then(z, turn(y))), y))
+rule modular_back : copy * copy * copy ; id * sw * sw * id ; then * id * turn * copy * id ; id * id * id * id * sw ; turn * id * id * turn * id * id ; id * sw * sw * id ; and * id * then * id ; id * and * id ; id * then ; id * turn ; or
+  = id * copy * id ; id * id * sw ; id * turn * id * id ; id * sw * id ; id * then * id ; and * id ; then ; turn
+
+# or(and(then(x, y), z), then(and(x, then(z, turn(y))), y)) = then(and(x, then(z, turn(y))), y)
+rule modular_turned : copy * copy * copy ; id * sw * sw * id ; then * id * id * copy * id ; id * sw * id * sw ; and * id * turn * id * id ; id * id * sw * id ; id * id * then * id ; id * and * id ; id * then ; or
+  = id * copy * id ; id * id * sw ; id * turn * id * id ; id * sw * id ; id * then * id ; and * id ; then
+
+# or(then(and(then(x, turn(only(y))), z), only(y)), then(z, only(y))) = then(z, only(y))
+rule turned_less : id * copy * copy ; id * only * copy * id * id ; id * id * id * sw[1, 2, 0] ; id * turn * only * id * id * only ; id * id * sw * id * id ; then * id * id * then ; and * id * id ; then * id ; or
+  = id * sw ; del * id * only ; then
+
+# or(then(then(x, turn(only(y))), only(y)), x) = x
+rule turned_part : copy * copy ; id * sw * id ; id * only * id * only ; id * turn * id * id ; id * id * sw ; then * id * id ; then * id ; or
+  = id * del
+
+# or(then(and(then(x, turn(only(y))), z), only(y)), x) = x
+rule turned_part_less : copy * copy * id ; id * sw[1, 3, 2, 0] ; id * only * id * only * id ; id * turn * id * id * id ; then * id * id * id ; and * id * id ; then * id ; or
+  = id * del * del
+
+# or(then(and(then(x, turn(only(y))), z), only(y)), and(x, then(z, only(y)))) = and(x, then(z, only(y)))
+rule turned_both : copy * copy * copy ; id * sw * id * id * id ; id * only * id * copy * id * id ; id * id * id * id * sw * id ; id * turn * id * only * id * only * id ; id * id * sw[2, 1, 0] * sw ; then * id * id * id * then ; and * id * and ; then * id ; or
+  = id * sw ; id * id * only ; id * then ; and
+
+# then(and(then(x, turn(only(y))), z), only(y)) = and(x, then(z, only(y)))
+rule projection_turned : id * copy * id ; id * id * sw ; id * only * id * only ; id * turn * id * id ; then * id * id ; and * id ; then
+  = id * sw ; id * id * only ; id * then ; and
+
+# then(turn(right), left) = all
+rule other_pair : right * left ; turn * id ; then
+  = all
+
+# then(fork(x, y), left) = and(x, then(y, all))
+rule fork_left : fork * left ; then
+  = id * id * all ; id * then ; and
+
+# then(fork(x, y), right) = and(then(x, all), y)
+rule fork_right : fork * right ; then
+  = id * all * id ; then * id ; and
+
+# then(only(x), fork(y, z)) = fork(then(only(x), y), then(only(x), z))
+rule fork_after : only * fork ; then
+  = copy * id * id ; id * sw * id ; only * id * only * id ; then * then ; fork
+
+# or(fork(x, y), then(x, turn(left))) = then(x, turn(left))
+rule fork_part : copy * id * left ; id * sw * id ; fork * id * turn ; id * then ; or
+  = id * del * left ; id * turn ; then
+
+# or(fork(x, y), then(y, turn(right))) = then(y, turn(right))
+rule fork_part_right : id * right * copy ; id * sw * id ; fork * turn * id ; id * sw ; id * then ; or
+  = del * id * right ; id * turn ; then
+
+# or(then(turn(then(only(x), y)), then(only(x), y)), then(turn(y), y)) = then(turn(y), y)
+rule there_back : copy * copy ; id * sw * id ; only * id * only * copy ; then * then * copy ; turn * id * turn * id ; then * then ; or
+  = del * copy ; turn * id ; then
+
+# or(then(turn(fork(only(x), y)), fork(only(x), y)), then(left, turn(left))) = then(left, turn(left))
+rule fork_left_one : copy * left * copy * left ; id * id * sw * id * id ; only * only * id * id * id * turn ; id * sw * sw * id ; fork * fork * then ; turn * id * id ; then * id ; or
+  = left * del * del * left ; id * turn ; then
+
+# or(then(turn(fork(x, only(y))), fork(x, only(y))), then(right, turn(right))) = then(right, turn(right))
+rule fork_right_one : copy * right * copy * right ; id * id * sw * id * id ; id * id * only * id * only * turn ; id * sw * sw * id ; fork * fork * then ; turn * id * id ; then * id ; or
+  = right * del * del * right ; id * turn ; then
+
+# or(then(turn(fork(only(x), only(y))), fork(only(x), only(y))), and(then(left, turn(left)), then(right, turn(right)))) = and(then(left, turn(left)), then(right, turn(right)))
+rule fork_both : left * left * copy * right * right * copy ; id * sw * sw[3, 0, 1, 2] * id ; id * only * turn * only * only * id * turn * only ; sw[1, 3, 0, 2] * id * sw[2, 0, 1] ; fork * then * fork * then ; id * sw * id ; turn * id * and ; then * id ; or
+  = left * del * left * del * right * right ; id * turn * id * turn ; then * then ; and
+
+# or(then(turn(fork(only(x), only(y))), fork(only(x), only(y))), same) = same
+rule fork_one : same * copy * copy ; sw * sw * id ; only * id * only * only * only ; id * sw * id * id ; fork * id * fork ; turn * id * id ; id * sw ; then * id ; or
+  = same * del * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.fork : fork ; copy = copy * copy ; sw[0, 2, 1, 3] ; fork * fork
+rule drop.fork : fork ; del = del * del

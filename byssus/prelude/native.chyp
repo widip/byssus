@@ -1,0 +1,61 @@
+# What a native program does for whole numbers. Chyp's numbers have no size limit and
+# registers have 64 bits, so a native program stops where a number does not fit.
+# `byssus compile` replaces every add, sub, mul, div and mod by native_add, native_sub, ...
+import lib.pure.wires
+import lib.run
+import lib.x86
+
+gen stop : 1 -> 1        # leaves the program, with this number as the reason (see process.chyp)
+
+gen n.m1 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.64 : 0 -> 1
+gen quote.same : 0 -> 1
+gen quote.too.big : 0 -> 1
+
+def same = id
+def too.big = del ; n.3 ; stop
+
+# --- a number cut to 64 bits, the number itself -> the number, if they are the same
+def agree = copy * id ; id * eq ; sw ; (id * quote.same * quote.too.big ; ite) * id ; run
+def fits = copy ; (n.64 * id ; wrap) * id ; agree
+
+def native_add = add ; fits
+def native_sub = sub ; fits
+def native_mul = mul ; fits
+
+# --- two values that have to be the same -> that value. If they are not, the program stops
+gen n.7 : 0 -> 1
+gen quote.not.equal : 0 -> 1
+def not.equal = del ; n.7 ; stop
+def must.equal = copy * id ; id * eq ; sw ; (id * quote.same * quote.not.equal ; ite) * id ; run
+
+# --- 1 for everything but 0
+def truth = id * n.0 ; eq ; id * n.0 ; eq
+
+# ------------------------------------------------------------ division
+# idivq rounds towards 0 and Chyp's div rounds down. It also ends the whole process
+# when it divides by 0, or the lowest number by -1, so those come first.
+gen quote.div.by.zero : 0 -> 1
+gen quote.div.by.minus.one : 0 -> 1
+gen quote.div.down : 0 -> 1
+gen quote.div.rest : 0 -> 1
+gen quote.mod.down : 0 -> 1
+gen quote.mod.rest : 0 -> 1
+
+
+# --- a, b -> quotient, remainder, both rounded towards 0
+def divide = copy * id ; sw[2, 0, 1] ; id * id * x86.cqto ; x86.idivq ; id * id * del * del * del * del
+
+def div.by.zero = del ; n.0
+def div.by.minus.one = fst ; n.0 * id ; native_sub
+# --- remainder, b -> 1 when they are on different sides of 0: the quotient was rounded up
+def rounded.up = sw ; (id * n.0 ; lt) * (copy ; (n.0 * id ; lt) * (id * n.0 ; lt)) ; ite
+
+def div.down = unpair ; id * copy ; divide * id ; id * rounded.up ; sub
+def div.rest = copy ; ((snd ; id * n.m1 ; eq) * quote.div.by.minus.one * quote.div.down ; ite) * id ; run
+def native_div = cons ; copy ; (snd * quote.div.rest * quote.div.by.zero ; ite) * id ; run
+
+def mod.down = unpair ; id * copy ; divide * id ; del * copy * copy ; id * (rounded.up * id * n.0 ; ite) ; add
+def mod.rest = copy ; ((snd ; id * n.m1 ; eq) * quote.div.by.zero * quote.mod.down ; ite) * id ; run
+def native_mod = cons ; copy ; (snd * quote.mod.rest * quote.div.by.zero ; ite) * id ; run

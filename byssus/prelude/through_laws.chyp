@@ -1,0 +1,94 @@
+# What is proved about the boxes of through.chyp: a process inside a larger state.
+# Import this from a file with proofs. The steps were found by a program, and the chyp kernel checks them.
+import lib.through
+
+
+# running a quoted program is that program, and a quoted program can be copied
+rule run_state.through.step : quote.state.through.step * id ; run = state.through.step
+rule run_part.first.get : quote.part.first.get * id ; run = part.first.get
+rule run_part.first.put : quote.part.first.put * id ; run = part.first.put
+rule run_part.second.get : quote.part.second.get * id ; run = part.second.get
+rule run_part.second.put : quote.part.second.put * id ; run = part.second.put
+rule dup_quote.state.through.step : quote.state.through.step ; copy = quote.state.through.step * quote.state.through.step
+rule drop_quote.state.through.step : quote.state.through.step ; del = id0
+rule dup_quote.part.first.get : quote.part.first.get ; copy = quote.part.first.get * quote.part.first.get
+rule drop_quote.part.first.get : quote.part.first.get ; del = id0
+rule dup_quote.part.first.put : quote.part.first.put ; copy = quote.part.first.put * quote.part.first.put
+rule drop_quote.part.first.put : quote.part.first.put ; del = id0
+rule dup_quote.part.second.get : quote.part.second.get ; copy = quote.part.second.get * quote.part.second.get
+rule drop_quote.part.second.get : quote.part.second.get ; del = id0
+rule dup_quote.part.second.put : quote.part.second.put ; copy = quote.part.second.put * quote.part.second.put
+rule drop_quote.part.second.put : quote.part.second.put ; del = id0
+
+# one step on the whole: get the part, one step of the process there, and put the next state back
+rewrite state.through.runs :
+  cons * id * id * id ; state.through * id * id ; state.step.of
+  = quote.state.through.step * cons * id * id * id ; id * cons * id * id ; pev * id * id ; state.step.of by state.through_def
+  = quote.state.through.step * cons * id * cons ; id * cons * id ; pev * id ; run ; copy ; fst * snd by state.step.of_def
+  = quote.state.through.step * cons * id * cons ; id * cons * id ; id * cons ; run ; copy ; fst * snd by run_pev
+  = cons * id * cons ; cons * id ; cons ; state.through.step ; copy ; fst * snd by run_state.through.step
+  = cons * id * cons ; cons * id ; cons ; copy ; fst * snd ; copy * copy ; fst * snd * fst * snd ; copy * id * copy * id ; sw * id * id * sw ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id ; cons ; copy ; fst * snd by state.through.step_def
+  = cons * id * cons ; cons * id ; cons ; copy ; fst * snd ; copy * copy ; fst * snd * fst * snd ; copy * id * copy * id ; sw * id * id * sw ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * sw * id ; id * copy * cons ; sw * sw ; id * run * id ; id * copy * id ; sw * id * id ; cons * cons ; fst * snd by copy_cons
+  = cons * id * cons ; cons * id ; cons ; copy ; fst * snd ; copy * copy ; fst * snd * fst * snd ; copy * id * copy * id ; sw * id * id * sw ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * sw * id ; id * copy * cons ; sw * sw ; del * run * id ; copy * id ; id * cons ; id * snd by fst_cons
+  = cons * id * cons ; cons * id ; cons ; copy ; fst * snd ; copy * copy ; fst * snd * fst * snd ; copy * id * copy * id ; sw * id * id * sw ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id ; copy * id ; id * cons ; id * snd by copy_del_l
+  = cons * id * cons ; cons * id ; cons ; copy ; fst * snd ; copy * copy ; fst * snd * fst * snd ; copy * id * copy * id ; sw * id * id * sw ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id ; copy * id ; id * del * id by snd_cons
+  = cons * id * cons ; cons * id ; cons ; copy ; fst * snd ; copy * copy ; fst * snd * fst * snd ; copy * id * copy * id ; sw * id * id * sw ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_del_r
+  = cons * id * cons ; cons * copy ; copy * id * id ; id * sw * id ; cons * cons ; fst * snd ; copy * copy ; fst * snd * fst * snd ; copy * id * copy * id ; sw * id * id * sw ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_cons
+  = cons * id * cons ; cons * copy ; copy * del * id ; copy * cons ; fst * snd * snd ; copy * id * copy ; sw * id * id * id ; snd * fst * id * fst * snd ; id * id * id * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by fst_cons
+  = cons * id * cons ; cons * id ; copy * id ; copy * cons ; fst * snd * snd ; copy * id * copy ; sw * id * id * id ; snd * fst * id * fst * snd ; id * id * id * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_del_l
+  = cons * id * cons ; cons * copy ; copy * fst * snd ; copy * del * copy * id ; id * id * id * sw ; fst * snd * id * id * id ; copy * id * id * id * id ; sw * id * id * id * id ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by snd_cons
+  = cons * id * cons ; cons * copy ; copy * fst * snd ; fst * snd * copy * id ; id * id * id * sw ; copy * id * id * id * id ; sw * id * id * id * id ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_del_r
+  = cons * copy * cons ; copy * id * id * copy ; id * sw * id * id * id ; cons * cons * fst * snd ; fst * snd * copy * id ; id * id * id * sw ; copy * id * id * id * id ; sw * id * id * id * id ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_cons
+  = cons * copy * cons ; copy * del * id * copy ; copy * cons * fst * snd ; sw * id * id * id ; snd * fst * snd * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by fst_cons
+  = cons * id * cons ; copy * id * copy ; copy * cons * fst * snd ; sw * id * id * id ; snd * fst * snd * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_del_l
+  = cons * id * cons ; copy * id * copy ; copy * del * id * fst * snd ; sw * id * id * id ; snd * fst * id * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by snd_cons
+  = cons * id * cons ; copy * id * copy ; sw * id * id * id ; snd * fst * id * fst * snd ; id * id * id * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_del_r
+  = cons * id * copy * copy ; id * id * id * sw * id ; copy * id * cons * cons ; sw * id * id * id ; snd * fst * id * fst * snd ; id * id * id * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_cons
+  = cons * id * copy * copy ; id * sw[3, 0, 1, 2] * id ; copy * del * id * copy * cons ; sw * id * id * sw ; snd * fst * id * id * snd * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by fst_cons
+  = cons * id * copy * id ; copy * id * copy * cons ; sw * id * id * sw ; snd * fst * id * id * snd * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_del_l
+  = cons * id * copy * id ; id * sw[2, 0, 1] * id ; copy * del * id * copy * id ; sw * id * id * sw ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by snd_cons
+  = cons * id * copy * id ; id * id * id * sw ; copy * id * id * id * id ; sw * id * id * id * id ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_del_r
+  = copy * copy * id * copy * id ; sw[1, 3, 0, 2] * id * id * sw ; cons * cons * id * id * id * id ; snd * fst * id * id * id * id ; id * sw * id * id * id ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_cons
+  = copy * copy * id * copy * id ; sw[1, 3, 2, 4, 0] * id * sw ; cons * del * id * run * id * id ; snd * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by fst_cons
+  = copy * id * id * copy * id ; sw[1, 2, 3, 0] * id * sw ; cons * id * run * id * id ; snd * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_del_l
+  = copy * id * id * copy * id ; sw[1, 2, 3, 0] * id * sw ; del * id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by snd_cons
+  = sw * id * id * id ; id * id * id * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id by copy_del_r
+  = sw * id * id * id ; id * id * id * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * id * cons * id ; id * run * id ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * cons * id ; run * id by state.step.of_def
+
+# in one half of a pair the process does what it does alone, and the other half stays as it is
+rewrite state.through.first :
+  part.first * id * cons * id ; state.through * id * id ; state.step.of
+  = quote.part.first.get * quote.part.first.put * id * cons * id ; cons * id * id * id ; state.through * id * id ; state.step.of by part.first_def
+  = quote.part.first.put * quote.part.first.get * id * cons * id ; id * id * id * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * id * cons * id ; id * run * id ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * cons * id ; run * id by state.through.runs
+  = quote.part.first.put * id * cons * id ; id * id * copy * id ; id * id * id * sw ; id * id * part.first.get * id * id ; id * id * cons * id ; id * run * id ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * cons * id ; run * id by run_part.first.get
+  = id * cons * id ; id * copy * id ; id * id * sw ; id * part.first.get * id * id ; id * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.first.put * id by run_part.first.put
+  = id * cons * id ; id * copy * id ; id * id * sw ; id * fst * id * id ; id * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.first.put * id by part.first.get_def
+  = id * copy * copy * id ; id * id * sw[1, 3, 0, 2] ; id * cons * id * cons ; id * fst * id * id ; id * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.first.put * id by copy_cons
+  = id * copy * copy * id ; id * sw[2, 0, 4, 1, 3] ; id * del * cons * cons ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.first.put * id by fst_cons
+  = id * id * sw ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.first.put * id by copy_del_l
+  = id * id * sw ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; run * id ; copy * id ; sw * id ; snd * fst * id ; id * cons ; id * copy ; sw * id ; fst * id * snd ; id * id * snd ; id * sw ; cons * id by part.first.put_def
+  = id * id * sw ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; run * copy ; copy * id * id ; id * sw * id ; fst * id * snd * id ; copy * id * id * id ; id * sw * sw ; cons * cons * id ; fst * snd * id ; id * snd * id ; cons * id by copy_cons
+  = id * id * sw ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; run * copy ; sw * id ; del * copy * id ; id * sw ; fst * id * snd ; copy * id * id ; id * cons * id ; id * snd * id ; id * snd * id ; cons * id by fst_cons
+  = id * id * sw ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; run * id ; copy * id ; id * sw ; fst * id * snd ; copy * id * id ; id * cons * id ; id * snd * id ; id * snd * id ; cons * id by copy_del_l
+  = id * id * sw ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; run * snd ; copy * id ; id * sw ; fst * id * snd ; copy * id * id ; sw * id * id ; del * cons * id by snd_cons
+  = id * id * sw ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; run * snd ; copy * id ; id * sw ; fst * id * snd ; cons * id by copy_del_r
+  = id * id * sw ; id * copy * id * id ; id * sw * id * id ; id * del * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id by snd_cons
+  = id * id * sw ; id * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id by copy_del_r
+rewrite state.through.second :
+  id * sw * id ; part.second * id * cons * id ; state.through * id * id ; state.step.of
+  = id * sw * id ; quote.part.second.get * quote.part.second.put * id * cons * id ; cons * id * id * id ; state.through * id * id ; state.step.of by part.second_def
+  = id * sw * id ; quote.part.second.put * quote.part.second.get * id * cons * id ; id * id * id * copy * id ; id * sw * id * sw ; id * id * run * id * id ; id * id * cons * id ; id * run * id ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * cons * id ; run * id by state.through.runs
+  = id * sw * id ; quote.part.second.put * id * cons * id ; id * id * copy * id ; id * id * id * sw ; id * id * part.second.get * id * id ; id * id * cons * id ; id * run * id ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * cons * id ; run * id by run_part.second.get
+  = id * sw * id ; id * cons * id ; id * copy * id ; id * id * sw ; id * part.second.get * id * id ; id * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.second.put * id by run_part.second.put
+  = id * sw * id ; id * cons * id ; id * copy * id ; id * id * sw ; id * snd * id * id ; id * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.second.put * id by part.second.get_def
+  = id * sw * id ; id * copy * copy * id ; id * id * sw[1, 3, 0, 2] ; id * cons * id * cons ; id * snd * id * id ; id * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.second.put * id by copy_cons
+  = id * sw * id ; id * copy * copy * id ; id * id * sw[1, 3, 0, 2] ; id * del * cons * cons ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.second.put * id by snd_cons
+  = id * id * sw ; id * copy * id * id ; id * id * sw[1, 2, 0] ; id * cons * cons ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; part.second.put * id by copy_del_l
+  = id * id * sw ; id * copy * id * id ; id * id * sw[1, 2, 0] ; id * cons * cons ; run * id ; copy * id ; id * sw ; fst * id * snd ; cons * id ; copy * id ; sw * id ; snd * fst * id ; fst * id * id ; cons * id by part.second.put_def
+  = id * id * sw ; id * copy * id * id ; id * id * sw[1, 2, 0] ; id * cons * cons ; run * copy ; copy * id * id ; id * sw * id ; fst * id * snd * id ; copy * id * id * id ; id * sw * sw ; cons * cons * id ; fst * snd * id ; id * fst * id ; sw * id ; cons * id by copy_cons
+  = id * id * sw ; id * copy * id * id ; id * id * sw[1, 2, 0] ; id * cons * cons ; run * copy ; sw * id ; del * copy * id ; id * sw ; fst * id * snd ; copy * id * id ; sw[1, 2, 0] * id ; cons * id * id ; snd * id * id ; fst * id * id ; cons * id by fst_cons
+  = id * id * sw ; id * copy * id * id ; id * id * sw[1, 2, 0] ; id * cons * cons ; run * id ; copy * id ; id * sw ; fst * id * snd ; copy * id * id ; sw[1, 2, 0] * id ; cons * id * id ; snd * id * id ; fst * id * id ; cons * id by copy_del_l
+  = id * id * sw ; id * copy * id * id ; id * id * sw[1, 2, 0] ; id * cons * cons ; run * fst ; copy * id ; id * sw ; fst * id * snd ; copy * id * id ; sw[1, 2, 0] * id ; del * cons * id by snd_cons
+  = id * id * sw ; id * copy * id * id ; id * id * sw[1, 2, 0] ; id * cons * cons ; run * fst ; copy * id ; id * sw ; fst * id * snd ; sw * id ; cons * id by copy_del_r
+  = id * id * sw ; id * copy * id * id ; id * sw * id * id ; id * del * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; sw * id ; cons * id by fst_cons
+  = id * id * sw ; id * cons * id ; run * id ; copy * id ; id * sw ; fst * id * snd ; sw * id ; cons * id by copy_del_r

@@ -1,0 +1,36 @@
+# A word of 8 bytes in memory is a lens (see pair.chyp), at any address. Memory keeps the lowest 64 bits of a number.
+#
+# These rules are not proved: `byssus check` runs both sides. x86/memory/laws.chyp has the first two for any number of
+# bytes, as peek_back and poke_over.
+import lib.x86.memory.laws
+gen n.8 : 0 -> 1
+gen n.64 : 0 -> 1
+
+let word.get = id * n.8 * id ; cons * id ; peek                    # address, memory -> number
+let word.put = (id * n.8 * id ; cons * id ; cons) * id ; poke      # address, number, memory -> memory
+
+rewrite word_put_get : copy * id * id ; id * word.put ; word.get
+  = n.8 * copy * id * id ; sw * id * id * id ; id * copy * id * id * id ; id * id * sw * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek by simp(+nodefs, dup_n.8)
+  = n.8 * copy * n.8 * copy * id ; id * id * sw * id * id * id ; copy * id * id * id * id * id * id ; id * sw * id * id * id * id * id ; mem.size * id * copy * id * id * id * id * id ; id * id * id * sw * sw * id * id ; id * id * mul * copy * id * id * id * id ; id * id * sw * sw[1, 2, 0] * id * id ; id * cons * wrap * cons * id * id ; id * sw * id * id * id ; id * id * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by place_read
+  = n.8 * n.8 * copy * n.8 * n.8 * n.8 * copy * id ; id * sw * sw[1, 2, 0] * id * id * id * id ; mem.size * cons * mul * cons * id * id * id ; id * id * id * sw * id * id ; id * id * wrap * cons * id ; id * sw * id * id ; id * id * id * poke ; id * id * peek ; ite by simp(+nodefs, dup_n.8)
+  = n.1 * n.8 * n.8 * n.8 * copy * n.8 * copy * id ; id * id * id * sw * sw[2, 0, 1] * id * id ; id * mul * cons * id * cons * id * id ; id * id * sw * id * id * id ; id * wrap * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by mem.size_n.8
+  = n.8 * copy * n.8 * n.8 * n.8 * copy * id ; sw * id * id * id * id * sw * id ; cons * cons * mul * id * id * id ; id * id * sw * id * id ; id * cons * wrap * id ; id * id * sw ; id * poke * id ; peek * id ; del * id by ite_1
+  = id * sw ; n.8 * del * n.8 * del * id ; mul * id ; wrap by simp(+nodefs, drop_peek, del_cons, drop_poke, drop_n.8, copy_del_l, copy_del_r)
+  = del * (n.64 * id ; wrap) * del by mul_n.8_n.8
+rewrite word_put_put : copy * id * id * id ; id * sw * id * id ; id * id * word.put ; word.put
+  = n.8 * copy * id * id * id ; sw * sw * id * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; cons * id * cons * id * id ; cons * cons * id ; id * poke ; poke by simp(+nodefs, dup_n.8)
+  = id * id * del * id ; word.put by poke_over
+# at one address, after a put at another                             address, other address, number, memory
+rewrite word_get_put : id * word.put ; copy * copy ; id * word.get * id ; word.put
+  = copy * n.8 * n.8 * n.8 * copy * n.8 * copy * copy ; id * sw * id * sw * sw[2, 0, 1] * sw * id ; cons * cons * cons * id * cons * id * id * id ; id * id * id * id * sw * id * id ; id * id * cons * id * cons * id ; id * id * poke * poke ; id * peek * id ; cons * id ; poke by simp(+nodefs, dup_poke, copy_cons, dup_n.8)
+  = n.8 * copy * id * n.8 * id * id ; sw * id * id * id * id * id ; id * copy * id * cons * id * id ; id * id * sw * id * id * id ; cons * cons * cons * id ; id * id * poke ; id * id * copy ; id * peek * id ; cons * id ; poke by simp(+nodefs, dup_n.8, dup_poke, copy_cons)
+  = n.8 * copy * id * n.8 * id * id ; copy * id * id * cons * id * id ; id * sw * id * id * id * id ; mem.size * id * copy * id * cons * id ; id * id * id * sw * id * id ; id * cons * cons * poke ; id * id * id * copy ; id * id * sw * id ; id * id * x86_memory * id * copy ; id * sw * id * id * id ; id * id * id * peek * id ; id * id * cons * id ; id * id * poke ; ite by place_back
+  = copy * n.8 * n.8 * n.8 * n.8 * n.8 * n.8 * copy * copy * copy ; id * sw * id * id * sw[3, 0, 1, 5, 2, 4] * sw * id ; cons * cons * mem.size * cons * id * id * id * copy * id * copy * copy ; id * id * id * id * sw[1, 3, 0, 5, 4, 2] * id * id * id * id ; id * id * id * cons * cons * id * cons * id * id * id * id ; id * id * id * id * sw * sw * id * id * id ; id * id * id * poke * cons * cons * id * id ; id * sw * id * id * sw * id ; id * id * id * x86_memory * poke * poke ; sw * sw * id * id ; id * id * id * peek * id ; id * sw * id * id ; id * id * cons * id ; id * id * poke ; ite by simp(+nodefs, dup_n.8, dup_poke, copy_cons)
+  = n.1 * n.8 * copy * n.8 * n.8 * n.8 * copy * n.8 * copy * copy ; id * sw * id * id * sw[2, 0, 1] * sw[2, 0, 1] * sw * id ; id * cons * cons * cons * id * id * copy * id * id * copy * copy ; id * id * id * id * sw[1, 2, 0] * sw[2, 0, 1] * id * id * id * id ; id * id * id * cons * cons * id * cons * id * id * id * id ; id * id * id * id * sw * sw * id * id * id ; id * id * id * poke * cons * cons * id * id ; id * id * sw * id * sw * id ; id * id * x86_memory * id * poke * poke ; id * sw * id * id * id ; id * id * id * peek * id ; id * id * cons * id ; id * id * poke ; ite by mem.size_n.8
+  = n.8 * copy * n.8 * n.8 * n.8 * copy * n.8 * copy * copy ; sw * id * id * sw[2, 0, 1] * sw[2, 0, 1] * sw * id ; cons * cons * cons * id * id * copy * id * id * copy * copy ; id * id * id * sw[1, 2, 0] * sw[2, 0, 1] * id * id * id * id ; id * id * cons * cons * id * cons * id * id * id * id ; id * id * id * sw * sw * id * id * id ; id * id * poke * cons * cons * id * id ; id * sw * id * sw * id ; id * x86_memory * id * poke * poke ; sw * id * id * id ; id * id * peek * id ; id * cons * id ; id * poke ; id * del by ite_1
+  = del * id * n.8 * id * id ; cons * id * id ; cons * id ; poke ; x86_memory by simp(+nodefs, drop_poke, del_cons, drop_peek, drop_n.8, copy_del_l, copy_del_r)
+  = n.8 * del * copy * copy * copy ; id * id * sw * sw * id ; copy * id * id * id * id * id * id ; id * sw * id * id * id * id * id ; mem.size * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by place_written
+  = del * n.8 * n.8 * copy * n.8 * copy * copy ; id * sw * sw[2, 0, 1] * sw * id ; mem.size * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by simp(+nodefs, dup_n.8)
+  = n.1 * del * n.8 * copy * n.8 * copy * copy ; id * sw * sw[2, 0, 1] * sw * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by mem.size_n.8
+  = del * n.8 * copy * n.8 * copy * copy ; sw * sw[2, 0, 1] * sw * id ; cons * id * cons * id * id * id ; id * id * sw * id * id ; cons * id * cons * id ; poke * poke ; id * x86_memory ; id * del by ite_1
+  = del * word.put by simp(+nodefs, drop_x86_memory, drop_poke, del_cons, drop_n.8, copy_del_r)

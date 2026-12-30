@@ -1,0 +1,29 @@
+# A 64-bit product from four 32-bit ones, as one does it by hand with two digits.
+#
+# There is no vector instruction for the 128-bit product that rapidhash uses, so
+# vector code has to do this. `byssus equal` opens products in this way only
+# when one of the two functions multiplies like that, and only as its last try.
+import lib.x86.copying
+gen n.32 : 0 -> 1
+
+# --- the products of the lower (l) and upper (h) digits of two numbers
+let digits.digit = id * n.32 ; x86_shr64
+let digits.ll = x86_mulu32
+let digits.lh = id * digits.digit ; x86_mulu32
+let digits.hl = digits.digit * id ; x86_mulu32
+let digits.hh = digits.digit * digits.digit ; x86_mulu32
+let digits.both = copy * copy ; id * sw * id
+# the middle column, in two steps, so that no sum needs more than 64 bits
+let digits.first = digits.both ; digits.hl * (digits.ll ; digits.digit) ; x86_add64
+let digits.second = digits.both ; digits.lh * (digits.first ; x86_zero32) ; x86_add64
+
+rule low_by_digits  : x86_mul64 = digits.both ; (digits.ll ; x86_zero32) * (digits.second ; id * n.32 ; x86_shl64) ; x86_or
+rule high_by_digits :
+  x86_uhigh64 = digits.both ; id * id * digits.both ; digits.hh * (digits.first ; digits.digit) * (digits.second ; digits.digit) ; id * x86_add64 ; x86_add64
+
+# --- every use gets its own copy, so that both sides end up without shared parts
+rewrite copy_mulu : x86_mulu32 ; copy
+  = digits.both ; x86_mulu32 * x86_mulu32 by dup_x86_mulu32
+rewrite copy_sum : x86_add64 ; copy
+  = digits.both ; x86_add64 * x86_add64 by dup_x86_add64
+rule copy_digit : digits.digit ; copy = copy ; digits.digit * digits.digit

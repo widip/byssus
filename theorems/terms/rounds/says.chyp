@@ -1,0 +1,195 @@
+import terms.rounds.given
+
+# or(fork(x, then(y, z)), then(y, all)) = then(y, all)
+rule fork_in : id * copy * id * all ; id * id * sw * id ; id * then * then ; fork * id ; or
+  = del * id * del * all ; then
+
+# fork(and(x, then(y, all)), then(y, z)) = fork(x, then(y, z))
+rule fork_place : id * all * copy * id ; id * sw * id * id ; id * then * then ; and * id ; fork
+  = id * then ; fork
+
+# only(then(clue, bind)) = then(clue, bind)
+rule clue_bind_one : clue * bind ; then ; only
+  = clue * bind ; then
+
+# only(same) = same
+rule same_map : same ; only
+  = same
+
+# only(fork(then(clue, bind), same)) = fork(then(clue, bind), same)
+rule clue_fork_one : clue * bind * same ; then * id ; fork ; only
+  = clue * bind * same ; then * id ; fork
+
+# only(fill) = fill
+rule fill_one : fill ; only
+  = fill
+
+# only(round) = round
+rule round_one : round ; only
+  = round
+
+# only(later) = later
+rule later_one : later ; only
+  = later
+
+# then(ask, left) = and(left, then(then(right, clue), all))
+rule ask_left : ask * left ; then
+  = left * right * clue * all ; id * then * id ; id * then ; and
+
+# then(ask, refilled) = then(fork(left, then(right, then(clue, bind))), after)
+rule ask_refilled : ask * refilled ; then
+  = left * right * clue * bind * after ; id * id * then * id ; id * then * id ; fork * id ; then
+
+# then(right, fill) = then(fork(then(right, then(clue, bind)), right), act)
+rule fill_at : right * fill ; then
+  = right * clue * bind * right * act ; id * then * id * id ; then * id * id ; fork * id ; then
+
+# then(next, act) = then(fork(then(ask, refilled), right), act)
+rule next_act : next * act ; then
+  = ask * refilled * right * act ; then * id * id ; fork * id ; then
+
+# then(then(ask, good), all) = then(ask, good)
+rule ask_row : ask * good * all ; then * id ; then
+  = ask * good ; then
+
+# or(then(ask, good), then(then(right, clue), all)) = then(then(right, clue), all)
+rule ask_bound : ask * good * right * clue * all ; then * then * id ; id * then ; or
+  = right * clue * all ; then * id ; then
+
+# and(then(ask, good), then(ask, refilled)) = and(then(ask, good), left)
+rule ask_filled : ask * good * ask * refilled ; then * then ; and
+  = ask * good * left ; then * id ; and
+
+# or(fork(left, right), same) = same
+rule whole_less : left * right * same ; fork * id ; or
+  = same
+
+# or(and(then(x, all), same), then(x, turn(x))) = then(x, turn(x))
+rule whole_reach : all * copy * same ; sw * sw ; then * id * copy ; and * id * turn ; id * then ; or
+  = copy ; id * turn ; then
+
+# or(and(then(left, all), same), fork(left, right)) = fork(left, right)
+rule whole_more : left * all * same * left * right ; then * id * fork ; and * id ; or
+  = left * right ; fork
+
+# or(fork(left, right), then(left, all)) = then(left, all)
+rule whole_in : left * right * left * all ; fork * then ; or
+  = left * all ; then
+
+# fork(left, right) = and(then(left, all), same)
+rule whole : left * right ; fork
+  = left * all * same ; then * id ; and
+
+# and(then(left, all), act) = act
+rule act_in : left * all * act ; then * id ; and
+  = act
+
+# then(fork(left, right), act) = act
+rule whole_act : left * right * act ; fork * id ; then
+  = act
+
+# and(then(ask, good), then(next, act)) = and(then(ask, good), act)
+rule next_same : ask * good * next * act ; then * then ; and
+  = ask * good * act ; then * id ; and
+
+# and(then(ask, good), then(next, solves)) = and(then(ask, good), solves)
+rule next_solves : ask * good * next * solves ; then * then ; and
+  = ask * good * solves ; then * id ; and
+
+# later = fork(left, fork(then(right, clue), then(right, fill)))
+rule later_open : later
+  = left * right * clue * right * fill ; id * then * then ; id * fork ; fork
+
+# only(then(right, fill)) = then(right, fill)
+rule right_fill_one : right * fill ; then ; only
+  = right * fill ; then
+
+# then(fork(left, fork(then(right, clue), then(right, fill))), then(act, solved)) = and(then(fork(left, then(right, clue)), good), then(fork(left, then(right, fill)), then(act, solved)))
+rule later_split : left * right * clue * right * fill * act * solved ; id * then * then * then ; id * fork * id ; fork * id ; then
+  = left * right * clue * good * left * right * fill * act * solved ; id * then * id * id * then * then ; fork * id * fork * id ; then * then ; and
+
+# then(later, solves) = and(then(ask, good), then(next, solves))
+rule later_solves : later * solves ; then
+  = ask * good * next * solves ; then * then ; and
+
+# then(later, solves) = and(solves, then(then(right, clue), all))
+rule later_same : later * solves ; then
+  = solves * right * clue * all ; id * then * id ; id * then ; and
+
+# then(later, right) = then(right, round)
+rule later_right : later * right ; then
+  = right * round ; then
+
+# or(later, then(left, turn(left))) = then(left, turn(left))
+rule left_there : later * left * left ; id * id * turn ; id * then ; or
+  = left * left ; id * turn ; then
+
+# or(then(turn(left), then(left, turn(left))), turn(left)) = turn(left)
+rule left_back : left * left * left * left ; turn * id * turn * turn ; id * then * id ; then * id ; or
+  = left ; turn
+
+# or(then(turn(left), later), turn(left)) = turn(left)
+rule later_left : left * later * left ; turn * id * turn ; then * id ; or
+  = left ; turn
+
+# or(then(right, round), then(then(right, clue), all)) = then(then(right, clue), all)
+rule later_clue : right * round * right * clue * all ; then * then * id ; id * then ; or
+  = right * clue * all ; then * id ; then
+
+# then(later, and(right, solves)) = and(then(right, round), solves)
+rule later_kept : later * right * solves ; id * and ; then
+  = right * round * solves ; then * id ; and
+
+# or(then(and(then(x, kept), y), all), then(fork(x, y), solves)) = then(fork(x, y), solves)
+rule meet_kept : kept * all * copy * solves * copy ; sw[2, 0, 1] * sw[2, 1, 0] * id ; then * id * id * id * fork ; id * sw * sw ; and * id * then ; then * id ; or
+  = fork * solves ; then
+
+# then(kept, round) = then(turn(left), and(solves, then(right, round)))
+rule kept_open : kept * round ; then
+  = left * solves * right * round ; turn * id * then ; id * and ; then
+
+# or(then(kept, round), kept) = kept
+rule kept_on : kept * round * kept ; then * id ; or
+  = kept
+
+# or(and(right, then(then(left, kept), turn(round))), then(and(then(left, kept), then(right, round)), turn(round))) = then(and(then(left, kept), then(right, round)), turn(round))
+rule back_meet : right * left * kept * round * left * kept * right * round * round ; id * then * turn * then * then * turn ; id * then * and * id ; and * then ; or
+  = left * kept * right * round * round ; then * then * turn ; and * id ; then
+
+# or(and(right, then(then(left, kept), turn(round))), then(later, solves)) = then(later, solves)
+rule back_later : right * left * kept * round * later * solves ; id * then * turn * then ; id * then * id ; and * id ; or
+  = later * solves ; then
+
+# or(and(right, then(then(left, kept), turn(round))), and(right, solves)) = and(right, solves)
+rule back_solves : right * left * kept * round * right * solves ; id * then * turn * and ; id * then * id ; and * id ; or
+  = right * solves ; and
+
+# or(x, then(turn(left), and(right, then(left, x)))) = then(turn(left), and(right, then(left, x)))
+rule back_all : left * copy * right * left ; sw * sw[1, 2, 0] ; id * turn * id * then ; id * id * and ; id * then ; or
+  = left * right * left * id ; turn * id * then ; id * and ; then
+
+# or(then(kept, turn(round)), kept) = kept
+rule kept_back : kept * round * kept ; id * turn * id ; then * id ; or
+  = kept
+
+# or(round, inside(kept, kept)) = inside(kept, kept)
+rule round_in : round * kept * kept ; id * inside ; or
+  = kept * kept ; inside
+
+# or(turn(round), inside(kept, kept)) = inside(kept, kept)
+rule round_in_back : round * kept * kept ; turn * inside ; or
+  = kept * kept ; inside
+
+# or(round, alike(kept)) = alike(kept)
+rule round_keeps : round * kept ; id * alike ; or
+  = kept ; alike
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.fill : fill ; copy = fill * fill
+rule drop.fill : fill ; del = id0
+rule dup.round : round ; copy = round * round
+rule drop.round : round ; del = id0
+rule dup.next : next ; copy = next * next
+rule drop.next : next ; del = id0
+rule dup.later : later ; copy = later * later
+rule drop.later : later ; del = id0

@@ -1,0 +1,73 @@
+# Choosing twice with one test, and choices that are the smaller or the larger of two numbers.
+# MLIR has rules like these for its `arith.select`.
+import lib.x86.logical.optimize
+
+# --- both ways are the same
+rewrite choose_same : id * copy ; x86_choose
+  = id * copy ; ite by x86_choose_def
+  = del * id by ite_same
+# --- test, a, b, c: a choice inside a choice with the same test is made already
+rule choose_then_then : copy * id * id * id ; id * x86_choose * id ; x86_choose = id * id * del * id ; x86_choose
+rule choose_else_else : copy * id * id * id ; id * sw * id * id ; id * id * x86_choose ; x86_choose = id * id * del * id ; x86_choose
+# --- x, y: if they are equal it does not matter which one is taken
+let choice.both = copy * copy ; id * sw * id
+rule choose_equal_same  : choice.both ; x86_equal * id * id ; x86_choose = del * id
+rewrite choose_equal_other : choice.both ; x86_equal * sw ; x86_choose
+  = copy * copy ; id * sw[1, 2, 0] ; x86_equal * id * id ; ite by x86_choose_def
+  = copy * copy ; id * sw * id ; x86_equal * copy * id ; sw * sw ; del * ite by simp(+nodefs, copy_del_l)
+  = copy * copy ; id * sw * id ; x86_equal * copy * copy ; id * id * sw * id ; id * copy * id * id * id ; id * id * sw * sw ; id * x86_equal * id * id * id ; id * x86_choose * id ; ite by -choose_equal_same
+  = copy * copy ; id * sw * id ; x86_equal * copy * copy ; id * id * sw * id ; id * x86_equal * copy * id ; id * id * id * sw ; id * x86_choose * id ; ite by simp(+nodefs, copy_assoc)
+  = copy * copy ; id * sw * id ; x86_equal * copy * copy ; id * id * sw * id ; id * x86_equal * copy * id ; id * id * id * sw ; id * x86_choose * id ; x86_choose by -x86_choose_def
+  = copy * copy ; id * sw * id ; x86_equal * copy * id ; id * id * sw ; copy * id * id * id ; id * x86_choose * id ; x86_choose by simp(+nodefs, dup_x86_equal, copy_assoc)
+  = copy * copy ; id * sw[1, 2, 0] ; x86_equal * del * copy ; x86_choose by choose_then_then
+  = copy * id ; id * sw ; x86_equal * copy ; x86_choose by simp(+nodefs, copy_del_r)
+  = copy * id ; id * sw ; x86_equal * copy ; ite by x86_choose_def
+  = copy * id ; id * sw ; x86_equal * id ; del * id by ite_same
+  = id * del by simp(+nodefs, drop_x86_equal, copy_del_l)
+
+# --- the smaller and the larger of two numbers, with and without a sign
+def x86_min64  = choice.both ; x86_less  * id * id ; x86_choose
+def x86_max64  = choice.both ; x86_less  * sw ; x86_choose
+def x86_umin64 = choice.both ; x86_below * id * id ; x86_choose
+def x86_umax64 = choice.both ; x86_below * sw ; x86_choose
+
+rewrite min64_same : copy ; x86_min64
+  = copy ; copy * copy ; id * sw * id ; x86_less * id * id ; x86_choose by x86_min64_def
+  = copy ; id * copy ; id * id * copy ; id * sw * id ; x86_less * id * id ; x86_choose by simp(+nodefs, copy_assoc)
+  = copy ; id * copy ; x86_less * copy ; x86_choose by copy_swap
+  = copy ; id * copy ; lt * copy ; x86_choose by x86_less_def
+  = copy ; id * copy ; lt * copy ; ite by x86_choose_def
+  = copy ; id * copy ; lt * id ; del * id by ite_same
+  = id by simp(+nodefs, del_lt, copy_del_l)
+rewrite max64_same : copy ; x86_max64
+  = copy ; copy * copy ; id * sw[1, 2, 0] ; x86_less * id * id ; x86_choose by x86_max64_def
+  = copy ; id * copy ; id * sw ; id * copy * id ; x86_less * id * id ; x86_choose by simp(+nodefs, copy_assoc)
+  = copy ; id * copy ; x86_less * copy ; id * sw ; x86_choose by copy_swap
+  = copy ; id * copy ; x86_less * copy ; x86_choose by copy_comm
+  = copy ; id * copy ; lt * copy ; x86_choose by x86_less_def
+  = copy ; id * copy ; lt * copy ; ite by x86_choose_def
+  = copy ; id * copy ; lt * id ; del * id by ite_same
+  = id by simp(+nodefs, del_lt, copy_del_l)
+rewrite umin64_same : copy ; x86_umin64
+  = copy ; copy * copy ; id * sw * id ; x86_below * id * id ; x86_choose by x86_umin64_def
+  = copy ; id * copy ; id * id * copy ; id * sw * id ; x86_below * id * id ; x86_choose by simp(+nodefs, copy_assoc)
+  = copy ; id * copy ; x86_below * copy ; x86_choose by copy_swap
+  = copy ; id * copy ; x86_below * copy ; ite by x86_choose_def
+  = copy ; id * copy ; x86_below * id ; del * id by ite_same
+  = id by simp(+nodefs, drop_x86_below, copy_del_l)
+rewrite umax64_same : copy ; x86_umax64
+  = copy ; copy * copy ; id * sw[1, 2, 0] ; x86_below * id * id ; x86_choose by x86_umax64_def
+  = copy ; id * copy ; id * sw ; id * copy * id ; x86_below * id * id ; x86_choose by simp(+nodefs, copy_assoc)
+  = copy ; id * copy ; x86_below * copy ; id * sw ; x86_choose by copy_swap
+  = copy ; id * copy ; x86_below * copy ; x86_choose by copy_comm
+  = copy ; id * copy ; x86_below * copy ; ite by x86_choose_def
+  = copy ; id * copy ; x86_below * id ; del * id by ite_same
+  = id by simp(+nodefs, drop_x86_below, copy_del_l)
+# --- a number on the left goes to the right: c < x is not x < c + 1, unless c is the largest number
+gen n.9223372036854775807 : 0 -> 1
+rule less_turn :
+  x86_less
+  = n.9223372036854775807 * copy * n.1 * copy ; sw * sw[2, 0, 1] * id ; lt * id * copy * id * id ; id * id * id * sw * id ; id * id * add * x86_less ; id * x86_less * id ; id * x86_not * id ; ite
+rule below_turn :
+  x86_below
+  = n.m1 * copy * n.9223372036854775807 * n.1 * copy ; id * id * id * id * sw * id ; lt * copy * id * id * id * id ; id * id * sw * id * id * id ; id * lt * copy * id * id * id ; id * id * sw[2, 0, 3, 1] * id ; mul * id * add * x86_below ; id * x86_below * id ; id * x86_not * id ; ite

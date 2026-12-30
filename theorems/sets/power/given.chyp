@@ -1,0 +1,76 @@
+# The power set, in the form that a program can give, and why no program gives the full one.
+#
+# parts_of   from a set g to a program that lets out, for every program e, the set of g(i) for each i that e lets out
+#            So its members are the parts of g that a program can find in g, and only parts of g. Regular when g is
+# cut_of     from g to the part of g on which test ends, found by the program trace_of. It equals what separation gives (by_test)
+# judge      any program at all, which may or may not be meant to say of a program that it is a regular set
+# itself     here, the program that asks judge about itself, and lets out itself when judge ends (goal_is chooses it; it adds nothing new)
+#            judge_wrong says that judge ends on it exactly when it is not regular. So no program can answer for the person
+# person     from a set to its regular parts. asked ends on (g . x) when x is one of g: the answer comes from outside, by judge_wrong
+# power_out  what the process for the full power set lets out when it can ask the person: one level only, over the sets that programs are
+import sets.replacement.given
+
+gen judge : 0 -> 1
+gen asked : 0 -> 1
+
+# ------------------------------------------------------------ definitions
+# say_image = then(fork(left_code, image_code), pev)
+def say_image = left_code * image_code * pev ; fork * id ; then
+# parts_pair = then(fork(say_image, identity), both)
+def parts_pair = say_image * identity * both ; fork * id ; then
+# parts_code = then(fork(parts_pair, pev_code), seq)
+def parts_code = parts_pair * pev_code * seq ; fork * id ; then
+# parts_of = then(fork(parts_code, same), pev)
+def parts_of = parts_code * same * pev ; fork * id ; then
+# part_out = then(any_input, image_of)
+def part_out = any_input * image_of ; then
+# ran = then(fork(run_code, right_code), both)
+def ran = run_code * right_code * both ; fork * id ; then
+# test_first = then(fork(left_code, test), seq)
+def test_first = left_code * test * seq ; fork * id ; then
+# test_beside = then(fork(test_first, right_code), both)
+def test_beside = test_first * right_code * both ; fork * id ; then
+# checked = then(fork(test_beside, right_code), seq)
+def checked = test_beside * right_code * seq ; fork * id ; then
+# tracing = then(fork(ran, checked), seq)
+def tracing = ran * checked * seq ; fork * id ; then
+# trace_of = then(fork(tracing, same), pev)
+def trace_of = tracing * same * pev ; fork * id ; then
+# cut_of = then(fork(same, trace_of), image_of)
+def cut_of = same * trace_of * image_of ; fork * id ; then
+# run_passes = then(run, passes)
+def run_passes = run * passes ; then
+# good_input = and(any_input, turn(run_passes))
+def good_input = any_input * run_passes ; id * turn ; and
+# judged = then(computes(judge), all)
+def judged = judge * all ; computes * id ; then
+# ask_first = then(fork(left_code, judge), seq)
+def ask_first = left_code * judge * seq ; fork * id ; then
+# ask_beside = then(fork(ask_first, left_code), both)
+def ask_beside = ask_first * left_code * both ; fork * id ; then
+# judging = then(fork(ask_beside, right_code), seq)
+def judging = ask_beside * right_code * seq ; fork * id ; then
+# own_self = then(and(comes, same), all)
+def own_self = comes * same * all ; and * id ; then
+# person = and(turn(included), turn(solid))
+def person = included * solid ; turn * turn ; and
+# power_out = then(any_input, and(right, then(asked, all)))
+def power_out = any_input * right * asked * all ; id * id * then ; id * and ; then
+
+# ------------------------------------------------------------ axioms
+# only(judge) = judge
+rule judge_one : judge ; only = judge
+# then(judge, all) = all
+rule judge_some : judge * all ; then = all
+# then(all, judge) = judge
+rule judge_fixed : all * judge ; then = judge
+# goal = judging
+rule goal_is : goal = judging
+# then(asked, all) = then(and(then(left, person), right), all)
+rule asked_is : asked * all ; then = left * person * right * all ; then * id * id ; and * id ; then
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.judge : judge ; copy = judge * judge
+rule drop.judge : judge ; del = id0
+rule dup.asked : asked ; copy = asked * asked
+rule drop.asked : asked ; del = id0

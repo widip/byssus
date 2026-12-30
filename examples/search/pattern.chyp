@@ -1,0 +1,547 @@
+# A pattern: how its text becomes a machine that reads one byte after another.
+#
+# Every place in the pattern where a byte is read gets a number, from 0 to 62, and a set of places is one 64-bit number. For a part
+# of the pattern there are three things to know (V. Glushkov, 1961):
+#
+#     empty     1 if it may read nothing
+#     first     the places where it may start
+#     last      the places where it may end
+#
+# and for each place, `follow` on the desk has the places that may come right after it, and `accept` has for each byte the
+# places that may read it. The machine is in state E when the next byte may be read at the places in E.
+# find.row makes a table for a state when it is first needed, with what comes after each byte.
+#
+# `^` and `$` are places too. `$` reads the newline after a line, and `^` the one before it.
+import find
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.5 : 0 -> 1
+gen n.6 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.9 : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.11 : 0 -> 1
+gen n.12 : 0 -> 1
+gen n.13 : 0 -> 1
+gen n.14 : 0 -> 1
+gen n.15 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.33 : 0 -> 1
+gen n.36 : 0 -> 1
+gen n.40 : 0 -> 1
+gen n.41 : 0 -> 1
+gen n.42 : 0 -> 1
+gen n.43 : 0 -> 1
+gen n.44 : 0 -> 1
+gen n.45 : 0 -> 1
+gen n.46 : 0 -> 1
+gen n.47 : 0 -> 1
+gen n.48 : 0 -> 1
+gen n.52 : 0 -> 1
+gen n.58 : 0 -> 1
+gen n.63 : 0 -> 1
+gen n.65 : 0 -> 1
+gen n.91 : 0 -> 1
+gen n.92 : 0 -> 1
+gen n.93 : 0 -> 1
+gen n.94 : 0 -> 1
+gen n.95 : 0 -> 1
+gen n.96 : 0 -> 1
+gen n.97 : 0 -> 1
+gen n.m1 : 0 -> 1
+gen n.100 : 0 -> 1
+gen n.102 : 0 -> 1
+gen n.114 : 0 -> 1
+gen n.115 : 0 -> 1
+gen n.116 : 0 -> 1
+gen n.118 : 0 -> 1
+gen n.119 : 0 -> 1
+gen n.123 : 0 -> 1
+gen n.124 : 0 -> 1
+gen n.125 : 0 -> 1
+gen n.127 : 0 -> 1
+gen n.128 : 0 -> 1
+gen n.192 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.1000 : 0 -> 1
+gen n.2048 : 0 -> 1
+gen n.2056 : 0 -> 1
+gen n.2240 : 0 -> 1
+gen n.2250 : 0 -> 1
+gen n.2440 : 0 -> 1
+gen n.4095 : 0 -> 1
+gen n.8712 : 0 -> 1
+gen n.32768 : 0 -> 1
+gen n.7046029254386353131 : 0 -> 1
+gen quote.join.end : 0 -> 1
+gen quote.match.on : 0 -> 1
+gen quote.again.end : 0 -> 1
+gen quote.clear.end : 0 -> 1
+gen quote.fill.same : 0 -> 1
+gen quote.join.more : 0 -> 1
+gen quote.again.more : 0 -> 1
+gen quote.atom.group : 0 -> 1
+gen quote.atom.other : 0 -> 1
+gen quote.clear.more : 0 -> 1
+gen quote.closed.all : 0 -> 1
+gen quote.forget.end : 0 -> 1
+gen quote.match.stop : 0 -> 1
+gen quote.row.of.end : 0 -> 1
+gen quote.closed.more : 0 -> 1
+gen quote.closing.end : 0 -> 1
+gen quote.forget.more : 0 -> 1
+gen quote.leading.all : 0 -> 1
+gen quote.machine.all : 0 -> 1
+gen quote.row.of.more : 0 -> 1
+gen quote.set.add.end : 0 -> 1
+gen quote.closing.more : 0 -> 1
+gen quote.followed.end : 0 -> 1
+gen quote.leading.more : 0 -> 1
+gen quote.machine.left : 0 -> 1
+gen quote.repeated.end : 0 -> 1
+gen quote.row.new.full : 0 -> 1
+gen quote.row.new.more : 0 -> 1
+gen quote.set.add.more : 0 -> 1
+gen quote.set.fill.end : 0 -> 1
+gen quote.set.items.on : 0 -> 1
+gen quote.set.read.end : 0 -> 1
+gen quote.set.turn.end : 0 -> 1
+gen quote.character.end : 0 -> 1
+gen quote.first.row.new : 0 -> 1
+gen quote.followed.more : 0 -> 1
+gen quote.next.row.byte : 0 -> 1
+gen quote.number.at.end : 0 -> 1
+gen quote.repeated.more : 0 -> 1
+gen quote.row.look.none : 0 -> 1
+gen quote.row.look.some : 0 -> 1
+gen quote.set.fill.more : 0 -> 1
+gen quote.set.items.end : 0 -> 1
+gen quote.set.read.more : 0 -> 1
+gen quote.set.turn.more : 0 -> 1
+gen quote.stopped.other : 0 -> 1
+gen quote.atom.other.set : 0 -> 1
+gen quote.character.more : 0 -> 1
+gen quote.fill.forgotten : 0 -> 1
+gen quote.match.near.row : 0 -> 1
+gen quote.new.place.full : 0 -> 1
+gen quote.new.place.more : 0 -> 1
+gen quote.number.at.more : 0 -> 1
+gen quote.set.item.plain : 0 -> 1
+gen quote.set.kind.digit : 0 -> 1
+gen quote.set.kind.other : 0 -> 1
+gen quote.set.place.wide : 0 -> 1
+gen quote.again.more.once : 0 -> 1
+gen quote.atom.group.open : 0 -> 1
+gen quote.either.more.end : 0 -> 1
+gen quote.first.row.known : 0 -> 1
+gen quote.match.near.stop : 0 -> 1
+gen quote.set.item.escape : 0 -> 1
+gen quote.set.place.plain : 0 -> 1
+gen quote.stopped.matches : 0 -> 1
+gen quote.atom.other.other : 0 -> 1
+gen quote.either.more.more : 0 -> 1
+gen quote.forget.place.end : 0 -> 1
+gen quote.next.row.newline : 0 -> 1
+gen quote.atom.group.closed : 0 -> 1
+gen quote.forget.place.more : 0 -> 1
+gen quote.match.near.row.on : 0 -> 1
+gen quote.set.items.on.more : 0 -> 1
+gen quote.stopped.other.new : 0 -> 1
+gen quote.atom.other.set.not : 0 -> 1
+gen quote.match.near.stop.no : 0 -> 1
+gen quote.next.row.byte.zero : 0 -> 1
+gen quote.repeated.more.star : 0 -> 1
+gen quote.row.look.some.here : 0 -> 1
+gen quote.set.item.plain.bad : 0 -> 1
+gen quote.set.item.plain.one : 0 -> 1
+gen quote.set.items.on.close : 0 -> 1
+gen quote.stopped.other.next : 0 -> 1
+gen quote.again.more.for.ever : 0 -> 1
+gen quote.next.row.byte.other : 0 -> 1
+gen quote.repeated.more.other : 0 -> 1
+gen quote.row.look.some.other : 0 -> 1
+gen quote.set.kind.other.word : 0 -> 1
+gen quote.atom.other.other.dot : 0 -> 1
+gen quote.atom.other.set.as.is : 0 -> 1
+gen quote.set.item.escape.kind : 0 -> 1
+gen quote.set.kind.other.other : 0 -> 1
+gen quote.next.row.newline.next : 0 -> 1
+gen quote.set.item.escape.other : 0 -> 1
+gen quote.set.items.on.more.one : 0 -> 1
+gen quote.stopped.other.new.row : 0 -> 1
+gen quote.atom.other.other.other : 0 -> 1
+gen quote.match.near.row.nothing : 0 -> 1
+gen quote.match.near.stop.no.new : 0 -> 1
+gen quote.next.row.byte.other.on : 0 -> 1
+gen quote.stopped.other.new.stop : 0 -> 1
+gen quote.match.near.stop.matches : 0 -> 1
+gen quote.set.items.on.more.range : 0 -> 1
+gen quote.stopped.other.next.dead : 0 -> 1
+gen quote.stopped.other.next.zero : 0 -> 1
+gen quote.match.near.stop.no.other : 0 -> 1
+gen quote.next.row.newline.matches : 0 -> 1
+gen quote.repeated.more.other.maybe : 0 -> 1
+gen quote.repeated.more.other.other : 0 -> 1
+gen quote.set.item.escape.other.one : 0 -> 1
+gen quote.set.kind.other.other.none : 0 -> 1
+gen quote.match.near.stop.no.new.row : 0 -> 1
+gen quote.set.items.on.more.one.char : 0 -> 1
+gen quote.set.items.on.more.one.kind : 0 -> 1
+gen quote.set.kind.other.other.blank : 0 -> 1
+gen quote.match.near.stop.no.new.stop : 0 -> 1
+gen quote.next.row.byte.other.matches : 0 -> 1
+gen quote.next.row.byte.other.on.dead : 0 -> 1
+gen quote.next.row.byte.other.on.some : 0 -> 1
+gen quote.set.items.on.more.range.bad : 0 -> 1
+gen quote.stopped.other.next.dead.end : 0 -> 1
+gen quote.stopped.other.next.zero.end : 0 -> 1
+gen quote.atom.other.other.other.caret : 0 -> 1
+gen quote.atom.other.other.other.other : 0 -> 1
+gen quote.set.items.on.more.range.good : 0 -> 1
+gen quote.stopped.other.next.dead.more : 0 -> 1
+gen quote.match.near.stop.no.other.dead : 0 -> 1
+gen quote.match.near.stop.no.other.zero : 0 -> 1
+gen quote.set.item.escape.other.unknown : 0 -> 1
+gen quote.repeated.more.other.other.once : 0 -> 1
+gen quote.stopped.other.next.zero.inside : 0 -> 1
+gen quote.repeated.more.other.other.times : 0 -> 1
+gen quote.match.near.stop.no.new.stop.other : 0 -> 1
+gen quote.match.near.stop.no.other.zero.end : 0 -> 1
+gen quote.atom.other.other.other.other.other : 0 -> 1
+gen quote.atom.other.other.other.other.dollar : 0 -> 1
+gen quote.match.near.stop.no.new.stop.matches : 0 -> 1
+gen quote.repeated.more.other.other.times.bad : 0 -> 1
+gen quote.match.near.stop.no.other.zero.inside : 0 -> 1
+gen quote.repeated.more.other.other.times.good : 0 -> 1
+gen quote.match.near.stop.no.new.stop.other.dead : 0 -> 1
+gen quote.match.near.stop.no.new.stop.other.zero : 0 -> 1
+gen quote.atom.other.other.other.other.other.other : 0 -> 1
+gen quote.atom.other.other.other.other.other.escape : 0 -> 1
+gen quote.repeated.more.other.other.times.good.none : 0 -> 1
+gen quote.repeated.more.other.other.times.good.some : 0 -> 1
+gen quote.match.near.stop.no.new.stop.other.zero.end : 0 -> 1
+gen quote.match.near.stop.no.new.stop.other.zero.inside : 0 -> 1
+gen quote.atom.other.other.other.other.other.escape.kind : 0 -> 1
+gen quote.atom.other.other.other.other.other.other.plain : 0 -> 1
+gen quote.atom.other.other.other.other.other.escape.other : 0 -> 1
+gen quote.atom.other.other.other.other.other.other.nothing : 0 -> 1
+gen quote.atom.other.other.other.other.other.escape.kind.not : 0 -> 1
+gen quote.atom.other.other.other.other.other.other.plain.one : 0 -> 1
+gen quote.atom.other.other.other.other.other.escape.other.one : 0 -> 1
+gen quote.atom.other.other.other.other.other.other.plain.wide : 0 -> 1
+gen quote.atom.other.other.other.other.other.escape.kind.as.is : 0 -> 1
+gen quote.atom.other.other.other.other.other.escape.other.unknown : 0 -> 1
+gen trouble : 3 -> 1
+gen new.place : 2 -> 1
+gen join : 4 -> 1
+gen reads : 4 -> 1
+gen is.letter : 1 -> 1
+gen reads.char : 4 -> 1
+gen set.fill : 5 -> 1
+gen set.add : 4 -> 1
+gen set.turn : 3 -> 1
+gen set.read : 4 -> 1
+gen set.place : 2 -> 1
+gen set.kind : 3 -> 1
+gen escaped : 1 -> 1
+gen set.item : 3 -> 1
+gen set.items : 4 -> 1
+gen either : 3 -> 1
+gen atom : 3 -> 1
+gen character : 6 -> 1
+gen number.at : 3 -> 1
+gen again : 9 -> 1
+gen piece : 3 -> 1
+gen lazy : 3 -> 1
+gen repeated : 8 -> 1
+gen forget : 4 -> 1
+gen forget.place : 4 -> 1
+gen row.of : 6 -> 1
+gen either.more : 6 -> 1
+gen followed : 4 -> 1
+gen clear : 3 -> 1
+gen row.new : 4 -> 1
+gen row.look : 4 -> 1
+gen find.row : 3 -> 1
+gen next.row : 4 -> 1
+gen fill : 4 -> 1
+gen first.row : 2 -> 1
+gen match : 5 -> 1
+gen stopped : 6 -> 1
+gen match.in : 4 -> 1
+gen match.near : 6 -> 1
+gen match.here : 4 -> 1
+gen leading : 3 -> 1
+gen closing : 3 -> 1
+gen closed : 2 -> 1
+gen machine : 2 -> 1
+
+# ------------------------------------------------------------ places
+# which, desk, world -> an address after the end of every pattern, world. The first trouble is kept
+def trouble = n.1 * id * copy * copy ; id * id * sw * id * id ; id * id * copy * get.trouble * id ; id * sw[2, 0, 3, 1] * id ; id * id * id * copy * id * id ; id * id * sw[1, 2, 0] * id * id ; id * id * ite * id * id ; sw * id * id * id ; id * id * set.trouble ; id * id * copy ; id * sw * id ; get.pattern.end * id * id ; plus * id ; cons
+def new.place.more = n.0 * copy * n.1 * id * id ; id * sw * id * id * id ; with.bit * plus * id * id ; id * set.positions ; cons
+def new.place.full = del * n.0 * n.1 * id * id ; id * trouble ; id * unpair ; sw * id ; del * cons
+# desk, world -> a set with only a new place, world
+def new.place = n.63 * quote.new.place.more * copy * quote.new.place.full * copy ; id * sw[1, 4, 0, 3, 2] * id ; id * get.positions * id * id * cons ; id * copy * id * id * id ; sw * sw[1, 2, 0] * id ; lt * id * id * cons ; ite * id ; run
+def join.more = copy * n.1 * copy * copy * copy ; sw * id * sw * id * sw * id ; id * desk.follow * id * copy * lowest * id * id * id * id ; id * id * sw * id * id * id * id * id * id ; id * copy * minus * id * copy * id * id * id * id ; id * sw[1, 3, 2, 0] * id * sw[2, 1, 0] * id * id ; id * id * band * entry.at * id * id * id * id ; id * sw * id * id * sw * id ; id * id * id * bor * id * id * id ; sw * sw[2, 1, 0] * id * id ; id * id * id * put.entry ; id * sw * id ; join
+def join.end = del * del * del * id
+# set, set, desk, world -> world. After each place of the first set, those of the second may come
+def join = id * sw * id ; quote.join.more * copy * quote.join.end * id * cons ; sw[2, 0, 3, 4, 1] * id ; ite * id * cons ; id * cons ; run
+# place, byte, desk, world -> world. This place reads this byte
+def reads = id * copy * desk.accept * copy ; id * id * sw[1, 2, 0] * id ; id * id * copy * id * id * id ; id * sw * sw * id * id ; id * entry.at * id * id * id ; sw * id * id * id ; bor * id * id * id ; put.entry
+# byte -> 1 for a letter
+def is.letter = n.96 * id * n.32 * n.123 ; id * bor * id ; id * copy * id ; lt * lt ; band
+# the same for a character, which is also the other letter if case is ignored
+def reads.char = n.5 * copy * copy * copy * copy ; sw[2, 0, 3, 1] * id * id * sw * id ; id * id * is.letter * id * copy * get.fold.case * copy * id ; id * sw[3, 0, 1, 5, 7, 2, 4, 6] * id ; id * id * id * band * id * reads ; id * id * sw * id * id ; id * id * up * id * id ; id * bxor * id * id ; reads
+
+# ------------------------------------------------------------ sets of characters: [a-z], \\w, a dot
+# A set is first 256 bytes on the desk, one for each byte: 1 if it is in the set. Characters that are not ASCII are only in it all together.
+def set.fill.more = id * id * sw * id ; n.1 * copy * copy * id * n.2240 * copy * id ; sw[4, 0, 2, 5, 1, 3] * sw[2, 1, 0] * id ; plus * id * id * plus * id * id * id * id ; id * sw * sw[1, 2, 0] * id * id ; id * id * id * id * put.byte ; id * id * sw * id ; set.fill
+def set.fill.end = del * del * del * del * id
+# byte, the byte after the last, 0 or 1, desk, world -> world. These bytes are in the set, or not
+def set.fill = id * id * sw * id ; copy * quote.set.fill.more * quote.set.fill.end * copy * id * id * id ; id * sw[3, 1, 2, 0] * sw[1, 2, 0] * id ; lt * id * id * id * id * id * cons ; ite * id * id * cons ; id * sw * id ; id * id * cons ; id * cons ; run
+def set.add.more = copy * n.1 * n.5 * n.1 * n.1 * n.2240 * copy * n.2240 * id * copy ; sw[1, 2, 0] * id * id * id * sw[1, 5, 0, 4, 2, 3] * id ; copy * id * is.letter * id * id * id * get.fold.case * id * id * copy * id * id ; id * sw * sw[2, 1, 0] * sw * sw[1, 2, 0] * id * id * id ; id * id * copy * id * id * band * id * id * id * id * copy * id * id ; sw[3, 1, 0, 4, 6, 5, 8, 7, 12, 9, 2, 11, 10] * id * id ; plus * id * id * up * id * id * id * plus * id * id * id * id ; id * sw[1, 3, 0, 2] * sw[1, 3, 0, 2] * id * sw ; id * id * id * bxor * id * id * put.byte * id ; id * sw * sw[1, 2, 0] * id * id ; id * id * id * id * plus * id * id ; id * id * sw * id * sw ; id * id * id * put.byte ; set.add
+def set.add.end = del * del * del * id
+# byte, the last byte, desk, world -> world. These are in the set, and the other letters if case is ignored
+def set.add = n.0 * copy * quote.set.add.more * copy * quote.set.add.end * id * id ; sw[4, 1, 0, 3, 2] * sw[1, 2, 0] * id ; lt * id * id * id * id * id * cons ; eq * id * id * id * cons ; id * id * sw * id ; ite * cons ; run
+def set.turn.more = copy * n.2240 * n.1 * copy * n.1 * n.2240 * copy ; id * sw[3, 0, 1, 2] * sw[3, 0, 1, 2] * id ; plus * copy * id * id * id * copy * id * id * id ; sw[2, 0, 3, 5, 4, 1] * id * id * id * id * id ; id * byte.at * id * plus * plus * id * id ; id * id * id * sw * id * id ; id * bxor * id * id * id * id ; id * sw * id * id * id ; id * id * put.byte ; sw * id ; set.turn
+def set.turn.end = del * del * id
+# byte, desk, world -> world. From this byte on, what was in the set is not, and what was not is
+def set.turn = n.256 * quote.set.turn.more * copy * quote.set.turn.end * id * id ; sw[2, 0, 1] * sw[1, 2, 0] * id ; lt * id * id * id * cons ; ite * cons ; run
+def set.read.more = copy * n.1 * n.2240 * copy * n.0 * copy * copy ; id * id * id * sw * id * id * sw[2, 1, 0] * id ; desk.accept * copy * id * id * id * copy * id * id * id * id * copy ; sw[2, 0, 3, 4, 1] * sw * id * sw[1, 2, 0] * sw * id ; id * copy * id * id * plus * id * copy * id * id * id * id * id * id ; id * sw[1, 7, 2, 0, 3, 8, 9, 4, 5, 11, 10, 12, 6] * id ; id * id * plus * entry.at * id * byte.at * id * id * id * id ; id * id * id * sw * id * sw * id * id ; id * id * id * id * id * ite * id * id ; id * sw[2, 1, 0] * id * id * id * id ; id * id * id * id * bor * id * id ; sw[1, 2, 0] * sw * id * id ; id * id * id * put.entry ; set.read
+def set.read.end = del * del * del * id
+# place, byte, desk, world -> world. From this byte on, the place reads what is in the set
+def set.read = sw[1, 2, 0] * id ; n.256 * quote.set.read.more * quote.set.read.end * copy * id * cons ; sw[3, 0, 1, 2] * sw * id ; lt * id * id * id * cons ; ite * cons ; run
+def set.place.wide = id * sw ; n.0 * n.0 * n.256 * copy * n.128 * n.128 * n.0 * n.192 * n.0 * n.192 * n.0 * id * n.0 * n.1 * copy ; id * sw[3, 0, 1, 4, 5, 6, 2] * sw[4, 0, 8, 1, 2, 3, 5, 6, 7] ; id * copy * id * id * id * id * id * new.place * id * copy * id * id * id * id * id * id ; id * sw[1, 2, 4, 3, 9, 7, 6, 5, 0, 8] * id * sw[1, 3, 2, 0] * id * id ; id * copy * id * id * id * id * unpair * id * id * id * id * id * id * id * id * id * id * id ; id * sw[1, 6, 2, 3, 5, 0, 12, 4, 14, 13, 8, 15, 9, 11, 16, 10, 7] * sw ; id * copy * copy * id * id * id * id * id * id * id * id * id * id * set.fill * id * id ; id * sw[1, 3, 2, 6, 5, 4, 8, 0, 10, 11, 9, 13, 15, 12, 7, 14] * id ; id * copy * copy * id * id * id * id * id * id * id * id * id * id * set.read * id ; id * sw[1, 5, 2, 3, 4, 8, 0, 6, 10, 11, 7, 12, 13, 9] * id * id ; id * copy * bor * id * id * id * id * id * id * id * set.fill * id ; id * sw[1, 2, 5, 3, 4, 0] * sw[2, 1, 3, 5, 0, 4] ; id * id * copy * id * id * id * id * id * set.fill ; id * sw[3, 2, 1, 0] * id * id * sw * id ; id * id * id * id * id * id * set.read ; id * id * id * id * sw * id ; id * id * id * join ; id * id * cons ; id * cons ; cons
+def set.place.plain = sw * id ; n.0 * copy * n.0 * id * id ; id * sw * id * id * id ; id * copy * set.read ; id * sw * id ; id * id * cons ; id * cons ; cons
+# desk, world -> empty, first, last, world. One character of the set. No set has the newline.
+# Of a character that is not ASCII, a place reads the first byte, and another place the others
+def set.place = n.2440 * copy * n.0 * n.2250 * quote.set.place.wide * quote.set.place.plain * id ; sw[2, 0, 3, 1] * id * sw[2, 0, 1] ; copy * id * put.byte * id * id ; sw[1, 2, 0] * id * id * id ; copy * id * new.place * id * id ; id * id * id * sw * id ; id * id * id * id * unpair * id ; id * sw * id * sw * id ; id * id * id * id * copy * id * id ; id * id * sw[2, 1, 0] * sw[2, 1, 0] ; byte.at * id * id * id * cons ; id * id * sw * id ; ite * cons ; run
+def set.kind.other.other.blank = n.1 * n.32 * n.33 * n.1 * n.9 * copy * n.14 * n.1 * id ; id * id * id * sw[3, 0, 1, 4, 5, 2] * id ; id * id * id * id * id * set.fill ; id * id * id * sw * id ; id * set.fill ; cons
+def set.kind.other.other.none = del * n.0 * id ; cons
+def set.kind.other.word = sw * id ; n.97 * n.1 * n.123 * del * n.95 * n.65 * n.96 * n.1 * copy * n.91 * n.1 * n.48 * n.58 * n.1 * n.1 * id ; id * id * id * sw[5, 0, 1, 2, 3, 6, 7, 8, 9, 10, 4] * sw ; id * id * id * copy * id * id * id * id * id * id * set.fill * id ; id * id * id * sw[1, 2, 5, 4, 3, 6, 7, 0] * id * id ; id * id * id * copy * id * id * id * set.fill * id ; sw * id * sw[1, 3, 2, 4, 6, 0, 5] ; id * id * id * id * id * set.fill ; id * id * id * sw * id ; id * set.fill ; cons
+def set.kind.other.other = sw * id ; id * n.115 * quote.set.kind.other.other.blank * quote.set.kind.other.other.none * cons ; eq * id * id * id ; ite * id ; run
+def set.kind.digit = sw * id ; n.1 * n.48 * del * n.58 * n.1 * id * id ; id * set.fill ; cons
+def set.kind.other = sw * id ; n.119 * quote.set.kind.other.word * quote.set.kind.other.other * copy * id * id ; sw[3, 0, 1, 2] * sw * id ; eq * id * id * id * cons ; ite * cons ; run
+# one of the letters d, w and s, desk, world -> 1 if it is one of them, world. Digits, or letters, digits and _, or blanks
+def set.kind = n.100 * quote.set.kind.digit * copy * quote.set.kind.other * id * id ; sw[2, 0, 1] * sw[1, 2, 0] * id ; eq * id * id * id * cons ; ite * cons ; run
+# the byte after a \\ -> the byte that is meant, or 0 if this is not supported
+def escaped = copy ; is.letter * n.47 * copy ; id * lt * n.58 * copy ; id * id * sw * id ; id * id * lt * n.127 * copy ; id * band * lt * n.33 * copy ; id * id * id * sw * id ; bor * id * lt * n.116 * copy ; id * id * id * sw * id ; bor * id * eq * n.114 * copy ; id * id * id * sw * id ; bor * id * eq * n.102 * copy ; id * id * id * sw * id ; id * id * id * eq * n.118 * copy ; id * id * id * id * sw * id ; id * id * id * id * n.0 * n.11 * eq * id ; id * id * id * id * sw[2, 1, 0] * id ; id * id * id * n.12 * id * ite * id ; id * id * id * sw * id * id ; id * id * n.13 * id * ite * id ; id * id * sw * id * id ; id * n.9 * id * ite * id ; id * sw * id * id ; id * ite * id ; ite
+def set.item.escape.other.one = sw * id * id ; id * id * del * n.2 * id ; id * plus * id ; id * cons ; cons
+def set.item.escape.other.unknown = del * n.0 * del * n.5 * id * id ; id * trouble ; id * unpair ; id * cons ; cons
+def set.item.escape.kind = sw * id * id ; n.0 * del * id * del * n.2 * id ; id * plus * id ; id * cons ; cons
+def set.item.escape.other = sw * id * id ; quote.set.item.escape.other.one * quote.set.item.escape.other.unknown * escaped * id * cons ; id * id * copy * id * id ; sw[3, 0, 1, 4, 2] * id ; ite * id * cons ; id * cons ; run
+def set.item.plain.bad = sw[1, 2, 0] * id ; n.0 * del * n.6 * del * id * id ; id * trouble ; id * unpair ; id * cons ; cons
+def set.item.plain.one = id * sw * id ; del * id * id * n.1 * id ; id * plus * id ; id * cons ; cons
+def set.item.escape = id * sw * id ; quote.set.item.escape.kind * copy * quote.set.item.escape.other * del * n.1 * copy * copy ; sw[2, 0, 3, 1] * id * sw[2, 0, 3, 1] ; id * id * id * byte.at * id * id * id ; id * id * id * copy * id * id * id ; id * id * id * sw * id * id * id ; id * id * id * id * set.kind * id ; sw * id * id * id * id ; id * id * id * id * unpair * id ; sw[4, 0, 2, 1, 3] * sw ; ite * id * id * cons ; id * id * cons ; id * cons ; run
+def set.item.plain = id * sw * id ; n.127 * n.91 * n.1 * copy * n.58 * quote.set.item.plain.bad * copy * quote.set.item.plain.one * id * copy ; id * sw[6, 0, 2, 1, 10, 4, 3, 5, 7, 8, 9] * id ; lt * id * byte.at * id * id * id * copy * id * id * id ; id * sw[5, 0, 1, 2, 4, 3] * sw[1, 2, 0] * id ; id * eq * eq * id * id * id * id * cons ; id * id * id * id * sw[1, 2, 0] * id ; id * band * id * id * id * cons ; bor * id * id * cons ; ite * id ; run
+# address in a [ ], desk, world -> a character and the address after it, world. The character is 0 where a \\d or the like was added
+def set.item = n.92 * copy * n.0 * quote.set.item.escape * quote.set.item.plain * id * copy ; id * sw * id * sw[3, 0, 1, 2] * id ; id * id * byte.at * id * id * id * id ; id * id * copy * id * id * id * id ; sw[2, 0, 4, 1, 5, 6, 3] * id ; eq * id * id * id * id * cons ; id * id * sw * id * id ; ite * id * cons ; id * cons ; run
+def set.items.on.more.range.bad = sw[1, 2, 3, 0] * id * id ; n.6 * del * del * del * id * del * id ; trouble ; unpair ; cons
+def set.items.on.more.range.good = sw[3, 0, 1, 4, 2] * id ; id * copy * id * id * id * id ; id * sw[1, 3, 2, 4, 0] * id ; id * id * id * set.add ; id * sw * id ; set.items
+def set.items.on.more.one.char = sw[2, 3, 0, 1] * id ; id * id * copy * copy * id ; id * id * sw[3, 0, 1, 2] * id ; id * id * id * set.add ; set.items
+def set.items.on.more.one.kind = id * sw[1, 2, 0] * id ; del * set.items
+def set.items.on.more.range = id * id * id * sw ; n.0 * quote.set.items.on.more.range.bad * quote.set.items.on.more.range.good * id * n.1 * copy * copy * id * id ; id * id * id * id * id * id * sw[1, 3, 0, 4, 2] ; id * id * id * plus * id * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * set.item * id * id * id * id ; id * id * id * unpair * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * copy * id * id * unpair * id * id ; id * id * sw[2, 0, 1] * id * id * id * sw * id ; id * id * copy * id * lt * id * id * cons * id ; sw[2, 0, 1] * sw[2, 1, 0] * id * id * id * id ; eq * id * id * id * id * id * cons * id ; sw[2, 0, 1] * id * sw * id * id ; bor * id * id * id * cons * id ; id * id * id * id * sw ; ite * id * cons ; id * cons ; run
+def set.items.on.more.one = sw[2, 1, 0] * id * id ; quote.set.items.on.more.one.char * quote.set.items.on.more.one.kind * copy * id * id * cons ; sw[3, 0, 1, 2] * id * id * id ; ite * id * id * cons ; id * id * cons ; id * cons ; run
+def set.items.on.close = id * del * del * n.1 * id ; plus * id ; cons
+def set.items.on.more = id * id * sw ; quote.set.items.on.more.range * quote.set.items.on.more.one * n.45 * n.0 * n.93 * n.1 * n.0 * n.0 * id * n.0 * copy * id * id ; id * id * id * id * id * id * id * id * id * sw[1, 3, 0, 2] * id ; id * id * id * id * id * id * id * id * set.item * id * copy * id ; id * id * id * id * id * id * id * id * id * id * id * sw ; id * id * id * id * id * id * id * id * unpair * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * id * id * id * unpair * copy * id * id * id * id ; id * id * id * id * id * id * id * sw[1, 3, 0, 2] * id * id * id * id * id ; id * id * id * id * id * id * id * copy * eq * copy * id * id * id * id * id ; id * sw * sw[4, 0, 7, 1, 2, 3, 5, 6] * sw[2, 1, 0] * id * id * id ; id * id * id * byte.at * id * id * id * copy * eq * id * copy * id * id * id ; id * sw[2, 0, 1] * id * sw[2, 0, 6, 1, 4, 5, 3] * sw * id * id ; id * eq * id * id * byte.at * id * id * id * copy * id * copy * id * id ; id * id * sw[2, 1, 0] * id * id * sw * sw[1, 2, 0] * sw * id ; id * id * eq * id * id * id * id * id * get.pattern.end * id * cons * id ; id * id * id * sw * id * id * sw[1, 2, 0] * id * id ; id * id * eq * id * id * lt * id * cons * id ; id * id * id * id * id * id * id * sw ; id * band * id * id * id * id * cons ; id * id * sw[2, 1, 0] * id * id ; id * band * id * id * cons ; id * band * id * id ; sw * id * id ; ite * id ; run
+def set.items.on = id * id * sw ; n.0 * copy * n.93 * quote.set.items.on.close * quote.set.items.on.more * copy * copy * id ; sw * sw[6, 1, 0, 4, 2, 3, 8, 5, 7] ; byte.at * id * copy * id * id * id * id * cons ; id * id * sw[2, 0, 3, 1] * id * id * id ; eq * lt * id * id * id * cons ; id * id * id * sw * id ; band * id * id * cons ; ite * id ; run
+def set.items.end = del * n.2 * del * id * id ; trouble ; unpair ; cons
+# address, start, desk, world -> the address after the ], world. A ] at the start is a character
+def set.items = id * sw * id ; quote.set.items.on * copy * quote.set.items.end * copy * id * copy ; sw * sw[2, 5, 1, 0, 4, 3] * id ; id * id * get.pattern.end * id * id * id * cons ; id * sw * id * id * id * id ; lt * id * id * id * cons ; ite * cons ; run
+
+# ------------------------------------------------------------ reading a pattern
+# All of these give (empty, first, last, the address where they stopped, world).
+def atom.group.closed = sw[3, 2, 4, 1, 0] * id ; id * id * del * id * id * n.1 * id ; id * id * id * plus * id ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.group.open = id * sw * id * id * id ; del * id * id * n.2 * id * id * id ; id * id * sw * id * id ; id * id * id * trouble ; id * id * id * unpair ; id * sw * id * id ; id * id * id * cons ; sw * id * id ; id * id * cons ; id * cons ; cons
+def atom.other.set.not = n.0 * id * id ; set.turn
+def atom.other.set.as.is = del * id
+def atom.other.other.other.other.other.escape.kind.not = n.0 * id * id ; set.turn
+def atom.other.other.other.other.other.escape.kind.as.is = del * id
+def atom.other.other.other.other.other.escape.other.one = id * sw[2, 1, 0] ; n.0 * copy * n.2 * id * id * id ; id * sw * sw[1, 2, 0] * id ; id * id * new.place * plus * id ; id * id * unpair * id * id ; id * sw[1, 3, 0, 4, 2] ; id * copy * id * id * id * id ; id * sw[1, 2, 0] * sw * id ; id * copy * id * reads ; id * sw * id * id ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.other.other.other.other.other.escape.other.unknown = sw[1, 2, 0] * id ; n.0 * del * n.0 * del * n.0 * n.5 * id * id ; id * id * id * trouble ; id * id * id * unpair ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.other.other.other.other.other.escape.kind = sw * sw * id ; id * copy * quote.atom.other.other.other.other.other.escape.kind.not * del * quote.atom.other.other.other.other.other.escape.kind.as.is * n.2 * id * id ; sw[2, 0, 3, 4, 1] * sw[2, 1, 0] ; id * ite * cons * plus ; id * run * id ; set.place * id ; unpair * id ; id * unpair * id ; id * id * unpair * id ; id * id * id * sw ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.other.other.other.other.other.escape.other = sw * sw * id ; quote.atom.other.other.other.other.other.escape.other.one * del * quote.atom.other.other.other.other.other.escape.other.unknown * id * escaped * cons ; id * id * sw * id ; id * id * copy * id * id ; sw[3, 0, 1, 4, 2] * id ; ite * id * cons ; id * cons ; run
+def atom.other.other.other.other.other.other.plain.wide = id * sw * id ; id * n.0 * del * n.0 * n.0 * id * id ; character
+def atom.other.other.other.other.other.other.plain.one = id * id * sw ; n.0 * id * n.1 * copy * id * id ; id * id * id * sw * id * id ; id * plus * id * new.place * id ; id * id * id * unpair * id ; id * id * sw * sw ; id * id * copy * id * id * id ; id * sw[2, 0, 1] * sw * id ; id * copy * id * reads.char ; id * sw * id * id ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.other.other.other.other.other.other.nothing = sw[1, 2, 0] * id ; n.0 * del * n.0 * del * n.0 * n.4 * id * id ; id * id * id * trouble ; id * id * id * unpair ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.other.other.other.other.other.other.plain = n.127 * quote.atom.other.other.other.other.other.other.plain.wide * quote.atom.other.other.other.other.other.other.plain.one * id * copy * id * id ; id * sw[3, 0, 1, 2] * sw * id ; lt * id * id * id * id * cons ; id * id * id * sw * id ; ite * id * cons ; id * cons ; run
+def atom.other.other.other.other.other.escape = id * sw[1, 2, 0] ; copy * n.1 * del * n.97 * n.32 * quote.atom.other.other.other.other.other.escape.kind * n.0 * n.256 * n.0 * quote.atom.other.other.other.other.other.escape.other * copy * copy ; sw * id * sw[7, 0, 1, 2, 3, 4, 5, 9, 8, 6] * id ; id * byte.at * id * id * id * set.fill * id * copy ; id * id * id * id * id * id * sw * id ; id * copy * id * id * id * id * id * id * id ; id * is.letter * copy * id * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id * id ; id * copy * lt * copy * id * id * id * id * id * id ; id * id * sw * id * sw * id * id * id * id * id ; id * band * id * bor * copy * id * id * id * id * id ; sw * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * ite * id * id * id * id * id * id ; id * id * sw * sw[2, 0, 1] * id * id ; id * id * id * set.kind * id * id * id ; id * id * id * id * sw * id ; id * id * id * unpair * id * id * id ; id * sw[2, 1, 4, 0, 6, 5, 3] ; id * ite * id * id * cons ; sw * sw * id ; id * id * id * cons ; id * sw * id ; id * id * cons ; id * cons ; run
+def atom.other.other.other.other.other.other = sw[2, 1, 0] * id ; n.42 * n.43 * n.63 * n.123 * quote.atom.other.other.other.other.other.other.nothing * quote.atom.other.other.other.other.other.other.plain * copy * id * cons ; sw[6, 0, 1, 2, 3, 4, 5] * id * id * id ; eq * id * id * id * id * id * copy * id * id ; id * sw[5, 0, 1, 2, 3, 4] * id * id * id ; id * eq * id * id * id * id * copy * id * id ; id * id * sw[4, 0, 1, 2, 3] * id * id * id ; bor * eq * id * id * id * copy * id * id ; id * id * sw[3, 0, 1, 2] * sw * id ; id * id * eq * id * id * id * cons ; id * bor * id * id * cons ; bor * id * id * id ; ite * id ; run
+def atom.other.other.other.other.dollar = id * sw[1, 2, 0] ; copy * del * n.0 * id * id * n.1 ; sw * sw * id * id ; copy * new.place * id * plus ; id * id * unpair * id * id ; id * sw * id * id * id ; id * copy * id * copy * id * id ; sw[2, 0, 4, 1, 3] * id * id * id ; copy * get.dollars * id * id * id * id * id ; sw * id * id * id * sw * id ; id * id * bor * id * id * id * id ; id * sw[3, 0, 1, 2] * id * id ; id * id * id * set.dollars * id ; sw * id * sw ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.other.other.other.other.other = n.92 * quote.atom.other.other.other.other.other.escape * quote.atom.other.other.other.other.other.other * id * id * copy * id ; sw[5, 0, 1, 2, 4, 3] * id * id ; eq * id * id * id * id * cons ; ite * id * cons ; id * cons ; run
+def atom.other.other.other.caret = id * sw[1, 2, 0] ; copy * del * n.0 * id * id * n.1 ; sw * sw * id * id ; copy * new.place * id * plus ; id * id * unpair * id * id ; id * sw * id * id * id ; id * copy * id * copy * id * id ; sw[2, 0, 4, 1, 3] * id * id * id ; copy * get.carets * id * id * id * id * id ; sw * id * id * id * sw * id ; id * id * bor * id * id * id * id ; id * sw[3, 0, 1, 2] * id * id ; id * id * id * set.carets * id ; sw * id * sw ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.other.other.other.other = id * sw * id ; n.36 * quote.atom.other.other.other.other.dollar * quote.atom.other.other.other.other.other * id * copy * id * id ; sw[4, 0, 1, 2, 3] * sw * id ; eq * id * id * id * id * cons ; ite * id * cons ; id * cons ; run
+def atom.other.other.dot = id * sw * id ; n.0 * copy * n.256 * del * n.1 * n.1 * id * id ; sw[2, 0, 3, 4, 1] * sw[2, 1, 0] ; id * set.fill * plus ; set.place * id ; unpair * id ; id * unpair * id ; id * id * unpair * id ; id * id * id * sw ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.other.other.other = id * sw * id ; n.94 * quote.atom.other.other.other.caret * quote.atom.other.other.other.other * id * copy * id * id ; sw[4, 0, 1, 2, 3] * sw * id ; eq * id * id * id * id * cons ; ite * id * cons ; id * cons ; run
+def atom.other.set = id * sw[1, 2, 0] ; n.0 * copy * n.256 * n.0 * del * n.1 * n.94 * quote.atom.other.set.not * id * copy * n.1 * quote.atom.other.set.as.is ; sw[2, 0, 3, 4, 1] * sw[3, 0, 1, 4, 2] * id * id * id ; copy * set.fill * id * id * id * id * plus * id ; sw * id * id * sw * id * id * id ; copy * id * copy * id * id * id * id * id * id ; sw * id * sw[1, 3, 2, 0] * id * sw * id ; id * id * id * id * byte.at * id * id * id * id ; id * id * id * id * eq * id * id * id ; id * id * id * id * copy * id * id * id ; id * id * id * id * sw[2, 0, 1] * id * id ; id * id * id * id * plus * ite ; id * id * id * sw * id ; id * id * id * copy * id * id ; id * id * sw[1, 2, 0] * id * id ; id * id * set.items * id ; id * id * unpair * id ; sw[2, 0, 1] * id * id ; id * id * cons * id ; id * id * sw ; id * id * run ; id * set.place ; id * unpair ; sw * id ; id * id * unpair ; id * sw * id ; id * id * id * unpair ; id * id * sw * id ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def atom.other.other = id * sw * id ; n.46 * quote.atom.other.other.dot * quote.atom.other.other.other * id * copy * id * id ; sw[4, 0, 1, 2, 3] * sw * id ; eq * id * id * id * id * cons ; ite * id * cons ; id * cons ; run
+def atom.group = n.1 * copy * id * del * copy ; sw * sw[2, 0, 1] * id ; n.63 * byte.at * n.2 * copy * id * copy ; sw * sw * sw[2, 0, 1] * id ; eq * n.58 * byte.at * id * id * id ; id * sw * id * id * id ; id * eq * id * id * id ; n.1 * n.3 * band * id * id * id ; sw[2, 1, 0] * id * id * id ; ite * id * id * id ; sw * id * id ; plus * copy * id ; id * id * sw ; either * id ; unpair * id ; id * unpair * id ; id * id * unpair * id ; id * id * id * unpair * id ; id * id * id * n.0 * copy * copy * id ; id * id * id * sw * sw * id * id ; id * id * id * n.41 * byte.at * id * copy * copy ; id * id * id * sw * id * sw[2, 0, 3, 1] ; id * id * id * eq * copy * get.pattern.end * cons ; sw[1, 2, 3, 0] * sw[3, 1, 0, 2] ; id * id * id * cons * id * lt ; sw * sw * sw ; id * cons * quote.atom.group.open * quote.atom.group.closed * band * id ; id * id * sw[2, 1, 0] * id ; cons * ite * id ; sw[1, 2, 0] ; id * cons ; run
+def atom.other = n.91 * quote.atom.other.set * quote.atom.other.other * id * id * copy * id ; sw[5, 0, 1, 2, 4, 3] * id * id ; eq * id * id * id * id * cons ; ite * id * cons ; id * cons ; run
+# address, desk, world: one character, a set, or something in ( )
+def atom = copy * n.40 * n.0 * quote.atom.group * quote.atom.other * copy * copy ; sw[1, 2, 0] * id * id * id * id * id * id * id ; copy * id * id * id * id * id * desk.made.from * copy * id * id ; sw * id * sw * id * id * id * id * sw[1, 2, 0] ; id * id * id * id * id * id * id * id * get.positions * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * id * id * id * id * put.entry * id ; id * sw * id * id * id * id * id ; id * id * id * id * id * id * copy * id ; sw * id * id * sw[2, 0, 1] * id * id ; id * id * byte.at * id * id * id * id ; id * id * copy * id * id * id * id ; sw[2, 0, 4, 1, 5, 3] * id * id ; eq * id * id * id * cons * id ; id * id * sw * sw ; ite * id * cons ; id * cons ; run
+def character.more = sw[3, 0, 2, 1] * id * sw ; n.1 * id * copy * id * id * copy * n.1 * id * id ; sw * sw[1, 4, 2, 3, 0] * sw[2, 0, 1] * id ; plus * copy * id * id * id * new.place * plus * id ; id * sw * id * id * id * id * sw ; id * copy * id * id * id * id * unpair * id * id ; id * sw * sw[1, 4, 2, 0, 3] * sw * id ; id * id * id * id * copy * id * id * id * id * id * id ; id * id * sw[1, 3, 0, 4, 7, 2, 6, 5] * id * id ; id * id * id * copy * id * id * id * reads * id ; id * sw * sw[1, 4, 3, 0, 2] * id * id ; id * id * id * copy * id * join * id ; id * id * sw[3, 1, 2, 0] * sw ; id * ite * id * id * id * id ; id * id * id * sw * id ; character
+def character.end = id * id * sw[2, 3, 0, 1] * id ; del * n.0 * del * del * id * id * cons ; id * id * cons ; id * cons ; cons
+# address, first, the place before, how many bytes were read, desk, world: a character that is not ASCII. Its bytes after the first are from 128 to 191
+def character = id * id * sw[1, 3, 0, 2] ; n.127 * n.192 * copy * n.0 * n.0 * quote.character.more * quote.character.end * id * copy * copy * id * copy ; id * id * sw * id * sw[6, 4, 0, 1, 2, 9, 3, 5, 7, 8] * id ; id * id * copy * byte.at * eq * id * id * id * id * id * copy * id * id ; id * id * sw[2, 0, 3, 1] * id * sw[1, 4, 0, 3, 2] * id * id * id ; id * id * copy * id * id * id * id * get.pattern.end * id * id * cons * id * id ; id * sw * id * sw * sw[2, 1, 0] * id * id * id * id * id ; lt * id * copy * id * lt * id * id * id * cons * id * id ; id * sw * sw[1, 2, 3, 0] * sw * id * id * id ; id * lt * id * id * id * id * id * cons * id * id ; id * id * id * id * id * id * id * sw * id ; band * id * id * id * id * id * cons * id ; sw * id * id * sw * id * id ; bor * id * id * id * cons * id ; id * id * id * id * sw ; band * id * id * cons ; ite * id ; run
+def number.at.more = id * n.1 * id * n.10 * n.48 * id * id ; plus * times * id * id * id ; id * id * sw * id ; id * plus * id * id ; id * minus * id ; number.at
+def number.at.end = sw * id * id ; cons * del * del
+# address, the number so far, world -> number, address after it
+def number.at = n.47 * copy * n.0 * n.58 * n.1000 * quote.number.at.more * copy * quote.number.at.end * copy ; id * sw * id * sw[6, 0, 3, 1, 2, 4, 5] * id ; id * id * byte.at * id * lt * id * id * id * id ; id * id * copy * id * id * id * id * id * id ; id * sw * sw * id * id * id * id * id ; lt * id * id * copy * id * id * id * id * id ; id * sw[2, 1, 0] * sw[1, 2, 3, 0] * sw ; id * lt * id * id * id * id * cons * id ; id * id * sw * id * id * id * id ; band * id * id * id * cons * id ; id * id * sw * id * id ; band * id * cons * id ; id * id * sw ; ite * id ; run
+def again.more.for.ever = join
+def again.more.once = del * del * del * id
+def again.more = copy * copy * n.0 * copy * n.1 * copy * n.1 * copy * id * id * id * id ; sw[1, 3, 5, 4, 6, 0, 2] * sw[9, 1, 0, 2, 4, 3, 5, 6, 7, 8] ; id * id * eq * id * atom * add * n.1 * copy * n.1 * lt * copy * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * sw * id * id * id * id * id ; id * id * id * id * unpair * id * id * plus * ite * copy * id * id * id ; id * id * id * id * id * id * id * sw[2, 1, 0] * id * id * id * id * id ; id * id * id * id * id * unpair * eq * id * n.0 * lt * id * id * id * id ; id * id * sw[1, 2, 0] * sw[2, 0, 1] * id * sw * id * id * id * id ; id * id * id * id * quote.again.more.once * quote.again.more.for.ever * band * copy * unpair * id * eq * id * id * id * id ; id * id * id * sw[3, 2, 1, 4, 0] * sw[4, 0, 1, 2, 3] * id * id * id * id ; id * copy * id * ite * id * bor * copy * copy * unpair * id * id * id * id * copy ; id * sw[1, 2, 3, 4, 5, 0] * sw[5, 0, 2, 3, 4, 10, 1, 6, 7, 8, 9] * id ; id * id * id * id * id * copy * cons * id * id * copy * del * bor * id * id * copy * copy * id ; id * id * id * id * id * sw[2, 1, 3, 4, 6, 12, 0, 8, 11, 5, 9, 10, 13, 7] * id ; id * id * id * id * cons * id * id * id * id * band * id * bor * id * id * ite ; id * id * id * id * sw[3, 0, 2, 1] * sw[3, 0, 1, 2] * id * id * id ; id * id * id * id * cons * id * ite * id * id * id * id * id ; id * copy * id * run * id * id * id * id * id * id * id ; id * sw[1, 2, 9, 4, 0, 3, 5, 6, 7, 8] * id ; id * id * id * join * id * id * id * id * id ; id * sw[5, 6, 1, 4, 7, 3, 0, 2] ; again
+def again.end = sw[1, 2, 3, 4, 6, 7, 5, 0] * id ; del * del * del * del * id * id * id * cons ; id * id * cons ; id * cons ; cons
+# address of what is repeated, how many times it is there, at least, at most (0 for no limit), empty, first, last, desk, world.
+# {2,4} reads the text again for each time, so each has places of its own
+def again = id * id * id * id * id * sw[2, 1, 0] * id ; n.0 * quote.again.more * id * n.0 * quote.again.end * copy * n.0 * copy * copy * id * copy * id * id * copy ; id * id * id * id * sw[1, 4, 0, 2, 3] * sw[1, 2, 0] * sw[1, 5, 2, 3, 0, 4] * id ; id * id * id * id * lt * id * copy * id * id * copy * id * get.trouble * id * id * id * cons ; sw * id * sw[7, 0, 4, 1, 2, 3, 6, 10, 5, 9, 11, 12, 13, 14, 8] ; id * id * id * eq * copy * id * id * lt * eq * id * id * id * cons * id ; id * sw[3, 0, 2, 1] * sw[1, 3, 2, 0] * id * id * id * id * id * id ; id * eq * id * id * bor * id * id * id * id * id * cons * id ; id * id * id * sw * id * sw * sw * id * id ; id * band * id * id * id * id * id * id * cons * id ; id * sw * sw * id * sw * id * id ; id * bor * id * id * id * id * cons * id ; id * id * sw[2, 0, 1] * id * sw ; id * band * id * id * id * cons ; sw * id * id * id * id ; ite * id * cons ; id * cons ; run
+# address, desk, world: an atom and what repeats it
+def piece = copy * copy * copy ; sw * sw * id * id ; id * id * copy * get.positions * id ; id * id * id * sw[2, 1, 0] ; id * atom * id * id ; id * unpair * id * id ; id * id * unpair * id * id ; id * id * id * unpair * id * id ; id * id * id * id * unpair * id * id ; id * id * id * id * id * sw[1, 2, 0] ; repeated
+# address, desk, world -> the address after a ?, if there is one. Which match is taken makes no difference for a line
+def lazy = n.0 * copy * n.63 * id * copy ; sw * sw[3, 0, 1, 2] * id ; byte.at * copy * id * get.pattern.end ; sw[2, 0, 3, 1] * id ; id * eq * lt ; id * band ; plus
+def repeated.more.other.other.times.good.none = sw[2, 3, 4, 0, 1] * id ; n.1 * n.0 * del * n.0 * del * del * id * n.1 * id * copy ; id * id * id * plus * id * id * id ; id * id * id * lazy * id ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def repeated.more.other.other.times.good.some = id * sw[1, 2, 3, 0] * id ; id * n.1 * n.0 * id * n.1 * id * n.0 * n.0 * id * copy * id ; id * id * sw * sw[1, 4, 0, 2, 3] * id * sw ; plus * again * id ; id * unpair * id ; sw * id * id ; id * id * unpair * id ; id * id * id * unpair * id ; id * sw * id * id * id ; id * id * id * id * unpair * id ; id * id * sw[2, 0, 1] * sw ; id * id * del * id * id * id * copy ; id * id * sw * id * id * id ; id * id * id * lazy * id ; id * id * id * cons ; id * id * cons ; id * cons ; cons
+def repeated.more.other.other.times.good = copy * id * copy * copy * copy * id * id * id * id ; sw * id * id * id * sw[1, 3, 0, 2] * sw[3, 0, 1, 2] ; n.0 * copy * ite * id * n.8 * copy * id * set.positions * id * id * id ; sw[2, 0, 3, 4, 6, 5, 10, 1, 7, 8, 9] * id * id ; eq * n.0 * copy * id * times * plus * n.0 * copy * copy * id * copy * id ; id * sw * id * id * sw[5, 0, 3, 2, 4, 8, 1, 6, 7] * id * id ; id * eq * id * id * plus * id * n.1 * with.bit * n.0 * eq * copy * id * id * id ; id * id * id * id * sw[3, 2, 0, 1] * sw[2, 4, 1, 0, 3] * id * id ; id * id * id * id * n.0 * minus * forget * eq * copy * id * id ; sw[1, 2, 3, 7, 0, 5, 4, 8, 6] * id * id * id ; id * id * id * bor * forget.place * id * id * id ; id * sw[2, 1, 0] * id * id * id * id ; quote.repeated.more.other.other.times.good.some * quote.repeated.more.other.other.times.good.none * band * id * cons * id * id * id ; sw[2, 1, 0] * id * id * id * id * id ; ite * cons * id * id * id ; id * sw[1, 3, 0, 2] ; id * id * cons * id ; id * cons * id ; id * sw ; id * cons ; run
+def repeated.more.other.other.times.bad = id * id * id * id * sw[1, 2, 3, 0] * id ; del * n.0 * del * del * n.0 * del * del * n.0 * del * del * n.4 * id * id ; id * id * id * trouble ; id * id * id * unpair ; id * sw * id * id ; id * id * id * cons ; sw * id * id ; id * id * cons ; id * cons ; cons
+def repeated.more.other.other.times = n.1 * n.1 * copy * id * id * id * del * del * del * copy ; sw[2, 0, 3, 1] * id * id * id * id * id ; n.0 * plus * plus * id * id * id * id * copy ; sw[2, 1, 0] * sw[3, 0, 1, 2] * id * id ; id * number.at * id * id * id * id * copy ; id * unpair * id * id * id * id * id * copy ; id * id * n.0 * copy * copy * id * id * id * id * id * copy ; id * id * sw[2, 1, 0] * sw[4, 1, 2, 0, 7, 5, 3, 8, 6] ; id * id * copy * n.44 * byte.at * id * id * get.pattern.end * id * cons * id ; id * id * id * id * sw * id * id * id * id * id * id ; id * id * id * copy * eq * id * id * id * id * id * id ; sw[1, 3, 0, 2] * id * id * id * id * id * id * id * id ; id * n.0 * eq * id * id * copy * id * id * id * id * id * id ; id * sw * sw * id * id * id * id * id * id * id * id ; id * eq * id * n.0 * plus * n.0 * copy * id * id * id * id * id * id ; id * id * id * sw[3, 2, 1, 0] * sw[4, 0, 1, 2, 3] * id * id ; id * id * id * eq * number.at * id * id * id * id * id * id ; id * id * id * id * unpair * id * id * id * id * id * id ; id * id * id * id * n.0 * copy * n.0 * copy * id * id * id * id * id * id ; id * id * id * id * sw * id * sw[2, 3, 1, 0] * sw[4, 0, 1, 2, 3] ; copy * id * id * id * eq * copy * copy * id * n.125 * byte.at * id * id * id * id ; sw[1, 2, 3, 6, 0, 4, 5] * id * sw[2, 4, 3, 0, 7, 1, 8, 5, 6] ; id * id * id * n.0 * lt * bor * id * id * eq * lt * cons * id * id ; id * sw[3, 2, 7, 0, 4, 5, 1, 9, 6, 8] * id * id ; id * eq * band * id * id * cons * id * id * id * id ; id * sw[2, 0, 3, 1] * sw[2, 1, 3, 0] * id ; id * bor * id * band * id * cons * id ; id * sw[1, 2, 0] * id * sw ; id * id * quote.repeated.more.other.other.times.bad * quote.repeated.more.other.other.times.good * band * id * cons ; sw * sw[4, 2, 1, 0, 3] ; id * cons * ite * id ; cons * id * id ; sw[1, 2, 0] ; id * cons ; run
+def repeated.more.other.other.once = sw[1, 2, 3, 6, 5, 4, 0] * id ; del * del * del * id * id * id * cons ; id * id * cons ; id * cons ; cons
+def repeated.more.other.maybe = id * sw[1, 5, 6, 2, 0, 3, 4] * id ; n.1 * id * id * n.1 * del * del * id * copy * id * id * copy ; id * sw * id * id * id * id * sw[2, 0, 1] * id ; id * id * plus * id * id * id * id * id * id * id ; id * id * sw * id * sw[1, 2, 0] * id * id ; id * id * id * lazy * id * id * id * id ; sw * id * sw * sw * id ; repeated
+def repeated.more.other.other = id * sw[5, 0, 1, 4, 3, 2] * id * id ; quote.repeated.more.other.other.times * n.123 * quote.repeated.more.other.other.once * id * id * id * id * id * id * id * cons ; id * sw[3, 0, 1, 2] * id * id * id * id * id * id ; id * eq * id * id * id * id * id * id * cons ; sw * id * id * id * id * id * id * id ; ite * id * id * id * id * cons ; id * id * id * sw * id ; id * id * id * id * cons ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def repeated.more.star = id * sw[2, 0, 3, 4, 5, 1] * sw ; n.42 * copy * id * copy * n.1 * id * id * id * copy * id * id ; sw[2, 5, 3, 0, 7, 8, 6, 9, 1, 4] * id * sw * id ; id * id * eq * id * plus * id * join * copy * id ; sw * id * id * id * id * sw * id * id ; id * id * bor * id * id * id * copy * id * id ; id * sw * sw * id * id * id * sw ; id * id * id * id * lazy * id * id * id ; sw[3, 1, 0, 2] * id * sw[1, 2, 0] ; repeated
+def repeated.more.other = sw[2, 3, 1, 0] * sw * sw[2, 1, 0] ; n.63 * quote.repeated.more.other.maybe * quote.repeated.more.other.other * id * copy * id * id * id * cons * id * id ; sw[4, 0, 1, 2, 3] * sw[3, 1, 2, 0] * id * id * id ; eq * id * id * id * id * id * id * cons * id * id ; id * id * id * sw * id * id * sw * id ; ite * id * id * id * id * cons * id ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * id * sw ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def repeated.more = n.42 * copy * n.43 * quote.repeated.more.star * quote.repeated.more.other * id * id * id * id * id * id * cons ; sw * sw * id * id * id * id * id * id * id * id * id ; eq * id * copy * id * id * id * id * id * id * id * cons ; id * sw * sw[1, 2, 0] * id * id * id * id * id * id ; id * eq * id * id * id * id * id * id * id * cons ; id * id * id * id * sw * id * id * id * id ; bor * id * id * id * id * id * id * cons ; id * id * id * id * sw[1, 2, 0] * id ; ite * id * id * id * cons ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def repeated.end = id * sw[2, 3, 5, 1, 6, 0, 4] * id ; del * del * id * del * id * del * id * cons ; id * id * cons ; id * cons ; cons
+# address of the atom, empty, first, last, address after it, how many places there were before it, desk, world
+def repeated = sw[3, 2, 1, 4, 0] * sw[2, 0, 1] ; quote.repeated.more * quote.repeated.end * n.0 * id * id * id * copy * id * copy * id * copy ; id * id * sw[4, 0, 7, 1, 2, 3, 5, 6] * sw[2, 1, 0] * id ; id * id * byte.at * id * id * id * copy * id * id * id * copy * id ; id * id * sw[4, 0, 1, 2, 7, 9, 3, 6, 5, 8] * id * id ; id * id * id * id * id * id * get.pattern.end * id * id * id * cons * id ; id * id * id * sw[3, 0, 1, 2] * id * sw * id * id ; id * id * lt * id * id * id * id * id * cons * id ; sw[2, 0, 1] * id * id * id * id * id * id * id ; ite * id * id * id * id * cons * id ; id * id * id * id * cons * id ; id * id * id * id * sw ; id * id * id * id * cons ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def forget.more = n.8 * copy * n.1 * id * n.0 * id * n.8712 * id ; sw[2, 0, 4, 3, 6, 5, 1] * id * id ; plus * plus * id * put.word ; forget
+def forget.end = del * del * del * id
+# desk + 8 * place, place, desk, world -> world. Nothing comes after the places from this one on
+def forget = sw * id * id ; n.63 * quote.forget.more * quote.forget.end * copy * id * cons ; sw[3, 0, 1, 2] * sw * id ; lt * id * id * id * cons ; ite * cons ; run
+def forget.place.more = n.1 * copy * copy * copy * id * copy ; id * sw[1, 5, 3, 0, 2, 7, 4, 6] * id ; id * id * id * copy * entry.at * id * id * id ; sw[4, 0, 2, 1, 5, 6, 7, 3] * id ; plus * id * id * band * id * id * id ; sw * sw[2, 1, 0] * id * id ; id * id * id * put.entry ; forget.place
+def forget.place.end = del * del * del * del * id
+# set, byte, desk, world -> world. Only places of the set read this byte, and the ones after it
+def forget.place = sw * id * id ; n.256 * quote.forget.place.more * quote.forget.place.end * copy * id * copy * id ; sw[3, 0, 1, 2] * sw[2, 0, 1] * id * id ; lt * id * id * desk.accept * id * id * cons ; ite * id * id * cons ; id * id * cons ; id * cons ; run
+def row.of.more = id * id * id * sw[2, 0, 1] ; id * copy * copy * id * copy * copy ; sw[2, 3, 0, 1] * sw[1, 2, 0] * sw * id ; copy * id * piece * id * id * id * id * id ; sw[1, 2, 0] * id * id * id * id * id * id ; id * id * id * unpair * id * id * id * id * id ; id * id * sw * sw[1, 2, 0] * id * id * id ; id * id * copy * id * id * id * unpair * id * id * id ; id * sw[2, 0, 4, 1, 3] * id * sw * id * id * id ; id * id * id * band * id * id * unpair * copy * id * id * id ; id * id * sw * sw * id * id * id * sw * id * id ; id * id * id * id * id * id * copy * unpair * id * bor * id * id ; id * sw[7, 1, 0, 3, 5, 6, 2, 9, 4, 8] * sw * id ; id * id * id * id * bor * id * join * ite ; sw[1, 2, 0] * id * id * id * sw ; id * id * id * ite * id * id ; id * id * sw[2, 1, 0] * id ; row.of
+def row.of.end = sw[1, 3, 4, 2, 0] * id ; del * id * id * id * cons ; id * id * cons ; id * cons ; cons
+# address, empty, first, last, desk, world: one piece after another, up to a | or a )
+def row.of = id * id * sw[3, 1, 2, 0] ; copy * n.124 * n.0 * n.41 * n.0 * quote.row.of.more * quote.row.of.end * id * copy * id * copy * id ; sw[1, 2, 0] * id * sw[5, 0, 1, 8, 2, 3, 4, 7, 6] * sw ; copy * id * byte.at * id * id * id * id * id * id * id * copy * id * id ; id * sw[1, 2, 3, 0] * sw[1, 6, 0, 2, 3, 5, 4] * sw[2, 1, 0] ; id * id * copy * id * id * get.pattern.end * id * id * id * id * id * id * cons ; id * sw[5, 1, 0, 2, 3, 4] * id * id * id * id * sw * id ; lt * eq * eq * id * id * id * id * id * id * cons ; id * id * id * sw * id * id * sw * id ; id * bor * id * id * id * id * id * cons ; id * id * id * sw * id * id * id ; id * eq * id * id * id * cons ; id * id * id * sw * id ; band * id * id * cons ; ite * id ; run
+def either.more.more = id * sw * id * sw ; id * n.1 * n.1 * n.0 * id * n.0 * copy * id * id * id ; id * id * id * sw * id * id * id * sw * id ; plus * id * id * id * id * id * id * id * id * id ; sw[2, 0, 1] * id * id * id * sw * id * id ; id * row.of * id * id * id ; id * unpair * id * id * id ; id * id * id * sw * id ; bor * unpair * id * id * id ; id * sw[1, 2, 0] * sw ; id * unpair * bor * id * id ; id * sw[1, 2, 3, 0] * id ; id * unpair * id * bor * id ; sw * sw[1, 2, 3, 0] ; either.more
+def either.more.end = sw[1, 2, 3, 4, 0] * id ; del * id * id * id * cons ; id * id * cons ; id * cons ; cons
+# address, empty, first, last, desk, world: the others after a |
+def either.more = id * id * id * sw[2, 0, 1] ; copy * n.0 * n.124 * quote.either.more.more * quote.either.more.end * id * id * copy * id * copy ; sw * id * sw[5, 0, 1, 2, 8, 3, 4, 7, 6] * id ; copy * byte.at * id * id * id * id * id * id * id * copy * id ; id * sw[1, 2, 3, 0] * sw[1, 5, 0, 2, 3, 7, 4, 6] ; id * eq * id * id * get.pattern.end * id * id * id * id * cons ; sw * sw[2, 0, 1] * id * id * sw * id ; id * lt * id * id * id * id * id * cons ; id * id * id * id * id * sw * id ; band * id * id * id * id * cons ; id * id * sw * id * id ; ite * id * cons ; id * cons ; run
+# address, desk, world: a whole pattern, or what is in ( )
+def either = id * n.1 * n.0 * n.0 * copy * id ; id * id * id * id * id * sw ; row.of * id ; unpair * id ; id * unpair * id ; id * id * unpair * id ; id * id * id * unpair * id ; sw[3, 0, 1, 2] * sw ; either.more
+
+# ------------------------------------------------------------ the machine
+# A row is 256 words, one for each byte, with the address of the next row, and then the state that it is for. A word may also be
+#     0  not worked out yet
+#     1  the line matches
+#     2  nothing can match any more before the next line
+#     3  the byte is 0: this may be the end. Text has no such byte
+def followed.more = copy * n.1 * copy * id * copy ; id * sw * id * sw * id * id ; minus * copy * desk.follow * id * id * id * id ; sw * sw[2, 1, 0] * sw * id ; band * id * id * lowest * id * id * id ; id * id * entry.at * id * id ; id * bor * id * id ; followed
+def followed.end = del * del * id * del
+# set, set, desk, world -> the second set and all that may come after a place of the first
+def followed = id * sw * id ; quote.followed.more * copy * quote.followed.end * id * cons ; sw[2, 0, 3, 1] * id * id ; ite * id * cons ; id * cons ; run
+def clear.more = n.8 * copy * n.0 * id * n.0 * id ; sw[2, 0, 4, 3, 1] * id * id ; plus * id * put.word ; clear
+def clear.end = del * del * id
+# address, end, world -> world. Zeros there, 8 bytes at a time
+def clear = copy * quote.clear.more * quote.clear.end * copy * id ; id * sw[3, 1, 2, 0] * id * id ; lt * id * id * id * cons ; ite * cons ; run
+def row.new.more = n.2056 * n.2048 * copy * id * n.2048 * copy * id * id ; sw[3, 0, 1, 4, 7, 2, 5, 6] * sw ; copy * id * id * id * id * plus * id * id * id ; sw[1, 2, 5, 4, 3, 0] * id * sw * id ; copy * id * id * id * id * clear * id * id ; sw[1, 2, 3, 4, 0] * id * id * id * id ; copy * id * id * put.word * id * id ; sw * id * id * sw * id ; copy * id * id * id * id * copy * id ; sw * sw * id * id * id * id * id ; id * plus * id * id * get.rows.table * id * id ; id * id * sw * id * sw ; id * id * id * put.entry ; id * set.rows.next ; cons
+def row.new.full = id * id * sw * id ; del * id * n.0 * n.1 * del * n.32768 * copy * copy ; id * id * id * id * sw * id * id ; id * id * id * id * copy * get.rows.table * id ; id * id * id * sw * id * id * id ; id * id * id * id * id * copy * copy * id ; id * id * id * id * sw[1, 3, 0, 2] * id * id ; id * id * id * id * id * plus * copy * id * id ; id * id * id * id * sw[2, 0, 4, 1, 5, 3] ; id * id * id * id * id * id * clear * copy ; id * id * id * id * id * id * id * sw ; id * id * id * id * id * id * copy * copy * id ; id * id * id * sw * sw * id * sw * id ; id * id * id * id * get.rows.base * id * id * id * id * id ; id * id * id * id * set.rows.next * id * id * id ; id * id * id * id * copy * id * id * id ; id * id * id * id * id * sw[1, 2, 3, 0] ; id * id * id * get.rows.era * id * id * id * id ; id * id * sw * id * id * id * id ; id * id * plus * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * id * id * id * set.rows.era ; id * sw * id * id ; id * id * set.row.first ; find.row
+# state, which place of the table, desk, world -> a new row, world
+def row.new = id * sw * id ; quote.row.new.more * quote.row.new.full * id * copy * id * copy ; id * id * id * sw * sw * id ; id * id * id * copy * get.rows.next * id * copy ; id * id * sw[1, 5, 0, 3, 2, 4] * id ; id * id * get.rows.limit * id * copy * id * cons ; id * sw[3, 1, 0, 2] * id * id * id ; id * lt * id * id * id * cons ; sw * id * sw * id ; ite * id * cons ; id * cons ; run
+def row.look.some.here = sw[1, 2, 0] * sw ; del * del * cons * del
+def row.look.some.other = id * sw * id * id ; del * id * id * n.1 * n.4095 * id * id ; id * plus * id * id * id ; id * band * id * id ; row.look
+def row.look.some = id * id * id * sw ; n.2048 * copy * quote.row.look.some.here * quote.row.look.some.other * copy * id * copy * id ; sw * sw[6, 3, 1, 0, 2, 5, 4] * sw ; word.at * id * id * id * id * id * id * cons ; eq * id * id * id * id * cons ; id * id * sw * id * id ; ite * id * cons ; id * cons ; run
+def row.look.none = del * row.new
+# state, where to look in the table, desk, world -> its row, world
+def row.look = quote.row.look.some * quote.row.look.none * id * copy * copy * copy ; id * id * id * id * sw[1, 3, 0, 2] * id ; id * id * id * id * get.rows.table * id * id * copy ; id * id * id * sw * sw[2, 0, 1] * id ; id * id * id * entry.at * id * cons ; id * id * sw * id * id ; id * id * copy * id * cons ; sw[3, 0, 1, 2] * id * id ; ite * id * cons ; id * cons ; run
+# state, desk, world -> its row, world. When the memory for rows is full, all are forgotten
+def find.row = copy * n.7046029254386353131 * n.52 * id * id ; sw * id * id * id * id ; id * times * id * id * id ; id * down * id * id ; row.look
+def next.row.newline.matches = del * n.1 * id ; cons
+def next.row.newline.next = first.row
+def next.row.byte.other.on.some = find.row
+def next.row.byte.other.on.dead = del * n.2 * del * id ; cons
+def next.row.byte.other.matches = del * n.1 * del * id ; cons
+def next.row.byte.other.on = sw * id ; quote.next.row.byte.other.on.some * id * copy * quote.next.row.byte.other.on.dead * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * get.first * copy * id * copy ; id * id * id * id * sw[2, 1, 0] * id ; id * followed * id * cons ; id * copy * id * id ; sw[2, 0, 3, 1] * id ; ite * cons ; run
+def next.row.byte.other = id * sw[2, 1, 0] * id ; quote.next.row.byte.other.matches * copy * quote.next.row.byte.other.on * id * id * id * copy ; id * sw[1, 2, 0] * id * id * id * id * id ; id * id * id * desk.accept * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * entry.at * id ; id * id * id * id * band * id ; id * id * id * id * copy * id ; id * sw[3, 2, 1, 0] * id * id ; id * band * id * id * cons ; sw * id * id * id ; ite * cons ; run
+def next.row.byte.zero = del * n.3 * del * del * del * id ; cons
+def next.row.newline = sw[1, 3, 0, 2] * id ; quote.next.row.newline.matches * id * del * copy * quote.next.row.newline.next * id * copy ; id * id * id * sw[3, 1, 2, 0] * id ; id * id * get.dollars * id * id * cons ; id * band * id * id * id ; id * id * sw * id ; id * band * id * id ; sw * id * id ; ite * id ; run
+def next.row.byte = id * sw[2, 0, 1] * id ; quote.next.row.byte.other * quote.next.row.byte.zero * id * copy * id * cons ; sw[4, 0, 1, 2, 3] * id * id ; ite * id * id * cons ; id * id * cons ; id * cons ; run
+# state, byte, desk, world -> what the row of the state has for this byte, world
+def next.row = n.10 * quote.next.row.newline * quote.next.row.byte * id * copy * copy * copy ; sw[4, 0, 1, 2, 3] * sw[2, 1, 3, 0] * id ; eq * id * id * id * id * get.finals * cons ; id * id * id * sw * id * id ; ite * id * id * cons ; id * id * cons ; id * cons ; run
+def fill.same = copy * id * id * id ; sw * id * id * id ; id * put.entry ; cons
+def fill.forgotten = sw * sw ; del * cons * del
+# row, byte, desk, world -> what it has for this byte, world. It is written in the row
+def fill = id * sw * id ; quote.fill.same * copy * quote.fill.forgotten * n.2048 * copy * copy * copy ; sw[2, 0, 3, 1] * sw[1, 5, 0, 4, 2, 3] * id ; id * id * id * id * get.rows.era * id * id * copy * id * copy ; sw * id * sw[1, 5, 3, 0, 2, 7, 6, 4] * id ; id * id * id * id * id * id * word.at * id * id * id ; id * id * id * id * id * id * next.row ; id * id * id * id * id * id * unpair ; id * sw * id * id * sw * id ; id * id * id * id * id * id * id * copy ; id * id * sw[1, 2, 5, 0, 3, 4] * id ; id * id * id * get.rows.era * id * id * cons ; id * sw[1, 2, 0] * sw * id ; id * eq * id * id * cons ; sw * id * id * id ; ite * cons ; run
+def first.row.known = sw * id ; del * cons
+def first.row.new = del * copy * copy ; sw * id * id ; copy * get.row.start * id ; sw[1, 2, 0] * id ; id * find.row ; id * unpair ; sw * id ; copy * id * id ; sw * id * id ; id * set.row.first ; cons
+# desk, world -> the row for the start of a line, world. It is kept on the desk
+def first.row = quote.first.row.known * copy * quote.first.row.new * copy ; id * id * sw[2, 1, 0] * id ; id * get.row.first * id * cons ; id * copy * id * id ; sw[2, 0, 3, 1] * id ; ite * cons ; run
+def match.on = sw * sw[2, 0, 1] * id ; id * id * n.1 * del * id * id * id ; id * plus * id * id * id ; match
+def match.stop = sw[1, 4, 0, 2, 3] * id ; stopped
+# row, address, end, desk, world -> an address in the first line that matches, or the end, world
+# At the end there has to be a 0. So only a 0 needs a look at whether this is it
+def match = id * id * id * sw ; n.15 * quote.match.on * quote.match.stop * copy * n.0 * copy * id * copy * id ; id * id * sw * sw[2, 1, 5, 3, 0, 4] * sw ; id * id * id * id * byte.at * id * id * id * id * copy ; id * id * sw * id * sw[4, 0, 2, 3, 1] * id ; id * id * id * entry.at * id * id * id * cons ; id * id * id * copy * id * id * cons ; id * sw[2, 0, 1] * sw * id * id ; lt * id * id * id * id * cons ; ite * id * cons ; id * cons ; run
+def stopped.other.next.dead.more = sw * sw ; id * copy * id * id ; id * sw * id * id ; id * id * first.row * id ; id * id * unpair * id ; sw[2, 0, 4, 1, 3] ; match
+def stopped.other.next.dead.end = del * del * cons
+def stopped.other.next.zero.inside = sw * id * id * id ; id * id * n.1 * id * id * id ; id * plus * id * id * id ; match
+def stopped.other.next.zero.end = id * id * sw * id ; del * del * del * cons
+def stopped.other.next.dead = id * sw[2, 0, 1] * id ; quote.stopped.other.next.dead.more * n.1 * id * del * quote.stopped.other.next.dead.end * copy * copy * copy ; id * id * id * sw[1, 5, 0, 3, 2, 4] * id ; id * id * line.end * id * id * id * cons ; id * sw * id * id * id * id ; id * plus * id * id * id * id ; id * copy * id * id * id * id ; id * id * sw[2, 1, 3, 0] * id ; id * lt * id * id * cons ; sw * id * id * id ; ite * cons ; run
+def stopped.other.next.zero = id * sw[1, 2, 0] * id ; copy * quote.stopped.other.next.zero.inside * quote.stopped.other.next.zero.end * copy * id * cons ; id * sw[3, 1, 2, 0] * sw * id ; lt * id * id * id * id * cons ; ite * id * cons ; id * cons ; run
+def stopped.other.new.row = sw * sw[2, 0, 1] * id ; id * id * n.1 * del * id * id * id ; id * plus * id * id * id ; match
+def stopped.other.new.stop = sw[1, 4, 0, 2, 3] * id ; stopped
+def stopped.other.next = id * n.2 * quote.stopped.other.next.dead * quote.stopped.other.next.zero * id * id * id * cons ; eq * id * id * id * id * cons ; ite * id * cons ; id * cons ; run
+def stopped.other.new = del * n.15 * quote.stopped.other.new.row * quote.stopped.other.new.stop * copy * n.0 * copy * id * copy * copy ; id * id * id * sw[1, 4, 0, 2, 8, 6, 3, 5, 9, 7] ; id * id * id * id * id * byte.at * id * id * id * id * id ; id * id * id * id * id * sw * id * sw * id ; id * id * id * id * id * fill * id * id ; id * id * id * id * id * unpair * id * id ; id * id * id * id * sw * sw[1, 2, 0] ; id * id * id * id * copy * id * id * cons ; id * sw[3, 0, 1, 2] * id * sw * id ; lt * id * id * id * id * id * cons ; ite * id * id * cons ; id * id * cons ; id * cons ; run
+def stopped.matches = sw[1, 2, 0] * sw[2, 0, 1] ; del * del * cons * del * del
+def stopped.other = sw * id * id * id * id ; quote.stopped.other.next * quote.stopped.other.new * copy * id * id * id * cons ; sw[3, 0, 1, 2] * id * id * id * id ; ite * id * id * id * cons ; id * id * id * cons ; id * id * cons ; id * cons ; run
+# what the row had, row, address, end, desk, world: the same, where it is not another row
+def stopped = id * sw[1, 3, 2, 0] * id ; n.1 * copy * quote.stopped.matches * quote.stopped.other * id * id * id * cons ; sw * sw[1, 2, 0] * id * id * id * id ; eq * id * id * id * id * id * cons ; id * id * id * sw * id * id ; ite * id * id * cons ; id * id * cons ; id * cons ; run
+# start of a line, end, desk, world -> as match, world. It puts the 0 at the end, and then what was there before
+def match.in = id * id * sw ; n.0 * n.0 * n.0 * id * copy * n.0 * copy * copy ; id * sw[3, 0, 6, 1, 2, 5, 4] * sw * id ; id * byte.at * id * id * id * copy * id * id * id ; id * id * sw * sw * sw[2, 1, 0] * id ; id * id * id * put.byte * id * copy * id ; id * id * id * sw * id * sw ; id * id * id * first.row * id * id * id ; id * id * id * unpair * id * id * id ; sw * sw * sw[1, 2, 0] * id ; id * id * match * id ; id * id * unpair * id ; sw[2, 0, 4, 1, 3] ; id * put.byte ; cons
+def match.near.row.nothing = sw[1, 2, 3, 0] * id * id ; n.0 * del * del * del * id * del * id ; minus * id ; cons
+def match.near.row.on = sw * id * id * id * id ; match.near
+def match.near.stop.no.other.zero.inside = id * id * id * id * id * sw ; match.near * del
+def match.near.stop.no.other.zero.end = del * n.0 * del * del * del * del * id * id ; minus * id ; cons
+def match.near.stop.no.other.dead = sw[1, 2, 3, 4, 0] * id * id ; n.0 * del * del * del * del * id * del * id ; minus * id ; cons
+def match.near.stop.no.other.zero = id * sw * id * id * id * id ; quote.match.near.stop.no.other.zero.inside * quote.match.near.stop.no.other.zero.end * id * copy * copy * id * id * id * id ; id * sw[4, 2, 0, 1, 6, 3, 7, 8, 5] * id ; id * lt * id * id * id * id * id * id * cons ; sw * id * id * id * id * id * id * id ; ite * id * id * id * id * cons ; id * sw * id * id * id ; id * id * id * id * cons ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def match.near.stop.no.new.stop.other.zero.inside = id * id * id * id * id * sw ; match.near * del
+def match.near.stop.no.new.stop.other.zero.end = del * n.0 * del * del * del * del * id * id ; minus * id ; cons
+def match.near.stop.no.new.stop.other.dead = sw[1, 2, 3, 4, 0] * id * id ; n.0 * del * del * del * del * id * del * id ; minus * id ; cons
+def match.near.stop.no.new.stop.other.zero = id * sw * id * id * id * id ; quote.match.near.stop.no.new.stop.other.zero.inside * quote.match.near.stop.no.new.stop.other.zero.end * id * copy * copy * id * id * id * id ; id * sw[4, 2, 0, 1, 6, 3, 7, 8, 5] * id ; id * lt * id * id * id * id * id * id * cons ; sw * id * id * id * id * id * id * id ; ite * id * id * id * id * cons ; id * sw * id * id * id ; id * id * id * id * cons ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def match.near.stop.no.new.stop.matches = sw[1, 2, 3, 0] * sw[3, 0, 1, 2] ; del * del * del * cons * del * del * del
+def match.near.stop.no.new.stop.other = sw * id * id * id * id * id * id ; id * n.2 * quote.match.near.stop.no.new.stop.other.dead * quote.match.near.stop.no.new.stop.other.zero * id * id * id * id * id * cons ; id * id * id * id * sw * id * id * id * id ; eq * id * id * id * id * id * id * cons ; ite * id * id * id * cons ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def match.near.stop.no.new.row = sw[1, 4, 2, 5, 6, 3, 0] * id ; id * del * id * del * del * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * get.row.first * id * id ; match.near
+def match.near.stop.no.new.stop = sw[1, 2, 4, 3, 5, 0] * sw ; n.1 * quote.match.near.stop.no.new.stop.matches * copy * quote.match.near.stop.no.new.stop.other * id * id * id * id * cons * id ; sw[2, 0, 1] * sw * id * id * id * id * sw ; eq * id * id * id * id * id * id * id * cons ; id * id * id * id * sw * id * id * id ; ite * id * id * id * id * cons ; id * id * id * id * cons ; id * sw * id * id ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def match.near.stop.no.other = id * n.2 * quote.match.near.stop.no.other.dead * quote.match.near.stop.no.other.zero * id * id * id * id * id * cons ; eq * id * id * id * id * id * id * cons ; ite * id * id * id * cons ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def match.near.stop.no.new = id * id * sw * id * sw[2, 1, 0] ; del * quote.match.near.stop.no.new.row * n.15 * quote.match.near.stop.no.new.stop * id * id * copy * n.0 * copy * copy * copy * id ; id * id * id * id * id * sw[1, 4, 3, 0, 2] * id * sw * id * id ; id * id * id * id * id * id * id * id * byte.at * id * id * id * id ; id * id * id * id * id * id * id * fill * id * id ; id * id * id * id * id * id * id * unpair * id * id ; id * id * id * id * id * sw[2, 0, 4, 1, 5, 3] ; id * id * id * id * id * copy * id * id * id * cons ; id * id * sw[3, 0, 1, 2] * sw[2, 0, 1] * id * id ; id * lt * id * id * id * id * id * id * cons ; sw * id * id * sw[1, 2, 0] * id * id ; ite * id * id * id * id * cons ; id * sw * id * id * id ; id * id * id * id * cons ; id * id * sw * id ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def match.near.stop.matches = sw[1, 2, 3, 0] * sw[3, 0, 1, 2] ; del * del * del * cons * del * del * del
+def match.near.stop.no = sw * id * id * id * id * id * id ; quote.match.near.stop.no.other * quote.match.near.stop.no.new * copy * id * id * id * id * id * cons ; sw[3, 0, 1, 2] * id * id * id * id * id * id ; ite * id * id * id * id * id * cons ; id * id * sw * id * id * id ; id * id * id * id * id * cons ; id * id * id * id * cons ; id * id * id * cons ; id * id * cons ; id * cons ; run
+def match.near.row = id * sw[4, 5, 0, 1, 2, 3] * id ; copy * quote.match.near.row.nothing * del * quote.match.near.row.on * del * copy * id * id * cons ; id * sw[3, 1, 2, 0] * sw[1, 2, 0] * id ; eq * id * id * id * id * id * cons ; ite * id * id * cons ; id * sw * id ; id * id * cons ; id * cons ; run
+def match.near.stop = id * sw * id * sw * sw ; n.1 * copy * quote.match.near.stop.matches * quote.match.near.stop.no * id * id * id * id * cons * id ; sw * sw * id * id * sw[2, 1, 0] * id * id ; eq * id * id * id * id * id * id * cons * id ; id * id * sw * id * id * id * sw ; ite * id * id * id * id * cons ; id * id * id * id * cons ; id * id * sw * id ; id * id * id * cons ; id * sw * id ; id * id * cons ; id * cons ; run
+# row, address, end, the row where nothing has begun, desk, world -> an address in the line if it matches, or else minus the address
+# from where to look on, world. The machine as in match, but it stops when nothing is left of what it has read: finding the next place
+# where a match may start is faster
+def match.near = id * id * id * id * sw ; n.15 * quote.match.near.row * quote.match.near.stop * n.1 * n.0 * copy * copy * id * id * copy * id ; id * id * id * sw[2, 0, 4, 1, 8, 5, 3, 7, 6] * id * id ; id * id * id * id * id * byte.at * copy * id * id * id * copy * id ; id * id * id * sw[3, 1, 0, 2] * sw[4, 2, 3, 0, 1] * id * id ; id * id * id * plus * entry.at * id * id * id * cons * id ; id * id * id * id * copy * id * id * cons * id ; id * sw[3, 0, 1, 2] * id * id * id * sw ; lt * id * id * id * id * id * id * cons ; id * id * id * sw * id * id * id ; ite * id * id * id * cons ; id * id * sw * id ; id * id * id * cons ; id * id * cons ; id * cons ; run
+# where the needle or the window is, end, desk, world -> as match.near, world
+def match.here = n.0 * n.0 * n.0 * n.0 * id * copy * copy * copy ; id * id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * copy * get.from.here * copy * id ; id * sw * sw * id * id * id * id * id * sw ; id * id * id * id * id * id * id * copy * find.row * copy ; id * id * sw * sw * sw * sw[2, 1, 0] * id ; id * id * id * id * id * id * id * id * id * unpair * id * id ; sw * id * sw * sw * id * sw[2, 0, 1] * id * id ; id * id * id * id * id * id * id * id * copy * id * id * id * id ; id * sw[1, 2, 0] * sw[4, 1, 0, 3, 2] * id * sw * id * id ; id * id * byte.at * id * put.byte * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * id * id * copy * id * id * id ; id * sw * sw * sw[2, 0, 1] * sw ; id * id * id * id * id * get.row.first * id * id * id ; sw * sw * id * id * sw * id ; id * id * match.near * id ; id * id * unpair * id ; sw[2, 0, 4, 1, 3] ; id * put.byte ; cons
+def leading.all = id * del * del * del
+def leading.more = del * leading
+# the places that are ^ and where a match may start, desk, world -> with those that come right after one of them, as in ^^a
+def leading = copy * n.0 * quote.leading.all * quote.leading.more * copy * copy ; sw * id * sw[2, 4, 0, 1, 3] * id ; copy * followed * id * id * copy * copy ; sw * id * id * sw[1, 3, 0, 2] * id ; copy * id * id * id * get.carets * id * cons ; id * id * id * id * sw * id * id ; id * id * id * band * id * id * id ; id * id * bor * id * id * id ; id * id * copy * id * id * id ; sw[2, 0, 4, 1, 5, 3] * id ; eq * id * id * id * cons ; id * id * sw * id ; ite * cons ; run
+def closing.more = n.0 * copy * n.1 * n.0 * copy * copy ; id * sw * id * sw * sw * id ; id * copy * minus * id * id * id * copy * copy ; id * sw[3, 0, 2, 1] * sw * id * sw * id ; id * id * band * copy * id * id * desk.follow * id * copy * copy ; sw * sw[1, 3, 0, 5, 4, 2] * id * id * sw * id ; id * id * lowest * id * copy * id * id * id * id * get.dollars * get.finals ; sw[4, 0, 3, 1, 6, 2, 9, 7, 10, 11, 8, 5] ; closing * id * entry.at * id * band * bxor ; id * id * id * sw * id ; id * id * band * id * id ; id * sw * id * id ; id * eq * id * id ; id * ite ; bor
+def closing.end = del * n.0 * del * del
+# the places that are $, desk, world -> those that have one of them right after them where a match may end, as in a$$
+def closing = quote.closing.more * copy * quote.closing.end * cons ; sw[2, 0, 3, 1] * id ; ite * cons ; run
+def closed.all = del * id
+def closed.more = closed
+# desk, world -> world. Those are places where a match may end as well
+def closed = copy * quote.closed.all * quote.closed.more * copy ; id * sw[3, 0, 1, 2] * id ; get.finals * copy * id * id * copy ; id * sw[1, 2, 0] * sw * id ; copy * copy * id * get.dollars * id * copy ; sw[1, 3, 0, 4, 5, 2] * sw * id ; id * copy * id * id * closing * id * id ; id * sw * sw * id * id * id ; id * id * id * id * bor * id * id ; id * id * sw[1, 2, 0] * id * id ; id * id * id * copy * id * id * id ; id * sw[3, 1, 0, 5, 2, 4] * id ; eq * id * id * id * set.finals ; id * id * sw * id ; ite * cons ; run
+def machine.left = n.3 * id * id ; trouble ; unpair ; del * id
+def machine.all = del * id
+# desk, world -> world. Reads the pattern, and makes the first state
+def machine = copy * copy ; sw * id * id ; copy * get.needle.text * id ; sw[1, 2, 0] * id ; id * either ; id * unpair ; id * id * unpair ; id * id * id * unpair ; copy * id * id * id * unpair ; id * copy * id * id * id * id * copy ; sw[2, 3, 0, 7, 4, 1, 8, 5, 6] ; id * id * get.pattern.end * id * cons * id * id ; id * id * sw[1, 2, 4, 0, 3] ; id * id * id * id * quote.machine.all * quote.machine.left * lt * id ; id * id * id * id * sw[2, 1, 0] * id ; id * id * id * id * ite * id ; id * id * id * sw * id ; id * id * id * run * id ; copy * id * id * copy * id ; sw[1, 2, 0] * sw * id * id ; id * id * get.carets * copy * id * id ; id * id * sw * id * id * id ; copy * id * band * id * copy * id ; sw[1, 2, 3, 0] * sw * id * id ; id * id * leading * id * id * id ; copy * id * copy * id * id * id ; sw[1, 2, 3, 0] * sw[2, 0, 1] * id ; copy * id * set.carets.first * copy * id * copy ; sw[1, 2, 7, 0, 3, 5, 6, 4] * id ; copy * id * set.finals * id * id * n.0 * n.1 * band ; sw * sw * id * id * sw[2, 1, 0] ; id * closed * id * id * id * ite ; id * id * sw * sw ; copy * id * id * bor * id ; sw[1, 4, 0, 2, 3] * id ; id * set.match.all * id * id ; copy * copy * id * id ; sw * id * id * id * id ; id * n.m1 * get.carets * id * id * id ; id * sw * id * id * id ; id * bxor * id * id * id ; id * sw[1, 3, 0, 2] ; id * id * band * id ; copy * id * copy * id ; sw[1, 3, 0, 2] * id * id ; id * set.first * id * id ; copy * copy * id * id ; sw[1, 5, 4, 0, 2, 3] ; copy * followed * copy ; sw * sw * id ; id * n.m1 * get.carets * id * id ; id * sw * id * id ; id * bxor * id * id ; id * sw * id ; id * band * id ; sw * id ; set.row.start

@@ -1,0 +1,75 @@
+import relations.solutions.given
+
+# or(and(x, y), and(x, not(y))) = x
+rule halves : copy * copy ; id * sw * id ; and * id * not ; id * and ; or
+  = id * del
+
+# or(then(x, not(then(turn(x), y))), not(y)) = not(y)
+rule miss : copy * copy ; id * turn * id * not ; id * then * id ; id * not * id ; then * id ; or
+  = del * not
+
+# or(then(x, and(y, not(then(turn(x), z)))), not(z)) = not(z)
+rule miss_less : copy * id * copy ; id * sw * id * id ; id * id * turn * id * not ; id * id * then * id ; id * id * not * id ; id * and * id ; then * id ; or
+  = del * del * not
+
+# and(then(x, and(y, not(then(turn(x), z)))), z) = not(all)
+rule miss_none : copy * id * copy ; id * sw * id * id ; id * id * turn * id * id ; id * id * then * id ; id * id * not * id ; id * and * id ; then * id ; and
+  = all * del * del * del ; not
+
+# or(then(x, and(y, then(turn(x), z))), then(x, and(y, not(then(turn(x), z))))) = then(x, y)
+rule cut : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * turn * id * id * copy * id * id ; id * sw * id * id * sw * id ; id * id * then * id * id * turn * id ; id * and * id * id * then ; then * id * id * not ; id * id * and ; id * then ; or
+  = then * del
+
+# and(then(x, y), z) = and(then(x, and(y, then(turn(x), z))), z)
+rule cut_and : then * id ; and
+  = copy * id * copy ; id * sw * id * id ; id * id * turn * id * id ; id * id * then * id ; id * and * id ; then * id ; and
+
+# or(and(then(x, y), z), then(x, and(y, then(turn(x), z)))) = then(x, and(y, then(turn(x), z)))
+rule modular : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; then * id * copy * id * id ; id * id * id * sw * id ; and * id * id * turn * id ; id * id * id * then ; id * id * and ; id * then ; or
+  = copy * id * id ; id * sw * id ; id * id * turn * id ; id * id * then ; id * and ; then
+
+# or(then(turn(only(x)), then(only(x), y)), y) = y
+rule back_part : copy * copy ; only * only * id * id ; turn * then * id ; then * id ; or
+  = del * id
+
+# or(then(x, and(y, z)), and(then(x, y), then(x, z))) = and(then(x, y), then(x, z))
+rule over_less : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * and * copy * id * id ; id * id * id * sw * id ; then * then * then ; id * and ; or
+  = copy * id * id ; id * sw * id ; then * then ; and
+
+# or(and(then(only(x), y), then(only(x), z)), then(only(x), and(y, z))) = then(only(x), and(y, z))
+rule over_more : copy * copy * copy ; id * sw * sw * id ; only * id * copy * id * and ; id * id * id * sw * id ; then * only * id * only * id ; id * then * then ; and * id ; or
+  = only * and ; then
+
+# then(only(x), and(y, z)) = and(then(only(x), y), then(only(x), z))
+rule over_only : only * and ; then
+  = copy * id * id ; id * sw * id ; only * id * only * id ; then * then ; and
+
+# or(and(then(turn(x), all), y), then(turn(x), then(x, y))) = then(turn(x), then(x, y))
+rule back_more : all * copy * copy ; sw * sw * id ; turn * id * id * copy * id ; then * id * turn * then ; and * then ; or
+  = copy * id ; turn * then ; then
+
+# or(then(turn(only(x)), then(only(x), y)), and(then(turn(only(x)), all), y)) = and(then(turn(only(x)), all), y)
+rule back_less : copy * all * copy ; id * id * sw * id ; only * copy * id * id * id ; turn * only * only * id * id * id ; id * id * sw * id * id ; id * then * turn * id * id ; then * then * id ; id * and ; or
+  = only * all * id ; turn * id * id ; then * id ; and
+
+# then(turn(only(x)), then(only(x), y)) = and(through(only(x)), y)
+rule projection : copy * id ; only * only * id ; turn * then ; then
+  = only * id ; through * id ; and
+
+# solutions(then(only(x), y), then(only(x), z)) = then(only(x), solutions(y, z))
+rule filled : copy * id * id ; id * sw * id ; only * id * only * id ; then * then ; solutions
+  = only * solutions ; then
+
+# then(turn(only(x)), solutions(then(only(x), y), then(only(x), z))) = and(through(only(x)), solutions(y, z))
+rule round : copy * id * id ; only * copy * id * id ; id * id * sw * id ; turn * only * id * only * id ; id * then * then ; id * solutions ; then
+  = only * solutions ; through * id ; and
+
+# through(then(x, y)) = then(turn(y), through(x))
+rule through_two : then ; through
+  = sw ; turn * through ; then
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.solutions : solutions ; copy = copy * copy ; sw[0, 2, 1, 3] ; solutions * solutions
+rule drop.solutions : solutions ; del = del * del
+rule dup.through : through ; copy = copy ; through * through
+rule drop.through : through ; del = del

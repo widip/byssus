@@ -1,0 +1,93 @@
+# Computing with a state: chapter 7 of Programs as Diagrams (arXiv 2208.03817v4).
+#
+# A process takes a state and an input, and gives the next state and an output. Here it is a program
+#
+#     (state . input) -> (next state . output)
+#
+# The state can be anything: a number, the line of a program that is next, or the memory and what was printed.
+# state.program(process, state) is a program that has the state inside. Running it for one step gives the output, and
+# the program that is ready for the next step. So a program is all that has to be kept between two steps.
+# What is proved about these boxes is in stateful_laws.chyp.
+import lib.run
+import lib.category.traced.fixpoint
+
+gen quote.state.step : 0 -> 1
+gen quote.state.step.padded : 0 -> 1
+gen quote.state.fixed.step : 0 -> 1
+gen quote.state.world.step : 0 -> 1
+gen quote.state.pair.step : 0 -> 1
+gen quote.state.watch.step : 0 -> 1
+gen quote.state.process.step : 0 -> 1
+gen quote.state.all.more : 0 -> 1
+gen quote.state.all.end : 0 -> 1
+gen quote.state.trace.more : 0 -> 1
+gen quote.state.trace.end : 0 -> 1
+gen state.all : 2 -> 1
+gen state.trace : 3 -> 1
+
+
+# ------------------------------------------------------------ one step (7.1 and 7.3)
+# --- process, state, input -> next state, output
+def state.step.of = id * cons ; run ; unpair
+# --- program, input -> next program, output       (the evaluator that also updates the program, 7.3)
+def state.run = run ; unpair
+# --- the two halves of it (7.1)
+def state.next = state.run ; id * del
+def state.out = state.run ; del * id
+# --- the other way: the program that gives the next state and the one that gives the output -> process     (equation 7.1)
+# ((next . out) . (state . input)) -> (next state . output)
+def state.pair.step = unpair ; unpair * copy ; id * sw * id ; run * run ; cons
+def state.pair = quote.state.pair.step * cons ; pev
+
+# ------------------------------------------------------------ one process imitates another (7.2)
+# A simulation of q by r is a function s on states: a step of r from s(x) gives the same output as q from x, and ends in s(next state).
+# --- q, r, s, state, input -> 1 if that is so for this state and this input, or 0
+def state.simulated = sw * id * id * id ; id * id * copy * copy * copy ; sw[3, 0, 1, 4, 6, 2, 5] * id ; id * id * state.step.of * run * id ; id * sw * sw[1, 2, 0] ; run * state.step.of * id ; id * id * sw ; eq * eq ; mul
+
+# ------------------------------------------------------------ a process as a program (7.4)
+# (process . (this program itself . (state . input))) -> (this program with the next state . output)
+def state.step = unpair3 ; sw * id ; id * run ; id * unpair ; pev * id ; cons
+# --- process, state -> program
+def state.program = (quote.state.step * id ; pev ; fixpoint) * id ; pev
+
+# The other way: a function as a process whose state never changes. (function . (state . input)) -> (state . output)
+def state.fixed.step = unpair ; id * (copy ; fst * id) ; sw * id ; id * run ; cons
+# --- function on (state . input) -> process
+def state.fixed = quote.state.fixed.step * id ; pev
+
+# ------------------------------------------------------------ programs that show their state (7.5)
+# These programs are pairs (state . program). The first part is not run ("padding"); it says which state this is.
+# --- program with padding, input -> next program with padding, output
+def state.run.padded = snd * id ; state.run
+# (process . (this program itself . (state . input))) -> ((next state . this program with it) . output)
+def state.step.padded = unpair3 ; sw * id ; id * run ; id * unpair ; id * copy * id ; sw * id * id ; id * pev * id ; cons * id ; cons
+# --- process, state -> program with padding       (an "imperative" program: its state can be read back with fst)
+def state.imperative = id * copy ; sw * id ; id * ((quote.state.step.padded * id ; pev ; fixpoint) * id ; pev) ; cons
+# --- 7.5 again, the other way: any function from states to programs with padding gives a process. It runs the program of the
+# state for one step, and reads the next state back. Program that makes the programs -> process
+# (maker . (state . input)) -> (next state . output)
+def state.process.step = unpair3 ; run * id ; state.run.padded ; fst * id ; cons
+def state.process = quote.state.process.step * id ; pev
+
+# ------------------------------------------------------------ many steps: execution traces (7.1 and 7.3)
+# --- program, list of inputs -> (the program after the last step . list of outputs)
+def state.all.end = fst ; id * n.0 ; cons
+def state.all.more = unpair3 ; state.run * id ; sw * id ; id * (state.all ; unpair) ; sw * id ; pair3
+def state.all = cons ; copy ; ((snd ; pairp) * quote.state.all.more * quote.state.all.end ; ite) * id ; run
+# --- process, state, list of inputs -> (the state after the last step . list of outputs)
+def state.trace.end = snd ; fst ; id * n.0 ; cons
+def state.trace.more = unpair4 ; copy * id * id * id ; id * state.step.of * id ; id * id * sw ; state.trace * id ; unpair * id ; id * sw ; pair3
+def state.trace = pair3 ; copy ; ((snd ; snd ; pairp) * quote.state.trace.more * quote.state.trace.end ; ite) * id ; run
+# --- process -> a process that also shows each state it gets to: its output is (next state . output). A trace of it is the whole
+# trace of the book, x0 -a1/b1-> x1 -a2/b2-> x2 ...
+# (process . (state . input)) -> (next state . (next state . output))
+def state.watch.step = unpair ; run ; copy ; fst * id ; cons
+def state.watch = quote.state.watch.step * id ; pev
+
+# ------------------------------------------------------------ the world as a state
+# process.chyp hands the world (memory and output) from box to box, after the other values: (value . world) -> (value . world).
+# state.world makes a process of such a program, with the world as its state.
+# (program . (world . value)) -> (next world . value)
+def state.world.step = unpair ; id * (unpair ; sw ; cons) ; run ; unpair ; sw ; cons
+# --- program -> process
+def state.world = quote.state.world.step * id ; pev

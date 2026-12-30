@@ -1,0 +1,38 @@
+# 0 = 1: the law run_ite, written down under another name, with a program that never ends
+import lib.laws
+gen forever : 1 -> 1
+def forever = forever ; id * n.1 ; add
+gen quote.forever : 0 -> 1
+gen quote.zero : 0 -> 1
+def zero = del ; n.0
+rule run_forever : quote.forever * id ; run = forever
+rule run_zero    : quote.zero * id ; run = zero
+rule choose      : ite * id ; run = id * id * id * copy ; id * id * sw * id ; id * run * run ; ite
+# the program that is not taken is only a quote, so it may be erased
+rule drop_f : quote.forever ; del = id0
+rewrite pick : n.1 * quote.zero * quote.forever ; ite
+  = quote.zero * quote.forever ; id * del by ite_1
+  = quote.zero by drop_f
+rule copy_forever : forever ; copy = copy ; forever * forever
+rule minus_itself : copy ; sub = del ; n.0
+rule next_minus   : copy ; (id * n.1 ; add) * id ; sub = del ; n.1
+# zero(x) is zero(x) beside a forever(x) that is erased
+rewrite beside : zero
+  = quote.zero * id ; run by -run_zero
+  = n.1 * quote.zero * quote.forever * id ; ite * id ; run by -pick
+  = n.1 * quote.zero * quote.forever * copy ; id * id * sw * id ; id * run * run ; ite by choose
+  = quote.zero * quote.forever * copy ; id * sw * id ; run * run ; id * del by ite_1
+  = copy ; zero * (quote.forever * id ; run) ; id * del by run_zero
+  = copy ; zero * forever ; id * del by run_forever
+# and beside an erased forever(x), 0 is 1: forever(x) - forever(x) and (forever(x) + 1) - forever(x)
+rewrite zero_is_one : del ; n.0
+  = zero by -zero_def
+  = copy ; zero * forever ; id * del by beside
+  = copy ; del * forever ; n.0 * del by zero_def
+  = forever ; del ; n.0 by copy_del_l
+  = forever ; copy ; sub by -minus_itself
+  = copy ; forever * forever ; sub by copy_forever
+  = copy ; (forever ; id * n.1 ; add) * forever ; sub by forever_def
+  = forever ; copy ; (id * n.1 ; add) * id ; sub by -copy_forever
+  = forever ; del ; n.1 by next_minus
+  = copy ; del * forever ; n.1 * del by -copy_del_l

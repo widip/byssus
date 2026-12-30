@@ -1,0 +1,70 @@
+import relations.fixed.given
+
+# then(all, then(all, x)) = then(all, x)
+rule fixed_twice : all * all * id ; id * then ; then
+  = all * id ; then
+
+# or(then(x, then(all, y)), then(all, y)) = then(all, y)
+rule fixed_back : id * all * all * copy ; id * id * sw * id ; id * then * then ; then * id ; or
+  = all * del * id ; then
+
+# or(then(x, and(then(all, y), z)), and(then(all, y), then(x, z))) = and(then(all, y), then(x, z))
+rule fixed_less : all * copy * all * copy * copy ; sw * sw[2, 4, 1, 3, 0] * id ; id * then * id * then * then ; id * and * and ; then * id ; or
+  = sw * id ; all * id * then ; then * id ; and
+
+# or(and(then(all, x), then(y, z)), then(y, and(z, then(turn(y), then(all, x))))) = then(y, and(z, then(turn(y), then(all, x))))
+rule fixed_reach : all * copy * all * copy * copy ; id * id * sw[2, 4, 1, 0, 3] * id ; then * then * then * copy * id ; id * id * sw[1, 3, 0, 2] ; and * id * id * id * turn ; id * id * id * sw ; id * id * id * then ; id * id * and ; id * then ; or
+  = sw[2, 1, 0] ; all * id * copy * id ; sw[2, 1, 0] * sw ; id * id * then * turn ; id * id * sw ; id * id * then ; id * and ; then
+
+# or(and(x, then(turn(y), then(all, z))), and(then(all, z), x)) = and(then(all, z), x)
+rule fixed_inner : sw * id ; all * turn * copy * all * copy ; sw[2, 1, 0] * sw[2, 1, 3, 0] ; id * id * then * then * id ; id * then * and ; and * id ; or
+  = sw * id ; all * del * id * id ; id * sw ; then * id ; and
+
+# or(and(then(all, x), then(y, z)), then(y, and(then(all, x), z))) = then(y, and(then(all, x), z))
+rule fixed_more : all * copy * copy * all * copy ; id * id * sw[1, 4, 2, 3, 0] * id ; then * then * id * then * id ; and * id * and ; id * then ; or
+  = sw * id ; id * all * id * id ; id * then * id ; id * and ; then
+
+# then(x, and(then(all, y), z)) = and(then(all, y), then(x, z))
+rule fixed_over : id * all * id * id ; id * then * id ; id * and ; then
+  = sw * id ; all * id * then ; then * id ; and
+
+# then(x, fork(then(all, y), z)) = fork(then(all, y), then(x, z))
+rule fixed_fork : id * all * id * id ; id * then * id ; id * fork ; then
+  = sw * id ; all * id * then ; then * id ; fork
+
+# then(all, fork(then(all, x), then(all, y))) = fork(then(all, x), then(all, y))
+rule fixed_two : all * all * id * all * id ; id * then * then ; id * fork ; then
+  = all * id * all * id ; then * then ; fork
+
+# or(then(turn(then(only(x), only(y))), then(only(x), only(y))), same) = same
+rule maps_then : same * copy * copy ; sw * sw * id ; only * id * only * only * only ; id * sw * id * id ; then * id * then ; turn * id * id ; id * sw ; then * id ; or
+  = same * del * del
+
+# or(then(x, not(then(turn(x), x))), not(x)) = not(x)
+rule apart_use : copy ; id * copy ; id * turn * copy ; id * then * not ; id * not * id ; then * id ; or
+  = not
+
+# or(not(same), not(then(turn(then(only(x), only(y))), then(only(x), only(y))))) = not(then(turn(then(only(x), only(y))), then(only(x), only(y))))
+rule then_apart : same * copy * copy ; id * id * sw * id ; not * only * only * only * only ; id * then * then ; id * turn * id ; id * then ; id * not ; or
+  = copy * copy ; id * sw * id ; only * only * only * only ; then * then ; turn * id ; then ; not
+
+# or(then(then(only(x), only(y)), not(same)), not(then(only(x), only(y)))) = not(then(only(x), only(y)))
+rule then_apart_less : copy * same * copy ; id * sw[2, 1, 0] * id ; only * only * not * only * only ; then * id * then ; then * not ; or
+  = only * only ; then ; not
+
+# only(then(only(x), only(y))) = then(only(x), only(y))
+rule only_then : only * only ; then ; only
+  = only * only ; then
+
+# or(not(same), not(then(turn(fork(only(x), only(y))), fork(only(x), only(y))))) = not(then(turn(fork(only(x), only(y))), fork(only(x), only(y))))
+rule fork_apart : same * copy * copy ; id * id * sw * id ; not * only * only * only * only ; id * fork * fork ; id * turn * id ; id * then ; id * not ; or
+  = copy * copy ; id * sw * id ; only * only * only * only ; fork * fork ; turn * id ; then ; not
+
+# or(then(fork(only(x), only(y)), not(same)), not(fork(only(x), only(y)))) = not(fork(only(x), only(y)))
+rule fork_apart_less : copy * same * copy ; id * sw[2, 1, 0] * id ; only * only * not * only * only ; fork * id * fork ; then * not ; or
+  = only * only ; fork ; not
+
+# only(fork(only(x), only(y))) = fork(only(x), only(y))
+rule only_fork : only * only ; fork ; only
+  = only * only ; fork
+

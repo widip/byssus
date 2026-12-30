@@ -1,0 +1,177 @@
+# Rules about and, or, xor that only `byssus equal` uses. They do not make a program cheaper, but bring two
+# programs to the same form.
+import lib.x86.logical.optimize
+
+gen n.m9223372036854775808 : 0 -> 1
+
+# --- cuts to 32 bits that are not needed, as in x86/registers/width.chyp
+rewrite low_and_low_l : x86_low32 * id ; x86_and ; x86_low32
+  = x86_low32 * id ; band ; x86_low32 by x86_and_def
+  = n.32 * id * id ; wrap * id ; band ; x86_low32 by x86_low32_def
+  = n.32 * n.32 * id * id ; id * wrap * id ; id * band ; wrap by x86_low32_def
+  = n.32 * id * id ; copy * id * id ; id * wrap * id ; id * band ; wrap by simp(+nodefs, dup_n.32)
+  = n.32 * band ; wrap by cut_and
+  = band ; x86_low32 by -x86_low32_def
+  = x86_and ; x86_low32 by -x86_and_def
+rewrite zero_and_low_l : x86_low32 * id ; x86_and ; x86_zero32
+  = x86_low32 * id ; x86_and ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_and ; x86_low32 ; x86_zero32 by low_and_low_l
+  = x86_and ; x86_zero32 by zero32_low32
+rewrite low_and_zero_l : x86_zero32 * id ; x86_and ; x86_low32
+  = x86_zero32 * id ; x86_and ; x86_zero32 ; x86_low32 by -low32_zero32
+  = x86_zero32 * id ; x86_low32 * id ; x86_and ; x86_zero32 ; x86_low32 by -zero_and_low_l
+  = x86_zero32 * id ; x86_low32 * id ; band ; x86_zero32 ; x86_low32 by x86_and_def
+  = x86_low32 * id ; band ; x86_zero32 ; x86_low32 by low32_zero32
+  = x86_low32 * id ; x86_and ; x86_zero32 ; x86_low32 by -x86_and_def
+  = x86_and ; x86_zero32 ; x86_low32 by zero_and_low_l
+  = x86_and ; x86_low32 by low32_zero32
+rewrite zero_and_zero_l : x86_zero32 * id ; x86_and ; x86_zero32
+  = x86_zero32 * id ; x86_and ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_zero32 * id ; x86_low32 * id ; x86_and ; x86_low32 ; x86_zero32 by -low_and_low_l
+  = x86_zero32 * id ; x86_low32 * id ; band ; x86_low32 ; x86_zero32 by x86_and_def
+  = x86_low32 * id ; band ; x86_low32 ; x86_zero32 by low32_zero32
+  = x86_low32 * id ; x86_and ; x86_low32 ; x86_zero32 by -x86_and_def
+  = x86_and ; x86_low32 ; x86_zero32 by low_and_low_l
+  = x86_and ; x86_zero32 by zero32_low32
+rewrite low_and_low_r : id * x86_low32 ; x86_and ; x86_low32
+  = id * x86_low32 ; band ; x86_low32 by x86_and_def
+  = sw ; x86_low32 * id ; band ; x86_low32 by -and_turn
+  = sw ; x86_low32 * id ; x86_and ; x86_low32 by -x86_and_def
+  = sw ; x86_and ; x86_low32 by low_and_low_l
+  = sw ; band ; x86_low32 by x86_and_def
+  = band ; x86_low32 by and_turn
+  = x86_and ; x86_low32 by -x86_and_def
+rewrite zero_and_low_r : id * x86_low32 ; x86_and ; x86_zero32
+  = id * x86_low32 ; x86_and ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_and ; x86_low32 ; x86_zero32 by low_and_low_r
+  = x86_and ; x86_zero32 by zero32_low32
+rewrite low_and_zero_r : id * x86_zero32 ; x86_and ; x86_low32
+  = id * x86_zero32 ; x86_and ; x86_zero32 ; x86_low32 by -low32_zero32
+  = id * x86_zero32 ; id * x86_low32 ; x86_and ; x86_zero32 ; x86_low32 by -zero_and_low_r
+  = id * x86_zero32 ; id * x86_low32 ; band ; x86_zero32 ; x86_low32 by x86_and_def
+  = id * x86_low32 ; band ; x86_zero32 ; x86_low32 by low32_zero32
+  = id * x86_low32 ; x86_and ; x86_zero32 ; x86_low32 by -x86_and_def
+  = x86_and ; x86_zero32 ; x86_low32 by zero_and_low_r
+  = x86_and ; x86_low32 by low32_zero32
+rewrite zero_and_zero_r : id * x86_zero32 ; x86_and ; x86_zero32
+  = id * x86_zero32 ; band ; x86_zero32 by x86_and_def
+  = sw ; x86_zero32 * id ; band ; x86_zero32 by -and_turn
+  = sw ; x86_zero32 * id ; x86_and ; x86_zero32 by -x86_and_def
+  = sw ; x86_and ; x86_zero32 by zero_and_zero_l
+  = sw ; band ; x86_zero32 by x86_and_def
+  = band ; x86_zero32 by and_turn
+  = x86_and ; x86_zero32 by -x86_and_def
+rewrite low_or_low_l : x86_low32 * id ; x86_or ; x86_low32
+  = x86_low32 * id ; bor ; x86_low32 by x86_or_def
+  = n.32 * id * id ; wrap * id ; bor ; x86_low32 by x86_low32_def
+  = n.32 * n.32 * id * id ; id * wrap * id ; id * bor ; wrap by x86_low32_def
+  = n.32 * id * id ; copy * id * id ; id * wrap * id ; id * bor ; wrap by simp(+nodefs, dup_n.32)
+  = n.32 * bor ; wrap by cut_or
+  = bor ; x86_low32 by -x86_low32_def
+  = x86_or ; x86_low32 by -x86_or_def
+rewrite zero_or_low_l : x86_low32 * id ; x86_or ; x86_zero32
+  = x86_low32 * id ; x86_or ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_or ; x86_low32 ; x86_zero32 by low_or_low_l
+  = x86_or ; x86_zero32 by zero32_low32
+rewrite low_or_low_r : id * x86_low32 ; x86_or ; x86_low32
+  = sw ; x86_low32 * id ; x86_or ; x86_low32 by -or_comm
+  = sw ; x86_or ; x86_low32 by low_or_low_l
+  = x86_or ; x86_low32 by or_comm
+rewrite zero_or_low_r : id * x86_low32 ; x86_or ; x86_zero32
+  = sw ; x86_low32 * id ; x86_or ; x86_zero32 by -or_comm
+  = sw ; x86_or ; x86_zero32 by zero_or_low_l
+  = x86_or ; x86_zero32 by or_comm
+rewrite low_or_zero_l : x86_zero32 * id ; x86_or ; x86_low32
+  = sw ; id * x86_zero32 ; x86_or ; x86_low32 by -or_comm
+  = sw ; id * x86_zero32 ; id * x86_low32 ; x86_or ; x86_low32 by -low_or_low_r
+  = sw ; id * x86_zero32 ; id * x86_low32 ; bor ; x86_low32 by x86_or_def
+  = sw ; id * x86_low32 ; bor ; x86_low32 by low32_zero32
+  = sw ; id * x86_low32 ; x86_or ; x86_low32 by -x86_or_def
+  = sw ; x86_or ; x86_low32 by low_or_low_r
+  = x86_or ; x86_low32 by -or_comm
+rewrite zero_or_zero_l : x86_zero32 * id ; x86_or ; x86_zero32
+  = x86_zero32 * id ; bor ; x86_zero32 by x86_or_def
+  = x86_zero32 * id ; bor ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_zero32 * id ; x86_or ; x86_low32 ; x86_zero32 by -x86_or_def
+  = x86_zero32 * id ; x86_low32 * id ; x86_or ; x86_low32 ; x86_zero32 by -low_or_low_l
+  = x86_zero32 * id ; x86_low32 * id ; bor ; x86_low32 ; x86_zero32 by x86_or_def
+  = x86_zero32 * id ; x86_low32 * id ; bor ; x86_zero32 by zero32_low32
+  = sw ; id * x86_zero32 ; id * x86_low32 ; bor ; x86_zero32 by or_turn
+  = sw ; id * x86_low32 ; bor ; x86_zero32 by low32_zero32
+  = x86_low32 * id ; bor ; x86_zero32 by -or_turn
+  = x86_low32 * id ; bor ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_low32 * id ; x86_or ; x86_low32 ; x86_zero32 by -x86_or_def
+  = x86_or ; x86_low32 ; x86_zero32 by low_or_low_l
+  = bor ; x86_low32 ; x86_zero32 by x86_or_def
+  = bor ; x86_zero32 by zero32_low32
+  = x86_or ; x86_zero32 by -x86_or_def
+rewrite low_or_zero_r : id * x86_zero32 ; x86_or ; x86_low32
+  = sw ; x86_zero32 * id ; x86_or ; x86_low32 by -or_comm
+  = sw ; x86_or ; x86_low32 by low_or_zero_l
+  = x86_or ; x86_low32 by or_comm
+rewrite zero_or_zero_r : id * x86_zero32 ; x86_or ; x86_zero32
+  = sw ; x86_zero32 * id ; x86_or ; x86_zero32 by -or_comm
+  = sw ; x86_or ; x86_zero32 by zero_or_zero_l
+  = x86_or ; x86_zero32 by or_comm
+rewrite low_xor_low_l : x86_low32 * id ; x86_xor ; x86_low32
+  = x86_low32 * id ; bxor ; x86_low32 by x86_xor_def
+  = n.32 * id * id ; wrap * id ; bxor ; x86_low32 by x86_low32_def
+  = n.32 * n.32 * id * id ; id * wrap * id ; id * bxor ; wrap by x86_low32_def
+  = n.32 * id * id ; copy * id * id ; id * wrap * id ; id * bxor ; wrap by simp(+nodefs, dup_n.32)
+  = n.32 * bxor ; wrap by cut_xor
+  = bxor ; x86_low32 by -x86_low32_def
+  = x86_xor ; x86_low32 by -x86_xor_def
+rewrite zero_xor_low_l : x86_low32 * id ; x86_xor ; x86_zero32
+  = x86_low32 * id ; x86_xor ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_xor ; x86_low32 ; x86_zero32 by low_xor_low_l
+  = x86_xor ; x86_zero32 by zero32_low32
+rewrite low_xor_zero_l : x86_zero32 * id ; x86_xor ; x86_low32
+  = x86_zero32 * id ; x86_low32 * id ; x86_xor ; x86_low32 by -low_xor_low_l
+  = x86_zero32 * id ; x86_low32 * id ; bxor ; x86_low32 by x86_xor_def
+  = x86_low32 * id ; bxor ; x86_low32 by low32_zero32
+  = x86_low32 * id ; x86_xor ; x86_low32 by -x86_xor_def
+  = x86_xor ; x86_low32 by low_xor_low_l
+rewrite zero_xor_zero_l : x86_zero32 * id ; x86_xor ; x86_zero32
+  = x86_zero32 * id ; bxor ; x86_zero32 by x86_xor_def
+  = x86_zero32 * id ; bxor ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_zero32 * id ; x86_xor ; x86_low32 ; x86_zero32 by -x86_xor_def
+  = x86_zero32 * id ; x86_low32 * id ; x86_xor ; x86_low32 ; x86_zero32 by -low_xor_low_l
+  = x86_zero32 * id ; x86_low32 * id ; bxor ; x86_low32 ; x86_zero32 by x86_xor_def
+  = x86_zero32 * id ; x86_low32 * id ; bxor ; x86_zero32 by zero32_low32
+  = sw ; id * x86_zero32 ; id * x86_low32 ; bxor ; x86_zero32 by xor_turn
+  = sw ; id * x86_low32 ; bxor ; x86_zero32 by low32_zero32
+  = x86_low32 * id ; bxor ; x86_zero32 by -xor_turn
+  = x86_low32 * id ; bxor ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_low32 * id ; x86_xor ; x86_low32 ; x86_zero32 by -x86_xor_def
+  = x86_xor ; x86_low32 ; x86_zero32 by low_xor_low_l
+  = bxor ; x86_low32 ; x86_zero32 by x86_xor_def
+  = bxor ; x86_zero32 by zero32_low32
+  = x86_xor ; x86_zero32 by -x86_xor_def
+rewrite low_xor_low_r : id * x86_low32 ; x86_xor ; x86_low32
+  = sw ; x86_low32 * id ; x86_xor ; x86_low32 by -xor_comm
+  = sw ; x86_xor ; x86_low32 by low_xor_low_l
+  = x86_xor ; x86_low32 by xor_comm
+rewrite zero_xor_low_r : id * x86_low32 ; x86_xor ; x86_zero32
+  = sw ; x86_low32 * id ; x86_xor ; x86_zero32 by -xor_comm
+  = sw ; x86_xor ; x86_zero32 by zero_xor_low_l
+  = x86_xor ; x86_zero32 by xor_comm
+rewrite low_xor_zero_r : id * x86_zero32 ; x86_xor ; x86_low32
+  = sw ; x86_zero32 * id ; x86_xor ; x86_low32 by -xor_comm
+  = sw ; x86_xor ; x86_low32 by low_xor_zero_l
+  = x86_xor ; x86_low32 by xor_comm
+rewrite zero_xor_zero_r : id * x86_zero32 ; x86_xor ; x86_zero32
+  = sw ; x86_zero32 * id ; x86_xor ; x86_zero32 by -xor_comm
+  = sw ; x86_xor ; x86_zero32 by zero_xor_zero_l
+  = x86_xor ; x86_zero32 by xor_comm
+
+# --- A sum written as `or`: the last two bits of 100*x are 0, so 100*x | 3 = 100*x + 3.
+#
+# clang -O3 writes sums this way. The rule asks first whether k only has bits below the
+# lowest bit of c, so it holds for every c and k. It is only used where both are known and
+# the answer is yes. It is not proved: `byssus check` runs it, and so do the tests.
+# c | -c has the lowest bit of c and all those above it; the last number adds the sign
+def x86_disjoint = copy * id ; id * (n.0 * id ; x86_sub64) * id ; x86_or * id ; (id * n.m9223372036854775808 ; x86_or) * id ; x86_and * n.0 ; eq
+
+# a, c, k -> a*c | k
+rule or_as_sum : x86_mul64 * id ; x86_or
+  = id * copy * copy ; sw[2, 3, 0, 1] * id ; x86_disjoint * x86_mul64 * copy ; id * copy * id * id ; id * id * sw * id ; id * x86_add64 * x86_or ; ite

@@ -1,0 +1,43 @@
+# swap has no fixpoint: for every regex r, r and swap(r) differ on the empty text (swap_no_fixpoint; list.end is the end of any list, 0 for
+# a text). In a language with programs that use their own text there would be a fixpoint.
+# A script found the steps, and the chyp kernel checks them.
+import swap
+gen n.97 : 0 -> 1
+gen quote.regex.ends : 0 -> 1
+
+rule regex.run_ends : quote.regex.ends * id ; run = regex.ends
+rule regex.dup_quote.ends : quote.regex.ends ; copy = quote.regex.ends * quote.regex.ends
+rule regex.drop_a : regex.a ; del = id0
+rule regex.drop_n.97 : n.97 ; del = id0
+rewrite regex.ends_swap :
+  regex.swap ; regex.ends
+  = regex.ends * regex.a * regex.a ; id * id * regex.star ; ite ; regex.ends by regex.swap_def
+  = regex.ends * quote.regex.ends * regex.a * regex.a ; id * id * id * regex.star ; sw * id * id ; id * ite ; run by -regex.run_ends
+  = regex.ends * regex.a * quote.regex.ends * regex.a ; id * id * copy * regex.star ; id * sw * id * id ; id * run * run ; ite by regex.ite_into
+  = regex.ends * quote.regex.ends * regex.a * quote.regex.ends * regex.a ; id * run * id * regex.star ; id * id * run ; ite by regex.dup_quote.ends
+  = regex.ends * regex.a * quote.regex.ends * regex.a ; id * regex.ends * id * regex.star ; id * id * run ; ite by regex.run_ends
+  = regex.ends * regex.a * regex.a ; id * regex.ends * regex.star ; id * id * regex.ends ; ite by regex.run_ends
+  = regex.ends * regex.a * regex.a * n.1 ; id * del * regex.ends * id ; ite by regex.ends_star
+  = regex.ends * n.1 * regex.a ; id * id * regex.ends ; id * sw ; ite by regex.drop_a
+  = regex.ends * n.97 * n.1 ; id * regex.letter * id ; id * regex.ends * id ; ite by regex.a_def
+  = n.97 * regex.ends * n.0 * n.1 ; del * ite by regex.ends_letter
+  = regex.ends * n.0 * n.1 ; ite by regex.drop_n.97
+  = regex.ends ; regex.not by -regex.not_def
+rule regex.copy_ends : regex.ends ; copy = copy ; regex.ends * regex.ends
+rule regex.del_ends : regex.ends ; del = del
+rewrite regex.swap_other :
+  copy ; regex.ends * regex.swap ; id * regex.ends ; eq
+  = copy ; regex.ends * regex.ends ; id * regex.not ; eq by regex.ends_swap
+  = regex.ends ; copy ; id * regex.not ; eq by -regex.copy_ends
+  = regex.ends ; copy ; sw ; id * regex.not ; eq by copy_comm
+  = regex.ends * n.0 ; del * id by regex.not_other
+  = n.0 * del by regex.del_ends
+rewrite regex.swap_no_fixpoint :
+  copy * list.end ; id * regex.swap * copy ; id * sw * id ; regex.match.back * regex.match.back ; eq
+  = copy * copy ; id * sw * id ; id * list.end * regex.swap * list.end ; regex.match.back * regex.match.back ; eq by regex.copy_list.end
+  = copy * copy ; id * sw * id ; id * list.end * regex.swap * list.end ; regex.after * regex.match.back ; regex.ends * id ; eq by regex.match.back_def
+  = copy * copy ; id * sw * id ; regex.ends * del * regex.swap * list.end ; id * regex.match.back ; eq by regex.after_end
+  = copy * list.end ; regex.ends * regex.swap * id ; id * regex.match.back ; eq by copy_del_l
+  = copy * list.end ; regex.ends * regex.swap * id ; id * regex.after ; id * regex.ends ; eq by regex.match.back_def
+  = copy * del ; regex.ends * regex.swap ; id * regex.ends ; eq by regex.after_end
+  = del * n.0 * del by regex.swap_other

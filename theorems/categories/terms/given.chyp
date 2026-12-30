@@ -1,0 +1,91 @@
+# Lambda terms up to beta and eta. Variables are counted: `here` is the nearest one, put(here, up) the next.
+#
+#   call(t, u)   lam(t)   two(t, u)   one(t)   other(t)      application, function, pair, its halves
+#   put(t, s)    t with s in place of its variables          on(t, s)     t for the nearest variable, s for the others
+#   keep         every variable stays                        up           every variable counts one more
+#   both(s, r)   first s, then r
+#
+# The put_ laws are the clauses that compute a substitution (Abadi, Cardelli, Curien and Levy, 1991), beta and eta are the last two.
+# Types are left out here too.
+
+gen copy : 1 -> 2
+gen del : 1 -> 0
+gen put : 2 -> 1
+gen here : 0 -> 1
+gen on : 2 -> 1
+gen both : 2 -> 1
+gen up : 0 -> 1
+gen keep : 0 -> 1
+gen call : 2 -> 1
+gen lam : 1 -> 1
+gen two : 2 -> 1
+gen one : 1 -> 1
+gen other : 1 -> 1
+
+# ------------------------------------------------------------ axioms
+# put(here, on(x, y)) = x
+rule here_on : here * on ; put = id * del
+# both(up, on(x, y)) = y
+rule up_on : up * on ; both = del * id
+# put(x, keep) = x
+rule put_keep : id * keep ; put = id
+# put(put(x, y), z) = put(x, both(y, z))
+rule put_put : put * id ; put = id * both ; put
+# both(keep, x) = x
+rule keep_both : keep * id ; both = id
+# both(x, keep) = x
+rule both_keep : id * keep ; both = id
+# both(both(x, y), z) = both(x, both(y, z))
+rule both_assoc : both * id ; both = id * both ; both
+# both(on(x, y), z) = on(put(x, z), both(y, z))
+rule both_on : on * id ; both = id * id * copy ; id * sw * id ; put * both ; on
+# on(put(here, x), both(up, x)) = x
+rule on_all : here * up * copy ; id * sw * id ; put * both ; on = id
+# put(call(x, y), z) = call(put(x, z), put(y, z))
+rule put_call : call * id ; put = id * id * copy ; id * sw * id ; put * put ; call
+# put(lam(x), y) = lam(put(x, on(here, both(y, up))))
+rule put_lam : lam * id ; put = id * here * up * id ; id * id * sw ; id * id * both ; id * on ; put ; lam
+# put(two(x, y), z) = two(put(x, z), put(y, z))
+rule put_two : two * id ; put = id * id * copy ; id * sw * id ; put * put ; two
+# put(one(x), y) = one(put(x, y))
+rule put_one : one * id ; put = put ; one
+# put(other(x), y) = other(put(x, y))
+rule put_other : other * id ; put = put ; other
+# one(two(x, y)) = x
+rule one_two : two ; one = id * del
+# other(two(x, y)) = y
+rule other_two : two ; other = del * id
+# two(one(x), other(x)) = x
+rule two_all : copy ; one * other ; two = id
+# call(lam(x), y) = put(x, on(y, keep))
+rule beta : lam * id ; call = id * id * keep ; id * on ; put
+# lam(call(put(x, up), here)) = x
+rule eta : id * up * here ; put * id ; call ; lam = id
+
+# ------------------------------------------------------------ values can be copied and erased
+rule copy_assoc : copy ; copy * id = copy ; id * copy
+rule copy_comm : copy ; sw = copy
+rule copy_del_l : copy ; del * id = id
+rule copy_del_r : copy ; id * del = id
+rule dup.put : put ; copy = copy * copy ; sw[0, 2, 1, 3] ; put * put
+rule drop.put : put ; del = del * del
+rule dup.here : here ; copy = here * here
+rule drop.here : here ; del = id0
+rule dup.on : on ; copy = copy * copy ; sw[0, 2, 1, 3] ; on * on
+rule drop.on : on ; del = del * del
+rule dup.both : both ; copy = copy * copy ; sw[0, 2, 1, 3] ; both * both
+rule drop.both : both ; del = del * del
+rule dup.up : up ; copy = up * up
+rule drop.up : up ; del = id0
+rule dup.keep : keep ; copy = keep * keep
+rule drop.keep : keep ; del = id0
+rule dup.call : call ; copy = copy * copy ; sw[0, 2, 1, 3] ; call * call
+rule drop.call : call ; del = del * del
+rule dup.lam : lam ; copy = copy ; lam * lam
+rule drop.lam : lam ; del = del
+rule dup.two : two ; copy = copy * copy ; sw[0, 2, 1, 3] ; two * two
+rule drop.two : two ; del = del * del
+rule dup.one : one ; copy = copy ; one * one
+rule drop.one : one ; del = del
+rule dup.other : other ; copy = copy ; other * other
+rule drop.other : other ; del = del

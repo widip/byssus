@@ -1,0 +1,103 @@
+# "Programs as Diagrams", sections 4.3.4 and 4.3.5: recursion.
+#
+# A sequence of functions is given by the first one, g, and a program h that makes the value at n + 1 from n, the value at n,
+# and x:  f(0, x) = g(x)  and  f(n + 1, x) = h(n, f(n, x), x)
+import lib.pure.induction
+
+# --- the input y is ((g . h) . (n . x))
+def pure.recur.test = unpair ; del * unpair ; pure.is.zero * del
+def pure.recur.yes  = unpair ; del * unpair ; fst * snd ; run
+def pure.recur.no   = unpair4 ; id * copy * (pure.before ; copy) * copy ; id * id * snd * id * id * id * id ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * run * id ; id * id * cons ; id * cons ; run
+gen quote.pure.recur.test : 0 -> 1
+rule pure.run_recur_test  : quote.pure.recur.test * id ; run = pure.recur.test
+rule pure.copy_recur_test : quote.pure.recur.test ; copy = quote.pure.recur.test * quote.pure.recur.test
+rule pure.del_recur_test  : quote.pure.recur.test ; del = id0
+gen quote.pure.recur.yes : 0 -> 1
+rule pure.run_recur_yes  : quote.pure.recur.yes * id ; run = pure.recur.yes
+rule pure.copy_recur_yes : quote.pure.recur.yes ; copy = quote.pure.recur.yes * quote.pure.recur.yes
+rule pure.del_recur_yes  : quote.pure.recur.yes ; del = id0
+gen quote.pure.recur.no : 0 -> 1
+rule pure.run_recur_no  : quote.pure.recur.no * id ; run = pure.recur.no
+rule pure.copy_recur_no : quote.pure.recur.no ; copy = quote.pure.recur.no * quote.pure.recur.no
+rule pure.del_recur_no  : quote.pure.recur.no ; del = id0
+
+def pure.recur.program = quote.pure.recur.test * quote.pure.recur.yes * quote.pure.recur.no ; pure.again
+def pure.recur.go = id * quote.pure.recur.yes * quote.pure.recur.no * (pure.recur.program * id ; cons) ; pure.ite * id ; run      # answer, y -> yes or no goes on
+
+rewrite pure.run_recur :                       # first the test, then one of the two
+  pure.recur.program * id ; run
+  = quote.pure.recur.test * quote.pure.recur.yes * quote.pure.recur.no * id ; pure.again * id ; run by pure.recur.program_def
+  = quote.pure.recur.test * quote.pure.recur.yes * quote.pure.recur.no * id ; copy * copy * copy * id ; id * sw * sw * id * id ; id * id * sw * id * id * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.recur.test * (quote.pure.recur.yes ; copy) * (quote.pure.recur.no ; copy) * quote.pure.recur.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_recur_test
+  = quote.pure.recur.test * quote.pure.recur.yes * quote.pure.recur.yes * (quote.pure.recur.no ; copy) * quote.pure.recur.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_recur_yes
+  = quote.pure.recur.test * quote.pure.recur.yes * quote.pure.recur.no * quote.pure.recur.test * quote.pure.recur.yes * quote.pure.recur.no * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_recur_no
+  = copy ; quote.pure.recur.test * id * quote.pure.recur.yes * quote.pure.recur.no * pure.recur.program * id ; run * id * id * cons ; pure.ite * id ; run by -pure.recur.program_def
+  = copy ; pure.recur.test * id ; id * quote.pure.recur.yes * quote.pure.recur.no * (pure.recur.program * id ; cons) ; pure.ite * id ; run by pure.run_recur_test
+  = copy ; pure.recur.test * id ; pure.recur.go by -pure.recur.go_def
+rewrite pure.go_recur_yes :
+  quote.pure.yes * id ; pure.recur.go
+  = quote.pure.yes * quote.pure.recur.yes * quote.pure.recur.no * (pure.recur.program * id ; cons) ; pure.ite * id ; run by pure.recur.go_def
+  = quote.pure.recur.yes * quote.pure.recur.no * (pure.recur.program * id ; cons) ; id * del * id ; run by pure.if_true
+  = quote.pure.recur.yes * (pure.recur.program * id ; cons) ; run by pure.del_recur_no
+  = pure.recur.program * id ; cons ; pure.recur.yes by pure.run_recur_yes
+rewrite pure.go_recur_no :
+  quote.pure.no * id ; pure.recur.go
+  = quote.pure.no * quote.pure.recur.yes * quote.pure.recur.no * (pure.recur.program * id ; cons) ; pure.ite * id ; run by pure.recur.go_def
+  = quote.pure.recur.yes * quote.pure.recur.no * (pure.recur.program * id ; cons) ; del * id * id ; run by pure.if_false
+  = quote.pure.recur.no * (pure.recur.program * id ; cons) ; run by pure.del_recur_yes
+  = pure.recur.program * id ; cons ; pure.recur.no by pure.run_recur_no
+rewrite pure.del_recur_program :
+  pure.recur.program ; del
+  = quote.pure.recur.test * quote.pure.recur.yes * quote.pure.recur.no ; pure.again ; del by pure.recur.program_def
+  = quote.pure.recur.test * quote.pure.recur.yes * quote.pure.recur.no ; del * del * del by pure.del_again
+  = quote.pure.recur.yes * quote.pure.recur.no ; del * del by pure.del_recur_test
+  = quote.pure.recur.no ; del by pure.del_recur_yes
+  = id0 by pure.del_recur_no
+
+def pure.recur = cons * cons ; cons ; pure.recur.program * id ; run       # g, h, n, x -> the n-th function at x
+
+rewrite pure.recur_zero :                        # the first function is g
+  id * id * pure.zero * id ; pure.recur
+  = cons * (pure.zero * id ; cons) ; cons ; pure.recur.program * id ; run by pure.recur_def
+  = cons * (pure.zero * id ; cons) ; cons ; copy ; pure.recur.test * id ; pure.recur.go by pure.run_recur
+  = cons * (pure.zero * id ; cons) ; copy * copy ; id * sw * id ; cons * cons ; pure.recur.test * id ; pure.recur.go by copy_cons
+  = cons * (pure.zero * id ; cons) ; copy * copy ; id * sw * id ; cons * cons ; unpair * id ; del * unpair * id ; pure.is.zero * del * id ; pure.recur.go by pure.recur.test_def
+  = cons * (pure.zero * id ; cons) ; copy * copy ; id * sw * id ; del * unpair * cons ; pure.is.zero * del * id ; pure.recur.go by unpair_cons
+  = cons * (pure.zero * id ; cons ; copy) ; sw * id ; unpair * cons ; pure.is.zero * del * id ; pure.recur.go by copy_del_l
+  = cons * (pure.zero * id ; copy * copy ; id * sw * id ; cons * cons) ; sw * id ; unpair * cons ; pure.is.zero * del * id ; pure.recur.go by copy_cons
+  = cons * (pure.zero * id ; copy * copy ; id * sw * id ; id * id * cons) ; sw[1, 2, 0, 3] ; pure.is.zero * del * cons ; pure.recur.go by unpair_cons
+  = cons * (pure.zero * id ; copy * id ; id * cons) ; sw * id ; pure.is.zero * cons ; pure.recur.go by copy_del_l
+  = cons * (pure.zero * pure.zero * id ; id * cons) ; sw * id ; pure.is.zero * cons ; pure.recur.go by pure.copy_zero
+  = quote.pure.yes * cons * (pure.zero * id ; cons) ; id * cons ; pure.recur.go by pure.is_zero_zero
+  = pure.recur.program * cons * (pure.zero * id ; cons) ; id * cons ; cons ; pure.recur.yes by pure.go_recur_yes
+  = pure.recur.program * cons * (pure.zero * id ; cons) ; id * cons ; cons ; unpair ; del * unpair ; fst * snd ; run by pure.recur.yes_def
+  = pure.recur.program * cons * (pure.zero * id ; cons) ; id * cons ; del * unpair ; fst * snd ; run by unpair_cons
+  = pure.recur.program * cons * (pure.zero * id ; cons) ; del * fst * snd ; run by unpair_cons
+  = cons * (pure.zero * id ; cons) ; fst * snd ; run by pure.del_recur_program
+  = id * del * (pure.zero * id ; cons) ; id * snd ; run by fst_cons
+  = id * del * (pure.zero * id ; del * id) ; run by snd_cons
+  = id * del * id ; run by pure.del_zero
+rewrite pure.recur_next :                        # and the one at n + 1 is h of n, the one at n, and x
+  id * id * pure.next * id ; pure.recur
+  = cons * (pure.next * id ; cons) ; cons ; pure.recur.program * id ; run by pure.recur_def
+  = cons * (pure.next * id ; cons) ; cons ; copy ; pure.recur.test * id ; pure.recur.go by pure.run_recur
+  = cons * (pure.next * id ; cons) ; copy * copy ; id * sw * id ; cons * cons ; pure.recur.test * id ; pure.recur.go by copy_cons
+  = cons * (pure.next * id ; cons) ; copy * copy ; id * sw * id ; cons * cons ; unpair * id ; del * unpair * id ; pure.is.zero * del * id ; pure.recur.go by pure.recur.test_def
+  = cons * (pure.next * id ; cons) ; copy * copy ; id * sw * id ; del * unpair * cons ; pure.is.zero * del * id ; pure.recur.go by unpair_cons
+  = cons * (pure.next * id ; cons ; copy) ; sw * id ; unpair * cons ; pure.is.zero * del * id ; pure.recur.go by copy_del_l
+  = cons * (pure.next * id ; copy * copy ; id * sw * id ; cons * cons) ; sw * id ; unpair * cons ; pure.is.zero * del * id ; pure.recur.go by copy_cons
+  = cons * (pure.next * id ; copy * copy ; id * sw * id ; id * id * cons) ; sw[1, 2, 0, 3] ; pure.is.zero * del * cons ; pure.recur.go by unpair_cons
+  = cons * (pure.next * id ; copy * id ; id * cons) ; sw * id ; pure.is.zero * cons ; pure.recur.go by copy_del_l
+  = cons * (copy * id ; pure.next * pure.next * id ; id * cons) ; sw * id ; pure.is.zero * cons ; pure.recur.go by pure.copy_next
+  = cons * (copy * id ; del * pure.next * id ; cons) ; quote.pure.no * cons ; pure.recur.go by pure.is_zero_next
+  = quote.pure.no * cons * (pure.next * id ; cons) ; id * cons ; pure.recur.go by copy_del_l
+  = pure.recur.program * cons * (pure.next * id ; cons) ; id * cons ; cons ; pure.recur.no by pure.go_recur_no
+  = pure.recur.program * cons * (pure.next * id ; cons) ; id * cons ; cons ; unpair ; id * unpair ; id * id * unpair ; id * copy * (pure.before ; copy) * copy ; id * id * snd * id * id * id * id ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * run * id ; id * id * cons ; id * cons ; run by pure.recur.no_def
+  = pure.recur.program * cons * (pure.next * id ; cons) ; id * cons ; id * unpair ; id * id * unpair ; id * copy * (pure.before ; copy) * copy ; id * id * snd * id * id * id * id ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * run * id ; id * id * cons ; id * cons ; run by unpair_cons
+  = pure.recur.program * cons * (pure.next * id ; cons) ; id * id * unpair ; id * copy * (pure.before ; copy) * copy ; id * id * snd * id * id * id * id ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * run * id ; id * id * cons ; id * cons ; run by unpair_cons
+  = pure.recur.program * cons * pure.next * id ; id * copy * (pure.before ; copy) * copy ; id * id * snd * id * id * id * id ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * run * id ; id * id * cons ; id * cons ; run by unpair_cons
+  = pure.recur.program * cons * id * id ; id * copy * copy * copy ; id * id * snd * id * id * id * id ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * run * id ; id * id * cons ; id * cons ; run by pure.before_next
+  = pure.recur.program * copy * copy * id * id ; id * id * sw * id * id * id ; id * cons * cons * copy * copy ; id * id * snd * id * id * id * id ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * run * id ; id * id * cons ; id * cons ; run by copy_cons
+  = pure.recur.program * copy * copy * id * id ; id * id * sw * id * id * id ; id * cons * del * id * copy * copy ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * run * id ; id * id * cons ; id * cons ; run by snd_cons
+  = pure.recur.program * id * copy * id * id ; id * cons * id * copy * copy ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * run * id ; id * id * cons ; id * cons ; run by copy_del_r
+  = id * copy * copy * copy ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * pure.recur * id ; id * id * cons ; id * cons ; run by -pure.recur_def

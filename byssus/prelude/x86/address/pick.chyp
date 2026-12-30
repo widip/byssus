@@ -1,0 +1,21 @@
+# leaq adds and leaves its inputs as they are.
+#
+# gcc -O3 uses it where a value is needed again, instead of a `movq` and an `addq`, and for 3, 5
+# and 9 times a number. The address (%rax,%rcx,4) is rax + 4*rcx.
+import lib.x86.shift.pick
+
+gen n.3 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.5 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.9 : 0 -> 1
+
+def x86.leaq.sum = x86_add64                                   # x, y -> x + y, as (x,y) or as y(x)
+def x86.leaq.2 = copy ; id * (id * n.2 ; x86_mul64) ; x86_add64    # x -> x + 2*x, as (x,x,2)
+def x86.leaq.4 = copy ; id * (id * n.4 ; x86_mul64) ; x86_add64
+def x86.leaq.8 = copy ; id * (id * n.8 ; x86_mul64) ; x86_add64
+rewrite lea_sum : x86_add64
+  = x86.leaq.sum by -x86.leaq.sum_def
+rule pick_times_3 : id * n.3 ; x86_mul64 = x86.leaq.2
+rule pick_times_5 : id * n.5 ; x86_mul64 = x86.leaq.4
+rule pick_times_9 : id * n.9 ; x86_mul64 = x86.leaq.8

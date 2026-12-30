@@ -1,0 +1,85 @@
+# Changes
+
+## 1.0.0
+
+The first public version. Write a program as a string diagram, in the language of [Chyp](https://github.com/akissinger/chyp), by Aleks Kissinger, and get a small Linux program,
+with proofs for the steps that changed it.
+
+**Run and build**
+
+- `byssus run FOLDER ARGUMENTS` runs a folder of Chyp files as a program. The folder needs nothing but its own code:
+  `byssus run examples/search -n TODO .` runs a file searcher, in the clone of byssus. The first run compiles the searcher.
+- `--release`, for `run` and `compile`, runs the strongest supercompiler first. That specializes calls whose first inputs are written in the program: a small
+  interpreter with the factorial in it goes from 1,574 instructions to 260. Programs whose loops work on memory, such as the file searcher, gain nothing.
+- `byssus compile` makes a native program for Linux on x86-64, without libc: whole numbers, lists, strings, files, the network, installed C libraries.
+- `compile` shares work over the cores by itself, when `main` calls a program that calls itself several times side by side and the answer is a number. Three such
+  programs took 32 to 37% of the time with one thread, on 4 cores. `--threads 1` turns sharing off. Sharing is tested, not proved.
+- `byssus-linux-x86_64`, attached to this release: a live shell for Chyp and `byssus run` in one native program, written in Chyp, that
+  needs nothing installed. The other commands need Python and the byssus package. Numbers in it have 64 bits. Tested, not proved, and tried on Linux 6.18 only.
+
+**Prove**
+
+- `byssus specialize` fixes the first inputs of a program. There is one supercompiler, after Turchin, with a setting: `--whole` follows a call together with what waits
+  for its answer. It is itself a Chyp program and can be applied to itself.
+- x86-64 assembly is a source language, like Chyp: from gcc, from clang or written by hand. `byssus optimize` rewrites it and can fix its inputs, `byssus equal`
+  proves two functions equal, `byssus execute` runs a whole program step by step, and `byssus asm` draws it. Not all of x86-64: of the 130 functions of zlib 1.3.1,
+  compiled by `gcc -O2`, byssus reads 37. Most of the others call a function of another file.
+- `optimize` takes functions that read memory and test a length that isn't known, such as rapidhash for keys of up to 16 bytes. Loops that read memory are still refused.
+- `byssus check` says what each proof rests on, and refuses what it can't see to be true. `byssus draw` shows a proof as pictures.
+- `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
+  can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
+- `theorems/`: a library of pure mathematics in Chyp, 79 theories and 4,763 theorems.
+- `theorems/unification` proves that `unify` gives the most general answer, with 48,000 steps in place of 115,000. Chyp accepted every step when the proof was one
+  file. After that it was split into eight theories, and the library's own checker had not finished its pass over them when this version was put together. That the
+  programs in it always end is taken on trust.
+- `byssus-proofs`, attached to this release, has the proofs of eleven library theorems that are too long for the repository. Its
+  README says which of them were checked again in this form: the longest was not, to the end. It also has AlphaEvolve's 4×4 matrix
+  product with 48 multiplications, and the rational version by Dumas, Pernet and Sedoglavic, derived from the general theorem in `theorems/bilinear`, also for matrices
+  cut into blocks again and again.
+- Chyp accepts the proofs in `examples/`, without any code of ours: `tools/upstream_check.py`.
+
+**What is proved, and what is trusted**
+
+The library has 1,975 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 877 laws:
+
+| Laws | | |
+|---|---|---|
+| Proved in Chyp | 1,098 | 56% |
+| Follow from other laws, and the proofs are not written in Chyp yet | 40 | 2% |
+| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 306 | 15% |
+| True if every program is a function: its result can be copied and erased | 302 | 15% |
+| Only tested | 229 | 12% |
+
+The code is 16,541 lines of Python:
+
+| Code | | What checks what it makes |
+|---|---|---|
+| Finding proofs, optimizing, picking instructions, specializing | 36% | a proof, or, for the assembly of `optimize`, reading it back |
+| byssus's checker, a copy of Chyp's, and what reads the files | 24% | Chyp accepts the same proofs, step by step |
+| Compiler | 18% | tests |
+| Commands and the rest | 11% | nothing is claimed about it |
+| Turning assembly into diagrams | 8% | tests on the processor |
+| Python runtime | 3% | tests |
+
+On trust besides: Python, lark, `as`, `ld`, the processor, Linux, and what each instruction means, which is written in Chyp and tested on the processor.
+The library in `theorems/` uses none of this code: Chyp and its own `tools/check.py` judge it.
+
+**Make the files again**
+
+Every file of this release has its SHA-256 below and in `SHA256SUMS`. `tools/release.py`, in a clone of the tag, makes the source archive,
+the package and the searcher again and compares. The long proofs are not built by a command: a search found them, so check them with Chyp. The native `byssus` was
+built once from `examples/shell`, and no second build was compared with it.
+
+**Know before you use it**
+
+- What is proved, what is only tested and what is assumed is in the [README](README.md#what-is-proved-and-what-is-not). The compiler around the rules is
+  tested, not proved.
+- Native programs are for Linux on x86-64 only. Whole numbers of 64 bits, no floating point.
+- A native program stops with `a number does not fit in 64 bits` when a sum gets too large on the way, even if the end result would fit.
+- `optimize` takes one function at a time, and can take from seconds to many minutes.
+- `app.print` to a full disk loses the text, and the program still exits with 0. `app.write` reports it.
+- Compiling several files at the same moment in a new folder can stop with `../lib: File exists`. Running it again works.
+- 1.0.0 is a number, not a promise of maturity: this is a research tool, and commands may still change.
+
+byssus is a project of [WIDIP LLC](https://widip.llc), under the Apache License 2.0 with LLVM Exceptions, so programs that you make with byssus don't have to carry its licence. byssus's checker is a copy of
+Chyp's, under the Apache License 2.0. The full list of what is not WIDIP's: [THIRD-PARTY.md](THIRD-PARTY.md).

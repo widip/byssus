@@ -1,0 +1,63 @@
+# The program of figure 7.1 in Programs as Diagrams, as a process: it asks for numbers until one is 0, and gives their sum.
+#
+#     line 0   main() {
+#     line 1       int sum = 0;                          (and i = 1)
+#     line 2       for (i = 1; i <= 100; ++i) {
+#     line 3           printf("Enter a%d: ", i);
+#     line 4           scanf("%lf", &number);
+#     line 5           if (number = 0) {
+#     line 6               break;}
+#     line 7           sum += number;}                   (and ++i)
+#     line 8       printf("Sum = %.2lf", sum);}
+#     line 9   the end
+#
+# The state is (the line that is next . (i . (number . sum))), and one step runs one line. Every step takes an input and gives an
+# output, as in the book: 0 where the line reads or prints nothing. The outputs are requests of interact.chyp, so line 3 asks, and
+# line 4 gets the number. The program never has the world, and runs with `state.trace` on a list of inputs just as well.
+#
+#     printf '3\n2\n2\n0\n' | build/entered
+#     (enter . 1) (enter . 2) (enter . 3) (enter . 4) (sum . 7)
+import lib.run
+import lib.process
+import lib.stateful
+import lib.interact
+
+gen n.100 : 0 -> 1
+gen s.enter : 0 -> 1
+gen s.sum : 0 -> 1
+gen quote.line.0 : 0 -> 1
+gen quote.line.1 : 0 -> 1
+gen quote.line.2 : 0 -> 1
+gen quote.line.3 : 0 -> 1
+gen quote.line.4 : 0 -> 1
+gen quote.line.5 : 0 -> 1
+gen quote.line.6 : 0 -> 1
+gen quote.line.7 : 0 -> 1
+gen quote.line.8 : 0 -> 1
+gen quote.line.9 : 0 -> 1
+gen quote.one.line : 0 -> 1
+
+# ((line . variables) . input) -> ((next line . variables) . output)
+def one.line = unpair ; unpair * id ; id * cons ; run
+
+let go  = cons ; id * n.0 ; cons              # next line, variables -> next state, and no output
+
+# (variables . input) -> (next state . output). At the end of the input, line 4 gets `end`, which counts as 0
+def line.0 = fst ; quote.line.1 * id ; go
+def line.1 = del ; quote.line.2 * (n.1 * n.0 * n.0 ; pair3) ; go
+def line.2 = fst ; copy ; ((fst ; n.100 * id ; lt) * quote.line.8 * quote.line.3 ; ite) * id ; go
+def line.3 = fst ; copy ; (quote.line.4 * id ; cons) * (fst ; s.enter * id ; cons ; to.ask) ; cons
+def line.4 = unpair ; id * (id * n.0 ; add) ; (unpair ; id * snd) * id ; id * sw ; pair3 ; quote.line.5 * id ; go
+def line.5 = fst ; copy ; ((snd ; fst) * quote.line.7 * quote.line.6 ; ite) * id ; go
+def line.6 = fst ; quote.line.8 * id ; go
+def line.7 = fst ; unpair ; (id * n.1 ; add) * (copy ; fst * (unpair ; add)) ; pair3 ; quote.line.2 * id ; go
+def line.8 = fst ; copy ; (quote.line.9 * id ; cons) * (snd ; snd ; s.sum * id ; cons ; to.print) ; cons
+def line.9 = fst ; (quote.line.9 * id ; cons) * (n.0 ; to.exit) ; cons
+
+# --- the program, before its first line
+def entered = quote.one.line * (quote.line.0 * n.0 ; cons) ; state.program
+
+# --- a list of inputs -> (the program at the end . the outputs)
+def session = entered * id ; state.all
+# --- a user on the other side: every request goes to the world, and the answer comes back
+def main = del * del * id ; entered * id ; interact

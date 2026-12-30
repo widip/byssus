@@ -1,0 +1,39 @@
+# What the x86-64 vector instructions that rapidhash can use do, as diagrams of the
+# operations in x86.chyp.
+#
+# A 16-byte register is two wires, its lower and its upper 8 bytes, each a signed
+# 64-bit number. A 32-byte register is four wires, and every instruction here works
+# on its two halves apart, so it uses the box twice. In: the source, then the
+# destination (or second source), lower half first. Out: the new destination.
+#
+# So an instruction that does the same to every lane is that operation side by side:
+# `pxor` is x86_xor * x86_xor. A shuffle has no operation in it, only wires that
+# cross. No vector instruction sets flags.
+import lib.x86
+
+# source, destination -> each lane of the source next to that of the destination
+let facing = id * sw * id ; sw * sw
+
+# --- moving: address, memory -> register;  register, address, memory -> memory
+def x86.load.x = copy * copy ; id * sw * id ; id * id * (id * n.8 ; x86_add64) * id ; x86_load64 * x86_load64
+def x86.store.x = id * id * copy * id ; sw[1, 3, 0, 2, 4] ; id * (id * n.8 ; x86_add64) * x86_store64 ; x86_store64
+def x86.lane = id                             # one half, unchanged
+def x86.zero.x = n.0 * n.0
+
+# --- arithmetic and bits
+def x86.paddq = facing ; x86_add64 * x86_add64
+def x86.pmuludq = facing ; x86_mulu32 * x86_mulu32
+def x86.pxor = facing ; x86_xor * x86_xor
+def x86.pand = facing ; x86_and * x86_and
+def x86.por = facing ; x86_or * x86_or
+# by how much (from 1 to 63), one half -> that half
+def x86.psrlq = sw ; x86_shr64
+def x86.psllq = sw ; x86_shl64
+
+# --- shuffles
+def x86.punpcklqdq = id * del * id * del ; sw
+def x86.punpckhqdq = del * id * del * id ; sw
+# `pshufd` and `pblendd` can take any 4-byte lanes. `byssus asm` wires the ones that they
+# name, with these: a half -> its lanes (upper, lower);  upper, lower lane -> a half
+def x86.lanes = copy ; x86_upper32 * x86_low32
+def x86.join = x86_wide32

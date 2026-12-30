@@ -1,0 +1,145 @@
+import terms.clue.given
+
+# then(solves, all) = solves
+rule solves_row : solves * all ; then
+  = solves
+
+# then(level, all) = level
+rule level_row : level * all ; then
+  = level
+
+# or(then(evens, star(down)), evens) = evens
+rule even_star : evens * down * evens ; id * star * id ; then * id ; or
+  = evens
+
+# or(then(kept, then(listed, star(down))), evens) = evens
+rule even_found : kept * listed * down * evens ; id * id * star * id ; id * then * id ; then * id ; or
+  = evens
+
+# or(then(kept, clue), evens) = evens
+rule even_clue : kept * clue * evens ; then * id ; or
+  = evens
+
+# fork(and(then(x, all), y), z) = and(then(x, all), fork(y, z))
+rule fork_row : id * all * id * id ; then * id * id ; and * id ; fork
+  = id * all * fork ; then * id ; and
+
+# fork(x, and(then(y, all), z)) = and(then(y, all), fork(x, z))
+rule fork_row_right : id * id * all * id ; id * then * id ; id * and ; fork
+  = sw * id ; id * all * fork ; then * id ; and
+
+# var = and(then(then(right, bind), all), then(right, left))
+rule bound_var : var
+  = right * bind * all * right * left ; then * id * then ; then * id ; and
+
+# val = and(then(then(right, bind), all), then(right, right))
+rule bound_val : val
+  = right * bind * all * right * right ; then * id * then ; then * id ; and
+
+# at_var = and(then(then(right, bind), all), then(fork(left, then(right, left)), act))
+rule level_var : at_var
+  = right * bind * left * all * right * left * act ; then * id * id * then * id ; id * sw * id * id ; then * fork * id ; id * then ; and
+
+# at_val = and(then(then(right, bind), all), then(fork(left, then(right, right)), act))
+rule level_val : at_val
+  = right * bind * left * all * right * right * act ; then * id * id * then * id ; id * sw * id * id ; then * fork * id ; id * then ; and
+
+# and(and(x, y), and(x, z)) = and(x, and(y, z))
+rule and_twice : copy * id * id ; id * sw * id ; and * and ; and
+  = id * and ; and
+
+# solutions(and(then(x, all), y), and(then(x, all), z)) = and(then(x, all), solutions(y, z))
+rule solutions_row : all * copy * id * all * id ; sw * sw * id * id ; then * id * then * id ; and * and ; solutions
+  = id * all * solutions ; then * id ; and
+
+# good = and(then(then(right, bind), all), level)
+rule level_good : good
+  = right * bind * all * level ; then * id * id ; then * id ; and
+
+# only(ask) = ask
+rule ask_one : ask ; only
+  = ask
+
+# or(right, then(left, all)) = then(left, all)
+rule right_there : right * left * all ; id * then ; or
+  = left * all ; then
+
+# and(then(left, all), right) = right
+rule right_in : left * all * right ; then * id ; and
+  = right
+
+# and(then(left, all), and(right, solves)) = and(right, solves)
+rule solves_there : left * all * right * solves ; then * and ; and
+  = right * solves ; and
+
+# or(and(right, solves), then(left, kept)) = then(left, kept)
+rule solves_left : right * solves * left * kept ; and * then ; or
+  = left * kept ; then
+
+# or(and(solves, then(right, clue)), then(left, then(kept, clue))) = then(left, then(kept, clue))
+rule solves_clue : solves * right * clue * left * kept * clue ; id * then * id * then ; and * then ; or
+  = left * kept * clue ; id * then ; then
+
+# or(and(solves, then(right, clue)), then(left, evens)) = then(left, evens)
+rule solves_even : solves * right * clue * left * evens ; id * then * then ; and * id ; or
+  = left * evens ; then
+
+# or(and(solves, then(right, clue)), and(then(left, evens), then(right, clue))) = and(then(left, evens), then(right, clue))
+rule solves_both : solves * right * clue * left * evens * right * clue ; id * then * then * then ; and * and ; or
+  = left * evens * right * clue ; then * then ; and
+
+# or(and(solves, then(then(right, clue), all)), then(and(then(left, evens), then(right, clue)), all)) = then(and(then(left, evens), then(right, clue)), all)
+rule solves_all : solves * right * clue * all * left * evens * right * clue * all ; id * then * id * then * then * id ; id * then * and * id ; and * then ; or
+  = left * evens * right * clue * all ; then * then * id ; and * id ; then
+
+# or(then(and(then(left, evens), then(right, clue)), all), then(ask, level)) = then(ask, level)
+rule ask_even : left * evens * right * clue * all * ask * level ; then * then * id * then ; and * id * id ; then * id ; or
+  = ask * level ; then
+
+# or(and(solves, then(then(right, clue), all)), then(ask, level)) = then(ask, level)
+rule ask_level : solves * right * clue * all * ask * level ; id * then * id * then ; id * then * id ; and * id ; or
+  = ask * level ; then
+
+# then(fork(left, then(right, x)), right) = then(right, x)
+rule fork_first : left * right * id * right ; id * then * id ; fork * id ; then
+  = right * id ; then
+
+# then(ask, then(then(right, bind), all)) = then(then(right, then(clue, bind)), all)
+rule ask_bind : ask * right * bind * all ; id * then * id ; id * then ; then
+  = right * clue * bind * all ; id * then * id ; then * id ; then
+
+# or(then(clue, all), then(then(clue, bind), all)) = then(then(clue, bind), all)
+rule clue_all : clue * all * clue * bind * all ; then * then * id ; id * then ; or
+  = clue * bind * all ; then * id ; then
+
+# or(then(then(right, clue), all), then(ask, then(then(right, bind), all))) = then(ask, then(then(right, bind), all))
+rule clue_bound : right * clue * all * ask * right * bind * all ; then * id * id * then * id ; then * id * then ; id * then ; or
+  = ask * right * bind * all ; id * then * id ; id * then ; then
+
+# then(ask, good) = and(then(ask, then(then(right, bind), all)), then(ask, level))
+rule ask_good : ask * good ; then
+  = ask * right * bind * all * ask * level ; id * then * id * then ; id * then * id ; then * id ; and
+
+# or(and(solves, then(then(right, clue), all)), then(then(right, clue), all)) = then(then(right, clue), all)
+rule clue_less : solves * right * clue * all * right * clue * all ; id * then * id * then * id ; id * then * then ; and * id ; or
+  = right * clue * all ; then * id ; then
+
+# or(and(solves, then(then(right, clue), all)), then(ask, then(then(right, bind), all))) = then(ask, then(then(right, bind), all))
+rule clue_part : solves * right * clue * all * ask * right * bind * all ; id * then * id * id * then * id ; id * then * id * then ; and * then ; or
+  = ask * right * bind * all ; id * then * id ; id * then ; then
+
+# or(and(solves, then(then(right, clue), all)), then(ask, good)) = then(ask, good)
+rule clue_good : solves * right * clue * all * ask * good ; id * then * id * then ; id * then * id ; and * id ; or
+  = ask * good ; then
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.kept : kept ; copy = kept * kept
+rule drop.kept : kept ; del = id0
+rule dup.evens : evens ; copy = evens * evens
+rule drop.evens : evens ; del = id0
+rule dup.solves : solves ; copy = solves * solves
+rule drop.solves : solves ; del = id0
+rule dup.level : level ; copy = level * level
+rule drop.level : level ; del = id0
+rule dup.ask : ask ; copy = ask * ask
+rule drop.ask : ask ; del = id0

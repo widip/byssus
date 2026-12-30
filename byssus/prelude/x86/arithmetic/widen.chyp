@@ -1,0 +1,67 @@
+# Rules that do not simplify by themselves, but can make room for others.
+#
+# `byssus optimize` does not apply these at the first place it finds. It tries
+# them everywhere, simplifies after each one, and keeps the cheapest diagram.
+import lib.x86.arithmetic.optimize
+
+# --- a 32-bit result is widened to a whole register. As a 64-bit operation with
+# the widening as a box of its own, the widening can be dropped if nobody needs it.
+rewrite add_wide : x86_add32
+  = n.32 * add ; wrap by x86_add32_def
+  = add ; x86_low32 by -x86_low32_def
+  = sw ; add ; x86_low32 by -turn_add
+  = sw ; n.32 * add ; wrap by x86_low32_def
+  = sw ; n.32 * add * n.4294967296 ; id * mod ; wrap by -cut_of_plain32
+  = sw ; add * n.4294967296 ; mod ; x86_low32 by -x86_low32_def
+  = sw ; add * n.18446744073709551616 * n.4294967296 ; mod * id ; mod ; x86_low32 by -plain_32_64
+  = sw ; n.32 * add * n.18446744073709551616 * n.4294967296 ; id * mod * id ; id * mod ; wrap by x86_low32_def
+  = sw ; n.32 * add * n.18446744073709551616 ; id * mod ; wrap by cut_of_plain32
+  = sw ; add * n.18446744073709551616 ; mod ; x86_low32 by -x86_low32_def
+  = sw ; n.64 * add * n.18446744073709551616 ; wrap * id ; mod ; x86_low32 by -plain_of_cut64
+  = sw ; n.32 * n.64 * add * n.18446744073709551616 ; id * wrap * id ; id * mod ; wrap by x86_low32_def
+  = sw ; n.32 * n.64 * add * n.18446744073709551616 * n.4294967296 ; id * wrap * id * id ; id * mod * id ; id * mod ; wrap by -cut_of_plain32
+  = sw ; n.64 * add * n.18446744073709551616 * n.4294967296 ; wrap * id * id ; mod * id ; mod ; x86_low32 by -x86_low32_def
+  = sw ; n.64 * add * n.4294967296 ; wrap * id ; mod ; x86_low32 by plain_32_64
+  = sw ; n.32 * n.64 * add * n.4294967296 ; id * wrap * id ; id * mod ; wrap by x86_low32_def
+  = sw ; n.32 * n.64 * add ; id * wrap ; wrap by cut_of_plain32
+  = sw ; n.64 * add ; wrap ; x86_low32 by -x86_low32_def
+  = n.64 * add ; wrap ; x86_low32 by turn_add
+  = x86_add64 ; x86_low32 by -x86_add64_def
+rewrite sub_wide : x86_sub32
+  = n.32 * sub ; wrap by x86_sub32_def
+  = n.32 * sub * n.4294967296 ; id * mod ; wrap by -cut_of_plain32
+  = sub * n.4294967296 ; mod ; x86_low32 by -x86_low32_def
+  = sub * n.18446744073709551616 * n.4294967296 ; mod * id ; mod ; x86_low32 by -plain_32_64
+  = n.32 * sub * n.18446744073709551616 * n.4294967296 ; id * mod * id ; id * mod ; wrap by x86_low32_def
+  = n.32 * sub * n.18446744073709551616 ; id * mod ; wrap by cut_of_plain32
+  = sub * n.18446744073709551616 ; mod ; x86_low32 by -x86_low32_def
+  = n.64 * sub * n.18446744073709551616 ; wrap * id ; mod ; x86_low32 by -plain_of_cut64
+  = n.32 * n.64 * sub * n.18446744073709551616 ; id * wrap * id ; id * mod ; wrap by x86_low32_def
+  = n.32 * n.64 * sub * n.18446744073709551616 * n.4294967296 ; id * wrap * id * id ; id * mod * id ; id * mod ; wrap by -cut_of_plain32
+  = n.64 * sub * n.18446744073709551616 * n.4294967296 ; wrap * id * id ; mod * id ; mod ; x86_low32 by -x86_low32_def
+  = n.64 * sub * n.4294967296 ; wrap * id ; mod ; x86_low32 by plain_32_64
+  = n.32 * n.64 * sub * n.4294967296 ; id * wrap * id ; id * mod ; wrap by x86_low32_def
+  = n.32 * n.64 * sub ; id * wrap ; wrap by cut_of_plain32
+  = n.64 * sub ; wrap ; x86_low32 by -x86_low32_def
+  = x86_sub64 ; x86_low32 by -x86_sub64_def
+rewrite mul_wide : x86_mul32
+  = n.32 * mul ; wrap by x86_mul32_def
+  = mul ; x86_low32 by -x86_low32_def
+  = sw ; mul ; x86_low32 by -turn_mul
+  = sw ; n.32 * mul ; wrap by x86_low32_def
+  = sw ; n.32 * mul * n.4294967296 ; id * mod ; wrap by -cut_of_plain32
+  = sw ; mul * n.4294967296 ; mod ; x86_low32 by -x86_low32_def
+  = sw ; mul * n.18446744073709551616 * n.4294967296 ; mod * id ; mod ; x86_low32 by -plain_32_64
+  = sw ; n.32 * mul * n.18446744073709551616 * n.4294967296 ; id * mod * id ; id * mod ; wrap by x86_low32_def
+  = sw ; n.32 * mul * n.18446744073709551616 ; id * mod ; wrap by cut_of_plain32
+  = sw ; mul * n.18446744073709551616 ; mod ; x86_low32 by -x86_low32_def
+  = sw ; n.64 * mul * n.18446744073709551616 ; wrap * id ; mod ; x86_low32 by -plain_of_cut64
+  = sw ; n.32 * n.64 * mul * n.18446744073709551616 ; id * wrap * id ; id * mod ; wrap by x86_low32_def
+  = sw ; n.32 * n.64 * mul * n.18446744073709551616 * n.4294967296 ; id * wrap * id * id ; id * mod * id ; id * mod ; wrap by -cut_of_plain32
+  = sw ; n.64 * mul * n.18446744073709551616 * n.4294967296 ; wrap * id * id ; mod * id ; mod ; x86_low32 by -x86_low32_def
+  = sw ; n.64 * mul * n.4294967296 ; wrap * id ; mod ; x86_low32 by plain_32_64
+  = sw ; n.32 * n.64 * mul * n.4294967296 ; id * wrap * id ; id * mod ; wrap by x86_low32_def
+  = sw ; n.32 * n.64 * mul ; id * wrap ; wrap by cut_of_plain32
+  = sw ; n.64 * mul ; wrap ; x86_low32 by -x86_low32_def
+  = n.64 * mul ; wrap ; x86_low32 by turn_mul
+  = x86_mul64 ; x86_low32 by -x86_mul64_def

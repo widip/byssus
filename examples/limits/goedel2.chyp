@@ -1,0 +1,55 @@
+# Goedel's second theorem, for any "is provable" with the usual conditions (Hilbert, Bernays and Loeb; Magari's algebras).
+#
+# HERE A WIRE IS A STATEMENT, not a value. Two statements are equal when the system proves that they are equivalent, so this file
+# imports nothing from the others. `prove` turns the statement a into the statement "a is provable".
+# What is assumed is assumed of any such `prove`. It is NOT shown here that a proof checker written in Chyp satisfies it.
+gen copy  : 1 -> 2
+gen del   : 1 -> 0
+gen false : 0 -> 1
+gen not   : 1 -> 1
+gen and   : 2 -> 1
+gen prove : 1 -> 1
+rule and_not : copy ; id * not ; and = del ; false               # "a, and not a" is false
+
+# --- a statement can be used twice, or not at all
+rule copy_prove : prove ; copy = copy ; prove * prove
+rule del_prove  : prove ; del = del
+
+# --- the conditions. That equal statements stay equal under `prove` is one of them, and is there because `prove` is a box
+rule prove_and   : and ; prove = prove * prove ; and             # "a and b" is provable when a is and b is
+rule prove_prove : prove ; copy ; prove * id ; and = prove       # when a is provable, that is provable too
+
+# --- a sentence that says "I am not provable". goedel.chyp makes such a one for programs
+gen g : 0 -> 1
+rule g_says : g = g ; prove ; not
+rule copy_g : g ; copy = g * g
+rule del_g  : g ; del = id0
+
+# --- g is provable exactly when something false is
+rewrite prove_g :
+  g ; prove
+  = g ; prove ; copy ; prove * id ; and by -prove_prove
+  = g ; copy ; prove * prove ; prove * id ; and by copy_prove
+  = g * g ; prove * prove ; prove * id ; and by copy_g
+  = g * g ; prove * id ; and ; prove by -prove_and
+  = g * g ; prove * (prove ; not) ; and ; prove by g_says
+  = g ; copy ; prove * (prove ; not) ; and ; prove by -copy_g
+  = g ; prove ; copy ; id * not ; and ; prove by -copy_prove
+  = g ; prove ; del ; false ; prove by and_not
+  = g ; del ; false ; prove by del_prove
+  = false ; prove by del_g
+
+# --- "nothing false is provable"
+def consistent = false ; prove ; not
+
+rewrite g_is_consistent :                    # g says exactly that
+  g
+  = g ; prove ; not by g_says
+  = false ; prove ; not by prove_g
+  = consistent by -consistent_def
+
+# --- the theorem: that the system is consistent is provable exactly when the system proves something false
+rewrite goedel2 :
+  consistent ; prove
+  = g ; prove by -g_is_consistent
+  = false ; prove by prove_g

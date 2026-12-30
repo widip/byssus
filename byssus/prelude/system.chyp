@@ -1,0 +1,72 @@
+# The layer between a program and the system that it runs on. A program, and process.chyp, only use
+# what is here, so the same file runs on Linux and on a machine without any system:
+#
+#     enter    how the system starts the program, and gives it its arguments
+#     write    bytes of the memory go out
+#     read     the next byte that comes in goes to the memory
+#     exit     the end, with a status
+#     room     a place in memory to work in
+#
+# These defs say what the boxes mean, and `byssus run` uses them as they are. A native program needs
+# more than a meaning. For Linux, `write`, `read` and `exit` are system calls. For another system, a file
+# x86/system/<system>.chyp has a def <system>.write, and so on, which takes the place of the one here:
+# `byssus compile --for qemu` uses x86/system/qemu.chyp.
+import lib.run
+import lib.x86.system.linux
+import lib.native
+
+gen n.8 : 0 -> 1
+gen n.4096 : 0 -> 1
+gen n.m1 : 0 -> 1
+gen quote.input.take.none : 0 -> 1
+gen quote.input.take.some : 0 -> 1
+gen quote.input.take.here : 0 -> 1
+gen quote.input.take.deeper : 0 -> 1
+gen quote.input.take.first : 0 -> 1
+gen input.take : 1 -> 1
+
+# ------------------------------------------------------------ memory
+# --- address, world -> value, world
+def read.byte = (id * n.1 ; cons) * copy ; id * fst * id ; peek * id
+def read.word = (id * n.8 ; cons) * copy ; id * fst * id ; peek * id
+# --- value, address, world -> world
+def write.byte = sw * unpair ; ((id * n.1 ; cons) * id ; cons) * id * id ; poke * id ; cons
+
+# ------------------------------------------------------------ going out
+# --- file, address, how many bytes, world -> world      file 1 is the output, 2 is for errors
+def write = id * id * id * (unpair ; copy * id) ; sw[4, 5, 0, 1, 2, 3] ; id * id * id * linux.bytes ; pair4
+# --- file, text, world -> world      s.not_a_number is written as "not a number", and ends the line
+def write.text = id * id * unpair ; sw[2, 3, 0, 1] ; pair4
+# --- file, symbol or name, world -> world      only its text. For anything else, nothing is written
+def write.symbol = id * (id * n.0 ; cons) * unpair ; sw[2, 3, 0, 1] ; pair4
+# --- status, world -> (status . what was printed), and nothing after that
+def exit = (id * n.256 ; mod) * snd ; cons
+
+# --- the address of 32 bytes to work in. In a native program it is another number.
+def room = n.4096
+
+# ------------------------------------------------------------ coming in
+# Linux puts argc where the stack pointer points, and argv right after it.
+# ((main . stack pointer) . world) -> what main gives
+def enter = unpair ; unpair * id ; id * copy * id ; id * (id * n.8 ; add) * read.word ; id * sw * id ; id * pair3 ; run
+
+# What is still to come in is kept with what was printed, as (before . (0 . bytes)): input is file 0.
+# (file . printed) -> (the next byte that comes in there, or -1 . printed, without that byte)
+let input.take.file = fst
+let input.take.bytes = snd ; snd ; snd
+def input.take.none = snd ; n.m1 * id ; cons
+def input.take.first = copy ; (input.take.bytes ; fst) * (copy ; (snd ; fst) * (copy ; input.take.file * (input.take.bytes ; snd) ; cons) ; cons) ; cons
+def input.take.here = copy ; ((input.take.bytes ; pairp) * quote.input.take.first * quote.input.take.none ; ite) * id ; run
+def input.take.deeper = copy ; (copy ; input.take.file * (snd ; fst) ; cons ; input.take ; unpair) * (snd ; snd) ; pair3
+def input.take.some = copy ; ((copy ; input.take.file * (snd ; snd ; fst) ; eq) * quote.input.take.here * quote.input.take.deeper ; ite) * id ; run
+def input.take = copy ; ((snd ; pairp) * quote.input.take.some * quote.input.take.none ; ite) * id ; run
+
+# --- address, world -> 1, world      and the next byte that came in is at the address now
+#                    or 0, world      at the end of what comes in
+# --- what the system call `read` gives -> 1 if a byte came. 0 is the end, and less than 0 is an error
+def read.came = n.0 * id ; lt
+gen quote.read.one : 0 -> 1
+gen quote.read.end : 0 -> 1
+def read.end = snd ; snd ; n.0 * id ; cons
+def read.one = unpair3 ; sw * id ; write.byte ; n.1 * id ; cons
+def read = id * unpair ; id * id * (n.0 * id ; cons ; input.take ; unpair) ; id * sw * id ; id * copy * cons ; sw[1, 0, 2, 3] ; ((id * n.0 ; lt) * quote.read.end * quote.read.one ; ite) * pair3 ; run ; unpair

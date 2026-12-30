@@ -1,0 +1,333 @@
+# The memory that the searcher works with, and small boxes to read and write it.
+#
+# The desk is one block of memory with a place for everything that is known for the whole search. A program gets the
+# address of the desk, and finds the rest from there: `desk * world ; get.needle.size`.
+import lib.file
+import lib.x86.vector.broad
+import lib.x86.pick_checked
+
+gen n.0 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.24 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.40 : 0 -> 1
+gen n.48 : 0 -> 1
+gen n.56 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.72 : 0 -> 1
+gen n.80 : 0 -> 1
+gen n.88 : 0 -> 1
+gen n.96 : 0 -> 1
+gen n.104 : 0 -> 1
+gen n.112 : 0 -> 1
+gen n.120 : 0 -> 1
+gen n.128 : 0 -> 1
+gen n.136 : 0 -> 1
+gen n.144 : 0 -> 1
+gen n.152 : 0 -> 1
+gen n.160 : 0 -> 1
+gen n.168 : 0 -> 1
+gen n.192 : 0 -> 1
+gen n.200 : 0 -> 1
+gen n.208 : 0 -> 1
+gen n.224 : 0 -> 1
+gen n.232 : 0 -> 1
+gen n.240 : 0 -> 1
+gen n.248 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.264 : 0 -> 1
+gen n.272 : 0 -> 1
+gen n.280 : 0 -> 1
+gen n.296 : 0 -> 1
+gen n.304 : 0 -> 1
+gen n.312 : 0 -> 1
+gen n.328 : 0 -> 1
+gen n.336 : 0 -> 1
+gen n.344 : 0 -> 1
+gen n.352 : 0 -> 1
+gen n.368 : 0 -> 1
+gen n.376 : 0 -> 1
+gen n.384 : 0 -> 1
+gen n.392 : 0 -> 1
+gen n.400 : 0 -> 1
+gen n.408 : 0 -> 1
+gen n.416 : 0 -> 1
+gen n.424 : 0 -> 1
+gen n.432 : 0 -> 1
+gen n.440 : 0 -> 1
+gen n.448 : 0 -> 1
+gen n.456 : 0 -> 1
+gen n.464 : 0 -> 1
+gen n.472 : 0 -> 1
+gen n.480 : 0 -> 1
+gen n.488 : 0 -> 1
+gen n.496 : 0 -> 1
+gen n.560 : 0 -> 1
+gen n.592 : 0 -> 1
+gen n.624 : 0 -> 1
+gen n.656 : 0 -> 1
+gen n.688 : 0 -> 1
+gen n.752 : 0 -> 1
+gen n.976 : 0 -> 1
+gen n.984 : 0 -> 1
+gen n.992 : 0 -> 1
+gen n.1000 : 0 -> 1
+gen n.1008 : 0 -> 1
+gen n.1016 : 0 -> 1
+gen n.1024 : 0 -> 1
+gen n.1032 : 0 -> 1
+gen n.1040 : 0 -> 1
+gen n.1048 : 0 -> 1
+gen n.1056 : 0 -> 1
+gen n.1064 : 0 -> 1
+gen n.1072 : 0 -> 1
+gen n.1080 : 0 -> 1
+gen n.1088 : 0 -> 1
+gen n.1096 : 0 -> 1
+gen n.1104 : 0 -> 1
+gen n.1112 : 0 -> 1
+gen n.1136 : 0 -> 1
+gen n.1160 : 0 -> 1
+gen n.1184 : 0 -> 1
+gen n.1216 : 0 -> 1
+gen n.2240 : 0 -> 1
+gen n.2752 : 0 -> 1
+gen n.3008 : 0 -> 1
+gen n.3264 : 0 -> 1
+gen n.3520 : 0 -> 1
+gen n.3776 : 0 -> 1
+gen n.5824 : 0 -> 1
+gen n.5888 : 0 -> 1
+gen n.5896 : 0 -> 1
+gen n.5904 : 0 -> 1
+gen n.8016 : 0 -> 1
+gen n.8024 : 0 -> 1
+gen n.8032 : 0 -> 1
+gen n.8096 : 0 -> 1
+gen n.8160 : 0 -> 1
+gen n.8168 : 0 -> 1
+gen n.8176 : 0 -> 1
+gen n.8184 : 0 -> 1
+gen n.8192 : 0 -> 1
+gen n.8200 : 0 -> 1
+gen n.8712 : 0 -> 1
+gen n.9224 : 0 -> 1
+
+# ------------------------------------------------------------ instructions, by the names that they have here
+# These numbers are addresses, or 64 bits in a row, so none of them is checked for being too big.
+let plus   = sw ; x86.addq ; id * del * del * del * del               # a, b -> a + b
+let minus  = sw ; x86.subq ; id * del * del * del * del               # a, b -> a - b
+let up     = sw ; x86.shlq ; id * del * del * del * del               # a, how far -> a with its bits so much higher
+let down   = sw ; x86.shrq ; id * del * del * del * del
+let times  = sw ; x86.imulq ; id * del * del * del * del
+let lowest = id * n.0 ; x86.bsfq ; id * del * del * del * del              # the place of the lowest 1. There has to be one
+let highest = id * n.0 ; x86.bsrq ; id * del * del * del * del
+let count.ones = copy ; x86.popcntq ; id * del * del * del * del            # how many bits are 1. Only where there is AVX2
+let with.bit = sw ; x86.btsq ; id * del * del * del * del             # a, which bit -> a with a 1 there
+
+# ------------------------------------------------------------ memory: (address, distance, world -> what is there)
+let word.at  = id * id * fst ; x86.movq.load.at
+let byte.at  = id * id * fst ; x86.movzbq.load.at
+let bytes.at = id * id * fst ; x86.movdqu.load.at                     # 16 bytes
+let broad.at = id * id * fst ; x86.vmovdqu.load.at                    # 32 bytes
+let broad.same = id * id * id * fst ; x86.vpcmpeqb.load.at            # 32 bytes, address, distance, world -> 255 where they are the same
+let broad.with = id * id * id * fst ; x86.vpor.load.at                # the same with `or`
+let entry.at = id * id * fst ; x86.movq.load.by8                      # word number so much of a table
+# value, address, distance, world -> world
+let put.word = id * id * id * unpair ; x86.movq.store.at * id ; cons
+let put.byte = id * plus * unpair ; x86.movb.store * id ; cons
+let put.entry = id * id * id * unpair ; x86.movq.store.by8 * id ; cons
+
+# ------------------------------------------------------------ the places on the desk
+let get.needle.size = id * n.0 * id ; word.at
+let set.needle.size = id * id * n.0 * id ; put.word
+let get.needle.exact = id * n.8 * id ; word.at
+let set.needle.exact = id * id * n.8 * id ; put.word
+let get.probe.first = id * n.16 * id ; word.at
+let set.probe.first = id * id * n.16 * id ; put.word
+let get.probe.gap = id * n.24 * id ; word.at
+let set.probe.gap = id * id * n.24 * id ; put.word
+let get.fold.case = id * n.32 * id ; word.at
+let set.fold.case = id * id * n.32 * id ; put.word
+let get.literal = id * n.40 * id ; word.at
+let set.literal = id * id * n.40 * id ; put.word
+let get.rows.next = id * n.48 * id ; word.at
+let set.rows.next = id * id * n.48 * id ; put.word
+let get.rows.limit = id * n.56 * id ; word.at
+let set.rows.limit = id * id * n.56 * id ; put.word
+let get.rows.base = id * n.64 * id ; word.at
+let set.rows.base = id * id * n.64 * id ; put.word
+let get.rows.table = id * n.72 * id ; word.at
+let set.rows.table = id * id * n.72 * id ; put.word
+let get.rows.era = id * n.80 * id ; word.at
+let set.rows.era = id * id * n.80 * id ; put.word
+let get.row.start = id * n.88 * id ; word.at
+let set.row.start = id * id * n.88 * id ; put.word
+let get.row.first = id * n.96 * id ; word.at
+let set.row.first = id * id * n.96 * id ; put.word
+let get.first = id * n.104 * id ; word.at
+let set.first = id * id * n.104 * id ; put.word
+let get.finals = id * n.112 * id ; word.at
+let set.finals = id * id * n.112 * id ; put.word
+let get.dollars = id * n.120 * id ; word.at
+let set.dollars = id * id * n.120 * id ; put.word
+let get.carets = id * n.128 * id ; word.at
+let set.carets = id * id * n.128 * id ; put.word
+let get.positions = id * n.136 * id ; word.at
+let set.positions = id * id * n.136 * id ; put.word
+let get.match.all = id * n.144 * id ; word.at
+let set.match.all = id * id * n.144 * id ; put.word
+let get.pattern.end = id * n.152 * id ; word.at
+let set.pattern.end = id * id * n.152 * id ; put.word
+let get.trouble = id * n.160 * id ; word.at
+let set.trouble = id * id * n.160 * id ; put.word
+let get.needle.text = id * n.168 * id ; word.at
+let set.needle.text = id * id * n.168 * id ; put.word
+let get.breaks = id * n.192 * id ; word.at
+let set.breaks = id * id * n.192 * id ; put.word
+let get.out.base = id * n.200 * id ; word.at
+let set.out.base = id * id * n.200 * id ; put.word
+let get.out.used = id * n.208 * id ; word.at
+let set.out.used = id * id * n.208 * id ; put.word
+let get.any.found = id * n.224 * id ; word.at
+let set.any.found = id * id * n.224 * id ; put.word
+let get.show.numbers = id * n.232 * id ; word.at
+let set.show.numbers = id * id * n.232 * id ; put.word
+let get.show.names = id * n.240 * id ; word.at
+let set.show.names = id * id * n.240 * id ; put.word
+let get.mode = id * n.248 * id ; word.at
+let set.mode = id * id * n.248 * id ; put.word
+let get.path.size = id * n.256 * id ; word.at
+let set.path.size = id * id * n.256 * id ; put.word
+let get.path.base = id * n.264 * id ; word.at
+let set.path.base = id * id * n.264 * id ; put.word
+let get.folders.base = id * n.272 * id ; word.at
+let set.folders.base = id * id * n.272 * id ; put.word
+let get.ignore.top = id * n.280 * id ; word.at
+let set.ignore.top = id * id * n.280 * id ; put.word
+let get.repository = id * n.296 * id ; word.at
+let set.repository = id * id * n.296 * id ; put.word
+let get.buffer.base = id * n.304 * id ; word.at
+let set.buffer.base = id * id * n.304 * id ; put.word
+let get.buffer.size = id * n.312 * id ; word.at
+let set.buffer.size = id * id * n.312 * id ; put.word
+let get.line.count = id * n.328 * id ; word.at
+let set.line.count = id * id * n.328 * id ; put.word
+let get.counted.to = id * n.336 * id ; word.at
+let set.counted.to = id * id * n.336 * id ; put.word
+let get.matches = id * n.344 * id ; word.at
+let set.matches = id * id * n.344 * id ; put.word
+let get.skipping = id * n.352 * id ; word.at
+let set.skipping = id * id * n.352 * id ; put.word
+let get.paths = id * n.368 * id ; word.at
+let set.paths = id * id * n.368 * id ; put.word
+let get.paths.count = id * n.376 * id ; word.at
+let set.paths.count = id * id * n.376 * id ; put.word
+let get.ignore.base = id * n.384 * id ; word.at
+let set.ignore.base = id * id * n.384 * id ; put.word
+let get.ignore.text = id * n.392 * id ; word.at
+let set.ignore.text = id * id * n.392 * id ; put.word
+let get.no.ignore = id * n.400 * id ; word.at
+let set.no.ignore = id * id * n.400 * id ; put.word
+let get.hidden = id * n.408 * id ; word.at
+let set.hidden = id * id * n.408 * id ; put.word
+let get.name.at = id * n.416 * id ; word.at
+let set.name.at = id * id * n.416 * id ; put.word
+let get.failed = id * n.424 * id ; word.at
+let set.failed = id * id * n.424 * id ; put.word
+let get.ask.names = id * n.432 * id ; word.at
+let set.ask.names = id * id * n.432 * id ; put.word
+let get.by.name = id * n.440 * id ; word.at
+let set.by.name = id * id * n.440 * id ; put.word
+let get.jobs = id * n.448 * id ; word.at
+let set.jobs = id * id * n.448 * id ; put.word
+let get.job = id * n.456 * id ; word.at
+let set.job = id * id * n.456 * id ; put.word
+let get.jobs.made = id * n.464 * id ; word.at
+let set.jobs.made = id * id * n.464 * id ; put.word
+let get.jobs.ask = id * n.472 * id ; word.at
+let set.jobs.ask = id * id * n.472 * id ; put.word
+let get.files.seen = id * n.480 * id ; word.at
+let set.files.seen = id * id * n.480 * id ; put.word
+let get.lock = id * n.488 * id ; word.at
+let set.lock = id * id * n.488 * id ; put.word
+let get.holding = id * n.496 * id ; word.at
+let set.holding = id * id * n.496 * id ; put.word
+let desk.ones.first = id * n.560 ; plus
+let desk.mask.first = id * n.592 ; plus
+let desk.ones.second = id * n.624 ; plus
+let desk.mask.second = id * n.656 ; plus
+let desk.newlines = id * n.688 ; plus
+let desk.nibbles = id * n.752 ; plus
+let get.has.broad = id * n.976 * id ; word.at
+let set.has.broad = id * id * n.976 * id ; put.word
+let get.scan.way = id * n.984 * id ; word.at
+let set.scan.way = id * id * n.984 * id ; put.word
+let get.in.folder = id * n.992 * id ; word.at
+let set.in.folder = id * id * n.992 * id ; put.word
+let get.ignore.index = id * n.1000 * id ; word.at
+let set.ignore.index = id * id * n.1000 * id ; put.word
+let get.known.size = id * n.1008 * id ; word.at
+let set.known.size = id * id * n.1008 * id ; put.word
+let get.own.now = id * n.1016 * id ; word.at
+let set.own.now = id * id * n.1016 * id ; put.word
+let get.own.any = id * n.1024 * id ; word.at
+let set.own.any = id * id * n.1024 * id ; put.word
+let get.has.text = id * n.1032 * id ; word.at
+let set.has.text = id * id * n.1032 * id ; put.word
+let get.from.here = id * n.1040 * id ; word.at
+let set.from.here = id * id * n.1040 * id ; put.word
+let get.straight = id * n.1048 * id ; word.at
+let set.straight = id * id * n.1048 * id ; put.word
+let get.sure = id * n.1056 * id ; word.at
+let set.sure = id * id * n.1056 * id ; put.word
+let get.after.table = id * n.1064 * id ; word.at
+let set.after.table = id * id * n.1064 * id ; put.word
+let get.after.first = id * n.1072 * id ; word.at
+let set.after.first = id * id * n.1072 * id ; put.word
+let get.ways.on = id * n.1080 * id ; word.at
+let set.ways.on = id * id * n.1080 * id ; put.word
+let get.back.on = id * n.1088 * id ; word.at
+let set.back.on = id * id * n.1088 * id ; put.word
+let get.singles = id * n.1096 * id ; word.at
+let set.singles = id * id * n.1096 * id ; put.word
+let get.carets.first = id * n.1104 * id ; word.at
+let set.carets.first = id * id * n.1104 * id ; put.word
+let get.win.at = id * n.1112 * id ; word.at
+let set.win.at = id * id * n.1112 * id ; put.word
+let get.win.weight = id * n.1136 * id ; word.at
+let set.win.weight = id * id * n.1136 * id ; put.word
+let get.win.table = id * n.1160 * id ; word.at
+let set.win.table = id * id * n.1160 * id ; put.word
+let get.win.bit = id * n.1184 * id ; word.at
+let set.win.bit = id * id * n.1184 * id ; put.word
+let desk.needle = id * n.1216 ; plus
+let desk.class = id * n.2240 ; plus
+let desk.before = id * n.2752 ; plus
+let desk.after = id * n.3008 ; plus
+let desk.starts = id * n.3264 ; plus
+let desk.itself = id * n.3520 ; plus
+let desk.ways = id * n.3776 ; plus
+let desk.ways.sets = id * n.5824 ; plus
+let desk.ways.ends = id * n.5888 ; plus
+let get.ways.straight = id * n.5896 * id ; word.at
+let set.ways.straight = id * id * n.5896 * id ; put.word
+let desk.back = id * n.5904 ; plus
+let desk.back.ends = id * n.8016 ; plus
+let get.back.straight = id * n.8024 * id ; word.at
+let desk.single.from = id * n.8032 ; plus
+let desk.single.byte = id * n.8096 ; plus
+let get.before.end = id * n.8160 * id ; word.at
+let set.before.end = id * id * n.8160 * id ; put.word
+let get.after.end = id * n.8168 * id ; word.at
+let set.after.end = id * id * n.8168 * id ; put.word
+let get.starts.end = id * n.8176 * id ; word.at
+let set.starts.end = id * id * n.8176 * id ; put.word
+let get.run.from = id * n.8184 * id ; word.at
+let set.run.from = id * id * n.8184 * id ; put.word
+let get.needle.from = id * n.8192 * id ; word.at
+let set.needle.from = id * id * n.8192 * id ; put.word
+let desk.made.from = id * n.8200 ; plus
+let desk.follow = id * n.8712 ; plus
+let desk.accept = id * n.9224 ; plus

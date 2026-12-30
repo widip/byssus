@@ -1,0 +1,104 @@
+# "Programs as Diagrams", sections 4.3.2 and 4.3.3: induction.
+#
+# A sequence is given by its first value b and a program q for the next one: b, q(b), q(q(b)), ...
+import lib.pure.type_number
+
+# --- the input y is ((b . q) . n). When n is 0 the answer is b, else q of the value before
+def pure.induct.test = unpair ; del * pure.is.zero
+def pure.induct.yes  = unpair ; del * (fst ; fst)
+def pure.induct.no   = unpair3 ; id * copy * pure.before ; id * id * snd * id ; sw[2, 0, 1, 3] ; id * id * cons ; id * run ; run
+gen quote.pure.induct.test : 0 -> 1
+rule pure.run_induct_test  : quote.pure.induct.test * id ; run = pure.induct.test
+rule pure.copy_induct_test : quote.pure.induct.test ; copy = quote.pure.induct.test * quote.pure.induct.test
+rule pure.del_induct_test  : quote.pure.induct.test ; del = id0
+gen quote.pure.induct.yes : 0 -> 1
+rule pure.run_induct_yes  : quote.pure.induct.yes * id ; run = pure.induct.yes
+rule pure.copy_induct_yes : quote.pure.induct.yes ; copy = quote.pure.induct.yes * quote.pure.induct.yes
+rule pure.del_induct_yes  : quote.pure.induct.yes ; del = id0
+gen quote.pure.induct.no : 0 -> 1
+rule pure.run_induct_no  : quote.pure.induct.no * id ; run = pure.induct.no
+rule pure.copy_induct_no : quote.pure.induct.no ; copy = quote.pure.induct.no * quote.pure.induct.no
+rule pure.del_induct_no  : quote.pure.induct.no ; del = id0
+
+def pure.induct.program = quote.pure.induct.test * quote.pure.induct.yes * quote.pure.induct.no ; pure.again
+def pure.induct.go = id * quote.pure.induct.yes * quote.pure.induct.no * (pure.induct.program * id ; cons) ; pure.ite * id ; run      # answer, y -> yes or no goes on
+
+rewrite pure.run_induct :                       # first the test, then one of the two
+  pure.induct.program * id ; run
+  = quote.pure.induct.test * quote.pure.induct.yes * quote.pure.induct.no * id ; pure.again * id ; run by pure.induct.program_def
+  = quote.pure.induct.test * quote.pure.induct.yes * quote.pure.induct.no * id ; copy * copy * copy * id ; id * sw * sw * id * id ; id * id * sw * id * id * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.induct.test * (quote.pure.induct.yes ; copy) * (quote.pure.induct.no ; copy) * quote.pure.induct.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_induct_test
+  = quote.pure.induct.test * quote.pure.induct.yes * quote.pure.induct.yes * (quote.pure.induct.no ; copy) * quote.pure.induct.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_induct_yes
+  = quote.pure.induct.test * quote.pure.induct.yes * quote.pure.induct.no * quote.pure.induct.test * quote.pure.induct.yes * quote.pure.induct.no * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_induct_no
+  = copy ; quote.pure.induct.test * id * quote.pure.induct.yes * quote.pure.induct.no * pure.induct.program * id ; run * id * id * cons ; pure.ite * id ; run by -pure.induct.program_def
+  = copy ; pure.induct.test * id ; id * quote.pure.induct.yes * quote.pure.induct.no * (pure.induct.program * id ; cons) ; pure.ite * id ; run by pure.run_induct_test
+  = copy ; pure.induct.test * id ; pure.induct.go by -pure.induct.go_def
+rewrite pure.go_induct_yes :
+  quote.pure.yes * id ; pure.induct.go
+  = quote.pure.yes * quote.pure.induct.yes * quote.pure.induct.no * (pure.induct.program * id ; cons) ; pure.ite * id ; run by pure.induct.go_def
+  = quote.pure.induct.yes * quote.pure.induct.no * (pure.induct.program * id ; cons) ; id * del * id ; run by pure.if_true
+  = quote.pure.induct.yes * (pure.induct.program * id ; cons) ; run by pure.del_induct_no
+  = pure.induct.program * id ; cons ; pure.induct.yes by pure.run_induct_yes
+rewrite pure.go_induct_no :
+  quote.pure.no * id ; pure.induct.go
+  = quote.pure.no * quote.pure.induct.yes * quote.pure.induct.no * (pure.induct.program * id ; cons) ; pure.ite * id ; run by pure.induct.go_def
+  = quote.pure.induct.yes * quote.pure.induct.no * (pure.induct.program * id ; cons) ; del * id * id ; run by pure.if_false
+  = quote.pure.induct.no * (pure.induct.program * id ; cons) ; run by pure.del_induct_yes
+  = pure.induct.program * id ; cons ; pure.induct.no by pure.run_induct_no
+rewrite pure.del_induct_program :
+  pure.induct.program ; del
+  = quote.pure.induct.test * quote.pure.induct.yes * quote.pure.induct.no ; pure.again ; del by pure.induct.program_def
+  = quote.pure.induct.test * quote.pure.induct.yes * quote.pure.induct.no ; del * del * del by pure.del_again
+  = quote.pure.induct.yes * quote.pure.induct.no ; del * del by pure.del_induct_test
+  = quote.pure.induct.no ; del by pure.del_induct_yes
+  = id0 by pure.del_induct_no
+
+def pure.induct = cons * id ; cons ; pure.induct.program * id ; run       # b, q, n -> the n-th value
+
+rewrite pure.induct_zero :                       # the first value is b
+  id * id * pure.zero ; pure.induct
+  = cons * pure.zero ; cons ; pure.induct.program * id ; run by pure.induct_def
+  = cons * pure.zero ; cons ; copy ; pure.induct.test * id ; pure.induct.go by pure.run_induct
+  = cons * pure.zero ; copy * copy ; id * sw * id ; cons * cons ; pure.induct.test * id ; pure.induct.go by copy_cons
+  = cons * pure.zero * pure.zero ; copy * id * id ; id * sw * id ; cons * cons ; pure.induct.test * id ; pure.induct.go by pure.copy_zero
+  = cons * pure.zero * pure.zero ; copy * id * id ; id * sw * id ; cons * cons ; unpair * id ; del * pure.is.zero * id ; pure.induct.go by pure.induct.test_def
+  = cons * pure.zero * pure.zero ; copy * id * id ; id * sw * id ; del * pure.is.zero * cons ; pure.induct.go by unpair_cons
+  = cons * (pure.zero ; pure.is.zero) * pure.zero ; sw * id ; id * cons ; pure.induct.go by copy_del_l
+  = quote.pure.yes * cons * pure.zero ; id * cons ; pure.induct.go by pure.is_zero_zero
+  = cons * pure.zero ; pure.induct.program * cons ; cons ; pure.induct.yes by pure.go_induct_yes
+  = cons * pure.zero ; pure.induct.program * cons ; cons ; unpair ; del * fst ; fst by pure.induct.yes_def
+  = cons * pure.zero ; pure.induct.program * cons ; del * fst ; fst by unpair_cons
+  = cons * pure.zero ; cons ; fst ; fst by pure.del_induct_program
+  = cons * (pure.zero ; del) ; fst by fst_cons
+  = cons ; fst by pure.del_zero
+  = id * del by fst_cons
+rewrite pure.induct_next :                       # and the one after the n-th is q of the n-th
+  id * id * pure.next ; pure.induct
+  = cons * pure.next ; cons ; pure.induct.program * id ; run by pure.induct_def
+  = cons * pure.next ; cons ; copy ; pure.induct.test * id ; pure.induct.go by pure.run_induct
+  = cons * pure.next ; copy * copy ; id * sw * id ; cons * cons ; pure.induct.test * id ; pure.induct.go by copy_cons
+  = cons * (copy ; pure.next * pure.next) ; copy * id * id ; id * sw * id ; cons * cons ; pure.induct.test * id ; pure.induct.go by pure.copy_next
+  = cons * (copy ; pure.next * pure.next) ; copy * id * id ; id * sw * id ; cons * cons ; unpair * id ; del * pure.is.zero * id ; pure.induct.go by pure.induct.test_def
+  = cons * (copy ; pure.next * pure.next) ; copy * id * id ; id * sw * id ; del * pure.is.zero * cons ; pure.induct.go by unpair_cons
+  = cons * (copy ; (pure.next ; pure.is.zero) * pure.next) ; sw * id ; id * cons ; pure.induct.go by copy_del_l
+  = cons * (copy ; (del ; quote.pure.no) * pure.next) ; sw * id ; id * cons ; pure.induct.go by pure.is_zero_next
+  = quote.pure.no * cons * pure.next ; id * cons ; pure.induct.go by copy_del_l
+  = cons * pure.next ; pure.induct.program * cons ; cons ; pure.induct.no by pure.go_induct_no
+  = cons * pure.next ; pure.induct.program * cons ; cons ; unpair ; id * unpair ; id * copy * pure.before ; id * id * snd * id ; sw[2, 0, 1, 3] ; id * id * cons ; id * run ; run by pure.induct.no_def
+  = cons * pure.next ; pure.induct.program * cons ; id * unpair ; id * copy * pure.before ; id * id * snd * id ; sw[2, 0, 1, 3] ; id * id * cons ; id * run ; run by unpair_cons
+  = cons * pure.next ; pure.induct.program * id * id ; id * copy * pure.before ; id * id * snd * id ; sw[2, 0, 1, 3] ; id * id * cons ; id * run ; run by unpair_cons
+  = cons * id ; pure.induct.program * id * id ; id * copy * id ; id * id * snd * id ; sw[2, 0, 1, 3] ; id * id * cons ; id * run ; run by pure.before_next
+  = copy * copy * id ; id * sw * id * id ; cons * (cons ; snd) * id ; sw * id ; id * pure.induct.program * id * id ; id * id * cons ; id * run ; run by copy_cons
+  = copy * copy * id ; id * sw * id * id ; cons * del * id * id ; sw * id ; id * pure.induct.program * id * id ; id * id * cons ; id * run ; run by snd_cons
+  = id * copy * id ; id * sw * id ; sw * id * id ; id * cons * id ; id * pure.induct.program * id * id ; id * id * cons ; id * run ; run by copy_del_r
+  = id * copy * id ; sw * id * id ; id * cons * id ; id * pure.induct.program * id * id ; id * id * cons ; id * run ; run by copy_comm
+  = id * copy * id ; sw * id * id ; id * pure.induct ; run by -pure.induct_def
+
+# --- figure 4.4: the beads of 3 are counted, and each one becomes a q
+rewrite pure.induct_three :
+  id * id * (pure.zero ; pure.next ; pure.next ; pure.next) ; pure.induct
+  = id * id * (pure.zero ; pure.next ; pure.next) ; id * copy * id ; sw * id * id ; id * pure.induct ; run by pure.induct_next
+  = id * id * (pure.zero ; pure.next) ; id * copy * id ; sw * id * id ; id * id * copy * id ; id * sw * id * id ; id * id * pure.induct ; id * run ; run by pure.induct_next
+  = id * id * pure.zero ; id * copy * id ; sw * id * id ; id * id * copy * id ; id * sw * id * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * id * pure.induct ; id * id * run ; id * run ; run by pure.induct_next
+  = id * copy ; sw * id ; id * id * copy ; id * sw * id ; id * id * id * copy ; id * id * sw * id ; id * id * id * id * del ; id * id * run ; id * run ; run by pure.induct_zero
+  = id * copy ; id * id * copy ; sw[1, 2, 3, 0] ; id * id * run ; id * run ; run by copy_del_r

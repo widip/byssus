@@ -1,0 +1,170 @@
+"""Files, folders, arguments and other programs, from native programs: file.chyp, app.chyp and interact_app.chyp."""
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from byssus.cli import main
+from byssus.specialize import PRELUDE
+from test_native import needs_tools
+
+HERE = Path(__file__).parent
+pytestmark = needs_tools
+
+LAST = """# without arguments: the last thing before `exit` is a system call, and nothing uses what it gives
+import lib.file
+gen n.3 : 0 -> 1
+gen quote.go.on : 0 -> 1
+gen quote.end.now : 0 -> 1
+gen n.97 : 0 -> 1
+def go.on = n.0 * id ; cons
+def end.now = room * id ; copy * id ; id * (n.97 * id * id ; write.byte) ; folder.make ; del * id ; n.3 * id ; exit
+def main = id * del * id ; ((id * n.1 ; eq) * quote.end.now * quote.go.on ; ite) * id ; run
+"""
+PATHS = """# paths OLD NEW LINK FOLDER: gives OLD the name NEW, says what LINK leads to, and goes into FOLDER
+import lib.file
+gen n.3 : 0 -> 1
+let tell = print ; snd
+let path = (id * (id * n.8 ; mul) ; add) * id ; read.word                              # argv, which one, world -> path, world
+def rename.it = copy * id ; id * (id * n.1 * id ; path) ; sw * id ; id * (id * n.2 * id ; path) ; file.rename ; tell
+def follow.it = id * n.3 * id ; path ; file.kind.through ; sw * id ; id * tell ; tell
+def go.there = id * n.4 * id ; path ; folder.enter ; tell
+def where.am.i = room * n.32 * id ; folder.here ; (id * n.1 ; sub) * id ; n.1 * room * id * id ; file.write ; del * id
+def main = del * (copy ; id * copy) * id ; id * id * rename.it ; id * follow.it ; go.there ; where.am.i ; n.0 * id ; cons
+"""
+TALK = """# a program that never has the world: it reads todo.txt, counts its lines with wc, lists the folder `in`, saves a file, and stops
+import lib.interact_app
+gen n.44 : 0 -> 1
+gen quote.lines : 0 -> 1
+gen quote.a : 0 -> 1
+gen quote.b : 0 -> 1
+gen quote.c : 0 -> 1
+gen quote.d : 0 -> 1
+gen quote.e : 0 -> 1
+gen quote.f : 0 -> 1
+gen quote.g : 0 -> 1
+gen s.given : 0 -> 1
+gen s.wc : 0 -> 1
+gen s.in : 0 -> 1
+gen s.said : 0 -> 1
+def lines = unpair ; unpair * id ; id * cons ; run
+let go = (id * n.0 ; cons) * id ; cons
+def a = del ; quote.b * (s.given ; string.of ; to.file) ; go
+def b = snd ; quote.c * (((s.wc ; string.of) * n.0 ; cons) * snd ; to.start) ; go
+def c = snd ; quote.d * (snd ; to.text) ; go
+def d = del ; quote.e * ((s.in ; string.of) ; to.folder) ; go
+def e = snd ; quote.f * (snd ; id * (n.44 ; string.one) ; string.merge ; to.text) ; go
+def f = del ; quote.g * ((s.said ; string.of) * (s.in ; string.of) ; to.save) ; go
+def g = snd ; quote.g * to.exit ; go
+def main = del * del * id ; (quote.lines * (quote.a * n.0 ; cons) ; state.program) * id ; interact.app
+"""
+
+
+@pytest.fixture(scope='module')
+def programs(tmp_path_factory):
+    folder = tmp_path_factory.mktemp('programs')
+    shutil.copytree(PRELUDE, folder / 'lib')
+    shutil.copy(HERE / 'app_boxes.chyp', folder)
+    shutil.copy(HERE.parent / 'examples' / 'native' / 'todo.chyp', folder)
+    (folder / 'last.chyp').write_text(LAST)
+    (folder / 'paths.chyp').write_text(PATHS)
+    (folder / 'talk.chyp').write_text(TALK)
+    old = os.getcwd()
+    os.chdir(folder)
+    try:
+        for name in ('app_boxes', 'todo', 'last', 'talk', 'paths'):
+            assert main(['compile', name + '.chyp']) == 0
+    finally:
+        os.chdir(old)
+    return folder / 'build'
+
+
+def test_boxes(programs, tmp_path):
+    def box(*args, given=b'', **env):
+        out = subprocess.run([programs / 'app_boxes', *args], input=given, cwd=tmp_path, capture_output=True, timeout=20, env={**os.environ, **env})
+        assert out.returncode == 0, (args, out)
+        return out.stdout
+    data = bytes(range(256)) * 700                            # more than the 65536 bytes that are read at once
+    (tmp_path / 'data').write_bytes(data)
+    (tmp_path / 'empty').write_bytes(b'')
+    assert box('cat', 'data') == b'0\n' + data
+    assert box('cat', 'empty') == b'0\n'
+    assert box('cat', 'nope') == b'-2\n'
+    assert box('cat', '.') == b'-21\n'                        # a folder can be opened, but not read
+    assert box('cat', '/proc/self/comm') == b'0\napp_boxes\n'     # Linux says that its size is 0
+    assert box('cp', 'data', 'other') == b'0\n' and (tmp_path / 'other').read_bytes() == data
+    assert box('cp', 'empty', 'other') == b'0\n' and (tmp_path / 'other').read_bytes() == b''
+    assert box('cp', 'data', 'nope/x') == b'-2\n'
+    assert box('addto', 'other', 'one ') == box('addto', 'other', 'ñ') == b'0\n'
+    assert (tmp_path / 'other').read_text() == 'one ñ'
+    assert box('in', given=data) == data
+    assert box('var', 'SOME', SOME='a=b', SOMETHING='c') == b'a=b\n1\n'
+    assert box('var', 'SOM', SOME='a=b') == b'\n0\n'
+    assert box('mkdir', 'new') == b'0\n' and (tmp_path / 'new').is_dir()
+    assert box('mkdir', 'new') == b'-17\n'
+    (tmp_path / 'link').symlink_to('data')
+    assert box('kind', 'data') == b'%d\n1\n' % len(data)
+    assert box('kind', 'new').endswith(b'\n2\n') and box('kind', 'link') == b'4\n3\n' and box('kind', '/dev/null') == b'0\n4\n'
+    assert box('kind', 'nope') == b'-2\n0\n'
+    assert box('ls', 'new') == b'0\n' and box('ls', 'data') == b'-20\n'
+    names = [f'{"x" * (i % 90)}{i}' for i in range(1500)] + ['.hidden', 'ñ']           # more than one round of folder.read
+    for n in names:
+        (tmp_path / 'new' / n).touch()
+    assert box('ls', 'new') == b'0\n' + b'\n'.join(sorted(n.encode() for n in names)) + b'\n'
+
+
+def test_other_programs(programs):
+    def start(*args):
+        out = subprocess.run([programs / 'app_boxes', 'start', *args], capture_output=True, timeout=20, env={**os.environ, 'SOME': 'thing'})
+        assert out.returncode == 0
+        return out.stdout
+    assert start('cat') == b'input of the other program0\n'
+    assert start('/bin/echo', 'a b', '', 'c') == b'a b  c\n0\n'
+    assert start('false') == b'1\n'
+    assert start('nosuchprogram') == b'127\n'
+    assert start('printenv', 'SOME') == b'thing\n0\n'
+    assert start('sh', '-c', 'exit 200') == b'200\n'
+    assert start('sh', '-c', 'kill -TERM $$') == b'143\n'
+    assert start('seq', '50000') == b''.join(b'%d\n' % i for i in range(1, 50001)) + b'0\n'      # more than a pipe holds
+
+
+def test_todo(programs, tmp_path):
+    def todo(*args):
+        out = subprocess.run([programs / 'todo', *args], cwd=tmp_path, capture_output=True, text=True, timeout=20)
+        assert out.returncode == 0
+        return out.stdout + out.stderr
+    assert todo() == 'nothing to do\n'
+    assert todo('buy', 'some', 'bread') == todo('feed the ñandú') == todo('third') == ''
+    assert todo() == '1. buy some bread\n2. feed the ñandú\n3. third\n'
+    assert todo('done', '2') == todo('done', '9') == ''
+    assert todo('done', 'x') == todo('done') == todo('done', '0') == 'which number is done\n'
+    assert (tmp_path / 'todo.txt').read_text() == 'buy some bread\nthird\n'
+
+
+def test_last_call_before_the_end(programs, tmp_path):
+    """Nothing uses what the last system call gives, but it has to happen."""
+    assert subprocess.run([programs / 'last'], cwd=tmp_path, timeout=20).returncode == 3
+    assert (tmp_path / 'a').is_dir()
+
+
+def test_paths(programs, tmp_path):
+    (tmp_path / 'old').write_text('12345')
+    (tmp_path / 'link').symlink_to('new')
+    out = subprocess.run([programs / 'paths', tmp_path / 'old', tmp_path / 'new', tmp_path / 'link', '/usr/lib'], capture_output=True, timeout=20)
+    assert out.stdout == b'0\n1\n5\n0\n/usr/lib' and not (tmp_path / 'old').exists()
+
+
+def test_not_for_qemu(programs, capsys):
+    assert main(['compile', str(programs.parent / 'last.chyp'), '--for', 'qemu']) == 1
+    assert 'a system call of Linux' in capsys.readouterr().err
+
+
+def test_process(programs, tmp_path):
+    (tmp_path / 'given').write_text('one two\nthree\n')
+    (tmp_path / 'in').mkdir()
+    for n in 'cab':
+        (tmp_path / 'in' / n).touch()
+    out = subprocess.run([programs / 'talk'], cwd=tmp_path, capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0 and out.stdout.split() == ['2', '3', '14', 'a,b,c'] and (tmp_path / 'said').read_text() == 'in'

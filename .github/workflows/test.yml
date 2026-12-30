@@ -1,0 +1,46 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]       # all tests take about four hours on one core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e '.[laws,test]'
+      - name: One twelfth of the tests
+        run: |
+          python -m pytest --collect-only -q | grep :: | awk 'NR % 12 == ${{ matrix.part }}' > part.txt
+          test -s part.txt
+          python -m pytest -n 4 -q @part.txt
+  second-opinion:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: akissinger/chyp
+          ref: 3d2848361e261b07a86daaacf70b2b4b018affcf
+          path: upstream
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install lark pytest pytest-xdist
+      - name: Check the proofs with Chyp, without byssus
+        run: PYTHONPATH=upstream python tools/upstream_check.py examples/*/*_proof.chyp examples/linux/*_run.chyp
+      - name: Wrong proofs are refused
+        run: PYTHONPATH=upstream python -m pytest -q --noconftest tests/test_upstream_check.py
+      - name: The theorems hold
+        working-directory: theorems
+        run: PYTHONPATH=../upstream python tools/check.py
+      - name: Wrong theories are refused
+        working-directory: theorems
+        run: PYTHONPATH=../upstream python -m pytest -q tests

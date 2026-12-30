@@ -1,0 +1,25 @@
+# Which instruction does what in optimized assembly: parts of a register, and picking one of two numbers.
+import lib.x86.address.pick
+
+rewrite pick_low8 : x86_low8
+  = copy ; x86_low8 * del by simp(+nodefs, copy_del_r)
+  = copy ; x86.movsbq by -x86.movsbq_def
+rewrite pick_low16 : x86_low16
+  = copy ; x86_low16 * del by simp(+nodefs, copy_del_r)
+  = copy ; x86.movswq by -x86.movswq_def
+rewrite pick_low32 : x86_low32
+  = copy ; x86_low32 * del by simp(+nodefs, copy_del_r)
+  = copy ; x86.movslq by -x86.movslq_def
+rule pick_zero8  : x86_zero8  = copy ; x86.movzbl
+rule pick_zero16 : x86_zero16 = copy ; x86.movzwl
+rewrite pick_zero32 : x86_zero32
+  = id * n.4294967296 ; mod by x86_zero32_def
+  = n.32 * id * n.4294967296 ; wrap * id ; mod by -plain_of_cut32
+  = n.32 * id ; wrap ; x86_zero32 by -x86_zero32_def
+  = x86_low32 ; x86_zero32 by -x86_low32_def
+  = copy ; x86_low32 * del ; x86_zero32 by simp(+nodefs, copy_del_r)
+  = copy ; x86.movl by -x86.movl_def
+rule pick_choose   : x86_low64 * id * id ; x86_choose = (x86_low64 ; copy ; x86.testq ; x86.if_e) * sw ; x86.cmovq
+rewrite pick_bswap64 : x86_bswap64
+  = x86.bswapq by -x86.bswapq_def
+rule pick_bswap32 : x86_low64 ; x86_bswap32 = x86.bswapl ; copy ; x86.movslq

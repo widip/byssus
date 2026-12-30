@@ -1,0 +1,89 @@
+# The network: connections over TCP, IPv4. A connection is a file, so app.write and app.fetch work on it, and file.close ends it.
+#
+#     net.connect : where, port, world -> connection, world         where is a name or four numbers: "example.org", "127.0.0.1"
+#     net.serve   : port, world -> server, world                    for programs on this computer only
+#     net.public  : port, world -> server, world                    for everyone who can reach this computer
+#     net.accept  : server, world -> connection, world              waits for the next one that connects
+#     net.receive : connection, world -> string, world              what has come, up to 65536 bytes. The empty string at the end
+#     app.write   : connection, string, world -> trouble, world
+#     app.fetch   : connection, world -> trouble, string, world     everything, until the other side ends
+#
+# A number below 0 in place of a connection is minus the number of the error, as in file.chyp: -111 nobody listens there,
+# -98 the port is taken. Nothing is encrypted: for https, run curl with app.start.
+import lib.app
+
+gen n.m2 : 0 -> 1
+gen n.m1 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.13 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.24 : 0 -> 1
+gen n.46 : 0 -> 1
+gen n.127 : 0 -> 1
+gen n.128 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.65536 : 0 -> 1
+gen n.524288 : 0 -> 1
+gen quote.net.ask : 0 -> 1
+gen quote.net.failed : 0 -> 1
+gen quote.net.fine : 0 -> 1
+gen quote.net.is.byte : 0 -> 1
+gen quote.net.known : 0 -> 1
+gen quote.net.no : 0 -> 1
+gen quote.net.reach : 0 -> 1
+gen quote.net.unknown : 0 -> 1
+gen quote.net.value : 0 -> 1
+gen quote.net.yes : 0 -> 1
+gen quote.string.number : 0 -> 1
+gen s.ahostsv4 : 0 -> 1
+gen s.getent : 0 -> 1
+
+# ------------------------------------------------------------ where
+# string -> the four numbers of 127.0.0.1, or 0 if it is something else
+def net.is.byte = copy ; pairp * (snd ; copy ; (n.m1 * id ; lt) * (id * n.256 ; lt) * n.0 ; ite) * n.0 ; ite
+def net.no = del ; n.0
+def net.yes = quote.net.value * id ; list.map
+def net.value = snd
+let net.dot = n.46 ; string.one
+def net.numbers = id * net.dot ; string.split ; quote.string.number * id ; list.map ; copy ; ((copy ; (list.size ; id * n.4 ; eq) * (quote.net.is.byte * id ; list.keep ; list.size ; id * n.4 ; eq) * n.0 ; ite) * quote.net.yes * quote.net.no ; ite) * id ; run
+# (name . world) -> (four numbers, or 0 . world).  The installed program getent asks, as every other program on this computer does
+let net.words = (s.getent ; string.of) * (s.ahostsv4 ; string.of) * (id * n.0 ; cons) ; pair3
+def net.ask = unpair ; net.words * n.0 * id ; app.start ; del * (string.words ; fst ; net.numbers) * id ; cons
+def net.known = unpair ; net.numbers * id ; cons
+def net.look = copy * id ; ((net.numbers ; pairp) * quote.net.known * quote.net.ask ; ite) * cons ; run ; unpair
+# port, four numbers -> the 16 bytes that Linux wants: 2 0, the port, the numbers, and 0s
+let net.zeros = n.0 * (n.0 * (n.0 * (n.0 * (n.0 * (n.0 * (n.0 * (n.0 * n.0 ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons
+def net.place = (copy ; (id * n.256 ; div) * (id * n.256 ; mod)) * (id * net.zeros ; list.join) ; pair3 ; n.2 * (n.0 * id ; cons) ; cons
+
+# ------------------------------------------------------------ connecting
+let net.file = unpair ; (n.2 * (n.524288 * n.1 ; add) * n.0 * id ; linux.socket) * id ; id * cons            # world -> file, world
+let net.call.connect = id * id * n.16 * unpair ; linux.connect * id ; id * cons                             # file, address, world -> 0, world
+let net.call.bind    = id * id * n.16 * unpair ; linux.bind * id ; id * cons
+# (what it gave . (file . world)) -> (file . world), or (the error . world) and the file is closed
+def net.fine = snd
+def net.failed = unpair ; id * (unpair ; file.close) ; cons
+let net.settled = copy * id * id ; (id * quote.net.failed * quote.net.fine ; ite) * pair3 ; run ; unpair                # 0 or an error, file, world -> file or error, world
+# file, 16 bytes, world -> file or error, world
+let net.with.address = copy * app.before ; sw[0, 2, 3, 1, 4, 5]                      # file, bytes, world -> file, address and size to drop, file, address, world
+let net.then.settled = id * app.after ; sw * id ; net.settled
+def net.join = net.with.address ; id * id * id * net.call.connect ; net.then.settled
+def net.sit  = net.with.address ; id * id * id * net.call.bind ; net.then.settled
+def net.unknown = snd ; snd ; n.m2 * id ; cons
+def net.reach   = unpair3 ; sw * id ; net.place * net.file ; sw * id ; net.join ; cons           # (four numbers . (port . world))
+def net.connect = sw * id ; id * net.look ; sw * id ; copy * id * id ; (pairp * quote.net.reach * quote.net.unknown ; ite) * pair3 ; run ; unpair
+
+# ------------------------------------------------------------ waiting for others to connect
+# file, world -> world: a program that starts again gets its port back at once
+let net.again = id * (n.1 * file.room * id ; app.write.word ; unpair) ; (id * n.1 * n.2 * file.room * n.4 * id ; linux.setsockopt ; del * id) * id ; cons
+# world -> world: what is written to someone who left is an error, and does not end this program (13, SIGPIPE; 1 is to ignore it)
+let net.no.end = n.1 * file.room * id ; app.write.word ; n.0 * (file.room ; id * n.8 ; add) * id ; app.write.word ; n.0 * (file.room ; id * n.16 ; add) * id ; app.write.word ; n.0 * (file.room ; id * n.24 ; add) * id ; app.write.word ; unpair ; (n.13 * file.room * n.0 * n.8 * id ; linux.sigaction ; del * id) * id ; cons
+let net.wait  = copy * unpair ; id * (id * n.128 * id ; linux.listen ; del * id) * id ; id * cons              # file, world -> file, world
+def net.start = id * (net.no.end ; net.file) ; sw * id ; copy * id * id ; id * sw * id ; id * id * net.again ; net.sit ; net.wait      # 16 bytes, world -> server, world
+let net.here  = n.127 * (n.0 * (n.0 * (n.1 * n.0 ; cons) ; cons) ; cons) ; cons
+let net.all   = n.0 * (n.0 * (n.0 * (n.0 * n.0 ; cons) ; cons) ; cons) ; cons
+def net.serve  = (id * net.here ; net.place) * id ; net.start
+def net.public = (id * net.all ; net.place) * id ; net.start
+def net.accept = id * unpair ; (id * n.0 * n.0 * n.524288 * id ; linux.accept) * id ; id * cons
+let net.above  = copy ; (n.0 * id ; lt) * id * n.0 ; ite
+def net.receive = id * (n.65536 * id ; memory.block ; copy * id) ; sw[1, 0, 2, 3] ; id * (id * copy * id ; sw[1, 0, 2, 3] ; id * (id * id * n.65536 * id ; file.fetch) ; sw * id ; net.above * id * (n.0 * id ; cons) ; pair3 ; app.get.from ; unpair ; list.turn * id) ; sw * id ; id * (id * n.65536 * id ; file.unmap)

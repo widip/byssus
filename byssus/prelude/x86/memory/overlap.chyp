@@ -1,0 +1,246 @@
+# Pointers that lead to different places, and what is left of a memory when a function returns.
+#
+# C lets the arrays that a function gets overlap, so its loads and stores have to stay in order, unless both
+# go through one pointer. Fortran does not. Who calls a function and knows that its arrays are apart can say
+# so with a box in front of it, as with any other input: id * (id * id * n.32 ; x86_places) ; f
+# is f, given memory and two pointers to 32 bytes that have none in common.
+#
+# p.1, p.2, ... in a proof are such pointers, as they come out of x86_apart (pointers.chyp) or x86_places.
+import lib.x86.flags.paths
+
+gen n.m1 : 0 -> 1
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.m4611686018427387904 : 0 -> 1
+gen n.1152921504606846976 : 0 -> 1
+gen n.m1152921504606846976 : 0 -> 1
+gen n.4611686018427387904 : 0 -> 1
+
+let apart.square = copy ; mul
+let apart.number = copy ; x86_low64 * id ; eq                                                # a number of 64 bits
+let apart.three = mul * id ; mul
+let apart.address = copy ; id * copy ; apart.number * (n.m1 * id ; lt) * (id * n.4611686018427387904 ; lt) ; apart.three   # 0 <= p < 2^62
+
+# --- p, q, n -> 1 if n bytes at p and n bytes at q have none in common: n <= |p - q|
+let apart.far = sw[2, 0, 1] ; apart.square * (sub ; apart.square ; id * n.1 ; add) ; lt
+def x86_separate = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (apart.address * apart.address * apart.address ; apart.three) * apart.far ; mul
+# --- p, q, r, n -> the same for each two of three
+def x86_separate3 = copy * copy * copy * (copy ; id * copy) ; sw[0, 2, 6, 1, 4, 7, 3, 5, 8] ; x86_separate * x86_separate * x86_separate ; apart.three
+# --- n -> 1 if that is a number of bytes that fits: 0 <= n < 2^60
+def x86_sized = copy ; id * copy ; apart.number * (n.m1 * id ; lt) * (id * n.1152921504606846976 ; lt) ; apart.three
+# --- i, k, n -> 1 if k bytes at i are among the first n
+def x86_within = copy * copy * id ; id * sw * id * id ; (n.m1 * id ; lt) * (n.m1 * id ; lt) * (add * id ; mem.not.before) ; apart.three
+
+# ------------------------------------------------------------ what the caller says: these pointers are apart
+# They are what was given when that is so. When it is not, they are some places that are: 0, n and 2n
+def x86_places.1 = copy * id * id ; id * sw[1, 2, 0] ; x86_separate * id * n.0 ; ite                        # p, q, n -> p
+def x86_places.2 = id * copy * copy ; sw[0, 1, 3, 2, 4] ; x86_separate * id * x86_apart ; ite
+def x86_places = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86_places.1 * x86_places.2                    # p, q, n -> p, q
+def x86_places3.1 = copy * id * id * id ; id * sw[1, 2, 3, 0] ; x86_separate3 * id * n.0 ; ite              # p, q, r, n -> p
+def x86_places3.2 = id * copy * id * copy ; id * id * sw[1, 2, 0, 3] ; x86_separate3 * id * x86_apart ; ite
+def x86_places3.3 = id * id * copy * (copy ; id * copy) ; id * id * id * sw * id * id ; x86_separate3 * id * (x86_add64 ; x86_apart) ; ite
+def x86_places3 = (copy ; id * copy) * (copy ; id * copy) * (copy ; id * copy) * (copy ; id * copy)
+  ; sw[0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11] ; x86_places3.1 * x86_places3.2 * x86_places3.3
+
+# --- they lead away from the function's own stack
+rule places_away.1 : x86_places.1 ; x86_apart = x86_places.1
+rule places_away.2 : x86_places.2 ; x86_apart = x86_places.2
+rule places3_away.1 : x86_places3.1 ; x86_apart = x86_places3.1
+rule places3_away.2 : x86_places3.2 ; x86_apart = x86_places3.2
+rule places3_away.3 : x86_places3.3 ; x86_apart = x86_places3.3
+# --- and they are apart, for any number of bytes that makes sense
+let places.with = copy * copy * (copy ; id * copy ; id * id * copy) ; sw[0, 2, 4, 1, 3, 5, 6, 7]
+let places3.with = copy * copy * copy * (copy ; id * copy ; id * id * copy) ; sw[0, 2, 4, 6, 1, 3, 5, 7, 8, 9]
+rule places_separate :                                  # p, q, n -> 1
+  places.with ; x86_places.1 * x86_places.2 * id * del ; x86_separate
+  = places.with ; x86_places.1 * x86_places.2 * id * id ; x86_separate * x86_sized ; sw ; id * n.1 * id ; ite
+rule separate_turn : sw * id ; x86_separate = x86_separate
+rule places3_separate.1.2 :
+  places3.with ; x86_places3.1 * x86_places3.2 * id * del ; x86_separate
+  = places3.with ; x86_places3.1 * x86_places3.2 * id * id ; x86_separate * x86_sized ; sw ; id * n.1 * id ; ite
+rule places3_separate.1.3 :
+  places3.with ; x86_places3.1 * x86_places3.3 * id * del ; x86_separate
+  = places3.with ; x86_places3.1 * x86_places3.3 * id * id ; x86_separate * x86_sized ; sw ; id * n.1 * id ; ite
+rule places3_separate.2.3 :
+  places3.with ; x86_places3.2 * x86_places3.3 * id * del ; x86_separate
+  = places3.with ; x86_places3.2 * x86_places3.3 * id * id ; x86_separate * x86_sized ; sw ; id * n.1 * id ; ite
+
+# ------------------------------------------------------------ bytes that are apart, because the pointers are
+# n bytes at p + i and k bytes at q + j, when s bytes at p and at q are apart, and these are among them
+rule apart_places :                                     # p, i, n, q, j, k, s -> 1 or 0
+  (x86_add64 * id * x86_add64 * id ; mem.apart) * del
+  = copy * copy * copy * copy * copy * copy * (copy ; id * copy)
+  ; sw[0, 6, 12, 2, 4, 13, 8, 10, 14, 1, 3, 5, 7, 9, 11] ; (x86_separate * x86_within * x86_within ; apart.three) * n.1 * (x86_add64 * id * x86_add64 * id ; mem.apart) ; ite
+# the same pointer, and two distances to it. A distance or a number of bytes near 2^64 would go around
+def mem.near = copy ; (n.m1152921504606846976 * id ; lt) * (id * n.1152921504606846976 ; lt) ; mul
+rule apart_same :                                       # p, i, n, j, k -> 1 or 0
+  copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; x86_add64 * id * x86_add64 * id ; mem.apart
+  = copy * (copy ; id * copy) * (copy ; id * copy) * (copy ; id * copy) * (copy ; id * copy) ; sw[3, 6, 9, 12, 2, 5, 8, 11, 0, 4, 7, 1, 10, 13]
+  ; (((mem.near * mem.near ; mul) * (mem.near * mem.near ; mul) ; mul) * mem.apart ; mul) * n.1 * (x86_add64 * id * x86_add64 * id ; mem.apart) ; ite
+rule apart_turn : sw[2, 3, 0, 1] ; mem.apart = mem.apart
+
+# ------------------------------------------------------------ storing what is there already changes nothing
+# x86_memory (access.chyp) is there because the rules have to hold for anything on the wire, also for
+# something that is no memory
+rewrite store_back : 
+  copy * copy ; id * sw * id ; x86_load64 * id * id ; x86_store64
+  = n.8 * copy * copy ; sw * sw * id ; cons * id * id * id ; peek * id * id ; x86_store64 by x86_load64_def
+  = n.8 * copy * n.8 * copy ; sw[2, 0, 1] * id * id * id ; cons * cons * id * id ; id * peek * id ; cons * id ; poke by x86_store64_def
+  = n.8 * copy * n.8 * copy ; sw * id * id * id * id ; cons * cons * id * id ; id * peek * id ; cons * id ; poke by copy_comm
+  = n.8 * copy * copy ; sw * id * id * id ; id * copy * id * id * id ; id * id * sw * id * id ; cons * cons * id * id ; id * peek * id ; cons * id ; poke by simp(+nodefs, dup_n.8)
+  = n.8 * copy * copy ; id * id * sw * id ; copy * id * x86_memory * id * copy ; id * sw * id * id * id * id ; mem.size * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * cons * id * cons * id * id ; id * sw * id * id * id ; id * id * id * peek * id ; id * id * cons * id ; id * id * poke ; ite by place_back
+  = n.8 * copy * n.8 * n.8 * copy ; id * id * sw * id * id * id ; mem.size * cons * cons * x86_memory * copy ; id * id * sw * id * id ; id * id * id * peek * id ; id * sw * id * id ; id * id * cons * id ; id * id * poke ; ite by simp(+nodefs, dup_n.8)
+  = n.1 * n.8 * copy * n.8 * copy ; id * sw * sw[2, 0, 1] * id ; id * cons * x86_memory * cons * copy ; id * sw * id * id * id ; id * id * id * peek * id ; id * id * cons * id ; id * id * poke ; ite by mem.size_n.8
+  = n.8 * copy * n.8 * copy ; sw * sw[2, 0, 1] * id ; cons * x86_memory * cons * copy ; sw * id * id * id ; id * id * peek * id ; id * cons * id ; id * poke ; id * del by ite_1
+  = del * x86_memory by simp(+nodefs, drop_poke, del_cons, drop_peek, drop_n.8, copy_del_l, copy_del_r)
+rewrite store_back_shared : copy * copy ; id * sw * id ; (x86_load64 ; copy) * id * id ; sw[0, 2, 3, 1] ; x86_store64 * id   # a, m -> memory, and what is there, for something else
+  = copy * copy ; id * sw * id ; x86_load64 * copy * copy ; id * sw[1, 3, 0, 2] ; x86_store64 * x86_load64 by simp(+nodefs, dup_x86_load64, copy_assoc)
+  = copy * copy ; id * sw * id ; x86_load64 * copy * copy ; id * id * sw[2, 0, 1] ; x86_store64 * x86_load64 by copy_comm
+  = copy * copy ; id * sw * id ; x86_load64 * copy * copy ; id * id * sw * id ; x86_store64 * x86_load64 by copy_comm
+  = copy * copy ; id * sw * id ; copy * copy * x86_load64 ; id * sw * id * id ; x86_load64 * id * id * id ; x86_store64 * id by simp(+nodefs, copy_assoc)
+  = copy * copy ; id * sw * id ; del * x86_memory * x86_load64 by store_back
+  = sw ; copy * id ; x86_memory * (sw ; x86_load64) by simp(+nodefs, copy_del_l)
+# what was loaded has 64 bits, also if something else uses it too
+rewrite low_loaded : x86_load64 ; copy ; x86_low64 * id
+  = copy * copy ; id * sw * id ; x86_load64 * x86_load64 ; x86_low64 * id by simp(+nodefs, dup_x86_load64)
+  = copy * copy ; id * sw * id ; x86_load64 * x86_load64 by low_load
+  = x86_load64 ; copy by simp(+nodefs, dup_x86_load64)
+rewrite memory_read8 : id * x86_memory ; x86_load8
+  = id * n.1 * x86_memory ; cons * id ; peek by x86_load8_def
+  = id * n.1 * id ; cons * id ; peek by place_same
+  = x86_load8 by -x86_load8_def
+rewrite memory_read16 : id * x86_memory ; x86_load16
+  = id * n.2 * x86_memory ; cons * id ; peek by x86_load16_def
+  = id * n.2 * id ; cons * id ; peek by place_same
+  = x86_load16 by -x86_load16_def
+rewrite memory_read32 : id * x86_memory ; x86_load32
+  = id * n.4 * x86_memory ; cons * id ; peek by x86_load32_def
+  = id * n.4 * id ; cons * id ; peek by place_same
+  = x86_load32 by -x86_load32_def
+rewrite memory_read : id * x86_memory ; x86_load64
+  = id * n.8 * x86_memory ; cons * id ; peek by x86_load64_def
+  = id * n.8 * id ; cons * id ; peek by place_same
+  = x86_load64 by -x86_load64_def
+rewrite memory_twice : x86_memory ; x86_memory
+  = x86_memory * n.0 ; copy * copy ; sw[2, 0, 3, 1] ; x86_load64 * id * id ; x86_store64 by x86_memory_def
+  = n.0 * n.0 * copy ; id * sw * id ; id * x86_memory * id * x86_memory ; x86_load64 * id * id ; x86_store64 by simp(+nodefs, dup_x86_memory, copy_n0)
+  = n.0 * copy * n.0 * n.0 ; id * id * sw * id ; id * x86_memory * id * copy * copy ; id * id * id * sw[2, 0, 1] * id ; x86_load64 * id * x86_load64 * id * id ; id * id * id * sw ; id * id * x86_store64 ; x86_store64 by x86_memory_def
+  = n.0 * n.0 * copy * n.0 * n.0 ; id * sw * sw * id ; id * x86_memory * id * id * copy * id ; id * id * id * id * id * sw ; x86_load64 * id * x86_load64 * id * id ; id * id * x86_store64 ; x86_store64 by simp(+nodefs, copy_n0)
+  = n.0 * n.0 * n.0 * n.8 * copy * n.0 ; id * id * sw[2, 0, 1] * sw ; id * id * x86_memory * cons * id * copy ; id * sw * id * id * id * id ; x86_load64 * id * id * x86_load64 * id ; id * id * cons * id ; id * id * poke ; x86_store64 by x86_store64_def
+  = n.0 * n.0 * n.8 * n.0 * n.8 * n.0 * copy ; id * id * id * id * id * sw * id ; id * cons * cons * x86_memory * id * copy ; sw * sw * id * id * id ; id * x86_load64 * id * x86_load64 * id ; cons * cons * id ; id * poke ; poke by x86_store64_def
+  = n.0 * n.8 * n.0 * n.0 * copy ; id * id * id * sw * id ; cons * id * x86_memory * id * copy ; copy * x86_load64 * x86_load64 * id ; id * sw * id * id ; cons * cons * id ; id * poke ; poke by simp(+nodefs, copy_cons, copy_n0, dup_n.8)
+  = n.0 * n.8 * n.0 * n.0 * copy ; id * id * id * sw * id ; cons * id * x86_memory * id * copy ; id * x86_load64 * x86_load64 * id ; cons * del * id ; poke by place_last
+  = n.0 * n.8 * n.0 * copy ; cons * id * x86_memory * id ; id * x86_load64 * id ; cons * id ; poke by simp(+nodefs, drop_x86_load64, del_n0, copy_del_l)
+  = n.0 * n.0 * copy ; id * sw * id ; id * x86_memory * id * id ; x86_load64 * id * id ; x86_store64 by -x86_store64_def
+  = n.0 * n.8 * n.0 * copy ; id * id * sw * id ; cons * x86_memory * id * id ; peek * id * id ; x86_store64 by x86_load64_def
+  = n.0 * n.8 * n.0 * copy ; id * id * sw * id ; cons * id * id * id ; peek * id * id ; x86_store64 by place_same
+  = n.0 * n.0 * copy ; id * sw * id ; x86_load64 * id * id ; x86_store64 by -x86_load64_def
+  = n.0 * copy ; copy * id * id ; id * sw * id ; x86_load64 * id * id ; x86_store64 by simp(+nodefs, copy_n0)
+  = x86_memory by -x86_memory_def
+rewrite memory_stored8 : x86_store8 ; x86_memory
+  = sw * id ; id * n.1 * id * id ; cons * id * id ; cons * id ; poke ; x86_memory by x86_store8_def
+  = n.1 * copy * copy * copy ; id * sw[2, 0, 1] * id * id * id ; copy * id * id * id * id * id * id ; id * sw * id * sw * id * id ; mem.size * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by place_written
+  = n.1 * copy * n.1 * copy * n.1 * copy ; id * id * sw[2, 1, 0] * sw[2, 0, 1] * id ; mem.size * id * cons * id * id * cons * id ; id * sw * sw[1, 2, 0] * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by simp(+nodefs, copy_n1)
+  = sw * id ; n.1 * n.1 * copy * n.1 * copy * copy ; id * sw * sw[2, 0, 1] * sw * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by mem.size_n.1
+  = sw * id ; n.1 * copy * n.1 * copy * copy ; sw * sw[2, 0, 1] * sw * id ; cons * id * cons * id * id * id ; id * id * sw * id * id ; cons * id * cons * id ; poke * poke ; id * x86_memory ; id * del by ite_1
+  = sw * id ; id * n.1 * id * id ; cons * id * id ; cons * id ; poke by simp(+nodefs, drop_x86_memory, drop_poke, del_cons, del_n1, copy_del_r)
+  = x86_store8 by -x86_store8_def
+rewrite memory_stored16 : x86_store16 ; x86_memory
+  = sw * id ; id * n.2 * id * id ; cons * id * id ; cons * id ; poke ; x86_memory by x86_store16_def
+  = n.2 * copy * copy * copy ; id * sw[2, 0, 1] * id * id * id ; copy * id * id * id * id * id * id ; id * sw * id * sw * id * id ; mem.size * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by place_written
+  = n.2 * copy * n.2 * copy * n.2 * copy ; id * id * sw[2, 1, 0] * sw[2, 0, 1] * id ; mem.size * id * cons * id * id * cons * id ; id * sw * sw[1, 2, 0] * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by simp(+nodefs, copy_n2)
+  = sw * id ; n.1 * n.2 * copy * n.2 * copy * copy ; id * sw * sw[2, 0, 1] * sw * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by mem.size_n.2
+  = sw * id ; n.2 * copy * n.2 * copy * copy ; sw * sw[2, 0, 1] * sw * id ; cons * id * cons * id * id * id ; id * id * sw * id * id ; cons * id * cons * id ; poke * poke ; id * x86_memory ; id * del by ite_1
+  = sw * id ; id * n.2 * id * id ; cons * id * id ; cons * id ; poke by simp(+nodefs, drop_x86_memory, drop_poke, del_cons, del_n2, copy_del_r)
+  = x86_store16 by -x86_store16_def
+rewrite memory_stored32 : x86_store32 ; x86_memory
+  = sw * id ; id * n.4 * id * id ; cons * id * id ; cons * id ; poke ; x86_memory by x86_store32_def
+  = n.4 * copy * copy * copy ; id * sw[2, 0, 1] * id * id * id ; copy * id * id * id * id * id * id ; id * sw * id * sw * id * id ; mem.size * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by place_written
+  = n.4 * copy * n.4 * copy * n.4 * copy ; id * id * sw[2, 1, 0] * sw[2, 0, 1] * id ; mem.size * id * cons * id * id * cons * id ; id * sw * sw[1, 2, 0] * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by simp(+nodefs, dup_n.4)
+  = sw * id ; n.1 * n.4 * copy * n.4 * copy * copy ; id * sw * sw[2, 0, 1] * sw * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by mem.size_n.4
+  = sw * id ; n.4 * copy * n.4 * copy * copy ; sw * sw[2, 0, 1] * sw * id ; cons * id * cons * id * id * id ; id * id * sw * id * id ; cons * id * cons * id ; poke * poke ; id * x86_memory ; id * del by ite_1
+  = sw * id ; id * n.4 * id * id ; cons * id * id ; cons * id ; poke by simp(+nodefs, drop_x86_memory, drop_poke, del_cons, drop_n.4, copy_del_r)
+  = x86_store32 by -x86_store32_def
+rewrite memory_stored : x86_store64 ; x86_memory
+  = sw * id ; id * n.8 * id * id ; cons * id * id ; cons * id ; poke ; x86_memory by x86_store64_def
+  = n.8 * copy * copy * copy ; id * sw[2, 0, 1] * id * id * id ; copy * id * id * id * id * id * id ; id * sw * id * sw * id * id ; mem.size * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by place_written
+  = n.8 * copy * n.8 * copy * n.8 * copy ; id * id * sw[2, 1, 0] * sw[2, 0, 1] * id ; mem.size * id * cons * id * id * cons * id ; id * sw * sw[1, 2, 0] * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by simp(+nodefs, dup_n.8)
+  = sw * id ; n.1 * n.8 * copy * n.8 * copy * copy ; id * sw * sw[2, 0, 1] * sw * id ; id * cons * id * cons * id * id * id ; id * id * id * sw * id * id ; id * cons * id * cons * id ; id * poke * poke ; id * id * x86_memory ; ite by mem.size_n.8
+  = sw * id ; n.8 * copy * n.8 * copy * copy ; sw * sw[2, 0, 1] * sw * id ; cons * id * cons * id * id * id ; id * id * sw * id * id ; cons * id * cons * id ; poke * poke ; id * x86_memory ; id * del by ite_1
+  = sw * id ; id * n.8 * id * id ; cons * id * id ; cons * id ; poke by simp(+nodefs, drop_x86_memory, drop_poke, del_cons, drop_n.8, copy_del_r)
+  = x86_store64 by -x86_store64_def
+
+# a store of 1, 2 or 4 bytes does not see the others
+rewrite stored_cut8_low8 : x86_low8 * id * id ; x86_store8
+  = x86_store8 by store8_low
+rewrite stored_cut8_zero8 : x86_zero8 * id * id ; x86_store8
+  = x86_store8 by store8_zero
+rewrite stored_cut8_low16 : x86_low16 * id * id ; x86_store8
+  = x86_low16 * id * id ; x86_low8 * id * id ; x86_store8 by -stored_cut8_low8
+  = x86_low8 * id * id ; x86_store8 by low8_low16
+  = x86_store8 by stored_cut8_low8
+rewrite stored_cut8_zero16 : x86_zero16 * id * id ; x86_store8
+  = x86_zero16 * id * id ; x86_zero8 * id * id ; x86_store8 by -stored_cut8_zero8
+  = x86_zero8 * id * id ; x86_store8 by zero8_zero16
+  = x86_store8 by stored_cut8_zero8
+rewrite stored_cut8_low32 : x86_low32 * id * id ; x86_store8
+  = x86_low32 * id * id ; x86_low16 * id * id ; x86_store8 by -stored_cut8_low16
+  = x86_low16 * id * id ; x86_store8 by low16_low32
+  = x86_store8 by stored_cut8_low16
+rewrite stored_cut8_zero32 : x86_zero32 * id * id ; x86_store8
+  = x86_zero32 * id * id ; x86_low32 * id * id ; x86_store8 by -stored_cut8_low32
+  = x86_low32 * id * id ; x86_store8 by low32_zero32
+  = x86_store8 by stored_cut8_low32
+rewrite stored_cut8_low64 : x86_low64 * id * id ; x86_store8
+  = x86_low64 * id * id ; x86_zero32 * id * id ; x86_store8 by -stored_cut8_zero32
+  = x86_zero32 * id * id ; x86_store8 by zero32_low64
+  = x86_store8 by stored_cut8_zero32
+rewrite stored_cut16_low16 : x86_low16 * id * id ; x86_store16
+  = x86_store16 by store16_low
+rewrite stored_cut16_zero16 : x86_zero16 * id * id ; x86_store16
+  = x86_store16 by store16_zero
+rewrite stored_cut16_low32 : x86_low32 * id * id ; x86_store16
+  = x86_low32 * id * id ; x86_low16 * id * id ; x86_store16 by -stored_cut16_low16
+  = x86_low16 * id * id ; x86_store16 by low16_low32
+  = x86_store16 by stored_cut16_low16
+rewrite stored_cut16_zero32 : x86_zero32 * id * id ; x86_store16
+  = x86_zero32 * id * id ; x86_low32 * id * id ; x86_store16 by -stored_cut16_low32
+  = x86_low32 * id * id ; x86_store16 by low32_zero32
+  = x86_store16 by stored_cut16_low32
+rewrite stored_cut16_low64 : x86_low64 * id * id ; x86_store16
+  = x86_low64 * id * id ; x86_zero32 * id * id ; x86_store16 by -stored_cut16_zero32
+  = x86_zero32 * id * id ; x86_store16 by zero32_low64
+  = x86_store16 by stored_cut16_zero32
+rewrite stored_cut32_low32 : x86_low32 * id * id ; x86_store32
+  = x86_store32 by store32_low
+rewrite stored_cut32_zero32 : x86_zero32 * id * id ; x86_store32
+  = x86_store32 by store32_zero
+rewrite stored_cut32_low64 : x86_low64 * id * id ; x86_store32
+  = x86_low64 * id * id ; x86_zero32 * id * id ; x86_store32 by -stored_cut32_zero32
+  = x86_zero32 * id * id ; x86_store32 by zero32_low64
+  = x86_store32 by stored_cut32_zero32
+
+# ------------------------------------------------------------ the function's own stack does not count
+# x86_kept (access.chyp) is what the caller finds in memory afterwards
+rewrite kept_memory : x86_memory ; x86_kept
+  = x86_memory ; x86_memory ; kept.from by x86_kept_def
+  = x86_memory ; kept.from by memory_twice
+  = x86_kept by -x86_kept_def
+# what is stored in between does not depend on it, wherever that goes
+rule kept_store8 : x86_store8 ; x86_kept = id * id * x86_kept ; x86_store8 ; x86_kept
+rule kept_store16 : x86_store16 ; x86_kept = id * id * x86_kept ; x86_store16 ; x86_kept
+rule kept_store32 : x86_store32 ; x86_kept = id * id * x86_kept ; x86_store32 ; x86_kept
+rule kept_store64 : x86_store64 ; x86_kept = id * id * x86_kept ; x86_store64 ; x86_kept
+# a store to the own stack is gone: b, k -> 1 if k bytes at b are there
+def x86_own_stack = copy * id ; (n.m4611686018427387904 * id ; mem.not.before) * (add ; id * n.0 ; mem.not.before) ; mul
+rule kept_stack8 :                                      # v, b, m -> memory
+  x86_store8 ; x86_kept = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.1 ; x86_own_stack) * x86_kept * (x86_store8 ; x86_kept) ; ite
+rule kept_stack16 :                                      # v, b, m -> memory
+  x86_store16 ; x86_kept = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.2 ; x86_own_stack) * x86_kept * (x86_store16 ; x86_kept) ; ite
+rule kept_stack32 :                                      # v, b, m -> memory
+  x86_store32 ; x86_kept = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.4 ; x86_own_stack) * x86_kept * (x86_store32 ; x86_kept) ; ite
+rule kept_stack64 :                                      # v, b, m -> memory
+  x86_store64 ; x86_kept = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.8 ; x86_own_stack) * x86_kept * (x86_store64 ; x86_kept) ; ite

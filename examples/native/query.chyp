@@ -1,0 +1,76 @@
+# query FILE SQL: asks a SQLite database, and writes what it answers, one row on each line. SQLite is a C library.
+#
+#     query notes.db "create table notes (text, day)"
+#     query notes.db "insert into notes values ('call home', 3)"
+#     query notes.db "select * from notes"
+#
+# The defs `clib.LIBRARY.FUNCTION` are functions of an installed C library. They take whole numbers and addresses, and the memory
+# last, and give a number and the memory. What the def says is only for `byssus run`, which has no C libraries. Chyp can't
+# look inside: that they do what their manual says is an assumption.
+import lib.app
+
+gen n.m1 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.100 : 0 -> 1
+gen n.101 : 0 -> 1
+gen n.124 : 0 -> 1
+gen n.4294967295 : 0 -> 1
+gen query.columns : 1 -> 1
+gen query.rows : 1 -> 1
+gen quote.query.all : 0 -> 1
+gen quote.query.bad : 0 -> 1
+gen quote.query.column : 0 -> 1
+gen quote.query.end : 0 -> 1
+gen quote.query.good : 0 -> 1
+gen quote.query.last : 0 -> 1
+gen quote.query.line : 0 -> 1
+gen quote.query.none : 0 -> 1
+gen quote.query.row : 0 -> 1
+gen quote.query.text : 0 -> 1
+gen s.sqlite_does_not_accept_this : 0 -> 1
+
+def clib.sqlite3.sqlite3_open         = del * del * n.m1 * id                        # path, where the address of the database goes
+def clib.sqlite3.sqlite3_prepare_v2   = del * del * del * del * del * n.m1 * id      # database, SQL, how many bytes or -1, where the address of the statement goes, 0
+def clib.sqlite3.sqlite3_step         = del * n.m1 * id                              # statement -> 100 if there is a row
+def clib.sqlite3.sqlite3_column_count = del * n.m1 * id                              # statement
+def clib.sqlite3.sqlite3_column_text  = del * del * n.m1 * id                        # statement, which column -> address, or 0 for no value
+def clib.sqlite3.sqlite3_finalize     = del * n.m1 * id                              # statement
+def clib.sqlite3.sqlite3_close        = del * n.m1 * id                              # database
+
+# a C int is only half of a register. What is in the other half says nothing
+let query.int = (id * n.4294967295 ; band) * id
+
+# ------------------------------------------------------------ rows
+# (address or 0 . world) -> world.  A value that is not there is not written
+def query.text = unpair ; app.name ; app.print
+def query.none = snd
+# statement, which column, world -> world
+let query.cell = id * id * unpair ; clib.sqlite3.sqlite3_column_text * id ; id * cons ; copy * id ; (id * quote.query.text * quote.query.none ; ite) * cons ; run
+# (which column . world) -> world
+def query.line = snd ; (n.124 ; string.one) * id ; app.print
+let query.between = copy * id ; (id * quote.query.line * quote.query.none ; ite) * cons ; run
+# (how many columns are left . (which one . (statement . world))) -> world
+def query.last = snd ; snd ; snd ; (n.10 ; string.one) * id ; app.print
+def query.column = unpair4 ; id * copy3 * copy * id ; sw[0, 1, 4, 5, 2, 3, 6] ; id * id * id * id * id * query.between ; (id * n.1 ; sub) * (id * n.1 ; add) * id * query.cell ; pair4 ; query.columns
+def query.columns = copy ; ((fst ; n.0 * id ; lt) * quote.query.column * quote.query.last ; ite) * id ; run
+# (statement . world) -> (what the last step gave . world).  100 is a row, 101 the end, and anything else an error
+let query.step = id * unpair ; clib.sqlite3.sqlite3_step * id ; id * cons ; query.int
+let query.count = id * unpair ; clib.sqlite3.sqlite3_column_count * id ; id * cons ; query.int
+def query.end = unpair ; id * snd ; cons
+def query.row = snd ; unpair ; copy * id ; id * (copy * id ; id * query.count ; sw * id ; id * n.0 * id * id ; pair4 ; query.columns) ; cons ; query.rows
+def query.rows = unpair ; copy * id ; id * query.step ; sw * id ; copy * id * id ; ((id * n.100 ; eq) * quote.query.row * quote.query.end ; ite) * pair3 ; run
+
+# ------------------------------------------------------------ from the start to the end
+let query.database  = file.room                             # where SQLite puts the address of the database
+let query.statement = file.room ; id * n.8 ; add            # and that of the statement
+let query.open    = id * unpair ; id * query.database * id * id ; clib.sqlite3.sqlite3_open * id ; id * cons ; del * id
+let query.prepare = id * id * unpair ; id * id * n.m1 * query.statement * n.0 * id * id ; clib.sqlite3.sqlite3_prepare_v2 * id ; id * cons ; query.int
+let query.close   = id * unpair ; clib.sqlite3.sqlite3_close * id ; id * cons ; del * id
+let query.free    = id * unpair ; clib.sqlite3.sqlite3_finalize * id ; id * cons ; del * id
+# (anything . world) -> (status . world)
+def query.good = snd ; n.0 * id ; cons
+def query.bad = snd ; (s.sqlite_does_not_accept_this ; string.text ; id * n.10 ; list.add) * id ; app.complain ; n.1 * id ; cons
+# (database . world) -> (status . world).  101 means that there are no more rows
+def query.all = unpair ; id * (query.statement * id ; read.word) ; id * copy * id ; id * id * (cons ; query.rows ; unpair) ; id * sw * id ; id * id * query.free ; sw * id ; id * query.close ; copy * id ; ((id * n.101 ; eq) * quote.query.good * quote.query.bad ; ite) * cons ; run
+def main = app.arguments ; (copy ; (snd ; fst) * fst) * id ; id * app.put ; id * id * del * id ; id * query.open ; app.put ; id * del * id ; id * (query.database * id ; read.word) ; id * copy * id ; sw[1, 2, 0, 3] ; id * query.prepare ; sw * id ; (id * quote.query.bad * quote.query.all ; ite) * cons ; run

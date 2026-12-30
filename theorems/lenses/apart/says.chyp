@@ -1,0 +1,39 @@
+import lenses.apart.given
+
+# get(one(x), put(other(x), y, z)) = get(one(x), z)
+rule get_past : copy * id * id ; one * other * id * id ; id * put ; get
+  = one * del * id ; get
+
+# get(other(x), put(one(x), y, z)) = get(other(x), z)
+rule get_past_one : copy * id * id ; other * one * id * id ; id * put ; get
+  = other * del * id ; get
+
+# change(one(x), y, change(other(x), z, w)) = change(other(x), z, change(one(x), y, w))
+rule change_turn : copy * id * id * id ; id * sw * id * id ; one * id * other * id * id ; id * id * change ; change
+  = id * sw * id ; copy * id * id * id ; other * one * id * id * id ; id * sw * id * id ; id * id * change ; change
+
+# both_put(x, y, both_put(x, z, w)) = both_put(x, y, w)
+rule both_last : copy * id * id * id ; id * sw * id * id ; id * id * both_put ; both_put
+  = id * id * sw ; both_put * del
+
+# both_get(x, both_put(x, y, z)) = pair(fit(one(x), left(y)), fit(other(x), right(y)))
+rule both_get_put : copy * id * id ; id * both_put ; both_get
+  = id * sw ; copy * del * copy ; id * sw * id ; one * left * other * right ; fit * fit ; pair
+
+# both_put(x, both_get(x, y), y) = clean(one(x), y)
+rule both_clean : copy * copy ; id * both_get * id ; both_put
+  = one * id ; clean
+
+# both_put(x, both_get(x, both_put(x, y, z)), both_put(x, y, z)) = both_put(x, y, z)
+rule both_clean_put : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * both_put * both_put ; id * both_get * id ; both_put
+  = both_put
+
+# both_get(x, both_put(x, both_get(x, y), y)) = both_get(x, y)
+rule both_get_clean : copy * copy ; id * copy * id * id ; id * id * both_get * id ; id * both_put ; both_get
+  = both_get
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.both_get : both_get ; copy = copy * copy ; sw[0, 2, 1, 3] ; both_get * both_get
+rule drop.both_get : both_get ; del = del * del
+rule dup.both_put : both_put ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; both_put * both_put
+rule drop.both_put : both_put ; del = del * del * del

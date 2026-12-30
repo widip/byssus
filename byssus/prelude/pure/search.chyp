@@ -1,0 +1,81 @@
+# "Programs as Diagrams", section 4.4.1: search.
+#
+# pure.search counts up from 0 and gives the first n for which phi(n, x) is 0. It never answers when there is none.
+import lib.pure.arithmetic
+
+# --- the input y is (phi . (n . x)). When phi(n, x) is 0 the answer is n, else go on from n + 1
+def pure.seek.test = unpair ; run ; pure.is.zero
+def pure.seek.yes  = unpair ; del * snd ; fst
+def pure.seek.no   = unpair4 ; id * id * pure.next * id ; id * id * cons ; id * cons ; run
+gen quote.pure.seek.test : 0 -> 1
+rule pure.run_seek_test  : quote.pure.seek.test * id ; run = pure.seek.test
+rule pure.copy_seek_test : quote.pure.seek.test ; copy = quote.pure.seek.test * quote.pure.seek.test
+rule pure.del_seek_test  : quote.pure.seek.test ; del = id0
+gen quote.pure.seek.yes : 0 -> 1
+rule pure.run_seek_yes  : quote.pure.seek.yes * id ; run = pure.seek.yes
+rule pure.copy_seek_yes : quote.pure.seek.yes ; copy = quote.pure.seek.yes * quote.pure.seek.yes
+rule pure.del_seek_yes  : quote.pure.seek.yes ; del = id0
+gen quote.pure.seek.no : 0 -> 1
+rule pure.run_seek_no  : quote.pure.seek.no * id ; run = pure.seek.no
+rule pure.copy_seek_no : quote.pure.seek.no ; copy = quote.pure.seek.no * quote.pure.seek.no
+rule pure.del_seek_no  : quote.pure.seek.no ; del = id0
+
+def pure.seek.program = quote.pure.seek.test * quote.pure.seek.yes * quote.pure.seek.no ; pure.again
+def pure.seek.go = id * quote.pure.seek.yes * quote.pure.seek.no * (pure.seek.program * id ; cons) ; pure.ite * id ; run      # answer, y -> yes or no goes on
+
+rewrite pure.run_seek :                       # first the test, then one of the two
+  pure.seek.program * id ; run
+  = quote.pure.seek.test * quote.pure.seek.yes * quote.pure.seek.no * id ; pure.again * id ; run by pure.seek.program_def
+  = quote.pure.seek.test * quote.pure.seek.yes * quote.pure.seek.no * id ; copy * copy * copy * id ; id * sw * sw * id * id ; id * id * sw * id * id * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.seek.test * (quote.pure.seek.yes ; copy) * (quote.pure.seek.no ; copy) * quote.pure.seek.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_seek_test
+  = quote.pure.seek.test * quote.pure.seek.yes * quote.pure.seek.yes * (quote.pure.seek.no ; copy) * quote.pure.seek.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_seek_yes
+  = quote.pure.seek.test * quote.pure.seek.yes * quote.pure.seek.no * quote.pure.seek.test * quote.pure.seek.yes * quote.pure.seek.no * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_seek_no
+  = copy ; quote.pure.seek.test * id * quote.pure.seek.yes * quote.pure.seek.no * pure.seek.program * id ; run * id * id * cons ; pure.ite * id ; run by -pure.seek.program_def
+  = copy ; pure.seek.test * id ; id * quote.pure.seek.yes * quote.pure.seek.no * (pure.seek.program * id ; cons) ; pure.ite * id ; run by pure.run_seek_test
+  = copy ; pure.seek.test * id ; pure.seek.go by -pure.seek.go_def
+rewrite pure.go_seek_yes :
+  quote.pure.yes * id ; pure.seek.go
+  = quote.pure.yes * quote.pure.seek.yes * quote.pure.seek.no * (pure.seek.program * id ; cons) ; pure.ite * id ; run by pure.seek.go_def
+  = quote.pure.seek.yes * quote.pure.seek.no * (pure.seek.program * id ; cons) ; id * del * id ; run by pure.if_true
+  = quote.pure.seek.yes * (pure.seek.program * id ; cons) ; run by pure.del_seek_no
+  = pure.seek.program * id ; cons ; pure.seek.yes by pure.run_seek_yes
+rewrite pure.go_seek_no :
+  quote.pure.no * id ; pure.seek.go
+  = quote.pure.no * quote.pure.seek.yes * quote.pure.seek.no * (pure.seek.program * id ; cons) ; pure.ite * id ; run by pure.seek.go_def
+  = quote.pure.seek.yes * quote.pure.seek.no * (pure.seek.program * id ; cons) ; del * id * id ; run by pure.if_false
+  = quote.pure.seek.no * (pure.seek.program * id ; cons) ; run by pure.del_seek_yes
+  = pure.seek.program * id ; cons ; pure.seek.no by pure.run_seek_no
+rewrite pure.del_seek_program :
+  pure.seek.program ; del
+  = quote.pure.seek.test * quote.pure.seek.yes * quote.pure.seek.no ; pure.again ; del by pure.seek.program_def
+  = quote.pure.seek.test * quote.pure.seek.yes * quote.pure.seek.no ; del * del * del by pure.del_again
+  = quote.pure.seek.yes * quote.pure.seek.no ; del * del by pure.del_seek_test
+  = quote.pure.seek.no ; del by pure.del_seek_yes
+  = id0 by pure.del_seek_no
+
+def pure.seek = pair3 ; pure.seek.program * id ; run                      # phi, n, x -> the first n that will do, from this n on
+def pure.search = id * pure.zero * id ; pure.seek                              # phi, x -> the first one of all
+
+rewrite pure.seek_asks :                         # equation 4.27: ask phi, and go on with its answer
+  pure.seek
+  = id * cons ; cons ; pure.seek.program * id ; run by pure.seek_def
+  = id * cons ; cons ; copy ; pure.seek.test * id ; pure.seek.go by pure.run_seek
+  = id * cons ; copy * copy ; id * sw * id ; cons * cons ; pure.seek.test * id ; pure.seek.go by copy_cons
+  = id * cons ; copy * copy ; id * sw * id ; cons * cons ; unpair * id ; run * id ; pure.is.zero * id ; pure.seek.go by pure.seek.test_def
+  = id * cons ; copy * copy ; id * sw * id ; run * cons ; pure.is.zero * id ; pure.seek.go by unpair_cons
+rewrite pure.seek_yes :                          # the answer was 0: stop at n
+  quote.pure.yes * (id * cons ; cons) ; pure.seek.go
+  = pure.seek.program * (id * cons ; cons) ; cons ; pure.seek.yes by pure.go_seek_yes
+  = pure.seek.program * (id * cons ; cons) ; cons ; unpair ; del * snd ; fst by pure.seek.yes_def
+  = pure.seek.program * (id * cons ; cons) ; del * snd ; fst by unpair_cons
+  = id * cons ; cons ; snd ; fst by pure.del_seek_program
+  = del * cons ; fst by snd_cons
+  = del * id * del by fst_cons
+rewrite pure.seek_no :                           # it was not: go on from n + 1
+  quote.pure.no * (id * cons ; cons) ; pure.seek.go
+  = pure.seek.program * (id * cons ; cons) ; cons ; pure.seek.no by pure.go_seek_no
+  = pure.seek.program * (id * cons ; cons) ; cons ; unpair ; id * unpair ; id * id * unpair ; id * id * pure.next * id ; id * id * cons ; id * cons ; run by pure.seek.no_def
+  = pure.seek.program * (id * cons ; cons) ; id * unpair ; id * id * unpair ; id * id * pure.next * id ; id * id * cons ; id * cons ; run by unpair_cons
+  = pure.seek.program * (id * cons) ; id * id * unpair ; id * id * pure.next * id ; id * id * cons ; id * cons ; run by unpair_cons
+  = pure.seek.program * id * id * id ; id * id * pure.next * id ; id * id * cons ; id * cons ; run by unpair_cons
+  = id * pure.next * id ; pure.seek by -pure.seek_def

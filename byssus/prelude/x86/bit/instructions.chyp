@@ -1,0 +1,95 @@
+# Bits and bytes. (Intel's manual, volume 1: 5.1.6 Bit and Byte.)
+#
+# Not here: crc32.
+import lib.x86.shift.instructions
+
+gen n.m1 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.31 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.56 : 0 -> 1
+gen n.63 : 0 -> 1
+gen n.4294967296 : 0 -> 1
+gen n.72340172838076673 : 0 -> 1
+gen n.1085102592571150095 : 0 -> 1
+gen n.3689348814741910323 : 0 -> 1
+gen n.6148914691236517205 : 0 -> 1
+# --- `and` that only gives flags
+def x86.testb = sw ; read_b * read_b ; x86_and ; copy ; id * n.0 * n.0 * id
+def x86.testw = sw ; read_w * read_w ; x86_and ; copy ; id * n.0 * n.0 * id
+def x86.testl = sw ; read_l * read_l ; x86_and ; copy ; id * n.0 * n.0 * id
+def x86.testq = sw ; read_q * read_q ; x86_and ; copy ; id * n.0 * n.0 * id
+
+# --- one bit of a number: number, which bit (counted from 0, and the last 5 or 6 bits of that) -> number
+def x86_bit32 = n.1 * id ; x86_shl32
+def x86_bit64 = n.1 * id ; x86_shl64
+def x86_bts32 = id * x86_bit32 ; x86_or                        # set it
+def x86_bts64 = id * x86_bit64 ; x86_or
+def x86_btr32 = id * (x86_bit32 ; id * n.m1 ; x86_xor) ; x86_and      # clear it
+def x86_btr64 = id * (x86_bit64 ; id * n.m1 ; x86_xor) ; x86_and
+def x86_btc32 = id * x86_bit32 ; x86_xor                       # turn it around
+def x86_btc64 = id * x86_bit64 ; x86_xor
+
+# --- how many bits are 1. Every 2 bits get to hold how many of them are 1, then every 4, then every 8,
+# and a product adds up the 8 bytes in the highest one
+let count.two   = copy ; id * (id * n.1 ; x86_shr64 ; id * n.6148914691236517205 ; x86_and) ; x86_sub64
+let count.four  = copy ; (id * n.3689348814741910323 ; x86_and) * (id * n.2 ; x86_shr64 ; id * n.3689348814741910323 ; x86_and) ; x86_add64
+let count.eight = copy ; id * (id * n.4 ; x86_shr64) ; x86_add64 ; id * n.1085102592571150095 ; x86_and
+def x86_popcnt64 = count.two ; count.four ; count.eight ; id * n.72340172838076673 ; x86_mul64 ; id * n.56 ; x86_shr64
+def x86_popcnt32 = x86_zero32 ; x86_popcnt64
+
+# --- how many zeros there are below the lowest 1: they are the ones of ~x & (x - 1). And above the highest 1:
+# first fill up with ones below it, then the zeros are what is left.
+def x86_tzcnt64 = copy ; (id * n.m1 ; x86_xor) * (id * n.1 ; x86_sub64) ; x86_and ; x86_popcnt64
+def x86_tzcnt32 = x86_zero32 ; id * n.4294967296 ; x86_or ; x86_tzcnt64
+let count.fill1  = copy ; id * (id * n.1 ; x86_shr64) ; x86_or
+let count.fill2  = copy ; id * (id * n.2 ; x86_shr64) ; x86_or
+let count.fill4  = copy ; id * (id * n.4 ; x86_shr64) ; x86_or
+let count.fill8  = copy ; id * (id * n.8 ; x86_shr64) ; x86_or
+let count.fill16 = copy ; id * (id * n.16 ; x86_shr64) ; x86_or
+let count.fill32 = copy ; id * (id * n.32 ; x86_shr64) ; x86_or
+let count.fill   = count.fill1 ; count.fill2 ; count.fill4 ; count.fill8 ; count.fill16 ; count.fill32
+def x86_lzcnt64 = count.fill ; id * n.m1 ; x86_xor ; x86_popcnt64
+def x86_lzcnt32 = x86_zero32 ; x86_lzcnt64 ; id * n.32 ; x86_sub64
+
+# --- the place of the lowest and of the highest 1, or else the second number, when there is no 1: x, y -> place
+def x86_bsf32 = (copy ; id * x86_tzcnt32) * id ; ite
+def x86_bsf64 = (copy ; id * x86_tzcnt64) * id ; ite
+def x86_bsr32 = (copy ; id * (n.31 * x86_lzcnt32 ; x86_sub64)) * id ; ite
+def x86_bsr64 = (copy ; id * (n.63 * x86_lzcnt64 ; x86_sub64)) * id ; ite
+
+# ------------------------------------------------------------ the instructions
+# --- which bit, number -> the carry flag, which is that bit
+def x86_bt32 = unsigned32 * (id * n.32 ; mod) ; shr ; id * n.2 ; mod
+def x86_bt64 = unsigned64 * (id * n.64 ; mod) ; shr ; id * n.2 ; mod
+def x86.btl = sw ; x86_bt32
+def x86.btq = sw ; x86_bt64
+# --- which bit, destination. The old bit goes to the carry flag, and that is the only flag here
+def x86.btsl = id * copy ; sw * id ; (read_l * id ; x86_bts32 ; noflags) * id ; write_l
+def x86.btsl.c = id * copy ; sw * id ; (read_l * id ; copy * copy ; id * sw * id ; (x86_bts32 ; noflags) * x86_bt32) * id ; write_l.c
+def x86.btsq = id * copy ; sw * id ; (read_q * id ; x86_bts64 ; noflags) * id ; write_q
+def x86.btsq.c = id * copy ; sw * id ; (read_q * id ; copy * copy ; id * sw * id ; (x86_bts64 ; noflags) * x86_bt64) * id ; write_q.c
+def x86.btrl = id * copy ; sw * id ; (read_l * id ; x86_btr32 ; noflags) * id ; write_l
+def x86.btrl.c = id * copy ; sw * id ; (read_l * id ; copy * copy ; id * sw * id ; (x86_btr32 ; noflags) * x86_bt32) * id ; write_l.c
+def x86.btrq = id * copy ; sw * id ; (read_q * id ; x86_btr64 ; noflags) * id ; write_q
+def x86.btrq.c = id * copy ; sw * id ; (read_q * id ; copy * copy ; id * sw * id ; (x86_btr64 ; noflags) * x86_bt64) * id ; write_q.c
+def x86.btcl = id * copy ; sw * id ; (read_l * id ; x86_btc32 ; noflags) * id ; write_l
+def x86.btcl.c = id * copy ; sw * id ; (read_l * id ; copy * copy ; id * sw * id ; (x86_btc32 ; noflags) * x86_bt32) * id ; write_l.c
+def x86.btcq = id * copy ; sw * id ; (read_q * id ; x86_btc64 ; noflags) * id ; write_q
+def x86.btcq.c = id * copy ; sw * id ; (read_q * id ; copy * copy ; id * sw * id ; (x86_btc64 ; noflags) * x86_bt64) * id ; write_q.c
+
+# --- source, destination
+def x86.popcntl = (x86_popcnt32 ; whole) * id ; write_l
+def x86.popcntq = (x86_popcnt64 ; whole) * id ; write_q
+# only "equal" is known: whether the source was 0
+let ifzero = id * n.0 * x86_undefined * x86_undefined
+# when the source is 0 the destination stays as it was
+def x86.bsfl = (read_l ; copy) * id ; id * x86_bsf32 ; sw ; id * ifzero
+def x86.bsfq = (read_q ; copy) * id ; id * x86_bsf64 ; sw ; id * ifzero
+def x86.bsrl = (read_l ; copy) * id ; id * x86_bsr32 ; sw ; id * ifzero
+def x86.bsrq = (read_q ; copy) * id ; id * x86_bsr64 ; sw ; id * ifzero
+
+# --- a condition as a byte: 0 or 1, destination
+def x86.set = sw ; x86_put8

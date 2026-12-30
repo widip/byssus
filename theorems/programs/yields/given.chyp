@@ -1,0 +1,78 @@
+# Programs that let things out: a program lets out what it gives on any input. So an input is a moment, and a program is a set (Turchin, 1983).
+#
+# yields    from a program to everything that it gives on some input
+# silent    a program that never gives anything. So it lets out nothing
+# two_of    from the pair of x and y, to a program that lets out x and y: on yes it gives x, and on no it gives y
+# union_of  from a program g, to one that lets out what the things that g lets out let out: on (i, j) it runs g on i, and what that gives on j
+# two_code and union_code are the texts of these programs, made with the rules of programs/compose and programs/loops.
+# run_code is a program that runs others, an interpreter. pev_on is pev_run for any input, not only for the thing that the program was made from.
+# fork_match is an axiom of fork algebras: two pairs are the same if both halves are.
+import programs.recursion.given
+import programs.loops.given
+
+gen run_code : 0 -> 1
+gen silent : 0 -> 1
+
+# ------------------------------------------------------------ definitions
+# any_input = fork(same, all)
+def any_input = same * all ; fork
+# yields = then(any_input, run)
+def yields = any_input * run ; then
+# chooser = then(fork(left_code, right_code), pick)
+def chooser = left_code * right_code * pick ; fork * id ; then
+# swapping = then(fork(right_code, left_code), both)
+def swapping = right_code * left_code * both ; fork * id ; then
+# two_code = then(fork(swapping, chooser), seq)
+def two_code = swapping * chooser * seq ; fork * id ; then
+# two_of = then(fork(two_code, same), pev)
+def two_of = two_code * same * pev ; fork * id ; then
+# second_left = then(fork(right_code, left_code), seq)
+def second_left = right_code * left_code * seq ; fork * id ; then
+# second_right = then(fork(right_code, right_code), seq)
+def second_right = right_code * right_code * seq ; fork * id ; then
+# its_first = then(fork(left_code, second_left), both)
+def its_first = left_code * second_left * both ; fork * id ; then
+# run_first = then(fork(its_first, run_code), seq)
+def run_first = its_first * run_code * seq ; fork * id ; then
+# first_done = then(fork(run_first, second_right), both)
+def first_done = run_first * second_right * both ; fork * id ; then
+# union_code = then(fork(first_done, run_code), seq)
+def union_code = first_done * run_code * seq ; fork * id ; then
+# union_of = then(fork(union_code, same), pev)
+def union_of = union_code * same * pev ; fork * id ; then
+
+# ------------------------------------------------------------ axioms
+# then(fork(then(fork(x, y), pev), z), run) = then(fork(x, fork(y, z)), run)
+rule pev_on : fork * pev * run * id ; id * id * sw ; then * id * id ; fork * id ; then = id * fork * run ; fork * id ; then
+# then(fork(x, y), turn(fork(z, w))) = and(then(x, turn(z)), then(y, turn(w)))
+rule fork_match : fork * fork ; id * turn ; then = id * sw * id ; id * turn * id * turn ; then * then ; and
+# only(run_code) = run_code
+rule run_code_one : run_code ; only = run_code
+# then(run_code, all) = all
+rule run_code_some : run_code * all ; then = all
+# then(all, run_code) = run_code
+rule run_code_fixed : all * run_code ; then = run_code
+# computes(run_code) = run
+rule run_code_run : run_code ; computes = run
+# only(silent) = silent
+rule silent_one : silent ; only = silent
+# then(silent, all) = all
+rule silent_some : silent * all ; then = all
+# then(all, silent) = silent
+rule silent_fixed : all * silent ; then = silent
+# computes(silent) = not(all)
+rule silent_run : silent ; computes = all ; not
+# then(yes, all) = all
+rule yes_some : yes * all ; then = all
+# then(all, yes) = yes
+rule yes_fixed : all * yes ; then = yes
+# then(no, all) = all
+rule no_some : no * all ; then = all
+# then(all, no) = no
+rule no_fixed : all * no ; then = no
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.run_code : run_code ; copy = run_code * run_code
+rule drop.run_code : run_code ; del = id0
+rule dup.silent : silent ; copy = silent * silent
+rule drop.silent : silent ; del = id0

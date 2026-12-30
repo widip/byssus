@@ -1,0 +1,154 @@
+# The line that is being typed, and the terminal.
+import answer
+
+# ------------------------------------------------------------ constants, and boxes used before their def
+gen escape.from : 1 -> 1
+gen drop.blanks : 1 -> 1
+gen drop.word : 1 -> 1
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.5 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.9 : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.11 : 0 -> 1
+gen n.12 : 0 -> 1
+gen n.13 : 0 -> 1
+gen n.21 : 0 -> 1
+gen n.23 : 0 -> 1
+gen n.27 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.65 : 0 -> 1
+gen n.66 : 0 -> 1
+gen n.67 : 0 -> 1
+gen n.68 : 0 -> 1
+gen n.70 : 0 -> 1
+gen n.72 : 0 -> 1
+gen n.75 : 0 -> 1
+gen n.76 : 0 -> 1
+gen n.91 : 0 -> 1
+gen n.126 : 0 -> 1
+gen n.127 : 0 -> 1
+gen n.128 : 0 -> 1
+gen n.129 : 0 -> 1
+gen n.140 : 0 -> 1
+gen n.226 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.300 : 0 -> 1
+gen n.2048 : 0 -> 1
+gen n.21505 : 0 -> 1
+gen n.21506 : 0 -> 1
+gen n.4294967296 : 0 -> 1
+gen n.m1281 : 0 -> 1
+gen n.m32780 : 0 -> 1
+gen quote.drop.blank : 0 -> 1
+gen quote.drop.one : 0 -> 1
+gen quote.escape.end : 0 -> 1
+gen quote.escape.more : 0 -> 1
+gen quote.key.complete : 0 -> 1
+gen quote.key.enter : 0 -> 1
+gen quote.key.escape : 0 -> 1
+gen quote.key.letter : 0 -> 1
+gen quote.key.line : 0 -> 1
+gen quote.key.nothing : 0 -> 1
+gen quote.key.screen : 0 -> 1
+gen quote.key.stop : 0 -> 1
+gen quote.line.back : 0 -> 1
+gen quote.line.cut.end : 0 -> 1
+gen quote.line.cut.start : 0 -> 1
+gen quote.line.cut.word : 0 -> 1
+gen quote.line.delete : 0 -> 1
+gen quote.line.down.key : 0 -> 1
+gen quote.line.end : 0 -> 1
+gen quote.line.go.down : 0 -> 1
+gen quote.line.go.left : 0 -> 1
+gen quote.line.go.right : 0 -> 1
+gen quote.line.go.up : 0 -> 1
+gen quote.line.left.key : 0 -> 1
+gen quote.line.none : 0 -> 1
+gen quote.line.right.key : 0 -> 1
+gen quote.line.same : 0 -> 1
+gen quote.line.start : 0 -> 1
+gen quote.line.up.key : 0 -> 1
+# ------------------------------------------------------------ end of constants
+
+# ------------------------------------------------------------ the terminal. `place` is the address of 4096 bytes of memory:
+#     0     the settings of the terminal as they were       64    the settings while a line is typed: every key comes at once, and nothing is shown by itself
+#     128   what to wait for, see `man poll`                 256   the keys that came
+let at.place = id * id ; add
+let terminal.do = n.0 * id * id * unpair ; linux.ioctl * id ; id * cons      # 21505 reads the settings, 21506 changes them | address, world -> 0, world
+let half.read = (id * n.4 ; cons) * copy ; id * fst * id ; peek * id         # address, world -> the 4 bytes there, world
+let half.write = sw * unpair ; ((id * n.4 ; cons) * id ; cons) * id * id ; poke * id ; cons       # value, address, world -> world
+def half.mask = copy * id * id ; sw[0, 1, 3, 2] ; id * half.read * id ; sw[1, 3, 0, 2] ; band * id * id ; half.write       # address, which bits stay, world -> world
+let terminal.line = (id * n.64 ; add) * id ; n.21506 * id * id ; terminal.do ; del * id           # place, world -> world. While a line is typed
+let terminal.usual = n.21506 * id * id ; terminal.do ; del * id                                   # while a program runs
+# place, world -> whether there is a terminal, world
+def terminal.start = copy * id ; id * ((id * n.128 ; add) * id ; n.4294967296 * id * id ; app.write.word) ; copy * id ; id * ((id * n.64 ; add) * id ; n.21505 * id * id ; terminal.do ; del * id) ; copy * id ; id * ((id * n.64 ; add) * n.m1281 * id ; half.mask) ; copy * id ; id * ((id * n.76 ; add) * n.m32780 * id ; half.mask) ; n.21505 * id * id ; terminal.do ; (id * n.0 ; eq) * id
+# place, world -> 0 if nothing came for a third of a second, world
+def terminal.wait = (id * n.128 ; add) * unpair ; (id * n.1 * n.300 * id ; linux.poll) * id ; id * cons
+let not.below.0 = copy ; (n.0 * id ; lt) * id * n.0 ; ite
+# place, world -> the keys that came, world. None at the end of what comes in
+def terminal.keys = (id * n.256 ; add ; copy) * id ; sw * id ; id * (n.0 * id * n.2048 * id ; file.fetch) ; sw * id ; not.below.0 * id * (n.0 * id ; cons) ; pair3 ; app.get.from ; unpair ; list.turn * id
+
+# ------------------------------------------------------------ the line: (before the cursor, turned round . (after it . (older lines . newer lines)))
+# These take a line and give one
+def line.text = unpair3 ; id * id * del ; cons ; list.turn.onto           # its characters
+def line.same = id
+def line.back = unpair ; snd * id ; cons
+def line.delete = unpair3 ; id * snd * id ; pair3
+def line.start = copy ; line.text * (snd ; snd) ; n.0 * id * id ; pair3
+def line.end = unpair3 ; (sw ; cons ; list.turn.onto) * id ; id * (n.0 * id ; cons) ; cons
+def line.none = snd ; snd ; n.0 * n.0 * id ; pair3
+def line.cut.start = snd ; n.0 * id ; cons
+def line.cut.end = unpair3 ; id * del * id ; id * (n.0 * id ; cons) ; cons
+def line.go.left = unpair3 ; unpair * id * id ; sw * id * id ; id * cons * id ; pair3
+def line.go.right = unpair3 ; id * unpair * id ; sw * id * id ; cons * id * id ; pair3
+let line.left = copy ; ((fst ; pairp) * quote.line.go.left * quote.line.same ; ite) * id ; run
+let line.right = copy ; ((snd ; fst ; pairp) * quote.line.go.right * quote.line.same ; ite) * id ; run
+def drop.blank = snd ; drop.blanks
+def drop.one = snd ; drop.word
+def drop.blanks = copy ; ((fst ; id * n.32 ; eq) * quote.drop.blank * quote.line.same ; ite) * id ; run
+def drop.word = copy ; ((copy ; pairp * (fst ; id * n.32 ; eq ; is.not) * n.0 ; ite) * quote.drop.one * quote.line.same ; ite) * id ; run
+def line.cut.word = unpair ; (drop.blanks ; drop.word) * id ; cons
+def line.go.up = copy ; line.text * (snd ; snd ; unpair ; unpair * id) ; sw[1, 2, 0, 3] ; list.turn * n.0 * id * cons ; id * id * cons ; pair3
+def line.go.down = copy ; line.text * (snd ; snd ; unpair ; id * unpair) ; sw[2, 0, 1, 3] ; list.turn * n.0 * cons * id ; id * id * cons ; pair3
+let line.up = copy ; ((snd ; snd ; fst ; pairp) * quote.line.go.up * quote.line.same ; ite) * id ; run
+let line.down = copy ; ((snd ; snd ; snd ; pairp) * quote.line.go.down * quote.line.same ; ite) * id ; run
+
+# ------------------------------------------------------------ one key: (keys . line) -> (what to do now . (the other keys . line))
+# what: 0 nothing more, 1 the line is finished, 2 the end, 3 clear the screen, 4 complete the name before the cursor
+let key.open = unpair ; unpair * id                                    # the key, the others, line
+def key.letter = key.open ; sw * id ; n.0 * id * (id * unpair ; cons * id ; cons) ; pair3
+def key.nothing = key.open ; del * id * id ; n.0 * id * id ; pair3
+def key.enter = key.open ; del * id * id ; n.1 * id * id ; pair3
+def key.screen = key.open ; del * id * id ; n.3 * id * id ; pair3
+def key.complete = key.open ; del * id * id ; n.4 * id * id ; pair3
+def key.stop = key.open ; del * id * (copy ; line.text * line.delete) ; sw * id ; (pairp ; id * n.0 * n.2 ; ite) * id * id ; pair3       # Ctrl-D
+# --- keys that only change the line, by their numbers
+def key.lines = (n.8 * quote.line.back ; cons) * (n.127 * quote.line.back ; cons) * (n.1 * quote.line.start ; cons) * (n.5 * quote.line.end ; cons) * (n.21 * quote.line.cut.start ; cons) * (n.11 * quote.line.cut.end ; cons) * (n.23 * quote.line.cut.word ; cons) * ((n.3 * quote.line.none ; cons) * n.0 ; cons) ; id * id * id * id * pair4 ; id * pair4 ; cons
+def key.line = copy ; (fst ; fst ; id * key.lines ; assoc) * key.open ; id * del * id * id ; sw * id ; id * run ; n.0 * id * id ; pair3
+# --- the arrows and others send Esc, [ or O, perhaps numbers, and a character that says which
+def line.up.key = line.up
+def line.down.key = line.down
+def line.left.key = line.left
+def line.right.key = line.right
+def escape.lines = (n.65 * quote.line.up.key ; cons) * (n.66 * quote.line.down.key ; cons) * (n.67 * quote.line.right.key ; cons) * (n.68 * quote.line.left.key ; cons) * (n.72 * quote.line.start ; cons) * (n.70 * quote.line.end ; cons) * ((n.126 * quote.line.delete ; cons) * n.0 ; cons) ; id * id * id * pair4 ; pair4
+# (keys . line)
+def escape.more = unpair ; snd * id ; cons ; escape.from
+def escape.end = key.open ; (id * escape.lines ; assoc ; copy ; id * id * quote.line.same ; ite) * id * id ; sw * id ; id * run ; n.0 * id * id ; pair3
+def escape.from = copy ; ((fst ; copy ; pairp * (fst ; id * n.64 ; lt) * n.0 ; ite) * quote.escape.more * quote.escape.end ; ite) * id ; run
+def key.escape = key.open ; del * snd * id ; cons ; escape.from
+def key.specials = (n.13 * quote.key.enter ; cons) * (n.10 * quote.key.enter ; cons) * (n.27 * quote.key.escape ; cons) * (n.4 * quote.key.stop ; cons) * (n.12 * quote.key.screen ; cons) * ((n.9 * quote.key.complete ; cons) * n.0 ; cons) ; id * id * pair4 ; pair3
+let key.other = copy ; (fst ; fst ; copy ; (id * n.127 ; eq) * (id * n.32 ; lt) ; add) * (fst ; fst ; id * key.lines ; assoc ; pairp ; id * quote.key.line * quote.key.nothing ; ite) ; id * id * quote.key.letter ; ite
+def key.which = copy ; (fst ; fst ; id * key.specials ; assoc) * key.other ; copy * id ; ite
+def key.do = copy ; key.which * id ; run
+
+# ------------------------------------------------------------ the line on the screen
+def prompt = n.226 * n.140 * n.129 * (n.32 ; string.one) ; pair4
+let escape.text = n.27 * n.91 * id ; pair3                             # what comes after Esc [
+# line -> what to write: the whole line again, and the cursor in its place
+def line.shown = copy ; line.text * (snd ; fst ; copy ; pairp * (list.size ; string.show ; id * n.68 ; list.add ; escape.text) * n.0 ; ite) ; list.join ; prompt * id ; list.join ; (n.75 ; string.one ; escape.text) * id ; list.join ; n.13 * id ; cons

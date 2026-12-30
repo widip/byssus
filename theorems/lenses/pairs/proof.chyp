@@ -1,0 +1,85 @@
+import lenses.pairs.given
+
+rewrite copy_swap : copy ; id * copy ; sw * id
+  = copy ; copy * id ; sw * id by -copy_assoc
+  = copy ; copy * id by copy_comm
+  = copy ; id * copy by copy_assoc
+rewrite dup.set_first : set_first ; copy
+  = copy * copy ; id * sw * id ; id * second * id * second ; pair * pair by simp(+nodefs, set_first_def, dup.pair, dup.second)
+  = copy * copy ; id * sw * id ; set_first * set_first by simp(+nodefs, set_first_def)
+rewrite drop.set_first : set_first ; del
+  = del * del by simp(+nodefs, set_first_def, drop.pair, drop.second)
+rewrite dup.set_second : set_second ; copy
+  = copy * copy ; id * sw * id ; id * first * id * first ; sw * sw ; pair * pair by simp(+nodefs, set_second_def, dup.pair, dup.first)
+  = copy * copy ; id * sw * id ; set_second * set_second by simp(+nodefs, set_second_def)
+rewrite drop.set_second : set_second ; del
+  = del * del by simp(+nodefs, set_second_def, drop.pair, drop.first)
+rewrite dup.tidy : tidy ; copy
+  = copy ; first * copy ; id * first * copy ; id * sw * id ; id * second * id * second ; pair * pair by simp(+nodefs, tidy_def, dup.pair, dup.first, dup.second, copy_assoc)
+  = copy ; first * copy ; id * second * copy ; pair * first * second ; id * pair by copy_swap
+  = copy ; tidy * tidy by simp(+nodefs, tidy_def, copy_assoc)
+rewrite drop.tidy : tidy ; del
+  = del by simp(+nodefs, tidy_def, drop.pair, drop.first, drop.second, copy_del_l)
+# set_first(x, set_first(y, z)) = set_first(x, z)
+rewrite first_last : id * set_first ; set_first
+  = id * set_first ; id * second ; pair by set_first_def
+  = id * id * second ; id * pair ; id * second ; pair by set_first_def
+  = id * del * second ; pair by second_pair
+  = id * sw ; set_first * del by -set_first_def
+# first(set_first(x, y)) = x
+rewrite first_get_put : set_first ; first
+  = id * second ; pair ; first by set_first_def
+  = id * second ; id * del by first_pair
+  = id * del by simp(+nodefs, drop.second)
+# set_first(first(x), x) = tidy(x)
+rewrite first_clean : copy ; first * id ; set_first
+  = copy ; first * second ; pair by set_first_def
+  = tidy by -tidy_def
+# first(tidy(x)) = first(x)
+rewrite first_tidy : tidy ; first
+  = copy ; first * id ; set_first ; first by -first_clean
+  = copy ; first * del by first_get_put
+  = first by simp(+nodefs, copy_del_r)
+# tidy(set_first(x, y)) = set_first(x, y)
+rewrite first_is_tidy : set_first ; tidy
+  = set_first ; copy ; first * id ; set_first by -first_clean
+  = copy * copy ; id * sw * id ; set_first * set_first ; first * id ; set_first by simp(+nodefs, dup.set_first)
+  = copy * copy ; id * sw * id ; set_first * del * id ; first * id ; set_first by first_last
+  = id * copy ; set_first * id ; first * id ; set_first by simp(+nodefs, copy_del_r)
+  = id * copy ; sw * id ; del * set_first by first_get_put
+  = set_first by simp(+nodefs, copy_del_l)
+# set_second(x, set_second(y, z)) = set_second(x, z)
+rewrite second_last : id * set_second ; set_second
+  = sw[1, 2, 0] ; set_second * id ; first * id ; pair by set_second_def
+  = sw[2, 1, 0] ; first * id * id ; pair * id ; first * id ; pair by set_second_def
+  = sw[1, 2, 0] ; del * first * id ; pair by first_pair
+  = id * sw ; set_second * del by -set_second_def
+# second(set_second(x, y)) = x
+rewrite second_get_put : set_second ; second
+  = sw ; first * id ; pair ; second by set_second_def
+  = id * first ; id * del by second_pair
+  = id * del by simp(+nodefs, drop.first)
+# set_second(second(x), x) = tidy(x)
+rewrite second_clean : copy ; second * id ; set_second
+  = copy ; sw ; first * second ; pair by set_second_def
+  = copy ; first * second ; pair by copy_comm
+  = tidy by -tidy_def
+# second(tidy(x)) = second(x)
+rewrite second_tidy : tidy ; second
+  = copy ; second * id ; set_second ; second by -second_clean
+  = copy ; second * del by second_get_put
+  = second by simp(+nodefs, copy_del_r)
+# tidy(set_second(x, y)) = set_second(x, y)
+rewrite second_is_tidy : set_second ; tidy
+  = set_second ; copy ; second * id ; set_second by -second_clean
+  = copy * copy ; id * sw * id ; set_second * set_second ; second * id ; set_second by simp(+nodefs, dup.set_second)
+  = copy * copy ; id * sw * id ; set_second * del * id ; second * id ; set_second by second_last
+  = id * copy ; set_second * id ; second * id ; set_second by simp(+nodefs, copy_del_r)
+  = id * copy ; sw * id ; del * set_second by second_get_put
+  = set_second by simp(+nodefs, copy_del_l)
+# set_first(x, set_second(y, z)) = set_second(y, set_first(x, z))
+rewrite halves_turn : id * set_second ; set_first
+  = id * set_second ; id * second ; pair by set_first_def
+  = pair * del by second_get_put
+  = id * sw ; set_first * id ; first * id ; pair by -first_get_put
+  = sw * id ; id * set_first ; set_second by -set_second_def

@@ -1,0 +1,69 @@
+# Optimizing division by a known number: a product and shifts are faster than idivq.
+#
+# gcc -O3 does this to assembly that byssus has specialized. A rule here holds for all inputs,
+# because it asks first: ite (does m fit d?, the fast way, the slow way). When d is known,
+# byssus looks for an m that fits. That it does fit is worked out in the proof, by running
+# x86_fits_div, so nothing depends on how m was found.
+#
+# The rules are not proved by chyp, they are taken on trust. tests/test_o3_rules.py tries them on many
+# numbers. Why they hold: say 2^(64+s) < m*d <= 2^(64+s) + 2^(s+1), and x has 64 bits with a
+# sign. Then x*m / 2^(64+s) is x/d, and further from 0 by less than 1/d (by at most 1/d for
+# x < 0). That does not reach the next whole number, so rounding down gives what x/d gives when
+# rounded down. Division rounds towards 0, so for x < 0 one is added. Without a sign, x can be
+# twice as large, and m*d may only be half as far from 2^(64+s).
+import lib.x86
+
+gen n.63 : 0 -> 1
+
+let by.power = n.1 * id ; shl                                           # s -> 2^s
+let by.short = copy ; (id * n.63 ; mod) * id ; eq                       # 0 <= s < 63
+let by.above = n.0 * id ; lt
+let by.slack = mul * (n.64 * id ; add ; by.power) ; sub                    # d, m, s -> m*d - 2^(64+s)
+let by.slack_m_s = id * copy * copy ; id * id * sw * id ; by.slack * id * id
+let by.spread = copy * id * copy ; id * id * sw * id
+
+# --- d, m, s -> 1 if multiplying by m and shifting by 64+s divides by d, with and without a sign.
+# d has to be above 0: with a d and an m below 0 the product would be just as close to 2^(64+s).
+let by.word = copy ; by.above * (id * n.18446744073709551616 ; lt) ; mul   # 1 if 0 < d < 2^64
+def x86_fits_div  = copy * id * id ; by.word * (by.slack_m_s ; by.spread ; by.above * (id * (id * n.1 ; add ; by.power ; id * n.1 ; add) ; lt) * (id * n.18446744073709551616 ; lt) * by.short ; mul * mul ; mul) ; mul
+def x86_fits_udiv = copy * id * id ; by.word * (by.slack_m_s ; by.spread ; by.above * (id * (by.power ; id * n.1 ; add) ; lt) * (id * n.18446744073709551616 ; lt) * by.short ; mul * mul ; mul) ; mul
+# --- d, s -> 1 if d = 2^s, for 0 < s < 63
+def x86_is_power = id * copy ; id * id * copy ; (id * by.power ; eq) * by.above * by.short ; mul * id ; mul
+
+# ------------------------------------------------------------ the fast ways
+let by.sign = id * n.63 ; x86_sar64                                     # 0, or -1 for a negative number
+let by.top_bit = id * n.63 ; x86_shr64
+# x, m -> x*m / 2^64. An m of 2^63 or more is a negative number to imulq, which is 2^64 too
+# little, so x is added once more.
+let by.high = copy * copy ; id * sw * id ; (id * x86_low64 ; x86_high64) * (id * by.top_bit ; x86_mul64) ; x86_add64
+# x, m, s -> x*m / 2^(64+s), and 1 more for x < 0
+def x86_by_magic = copy * id * id ; id * sw[1, 2, 0] ; (by.high * id ; x86_sar64) * by.sign ; x86_sub64
+def x86_by_umagic = (id * x86_low64 ; x86_uhigh64) * id ; x86_shr64
+# x, s -> 2^s - 1 for x < 0, and 0 for the others
+def x86_by_bias = by.sign * (n.64 * id ; x86_sub64) ; x86_shr64
+def x86_by_shift = copy * copy ; id * x86_by_bias * id ; x86_add64 * id ; x86_sar64
+let by.mask = n.1 * id ; x86_shl64 ; id * n.m1 ; x86_add64              # s -> 2^s - 1
+def x86_by_mask = copy * copy ; id * (x86_by_bias ; copy) * by.mask ; x86_add64 * sw ; x86_and * id ; x86_sub64
+
+# ------------------------------------------------------------ the rules
+# x, d, m, s -> d, m, s, then what the fast way needs, x, m, s, and the slow way, x, d
+let by.try_m = x86_low64 * id * id * id ; copy * copy * copy * copy ; sw[2, 4, 6, 0, 5, 7, 1, 3]
+# x, d, s -> d, s, then x, s, then x, d
+let by.try_s = x86_low64 * id * id ; copy * copy * copy ; sw[2, 4, 0, 5, 1, 3]
+
+rule div_by_magic   : (x86_low64 * id ; x86_div) * del * del = by.try_m ; x86_fits_div * x86_by_magic * x86_div ; ite
+rule div_by_shift   : (x86_low64 * id ; x86_div) * del = by.try_s ; x86_is_power * x86_by_shift * x86_div ; ite
+rule rem_by_mask    : (x86_low64 * id ; x86_rem) * del = by.try_s ; x86_is_power * x86_by_mask * x86_rem ; ite
+rule udiv_by_magic  : x86_udiv64 * del * del = by.try_m ; x86_fits_udiv * x86_by_umagic * x86_udiv64 ; ite
+rule udiv_by_shift  : x86_udiv64 * del = by.try_s ; x86_is_power * x86_shr64 * x86_udiv64 ; ite
+rule urem_by_mask   : x86_urem64 * del = by.try_s ; x86_is_power * (id * by.mask ; x86_and) * x86_urem64 ; ite
+
+# --- what is left over is x - (x/d)*d, for 0 < d
+def x86_by_rest = copy * copy ; id * x86_div * id ; id * x86_mul64 ; x86_sub64
+def x86_by_urest = copy * copy ; id * x86_udiv64 * id ; id * x86_mul64 ; x86_sub64
+let by.try_d = copy * (copy ; copy * id) ; sw[2, 0, 3, 1, 4]              # x, d -> d, x, d, x, d
+rule rem_by_div  : x86_low64 * id ; x86_rem = x86_low64 * id ; by.try_d ; by.above * x86_by_rest * x86_rem ; ite
+rule urem_by_div : x86_urem64 = by.try_d ; (x86_low64 ; by.above) * x86_by_urest * x86_urem64 ; ite
+
+# --- the top bit of a sign is the top bit of the number
+rule sign_top : (x86_low64 * n.63 ; x86_sar64) * n.63 ; x86_shr64 = id * n.63 ; x86_shr64

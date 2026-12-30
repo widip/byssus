@@ -1,0 +1,209 @@
+# The values of the shell, and how it writes them.
+#
+# A program that is typed while byssus runs has symbols and names that byssus itself doesn't have. So they are values here:
+#
+#     a number, or a pair      itself
+#     s.red                    (s.symbol . text)             the text is a string, see lib/string.chyp
+#     quote.f                  (s.mcall . (s.name . (key . text)))
+#
+# `key` is a number made from the text, to find a definition quickly in a table. The words that programs are made of (mcall, call,
+# seq, ...) are not kept as a string but as a symbol of byssus, so that asking which one it is takes one step.
+import lib.string
+import lib.compiler.table
+
+# ------------------------------------------------------------ constants, and boxes used before their def
+gen value.open.from : 1 -> 1
+gen say.onto : 1 -> 1
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.7 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.40 : 0 -> 1
+gen n.41 : 0 -> 1
+gen n.42 : 0 -> 1
+gen n.46 : 0 -> 1
+gen n.59 : 0 -> 1
+gen n.109 : 0 -> 1
+gen n.110 : 0 -> 1
+gen n.115 : 0 -> 1
+gen n.131 : 0 -> 1
+gen n.65521 : 0 -> 1
+gen s.D : 0 -> 1
+gen s.P : 0 -> 1
+gen s.add : 0 -> 1
+gen s.assoc : 0 -> 1
+gen s.band : 0 -> 1
+gen s.body : 0 -> 1
+gen s.bor : 0 -> 1
+gen s.bxor : 0 -> 1
+gen s.call : 0 -> 1
+gen s.checked : 0 -> 1
+gen s.comp : 0 -> 1
+gen s.cons : 0 -> 1
+gen s.const : 0 -> 1
+gen s.copy : 0 -> 1
+gen s.del : 0 -> 1
+gen s.div : 0 -> 1
+gen s.dyn : 0 -> 1
+gen s.eq : 0 -> 1
+gen s.fork : 0 -> 1
+gen s.fst : 0 -> 1
+gen s.id : 0 -> 1
+gen s.id0 : 0 -> 1
+gen s.if : 0 -> 1
+gen s.ite : 0 -> 1
+gen s.lt : 0 -> 1
+gen s.mcall : 0 -> 1
+gen s.mod : 0 -> 1
+gen s.mul : 0 -> 1
+gen s.name : 0 -> 1
+gen s.op : 0 -> 1
+gen s.pairp : 0 -> 1
+gen s.peek : 0 -> 1
+gen s.pev : 0 -> 1
+gen s.poke : 0 -> 1
+gen s.quote : 0 -> 1
+gen s.rec : 0 -> 1
+gen s.run : 0 -> 1
+gen s.seq : 0 -> 1
+gen s.shl : 0 -> 1
+gen s.shr : 0 -> 1
+gen s.snd : 0 -> 1
+gen s.stop : 0 -> 1
+gen s.sub : 0 -> 1
+gen s.symbol : 0 -> 1
+gen s.symbyte : 0 -> 1
+gen s.symsize : 0 -> 1
+gen s.wrap : 0 -> 1
+gen quote.key.one : 0 -> 1
+gen quote.say.beside : 0 -> 1
+gen quote.say.name : 0 -> 1
+gen quote.say.number : 0 -> 1
+gen quote.say.number.minus : 0 -> 1
+gen quote.say.number.or.word : 0 -> 1
+gen quote.say.other : 0 -> 1
+gen quote.say.pair : 0 -> 1
+gen quote.say.pairs : 0 -> 1
+gen quote.say.quoted : 0 -> 1
+gen quote.say.some : 0 -> 1
+gen quote.say.symbol : 0 -> 1
+gen quote.say.wires.more : 0 -> 1
+gen quote.say.wires.none : 0 -> 1
+gen quote.say.wires.one : 0 -> 1
+gen quote.say.wires.some : 0 -> 1
+gen quote.string.show : 0 -> 1
+gen quote.symbol.other : 0 -> 1
+gen quote.symbol.word : 0 -> 1
+gen quote.text.of.name : 0 -> 1
+gen quote.text.of.other : 0 -> 1
+gen quote.text.of.symbol : 0 -> 1
+gen quote.value.close.one : 0 -> 1
+gen quote.value.open.from : 0 -> 1
+gen quote.value.open.last : 0 -> 1
+gen quote.value.open.more : 0 -> 1
+gen quote.value.open.none : 0 -> 1
+gen quote.value.same : 0 -> 1
+# ------------------------------------------------------------ end of constants
+
+# `byssus compile` makes a copy of a definition for every form of its input that it knows, such as a pair of a number and a list. That is fast,
+# but a grammar has definitions that use each other in turns, and there it does not find an end. by.value is `run` for a program that is
+# looked up while byssus runs, so the compiler makes one copy that takes any value.
+def looked.up = (n.0 * id ; cons) * n.0 ; cons ; n.0 * id ; assoc
+let by.value = looked.up * id ; run
+
+# The same value, but the compiler doesn't follow what it is made of. So it makes one copy of what comes after, and not one for each value
+def value.same = id
+let plain = quote.value.same * id ; by.value
+let words.of = plain ; string.text                                           # s.a_b -> "a b"
+let letters.of = plain ; string.of                                           # s.a_b -> "a_b"
+
+# ------------------------------------------------------------ names, and tables with a name as key
+def key.one = unpair ; (id * n.131 ; mul) * id ; add ; id * n.65521 ; mod
+def key = quote.key.one * n.7 * id ; list.fold                               # text -> its key
+let named = copy ; key * id ; cons                                           # text -> (key . text)
+# (key . text), table -> what was put there, or 0. Texts with the same key are together in a list
+def dict.at  = unpair * id ; sw * id ; id * table.get ; assoc
+def dict.get = named * id ; dict.at                                          # text, table -> what was put there, or 0
+# text, value, table -> table
+def dict.put = (named ; unpair ; copy * id) * id * copy ; sw[0, 2, 3, 1, 4, 5] ; id * cons * table.get * id ; id * cons * id ; cons * id ; table.put
+
+# ------------------------------------------------------------ symbols and quoted definitions
+# (text so far . one of the words) -> the word if it has this text
+def symbol.word = unpair ; copy * copy ; sw[0, 2, 3, 1] ; id * string.of * id * id ; eq * id * id ; ite
+# the words that mean something in a program. They are symbols of byssus itself, and any other symbol is (s.symbol . text)
+def symbol.words.10 = s.poke * s.symsize * s.symbyte * n.0 ; pair4
+def symbol.words.9 = s.shl * s.shr * s.wrap * s.peek * symbol.words.10 ; id * id * id * cons ; pair4
+def symbol.words.8 = s.bor * s.bxor * s.stop * s.checked * symbol.words.9 ; id * id * id * cons ; pair4
+def symbol.words.7 = s.comp * s.copy * s.del * s.band * symbol.words.8 ; id * id * id * cons ; pair4
+def symbol.words.6 = s.run * s.assoc * s.dyn * s.pev * symbol.words.7 ; id * id * id * cons ; pair4
+def symbol.words.5 = s.mul * s.div * s.mod * s.ite * symbol.words.6 ; id * id * id * cons ; pair4
+def symbol.words.4 = s.eq * s.lt * s.add * s.sub * symbol.words.5 ; id * id * id * cons ; pair4
+def symbol.words.3 = s.fst * s.snd * s.pairp * s.cons * symbol.words.4 ; id * id * id * cons ; pair4
+def symbol.words.2 = s.rec * s.D * s.P * s.body * symbol.words.3 ; id * id * id * cons ; pair4
+def symbol.words.1 = s.if * s.op * s.const * s.id * symbol.words.2 ; id * id * id * cons ; pair4
+def symbol.words.0 = s.mcall * s.call * s.seq * s.fork * symbol.words.1 ; id * id * id * cons ; pair4
+let symbol.words = symbol.words.0
+let is.word = symsize ; n.0 * id ; lt                                        # any value -> 1 if it is a symbol of byssus itself
+def symbol.other = s.symbol * id ; cons
+def symbol = quote.symbol.word * id * symbol.words ; list.fold ; copy ; (is.word * quote.value.same * quote.symbol.other ; ite) * id ; run        # text -> symbol
+let name = named ; s.name * id ; cons                                        # text -> the name of a definition
+def quoted = name ; s.mcall * id ; cons                  # text -> quote.text
+let is.symbol = fst ; id * s.symbol ; eq                                     # a symbol that is no such word
+let is.name = fst ; id * s.name ; eq
+# symbol or name -> its text, and 0 for anything else
+def text.of.symbol = snd
+def text.of.name = snd ; snd
+def text.of.other = string.of                                                # nothing, if it is no symbol
+def text.of = copy ; ((copy ; is.symbol * is.name ; id * quote.text.of.symbol * id ; id * id * (id * quote.text.of.name * quote.text.of.other ; ite) ; ite) * id) ; run
+
+# ------------------------------------------------------------ pairs. A symbol and a name are pairs only for byssus
+def value.is.pair = copy ; pairp * (copy ; is.symbol * is.name ; add ; n.1 * id ; sub) ; mul
+def value.first  = copy ; value.is.pair * fst * n.0 ; ite
+def value.second = copy ; value.is.pair * snd * n.0 ; ite
+
+# A program with k inputs gets them as one value, (a . (b . c)). Here the wires are a list, (a . (b . (c . 0)))
+# (how many . (value . the wires before, turned round))
+def value.open.more = unpair3 ; (id * n.1 ; sub) * (copy ; value.second * value.first) * id ; id * id * cons ; pair3 ; value.open.from
+def value.open.last = snd ; list.turn
+def value.open.from = copy ; ((fst ; n.1 * id ; lt) * quote.value.open.more * quote.value.open.last ; ite) * id ; run
+def value.open.none = del ; n.0
+def value.open = id * (id * n.0 ; cons) ; cons ; copy ; (fst * quote.value.open.from * quote.value.open.none ; ite) * id ; run      # how many, value -> list
+def value.close.one = unpair ; sw ; cons
+def value.close = list.turn ; unpair ; quote.value.close.one * id * id ; list.fold        # list -> value. No wires are 0
+
+# ------------------------------------------------------------ writing a value as the diagram that makes it
+# These take the text that comes after, and put characters before it
+let put.space = n.32 * id ; cons
+let put.open  = n.40 * id ; cons
+let put.close = n.41 * id ; cons
+let put.star  = put.space ; n.42 * id ; cons ; put.space
+let put.semi  = put.space ; n.59 * id ; cons ; put.space
+let put.dot   = n.46 * id ; cons
+let put.cons  = (s.cons ; string.of) * id ; list.join ; put.semi
+let put.quote = list.join ; put.dot ; (s.quote ; string.of) * id ; list.join
+# (value . (whether it is part of a bigger diagram . the text after it)) -> text
+def say.number.minus = n.0 * id ; sub ; string.show ; n.109 * id ; cons
+def say.digits = copy ; ((id * n.0 ; lt) * quote.say.number.minus * quote.string.show ; ite) * id ; run
+def say.number = unpair3 ; say.digits * del * id ; list.join ; put.dot ; n.110 * id ; cons
+def say.symbol = unpair3 ; text.of * del * id ; list.join ; put.dot ; n.115 * id ; cons
+def say.quoted = unpair3 ; (snd ; text.of) * del * id ; put.quote
+let say.close = id * (copy ; put.close * id) ; ite
+let say.open  = id * (copy ; put.open * id) ; ite
+let say.part  = id * (n.1 * id ; cons) ; cons ; say.onto
+def say.name  = unpair3 ; id * (copy ; id * copy) * id ; sw[1, 0, 2, 3, 4] ; id * id * del * say.close ; id * text.of * ((s.snd ; string.of) * id ; list.join ; put.semi) ; id * put.quote ; say.open
+def say.pair  = unpair3 ; unpair * copy * id ; id * id * id * say.close ; id * id * id * put.cons ; sw[2, 0, 1, 3] ; id * id * (say.part ; put.star) ; id * say.part ; say.open
+let is.quoted  = unpair ; (copy ; (id * s.mcall ; eq) * (id * s.call ; eq) ; add) * is.name ; mul
+def say.pairs = copy ; ((fst ; is.quoted) * quote.say.quoted * quote.say.pair ; ite) * id ; run
+def say.other = copy ; ((fst ; is.name) * quote.say.name * quote.say.pairs ; ite) * id ; run
+def say.number.or.word = copy ; ((fst ; is.word) * quote.say.symbol * quote.say.number ; ite) * id ; run
+def say.some  = copy ; ((fst ; is.symbol) * quote.say.symbol * quote.say.other ; ite) * id ; run
+def say.onto  = copy ; ((fst ; pairp) * quote.say.some * quote.say.number.or.word ; ite) * id ; run
+def say = id * (n.0 * n.0 ; cons) ; cons ; say.onto                        # value -> text
+def say.inside = id * (n.1 * n.0 ; cons) ; cons ; say.onto                 # with ( ) around it, if it has several boxes
+# (text so far . value): the wires beside each other
+def say.beside = unpair ; id * (say.inside ; put.star) ; list.join
+def say.wires.none = del ; (s.id0 ; string.of)
+def say.wires.one = fst ; say
+def say.wires.more = unpair ; quote.say.beside * say.inside * id ; list.fold
+def say.wires.some = copy ; ((snd ; pairp) * quote.say.wires.more * quote.say.wires.one ; ite) * id ; run
+def say.wires = copy ; (pairp * quote.say.wires.some * quote.say.wires.none ; ite) * id ; run          # list of values -> text

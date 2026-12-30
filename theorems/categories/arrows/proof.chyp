@@ -1,0 +1,56 @@
+import categories.arrows.given
+
+rewrite copy_swap : copy ; id * copy ; sw * id
+  = copy ; copy * id ; sw * id by -copy_assoc
+  = copy ; copy * id by copy_comm
+  = copy ; id * copy by copy_assoc
+# then(x, pair(y, z)) = pair(then(x, y), then(x, z))
+rewrite then_pair : id * pair ; then
+  = first * id * second * pair ; id * id * sw ; id * then * id ; id * copy * id ; sw * id * id ; then * then ; pair by -pair_only
+  = first * second * copy * copy * copy ; id * sw * sw[1, 3, 0, 2] * id ; id * id * id * pair * id * pair ; id * id * sw * id * id ; id * then * id * then ; sw * sw ; then * then ; pair by simp(+nodefs, dup.then, dup.pair)
+  = first * copy * second * copy * copy ; sw * sw[2, 4, 1, 0, 3] * id ; id * id * pair * id * id * pair ; id * sw * id * id * id ; id * then * id * then ; id * id * sw ; then * then ; pair by then_assoc
+  = first * copy * second * copy * copy ; sw * sw[2, 4, 0, 1, 3] * id ; id * id * pair * id * id * pair ; id * sw * id * sw ; id * then * id * then ; then * then ; pair by then_assoc
+  = copy * second * copy * copy ; id * sw[2, 4, 0, 1, 3] * id ; then * del * id * id * pair ; id * id * sw ; id * id * then ; id * then ; pair by pair_first
+  = copy * second * copy * id ; id * sw[2, 0, 1] * id * id ; then * id * id * pair ; id * id * sw ; id * id * then ; id * then ; pair by simp(+nodefs, copy_del_l)
+  = copy * copy * id ; id * sw[1, 2, 0] * id ; then * del * then ; pair by pair_second
+  = copy * id * id ; id * sw * id ; then * then ; pair by simp(+nodefs, copy_del_r)
+# pair(first, second) = stay
+rewrite pair_stay : first * second ; pair
+  = stay * first * second ; id * pair ; then by -stay_then
+  = stay * first * second ; copy * id * id ; id * sw * id ; then * then ; pair by then_pair
+  = stay * first * stay * second ; then * then ; pair by simp(+nodefs, dup.stay)
+  = stay * first * second ; copy * id * id ; id * sw * id ; then * then ; pair by simp(+nodefs, dup.stay)
+  = stay by pair_only
+# then(pair(curry(x), y), apply) = then(pair(stay, y), x)
+rewrite beta_arrows : curry * id * apply ; pair * id ; then
+  = stay * curry * apply * id ; id * id * sw ; then * id * id ; pair * id ; then by -stay_then
+  = stay * curry * copy * apply ; then * del * id * id ; pair * id ; then by simp(+nodefs, copy_del_l)
+  = stay * first * curry * copy * apply ; id * sw[2, 0, 1] * id * id ; pair * id * id * id * id ; then * id * id * id ; then * id * id ; pair * id ; then by -pair_first
+  = stay * first * curry * copy * apply ; id * sw[2, 0, 1] * id * id ; pair * then * id * id ; then * id * id ; pair * id ; then by then_assoc
+  = stay * stay * first * curry * copy * apply ; id * sw[3, 0, 1, 2] * id * id ; pair * del * then * id * id ; then * id * id ; pair * id ; then by simp(+nodefs, drop.stay)
+  = stay * first * curry * stay * copy * second * apply ; id * sw[3, 0, 1, 2] * id * id * id ; pair * then * pair * id * id ; then * then * id ; pair * id ; then by -pair_second
+  = first * curry * stay * second * id * apply ; id * id * id * sw * id ; then * pair * id * id ; id * copy * id * id ; sw * id * id * id ; then * then * id ; pair * id ; then by simp(+nodefs, dup.pair, dup.stay)
+  = sw ; stay * first * id * curry * second * apply ; id * sw * id * id * id ; pair * then * id * id ; id * pair * id ; then * id ; then by -then_pair
+  = sw ; stay * first * id * curry * second * apply ; id * sw * id * id * id ; pair * then * id * id ; id * pair * id ; id * then ; then by then_assoc
+  = sw ; stay * id * id ; pair * id ; then by curry_apply
+# then(pair(then(x, curry(y)), z), apply) = then(pair(x, z), y)
+rewrite beta_after : id * curry * apply * id ; then * id * id ; id * sw ; pair * id ; then
+  = id * curry * apply * copy ; id * id * sw * id ; then * del * id * id ; id * sw ; pair * id ; then by simp(+nodefs, copy_del_l)
+  = first * id * apply * curry * copy ; id * id * sw[2, 1, 0] * id ; id * pair * id * id * id ; sw * id * id * id ; then * id * id * id ; id * id * sw ; then * id * id ; pair * id ; then by -pair_first
+  = id * first * apply * curry * copy ; id * sw[3, 0, 2, 1] * id ; pair * then * id * id ; then * id * id ; id * sw ; pair * id ; then by then_assoc
+  = copy * first * apply * curry * copy ; sw * sw[3, 0, 2, 1] * id ; del * pair * then * id * id ; then * id * id ; id * sw ; pair * id ; then by simp(+nodefs, copy_del_r)
+  = first * copy * second * curry * copy * apply ; sw[1, 5, 0, 4, 3, 2] * id * id ; pair * then * id * pair * id ; id * id * sw * id ; then * then * id ; pair * id ; then by -pair_second
+  = sw * id ; first * curry * pair * second * apply ; then * copy * id * id ; sw * id * id * id ; then * then * id ; pair * id ; then by simp(+nodefs, dup.pair)
+  = id * sw ; pair * first * curry * second * apply ; id * then * id * id ; id * pair * id ; then * id ; then by -then_pair
+  = id * sw ; pair * first * curry * second * apply ; id * then * id * id ; id * pair * id ; id * then ; then by then_assoc
+  = id * sw ; pair * id ; then by curry_apply
+# then(x, curry(y)) = curry(then(pair(then(first, x), second), y))
+rewrite then_curry : id * curry ; then
+  = first * second * id * apply * curry ; id * id * id * sw ; id * id * then * id ; id * sw * id ; then * id * id ; pair * id ; then ; curry by -curry_only
+  = first * id * second * apply * curry ; id * id * id * sw ; then * id * id * id ; id * sw * id ; then * id * id ; pair * id ; then ; curry by -then_assoc
+  = first * id * second * id ; then * id * id ; pair * id ; then ; curry by beta_after
+# curry(apply) = stay
+rewrite curry_apply_only : apply ; curry
+  = stay * apply ; id * curry ; then by -stay_then
+  = first * stay * second * apply ; then * id * id ; pair * id ; then ; curry by then_curry
+  = stay by curry_only

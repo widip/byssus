@@ -1,0 +1,121 @@
+# Files, folders and memory of the system, for a native program on Linux.
+#
+# Everything here works with addresses. A path is the address of bytes that end in 0, as in C, so an argument of `main`
+# already is one. Where a box gives a number below 0, it did not work, and the number is minus the one of the error:
+# -2 there is no such file, -13 not allowed, -20 not a folder, -21 a folder, -32 nobody reads what is written.
+#
+# The world goes in last and comes out last. The system calls are in x86/system/calls.chyp, with what they give without
+# Linux: -1. So `byssus run` can run a program that uses files, but finds none.
+import lib.process
+import lib.x86.system.calls
+
+gen n.m1 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.24 : 0 -> 1
+gen n.34 : 0 -> 1
+gen n.48 : 0 -> 1
+gen n.127 : 0 -> 1
+gen n.128 : 0 -> 1
+gen n.255 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.420 : 0 -> 1
+gen n.511 : 0 -> 1
+gen n.577 : 0 -> 1
+gen n.1089 : 0 -> 1
+gen n.16384 : 0 -> 1
+gen n.32768 : 0 -> 1
+gen n.40960 : 0 -> 1
+gen n.61440 : 0 -> 1
+gen n.262144 : 0 -> 1
+gen n.524288 : 0 -> 1
+gen n.589824 : 0 -> 1
+gen quote.file.kind.none : 0 -> 1
+gen quote.file.kind.some : 0 -> 1
+gen quote.file.map.none : 0 -> 1
+gen quote.file.map.some : 0 -> 1
+
+# --- the address of 16384 bytes for what is asked of the system. In a native program it is another number
+def file.room = n.262144
+
+# ------------------------------------------------------------ opening. All give (file, world)
+# path, flags, world -> file, world.  Other programs that this one starts do not get the file (524288)
+let file.open.as = id * id * n.420 * unpair ; linux.open * id ; id * cons
+def file.open    = id * n.524288 * id ; file.open.as                             # to read
+def file.create  = id * (n.524288 * n.577 ; add) * id ; file.open.as             # to write. What was in it is gone
+def file.append  = id * (n.524288 * n.1089 ; add) * id ; file.open.as            # to write after what is in it
+def folder.open  = id * n.589824 * id ; file.open.as                             # to list
+# file, world -> world
+def file.close   = id * unpair ; (linux.close ; del * id) * id ; cons
+
+# ------------------------------------------------------------ bytes
+# file, address, how many bytes at most, world -> how many bytes, world      0 at the end
+def file.fetch   = id * id * id * unpair ; linux.read.file * id ; id * cons
+# file, address, how many bytes, world -> how many were written, world       it may be less than all
+def file.write   = id * id * id * unpair ; linux.write.file * id ; id * cons
+# folder, address, how many bytes at most, world -> how many bytes, world    0 at the end. See `man getdents` for what they are:
+#     8 bytes a number | 8 bytes | 2 bytes the size of this entry | 1 byte its kind, 4 a folder, 8 a file, 10 a link, 0 unknown | name | 0
+def folder.read  = id * id * id * unpair ; linux.getdents * id ; id * cons
+
+# ------------------------------------------------------------ what a path is
+# path, world -> kind, size, world      kind: 0 there is none, and the size is the error, 1 a file, 2 a folder, 3 a link, 4 something else
+def file.kind.none = n.0 * id ; cons
+let file.half    = (id * n.4 ; cons) * id ; peek           # address, memory -> the 4 bytes there
+let file.word    = (id * n.8 ; cons) * id ; peek           # and the 8 bytes
+def file.kind.of = id * n.61440 ; band ; copy3 ; (id * n.32768 ; eq) * (id * n.16384 ; eq) * (id * n.40960 ; eq) ; id * id * (id * n.3 * n.4 ; ite) ; id * (id * n.2 * id ; ite) ; id * n.1 * id ; ite
+let file.kind.mode = (file.room ; id * n.24 ; add) * id ; file.half ; file.kind.of
+let file.kind.size = (file.room ; id * n.48 ; add) * id ; file.word
+def file.kind.some = snd ; unpair ; copy3 * id ; file.kind.mode * file.kind.size * cons ; pair3
+# what the system call gave, world -> kind, size, world
+let file.kind.known = copy * id ; ((id * n.0 ; lt) * quote.file.kind.none * quote.file.kind.some ; ite) * cons ; run ; unpair3
+let file.kind.ask   = id * unpair ; id * file.room * id * id
+def file.kind         = file.kind.ask ; linux.lstat * id ; id * cons ; file.kind.known
+def file.kind.through = file.kind.ask ; linux.stat * id ; id * cons ; file.kind.known           # of what a link leads to
+
+# ------------------------------------------------------------ whole files as memory, without copying them
+# file, world -> how many bytes it has, world
+def file.size    = id * unpair ; (id * n.0 * n.2 * id ; linux.lseek) * id ; id * cons
+# what linux.mmap gave, how many bytes -> address, or 0 | how many bytes, or the error. An empty file is 0, 0
+let file.map.at  = copy ; (id * n.0 ; lt) * (n.0 * id) ; ite
+let file.map.has = copy * copy3 ; sw[2, 3, 0, 1, 4] ; (id * n.1 ; lt) * id * ((id * n.0 ; lt) * id * id ; ite) ; ite
+def file.map.answer.at  = id * del ; file.map.at
+def file.map.answer.has = file.map.has
+let file.map.answer = copy * copy ; id * sw * id ; file.map.answer.at * file.map.answer.has
+# (file or error . world) -> (address . (how many bytes . world)).  1 is to read, 2 is a part of memory of our own
+def file.map.none = n.0 * id ; cons
+let file.map.make = n.0 * id * n.1 * n.2 * id * n.0 * id ; linux.mmap                            # how many bytes, file, memory -> address, memory
+let file.map.soon = id * id * n.2 * id ; linux.madvise ; del * id                                # address, how many bytes, memory -> memory. It will be read from start to end
+def file.map.some = unpair ; copy * id ; id * file.size ; copy * copy * unpair ; sw[3, 1, 2, 0] * id * id ; id * id * file.map.make * id ; id * sw * id * id ; id * id * (linux.close ; del * id) * id ; copy * copy * id * id ; sw[3, 1, 2, 0] * id * id ; id * id * file.map.soon * id ; file.map.answer * cons ; pair3
+# path, world -> address, how many bytes, world         less than 0 bytes is an error
+def file.map     = file.open ; copy * id ; ((id * n.0 ; lt) * quote.file.map.none * quote.file.map.some ; ite) * cons ; run ; unpair3
+# address, how many bytes, world -> world
+def file.unmap   = id * id * unpair ; (linux.munmap ; del * id) * id ; cons
+# how many bytes, world -> address, world               new memory, and all of it is 0. file.unmap gives it back. 3 is to read and write, 34 is for this program only
+def memory.block = id * unpair ; (n.0 * id * n.3 * n.34 * n.m1 * n.0 * id ; linux.mmap) * id ; id * cons
+
+# ------------------------------------------------------------ changing folders. All give (0 or an error, world)
+def file.remove   = id * unpair ; linux.unlink * id ; id * cons                          # path, world
+def file.rename   = id * id * unpair ; linux.rename * id ; id * cons                     # old path, new path, world
+def folder.make   = id * n.511 * unpair ; linux.mkdir * id ; id * cons                   # path, world
+def folder.remove = id * unpair ; linux.rmdir * id ; id * cons                           # path, world. Only an empty one
+def folder.enter  = id * unpair ; linux.chdir * id ; id * cons                           # path, world
+# address, how many bytes at most, world -> how many bytes with the 0 at the end, world. The path of the folder that this program is in
+def folder.here   = id * id * unpair ; linux.getcwd * id ; id * cons
+
+# ------------------------------------------------------------ other programs
+# world -> file, world                 a new file that is only in memory, and has no name
+def file.temporary = unpair ; (heap.nil * n.1 * id ; linux.memfd.create) * id ; id * cons
+# file, world -> world                 the next byte is the first one again
+def file.again     = id * unpair ; (id * n.0 * n.0 * id ; linux.lseek ; del * id) * id ; cons
+# file, number, world -> number, world     the number is the same file now. 0 is what comes in, 1 what goes out, 2 errors
+def file.same      = id * id * unpair ; linux.dup * id ; id * cons
+# world -> 0 in a second process that is a copy of this one, and the number of that process in this one | world
+def program.fork   = unpair ; linux.fork * id ; id * cons
+# path, address of the arguments, address of the environment, world -> an error, world      it only comes back if it did not work
+def program.become = id * id * id * unpair ; linux.execve * id ; id * cons
+# status, world -> nothing comes back  this process ends, and what was written stays
+def program.end    = id * unpair ; linux.exit.group * id ; id * cons
+# a process, world -> its status, world    waits for its end. From 0 to 255 as in a shell: 128 and more for a signal
+def program.status = copy3 ; (id * n.127 ; band) * (id * n.127 ; band) * (id * n.256 ; div ; id * n.255 ; band) ; id * (id * n.128 ; add) * id ; ite
+def program.wait   = id * unpair ; (id * file.room * n.0 * n.0 * id ; linux.wait4 ; id * copy ; id * (file.room * id ; file.half) * id) * id ; (copy * program.status ; (id * n.0 ; lt) * id * id ; ite) * cons

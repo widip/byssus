@@ -1,0 +1,765 @@
+# Machine code for a program that was made while running.
+#
+#     jit : 1 -> 1      a program -> a program that gives the same, and runs faster
+#
+# The supercompiler gives a program as pairs, (rec . (defs . (params . block))); see interpreter.chyp.
+# `jit` writes assembly for it, has `as` and `ld` make machine code of that, and gives a program
+# (mcall . name) whose name leads to that code, as the name of a def does. So `run` jumps to it like to any other program.
+#
+# It does this for programs of whole numbers: steps with the operations below, `if`, and calls, which are
+# written out in place. Any other program comes back as it was, and the interpreter runs it. The
+# same happens when there are not enough registers, when the code gets longer than `jit.limit`, and where
+# there is no `as` and `ld`: x86/system/qemu.chyp has a `jit` that does nothing.
+#
+# The code is made from its end to its start, because then it is known what is still needed: a
+# variable gets a register where it is used last, and a step whose variable has none is not needed.
+# If such a step might never end, it gets a register and runs all the same.
+# While it is made, the code is a list of lines, so all of this also runs in the Python runtime.
+import lib.run
+import lib.list
+import lib.heap
+import lib.interpreter
+import lib.category.lens.pair
+import lib.x86.system.calls
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.1000 : 0 -> 1
+gen n.1000000 : 0 -> 1
+gen n.11 : 0 -> 1
+gen n.12 : 0 -> 1
+gen n.127 : 0 -> 1
+gen n.128 : 0 -> 1
+gen n.13 : 0 -> 1
+gen n.14 : 0 -> 1
+gen n.15 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.2 : 0 -> 1
+gen n.24 : 0 -> 1
+gen n.24576 : 0 -> 1
+gen n.27 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.32768 : 0 -> 1
+gen n.34 : 0 -> 1
+gen n.36 : 0 -> 1
+gen n.37 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.42 : 0 -> 1
+gen n.44 : 0 -> 1
+gen n.45 : 0 -> 1
+gen n.46 : 0 -> 1
+gen n.47 : 0 -> 1
+gen n.48 : 0 -> 1
+gen n.5 : 0 -> 1
+gen n.57344 : 0 -> 1
+gen n.58 : 0 -> 1
+gen n.6 : 0 -> 1
+gen n.61440 : 0 -> 1
+gen n.63 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.7 : 0 -> 1
+gen n.76 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.9 : 0 -> 1
+gen n.m1 : 0 -> 1
+gen n.m16 : 0 -> 1
+gen s.D : 0 -> 1
+gen s.P : 0 -> 1
+gen s.S : 0 -> 1
+gen s.add : 0 -> 1
+gen s.addq : 0 -> 1
+gen s.al : 0 -> 1
+gen s.andq : 0 -> 1
+gen s.as : 0 -> 1
+gen s.ascii : 0 -> 1
+gen s.band : 0 -> 1
+gen s.bin : 0 -> 1
+gen s.binary : 0 -> 1
+gen s.bor : 0 -> 1
+gen s.bxor : 0 -> 1
+gen s.byte.register : 0 -> 1
+gen s.call : 0 -> 1
+gen s.cmpq : 0 -> 1
+gen s.cqto : 0 -> 1
+gen s.div : 0 -> 1
+gen s.dyn : 0 -> 1
+gen s.e : 0 -> 1
+gen s.eq : 0 -> 1
+gen s.fd : 0 -> 1
+gen s.idivq : 0 -> 1
+gen s.if : 0 -> 1
+gen s.imulq : 0 -> 1
+gen s.input : 0 -> 1
+gen s.je : 0 -> 1
+gen s.jit : 0 -> 1
+gen s.jmp : 0 -> 1
+gen s.jo : 0 -> 1
+gen s.label : 0 -> 1
+gen s.ld : 0 -> 1
+gen s.lt : 0 -> 1
+gen s.mcall : 0 -> 1
+gen s.mod : 0 -> 1
+gen s.movq : 0 -> 1
+gen s.mul : 0 -> 1
+gen s.number : 0 -> 1
+gen s.o : 0 -> 1
+gen s.oformat : 0 -> 1
+gen s.orq : 0 -> 1
+gen s.place : 0 -> 1
+gen s.proc : 0 -> 1
+gen s.quad : 0 -> 1
+gen s.r10 : 0 -> 1
+gen s.r11 : 0 -> 1
+gen s.r12 : 0 -> 1
+gen s.r13 : 0 -> 1
+gen s.r14 : 0 -> 1
+gen s.r15 : 0 -> 1
+gen s.r8 : 0 -> 1
+gen s.r9 : 0 -> 1
+gen s.rax : 0 -> 1
+gen s.rbp : 0 -> 1
+gen s.rbx : 0 -> 1
+gen s.rcx : 0 -> 1
+gen s.rdi : 0 -> 1
+gen s.rdx : 0 -> 1
+gen s.rec : 0 -> 1
+gen s.register : 0 -> 1
+gen s.ret : 0 -> 1
+gen s.rsi : 0 -> 1
+gen s.sarq : 0 -> 1
+gen s.self : 0 -> 1
+gen s.sete : 0 -> 1
+gen s.setl : 0 -> 1
+gen s.sub : 0 -> 1
+gen s.subq : 0 -> 1
+gen s.testq : 0 -> 1
+gen s.to.address.in : 0 -> 1
+gen s.usr : 0 -> 1
+gen s.xorq : 0 -> 1
+
+# used before they are defined
+gen heap.letters.rest : 1 -> 1
+gen jit.bind : 1 -> 1
+gen jit.digits : 1 -> 1
+gen jit.put : 2 -> 1
+gen jit.steps : 1 -> 1
+gen jit.text.operands : 1 -> 1
+gen jit.without : 2 -> 1
+gen quote.heap.letters.end : 0 -> 1
+gen quote.heap.letters.more : 0 -> 1
+gen quote.heap.room.no : 0 -> 1
+gen quote.heap.room.yes : 0 -> 1
+gen quote.heap.process.child : 0 -> 1
+gen quote.heap.process.parent : 0 -> 1
+gen quote.jit.bind.fail : 0 -> 1
+gen quote.jit.bind.none : 0 -> 1
+gen quote.jit.bind.other : 0 -> 1
+gen quote.jit.bind.pair : 0 -> 1
+gen quote.jit.bind.parts : 0 -> 1
+gen quote.jit.bind.used : 0 -> 1
+gen quote.jit.bind.var : 0 -> 1
+gen quote.jit.call.go : 0 -> 1
+gen quote.jit.call.look : 0 -> 1
+gen quote.jit.call.none : 0 -> 1
+gen quote.jit.code.good : 0 -> 1
+gen quote.jit.code.none : 0 -> 1
+gen quote.jit.code.rec : 0 -> 1
+gen quote.jit.digits.end : 0 -> 1
+gen quote.jit.digits.more : 0 -> 1
+gen quote.jit.do.add : 0 -> 1
+gen quote.jit.do.band : 0 -> 1
+gen quote.jit.do.bor : 0 -> 1
+gen quote.jit.do.bxor : 0 -> 1
+gen quote.jit.do.div : 0 -> 1
+gen quote.jit.do.div.good : 0 -> 1
+gen quote.jit.do.dyn : 0 -> 1
+gen quote.jit.do.eq : 0 -> 1
+gen quote.jit.do.lt : 0 -> 1
+gen quote.jit.do.mod : 0 -> 1
+gen quote.jit.do.mod.good : 0 -> 1
+gen quote.jit.do.mul : 0 -> 1
+gen quote.jit.do.none : 0 -> 1
+gen quote.jit.do.sub : 0 -> 1
+gen quote.jit.form.fst.known : 0 -> 1
+gen quote.jit.form.fst.pair : 0 -> 1
+gen quote.jit.form.snd.known : 0 -> 1
+gen quote.jit.form.snd.pair : 0 -> 1
+gen quote.jit.is.add : 0 -> 1
+gen quote.jit.is.band : 0 -> 1
+gen quote.jit.is.bor : 0 -> 1
+gen quote.jit.is.bxor : 0 -> 1
+gen quote.jit.is.div : 0 -> 1
+gen quote.jit.is.eq : 0 -> 1
+gen quote.jit.is.lt : 0 -> 1
+gen quote.jit.is.mod : 0 -> 1
+gen quote.jit.is.mul : 0 -> 1
+gen quote.jit.is.sub : 0 -> 1
+gen quote.jit.linked : 0 -> 1
+gen quote.jit.load.move : 0 -> 1
+gen quote.jit.load.none : 0 -> 1
+gen quote.jit.load.number : 0 -> 1
+gen quote.jit.load.other : 0 -> 1
+gen quote.jit.load.same : 0 -> 1
+gen quote.jit.load.var : 0 -> 1
+gen quote.jit.loaded : 0 -> 1
+gen quote.jit.made : 0 -> 1
+gen quote.jit.minus : 0 -> 1
+gen quote.jit.named : 0 -> 1
+gen quote.jit.no.code : 0 -> 1
+gen quote.jit.no.room : 0 -> 1
+gen quote.jit.none.made : 0 -> 1
+gen quote.jit.not.made : 0 -> 1
+gen quote.jit.op.add : 0 -> 1
+gen quote.jit.op.and : 0 -> 1
+gen quote.jit.op.mul : 0 -> 1
+gen quote.jit.op.or : 0 -> 1
+gen quote.jit.op.sub : 0 -> 1
+gen quote.jit.op.xor : 0 -> 1
+gen quote.jit.placed : 0 -> 1
+gen quote.jit.plus : 0 -> 1
+gen quote.jit.put.end : 0 -> 1
+gen quote.jit.put.more : 0 -> 1
+gen quote.jit.read.none : 0 -> 1
+gen quote.jit.read.number : 0 -> 1
+gen quote.jit.read.other : 0 -> 1
+gen quote.jit.read.var : 0 -> 1
+gen quote.jit.reg.new : 0 -> 1
+gen quote.jit.reg.none : 0 -> 1
+gen quote.jit.reg.old : 0 -> 1
+gen quote.jit.reg.take : 0 -> 1
+gen quote.jit.start.move : 0 -> 1
+gen quote.jit.start.number : 0 -> 1
+gen quote.jit.start.other : 0 -> 1
+gen quote.jit.start.take : 0 -> 1
+gen quote.jit.start.var : 0 -> 1
+gen quote.jit.step.call : 0 -> 1
+gen quote.jit.step.if : 0 -> 1
+gen quote.jit.step.not : 0 -> 1
+gen quote.jit.step.skip : 0 -> 1
+gen quote.jit.step.lost : 0 -> 1
+gen quote.jit.step.op : 0 -> 1
+gen quote.jit.step.op.one : 0 -> 1
+gen quote.jit.step.other : 0 -> 1
+gen quote.jit.step.yes : 0 -> 1
+gen quote.jit.steps.end : 0 -> 1
+gen quote.jit.steps.more : 0 -> 1
+gen quote.jit.text.comma : 0 -> 1
+gen quote.jit.text.instruction : 0 -> 1
+gen quote.jit.text.is.name : 0 -> 1
+gen quote.jit.text.is.number : 0 -> 1
+gen quote.jit.text.is.place : 0 -> 1
+gen quote.jit.text.label : 0 -> 1
+gen quote.jit.text.none : 0 -> 1
+gen quote.jit.text.of.in : 0 -> 1
+gen quote.jit.text.of.name : 0 -> 1
+gen quote.jit.text.of.number : 0 -> 1
+gen quote.jit.text.of.place : 0 -> 1
+gen quote.jit.text.of.register : 0 -> 1
+gen quote.jit.text.some : 0 -> 1
+gen quote.jit.without.end : 0 -> 1
+gen quote.jit.without.here : 0 -> 1
+gen quote.jit.without.look : 0 -> 1
+gen quote.jit.without.next : 0 -> 1
+gen quote.jit.write.byte : 0 -> 1
+gen quote.jit.write.one : 0 -> 1
+gen quote.jit.write.line : 0 -> 1
+gen quote.jit.args.one : 0 -> 1
+gen quote.jit.write.symbol : 0 -> 1
+
+# ------------------------------------------------------------ lines of assembly
+# A line is (operation . operands), or (label . number). An operand is (register . number of the register),
+# (byte.register . its name), (number . n), (place . label), or (to.address.in . number of a register).
+#
+# Registers have the numbers of the processor. The code of an instruction is a list with one line.
+
+let jit.list2 = id * (id * n.0 ; cons) ; cons
+let jit.list3 = id * jit.list2 ; cons
+let jit.reg.is = s.register * id ; cons
+let jit.num.is = s.number * id ; cons
+let jit.place.is = s.place * id ; cons
+# --- operation, operands -> code
+let jit.op.0 = id * n.0 ; cons ; id * n.0 ; cons
+let jit.op.1 = id * (id * n.0 ; cons) ; cons ; id * n.0 ; cons
+let jit.op.2 = id * jit.list2 ; cons ; id * n.0 ; cons
+
+# --- register, register -> code. The first one is changed, and in the text it comes last
+let jit.both = sw ; jit.reg.is * jit.reg.is
+def jit.movq  = jit.both ; s.movq  * id * id ; jit.op.2
+def jit.addq  = jit.both ; s.addq  * id * id ; jit.op.2
+def jit.subq  = jit.both ; s.subq  * id * id ; jit.op.2
+def jit.andq  = jit.both ; s.andq  * id * id ; jit.op.2
+def jit.orq   = jit.both ; s.orq   * id * id ; jit.op.2
+def jit.xorq  = jit.both ; s.xorq  * id * id ; jit.op.2
+def jit.cmpq  = jit.both ; s.cmpq  * id * id ; jit.op.2
+def jit.testq = jit.both ; s.testq * id * id ; jit.op.2
+def jit.imulq = jit.both ; s.imulq * id * id ; jit.op.2
+# --- register, number -> code
+def jit.number = sw ; s.movq * jit.num.is * jit.reg.is ; jit.op.2
+# --- label -> code
+def jit.label = s.label * id ; cons ; id * n.0 ; cons
+def jit.jmp = s.jmp * jit.place.is ; jit.op.1
+def jit.je  = s.je  * jit.place.is ; jit.op.1             # if the last test found that two numbers are equal
+def jit.jo  = s.jo  * jit.place.is ; jit.op.1             # if the last number did not fit in 64 bits
+
+let jit.ret = s.ret ; jit.op.0
+let jit.test.rax = n.0 * n.0 ; jit.testq                  # is rax 0?
+let jit.test.rdi = n.7 * n.7 ; jit.testq
+let jit.jmp.rax  = s.jmp * (s.to.address.in * n.0 ; cons) ; jit.op.1
+# rax becomes 1 if the comparison before it says so, and 0 if not. movq leaves the flags as they are
+let jit.set.rax  = id * (s.byte.register * s.al ; cons) ; jit.op.1 ; (n.0 * n.0 ; jit.number ; fst) * id ; cons
+let jit.sete.rax = s.sete ; jit.set.rax
+let jit.setl.rax = s.setl ; jit.set.rax
+# the answer in rcx is a number, and there was no trouble
+let jit.good = (n.0 * n.0 ; jit.number ; fst) * (n.2 * n.0 ; jit.number ; fst) * (jit.ret ; fst) ; jit.list3
+# a number did not fit. This is always the end of the code, and label 0
+let jit.bad  = (n.0 ; jit.label ; fst) * (n.2 * n.3 ; jit.number ; fst) * (jit.ret ; fst) ; jit.list3
+let jit.bad.size = n.3
+
+# ------------------------------------------------------------ the code so far
+# s = (how many lines . (code . (free registers . list of (variable . register))))
+
+let jit.size = first.get
+let jit.size.put = first.put                                                            # new size, s -> s
+let jit.rest = second.get ; second.get                                                  # (free registers . list)
+let jit.rest.put = id * (copy ; second.get * id) ; second.put * id ; second.put         # new rest, s -> s
+let jit.free = jit.rest ; first.get
+let jit.free.put = id * (copy ; jit.rest * id) ; first.put * id ; jit.rest.put          # new free registers, s -> s
+let jit.regs = jit.rest ; second.get
+let jit.regs.put = id * (copy ; jit.rest * id) ; second.put * id ; jit.rest.put         # new list, s -> s
+let jit.limit = n.1000
+
+# --- s -> 1 if the code is still good. Something that can't be done makes it too long
+let jit.fine = fst ; id * jit.limit ; lt
+def jit.fail = n.1000000 * id ; jit.size.put
+
+# --- code, s -> s with this code in front
+def jit.put.end  = snd
+def jit.put.line = id * (unpair ; (id * n.1 ; add) * unpair) ; sw * id * id ; id * cons * id ; pair3
+def jit.put.more = copy ; (fst ; fst) * (unpair ; snd * id ; jit.put) ; jit.put.line
+def jit.put      = cons ; copy ; ((fst ; pairp) * quote.jit.put.more * quote.jit.put.end ; ite) * id ; run
+# --- s -> s with a label here: how many lines come after it, so every label has another number
+let jit.here = copy ; (jit.size ; jit.label) * id ; jit.put
+
+# --- register, s -> s where the register is free
+def jit.release = id * (copy ; jit.free * id) ; cons * id ; jit.free.put
+# --- (variable . register), s -> s where the variable has the register
+def jit.hold = id * (copy ; jit.regs * id) ; cons * id ; jit.regs.put
+# --- variable, s -> its register, or 0
+def jit.where = id * jit.regs ; heap.assoc
+
+# --- variable, s -> s where the variable has no register. The register is not made free
+def jit.without.end  = del ; n.0
+def jit.without.here = snd ; snd
+def jit.without.next = copy ; (snd ; fst) * (unpair ; id * snd ; jit.without) ; cons
+def jit.without.look = copy ; ((unpair ; id * (fst ; fst) ; eq) * quote.jit.without.here * quote.jit.without.next ; ite) * id ; run
+def jit.without      = cons ; copy ; ((snd ; pairp) * quote.jit.without.look * quote.jit.without.end ; ite) * id ; run
+def jit.drop = id * (copy ; jit.regs * id) ; jit.without * id ; jit.regs.put
+
+# --- variable, s -> (its register . s): the one that it has, or a free one
+let jit.next.free = snd ; copy ; (jit.free ; snd) * id ; jit.free.put             # (variable . s) -> s without its first free register
+def jit.reg.old  = copy ; (unpair ; jit.where) * snd ; cons
+def jit.reg.take = copy ; (snd ; jit.free ; fst) * (copy ; (unpair ; id * (jit.free ; fst) ; cons) * jit.next.free ; jit.hold) ; cons
+def jit.reg.none = n.3 * (snd ; jit.fail) ; cons
+def jit.reg.new  = copy ; ((snd ; jit.free ; pairp) * quote.jit.reg.take * quote.jit.reg.none ; ite) * id ; run
+def jit.reg      = cons ; copy ; ((unpair ; jit.where) * quote.jit.reg.old * quote.jit.reg.new ; ite) * id ; run
+
+# ------------------------------------------------------------ a form in a register
+# A form is (S . v), the value v, or (D . k), the variable k. These take (register . (form . s))
+
+let jit.to     = fst
+let jit.value  = snd ; fst ; snd
+let jit.before.it = snd ; snd                       # s
+let jit.is.D   = snd ; fst ; fst ; id * s.D ; eq
+let jit.is.S   = snd ; fst ; unpair ; (id * s.S ; eq) * (copy ; id * (id * n.0 ; add) ; eq) ; band                # with a number
+let jit.no     = snd ; snd ; jit.fail
+
+# --- a register that keeps its use: put the value in it
+def jit.load.number = copy ; (copy ; jit.to * jit.value ; jit.number) * jit.before.it ; jit.put
+def jit.load.same = snd ; snd
+def jit.load.move = copy ; (unpair ; id * fst ; jit.movq) * (snd ; snd) ; jit.put
+# (register . (register of the variable . s))
+def jit.load.from = copy ; ((unpair ; id * fst ; eq) * quote.jit.load.same * quote.jit.load.move ; ite) * id ; run
+def jit.load.var  = copy ; jit.to * (copy ; jit.value * jit.before.it ; jit.reg) ; cons ; jit.load.from
+def jit.load.none = jit.no
+def jit.load.other = copy ; (jit.is.D * quote.jit.load.var * quote.jit.load.none ; ite) * id ; run
+def jit.load = copy ; (jit.is.S * quote.jit.load.number * quote.jit.load.other ; ite) * id ; run
+
+# --- the register of a variable that starts here: what it starts with may have the register before, or else it is free
+def jit.start.number = copy ; (copy ; jit.to * jit.value ; jit.number) * (copy ; jit.to * jit.before.it ; jit.release) ; jit.put
+def jit.start.take = copy ; (copy ; jit.value * jit.to ; cons) * jit.before.it ; jit.hold
+def jit.start.move = copy ; (copy ; jit.to * (copy ; jit.value * jit.before.it ; jit.where) ; jit.movq) * (copy ; jit.to * jit.before.it ; jit.release) ; jit.put
+def jit.start.var  = copy ; ((copy ; jit.value * jit.before.it ; jit.where) * quote.jit.start.move * quote.jit.start.take ; ite) * id ; run
+def jit.start.other = copy ; (jit.is.D * quote.jit.start.var * quote.jit.load.none ; ite) * id ; run
+def jit.start = copy ; (jit.is.S * quote.jit.start.number * quote.jit.start.other ; ite) * id ; run
+
+# --- something that is only read: (register for a number . (form . s)) -> (register . s)
+def jit.read.number = copy ; jit.to * jit.before.it ; cons
+def jit.read.var    = copy ; jit.value * jit.before.it ; jit.reg
+def jit.read.none   = copy ; jit.to * jit.no ; cons
+def jit.read.other = copy ; (jit.is.D * quote.jit.read.var * quote.jit.read.none ; ite) * id ; run
+def jit.read = copy ; (jit.is.S * quote.jit.read.number * quote.jit.read.other ; ite) * id ; run
+# --- and the instruction for that number, before the reading
+def jit.ready = copy ; (jit.is.S * quote.jit.load.number * quote.jit.load.same ; ite) * id ; run
+
+# ------------------------------------------------------------ steps
+# A step takes z = (register of its variable . (what . (outside . s))), where the variable has the
+# register no longer. `outside` is (how many calls may still be inside each other . defs).
+
+let jit.z.what    = snd ; fst
+let jit.z.name    = snd ; fst ; snd ; fst                # of the operation, or the key of a def, or the test
+let jit.z.arg     = snd ; fst ; snd ; snd                # its input, or the two blocks
+let jit.z.a       = jit.z.arg ; snd ; fst                # the two parts of the input
+let jit.z.b       = jit.z.arg ; snd ; snd
+let jit.z.outside = snd ; snd ; fst
+let jit.z.s       = snd ; snd ; snd
+let jit.z.fail    = jit.z.s ; jit.fail
+let jit.z.free    = copy ; fst * jit.z.s ; jit.release    # s, where the register of the step is free
+
+# --- add, sub, mul, band, bor and bxor: a in the register, and then the instruction with b
+def jit.op.add = unpair ; jit.addq
+def jit.op.sub = unpair ; jit.subq
+def jit.op.mul = unpair ; jit.imulq
+def jit.op.and = unpair ; jit.andq
+def jit.op.or  = unpair ; jit.orq
+def jit.op.xor = unpair ; jit.xorq
+let jit.checked = (n.0 ; jit.jo) * id ; jit.put                              # jump to label 0 if the number does not fit
+# (instruction . z) -> s
+def jit.calc.read = n.2 * (copy ; jit.z.b * jit.z.s ; cons) ; cons ; jit.read
+# ((register of b . s) . (instruction . z))
+def jit.calc.write = copy ; (copy ; (snd ; fst) * (copy ; (snd ; snd ; fst) * (fst ; fst) ; cons) ; run) * (fst ; snd) ; jit.put
+def jit.calc.end = copy ; (snd ; snd ; fst) * (copy ; (snd ; snd ; jit.z.a) * (copy ; (snd ; snd ; jit.z.b) * jit.calc.write ; n.2 * cons ; cons ; jit.ready) ; cons) ; cons ; jit.start
+def jit.calc = copy ; (snd ; jit.calc.read) * id ; cons ; jit.calc.end
+def jit.calc.checked = copy ; (snd ; jit.calc.read ; unpair ; id * jit.checked ; cons) * id ; cons ; jit.calc.end
+
+# z -> s, where the register of the step gets what is in rax
+def jit.from.rax = copy ; (fst ; id * n.0 ; jit.movq) * jit.z.free ; jit.put
+
+# --- eq and lt: compare a with b, and make 1 or 0 of the answer in rax
+# (instruction . z) -> s after the comparison
+def jit.compare.after = unpair ; id * jit.from.rax ; jit.put
+def jit.compare.b = copy ; (snd ; jit.z.b) * jit.compare.after ; n.2 * cons ; cons ; jit.read
+# ((register of b . s) . z) -> (register of a . s)
+def jit.compare.a = copy ; (snd ; jit.z.a) * (fst ; snd) ; n.0 * cons ; cons ; jit.read
+# ((register of a . s) . ((register of b . s) . z))
+def jit.compare.write = copy ; (unpair ; fst * (fst ; fst) ; jit.cmpq) * (fst ; snd) ; jit.put
+def jit.compare.end = copy ; (snd ; snd ; jit.z.a) * (copy ; (snd ; snd ; jit.z.b) * jit.compare.write ; n.2 * cons ; cons ; jit.ready) ; n.0 * cons ; cons ; jit.ready
+def jit.compare = copy ; jit.compare.b * snd ; cons ; copy ; jit.compare.a * id ; cons ; jit.compare.end
+
+# --- div and mod, by a known number from 2 up: rax by rcx. idivq rounds towards 0 and Chyp rounds down.
+# It leaves the rest in rdx; `jit.sign` makes -1 of it if it is negative, and 0 if not
+let jit.divide = (s.cqto ; jit.op.0 ; fst) * (s.idivq * (n.1 ; jit.reg.is) ; jit.op.1 ; fst) ; jit.list2
+let jit.sign   = s.sarq * (n.63 ; jit.num.is) * (n.2 ; jit.reg.is) ; jit.op.2
+# div: rax + sign        mod: rest + (sign and rcx)
+let jit.put.div = (n.0 * n.2 ; jit.addq) * id ; jit.put ; jit.sign * id ; jit.put ; jit.divide * id ; jit.put
+let jit.put.mod = (n.0 * n.2 ; jit.addq) * id ; jit.put ; (n.2 * n.1 ; jit.andq) * id ; jit.put ; jit.sign * id ; jit.put ; (n.0 * n.2 ; jit.movq) * id ; jit.put ; jit.divide * id ; jit.put
+# (z . s after the division) -> s
+let jit.divisor = jit.z.b ; snd
+def jit.divide.start = copy ; (fst ; jit.z.a) * (unpair ; (n.1 * jit.divisor ; jit.number) * id ; jit.put) ; n.0 * cons ; cons ; jit.load
+def jit.do.div.good = copy ; id * (jit.from.rax ; jit.put.div) ; cons ; jit.divide.start
+def jit.do.mod.good = copy ; id * (jit.from.rax ; jit.put.mod) ; cons ; jit.divide.start
+let jit.can.divide = copy ; (jit.z.b ; fst ; id * s.S ; eq) * (n.1 * jit.divisor ; lt) ; band
+def jit.do.div  = copy ; (jit.can.divide * quote.jit.do.div.good * quote.jit.do.none ; ite) * id ; run
+def jit.do.mod  = copy ; (jit.can.divide * quote.jit.do.mod.good * quote.jit.do.none ; ite) * id ; run
+
+def jit.do.add  = quote.jit.op.add * id ; cons ; jit.calc.checked
+def jit.do.sub  = quote.jit.op.sub * id ; cons ; jit.calc.checked
+def jit.do.mul  = quote.jit.op.mul * id ; cons ; jit.calc.checked
+def jit.do.band = quote.jit.op.and * id ; cons ; jit.calc
+def jit.do.bor  = quote.jit.op.or  * id ; cons ; jit.calc
+def jit.do.bxor = quote.jit.op.xor * id ; cons ; jit.calc
+def jit.do.eq   = jit.sete.rax * id ; cons ; jit.compare
+def jit.do.lt   = jit.setl.rax * id ; cons ; jit.compare
+def jit.do.dyn  = copy ; fst * (copy ; jit.z.arg * jit.z.s ; cons) ; cons ; jit.start
+def jit.do.none = jit.z.fail
+
+# --- which operation it is: one question after the other, from the last line up
+def jit.is.mod  = copy ; ((jit.z.name ; id * s.mod  ; eq) * quote.jit.do.mod  * quote.jit.do.none ; ite) * id ; run
+def jit.is.div  = copy ; ((jit.z.name ; id * s.div  ; eq) * quote.jit.do.div  * quote.jit.is.mod  ; ite) * id ; run
+def jit.is.bxor = copy ; ((jit.z.name ; id * s.bxor ; eq) * quote.jit.do.bxor * quote.jit.is.div  ; ite) * id ; run
+def jit.is.bor  = copy ; ((jit.z.name ; id * s.bor  ; eq) * quote.jit.do.bor  * quote.jit.is.bxor ; ite) * id ; run
+def jit.is.band = copy ; ((jit.z.name ; id * s.band ; eq) * quote.jit.do.band * quote.jit.is.bor  ; ite) * id ; run
+def jit.is.lt   = copy ; ((jit.z.name ; id * s.lt   ; eq) * quote.jit.do.lt   * quote.jit.is.band ; ite) * id ; run
+def jit.is.eq   = copy ; ((jit.z.name ; id * s.eq   ; eq) * quote.jit.do.eq   * quote.jit.is.lt   ; ite) * id ; run
+def jit.is.sub  = copy ; ((jit.z.name ; id * s.sub  ; eq) * quote.jit.do.sub  * quote.jit.is.eq   ; ite) * id ; run
+def jit.is.add  = copy ; ((jit.z.name ; id * s.add  ; eq) * quote.jit.do.add  * quote.jit.is.sub  ; ite) * id ; run
+def jit.is.mul  = copy ; ((jit.z.name ; id * s.mul  ; eq) * quote.jit.do.mul  * quote.jit.is.add  ; ite) * id ; run
+# --- an operation on two numbers has a pair of forms as its input
+def jit.step.op.one = copy ; ((jit.z.name ; id * s.dyn ; eq) * quote.jit.do.dyn * quote.jit.do.none ; ite) * id ; run
+def jit.step.op = copy ; ((jit.z.arg ; fst ; id * s.P ; eq) * quote.jit.is.mul * quote.jit.step.op.one ; ite) * id ; run
+
+# --- a block in a register: (register . (block . (outside . s))) -> s
+let jit.block.result = copy ; fst * (copy ; (snd ; fst ; snd) * (snd ; snd ; snd) ; cons) ; cons ; jit.load
+def jit.block = copy ; (snd ; snd ; fst) * (copy ; (snd ; fst ; fst) * jit.block.result ; cons) ; cons ; jit.steps
+
+# --- if. Forwards: test, jump to `no` if it is 0, `yes`, jump to the end, label, `no`, label
+# (block . (z . s)) -> s
+def jit.side = copy ; (snd ; fst ; fst) * (copy ; fst * (copy ; (snd ; fst ; jit.z.outside) * (snd ; snd) ; cons) ; cons) ; cons ; jit.block
+def jit.if.no = copy ; (jit.z.arg ; snd ; fst) * (copy ; id * (jit.z.free ; jit.here) ; cons) ; cons ; jit.side
+# (s after `no` . z) -> s with the jump to the end
+let jit.jump.end = copy ; (snd ; jit.z.s ; jit.size ; jit.jmp) * (fst ; jit.here) ; jit.put
+def jit.if.yes = copy ; (snd ; jit.z.arg ; fst) * (copy ; snd * jit.jump.end ; cons) ; cons ; jit.side
+# (s after `yes` . (s after `no` . z)) -> s with the test
+let jit.jump.no = copy ; (snd ; fst ; jit.size ; jit.je) * fst ; jit.put
+def jit.if.test = copy ; (snd ; snd ; jit.z.name) * (jit.jump.no ; jit.test.rax * id ; jit.put) ; n.0 * cons ; cons ; jit.load
+def jit.step.if = copy ; jit.if.no * id ; cons ; copy ; jit.if.yes * id ; cons ; jit.if.test
+
+# --- the inputs of a def that is written out: (params . (form . s)) -> s
+let jit.bind.form = snd ; fst
+let jit.bind.s    = snd ; snd
+# a form for the first or the second part of a form: of a known value, or of a pair of forms
+def jit.form.fst.known = snd ; fst ; s.S * id ; cons
+def jit.form.snd.known = snd ; snd ; s.S * id ; cons
+def jit.form.fst.pair = snd ; fst
+def jit.form.snd.pair = snd ; snd
+def jit.form.fst = copy ; ((fst ; id * s.S ; eq) * quote.jit.form.fst.known * quote.jit.form.fst.pair ; ite) * id ; run
+def jit.form.snd = copy ; ((fst ; id * s.S ; eq) * quote.jit.form.snd.known * quote.jit.form.snd.pair ; ite) * id ; run
+def jit.bind.none = snd ; snd
+def jit.bind.fail = snd ; snd ; jit.fail
+def jit.bind.second = copy ; (fst ; snd ; snd) * (copy ; (jit.bind.form ; jit.form.snd) * jit.bind.s ; cons) ; cons ; jit.bind
+def jit.bind.parts = copy ; (fst ; snd ; fst) * (copy ; (jit.bind.form ; jit.form.fst) * jit.bind.second ; cons) ; cons ; jit.bind
+def jit.bind.pair = copy ; ((jit.bind.form ; fst ; id * s.D ; eq) * quote.jit.bind.fail * quote.jit.bind.parts ; ite) * id ; run
+let jit.bind.reg = copy ; (fst ; snd) * jit.bind.s ; jit.where
+def jit.bind.used = copy ; jit.bind.reg * (copy ; jit.bind.form * (copy ; (fst ; snd) * jit.bind.s ; jit.drop) ; cons) ; cons ; jit.start
+def jit.bind.var  = copy ; (jit.bind.reg * quote.jit.bind.used * quote.jit.bind.none ; ite) * id ; run
+def jit.bind.other = copy ; ((fst ; fst ; id * s.D ; eq) * quote.jit.bind.var * quote.jit.bind.none ; ite) * id ; run
+def jit.bind = copy ; ((fst ; fst ; id * s.P ; eq) * quote.jit.bind.pair * quote.jit.bind.other ; ite) * id ; run
+
+# --- a call: the block of the def, written out here. ((params . block) . z) -> s
+let jit.deeper = jit.z.outside ; unpair ; (id * n.1 ; sub) * id ; cons
+def jit.call.block = copy ; (snd ; fst) * (unpair ; snd * (copy ; jit.deeper * jit.z.free ; cons) ; cons) ; cons ; jit.block
+def jit.call.go = copy ; (fst ; fst) * (copy ; (snd ; jit.z.arg) * jit.call.block ; cons) ; cons ; jit.bind
+def jit.call.none = snd ; jit.z.fail
+def jit.call.def = copy ; ((fst ; pairp) * quote.jit.call.go * quote.jit.call.none ; ite) * id ; run
+def jit.call.look = copy ; (copy ; jit.z.name * (jit.z.outside ; snd) ; heap.assoc) * id ; cons ; jit.call.def
+def jit.step.call = copy ; ((n.0 * (jit.z.outside ; fst) ; lt) * quote.jit.call.look * quote.jit.do.none ; ite) * id ; run
+
+def jit.step.other = copy ; ((jit.z.what ; fst ; id * s.if ; eq) * quote.jit.step.if * quote.jit.step.op ; ite) * id ; run
+def jit.step.what  = copy ; ((jit.z.what ; fst ; id * s.call ; eq) * quote.jit.step.call * quote.jit.step.other ; ite) * id ; run
+
+# --- ((k . what) . (outside . s)) -> s. A step whose variable has no register is not needed
+let jit.step.reg = unpair ; fst * snd ; jit.where
+def jit.step.yes = copy ; jit.step.reg * (copy ; (fst ; snd) * (copy ; (snd ; fst) * (unpair ; fst * snd ; jit.drop) ; cons) ; cons) ; cons ; jit.step.what
+def jit.step.skip = snd ; snd
+def jit.step.lost = copy ; fst * (copy ; (snd ; fst) * (unpair ; fst * snd ; jit.reg ; snd) ; cons) ; cons ; jit.step.yes
+def jit.step.not = copy ; ((fst ; snd ; heap.run.clean.runs) * quote.jit.step.lost * quote.jit.step.skip ; ite) * id ; run
+def jit.step = copy ; (jit.step.reg * quote.jit.step.yes * quote.jit.step.not ; ite) * id ; run
+
+# --- all steps, the last one first: (outside . (steps . s)) -> s
+def jit.steps.end  = snd ; snd
+def jit.steps.more = copy ; fst * (copy ; (snd ; fst ; snd) * (copy ; (snd ; fst ; fst) * (unpair ; id * snd ; cons) ; cons ; jit.step) ; cons) ; cons ; jit.steps
+def jit.steps = copy ; ((copy ; (snd ; fst ; pairp) * (snd ; snd ; jit.fine) ; band) * quote.jit.steps.more * quote.jit.steps.end ; ite) * id ; run
+
+# ------------------------------------------------------------ a whole program
+# The input comes in rdi (what kind of value) and rsi, as for every def that is reached from memory.
+
+# registers for variables. rax, rcx and rdx are for things in between
+let jit.registers = n.7 * (n.8 * (n.9 * (n.10 * (n.11 * (n.3 * (n.5 * (n.12 * (n.13 * (n.14 * (n.15 * n.0 ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons
+let jit.input = s.input * n.6 ; cons ; id * n.0 ; cons                      # the input is a variable in rsi
+let jit.first = jit.good * (jit.bad.size * (jit.bad * (jit.registers * jit.input ; cons) ; cons) ; cons) ; jit.put
+
+# --- (defs . (params . block)) -> s
+let jit.outside = fst ; n.16 * id ; cons
+def jit.whole = copy ; (snd ; fst) * (copy ; (snd ; snd) * jit.outside ; id * (id * jit.first ; cons) ; cons ; n.1 * id ; cons ; jit.block) ; id * ((s.D * s.input ; cons) * id ; cons) ; cons ; jit.bind
+
+# An input that is not a number is left to the interpreter: heap.run(program, input)
+# --- address of the program, address of heap.run, s -> s
+let jit.to.run = id * (id * (jit.jmp.rax * id ; jit.put) ; cons ; n.0 * id ; cons ; copy ; (unpair ; id * fst ; jit.number) * (snd ; snd) ; jit.put) ; cons ; unpair ; (n.6 * id ; jit.number) * id ; jit.put ; (n.7 * n.1 ; jit.number) * id ; jit.put ; (n.1 * n.6 ; jit.movq) * id ; jit.put ; (n.2 * n.7 ; jit.movq) * id ; jit.put
+# forwards: test, jump to the code if the input is a number, that, label, code
+let jit.guard = id * id * (copy ; (jit.size ; jit.je) * jit.here) ; sw[2, 0, 1, 3] ; id * jit.to.run ; jit.put ; jit.test.rdi * id ; jit.put
+
+# --- program, its address, address of heap.run -> s, or 0 if this is a program for the interpreter
+def jit.code.none = del ; n.0
+def jit.code.good = id
+def jit.code.rec = unpair3 ; sw[1, 2, 0] ; id * id * (snd ; jit.whole) ; jit.guard ; copy ; (jit.fine * quote.jit.code.good * quote.jit.code.none ; ite) * id ; run
+def jit.code = pair3 ; copy ; ((fst ; fst ; id * s.rec ; eq) * quote.jit.code.rec * quote.jit.code.none ; ite) * id ; run
+
+# ------------------------------------------------------------ the text
+# A text is a list of symbols, for their letters, and numbers of characters. These put something in front of
+# the rest of a text: (value . rest) -> text
+
+# --- a number that is not above 0, without the minus. 10 goes into it rounded down, so what is left over is 10 too much
+let jit.last.digit = n.10 * (id * n.10 ; mod) ; sub ; id * n.10 ; mod
+let jit.digit = unpair ; (jit.last.digit ; id * n.48 ; add) * id ; cons
+let jit.before.digit = fst ; copy ; id * jit.last.digit ; add ; id * n.10 ; div
+def jit.digits.more = jit.digits
+def jit.digits.end = snd
+def jit.digits = copy ; jit.before.digit * jit.digit ; cons ; copy ; (fst * quote.jit.digits.more * quote.jit.digits.end ; ite) * id ; run
+def jit.minus = jit.digits ; n.45 * id ; cons
+def jit.plus  = unpair ; (n.0 * id ; sub) * id ; cons ; jit.digits
+def jit.decimal = copy ; ((fst ; id * n.0 ; lt) * quote.jit.minus * quote.jit.plus ; ite) * id ; run
+
+let jit.names = (n.0 * s.rax ; cons) * ((n.1 * s.rcx ; cons) * ((n.2 * s.rdx ; cons) * ((n.3 * s.rbx ; cons) * ((n.5 * s.rbp ; cons) * ((n.6 * s.rsi ; cons) * ((n.7 * s.rdi ; cons) * ((n.8 * s.r8 ; cons) * ((n.9 * s.r9 ; cons) * ((n.10 * s.r10 ; cons) * ((n.11 * s.r11 ; cons) * ((n.12 * s.r12 ; cons) * ((n.13 * s.r13 ; cons) * ((n.14 * s.r14 ; cons) * ((n.15 * s.r15 ; cons) * n.0 ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons
+# --- operands, as they are written: %rax  %al  $5  .L5  *%rax
+def jit.text.name     = n.37 * id ; cons
+def jit.text.register = unpair ; (id * jit.names ; heap.assoc) * id ; cons ; jit.text.name
+def jit.text.number   = jit.decimal ; n.36 * id ; cons
+def jit.text.place    = jit.decimal ; n.76 * id ; cons ; n.46 * id ; cons
+def jit.text.in       = jit.text.register ; n.42 * id ; cons
+# (operand . rest) -> text
+let jit.kind.is = fst ; fst
+let jit.kind.of = unpair ; snd * id ; cons
+def jit.text.of.in     = jit.kind.of ; jit.text.in
+def jit.text.of.place  = jit.kind.of ; jit.text.place
+def jit.text.of.name   = jit.kind.of ; jit.text.name
+def jit.text.of.number = jit.kind.of ; jit.text.number
+def jit.text.of.register = jit.kind.of ; jit.text.register
+def jit.text.is.place  = copy ; ((jit.kind.is ; id * s.place ; eq) * quote.jit.text.of.place * quote.jit.text.of.in ; ite) * id ; run
+def jit.text.is.name   = copy ; ((jit.kind.is ; id * s.byte.register ; eq) * quote.jit.text.of.name * quote.jit.text.is.place ; ite) * id ; run
+def jit.text.is.number = copy ; ((jit.kind.is ; id * s.number ; eq) * quote.jit.text.of.number * quote.jit.text.is.name ; ite) * id ; run
+def jit.text.operand   = copy ; ((jit.kind.is ; id * s.register ; eq) * quote.jit.text.of.register * quote.jit.text.is.number ; ite) * id ; run
+# --- operands -> the rest of the line, with a comma between two
+let jit.text.end = n.10 * n.0 ; cons
+def jit.text.none = del ; jit.text.end
+def jit.text.comma = jit.text.operands ; n.44 * id ; cons
+def jit.text.after = copy ; (pairp * quote.jit.text.comma * quote.jit.text.none ; ite) * id ; run
+def jit.text.some = unpair ; id * jit.text.after ; cons ; jit.text.operand
+def jit.text.operands = copy ; (pairp * quote.jit.text.some * quote.jit.text.none ; ite) * id ; run
+# --- line -> text
+def jit.text.label = snd ; id * (n.58 * jit.text.end ; cons) ; cons ; jit.text.place
+def jit.text.instruction = unpair ; id * (jit.text.operands ; n.9 * id ; cons) ; cons ; n.9 * id ; cons
+def jit.text.line = copy ; ((fst ; id * s.label ; eq) * quote.jit.text.label * quote.jit.text.instruction ; ite) * id ; run
+
+# What goes before the code, as heap.chyp says for a name: the address of the program for `body`, the address
+# of the code, how many bytes the text has, and the text. It is always the text "jit".
+let jit.quad = id * jit.text.end ; cons ; jit.decimal ; n.9 * id ; cons ; s.quad * id ; cons ; n.46 * id ; cons
+let jit.ascii.jit = n.46 * (s.ascii * (n.9 * (n.34 * (s.jit * (n.34 * jit.text.end ; cons) ; cons) ; cons) ; cons) ; cons) ; cons
+let jit.head.size = n.27
+let jit.name.size = n.3
+
+# ------------------------------------------------------------ what the machine has and Chyp does not
+# The defs say what they give in the Python runtime, where values have no address and there is no room for machine
+# code, so there `jit` gives the program itself. In a native program they are the defs further down that are called
+# heap. instead of jit., and addresses.
+
+def jit.room        = del ; n.0                  # how many bytes -> address of that much memory for code, or 0 if there is none
+def jit.taken       = id * del                   # address, how many -> the address, when these bytes are not free any more
+def jit.byte        = (id * n.1 ; add) * del     # address, byte -> the address after it, when the byte has been written
+def jit.put.word        = (id * n.8 ; add) * del     # address, number -> the address after it, when its 8 bytes have been written
+def jit.letters     = id * del                   # address, symbol -> the address after it, when its letters have been written
+def jit.file        = del * del ; n.m1           # address, how many -> a new file with these bytes. The byte after them has to be 0
+def jit.process     = del * del ; n.1            # address with arguments, as in jit.args.start, and the address after them -> 0 if that program has run, and all went well
+def jit.fetch       = del * del * del ; n.0      # file, address, how many at most -> how many bytes of the file are there now
+def jit.close       = del * id                   # file, value -> the value, when the file is closed
+def jit.name        = id                         # address of a text -> the name that it is, kind 3 in heap.chyp
+def jit.address     = del ; n.0                  # a pair -> its address. From then on its memory is never used for something else
+def jit.interpreter = n.0                        # the address of heap.run
+
+def jit.memory.free = n.24576                    # here is the address of the first byte for code that is not used yet
+def jit.memory.end  = n.32768                    # the end of the memory for code
+let heap.plus = n.64 * add ; wrap                # no address gets near 64 bits
+# --- how many bytes, memory -> (address . memory), where the free memory starts
+def heap.room.yes = snd
+def heap.room.no = snd ; snd ; n.0 * id ; cons
+def heap.room = id * (copy ; (jit.memory.free * id ; heap.word) * id ; cons) ; cons ; copy ; ((unpair ; id * fst ; heap.plus ; id * jit.memory.end ; lt) * quote.heap.room.yes * quote.heap.room.no ; ite) * id ; run
+# --- address, how many, memory -> (address . memory). The next code starts at a multiple of 16
+def heap.taken = copy * id * id ; id * (heap.plus ; id * n.15 ; heap.plus ; id * n.m16 ; band) * id ; id * (jit.memory.free * id * id ; heap.store) ; cons
+# --- address of a pair, memory -> (address . memory). With the count 0 it stays for ever, as if it was written in the file
+def heap.for.ever = copy * id ; id * ((id * n.4 ; add) * n.0 * id ; heap.store.short) ; cons
+# --- address, byte or number, memory -> (address after it . memory)
+let heap.put.byte = ((id * n.1 ; cons) * id ; cons) * id ; poke
+def heap.byte = copy * id * id ; (id * n.1 ; add ; fits) * heap.put.byte ; cons
+def heap.put.word = copy * id * id ; (id * n.8 ; heap.plus) * heap.store ; cons
+# --- address, address of a symbol, memory -> (address after its letters . memory)
+def heap.letters = id * copy * copy ; id * id * sw * id ; id * id * (sw ; heap.length) * id ; pair4 ; heap.letters.rest
+# (address . (address of the letters . (how many . memory))) -> (address after them . memory)
+let heap.letter = copy * copy * copy ; sw[0, 2, 1, 3, 4, 5] ; (id * n.1 ; heap.plus) * (id * n.1 ; heap.plus) * id * ((id * n.1 ; cons) * id ; peek) * id ; id * id * heap.put.byte
+def heap.letters.end = unpair ; id * (snd ; snd) ; cons
+def heap.letters.more = unpair4 ; id * id * sw ; heap.letter * (id * n.m1 ; heap.plus) ; id * id * sw ; pair4 ; heap.letters.rest
+def heap.letters.rest = copy ; ((snd ; snd ; fst) * quote.heap.letters.more * quote.heap.letters.end ; ite) * id ; run
+
+# --- the same for files and other programs, with the system calls of x86/system/calls.chyp
+# address, how many, memory -> (file . memory)
+def heap.file = copy * copy * id ; id * sw * id * id ; heap.plus * id * id * id ; sw[0, 3, 1, 2] ; (id * n.0 * id ; linux.memfd.create) * id * id ; copy * id * id * id ; sw[0, 1, 3, 4, 2] ; id * (linux.write.file ; del * id) ; cons
+# address with arguments, address after them, memory -> (0 . memory), or something else in place of 0. A second process becomes the other
+# program, and this one waits for it to end
+def heap.process.child  = snd ; unpair ; copy * id ; (id * n.128 ; heap.plus) * (id * n.8 ; heap.plus) * n.0 * id ; linux.execve ; del * id ; n.127 * id ; linux.exit.group ; cons
+def heap.process.parent = unpair3 ; id * copy * id ; sw[0, 1, 3, 2] ; (id * id * n.0 * n.0 * id ; linux.wait4) * id ; id * (sw ; id * copy ; heap.short * id) ; ((id * n.0 ; lt) * id ; bor) * id ; cons
+def heap.process = id * del * linux.fork ; sw * id ; copy * id * id ; (id * quote.heap.process.parent * quote.heap.process.child ; ite) * pair3 ; run
+# file, address, how many at most, memory -> (how many . memory)
+def heap.fetch = id * id * id * n.0 * id ; linux.pread ; cons
+# file, value, memory -> (value . memory)
+def heap.close = sw * id ; id * (linux.close ; del * id) ; cons
+
+# ------------------------------------------------------------ writing text in memory
+# (address . (symbol or character . rest)) -> address after it
+def jit.write.byte   = unpair ; jit.byte
+def jit.write.symbol = unpair ; jit.letters
+def jit.write.one    = copy ; ((snd ; copy ; id * (id * n.0 ; add) ; eq) * quote.jit.write.byte * quote.jit.write.symbol ; ite) * id ; run
+def jit.write        = unpair ; quote.jit.write.one * id * id ; list.fold
+# --- (address . lines) -> address after them
+def jit.write.line   = unpair ; id * jit.text.line ; cons ; jit.write
+def jit.write.lines  = unpair ; quote.jit.write.line * id * id ; list.fold
+# --- (where the code will be . address of the program) -> address after what goes before the code
+let jit.head.program = snd ; jit.quad
+let jit.head.code    = fst ; id * jit.head.size ; add ; jit.quad
+let jit.head.name    = jit.name.size ; jit.quad
+def jit.write.code   = copy ; (copy ; fst * jit.head.program ; cons ; jit.write) * jit.head.code ; cons ; jit.write
+def jit.write.head   = jit.write.code ; id * jit.head.name ; cons ; jit.write ; id * jit.ascii.jit ; cons ; jit.write
+# --- (where the code will be . (program . s)) -> address of the 0 after the whole text
+def jit.write.all    = copy ; (unpair ; id * (fst ; jit.address) ; cons ; jit.write.head) * (snd ; snd ; snd ; fst) ; cons ; jit.write.lines ; id * n.0 ; jit.byte ; id * n.1 ; sub
+
+# ------------------------------------------------------------ `as` and `ld`
+# A text for another program ends in 0. These put something in front of (rest)
+let jit.text.zero  = n.0 * n.0 ; cons
+let jit.text.slash = n.47 * id ; cons
+let jit.text.minus = n.45 * id ; cons
+let jit.usr.bin = jit.text.slash ; s.bin * id ; cons ; jit.text.slash ; s.usr * id ; cons ; jit.text.slash
+def jit.path.as = jit.text.zero ; s.as * id ; cons ; jit.usr.bin                     # /usr/bin/as
+def jit.path.ld = jit.text.zero ; s.ld * id ; cons ; jit.usr.bin                     # /usr/bin/ld
+let jit.text.64     = n.64 * jit.text.zero ; cons ; jit.decimal ; jit.text.minus ; jit.text.minus          # --64
+let jit.text.o      = s.o * jit.text.zero ; cons ; jit.text.minus                                         # -o
+let jit.text.e      = s.e * jit.text.zero ; cons ; jit.text.minus                                         # -e
+let jit.text.0      = n.48 * jit.text.zero ; cons
+let jit.text.format = s.oformat * jit.text.zero ; cons ; jit.text.minus ; jit.text.minus                  # --oformat
+let jit.text.binary = s.binary * jit.text.zero ; cons
+# --- file -> /proc/self/fd/3, the path under which another program finds it
+def jit.path.file = id * jit.text.zero ; cons ; jit.decimal ; jit.text.slash ; s.fd * id ; cons ; jit.text.slash ; s.self * id ; cons ; jit.text.slash ; s.proc * id ; cons ; jit.text.slash
+
+# --- (address of an array . (address for texts . texts)): writes the texts, and the address of each in the array, and 0 after them
+def jit.args.one  = copy ; (fst ; unpair ; jit.put.word) * (unpair ; snd * id ; cons ; jit.write) ; cons
+def jit.args      = unpair3 ; (cons * id) ; quote.jit.args.one * id * id ; list.fold ; fst ; id * n.0 ; jit.put.word
+# --- address, texts -> 0 if the program with these arguments has run, and all went well. The first text is its path.
+# At the address: 8 bytes for how it ended, the array, and from 128 on the texts
+let jit.args.start = copy * id ; (id * n.8 ; add) * ((id * n.128 ; add) * id ; cons) ; cons ; jit.args
+def jit.other.program = copy * id ; id * jit.args.start ; jit.process
+
+# files = (the text . (what `as` makes . what `ld` makes)). They are only in memory
+# --- (where the text is . address of the 0 after it) -> files
+let jit.file.text  = copy ; fst * (copy ; snd * fst ; sub) ; jit.file
+let jit.file.empty = snd ; id * n.0 ; jit.file
+def jit.files = copy ; jit.file.text * (copy ; jit.file.empty * jit.file.empty ; cons) ; cons
+let jit.file.of.text   = fst ; jit.path.file
+let jit.file.of.as     = snd ; fst ; jit.path.file
+let jit.file.of.ld     = snd ; snd ; jit.path.file
+# --- files -> arguments:  /usr/bin/as --64 -o (what `as` makes) (the text)
+def jit.args.as = copy ; jit.file.of.as * jit.file.of.text ; jit.list2 ; jit.text.o * id ; cons ; jit.text.64 * id ; cons ; jit.path.as * id ; cons
+#                          /usr/bin/ld -e 0 --oformat binary -o (what `ld` makes) (what `as` makes)
+def jit.args.ld = copy ; jit.file.of.ld * jit.file.of.as ; jit.list2 ; jit.text.o * id ; cons ; jit.text.binary * id ; cons ; jit.text.format * id ; cons ; jit.text.0 * id ; cons ; jit.text.e * id ; cons ; jit.path.ld * id ; cons
+
+# ------------------------------------------------------------ the text, and then the code, in memory
+# There is room for a text of jit.limit lines, and after it for the arguments
+let jit.text.most = n.57344
+let jit.all.room  = n.61440
+let jit.args.at   = fst ; id * jit.text.most ; add
+# (address . files) -> how many bytes of code are at the address now, or 0
+def jit.none.made = del ; n.0
+def jit.loaded    = snd ; copy ; (snd ; snd ; snd) * fst ; id * id * jit.text.most ; jit.fetch
+def jit.linked    = snd ; copy ; (copy ; jit.args.at * (snd ; jit.args.ld) ; jit.other.program) * id ; cons ; copy ; (fst * quote.jit.none.made * quote.jit.loaded ; ite) * id ; run
+def jit.assembled = copy ; (copy ; jit.args.at * (snd ; jit.args.as) ; jit.other.program) * id ; cons ; copy ; (fst * quote.jit.none.made * quote.jit.linked ; ite) * id ; run
+# (how many . files) -> how many, when the files are closed
+def jit.closed    = copy ; (snd ; fst) * (copy ; (snd ; snd ; fst) * (copy ; (snd ; snd ; snd) * fst ; jit.close) ; jit.close) ; jit.close
+
+# (how many . (address . program)) -> (mcall . name), or the program if there is no code
+def jit.named   = copy ; (snd ; fst) * fst ; jit.taken ; id * n.24 ; add ; jit.name ; s.mcall * id ; cons
+def jit.no.code = snd ; snd
+# (address . (program . s)) -> the same
+def jit.coded  = copy ; jit.files * fst ; sw ; cons ; copy ; jit.assembled * snd ; cons ; jit.closed
+def jit.placed = copy ; (copy ; fst * jit.write.all ; cons ; jit.coded) * (unpair ; id * fst ; cons) ; cons ; copy ; (fst * quote.jit.named * quote.jit.no.code ; ite) * id ; run
+def jit.no.room = snd ; fst
+# (program . s) -> program
+def jit.made = jit.all.room * id ; jit.room * id ; cons ; copy ; (fst * quote.jit.placed * quote.jit.no.room ; ite) * id ; run
+def jit.not.made = fst
+
+# --- a program -> a program that gives the same
+def jit = copy ; id * (copy ; id * jit.address * jit.interpreter ; jit.code) ; cons ; copy ; (snd * quote.jit.made * quote.jit.not.made ; ite) * id ; run

@@ -1,0 +1,55 @@
+# Moving data, and changing its size. (Intel's manual, volume 1: 5.1.1 Data Transfer.)
+#
+# Not here: xadd and cmpxchg, which are for programs with several threads.
+import lib.x86.bit.instructions
+
+gen n.8 : 0 -> 1
+gen n.31 : 0 -> 1
+gen n.63 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.281470681808895 : 0 -> 1
+gen n.71777214294589695 : 0 -> 1
+
+def x86.movb = sw ; id * read_b ; set_b
+def x86.movw = sw ; id * read_w ; set_w
+def x86.movl = sw ; id * read_l ; set_l
+def x86.movq = sw ; id * read_q ; set_q
+# --- two values change places. Each one is then moved to where it goes, with one of the above
+def x86.xchg = sw
+# --- a shorter source, with its sign (s) or with zeros (z)
+def x86.movsbw = sw ; id * x86_low8 ; set_w
+def x86.movzbw = sw ; id * x86_zero8 ; set_w
+def x86.movsbl = sw ; id * x86_low8 ; set_l
+def x86.movzbl = sw ; id * x86_zero8 ; set_l
+def x86.movsbq = sw ; id * x86_low8 ; set_q
+def x86.movzbq = sw ; id * x86_zero8 ; set_q
+def x86.movswl = sw ; id * x86_low16 ; set_l
+def x86.movzwl = sw ; id * x86_zero16 ; set_l
+def x86.movswq = sw ; id * x86_low16 ; set_q
+def x86.movzwq = sw ; id * x86_zero16 ; set_q
+def x86.movslq = sw ; id * x86_low32 ; set_q
+
+# --- only if a condition holds. test, source, destination: the source when the test is 1
+def x86_choose = ite
+def x86.cmovw = id * both_w ; id * sw * id ; x86_choose * id ; sw ; set_w
+def x86.cmovl = id * both_l ; id * sw * id ; x86_choose * id ; sw ; set_l
+def x86.cmovq = id * both_q ; id * sw * id ; x86_choose * id ; sw ; set_q
+
+# --- rax -> rax, or its sign -> rdx
+def x86.cwtl = x86_low16 ; x86_zero32
+def x86.cltq = x86_low32
+def x86.cltd = x86_low32 ; id * n.31 ; x86_sar32 ; x86_zero32
+def x86.cqto = x86_low64 ; id * n.63 ; x86_sar64
+
+# --- the stack
+def x86.push = (id * n.8 ; x86_sub64) * id * id ; copy * id * id ; id * sw * id ; id * x86_store64
+def x86.pop = copy * id ; id * sw ; (id * n.8 ; x86_add64) * id * id ; id * sw ; id * x86_load64
+
+# --- the bytes of a register in the opposite order: neighbours change places, then neighbouring pairs, then halves
+let swap.bytes = copy ; (id * n.8 ; x86_shr64 ; id * n.71777214294589695 ; x86_and) * (id * n.71777214294589695 ; x86_and ; id * n.8 ; x86_shl64) ; x86_or
+let swap.pairs = copy ; (id * n.16 ; x86_shr64 ; id * n.281470681808895 ; x86_and) * (id * n.281470681808895 ; x86_and ; id * n.16 ; x86_shl64) ; x86_or
+def x86_bswap64 = swap.bytes ; swap.pairs ; id * n.32 ; x86_rol64
+def x86_bswap32 = swap.bytes ; swap.pairs ; x86_low32
+def x86.bswapl = x86_bswap32 ; x86_zero32
+def x86.bswapq = x86_bswap64

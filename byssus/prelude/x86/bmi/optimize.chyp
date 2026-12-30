@@ -1,0 +1,50 @@
+# Optimizing with the bit instructions of recent processors, only with --march x86-64-v3.
+#
+# gcc and clang -O3 do this too: x & (x - 1) is `blsr`, x & -x is `blsi`, and ~x & y is `andn`.
+import lib.x86.memory.overlap
+
+gen n.m1 : 0 -> 1
+
+rewrite blsr_sub_l : copy ; x86_low64 * (id * n.1 ; x86_sub64) ; x86_and
+  = copy * n.1 ; x86_low64 * x86_sub64 ; band by x86_and_def
+  = n.1 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * sw ; id * x86_sub64 ; band by -sub_low_l
+  = n.1 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * sw ; id * x86_sub64 ; x86_and by -x86_and_def
+  = x86_low64 * n.1 ; copy * id ; id * x86_sub64 ; x86_and by simp(+nodefs, dup_x86_low64)
+  = x86_blsr64 by -x86_blsr64_def
+rewrite blsr_sub_r : copy ; (id * n.1 ; x86_sub64) * x86_low64 ; x86_and
+  = n.1 * copy ; sw * id ; x86_sub64 * x86_low64 ; band by x86_and_def
+  = copy * n.1 ; sw * id ; x86_low64 * x86_sub64 ; band by and_turn
+  = copy * n.1 ; x86_low64 * x86_sub64 ; band by copy_comm
+  = n.1 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * sw ; id * x86_sub64 ; band by -sub_low_l
+  = n.1 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * sw ; id * x86_sub64 ; x86_and by -x86_and_def
+  = x86_low64 * n.1 ; copy * id ; id * x86_sub64 ; x86_and by simp(+nodefs, dup_x86_low64)
+  = x86_blsr64 by -x86_blsr64_def
+rule blsr_add_l : copy ; x86_low64 * (id * n.m1 ; x86_add64) ; x86_and = x86_blsr64
+rule blsr_add_r : copy ; (id * n.m1 ; x86_add64) * x86_low64 ; x86_and = x86_blsr64
+rewrite blsi_sub_l : copy ; x86_low64 * (n.0 * id ; x86_sub64) ; x86_and
+  = n.0 * copy ; sw * id ; x86_low64 * x86_sub64 ; band by x86_and_def
+  = n.0 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * x86_sub64 ; band by -sub_low_r
+  = n.0 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * x86_sub64 ; x86_and by -x86_and_def
+  = x86_low64 * n.0 ; copy * id ; id * sw ; id * x86_sub64 ; x86_and by simp(+nodefs, dup_x86_low64)
+  = x86_blsi64 by -x86_blsi64_def
+rewrite blsi_sub_r : copy ; (n.0 * id ; x86_sub64) * x86_low64 ; x86_and
+  = n.0 * copy ; x86_sub64 * x86_low64 ; band by x86_and_def
+  = n.0 * copy ; sw[2, 0, 1] ; x86_low64 * x86_sub64 ; band by and_turn
+  = n.0 * copy ; sw * id ; x86_low64 * x86_sub64 ; band by copy_comm
+  = n.0 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * x86_sub64 ; band by -sub_low_r
+  = n.0 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * x86_sub64 ; x86_and by -x86_and_def
+  = x86_low64 * n.0 ; copy * id ; id * sw ; id * x86_sub64 ; x86_and by simp(+nodefs, dup_x86_low64)
+  = x86_blsi64 by -x86_blsi64_def
+rule blsi_mul_l : copy ; x86_low64 * (id * n.m1 ; x86_mul64) ; x86_and = x86_blsi64
+rule blsi_mul_r : copy ; (id * n.m1 ; x86_mul64) * x86_low64 ; x86_and = x86_blsi64
+rewrite andn_l : (id * n.m1 ; x86_xor) * id ; x86_and
+  = x86_andn by -x86_andn_def
+rewrite andn_r : id * (id * n.m1 ; x86_xor) ; x86_and
+  = id * id * n.m1 ; id * x86_xor ; band by x86_and_def
+  = sw ; id * n.m1 * id ; x86_xor * id ; band by -and_turn
+  = sw ; id * n.m1 * id ; x86_xor * id ; x86_and by -x86_and_def
+  = sw ; x86_andn by -x86_andn_def
+
+# --- cuts that change nothing
+rule low_blsr : x86_blsr64 ; x86_low64 = x86_blsr64
+rule low_blsi : x86_blsi64 ; x86_low64 = x86_blsi64

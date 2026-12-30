@@ -1,0 +1,160 @@
+# Chapter 5 of "Programs as Diagrams" (arXiv 2208.03817v4), section 5.4, Rice's theorem: a property of what programs do can't always be answered.
+#
+# q is any program that says yes or no about programs. a and b are two programs. `swapped` makes a program P with
+#     {P}(x) = {b}(x) if {q}(P) says yes, and {a}(x) if not
+# Say that q answers yes for a and no for b. Then P does the same as `swap(P)`, which is b or a, but q says something else about the two.
+# So a q that always answers doesn't speak about what programs do, only about how they are written.
+import against
+
+# --- (answer, a, b) -> the program with the other answer
+def swap = says.yes * sw ; pure.ite
+# --- ((q . (a . b)) . (P . x))
+def rice.g = unpair ; (unpair ; id * unpair) * unpair ; sw[0, 3, 1, 2, 4] ; (run ; says.yes) * id * id * id ; (id * sw ; pure.ite) * id ; run
+gen quote.rice.g : 0 -> 1
+rule copy_quote.rice.g : quote.rice.g ; copy = quote.rice.g * quote.rice.g
+rule del_quote.rice.g : quote.rice.g ; del = id0
+rule run_rice.g : quote.rice.g * id ; run = rice.g
+def swapped = pair3 ; quote.rice.g * id ; pev ; fixpoint        # q, a, b -> P
+
+# --- for every q, a, b and x
+rewrite run_swapped :
+  swapped * id ; run
+  = quote.rice.g * id * cons * id ; id * cons * id ; pev * id ; fixpoint * id ; run by swapped_def
+  = quote.rice.g * id * cons * id ; id * cons * id ; pev * id ; copy * id ; id * fixpoint * id ; id * cons ; run by kleene
+  = quote.rice.g * id * cons * id ; copy * cons * id ; id * id * copy * id ; id * sw * id * id ; pev * pev * id ; id * fixpoint * id ; id * cons ; run by copy_pev
+  = quote.rice.g * quote.rice.g * id * cons * id ; id * id * cons * id ; id * id * copy * id ; id * sw * id * id ; pev * pev * id ; id * fixpoint * id ; id * cons ; run by copy_quote.rice.g
+  = quote.rice.g * quote.rice.g * id * cons * id ; id * id * cons * id ; id * id * copy * id ; id * sw * id * id ; id * id * pev * id ; id * id * fixpoint * id ; id * id * cons ; id * cons ; run by run_pev
+  = quote.rice.g * id * cons * id ; id * cons * id ; id * copy * id ; sw * id * id ; id * pev * id ; id * fixpoint * id ; id * cons ; cons ; rice.g by run_rice.g
+  = quote.rice.g * id * cons * id ; id * cons * id ; id * copy * id ; sw * id * id ; id * pev * id ; id * fixpoint * id ; id * cons ; cons ; copy ; fst * snd ; copy * copy ; id * sw * id ; fst * fst * snd * snd ; run * copy * id ; id * sw * id ; says.yes * snd * fst * id ; pure.ite * id ; run by rice.g_def
+  = quote.rice.g * id * cons * id ; id * cons * id ; id * copy * id ; id * sw * id ; pev * copy * id ; sw * sw ; fst * fixpoint * id * snd ; id * cons * copy ; id * id * sw ; id * copy * snd * fst ; id * id * sw[1, 2, 0] ; id * fst * id * id * snd ; run * id * id * id ; says.yes * id * id * id ; pure.ite * id ; run by unpair_cons
+  = quote.rice.g * id * cons * id ; id * cons * id ; id * copy * id ; id * sw * id ; pev * copy * id ; sw * id * id ; fst * fixpoint * snd * id ; run * copy * id ; id * sw * id ; says.yes * snd * fst * id ; pure.ite * id ; run by unpair_cons
+  = quote.rice.g * copy * cons * id ; id * sw * id * id ; id * id * id * copy * id ; id * id * sw[2, 0, 1] * id ; id * cons * cons * id ; pev * copy * id ; sw * id * id ; fst * fixpoint * snd * id ; run * copy * id ; id * sw * id ; says.yes * snd * fst * id ; pure.ite * id ; run by copy_cons
+  = quote.rice.g * copy * cons * id ; sw * id * id * id ; id * id * id * copy * id ; id * id * id * sw * id ; id * id * cons * copy * id ; id * id * id * sw * id ; id * pev * snd * fst * id ; id * fixpoint * id * id * id ; run * id * id * id ; says.yes * id * id * id ; pure.ite * id ; run by unpair_cons
+  = copy * quote.rice.g * copy * copy * id ; id * sw * sw[1, 3, 0, 2] * id ; id * id * id * cons * cons * id ; id * id * cons * copy * id ; id * id * id * sw * id ; id * pev * snd * fst * id ; id * fixpoint * id * id * id ; run * id * id * id ; says.yes * id * id * id ; pure.ite * id ; run by copy_cons
+  = copy * quote.rice.g * copy * copy * id ; id * sw * sw[1, 3, 2, 0] * id ; id * id * id * cons * id * id * id ; id * id * cons * id * id * id ; id * pev * id * id * id ; id * fixpoint * id * id * id ; run * id * id * id ; says.yes * id * id * id ; pure.ite * id ; run by unpair_cons
+  = copy * quote.rice.g * copy * copy * id ; id * sw * sw[1, 3, 0, 2] * id ; id * id * id * cons * id * id * id ; id * id * cons * id * id * id ; id * pev * id * id * id ; id * fixpoint * id * id * id ; run * id * id * id ; swap * id ; run by -swap_def
+  = copy * copy * copy * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * swapped * id * id * id ; run * id * id * id ; swap * id ; run by -swapped_def
+
+# --- any q that always answers, and says yes for a and no for b
+gen q : 0 -> 1
+rule copy_q : q ; copy = q * q
+rule del_q : q ; del = id0
+rule copy_q_run : q * id ; run ; copy = copy ; q * id * q * id ; run * run
+rule del_q_run  : q * id ; run ; del = del
+gen a : 0 -> 1
+rule copy_a : a ; copy = a * a
+rule del_a : a ; del = id0
+gen b : 0 -> 1
+rule copy_b : b ; copy = b * b
+rule del_b : b ; del = id0
+rule a_has_it : q * a ; run ; says.yes = quote.pure.yes
+rule b_has_not : q * b ; run ; says.yes = quote.pure.no
+def P = q * a * b ; swapped
+def other.P = (q * P ; run) * a * b ; swap
+
+# --- the two do the same on every x
+rewrite same_behaviour :
+  P * id ; run
+  = q * a * b * id ; swapped * id ; run by P_def
+  = q * a * b * id ; copy * copy * copy * id ; id * id * sw[1, 3, 0, 2] * id ; id * swapped * id * id * id ; run * id * id * id ; swap * id ; run by run_swapped
+  = a * q * q * b * id ; copy * id * id * copy * id ; id * sw[1, 2, 0] * sw * id ; id * id * swapped * id * id ; id * run * id * id ; sw * id * id ; swap * id ; run by copy_q
+  = q * b * q * a * a * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * id * swapped * id * id ; id * sw * id * id ; run * id * id * id ; id * sw * id ; swap * id ; run by copy_a
+  = q * q * a * b * a * b * id ; id * swapped * id * id * id ; run * id * id * id ; swap * id ; run by copy_b
+  = q * P * a * b * id ; run * id * id * id ; swap * id ; run by -P_def
+  = other.P * id ; run by -other.P_def
+rewrite copy_P :
+  P ; copy
+  = q * a * b ; swapped ; copy by P_def
+  = quote.rice.g * q * a * b ; id * id * cons ; id * cons ; pev ; fixpoint ; copy by swapped_def
+  = quote.rice.g * q * a * b ; id * id * cons ; id * cons ; pev ; copy ; fixpoint * fixpoint by copy_fixpoint
+  = quote.rice.g * q * a * b ; copy * id * cons ; id * id * cons ; id * id * copy ; id * sw * id ; pev * pev ; fixpoint * fixpoint by copy_pev
+  = quote.rice.g * q * a * b ; copy * copy * cons ; id * sw * id * id ; id * id * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * cons * id * cons ; pev * pev ; fixpoint * fixpoint by copy_cons
+  = quote.rice.g * q * a * b ; copy * copy * copy * copy ; id * sw * sw[1, 3, 0, 2] * id ; id * id * id * cons * id * cons ; id * id * sw * id * id ; id * cons * id * cons ; pev * pev ; fixpoint * fixpoint by copy_cons
+  = q * a * b * quote.rice.g * quote.rice.g ; copy * copy * copy * id * id ; id * sw[1, 3, 0, 5, 2, 4] * id ; id * cons * id * id * cons * id ; id * id * sw * id * id ; cons * id * cons * id ; sw * sw ; pev * pev ; fixpoint * fixpoint by copy_quote.rice.g
+  = quote.rice.g * a * b * q * quote.rice.g * q ; id * copy * copy * id * id * id ; id * id * sw[1, 3, 4, 0, 2] * id ; id * cons * id * id * cons * id ; id * sw * id * sw ; id * cons * id * cons ; pev * pev ; fixpoint * fixpoint by copy_q
+  = quote.rice.g * q * a * b * quote.rice.g * q * a ; id * id * id * copy * id * id * id ; id * id * id * id * sw[1, 2, 3, 0] ; id * id * cons * id * id * cons ; id * cons * id * cons ; pev * pev ; fixpoint * fixpoint by copy_a
+  = quote.rice.g * q * a * b * quote.rice.g * q * a * b ; id * id * cons * id * id * cons ; id * cons * id * cons ; pev * pev ; fixpoint * fixpoint by copy_b
+  = quote.rice.g * q * q * a * b * a * b ; id * id * swapped * cons ; id * id * sw ; id * cons * id ; pev * id ; fixpoint * id by -swapped_def
+  = q * a * b * q * a * b ; swapped * swapped by -swapped_def
+  = P * q * a * b ; id * swapped by -P_def
+  = P * P by -P_def
+rewrite del_P :
+  P ; del
+  = q * a * b ; swapped ; del by P_def
+  = quote.rice.g * q * a * b ; id * id * cons ; id * cons ; pev ; fixpoint ; del by swapped_def
+  = quote.rice.g * q * a * b ; id * id * cons ; id * cons ; pev ; del by del_fixpoint
+  = quote.rice.g * q * a * b ; del * id * cons ; cons ; del by del_pev
+  = quote.rice.g * q * a * b ; del * del * cons ; del by del_cons
+  = quote.rice.g * q * a * b ; del * del * del * del by del_cons
+  = q * a * b ; del * del * del by del_quote.rice.g
+  = a * b ; del * del by del_q
+  = b ; del by del_a
+  = id0 by del_b
+# --- q says the opposite about the swap
+def swap_flips.f = fst ; id * b * a ; pure.ite ; q * id ; run ; says.yes
+gen quote.swap_flips.f : 0 -> 1
+rule copy_quote.swap_flips.f : quote.swap_flips.f ; copy = quote.swap_flips.f * quote.swap_flips.f
+rule del_quote.swap_flips.f : quote.swap_flips.f ; del = id0
+rule run_swap_flips.f : quote.swap_flips.f * id ; run = swap_flips.f
+rewrite swap_flips :
+  says.yes * del ; id * b * a ; pure.ite ; q * id ; run ; says.yes
+  = sw ; b * q * del * says.yes * b * a ; del * id * pure.ite ; run ; says.yes by -del_b
+  = sw ; b * a * del * q * says.yes * b * a ; del * del * id * pure.ite ; run ; says.yes by -del_a
+  = sw ; quote.pure.no * b * del * a * q * says.yes * b * a ; pure.ite * id * pure.ite ; del * run ; says.yes by -pure.if_false
+  = sw ; quote.pure.no * b * a * del * b * q * says.yes * b * a ; pure.ite * del * id * pure.ite ; del * run ; says.yes by -del_b
+  = sw ; quote.pure.no * b * a * del * b * a * q * says.yes * b * a ; pure.ite * del * del * id * pure.ite ; del * run ; says.yes by -del_a
+  = sw ; quote.pure.no * b * a * del * quote.pure.yes * b * a * q * says.yes * b * a ; pure.ite * pure.ite * id * pure.ite ; del * del * run ; says.yes by -pure.if_true
+  = sw ; quote.pure.no * b * a * del * q * quote.pure.yes * b * a * q * says.yes * b * a ; pure.ite * id * pure.ite * id * pure.ite ; del * run * run ; del * says.yes by -del_q_run
+  = sw ; quote.pure.no * b * a * del * q * quote.pure.yes * b * a * q * says.yes * b * a ; pure.ite * id * pure.ite * id * pure.ite ; del * run * run ; says.yes * says.yes ; del * id by -del_truth
+  = sw ; q * quote.pure.no * b * a * del * q * quote.pure.yes * b * a * says.yes * b * a * q ; id * pure.ite * id * pure.ite * pure.ite * id ; id * id * id * id * sw ; run * run * run ; del * says.yes * says.yes ; del * id by -del_q_run
+  = sw ; q * quote.pure.no * b * a * del * q * quote.pure.yes * b * a * says.yes * b * a * q ; id * pure.ite * id * pure.ite * pure.ite * id ; id * id * id * id * sw ; run * run * run ; says.yes * says.yes * says.yes ; del * del * id by -del_truth
+  = sw ; q * b * a * quote.pure.no * q * quote.pure.yes * b * id * a * says.yes * b * a * q ; id * id * id * id * sw[3, 0, 1, 2] * id * id * id * id * id ; id * id * id * cons * id * pure.ite * pure.ite * id ; id * id * sw * id * id * sw ; id * id * fst * id * run * run ; id * sw * id * id * id ; id * pure.ite * says.yes * says.yes ; run * del * id ; says.yes * id ; del * id by -fst_cons
+  = sw ; q * b * a * q * quote.pure.yes * b * at.no * a * says.yes * b * a * q ; id * id * id * sw[3, 0, 1, 2] * id * id * id * id * id ; id * id * id * fst * id * pure.ite * pure.ite * id ; id * sw[2, 0, 1] * id * id * sw ; id * pure.ite * run * run ; run * says.yes * says.yes ; says.yes * del * id ; del * id by -at.no_def
+  = sw ; q * b * a * q * quote.pure.yes * b * a * copy * says.yes * b * a * q ; id * id * id * sw[4, 0, 1, 2, 3] * id * id * id * id * id ; id * id * id * del * id * pure.ite * at.no * pure.ite * id ; id * id * id * sw[2, 0, 1] * sw ; id * id * id * fst * run * run ; id * sw[2, 0, 1] * id * id ; id * pure.ite * says.yes * says.yes ; run * del * id ; says.yes * id ; del * id by -copy_del_l
+  = q * b * a * q * b * quote.pure.yes * a * says.yes * copy * b * a * q ; id * id * id * id * id * sw[4, 0, 3, 1, 2] * id * id * id ; id * id * id * id * id * at.no * cons * id * pure.ite * id ; id * id * id * sw[2, 0, 1] * id * id * sw ; id * id * id * fst * id * id * fst * id * run ; id * sw[2, 0, 1] * id * sw * id * id ; id * pure.ite * id * pure.ite * says.yes ; run * run * id ; says.yes * says.yes * id ; del * del * id by -fst_cons
+  = q * b * a * says.yes * b * a * q * q * b * a * copy ; id * id * id * id * id * id * sw[5, 0, 1, 2, 3, 4] ; id * id * id * pure.ite * at.no * id * id * id * id * at.yes ; id * id * id * sw[1, 2, 0] * id * id * sw ; id * id * id * fst * run * id * id * fst * id ; id * sw[2, 0, 1] * id * id * sw * id ; id * pure.ite * says.yes * id * pure.ite ; run * id * run ; says.yes * id * says.yes ; del * id * del by -at.yes_def
+  = q * b * a * says.yes * b * a * q * b * q * copy * a ; id * id * id * sw[6, 0, 1, 2, 3, 4, 5] * sw ; id * id * id * del * pure.ite * id * id * id * id * copy ; id * id * id * sw * sw[4, 0, 1, 2, 3] ; id * id * id * run * at.no * id * id * id * at.yes ; id * id * id * sw * sw * sw ; id * id * id * fst * says.yes * id * id * fst * id ; id * sw[2, 0, 1] * id * id * sw * id ; id * pure.ite * id * id * pure.ite ; run * id * run ; says.yes * id * says.yes ; del * id * del by -copy_del_l
+  = b * q * a * b * q * a * says.yes * b * a * copy * q ; id * id * id * id * id * id * id * sw[2, 3, 0, 1] * id ; id * id * id * id * id * id * cons * copy * id * id * id ; id * id * id * id * id * sw[3, 0, 1, 2] * id * id * id ; id * id * id * id * id * at.no * id * fst * at.yes * id * id * id ; sw * id * sw[2, 1, 0] * id * sw * id * id * id ; id * id * id * fst * id * id * id * fst * pure.ite * id ; id * sw[2, 0, 1] * id * sw[2, 0, 1] * sw ; id * pure.ite * id * pure.ite * run ; run * run * says.yes ; says.yes * says.yes * id ; del * del * id by -fst_cons
+  = b * q * a * says.yes * b * copy * q * a ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * cons * copy * id * id * id ; id * id * id * sw[2, 0, 1] * sw * id ; id * id * id * at.no * fst * at.yes * id * id * id ; sw * sw * sw[1, 2, 0] * id * id ; id * id * swap_flips.f * id * fst * id * pure.ite ; id * sw[1, 3, 0, 2] * id * id ; id * del * pure.ite * run ; run * says.yes ; says.yes * id ; del * id by -swap_flips.f_def
+  = quote.swap_flips.f * b * q * a * says.yes * q * b * copy * a ; id * id * id * id * id * sw[2, 3, 0, 1] * id ; id * id * id * id * cons * copy * id * id * id ; id * sw * id * sw[2, 0, 1] * id * id * id ; id * id * id * id * at.no * fst * at.yes * id * id * id ; sw * sw[2, 0, 1] * sw[1, 2, 0] * id * id ; id * run * id * id * fst * id * pure.ite ; id * id * sw[2, 0, 1] * id * id ; id * del * pure.ite * run ; run * says.yes ; says.yes * id ; del * id by -run_swap_flips.f
+  = quote.swap_flips.f * says.yes * b * q * a * copy ; id * id * sw[3, 0, 1, 2] * id ; id * cons * id * id * id * copy ; id * id * id * id * sw[2, 0, 1] ; id * swap_flips.f * id * id * at.no * id * at.yes ; sw * sw[2, 1, 0] * sw ; id * run * id * id * fst * id ; id * id * id * sw * id ; id * del * id * pure.ite ; id * run ; id * says.yes ; id * del by -swap_flips.f_def
+  = quote.swap_flips.f * quote.swap_flips.f * says.yes * b * q * copy * a ; id * id * id * sw[2, 0, 1] * id * id ; id * id * cons * id * id * copy * id ; id * sw * sw[3, 1, 0, 2] * id ; run * id * at.no * id * id * at.yes * id ; id * run * id * id * fst * id ; id * id * id * sw * id ; id * del * id * pure.ite ; id * run ; id * says.yes ; id * del by -run_swap_flips.f
+  = quote.swap_flips.f * says.yes * quote.swap_flips.f * copy ; id * id * sw * id ; id * cons * id * copy ; id * id * sw * id ; run * at.yes * id * at.no ; id * swap_flips.f * run ; id * del * del by -swap_flips.f_def
+  = quote.swap_flips.f * says.yes * quote.swap_flips.f * quote.swap_flips.f * copy ; id * id * sw[2, 0, 1] * id ; id * cons * id * id * copy ; id * id * id * sw[2, 0, 1] ; run * id * at.no * id * at.yes ; id * run * run ; id * del * del by -run_swap_flips.f
+  = quote.swap_flips.f * says.yes * quote.swap_flips.f * copy ; id * id * sw * id ; copy * cons * id * copy ; id * sw * sw * id ; run * id * at.yes * id * at.no ; id * run * run ; id * del * del by -copy_quote.swap_flips.f
+  = quote.swap_flips.f * says.yes * copy ; copy * cons * copy ; id * sw * id * id ; copy * id * id * at.yes * at.no ; id * sw * sw * id ; run * run * run ; id * del * del by -copy_quote.swap_flips.f
+  = says.yes * quote.swap_flips.f * copy ; id * copy * at.yes * at.no ; id * id * sw * id ; id * run * run ; pure.ite by cases
+  = says.yes * quote.swap_flips.f * quote.swap_flips.f * copy ; id * id * id * at.yes * at.no ; id * id * sw * id ; id * run * run ; pure.ite by copy_quote.swap_flips.f
+  = says.yes * quote.swap_flips.f * copy ; id * id * at.yes * at.no ; id * run * swap_flips.f ; pure.ite by run_swap_flips.f
+  = says.yes * quote.swap_flips.f * b * q * a * copy ; id * id * sw[3, 0, 1, 2] * id ; id * id * at.yes * id * id * id * at.no ; id * id * id * sw * sw ; id * run * id * id * fst * id ; id * id * id * sw * id ; id * id * id * pure.ite ; id * id * run ; id * id * says.yes ; pure.ite by swap_flips.f_def
+  = says.yes * q * b * a * copy ; id * sw[3, 0, 1, 2] * id ; id * at.yes * id * id * id * at.no ; id * id * id * id * sw ; id * swap_flips.f * id * id * fst * id ; id * id * id * sw * id ; id * id * id * pure.ite ; id * id * run ; id * id * says.yes ; pure.ite by run_swap_flips.f
+  = says.yes * b * q * q * b * a * a * copy ; id * id * id * id * id * sw[2, 0, 1] * id ; id * id * id * id * id * at.yes * id * id * at.no ; id * sw * sw[2, 0, 3, 1] * id * id ; id * id * id * fst * id * id * id * id * fst ; id * id * sw * sw * sw[2, 0, 1] ; id * id * pure.ite * id * pure.ite ; id * run * run ; id * says.yes * says.yes ; pure.ite by swap_flips.f_def
+  = says.yes * q * b * q * quote.pure.yes * b * a * a * copy ; id * id * id * id * id * sw[3, 0, 1, 2] * id ; id * id * id * id * cons * id * id * id * at.no ; id * id * id * sw * sw * id * id ; id * id * id * fst * id * id * id * id * fst ; id * id * sw * sw * sw[2, 0, 1] ; id * id * pure.ite * id * pure.ite ; id * run * run ; id * says.yes * says.yes ; pure.ite by at.yes_def
+  = says.yes * q * quote.pure.yes * b * a * q * b * copy * a ; id * sw[6, 0, 1, 2, 3, 4, 5] * sw ; id * del * id * pure.ite * id * id * id * at.no ; id * id * id * id * id * sw ; id * run * id * id * fst * id ; id * id * id * sw * id ; id * says.yes * id * pure.ite ; id * id * run ; id * id * says.yes ; pure.ite by fst_cons
+  = says.yes * q * quote.pure.yes * b * a * q * b * a * at.no ; id * id * pure.ite * id * id * id * fst ; id * id * id * id * sw[2, 0, 1] ; id * run * id * pure.ite ; id * says.yes * run ; id * id * says.yes ; pure.ite by copy_del_l
+  = says.yes * q * quote.pure.yes * b * a * q * b * a * quote.pure.no * id ; id * id * pure.ite * id * id * id * cons ; id * id * id * id * id * sw ; id * run * id * id * fst * id ; id * id * id * sw * id ; id * says.yes * id * pure.ite ; id * id * run ; id * id * says.yes ; pure.ite by at.no_def
+  = says.yes * q * quote.pure.yes * del * b * a * q * quote.pure.no * b * a ; id * id * pure.ite * id * pure.ite ; id * run * run ; id * says.yes * says.yes ; pure.ite by fst_cons
+  = says.yes * a * q * del * b * q * quote.pure.no * b * a ; id * del * run * id * pure.ite ; id * says.yes * run ; id * id * says.yes ; pure.ite by pure.if_true
+  = says.yes * quote.pure.no * del * a * q * quote.pure.no * b * a ; id * id * del * id * pure.ite ; id * id * run ; id * id * says.yes ; pure.ite by b_has_not
+  = says.yes * quote.pure.no * del * q * quote.pure.no * b * a ; id * id * id * pure.ite ; id * id * run ; id * id * says.yes ; pure.ite by del_a
+  = says.yes * b * del * quote.pure.no * q * a ; id * del * id * run ; id * id * says.yes ; pure.ite by pure.if_false
+  = says.yes * quote.pure.no * del * quote.pure.yes * b ; pure.ite * del by a_has_it
+  = says.yes * del * quote.pure.no * quote.pure.yes ; pure.ite by del_b
+  = says.yes * del ; not by -not_pick
+# --- but q says the opposite about them
+rewrite q_differs :
+  q * other.P ; run ; says.yes
+  = q * q * P * a * b ; id * run * id * id ; id * swap ; run ; says.yes by other.P_def
+  = q * q * P * b * a ; id * run * id * id ; id * says.yes * id * id ; id * pure.ite ; run ; says.yes by swap_def
+  = q * P * quote.pure.yes * q * b * a ; run * del * id * id * id ; says.yes * id * id * id ; sw * id * id ; id * pure.ite ; run ; says.yes by -pure.del_yes
+  = q * P * quote.pure.yes ; run * del ; says.yes ; not by swap_flips
+  = q * P ; run ; says.yes ; not by pure.del_yes
+  = q * P ; run ; flip by -flip_def
+rewrite rice :
+  (q * other.P ; run ; says.yes) * (q * P ; run ; says.yes) ; pure.equal
+  = q * P * q * P ; run * run ; flip * says.yes ; pure.equal by q_differs
+  = q * P * q ; id * copy * id ; id * id * sw ; run * run ; flip * says.yes ; pure.equal by -copy_P
+  = q * P ; run ; copy ; flip * says.yes ; pure.equal by -copy_q_run
+  = q * P * quote.pure.no ; run * id ; del * id by flip_other
+  = P * quote.pure.no ; del * id by del_q_run
+  = quote.pure.no by del_P

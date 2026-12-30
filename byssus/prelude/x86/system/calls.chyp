@@ -1,0 +1,56 @@
+# System calls of Linux for making files and starting other programs. lib/jit.chyp needs them, to have `as` and `ld`
+# make machine code. The native program does what the manual of each says (`man 2 fork`). The defs here say what
+# they give where there is no Linux, as in the Python runtime: -1, which means that it did not work.
+#
+# Every one takes the memory last, and gives a number and the memory.
+import lib.run
+
+gen n.m1 : 0 -> 1
+
+def linux.memfd.create = del * del * n.m1 * id                    # address of a name, flags -> a new file that is only in memory
+def linux.write.file   = del * del * del * n.m1 * id              # file, address, how many -> how many were written
+def linux.pread        = del * del * del * del * n.m1 * id        # file, address, how many at most, from where -> how many were read
+def linux.close        = del * n.m1 * id                          # file -> 0
+def linux.fork         = n.m1 * id                                # -> 0 in a second process that is a copy of this one, and its number in this one
+def linux.execve       = del * del * del * n.m1 * id              # path, arguments, environment -> nothing: this process is another program now
+def linux.wait4        = del * del * del * del * n.m1 * id        # process, address for its status, options, address or 0 -> process
+def linux.exit.group   = del * n.m1 * id                          # status -> nothing: this process ends
+
+# --- files with a name. A path is the address of bytes that end in 0. A number below 0 is minus the number of the error (`man errno`)
+def linux.read.file    = del * del * del * n.m1 * id              # file, address, how many at most -> how many were read, 0 at the end
+def linux.open         = del * del * del * n.m1 * id              # path, flags, permissions of a new file -> file
+def linux.openat       = del * del * del * del * n.m1 * id        # folder that is open, path from there, flags, permissions -> file
+def linux.stat         = del * del * n.m1 * id                    # path, address of 144 bytes -> 0, and there is what the file is
+def linux.lstat        = del * del * n.m1 * id                    # the same, but a link is not followed
+def linux.lseek        = del * del * del * n.m1 * id              # file, how far, 0 from the start, 1 from here, 2 from the end -> place in the file
+def linux.getdents     = del * del * del * n.m1 * id              # folder, address, how many bytes at most -> how many bytes, 0 at the end
+def linux.rename       = del * del * n.m1 * id                    # old path, new path -> 0
+def linux.mkdir        = del * del * n.m1 * id                    # path, permissions -> 0
+def linux.rmdir        = del * n.m1 * id                          # path of an empty folder -> 0
+def linux.unlink       = del * n.m1 * id                          # path of a file -> 0, and the file is gone
+def linux.getcwd       = del * del * n.m1 * id                    # address, how many bytes at most -> how many bytes, with the 0 at the end
+def linux.chdir        = del * n.m1 * id                          # path -> 0
+# --- memory
+def linux.mmap         = del * del * del * del * del * del * n.m1 * id      # address or 0, how many bytes, protection, flags, file or -1, from where -> address
+def linux.munmap       = del * del * n.m1 * id                    # address, how many bytes -> 0
+def linux.madvise      = del * del * del * n.m1 * id              # address, how many bytes, how it will be used -> 0
+# --- between two programs
+def linux.pipe         = del * del * n.m1 * id                    # address, flags -> 0, and there are two files of 4 bytes each: to read from, to write to
+def linux.dup          = del * del * n.m1 * id                    # file, number -> number, which is the same file now
+# --- the network. A connection is a file: it can be read, written and closed like one
+def linux.socket       = del * del * del * n.m1 * id              # family, kind, 0 -> file
+def linux.connect      = del * del * del * n.m1 * id              # file, address of where to, its size -> 0
+def linux.bind         = del * del * del * n.m1 * id              # file, address of its own place, its size -> 0
+def linux.listen       = del * del * n.m1 * id                    # file, how many may wait -> 0
+def linux.accept       = del * del * del * del * n.m1 * id        # file, 0, 0, flags -> a file for the next connection
+def linux.setsockopt   = del * del * del * del * del * n.m1 * id  # file, level, option, address of its value, its size -> 0
+# --- signals
+def linux.sigaction    = del * del * del * del * n.m1 * id        # signal, address of what to do, address or 0, 8 -> 0
+# --- the terminal
+def linux.poll         = del * del * del * n.m1 * id              # address of what to wait for, how many, milliseconds -> how many are ready, 0 if the time is over
+def linux.ioctl        = del * del * del * n.m1 * id              # file, what to do, address -> 0
+# --- several processes at work
+def linux.flock        = del * del * n.m1 * id                    # file, 2 to have it alone and wait for that, 8 to give it back -> 0. It ends with the process
+def linux.getaffinity  = del * del * del * n.m1 * id              # process or 0, how many bytes, address -> how many bytes. They have a 1 for each processor that it may use
+def linux.clock        = del * del * n.m1 * id                    # which clock, 1 only goes forward, address -> 0, and there are two words: seconds, nanoseconds
+def linux.prctl        = del * del * n.m1 * id                    # what to change about this process, its value -> 0. 1, 9: it ends when the one that started it does

@@ -1,0 +1,134 @@
+"""`byssus compile` shares the calls that stand side by side out to several processors."""
+import os
+import platform
+import signal
+import subprocess
+import time
+
+import pytest
+
+from byssus.cli import main
+
+pytestmark = pytest.mark.skipif((platform.system(), platform.machine()) != ('Linux', 'x86_64'), reason='native programs are for Linux on x86-64')
+
+# three calls, and - puts them together: with other brackets the answer is another one
+THREE = '''import lib.process
+gen three : 2 -> 1
+gen quote.three.more : 0 -> 1
+gen quote.three.end : 0 -> 1
+def three.end = snd
+def three.more = copy ; (fst ; id * n.1 ; sub ; copy3) * (snd ; copy3) ; sw[0, 3, 1, 4, 2, 5] ; id * (n.3 * id ; mul) * id * (id * n.1 ; add) * id * (n.2 * id ; sub) ; three * three * three ; id * sub ; sub
+def three = copy * id ; id * cons ; (n.0 * id ; lt) * id ; id * quote.three.more * quote.three.end * id ; ite * id ; run
+def main = two.arguments ; three * id ; print
+'''
+# the calls end at different depths
+FIB = '''import lib.process
+gen fib : 1 -> 1
+gen quote.fib.more : 0 -> 1
+gen quote.fib.end : 0 -> 1
+def fib.end = id
+def fib.more = copy ; (id * n.1 ; sub ; fib) * (id * n.2 ; sub ; fib) ; add
+def fib = copy ; ((id * n.2 ; lt) * quote.fib.end * quote.fib.more ; ite) * id ; run
+def main = one.argument ; fib * id ; print
+'''
+# the inputs are pairs, and in a list
+LEAVES = '''import lib.process
+gen grow : 1 -> 1
+gen quote.grow.more : 0 -> 1
+gen quote.leaves.end : 0 -> 1
+def leaves.end = id
+def grow.more = id * n.1 ; sub ; copy ; grow * grow ; cons
+def grow = copy ; ((n.0 * id ; lt) * quote.grow.more * quote.leaves.end ; ite) * id ; run
+gen leaves : 1 -> 1
+gen quote.leaves.more : 0 -> 1
+def leaves.more = copy ; (fst ; leaves) * (snd ; leaves) ; add ; id * n.1 ; add
+def leaves = copy ; (pairp * quote.leaves.more * quote.leaves.end ; ite) * id ; run
+def main = one.argument ; grow * id ; leaves * id ; print
+'''
+# the numbers of a file: file, depth. It has 2^depth words, and the calls read the memory
+MEMORY = '''import lib.process
+import lib.file
+gen half : 1 -> 1
+gen quote.half.more : 0 -> 1
+gen quote.half.end : 0 -> 1
+def half.open = copy ; fst * (snd ; copy ; fst * snd)
+def half.end = half.open ; del * (id * n.8 ; cons) * id ; peek
+def half.pack = id * cons ; cons
+def half.right = copy * id * id ; id * (n.8 * id ; shl) * id * id ; id * add * id ; half.pack
+def half.more = half.open ; (id * n.1 ; shr) * id * id ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (half.pack ; half) * (half.right ; half) ; add
+def half = copy ; ((fst ; n.1 * id ; lt) * quote.half.more * quote.half.end ; ite) * id ; run
+def main = del * copy * id ; id * (id * n.2 * id ; argument) ; sw * id ; id * ((id * n.8 ; add) * id ; read.word ; file.map ; id * del * id) ; id * id * copy ; id * id * fst * id ; half.pack * id ; half * id ; print
+'''
+
+
+def built(folder, capsys, text, *options, shared=True):
+    folder.mkdir(exist_ok=True)
+    (folder / 'p.chyp').write_text(text)
+    assert main(['compile', str(folder / 'p.chyp'), *options]) == 0
+    assert ('stand side by side' in capsys.readouterr().out) == shared
+    return str(folder / 'build' / 'p')
+
+
+def answer(*command):
+    return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def fib(n):
+    a, b = 0, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+
+
+def three(n, x):
+    return x if n < 1 else three(n - 1, 3 * x) - (three(n - 1, x + 1) - three(n - 1, 2 - x))
+
+
+def test_fib(tmp_path, capsys):
+    p = built(tmp_path, capsys, FIB, '--threads', '3')
+    assert [answer(p, str(n)) for n in (0, 1, 2, 7, 12, 34)] == [str(fib(n)) for n in (0, 1, 2, 7, 12, 34)]
+
+
+def test_grouping_stays(tmp_path, capsys):
+    p = built(tmp_path, capsys, THREE, '--threads', '5')
+    for n in (0, 1, 4, 5, 6, 9):
+        assert answer(p, str(n), '7') == str(three(n, 7))
+    assert answer(p, '14', '-3')                                        # long enough for all five
+
+
+def test_pairs(tmp_path, capsys):
+    p = built(tmp_path, capsys, LEAVES)
+    assert [answer(p, str(n)) for n in (0, 3, 20)] == [str(2 ** n - 1) for n in (0, 3, 20)]
+
+
+def test_memory(tmp_path, capsys):
+    p = built(tmp_path, capsys, MEMORY.replace('(id * n.1 ; shr)', '(id * n.2 ; div)').replace('(n.8 * id ; shl)', '(id * n.8 ; mul)')
+              .replace('copy * id * id ; id * (id', 'copy * id * id ; id * (id'), '--threads', '4')
+    words = [i * i for i in range(2 ** 18)]
+    (tmp_path / 'words').write_bytes(b''.join(w.to_bytes(8, 'little') for w in words))
+    for n in (1, 8, 2 ** 18):
+        assert answer(p, str(tmp_path / 'words'), str(n)) == str(sum(words[:n]))
+
+
+def test_a_thread_that_dies(tmp_path, capsys):
+    p = built(tmp_path, capsys, FIB, '--threads', '4')
+    killed = 0
+    for wait in (0.02, 0.04, 0.08):
+        run = subprocess.Popen([p, '38'], stdout=subprocess.PIPE, text=True)
+        time.sleep(wait)
+        with open(f'/proc/{run.pid}/task/{run.pid}/children') as f:
+            for child in f.read().split()[:2]:
+                os.kill(int(child), signal.SIGKILL)
+                killed += 1
+        assert run.communicate()[0].strip() == str(fib(38))
+    assert killed
+
+
+@pytest.mark.parametrize('text, options', [
+    (FIB, ['--threads', '1']),
+    (FIB.replace('; add\n', '; cons\n').replace('fib * id ; print', '(fib ; pairp) * id ; print'), []),      # the answer is a pair
+    (FIB.replace('(id * n.1 ; sub ; fib) * (id * n.2 ; sub ; fib) ; add', '(id * n.1 ; sub ; fib) * (id * n.2 ; sub) ; id * (id * n.0 ; mul) ; add ; fib'), []),
+])
+def test_not_shared(tmp_path, capsys, text, options):
+    """One call needs the answer of the other, or an answer is a pair, or nobody wants it."""
+    built(tmp_path, capsys, text, *options, shared=False)

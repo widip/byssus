@@ -1,0 +1,39 @@
+# A 16-byte register as one wire. (Intel's manual, volume 1: 5.6 SSE2.)
+#
+# In instructions.chyp of this folder such a register is two wires of 64 bits, which is what proofs about a hash
+# need. A program that is compiled needs one wire for one register, so here it holds a number from 0 up to 2^128:
+# byte 0 is its lowest byte. `byssus compile` keeps these wires in %xmm0 to %xmm15. They live inside
+# one piece of a program: a constant is loaded where it is needed.
+import lib.x86.memory.access
+
+gen n.7 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.56 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.255 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.18446744073709551616 : 0 -> 1
+gen n.169473963133173273960190490760135540607 : 0 -> 1
+gen n.340282366920938463463374607431768211455 : 0 -> 1
+gen n.72340172838076673 : 0 -> 1
+gen n.72624976668147840 : 0 -> 1
+
+# --- address, memory -> the 16 bytes there
+let whole.half = x86_load64 ; id * n.18446744073709551616 ; mod
+def x86.movdqu.load = copy * copy ; id * sw * id ; whole.half * ((id * n.8 ; add) * id ; whole.half ; id * n.64 ; shl) ; add
+def x86.movdqu.load.at = add * id ; x86.movdqu.load                 # address, distance, memory
+
+# --- 255 in each byte that is the same in both, and 0 in the others
+# Adding 127 to the lowest 7 bits of a byte reaches bit 7 if one of them is 1, and never goes further.
+let whole.zero = copy ; ((id * n.169473963133173273960190490760135540607 ; band ; id * n.169473963133173273960190490760135540607 ; add) * id ; bor ; id * n.169473963133173273960190490760135540607 ; bor) ; id * n.340282366920938463463374607431768211455 ; bxor
+def x86.pcmpeqb.x = bxor ; whole.zero ; id * n.7 ; shr ; id * n.255 ; mul
+def x86.por.x  = bor
+def x86.pand.x = band
+
+# --- the highest bit of each byte, as a number of 16 bits
+let whole.bits = id * n.7 ; shr ; id * n.72340172838076673 ; band ; id * n.72624976668147840 ; mul ; id * n.56 ; shr ; id * n.255 ; band
+def x86.pmovmskb.x = copy ; whole.bits * (id * n.64 ; shr ; whole.bits ; id * n.8 ; shl) ; add
+
+# --- one byte with zeros in front of it
+def x86.movzbq.load = x86_load8 ; id * n.256 ; mod
+def x86.movzbq.load.at = add * id ; x86.movzbq.load

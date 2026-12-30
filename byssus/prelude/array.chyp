@@ -1,0 +1,197 @@
+# Arrays of whole numbers, as values. An array goes along a wire like a number does: it has no
+# address, nothing can change it, and making a new one leaves the others as they are. So two
+# arrays cannot overlap. That is what Fortran asks of the programmer, and here it always holds.
+#
+# `b + c` for whole arrays is one box, and says nothing about an order:
+#
+#     array.add : b, c -> a
+#
+# This file says what every box means, with a list for an array: (11 22 33). The list ends in
+# 0, so the empty array is 0. A native program does not make this list, see array_native.chyp.
+# The laws are in array_laws.chyp.
+import lib.run
+import lib.bits
+import lib.list
+import lib.machine.counted
+
+gen n.m1 : 0 -> 1
+gen array.walk : 1 -> 1
+gen quote.array.nothing : 0 -> 1
+gen quote.array.make.at : 0 -> 1
+gen quote.array.fold.at : 0 -> 1
+gen quote.array.walk.on : 0 -> 1
+gen quote.array.walk.next : 0 -> 1
+gen quote.array.walk.here : 0 -> 1
+gen quote.array.at : 0 -> 1
+gen quote.array.zip.at : 0 -> 1
+gen quote.array.map.at : 0 -> 1
+gen quote.array.put.at : 0 -> 1
+gen quote.array.plus : 0 -> 1
+gen quote.array.minus : 0 -> 1
+gen quote.array.product : 0 -> 1
+gen quote.array.reverse.at : 0 -> 1
+gen quote.array.take.at : 0 -> 1
+gen quote.array.drop.at : 0 -> 1
+gen quote.array.outer.at : 0 -> 1
+gen quote.array.outer.step : 0 -> 1
+gen quote.array.matmul.at : 0 -> 1
+gen quote.array.matmul.term : 0 -> 1
+gen quote.array.matmul.left : 0 -> 1
+gen quote.array.matmul.right : 0 -> 1
+gen quote.array.matmul.apart.left : 0 -> 1
+gen quote.array.matmul.apart.right : 0 -> 1
+gen quote.array.matmul.together : 0 -> 1
+gen quote.array.scan.some : 0 -> 1
+gen quote.array.scan.at : 0 -> 1
+
+let array.number = id * n.0 ; add                 # what is not a number counts as 0
+def array.nothing = del ; n.0
+
+# ------------------------------------------------------------ the three boxes that all others are made of: make, size and at
+
+# --- how many, program -> the array (program(0) program(1) ...), as in Fortran's [(f(i), i = 0, n - 1)]
+# (the last place . program), (what is made already . round) -> one number more in front: the last one is made first
+def array.make.at = unpair * unpair ; sw[2, 0, 3, 1] ; id * (sub * id ; sw ; run ; array.number) ; sw ; cons
+def array.count = copy ; (n.0 * id ; lt) * id * n.0 ; ite          # less than 0 is 0
+def array.sized = copy * id ; id * ((id * n.1 ; sub) * id ; cons ; quote.array.make.at * id ; pev) ; sw ; id * n.0 * id ; counted.of       # for the size of another array, which is not below 0
+def array.make = array.count * id ; array.sized
+
+# --- array -> how many numbers it has
+def array.size = list.size
+
+# --- array, which one -> the number there. The first one is number 0. Where there is none, 0
+# (the rest of the array . how many to skip)
+def array.walk.here = fst ; fst ; array.number
+def array.walk.next = unpair ; snd * (id * n.1 ; sub) ; cons ; array.walk
+def array.walk.on = copy ; (snd * quote.array.walk.next * quote.array.walk.here ; ite) * id ; run
+def array.walk = copy ; ((fst ; pairp) * quote.array.walk.on * quote.array.nothing ; ite) * id ; run
+def array.at = id * array.number ; cons ; array.walk
+# --- the same, where the program knows that there is one: a native program does not look
+def array.in = array.at
+# --- size, which one -> 1 if there is one
+def array.inside = id * copy ; sw * id ; lt * (n.m1 * id ; lt) ; band
+
+# ------------------------------------------------------------ whole arrays
+
+# --- a list -> the array of its numbers. For an array this changes nothing, but a native program
+# then works out all numbers and keeps them in memory, as Fortran does for `a = ...`
+def array.stored = copy ; array.size * (quote.array.at * id ; pev) ; array.sized
+
+# --- two sizes -> the size, if they are the same. Arrays that do not fit together give the empty array
+def array.agree = copy * id ; id * eq ; sw ; id * id * n.0 ; ite
+# --- (program . (b . c)), which one -> program(b there, c there)
+def array.zip.at = unpair3 * copy ; sw[0, 1, 3, 2, 4] ; id * array.in * array.in ; id * cons ; run
+# --- program, b, c -> the array of program(b(i), c(i))
+def array.zip = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (array.size * array.size ; array.agree) * (pair3 ; quote.array.zip.at * id ; pev) ; array.sized
+
+def array.plus = add
+def array.minus = sub
+def array.product = mul
+def array.add = quote.array.plus * id * id ; array.zip              # b + c
+def array.sub = quote.array.minus * id * id ; array.zip             # b - c
+def array.mul = quote.array.product * id * id ; array.zip           # b * c, number by number
+
+# --- program, b -> the array of program(b(i))
+def array.map.at = unpair * id ; id * array.in ; run
+def array.map = id * copy ; sw * id ; array.size * (cons ; quote.array.map.at * id ; pev) ; array.sized
+# --- number, b -> number * b
+def array.times = (quote.array.product * id ; pev) * id ; array.map
+
+# --- b, which one, number -> b with this number there, as a new array
+def array.put.at = unpair3 * copy ; sw[1, 3, 2, 0, 4] ; eq * id * array.in ; ite
+def array.put = copy * id * id ; array.size * (pair3 ; quote.array.put.at * id ; pev) ; array.sized
+
+# --- program, start, b -> program(... program(program(start, b(0)), b(1)) ..., b(n - 1))
+# (program . b), (so far . which one) -> program(so far . b there)
+def array.fold.at = unpair * unpair ; sw[0, 2, 1, 3] ; id * id * array.in ; id * cons ; run
+def array.fold = id * id * copy ; id * id * array.size * id ; sw[0, 3, 1, 2] ; (cons ; quote.array.fold.at * id ; pev) * id * id ; counted.of
+def array.sum = quote.array.plus * n.0 * id ; array.fold
+
+# ------------------------------------------------------------ the boxes of APL
+# APL writes each of them as one sign. In a native program scan and outer are loops of their own, and
+# the others only say where to read.
+
+let array.below = id * n.0 ; lt
+let array.distance = copy3 ; array.below * (n.0 * id ; sub) * id ; ite                     # -3 -> 3, and 3 -> 3
+
+# --- b -> b from the last number to the first
+# (the last place . b), which one -> the number there
+def array.reverse.at = unpair * id ; sw * id ; id * sub ; array.in
+def array.reverse = copy ; (array.size ; copy ; id * (id * n.1 ; sub)) * id ; id * (cons ; quote.array.reverse.at * id ; pev) ; array.sized
+
+# --- how many, b -> the first numbers of b, or the last ones if it is below 0. Where b has no more, 0, as in APL
+# (where to start . b), which one -> the number there
+def array.take.at = unpair * id ; sw * id ; id * add ; array.at
+def array.take = copy * copy ; array.distance * id * array.size * id ; id * (copy * id ; array.below * add * n.0 ; ite) * id ; id * (cons ; quote.array.take.at * id ; pev) ; array.sized
+
+# --- how many, b -> b without its first numbers, or without its last ones if it is below 0
+# (where to start . b), which one -> the number there
+def array.drop.at = unpair * id ; sw * id ; id * add ; array.in
+def array.drop = copy * copy ; array.distance * array.count * array.size * id ; sw[2, 0, 1, 3] ; (sub ; array.count) * (cons ; quote.array.drop.at * id ; pev) ; array.sized
+
+# --- program, b, c -> program(b(i), c(j)) for all i and j. There is only one dimension, so the rows of APL's table
+# come one after the other
+# (program . (size of c . (b . c))), which one -> the number there
+def array.outer.at = (unpair ; id * unpair3) * id ; id * copy * id * id * copy ; sw[0, 3, 5, 1, 4, 6, 2] ; id * (id * div ; array.in) * (id * mod ; array.in) ; id * cons ; run
+def array.outer = id * (array.stored ; copy) * (array.stored ; copy) ; id * array.size * id * (array.size ; copy) * id ; sw[1, 3, 0, 4, 2, 5] ; mul * (id * pair3 ; cons ; quote.array.outer.at * id ; pev) ; array.sized
+# --- one step of a fold over array.outer, for a native program that does both at once
+# (program of the fold . (program of the outer . number of b)), (so far . number of c) -> so far
+def array.outer.step = unpair3 * unpair ; sw[0, 3, 1, 2, 4] ; id * id * id * cons ; id * id * run ; id * id * array.number ; id * cons ; run
+
+# --- program, b -> b(0), program(b(0), b(1)), program(program(b(0), b(1)), b(2)), ...: with + all running totals
+# program, ((what is left of b . the numbers so far, the last one first) . which round) -> the same after one number more
+def array.scan.at = id * (fst ; unpair ; copy * copy) ; sw[1, 0, 3, 2, 4] ; snd * (id * fst * (fst ; array.number) ; id * cons ; run ; array.number) * id ; id * cons ; cons
+let array.scan.start = unpair ; (array.number ; id * n.0 ; cons) * id ; sw ; cons
+def array.scan.some = unpair ; id * copy ; (quote.array.scan.at * id ; pev) * array.scan.start * (array.size ; id * n.1 ; sub) ; counted.of ; snd ; list.turn
+def array.scan = cons ; copy ; ((snd ; pairp) * quote.array.scan.some * quote.array.nothing ; ite) * id ; run
+
+# ------------------------------------------------------------ products of matrices
+# There is only one dimension, so a matrix is its rows one after the other, and k matrices are one after the other too.
+# array.matmul multiplies matrix 0 of b with matrix 0 of c, matrix 1 with matrix 1, and so on:
+#
+#     a(m, i, j) = b(m, i, 0) * c(m, 0, j) + b(m, i, 1) * c(m, 1, j) + ...
+#
+# k says how many matrices there are, p how many columns b has, which is how many rows c has, and q how many columns c has.
+# How many rows b has comes from its size. If the sizes do not fit, or one of them is 0, the result is the empty array.
+let array.matmul.open = unpair4 ; id * id * id * unpair                                # (x . (y . (z . (b . c)))) -> x, y, z, b, c
+let array.matmul.close = id * id * id * cons ; pair4
+# (first place in b . (first place in c . (q . (b . c)))), which one -> what these two numbers add to the sum
+def array.matmul.term = array.matmul.open * copy ; sw[3, 0, 5, 4, 1, 6, 2] ; (id * add ; array.in) * (id * (id * mul ; add) ; array.in) ; mul
+# (rows of b . (p . (q . (b . c)))), which one -> the number there: place / q is the row, and place mod q the column
+def array.matmul.at = array.matmul.open * id ; id * copy3 * (copy ; copy * copy) * id * id * copy ; sw[0, 1, 2, 3, 10, 4, 11, 5, 6, 7, 8, 9] ; id * id * id * id * (div ; copy) * mod * id * id * id * id ; sw[1, 4, 2, 5, 0, 3, 7, 6, 8, 9, 10] ; id * mul * ((div * mul ; mul) * id ; add) * id * id * id ; id * (array.matmul.close ; quote.array.matmul.term * id ; pev) ; array.sized ; array.sum
+# k, p, q, size of b, size of c -> how many rows each matrix of b has, or 0 if the sizes do not fit
+def array.matmul.rows = (mul ; copy3) * id * copy * id ; sw[0, 3, 6, 4, 1, 5, 2] ; (mul * id ; eq) * (mod * n.0 ; eq) * div ; band * id * n.0 ; ite
+# --- k, p, q, b, c -> a
+def array.matmul.made = copy * copy * copy3 * copy * copy ; sw[1, 5, 0, 2, 4, 7, 9, 3, 6, 8, 10] ; id * id * (id * id * id * array.size * array.size ; array.matmul.rows ; copy) * id * id * id * id ; (mul * id ; mul) * (array.matmul.close ; quote.array.matmul.at * id ; pev) ; array.sized
+def array.matmul = array.count * array.count * array.count * array.stored * array.stored ; array.matmul.made
+
+# --- the product of three matrices, for every one of the k: b * c * d. b has p columns, c has q, and d has s.
+# (b * c) * d and b * (c * d) are the same matrix (array_matmul_group in array_laws.chyp), but the work is not the same. With r rows in b
+# they take r * q * (p + s) and p * s * (q + r) multiplications. array.matmul.three takes the way with fewer.
+# Where the sizes are known while compiling, the test is gone and only one of the two is in the program.
+let array.matmul.copies = copy * copy * copy
+# k, p, q, s, b, c, d -> b * c * d
+let array.matmul.by.left = copy * id * copy * id * id * id * id ; sw[1, 4, 5, 0, 2, 3, 6, 7, 8] ; id * id * id * array.matmul * id ; array.matmul
+let array.matmul.by.right = copy * id * id * copy * id * id * id ; sw[1, 2, 5, 6, 0, 3, 4, 7, 8] ; id * id * id * id * array.matmul ; array.matmul
+# rows of b, p, q, s -> 1 if b * (c * d) takes fewer multiplications
+def array.matmul.fewer = array.matmul.copies * copy ; sw[2, 6, 4, 0, 1, 5, 3, 7] ; (mul * add ; mul) * (mul * add ; mul) ; lt
+# (b . (c . (d . (k . (p . (q . s)))))): in a native program numbers at the end can go to memory where there are not enough registers
+let array.matmul.open7 = unpair4 ; id * id * id * unpair ; id * id * id * id * unpair ; id * id * id * id * id * unpair
+let array.matmul.close7 = id * id * id * id * id * cons ; id * id * id * id * cons ; array.matmul.close
+def array.matmul.left = array.matmul.open7 ; sw[3, 4, 5, 6, 0, 1, 2] ; array.matmul.by.left
+def array.matmul.right = array.matmul.open7 ; sw[3, 4, 5, 6, 0, 1, 2] ; array.matmul.by.right
+def array.matmul.three = copy * copy3 * copy * copy * (array.stored ; copy) * id * id ; sw[9, 0, 2, 3, 5, 7, 10, 11, 12, 1, 4, 6, 8] ; (((array.size * mul ; div) * id * id * id ; array.matmul.fewer) * quote.array.matmul.right * quote.array.matmul.left ; ite) * array.matmul.close7 ; run
+
+# What a product of a product becomes, so that the compiler can choose (array_matmul_left and array_matmul_right in array_laws.chyp).
+# The two products have their own numbers. Only if those are the same, this is a product of three matrices.
+let array.matmul.open9 = array.matmul.open7 ; id * id * id * id * id * id * unpair3
+let array.matmul.close9 = id * id * id * id * id * id * pair3 ; array.matmul.close7
+let array.matmul.same = (eq * eq ; mul) * quote.array.matmul.together * id ; ite
+# b, c, d, then k and q of the product outside, then s, k, p, q
+def array.matmul.together = array.matmul.open9 ; id * id * id * del * del * id * id * id * id ; sw[4, 5, 6, 3, 0, 1, 2] ; array.matmul.three
+def array.matmul.apart.left = array.matmul.open9 ; sw[3, 4, 5, 6, 7, 8, 0, 1, 2] ; id * id * id * array.matmul * id ; array.matmul
+# k and q of the product outside, then s, k, p, q, b, c, d
+def array.matmul.from.left = copy * copy * id * copy * id * copy * id * id * id ; sw[0, 5, 2, 8, 10, 11, 12, 1, 3, 4, 6, 7, 9] ; (id * id * id * id * quote.array.matmul.apart.left ; array.matmul.same) * array.matmul.close9 ; run
+def array.matmul.apart.right = array.matmul.open9 ; sw[3, 4, 5, 6, 7, 8, 0, 1, 2] ; id * id * copy * copy * id * id * id * id * id ; sw[0, 6, 1, 8, 4, 7, 2, 9, 10, 3, 5] ; id * id * id * id * array.matmul * del * del ; array.matmul
+# k and s of the product outside, then s, k, p, q, b, c, d
+def array.matmul.from.right = copy * copy * copy * copy * id * id * id * id * id ; sw[0, 6, 2, 4, 10, 11, 12, 1, 3, 5, 7, 8, 9] ; (id * id * id * id * quote.array.matmul.apart.right ; array.matmul.same) * array.matmul.close9 ; run

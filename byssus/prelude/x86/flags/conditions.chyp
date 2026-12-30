@@ -1,0 +1,62 @@
+# The flags of the x86-64 processor, and the conditions that are read off them.
+# (Intel's manual, volume 1: 3.4.3 EFLAGS Register, and appendix B, condition codes.)
+#
+# The processor has a bit for each flag. Here the flags are the two numbers fa and fb that they
+# compare. fo says whether "less" and "below" can be read off them, or only "equal". The
+# sign of the result is that of the number fs. So the zero, sign, carry and overflow flags are only
+# known by way of the conditions below. There is no parity flag.
+#
+# The carry flag also has a wire of its own, fc, for the code that reads it: adc, sbb, and jc or setc after a
+# sum. The instructions that give it have .c at the end of their names; `byssus` draws those where the
+# carry is read, and the ones without it everywhere else.
+import lib.x86.registers.parts
+
+# --- what has no value (`byssus asm` refuses code that uses it), and a value that is
+# only good if another one has a value: that one, value -> value
+def x86_undefined = n.0
+def x86_if_set = del * id
+
+# --- comparisons, giving 0 or 1
+def x86_equal = eq
+def x86_less  = lt
+# without a sign. This is the same order for shorter numbers
+def x86_below = unsigned64 * unsigned64 ; lt
+def x86_not = id * n.0 ; eq
+# the same for the last 32 bits of two registers
+def x86_equal32 = x86_low32 * x86_low32 ; x86_equal
+def x86_less32  = x86_low32 * x86_low32 ; x86_less
+def x86_below32 = x86_zero32 * x86_zero32 ; x86_below
+
+# --- result -> result and flags
+# all of them: the result compared with 0
+let whole   = copy ; id * copy ; id * id * n.0 * n.0 * id
+# only "equal" and "sign"
+let partly  = copy ; id * copy ; id * id * n.0 * x86_undefined * id
+let nothing = x86_undefined * x86_undefined * x86_undefined * x86_undefined
+let noflags = id * nothing
+# --- result, flags, destination -> new destination, flags
+let write_b = sw[5, 0, 1, 2, 3, 4] ; (set_b) * id * id * id * id
+let write_w = sw[5, 0, 1, 2, 3, 4] ; (set_w) * id * id * id * id
+let write_l = sw[5, 0, 1, 2, 3, 4] ; (set_l) * id * id * id * id
+let write_q = sw[5, 0, 1, 2, 3, 4] ; (set_q) * id * id * id * id
+
+# --- conditions: fa, fb, fo, fs -> 1 or 0. The letters are those after j, set and cmov
+# needs fo, though not its value
+let ordered = id * (sw ; x86_if_set) * del
+def x86.if_e = id * id * del * del ; x86_equal
+def x86.if_ne = id * id * del * del ; x86_equal ; x86_not
+def x86.if_s = del * del * del * id ; id * n.0 ; x86_less
+def x86.if_ns = del * del * del * id ; id * n.0 ; x86_less ; x86_not
+# with a sign
+def x86.if_l = ordered ; x86_less
+def x86.if_ge = ordered ; x86_less ; x86_not
+def x86.if_g = ordered ; sw ; x86_less
+def x86.if_le = ordered ; sw ; x86_less ; x86_not
+# without a sign
+def x86.if_b = ordered ; x86_below
+def x86.if_ae = ordered ; x86_below ; x86_not
+def x86.if_a = ordered ; sw ; x86_below
+def x86.if_be = ordered ; sw ; x86_below ; x86_not
+# the carry flag itself, 0 or 1
+def x86.if_c = id
+def x86.if_nc = x86_not

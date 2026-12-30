@@ -1,0 +1,63 @@
+# "Programs as Diagrams", section 4.3.5: adding and multiplying the numbers of pure/numbers.chyp, by recursion.
+#
+#     0 + x = x          (n + 1) + x = (n + x) + 1
+#     0 * x = 0          (n + 1) * x = n * x + x
+import lib.pure.recursion
+
+# --- the second program of a recursion gets (n . (the value at n . x))
+def pure.add.next = pure.open3 ; del * pure.next * del
+gen quote.pure.add.next : 0 -> 1
+rule pure.run_add_next  : quote.pure.add.next * id ; run = pure.add.next
+rule pure.copy_add_next : quote.pure.add.next ; copy = quote.pure.add.next * quote.pure.add.next
+rule pure.del_add_next  : quote.pure.add.next ; del = id0
+def pure.add = text.same * quote.pure.add.next * id * id ; pure.recur
+
+def pure.mul.zero = del ; pure.zero
+def pure.mul.next = pure.open3 ; del * pure.add
+gen quote.pure.mul.zero : 0 -> 1
+gen quote.pure.mul.next : 0 -> 1
+rule pure.run_mul_zero  : quote.pure.mul.zero * id ; run = pure.mul.zero
+rule pure.run_mul_next  : quote.pure.mul.next * id ; run = pure.mul.next
+rule pure.copy_mul_zero : quote.pure.mul.zero ; copy = quote.pure.mul.zero * quote.pure.mul.zero
+rule pure.copy_mul_next : quote.pure.mul.next ; copy = quote.pure.mul.next * quote.pure.mul.next
+rule pure.del_mul_zero  : quote.pure.mul.zero ; del = id0
+rule pure.del_mul_next  : quote.pure.mul.next ; del = id0
+def pure.mul = quote.pure.mul.zero * quote.pure.mul.next * id * id ; pure.recur
+
+rewrite pure.add_zero :
+  pure.zero * id ; pure.add
+  = pure.zero * id ; text.same * quote.pure.add.next * id * id ; pure.recur by pure.add_def
+  = text.same * quote.pure.add.next * id ; id * del * id ; run by pure.recur_zero
+  = text.same * id ; run by pure.del_add_next
+  = id by run_text.same
+rewrite pure.add_next :
+  pure.next * id ; pure.add
+  = pure.next * id ; text.same * quote.pure.add.next * id * id ; pure.recur by pure.add_def
+  = text.same * quote.pure.add.next * id * id ; id * copy * copy * copy ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * pure.recur * id ; id * id * cons ; id * cons ; run by pure.recur_next
+  = copy * copy ; id * (text.same * quote.pure.add.next * id * id ; pure.recur) * id ; quote.pure.add.next * id * cons ; id * cons ; run by pure.copy_add_next
+  = copy * copy ; id * pure.add * id ; quote.pure.add.next * id * cons ; id * cons ; run by -pure.add_def
+  = copy * copy ; id * pure.add * id ; id * cons ; cons ; pure.add.next by pure.run_add_next
+  = copy * copy ; id * pure.add * id ; id * cons ; cons ; pure.open3 ; del * pure.next * del by pure.add.next_def
+  = copy * copy ; id * pure.add * id ; id * cons ; id * unpair ; del * pure.next * del by unpair_cons
+  = copy * copy ; id * pure.add * id ; del * pure.next * del by unpair_cons
+  = id * copy ; pure.add * del ; pure.next by copy_del_l
+  = pure.add ; pure.next by copy_del_r
+
+rewrite pure.mul_zero :
+  pure.zero * id ; pure.mul
+  = pure.zero * id ; quote.pure.mul.zero * quote.pure.mul.next * id * id ; pure.recur by pure.mul_def
+  = quote.pure.mul.zero * quote.pure.mul.next * id ; id * del * id ; run by pure.recur_zero
+  = quote.pure.mul.zero * id ; run by pure.del_mul_next
+  = pure.mul.zero by pure.run_mul_zero
+  = del ; pure.zero by pure.mul.zero_def
+rewrite pure.mul_next :
+  pure.next * id ; pure.mul
+  = pure.next * id ; quote.pure.mul.zero * quote.pure.mul.next * id * id ; pure.recur by pure.mul_def
+  = quote.pure.mul.zero * quote.pure.mul.next * id * id ; id * copy * copy * copy ; sw[2, 3, 0, 1, 4, 5, 6] ; id * id * pure.recur * id ; id * id * cons ; id * cons ; run by pure.recur_next
+  = copy * copy ; id * (quote.pure.mul.zero * quote.pure.mul.next * id * id ; pure.recur) * id ; quote.pure.mul.next * id * cons ; id * cons ; run by pure.copy_mul_next
+  = copy * copy ; id * pure.mul * id ; quote.pure.mul.next * id * cons ; id * cons ; run by -pure.mul_def
+  = copy * copy ; id * pure.mul * id ; id * cons ; cons ; pure.mul.next by pure.run_mul_next
+  = copy * copy ; id * pure.mul * id ; id * cons ; cons ; pure.open3 ; del * pure.add by pure.mul.next_def
+  = copy * copy ; id * pure.mul * id ; id * cons ; id * unpair ; del * pure.add by unpair_cons
+  = copy * copy ; id * pure.mul * id ; del * pure.add by unpair_cons
+  = id * copy ; pure.mul * id ; pure.add by copy_del_l

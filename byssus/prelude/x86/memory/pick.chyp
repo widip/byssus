@@ -1,0 +1,65 @@
+# Which instruction does what in optimized assembly: loads and stores.
+#
+# x86.movq.load, x86.movsbq.load, x86.movslq.load and x86.movq.store are in pick_checked.chyp. An address is a register plus a constant.
+import lib.x86.flags.pick
+
+def x86.movswq.load = x86_load16 * n.0 ; x86.movswq
+def x86.movzbl.load = x86_load8  * n.0 ; x86.movzbl
+def x86.movzwl.load = x86_load16 * n.0 ; x86.movzwl
+def x86.movl.load   = x86_load32 * n.0 ; x86.movl
+def x86.xorq.load   = x86_load64 * id ; x86.xorq ; answer      # address, memory, destination
+def x86.addq.load   = x86_load64 * id ; x86.addq ; answer
+def x86.imulq.load  = x86_load64 * id ; x86.imulq ; answer
+# value, address, memory -> memory: the destination is in memory
+def x86.movw.store  = x86_store16
+def x86.addq.store  = id * copy * copy ; id * id * sw * id ; id * x86_load64 * id * id ; (x86.addq ; answer) * id * id ; x86_store64
+
+rewrite pick_load8 : x86_load8
+  = id * n.1 * id ; cons * id ; peek by x86_load8_def
+  = x86.movsbq.load by pick_load_byte
+rule pick_load16 : x86_load16 = x86.movswq.load
+rewrite pick_load32 : x86_load32
+  = id * n.4 * id ; cons * id ; peek by x86_load32_def
+  = x86.movslq.load by pick_load_short
+rewrite pick_load64 : x86_load64
+  = n.0 * x86_load64 ; del * id by simp(+nodefs, del_n0)
+  = x86_load64 * n.0 ; x86.movq by -x86.movq_def
+  = x86.movq.load by -x86.movq.load_def
+# --- reading and the next step in one instruction
+rewrite pick_load_zero8 : x86_load8 ; x86_zero8
+  = x86_load8 ; copy ; x86.movzbl by pick_zero8
+  = copy * copy ; id * sw * id ; x86_load8 * x86_load8 ; x86.movzbl by simp(+nodefs, dup_x86_load8)
+  = copy * copy ; id * sw * id ; x86_load8 * x86_load8 ; x86_zero8 * del ; x86_zero32 by x86.movzbl_def
+  = x86_load8 ; x86_zero8 ; x86_zero32 by simp(+nodefs, drop_x86_load8, copy_del_r)
+  = n.0 * x86_load8 ; del * x86_zero8 ; x86_zero32 by simp(+nodefs, del_n0)
+  = x86_load8 * n.0 ; x86.movzbl by -x86.movzbl_def
+  = x86.movzbl.load by -x86.movzbl.load_def
+rewrite pick_load_zero16 : x86_load16 ; x86_zero16
+  = x86_load16 ; copy ; x86.movzwl by pick_zero16
+  = copy * copy ; id * sw * id ; x86_load16 * x86_load16 ; x86.movzwl by simp(+nodefs, dup_x86_load16)
+  = copy * copy ; id * sw * id ; x86_load16 * x86_load16 ; x86_zero16 * del ; x86_zero32 by x86.movzwl_def
+  = x86_load16 ; x86_zero16 ; x86_zero32 by simp(+nodefs, drop_x86_load16, copy_del_r)
+  = n.0 * x86_load16 ; del * x86_zero16 ; x86_zero32 by simp(+nodefs, del_n0)
+  = x86_load16 * n.0 ; x86.movzwl by -x86.movzwl_def
+  = x86.movzwl.load by -x86.movzwl.load_def
+rewrite pick_load_zero32 : x86_load32 ; x86_zero32
+  = x86_load32 ; copy ; x86.movl by pick_zero32
+  = copy * copy ; id * sw * id ; x86_load32 * x86_load32 ; x86.movl by simp(+nodefs, dup_x86_load32)
+  = copy * copy ; id * sw * id ; x86_load32 * x86_load32 ; x86_low32 * del ; x86_zero32 by x86.movl_def
+  = x86_load32 ; x86_low32 ; x86_zero32 by simp(+nodefs, drop_x86_load32, copy_del_r)
+  = n.0 * x86_load32 ; del * x86_low32 ; x86_zero32 by simp(+nodefs, del_n0)
+  = x86_load32 * n.0 ; x86.movl by -x86.movl_def
+  = x86.movl.load by -x86.movl.load_def
+rule pick_load_xor    : x86_load64 * id ; x86_xor = x86.xorq.load
+rule pick_load_add    : x86_load64 * id ; x86_add64 = x86.addq.load
+rule pick_load_mul    : x86_load64 * id ; x86_mul64 = x86.imulq.load
+# --- writing, also of what is there plus something
+rewrite pick_store8 : x86_store8
+  = x86.movb.store by -x86.movb.store_def
+rewrite pick_store16 : x86_store16
+  = x86.movw.store by -x86.movw.store_def
+rewrite pick_store32 : x86_store32
+  = x86.movl.store by -x86.movl.store_def
+rewrite pick_store64 : x86_store64
+  = x86.movq.store by -x86.movq.store_def
+rule pick_add_store   : id * copy * copy ; id * id * sw * id ; id * x86_load64 * id * id ; x86_add64 * id * id ; x86_store64 = x86.addq.store

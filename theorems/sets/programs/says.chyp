@@ -1,0 +1,201 @@
+import sets.programs.given
+
+# and(x, not(x)) = not(all)
+rule no_both : copy ; id * not ; and
+  = all * del ; not
+
+# and(x, not(all)) = not(all)
+rule and_none : id * all ; id * not ; and
+  = all * del ; not
+
+# and(or(x, y), not(x)) = and(y, not(x))
+rule drop_first : copy * id ; id * sw ; or * not ; and
+  = sw ; id * not ; and
+
+# or(then(only(x), y), then(only(x), not(y))) = then(only(x), all)
+rule map_two : copy * copy ; id * sw * id ; only * id * only * not ; then * then ; or
+  = only * del * all ; then
+
+# and(then(only(x), y), then(only(x), not(y))) = not(all)
+rule map_apart : copy * copy ; id * sw * id ; only * id * only * not ; then * then ; and
+  = all * del * del ; not
+
+# and(then(only(x), not(y)), not(then(only(x), y))) = then(only(x), not(y))
+rule map_keep : copy * copy ; id * sw * id ; only * not * only * id ; then * then ; id * not ; and
+  = only * not ; then
+
+# then(only(x), not(y)) = and(then(only(x), all), not(then(only(x), y)))
+rule map_not : only * not ; then
+  = copy * all * id ; id * sw * id ; only * id * only * id ; then * then ; id * not ; and
+
+# not(then(yields, not(solid))) = solid
+rule solid_is : yields * solid ; id * not ; then ; not
+  = solid
+
+# then(yields, not(solid)) = not(solid)
+rule solid_not : yields * solid ; id * not ; then
+  = solid ; not
+
+# then(two_of, not(x)) = not(then(two_of, x))
+rule two_of_not : two_of * not ; then
+  = two_of * id ; then ; not
+
+# then(union_of, not(x)) = not(then(union_of, x))
+rule union_of_not : union_of * not ; then
+  = union_of * id ; then ; not
+
+# then(silent, not(x)) = not(then(silent, x))
+rule silent_not : silent * not ; then
+  = silent * id ; then ; not
+
+# then(two_of, solid) = fine
+rule two_fine : two_of * solid ; then
+  = fine
+
+# then(union_of, solid) = solid
+rule union_solid : union_of * solid ; then
+  = solid
+
+# then(silent, solid) = all
+rule silent_solid : silent * solid ; then
+  = all
+
+# turn(belongs) = then(turn(comes), equals)
+rule down_belongs : belongs ; turn
+  = comes * equals ; turn * id ; then
+
+# then(silent, turn(comes)) = not(all)
+rule silent_comes : silent * comes ; id * turn ; then
+  = all ; not
+
+# then(silent, turn(belongs)) = not(all)
+rule no_members : silent * belongs ; id * turn ; then
+  = all ; not
+
+# then(two_of, turn(comes)) = and(fine, or(left, right))
+rule two_comes : two_of * comes ; id * turn ; then
+  = fine * left * right ; id * or ; and
+
+# then(union_of, turn(comes)) = and(solid, then(yields, yields))
+rule union_comes : union_of * comes ; id * turn ; then
+  = solid * yields * yields ; id * then ; and
+
+# then(not(solid), all) = not(solid)
+rule not_solid_flat : solid * all ; not * id ; then
+  = solid ; not
+
+# then(then(or(left, right), not(solid)), all) = then(or(left, right), not(solid))
+rule fine_flat : left * right * solid * all ; or * not * id ; then * id ; then
+  = left * right * solid ; or * not ; then
+
+# and(fine, then(x, y)) = then(and(fine, x), y)
+rule fine_rows : fine * then ; and
+  = fine * id * id ; and * id ; then
+
+# then(two_of, turn(belongs)) = and(fine, then(or(left, right), equals))
+rule two_members : two_of * belongs ; id * turn ; then
+  = fine * left * right * equals ; id * or * id ; id * then ; and
+
+# and(solid, then(x, y)) = then(and(solid, x), y)
+rule solid_rows : solid * then ; and
+  = solid * id * id ; and * id ; then
+
+# or(then(turn(yields), solid), solid) = solid
+rule solid_pass : yields * solid * solid ; turn * id * id ; then * id ; or
+  = solid
+
+# then(x, solid) = then(and(x, turn(solid)), all)
+rule solid_middle : id * solid ; then
+  = solid * id * all ; turn * id * id ; sw * id ; and * id ; then
+
+# or(and(turn(yields), turn(solid)), solid) = solid
+rule solid_pass_all : yields * solid * solid ; turn * turn * id ; and * id ; or
+  = solid
+
+# or(and(yields, solid), turn(solid)) = turn(solid)
+rule solid_pass_turned : yields * solid * solid ; and * turn ; or
+  = solid ; turn
+
+# and(and(solid, yields), turn(solid)) = and(solid, yields)
+rule solid_stays : solid * yields * solid ; and * turn ; and
+  = solid * yields ; and
+
+# then(x, and(solid, y)) = then(and(x, turn(solid)), y)
+rule solid_moves : id * solid * id ; id * and ; then
+  = id * solid * id ; id * turn * id ; and * id ; then
+
+# then(turn(comes), turn(comes)) = and(solid, then(yields, yields))
+rule down_twice : comes * comes ; turn * turn ; then
+  = solid * yields * yields ; id * then ; and
+
+# then(equals, turn(belongs)) = turn(belongs)
+rule equals_members : equals * belongs ; id * turn ; then
+  = belongs ; turn
+
+# then(union_of, turn(belongs)) = then(turn(belongs), turn(belongs))
+rule union_members : union_of * belongs ; id * turn ; then
+  = belongs * belongs ; turn * turn ; then
+
+# or(then(turn(comes), x), solid) = solid
+rule down_solid : comes * id * solid ; turn * id * id ; then * id ; or
+  = solid * del
+
+# or(then(turn(comes), x), then(yields, x)) = then(yields, x)
+rule down_less : comes * yields * copy ; id * sw * id ; turn * id * then ; then * id ; or
+  = yields * id ; then
+
+# or(not(or(x, y)), not(x)) = not(x)
+rule not_less : copy * id ; id * sw ; or * not ; not * id ; or
+  = not * del
+
+# or(not(solid), not(then(turn(comes), x))) = not(then(turn(comes), x))
+rule down_out : solid * comes * id ; not * turn * id ; id * then ; id * not ; or
+  = comes * id ; turn * id ; then ; not
+
+# or(not(then(yields, x)), not(then(turn(comes), x))) = not(then(turn(comes), x))
+rule down_not : yields * copy * comes ; id * id * sw ; then * turn * id ; not * then ; id * not ; or
+  = comes * id ; turn * id ; then ; not
+
+# or(and(x, y), and(x, or(y, z))) = and(x, or(y, z))
+rule and_grow : copy * copy * id ; id * sw * id * id ; and * id * or ; id * and ; or
+  = id * or ; and
+
+# or(and(x, not(solid)), and(x, not(then(turn(comes), x)))) = and(x, not(then(turn(comes), x)))
+rule low_out : solid * copy * comes ; sw * id * id ; id * not * copy * turn ; id * id * id * sw ; and * id * then ; id * id * not ; id * and ; or
+  = comes * copy ; sw * id ; id * turn * id ; id * then ; id * not ; and
+
+# or(and(x, not(then(yields, x))), and(x, not(then(turn(comes), x)))) = and(x, not(then(turn(comes), x)))
+rule low_in : yields * copy * comes ; sw * id * id ; id * id * copy * turn ; id * then * copy * id ; id * id * id * sw ; id * not * id * then ; and * id * not ; id * and ; or
+  = comes * copy ; sw * id ; id * turn * id ; id * then ; id * not ; and
+
+# or(and(and(x, y), z), and(y, z)) = and(y, z)
+rule low_drop : id * copy * copy ; id * id * sw * id ; and * id * and ; and * id ; or
+  = del * and
+
+# or(and(and(solid, x), not(then(yields, x))), and(x, not(then(turn(comes), x)))) = and(x, not(then(turn(comes), x)))
+rule low_solid : solid * yields * copy * comes ; id * sw * id * id ; and * id * copy * turn ; id * then * copy * id ; id * id * id * sw ; id * not * id * then ; and * id * not ; id * and ; or
+  = comes * copy ; sw * id ; id * turn * id ; id * then ; id * not ; and
+
+# or(then(all, and(and(solid, x), not(then(yields, x)))), then(all, and(x, not(then(turn(comes), x))))) = then(all, and(x, not(then(turn(comes), x))))
+rule low_solid_all : all * solid * yields * all * copy * comes ; id * id * sw[2, 0, 1] * sw ; id * and * id * id * turn * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * then * id * id * copy ; id * id * id * id * sw * id ; id * id * not * id * id * then ; id * and * id * id * not ; then * id * and ; id * then ; or
+  = all * comes * copy ; id * sw * id ; id * id * turn * id ; id * id * then ; id * id * not ; id * and ; then
+
+# or(and(solid, x), then(all, and(x, not(then(turn(comes), x))))) = then(all, and(x, not(then(turn(comes), x))))
+rule solid_low : solid * copy * all * comes ; id * id * sw * id ; and * id * copy * turn ; id * id * id * sw ; id * id * id * then ; id * id * id * not ; id * id * and ; id * then ; or
+  = all * comes * copy ; id * sw * id ; id * id * turn * id ; id * id * then ; id * id * not ; id * and ; then
+
+# or(x, then(all, x)) = then(all, x)
+rule low_all : all * copy ; sw * id ; id * then ; or
+  = all * id ; then
+
+# or(and(x, not(solid)), then(all, and(x, not(then(turn(comes), x))))) = then(all, and(x, not(then(turn(comes), x))))
+rule other_low : solid * copy * all * comes ; sw * sw * id ; id * not * id * copy * turn ; id * id * id * id * sw ; and * id * id * then ; id * id * id * not ; id * id * and ; id * then ; or
+  = all * comes * copy ; id * turn * id * id ; id * sw * id ; id * id * then ; id * id * not ; id * and ; then
+
+# or(x, then(all, and(x, not(then(turn(comes), x))))) = then(all, and(x, not(then(turn(comes), x))))
+rule regular_here : all * comes * copy ; id * sw * id ; id * id * turn * copy ; sw * sw * id ; id * id * id * then ; id * id * id * not ; id * id * and ; id * then ; or
+  = all * comes * copy ; id * sw * id ; id * id * turn * id ; id * id * then ; id * id * not ; id * and ; then
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.fine : fine ; copy = fine * fine
+rule drop.fine : fine ; del = id0

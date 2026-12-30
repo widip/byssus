@@ -1,0 +1,341 @@
+"""byssus, the live shell of examples/shell: one line, a pipe, a terminal, and files that change. It is compiled once, which takes about two and a half minutes.
+With BYSSUS_SHELL=path the tests use that one instead."""
+import fcntl
+import hashlib
+import os
+import pty
+import random
+import re
+import select
+import shutil
+import subprocess
+import tempfile
+import time
+from importlib import import_module
+from pathlib import Path
+
+import pytest
+
+from byssus.cli import main
+from byssus.loader import load
+from byssus.runtime import Runtime
+from byssus.x86 import build
+from test_native import needs_tools
+
+HOME = Path(__file__).parent.parent / 'examples' / 'shell'
+pytestmark = needs_tools
+FACT = """gen fact : 1 -> 1
+gen n.1 : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.99999999999999999999 : 0 -> 1
+gen quote.fact.more : 0 -> 1
+gen quote.fact.end : 0 -> 1
+gen quote.nobody : 0 -> 1
+gen add : 2 -> 1
+gen mul : 2 -> 1
+gen sub : 2 -> 1
+gen copy : 1 -> 2
+gen ite : 3 -> 1
+gen run : 2 -> 1
+gen del : 1 -> 0
+def fact.end = del ; n.1
+def fact.more = copy ; id * (id * n.1 ; sub ; fact) ; mul
+def fact = copy ; (id * quote.fact.more * quote.fact.end ; ite) * id ; run
+rule fact_end : n.1 ; fact = n.1
+theorem same : n.1 ; fact = n.1 by rule(fact_end)
+"""
+
+
+@pytest.fixture(scope='session')
+def shell():
+    if 'BYSSUS_SHELL' in os.environ:                  # one that is compiled already
+        return Path(os.environ['BYSSUS_SHELL'])
+    # The tests may run in several processes: the first one compiles it, and the others wait. The next run with the same files takes it too
+    files = sorted(p for d in (HOME, HOME.parent.parent / 'byssus') for e in ('*.py', '*.chyp') for p in d.rglob(e) if 'build' not in p.relative_to(d).parts)
+    mark = hashlib.sha256(b''.join(str(p).encode() + p.read_bytes() for p in files)).hexdigest()[:16]
+    folder = Path(tempfile.gettempdir()) / f'byssus-{mark}'
+    folder.mkdir(exist_ok=True)
+    made = folder / 'm' / 'build' / 'byssus'
+    with open(folder / 'lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not made.exists():
+            shutil.copytree(HOME, folder / 'm', ignore=shutil.ignore_patterns('build'), dirs_exist_ok=True)
+            with pytest.MonkeyPatch.context() as m:
+                # 90 MB of proofs, about how instructions are picked: `byssus compile` checks them, and here is no time for it
+                m.setattr(build, 'check_picked', lambda *a: 0)
+                m.syspath_prepend(str(HOME))
+                import_module('prelude').write(folder / 'm')
+                assert main(['compile', str(folder / 'm' / 'byssus.chyp')]) == 0
+    return made
+
+
+@pytest.fixture
+def ask(shell, tmp_path):
+    (tmp_path / 'fact.chyp').write_text(FACT)
+
+    def ask(*args, text=''):
+        r = subprocess.run([shell, *args], input=text, capture_output=True, text=True, cwd=tmp_path, timeout=60)
+        return r.returncode, r.stdout, r.stderr
+    return ask
+
+
+@pytest.mark.parametrize('line, answer', [
+    ('n.2 * n.3 ; add', 'n.5'), ('n.2 * n.3 ; sub', 'n.m1'), ('n.2 * n.3 ; sw', 'n.3 * n.2'), ('n.2 * n.3 ; sw ; sub', 'n.1'),
+    ('n.1 * n.2 * n.3 ; sw[2, 0, 1]', 'n.3 * n.1 * n.2'), ('s.red * quote.fact ; cons', 's.red * quote.fact ; cons'),
+    ('n.4 ; copy ; cons', 'n.4 * n.4 ; cons'), ('quote.fact * n.5 ; run', 'n.120'), ('n.10 ; fact', 'n.3628800'),
+    ('n.72 * (n.105 * n.0 ; cons) ; cons', 'n.72 * (n.105 * n.0 ; cons) ; cons # Hi'), ('copy ; add', '1 -> 1'), ('n.3 ; del', 'id0'), ('n.7 ; id ; id * id0', 'n.7'), ('n.7 * n.0 ; div', 'n.0'), ('n.9223372036854775807', 'n.9223372036854775807')])
+def test_one_line(ask, line, answer):
+    status, out, err = ask('fact.chyp', '-c', line)
+    assert (status, err) == (0, '')
+    assert out.split('\n')[0] == answer
+
+
+@pytest.mark.parametrize('line, message', [
+    ('n.2 ; add', 'gives 1'), ('nothing', 'nothing is not defined'), ('(n.1', '( is not closed'), ('n.1 ; ; n.2', '; is where a box should be'),
+    ('n.1 n.2', 'n.2 is left over at the end'), ('n.9223372036854775807 * n.1 ; add', 'does not fit in 64 bits'),
+    ('n.99999999999999999999', 'does not fit in 64 bits'), ('n.3 ; stop', 'stopped with n.3'), ('quote.nobody * n.1 ; run', 'has no def'),
+    ('def fact = copy', 'is there already or has other wires'), ('gen f : 1 ->', 'gen needs'), (':nothing', 'no such command')])
+def test_mistakes(ask, line, message):
+    status, out, err = ask('fact.chyp', '-c', line)
+    assert (status, out) == (1, '')
+    assert message in err and err.count('\n') == 1
+
+
+def test_the_same_answers_as_the_runtime(ask, tmp_path):
+    """Random diagrams, all in one pipe."""
+    dice = random.Random(4)
+
+    def term(size):
+        if size == 0:
+            return dice.choice([f'n.{dice.randrange(99)}', f'n.m{dice.randrange(1, 99)}', 's.red', 's.blue'])
+        a = term(dice.randrange(size))
+        if dice.random() < .4:
+            return f'({a} ; {dice.choice(["copy ; cons", "copy ; id * snd ; eq", "fst", "snd", "pairp", "id * n.3 ; cons", "copy ; sw ; id * fst ; cons"])})'
+        return f'({a} * {term(dice.randrange(size))} ; {dice.choice(["cons", "eq", "lt", "sw ; cons", "id * n.5 * id ; sw[2, 0, 1] ; ite", "id * copy ; ite"])})'
+    terms = [term(dice.randrange(1, 9)) for _ in range(300)]
+    names = {n for t in terms for n in re.findall(r'[ns]\.\w+', t)}
+    boxes = 'gen copy : 1 -> 2\ngen ite : 3 -> 1\n' + ''.join(f'gen {b} : 1 -> 1\n' for b in ('fst', 'snd', 'pairp')) + ''.join(f'gen {b} : 2 -> 1\n' for b in ('cons', 'eq', 'lt'))
+    source = boxes + ''.join(f'gen {n} : 0 -> 1\n' for n in sorted(names)) + ''.join(f'def t{i} = {t}\n' for i, t in enumerate(terms))
+    (tmp_path / 'terms.chyp').write_text(source)
+    program = load(str(tmp_path / 'terms.chyp'))
+    assert not program.errors
+    runtime = Runtime(program)
+    status, out, err = ask('terms.chyp', text=''.join(f't{i}\n' for i in range(len(terms))))
+    said = out.splitlines()
+    assert (status, err, len(said)) == (0, '', len(terms))
+
+    def shown(v):
+        if isinstance(v, tuple):
+            a, b = shown(v[0]), shown(v[1])
+            return f'{a if " " not in a else f"({a})"} * {b if " " not in b else f"({b})"} ; cons'
+        return f'n.{v}'.replace('-', 'm') if isinstance(v, int) else f's.{v}'
+    for i, line in enumerate(said):
+        assert line == shown(runtime.call(f't{i}', [])), terms[i]
+
+
+def test_a_drawing(ask):
+    assert ask('-c', ':w n.7 * n.2 ; sw ; sub') == (0, '╷     n.7\n│ ╷   n.2\n2─1   n.2 * n.7 ; sub = n.m5\n╵     n.m5\n', '')
+
+
+def test_statements_from_a_pipe(ask):
+    text = 'def f = copy ;\n  mul\nn.5 ; f\n# nothing\n\ndef f = copy ; add\nn.5 ; f\nn.1 ; g\nn.8 ; f'
+    status, out, err = ask(text=text)
+    assert (status, out, err) == (0, 'f : 1 -> 1\nn.25\nf : 1 -> 1\nn.10\nn.16\n', 'g is not defined\n')
+    assert ask(text='n.1 ; g\n')[0] == 1
+    assert ask(text=':quit\nn.1\n') == (0, '', '')
+
+
+def test_mistakes_in_a_file(ask, tmp_path):
+    (tmp_path / 'bad.chyp').write_text('import fact\ngen n.3 : 0 -> 1\ndef f = nope\ndef g = n.3 ; fact\nimport missing\n')
+    status, out, err = ask('bad.chyp', '-c', 'g')
+    assert out == 'n.6\n' and 'bad.chyp:3: nope is not defined\n' in err and 'missing' in err
+    assert ask('none.chyp', '-c', 'n.1')[2] == 'none.chyp cannot be read\n'
+    assert ask('fact.chyp', 'more')[0] == 2
+
+
+def test_names(ask):
+    assert ask('fact.chyp', '-c', ':names fact')[1] == 'fact : 1 -> 1\nfact.end : 1 -> 1\nfact.more : 1 -> 1\n'
+
+
+def test_check_without_python(ask, monkeypatch):
+    monkeypatch.setenv('PATH', '/nowhere')
+    status, out, err = ask('fact.chyp', '-c', ':check')
+    assert status == 127 and err.endswith('python3 is not installed\n')
+
+
+def test_its_own_source(ask):
+    """byssus reads its own files, and its parser runs in it."""
+    status, out, err = ask(str(HOME / 'read.chyp'), '-c', '((n.110 * (n.46 * (n.53 * n.0 ; cons) ; cons) ; cons) ; string.number)')
+    assert (status, out, err) == (0, 'n.0\n', '')
+    assert ask(str(HOME / 'byssus.chyp'), '-c', 'n.12 ; string.show ; string.number')[1] == 'n.1 * n.12 ; cons\n'
+
+
+class Terminal:
+    def __init__(self, folder, shell, *args):
+        self.rest = b''                          # what it wrote after the last text that a test waited for
+        self.pid, self.file = pty.fork()
+        if self.pid == 0:
+            os.chdir(folder)
+            os.execv(shell, [str(shell), *args])
+
+    def until(self, text, seconds=15):
+        """What it writes until this comes."""
+        seen, end = self.rest, time.time() + seconds
+        while text.encode() not in seen:
+            assert time.time() < end, (text, seen.decode(errors='replace'))
+            if select.select([self.file], [], [], 0.1)[0]:
+                seen += os.read(self.file, 65536)
+        at = seen.index(text.encode()) + len(text.encode())
+        seen, self.rest = seen[:at], seen[at:]
+        return seen.decode(errors='replace')
+
+    def type(self, keys, until):
+        os.write(self.file, keys.encode())
+        return self.until(until)
+
+
+@pytest.fixture
+def terminal(shell, tmp_path):
+    (tmp_path / 'fact.chyp').write_text(FACT)
+    t = Terminal(tmp_path, shell, 'fact.chyp')
+    t.until('⌁ ')
+    yield t
+    os.close(t.file)
+    os.waitpid(t.pid, 0)
+
+
+def test_keys(terminal):
+    terminal.type('n.4 ; fact\r', 'n.24\r\n')
+    terminal.type('\x1b[A\x01\x1b[C\x1b[C\x1b[3~5\r', '⌁ n.5 ; fact\r\nn.120\r\n')            # up, start, right, right, Delete
+    terminal.type('n.9\x15n.3 ; fac\t\r', '⌁ n.3 ; fact\r\nn.6\r\n')                          # Ctrl-U, Tab
+    terminal.type('fact.\t\t', 'fact.end  fact.more\r\n')
+    terminal.type('\x15n.1 * n.2\x17\x17\x17n.8\r', 'n.8\r\nn.8\r\n\r\x1b[K⌁ ')                         # Ctrl-W
+    terminal.type('\x04', '\r\n')
+
+
+def test_ctrl_c(terminal):
+    terminal.type('gen on : 1 -> 1\rdef on = copy ; add ; on\r', 'on : 1 -> 1\r\n')
+    terminal.type('n.0 ; on\r', 'n.0 ; on\r\n')
+    time.sleep(0.3)
+    terminal.type('\x03', '⌁ ')
+    terminal.type('n.2 ; fact\r', 'n.2\r\n\r\x1b[K⌁ ')
+    terminal.type('\x04', '\r\n')
+
+
+def test_a_file_that_changes(terminal, tmp_path):
+    path = tmp_path / 'fact.chyp'
+    terminal.type('def twice = copy ; add\r', 'twice : 1 -> 1')
+    terminal.type('n.4 ; fact ; twice\r', 'n.48\r\n')
+    path.write_text(FACT.replace('fact ; mul', 'fact ; add').replace('; fact) ; mul', '; fact) ; add'))
+    assert 'fact.chyp has changed' in terminal.until('n.22\r\n')
+    path.write_text(FACT.replace('def fact.end = del', 'def fact.end = dell'))
+    terminal.until('fact.chyp:15: dell is not defined')
+    terminal.until('⌁ ')
+    other = tmp_path / 'other'
+    other.write_text(FACT)
+    os.replace(other, path)                      # as editors do
+    terminal.until('n.48\r\n')
+    path.unlink()
+    time.sleep(0.8)
+    path.write_text(FACT)
+    terminal.until('n.48\r\n\r\x1b[K⌁ ')
+    terminal.type('\x04', '\r\n')
+
+
+# --- the prelude that the program carries
+PRELUDE = HOME.parent.parent / 'byssus' / 'prelude'
+
+
+def test_the_whole_prelude_is_there_without_files(ask, tmp_path):
+    files = sorted(PRELUDE.rglob('*.chyp'))
+    assert len(files) > 100
+    for path in files:
+        name = '.'.join(path.relative_to(PRELUDE).with_suffix('').parts)
+        (tmp_path / 'one.chyp').write_text(f'import lib.{name}\n')
+        assert (name, *ask('one.chyp', '-c', 'n.1')) == (name, 0, 'n.1\n', '')
+    assert ask(text='import lib.string\ns.one_two_three ; string.text ; string.words ; list.size\n')[1].endswith('n.3\n')
+
+
+def test_the_prelude_is_the_same_as_the_files(ask, tmp_path):
+    (tmp_path / 'one.chyp').write_text('import lib.app\n')
+    carried = ask('one.chyp', '-c', ':names')
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    assert ask('one.chyp', '-c', ':names') == carried and 'app.read' in carried[1]
+
+
+def test_files_on_the_disk_go_first(ask, tmp_path):
+    (tmp_path / 'one.chyp').write_text('import lib.list\n')
+    (tmp_path / 'lib').mkdir()
+    (tmp_path / 'lib' / 'list.chyp').write_text('gen n.7 : 0 -> 1\ndef mine = n.7\n')
+    assert ask('one.chyp', '-c', 'mine') == (0, 'n.7\n', '')
+    (tmp_path / 'one.chyp').write_text('import lib.nothing\n')
+    code, out, err = ask('one.chyp', '-c', 'n.1')
+    assert 'lib/nothing.chyp cannot be read' in out + err
+
+
+# --- byssus run, and the other commands
+MORE = """import lib.list
+gen n.5 : 0 -> 1
+gen stop : 1 -> 1
+def both = copy * id ; id * add
+def none = del
+def five = n.5
+def pack = cons
+def boom = stop
+def size = list.size
+"""
+
+
+@pytest.mark.parametrize('words', [
+    ['fact.chyp', 'fact', 'n.5'], ['more.chyp', 'both', 'n.1', 'n.2'], ['more.chyp', 'both', 'n.1 * n.2'], ['more.chyp', 'none', 'n.1'], ['more.chyp', 'five'],
+    ['more.chyp', 'pack', 's.red', 'quote.size'], ['more.chyp', 'pack', 'n.72 ; id', 'n.105 * n.0 ; cons'], ['more.chyp', 'boom', 'n.7'],
+    ['more.chyp', 'size', '5'], ['more.chyp', 'size', 'id'], ['more.chyp', 'size'], ['more.chyp', 'size', 'n.1', 'n.2'], ['more.chyp', 'nobody', 'n.1'],
+    ['nothing.chyp', 'size', 'n.1']], ids=' '.join)
+def test_run_is_the_same_as_in_python(ask, tmp_path, capsys, monkeypatch, words):
+    (tmp_path / 'more.chyp').write_text(MORE)
+    (tmp_path / 'fact.chyp').write_text(FACT[:FACT.index('theorem')])       # Python also refuses the short proof there
+    status, out, err = ask('run', *words)
+    monkeypatch.chdir(tmp_path)
+    assert main(['run', *words]) == status
+    assert capsys.readouterr().out == out and bool(err) == (status != 0)
+
+
+def test_other_commands_go_to_python(ask, tmp_path, monkeypatch):
+    says = tmp_path / 'python'
+    says.write_text('#!/bin/sh\nfor word; do echo "($word)"; done\nexit 7\n')
+    says.chmod(0o755)
+    monkeypatch.setenv('BYSSUS_PYTHON', str(says))
+    for words in (['check', 'a b.chyp', ''], ['run', 'fact.chyp', '--', 'fact'], ['run', '--release', 'fact.chyp', 'x'], ['run', '.', 'x'], ['--help']):
+        assert ask(*words)[:2] == (7, ''.join(f'({w})\n' for w in ['-m', 'byssus', *words]))
+
+
+def test_a_box_may_get_its_def_later(ask, tmp_path):
+    """`gen x.run` is the box `run`, until the file has a def for it."""
+    (tmp_path / 'later.chyp').write_text('gen x.add : 2 -> 1\ndef before = x.add\ngen mul : 2 -> 1\ndef x.add = mul\n')
+    assert ask('later.chyp', '-c', 'n.3 * n.4 ; before') == (0, 'n.12\n', '')
+
+
+def test_work_is_done_once_and_always(ask):
+    """Copying what a program gives does not run it again, and leaving it out still runs it."""
+    line = 'def double = copy ; add\n' + 'n.1 ; ' + ' ; '.join(['double'] * 60) + '\n'
+    assert ask(text=line)[1].endswith(f'n.{2 ** 60}\n')
+    assert ask(text='n.3 ; stop ; del\n')[0] == 1
+    assert ask(text='n.1 * (n.3 ; stop) ; id * del\n')[0] == 1
+
+
+POWER = """import lib.supercompiler
+gen n.1 : 0 -> 1
+gen quote.pow.more : 0 -> 1
+gen quote.pow.end : 0 -> 1
+gen pow : 2 -> 1
+def pow.end = del ; n.1
+def pow.more = unpair ; copy * copy ; sw[0, 2, 1, 3] ; id * id * ((id * n.1 ; sub) * id ; pow) ; del * mul
+def pow = cons ; copy ; (fst * quote.pow.more * quote.pow.end ; ite) * id ; run
+"""
+
+
+def test_the_supercompiler_runs_there(ask, tmp_path):
+    """It asks for the programs of definitions with the box `body`, and gives a program of the kind `rec`."""
+    (tmp_path / 'power.chyp').write_text(POWER)
+    assert ask('power.chyp', '-c', '(quote.pow * n.3 ; smix) * n.5 ; run') == (0, 'n.125\n', '')
+    assert 's.rec' in ask('run', 'power.chyp', 'smix', 'quote.pow', 'n.3')[1]

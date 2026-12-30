@@ -1,0 +1,75 @@
+# Replacement and separation, for programs that are sets (Turchin, 1987, page 197).
+#
+# image_of   from the pair of a program h and a set g, to a program that lets out h(x) for each x that g lets out
+# law        any program that respects sets: for equal regular x it gives equal things, and for regular x a regular thing
+# by_law     from a set g to its image under law. law_members is replacement, in Turchin's limited form: a program has to find y from x
+#            law_search is the same when law gives, for each x, a set of all the y that are wanted, so the program may search
+# test       any program that treats equal regular sets alike: it ends on both or on none. by_test lets out the x of g on which test ends
+#            test_members is separation. Turchin's condition is also that a search ends
+# same_set   equal, and both regular
+import sets.programs.given
+
+gen law : 0 -> 1
+gen test : 0 -> 1
+
+# ------------------------------------------------------------ definitions
+# identity = then(fork(right_code, right_code), pev)
+def identity = right_code * right_code * pev ; fork * id ; then
+# its_rule = then(fork(left_code, left_code), seq)
+def its_rule = left_code * left_code * seq ; fork * id ; then
+# its_set = then(fork(left_code, right_code), seq)
+def its_set = left_code * right_code * seq ; fork * id ; then
+# with_moment = then(fork(its_set, right_code), both)
+def with_moment = its_set * right_code * both ; fork * id ; then
+# found = then(fork(with_moment, run_code), seq)
+def found = with_moment * run_code * seq ; fork * id ; then
+# to_run = then(fork(its_rule, found), both)
+def to_run = its_rule * found * both ; fork * id ; then
+# image_code = then(fork(to_run, run_code), seq)
+def image_code = to_run * run_code * seq ; fork * id ; then
+# image_of = then(fork(image_code, same), pev)
+def image_of = image_code * same * pev ; fork * id ; then
+# same_set = and(and(solid, turn(solid)), equals)
+def same_set = solid * solid * equals ; id * turn * id ; and * id ; and
+# members = and(turn(belongs), turn(solid))
+def members = belongs * solid ; turn * turn ; and
+# sends = computes(law)
+def sends = law ; computes
+# by_law = then(fork(law, same), image_of)
+def by_law = law * same * image_of ; fork * id ; then
+# passes = then(computes(test), all)
+def passes = test * all ; computes * id ; then
+# keeps = and(same, passes)
+def keeps = same * passes ; and
+# trying = then(fork(identity, test), both)
+def trying = identity * test * both ; fork * id ; then
+# keeping = then(fork(trying, left_code), seq)
+def keeping = trying * left_code * seq ; fork * id ; then
+# by_test = then(fork(keeping, same), image_of)
+def by_test = keeping * same * image_of ; fork * id ; then
+
+# ------------------------------------------------------------ axioms
+# only(law) = law
+rule law_one : law ; only = law
+# then(law, all) = all
+rule law_some : law * all ; then = all
+# then(all, law) = law
+rule law_fixed : all * law ; then = law
+# or(then(same_set, sends), then(sends, equals)) = then(sends, equals)
+rule sends_equal : same_set * sends * sends * equals ; then * then ; or = sends * equals ; then
+# or(and(solid, sends), turn(solid)) = turn(solid)
+rule sends_solid : solid * sends * solid ; and * turn ; or = solid ; turn
+# only(test) = test
+rule test_one : test ; only = test
+# then(test, all) = all
+rule test_some : test * all ; then = all
+# then(all, test) = test
+rule test_fixed : all * test ; then = test
+# or(then(same_set, passes), passes) = passes
+rule passes_equal : same_set * passes * passes ; then * id ; or = passes
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.law : law ; copy = law * law
+rule drop.law : law ; del = id0
+rule dup.test : test ; copy = test * test
+rule drop.test : test ; del = id0

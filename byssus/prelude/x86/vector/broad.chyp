@@ -1,0 +1,44 @@
+# A 32-byte register as one wire. (Intel's manual, volume 1: 5.14 AVX2.) Only newer processors have these instructions, so a
+# program has to ask first: /proc/cpuinfo says avx2.
+#
+# As in whole.chyp, the wire is one number, here from 0 up to 2^256, with byte 0 lowest. Its halves are what whole.chyp has.
+# These instructions leave their inputs as they were, and one input may come from memory at any address.
+import lib.x86.vector.whole
+
+gen n.16 : 0 -> 1
+gen n.128 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.65536 : 0 -> 1
+gen n.4294967296 : 0 -> 1
+gen n.7235349132933696807194982583513801520701008426120364839270295361446620368895 : 0 -> 1
+gen n.340282366920938463463374607431768211456 : 0 -> 1
+
+let broad.halves = copy ; (id * n.340282366920938463463374607431768211456 ; mod) * (id * n.128 ; shr)
+let broad.join = id * (id * n.128 ; shl) ; add
+
+# --- address, memory -> the 32 bytes there
+def x86.vmovdqu.load = copy * copy ; id * sw * id ; x86.movdqu.load * (id * n.16 * id ; x86.movdqu.load.at) ; broad.join
+def x86.vmovdqu.load.at = add * id ; x86.vmovdqu.load               # address, distance, memory
+
+def x86.vpor.y  = bor
+def x86.vpand.y = band
+def x86.vpcmpeqb.y = broad.halves * broad.halves ; id * sw * id ; x86.pcmpeqb.x * x86.pcmpeqb.x ; broad.join
+# --- 32 bytes, address, distance, memory: the second input is read
+def x86.vpor.load.at = id * x86.vmovdqu.load.at ; x86.vpor.y
+def x86.vpcmpeqb.load.at = id * x86.vmovdqu.load.at ; x86.vpcmpeqb.y
+
+# --- the highest bit of each byte, as a number of 32 bits
+def x86.vpmovmskb.y = broad.halves ; x86.pmovmskb.x * x86.pmovmskb.x ; id * (id * n.16 ; shl) ; add
+
+# --- each half of a register as a table of 16 bytes. (which, table) -> for each byte of `which`, the byte of the table with the
+# number that its lowest 4 bits say, or 0 if its highest bit is 1
+let shuffle.one     = copy * id ; (id * n.128 ; lt) * (id * n.16 ; mod ; id * n.8 ; mul) * id ; id * sw ; id * shr ; id * (id * n.256 ; mod) ; mul
+let shuffle.two     = copy * copy ; id * sw * id ; (id * n.256 ; mod) * id * (id * n.8 ; shr) * id ; shuffle.one * shuffle.one ; id * (id * n.8 ; shl) ; add
+let shuffle.four    = copy * copy ; id * sw * id ; (id * n.65536 ; mod) * id * (id * n.16 ; shr) * id ; shuffle.two * shuffle.two ; id * (id * n.16 ; shl) ; add
+let shuffle.eight   = copy * copy ; id * sw * id ; (id * n.4294967296 ; mod) * id * (id * n.32 ; shr) * id ; shuffle.four * shuffle.four ; id * (id * n.32 ; shl) ; add
+let shuffle.sixteen = copy * copy ; id * sw * id ; (id * n.18446744073709551616 ; mod) * id * (id * n.64 ; shr) * id ; shuffle.eight * shuffle.eight ; id * (id * n.64 ; shl) ; add
+def x86.vpshufb.y = broad.halves * broad.halves ; id * sw * id ; shuffle.sixteen * shuffle.sixteen ; broad.join
+
+# --- every 2 bytes as a number, 4 bits down
+def x86.vpsrlw.four.y = id * n.4 ; shr ; id * n.7235349132933696807194982583513801520701008426120364839270295361446620368895 ; band

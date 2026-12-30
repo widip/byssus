@@ -1,0 +1,123 @@
+"""Rules that nobody proved: `check` has to notice when one of them is false. The files in zero_is_one/ prove 0 = 1."""
+import random
+import shutil
+from pathlib import Path
+
+import pytest
+
+from byssus import check
+from byssus.check import check_file, one_sided, quick, try_rule
+from byssus.loader import load
+from byssus.runtime import Runtime
+from byssus.specialize import PRELUDE
+
+HERE = Path(__file__).parent
+
+
+@pytest.fixture
+def judged(tmp_path):
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+
+    def judge(text):
+        (tmp_path / 'x.chyp').write_text(text)
+        return quick(lambda: check_file(str(tmp_path / 'x.chyp')))
+    return judge
+
+
+@pytest.mark.parametrize('file, why', [
+    ('1-false-for-one-number', 'rule never is false: on n.123456789'),
+    ('2-answers-that-take-too-long', 'rule climb_is_zero may be false'),
+    ('3-another-name', 'it may never end: it calls forever'),
+    ('4-checked', 'rule drop_hidden erases hidden'),
+])
+def test_zero_is_not_one(judged, file, why):
+    r = judged((HERE / 'zero_is_one' / f'{file}.chyp').read_text())
+    assert not r.ok and why in ' '.join(e[2] for e in r.errors)
+
+
+@pytest.mark.parametrize('rule', [
+    'id * n.4096 ; lt = id * n.4097 ; lt',                                 # false for 4096
+    'copy ; id * (id * n.1 ; add) ; lt = del ; n.0',
+    'id * id ; eq = del * del ; n.0',                                      # false where both are the same
+])
+def test_a_law_that_is_almost_true(judged, rule):
+    r = judged(f'import lib.run\ngen n.4096 : 0 -> 1\ngen n.4097 : 0 -> 1\nrule almost : {rule}\n')
+    assert not r.ok and 'almost is false' in r.errors[0][2]
+
+
+def test_numbers_inside_definitions_count(judged):
+    r = judged('import lib.run\ngen n.777777 : 0 -> 1\ngen n.5 : 0 -> 1\ndef odd = id * n.777777 ; eq\ngen f : 1 -> 1\ndef f = odd ; id * n.5 ; mul\nrule almost : f = del ; n.0\n')
+    assert not r.ok and 'n.777777' in r.errors[0][2]
+
+
+def test_slow_is_not_false(judged, monkeypatch):
+    """A program that ends, but not soon: nothing is wrong, and nothing was confirmed."""
+    monkeypatch.setattr(check, 'SECONDS', 0.0001)
+    r = judged('import lib.laws\nimport lib.category.numbers.induction\nrule slow : nat.where ; del = nat.where ; del\n')
+    assert r.ok
+
+
+def sided(file):
+    prog = load(f'{PRELUDE}/{file}')
+    return one_sided(prog, set(prog.state.stated))
+
+
+def test_which_rules_run_a_program_on_one_side_only():
+    assert sided('laws.chyp') == {'run_ite'}
+    assert sided('category/numbers/induction.chyp') == {'run_ite', 'induction_nat', 'induction_list'}
+
+
+@pytest.mark.parametrize('name', ['induction_nat', 'something'])
+def test_induction_needs_a_program_that_ends_whatever_its_name(judged, name):
+    text = (Path(PRELUDE) / 'category/numbers/induction.chyp').read_text().replace('induction_nat', name)
+    forever = ('gen quote.forever : 0 -> 1\ngen quote.zero : 0 -> 1\ngen forever : 1 -> 1\ndef forever = forever ; id * n.1 ; add\ndef zero = del ; n.0\n'
+               'rewrite use : quote.forever * quote.zero * quote.zero * id ; id * del * del * nat ; run\n  = quote.forever * quote.zero * quote.zero * id ; '
+               + text.split(f'rule {name} : ')[1].split('\n  = ')[1].split('\n')[0] + f' by {name}\n')
+    r = judged(text + forever)
+    assert not r.ok and f'{name} only holds for programs that end' in ' '.join(e[2] for e in r.errors)
+
+
+def test_wrong_boxes_are_noticed():
+    """One box of a true law is exchanged. Most of these laws are false only near the numbers in them."""
+    from byssus.kernel.rule import Rule
+    prog = load(f'{PRELUDE}/x86/flags/ranges.chyp')
+    rt, rng = Runtime(prog), random.Random(5)
+    other = {'x86_less': 'x86_below', 'x86_below': 'x86_less', 'x86_and': 'x86_or', 'x86_or': 'x86_and', 'x86_add64': 'x86_sub64'}
+    found = tried = 0
+    names = [n for n in prog.state.stated if prog.state.where[n][0] == prog.path]
+    for n in rng.sample(names, len(names)):
+        rule = prog.state.rules[n]
+        g = rule.rhs.copy()
+        e = next((e for e in g.edges() if str(g.edge_data(e).value) in other), None)
+        if e is None or tried == 12:
+            continue
+        g.edge_data(e).value = other[str(g.edge_data(e).value)]
+        tried += 1
+        found += try_rule(prog, rt, Rule(rule.lhs, g, 'wrong'))[0] == 'false'
+    assert tried >= 8 and found >= tried - 1
+
+
+def test_programs_inside_a_pair(tmp_path):
+    """A box may get the program that it runs inside a pair. What counts is that program, not the pair."""
+    text = '''import lib.run
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen quote.fine : 0 -> 1
+gen quote.forever : 0 -> 1
+gen forever : 1 -> 1
+def fine = snd
+def forever = forever
+def apply = copy ; fst * snd ; run
+rule one_side : id * id ; cons ; copy ; apply * del ; copy ; eq = del * del ; n.1
+rewrite here :
+  PROGRAM * id ; cons ; copy ; apply * del ; copy ; eq
+  = PROGRAM * id ; del * del ; n.1 by one_side
+'''
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    said = []
+    for program in ('quote.fine', 'quote.forever'):
+        path = tmp_path / f'{program[6:]}.chyp'
+        path.write_text(text.replace('PROGRAM', program))
+        said.append(' '.join(m for _, _, m in check_file(str(path)).errors))
+    assert 'one_side only holds' not in said[0]
+    assert 'one_side only holds' in said[1]

@@ -1,0 +1,39 @@
+# Which instruction does what, for `byssus compile`: sums, differences and products.
+#
+# `compile` rewrites every piece of a program with the rules in the files pick_checked.chyp, in the order
+# of lib/x86/pick_checked.chyp, until only boxes that are instructions are left.
+#
+# A box x86.imulq is the instruction `imulq`; what it computes is in instructions.chyp of its group.
+# Its inputs are the operands as in the assembly text: first the source, then the
+# destination. A second word in the name of a box says what goes with the instruction:
+#     .jo      then jump to the end of the program if the answer does not fit in 64 bits
+#     .load    the source is in memory, at this address
+#     .store   the destination is in memory, at this address
+# What Python still chooses is which register holds what, and so the `movq` between them.
+import lib.x86.copying
+import lib.native
+
+gen n.64 : 0 -> 1
+
+let answer = id * del * del * del * del        # without the flags
+let both = copy * copy ; id * sw * id
+
+def x86.addq.jo  = both ; (x86.addq  ; answer) * add ; agree
+def x86.subq.jo  = both ; (x86.subq  ; answer) * (sw ; sub) ; agree
+def x86.imulq.jo = both ; (x86.imulq ; answer) * mul ; agree
+
+rule pick_add : add ; fits = sw ; x86.addq.jo
+rewrite pick_sub : sub ; fits
+  = n.64 * copy * copy ; id * id * sw * id ; id * sub * sub ; wrap * id ; agree by simp(+nodefs, fits_def, copy_sub)
+  = sw ; x86.subq.jo by simp(+nodefs, x86.subq.jo_def, x86.subq_def, x86_sub64_def, del_n0, dup_wrap, drop_wrap, dup_n.64, copy_sub, drop_n.64, del_sub, copy_assoc, copy_del_l)
+rule pick_mul : mul ; fits = sw ; x86.imulq.jo
+
+# --- a sum or difference that is cut to 64 bits is what the instruction computes
+rewrite pick_add_wrap : n.64 * add ; wrap
+  = sw ; x86.addq ; answer by simp(+nodefs, x86.addq_def, x86_add64_def, del_n0, drop_x86_undefined, dup_wrap, drop_wrap, dup_n.64, copy_add, drop_n.64, del_add, copy_assoc, copy_del_l, copy_del_r)
+rule pick_sub_wrap : n.64 * sub ; wrap = sw ; x86.subq ; answer
+
+# --- operands that may change places. Used where that saves an instruction: a constant can be a
+# source, but not a destination.
+rule turn_add_jo : sw ; x86.addq.jo  = x86.addq.jo
+rule turn_mul_jo : sw ; x86.imulq.jo = x86.imulq.jo

@@ -1,0 +1,30 @@
+# Optimizing bit counts: the usual way to count the bits that are 1, with masks and a product, is `popcntq`.
+#
+# Only with --march x86-64-v2 or later, since older processors do not have it. The rules look for
+#
+#     x = x - ((x >> 1) & 0x5555...);
+#     x = (x & 0x3333...) + ((x >> 2) & 0x3333...);
+#     x = (x + (x >> 4)) & 0x0f0f...;
+#     x * 0x0101... >> 56
+#
+# the way gcc writes it with -O2, and with -O0.
+import lib.x86
+
+gen n.2 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.56 : 0 -> 1
+gen n.72340172838076673 : 0 -> 1
+gen n.1085102592571150095 : 0 -> 1
+gen n.3689348814741910323 : 0 -> 1
+gen n.6148914691236517205 : 0 -> 1
+
+rule count_bits_O2 :
+  copy ; id * ((x86_low64 * n.1 ; x86_shr64) * n.6148914691236517205 ; x86_and) ; x86_sub64 ;
+  copy ; (id * n.3689348814741910323 ; x86_and) * ((id * n.2 ; x86_shr64) * n.3689348814741910323 ; x86_and) ; x86_add64 ;
+  copy ; ((id * n.4 ; x86_shr64) * id ; x86_add64) * n.1085102592571150095 ; x86_and ; id * n.72340172838076673 ; x86_mul64 ; id * n.56 ; x86_shr64
+  = x86_popcnt64
+rule count_bits_O0 :
+  copy ; id * (n.6148914691236517205 * (x86_low64 * n.1 ; x86_shr64) ; x86_and) ; x86_sub64 ;
+  copy ; (n.3689348814741910323 * x86_low64 ; x86_and) * (n.3689348814741910323 * (x86_low64 * n.2 ; x86_shr64) ; x86_and) ; x86_add64 ;
+  copy ; n.1085102592571150095 * ((x86_low64 * n.4 ; x86_shr64) * id ; x86_add64) ; x86_and ; id * n.72340172838076673 ; x86_mul64 ; id * n.56 ; x86_shr64
+  = x86_popcnt64

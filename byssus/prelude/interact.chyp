@@ -1,0 +1,103 @@
+# A program and the world as two processes that talk to each other.
+#
+# In process.chyp the world (memory, what comes in and what was printed) goes from box to box. Here the program never has the world.
+# It is a process of stateful.chyp: each step takes an answer and gives a request, and the world is another process, whose
+# steps take the request and give the answer:
+#
+#     the program:   (state . answer)  -> (next state . request)
+#     the world:     (world . request) -> (next world . answer)
+#
+#     request            what the world does                                              its answer
+#     (print . value)    writes any value and ends the line                               0
+#     (write . value)    writes any value                                                 0
+#     (ask . value)      writes the value and a space, and reads a number, as `read`      the number, or `end`
+#     (read . 0)         reads the next line, which has a whole number                    the number, or `end` when nothing is left
+#     (line . 0)         reads the next line                                              the list of its characters, or `end`
+#     (text . list)      writes these characters, and nothing after them                  0
+#     (exit . status)    the end
+#     anything else      nothing: the program only takes a step                           0
+#
+#     def main = del * del * id ; my.program * id ; interact
+#
+# So a program that was made a moment ago, or comes out of a list, can print and read too, also in a native program.
+import lib.run
+import lib.list
+import lib.process
+import lib.stateful
+
+gen s.print : 0 -> 1
+gen s.write : 0 -> 1
+gen s.ask : 0 -> 1
+gen s.read : 0 -> 1
+gen s.line : 0 -> 1
+gen s.text : 0 -> 1
+gen s.exit : 0 -> 1
+gen s.end : 0 -> 1
+gen quote.interact.print : 0 -> 1
+gen quote.interact.write : 0 -> 1
+gen quote.interact.ask : 0 -> 1
+gen quote.interact.read : 0 -> 1
+gen quote.interact.nothing : 0 -> 1
+gen quote.interact.is.write : 0 -> 1
+gen quote.interact.is.ask : 0 -> 1
+gen quote.interact.is.read : 0 -> 1
+gen quote.interact.world : 0 -> 1
+gen quote.interact.end : 0 -> 1
+gen quote.interact.more : 0 -> 1
+gen quote.interact.line : 0 -> 1
+gen quote.interact.text : 0 -> 1
+gen quote.interact.is.line : 0 -> 1
+gen quote.interact.is.text : 0 -> 1
+gen quote.interact.line.none : 0 -> 1
+gen quote.interact.line.some : 0 -> 1
+gen quote.interact.bytes.more : 0 -> 1
+gen quote.interact.bytes.end : 0 -> 1
+gen quote.interact.text.one : 0 -> 1
+gen interact.bytes : 1 -> 1
+gen interact.loop : 1 -> 1
+
+# ------------------------------------------------------------ requests
+def to.print = s.print * id ; cons
+def to.write = s.write * id ; cons
+def to.ask = s.ask * id ; cons
+def to.read = s.read * n.0 ; cons
+def to.line = s.line * n.0 ; cons
+def to.text = s.text * id ; cons
+def to.exit = s.exit * id ; cons
+
+# ------------------------------------------------------------ one step of the world
+# These take (request . world) and give (answer . world). They are the boxes of process.chyp.
+let interact.open = unpair ; snd * id                      # -> the value of the request, world
+def interact.print = interact.open ; print.value
+def interact.write = interact.open ; write.value ; n.0 * id ; cons
+def interact.read = snd ; read.number ; id * id * s.end * id ; ite * id ; cons        # read.number: 1 or 0, the number, world
+def interact.ask = interact.open ; write.value ; write.space ; n.0 * id ; cons ; interact.read
+# (how many . (the characters after them . world)) -> (all characters . world). They are at read.room, which the next line uses again
+def interact.bytes.end = snd
+def interact.bytes.more = unpair ; (id * n.1 ; sub) * unpair ; copy * id * id ; id * (read.room * id ; add) * sw ; id * read.byte * id ; id * id * sw ; id * cons * id ; pair3 ; interact.bytes
+def interact.bytes = copy ; (fst * quote.interact.bytes.more * quote.interact.bytes.end ; ite) * id ; run
+def interact.line.none = snd ; s.end * id ; cons
+def interact.line.some = unpair ; id * (n.0 * id ; cons) ; cons ; interact.bytes
+def interact.line = snd ; read.line ; copy * id ; ((id * n.0 ; lt) * quote.interact.line.none * quote.interact.line.some ; ite) * cons ; run
+# (characters . world)
+def interact.text.one = unpair ; write.char
+def interact.text.loop = unpair ; quote.interact.text.one * id * id ; list.each ; n.0 * id ; cons
+def interact.text = interact.open ; cons ; interact.text.loop
+def interact.nothing = snd ; n.0 * id ; cons
+def interact.is.text = copy ; ((fst ; fst ; id * s.text ; eq) * quote.interact.text * quote.interact.nothing ; ite) * id ; run
+def interact.is.line = copy ; ((fst ; fst ; id * s.line ; eq) * quote.interact.line * quote.interact.is.text ; ite) * id ; run
+def interact.is.read = copy ; ((fst ; fst ; id * s.read ; eq) * quote.interact.read * quote.interact.is.line ; ite) * id ; run
+def interact.is.ask = copy ; ((fst ; fst ; id * s.ask ; eq) * quote.interact.ask * quote.interact.is.read ; ite) * id ; run
+def interact.is.write = copy ; ((fst ; fst ; id * s.write ; eq) * quote.interact.write * quote.interact.is.ask ; ite) * id ; run
+def interact.world = copy ; ((fst ; fst ; id * s.print ; eq) * quote.interact.print * quote.interact.is.write ; ite) * id ; run
+# --- the same as a process of stateful.chyp: (world . request) -> (next world . answer)
+def world.process = quote.interact.world ; state.world
+
+# ------------------------------------------------------------ both together, until the program wants to stop
+# (program . (request . world)) -> (status . world)
+def interact.end = snd ; unpair ; snd * id ; cons
+def interact.more = unpair ; id * interact.world ; cons ; interact.loop
+# (program . (answer . world)) -> (status . world)
+def interact.loop = unpair3 ; state.run * id ; id * copy * id ; id * (fst ; id * s.exit ; eq) * cons ; sw * id ; (id * quote.interact.end * quote.interact.more ; ite) * cons ; run
+# --- program, world -> (status . world). The first answer that the program gets is 0
+def interact = id * (n.0 * id ; cons) ; cons ; interact.loop

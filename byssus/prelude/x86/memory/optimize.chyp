@@ -1,0 +1,130 @@
+# Optimizing memory: reading back what was stored. All of it is proved from x86/memory/laws.chyp.
+#
+# value, address, memory -> the value cut to the size of the store, and the memory after it.
+# The rules that end in _last are for when nothing else needs that memory. Rules for addresses
+# that are apart are proved where they are needed, for the addresses at hand (x86/memory.py).
+import lib.x86.memory.laws
+
+# --- 64 bits
+rewrite load_stored_last :
+  id * copy * id ; sw * id * id ; id * x86_store64 ; x86_load64
+  = n.8 * id * copy * id ; sw[2, 0, 1] * id * id ; cons * x86_store64 ; peek by x86_load64_def
+  = sw * id ; n.8 * copy * n.8 * id * id ; sw * id * id * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek by x86_store64_def
+  = sw * id ; n.8 * copy * id * id ; sw * id * id * id ; id * copy * id * id * id ; id * id * sw * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek by -dup_n.8
+  = n.8 * copy * n.8 * copy * id ; id * id * sw * id * id * id ; copy * id * id * id * id * id * id ; id * id * id * id * sw * id * id ; mem.size * copy * id * id * id * id * id * id ; id * id * sw[2, 1, 3, 0] * sw * id ; id * mul * id * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * wrap * cons * cons * id * id ; id * id * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by peek_back
+  = n.8 * copy * n.8 * n.8 * copy * id ; sw * sw * id * id * id * id ; id * mem.size * id * id * copy * id * id * id ; sw * sw[2, 0, 1] * sw * id * id ; id * id * mul * id * id * copy * id * id ; id * sw * sw[1, 2, 0] * sw * id ; id * wrap * cons * id * cons * id ; id * id * id * sw * id ; id * id * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by dup_n.8
+  = copy * n.8 * n.8 * n.1 * copy * id ; id * sw * id * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * sw[2, 0, 4, 1, 5, 3] * id * id ; id * mul * id * id * id * copy * id * id ; sw * id * sw[1, 2, 0] * sw * id ; wrap * id * cons * id * cons * id ; id * id * id * sw * id ; id * id * id * cons * id ; id * id * id * poke ; sw * id * id ; id * id * peek ; ite by mem.size_n.8
+  = copy * n.8 * n.8 * copy * id ; id * sw * id * id * id * id ; id * id * id * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id ; id * mul * id * id * copy * id * id ; sw * sw[1, 2, 0] * sw * id ; wrap * cons * id * cons * id ; id * id * sw * id ; id * id * cons * id ; id * id * poke ; id * peek ; id * del by ite_1
+  = n.8 * copy * copy * n.8 * n.8 * id ; id * sw[2, 1, 3, 0] * id * id * id ; copy * id * id * id * id * mul * id ; sw[2, 0, 4, 1, 3] * sw * id ; cons * cons * id * wrap * id ; id * id * id * sw ; id * cons * id * id ; id * poke * id ; peek * id ; del * id by dup_n.8
+  = sw * id ; n.8 * copy * n.8 * n.8 * copy * n.8 * id ; sw * id * id * sw[2, 0, 3, 1] * id ; cons * cons * id * mul * id * id ; id * cons * wrap * id ; id * id * sw ; id * poke * id ; peek * id ; del * id by dup_n.8
+  = sw * id ; n.8 * n.8 * n.8 * copy * copy * n.8 * id ; sw[3, 0, 1, 2] * sw * sw * id ; cons * mul * id * cons * id * id ; del * wrap * cons * id ; id * poke ; id * del by drop_peek
+  = n.8 * n.8 * n.8 * copy * n.8 * copy * id ; id * id * id * id * sw[2, 3, 1, 0] * id ; del * mul * id * del * cons * id * id ; wrap * cons * id ; id * poke ; id * del by del_cons
+  = n.8 * n.8 * n.8 * copy * n.8 * id * id ; id * id * id * id * sw[2, 1, 0] * id ; del * mul * id * cons * id * id ; wrap * cons * id ; id * poke ; id * del by copy_del_l
+  = sw[2, 0, 1] ; n.8 * n.8 * n.8 * del * copy * n.8 * id ; id * id * id * id * sw[2, 1, 0] ; del * mul * id * cons * id ; wrap * cons ; id * del by drop_poke
+  = sw[2, 0, 1] ; n.8 * n.8 * del * copy * n.8 * id ; id * id * id * sw[2, 1, 0] ; mul * id * cons * id ; wrap * cons ; id * del by drop_n.8
+  = sw[1, 2, 0] ; n.8 * id * del * copy * n.8 * n.8 ; sw[3, 1, 0, 4, 5, 2] ; del * cons * mul * id ; del * wrap by del_cons
+  = sw[1, 2, 0] ; id * n.8 * del * n.8 * n.8 * id ; cons * mul * id ; del * wrap by copy_del_r
+  = sw[1, 2, 0] ; n.8 * del * n.8 * del * n.8 * id ; del * mul * id ; wrap by del_cons
+  = sw[1, 2, 0] ; n.8 * del * n.8 * del * id ; mul * id ; wrap by drop_n.8
+  = sw[1, 2, 0] ; n.64 * del * del * id ; wrap by mul_n.8_n.8
+  = x86_low64 * del * del by -x86_low64_def
+rewrite load_stored :
+  id * copy * id ; sw * id * id ; id * x86_store64 ; id * copy ; x86_load64 * id
+  = copy * copy * copy ; id * sw * id * id * id ; id * id * id * copy * id * id ; sw * sw[1, 3, 0, 2] * id ; id * x86_store64 * x86_store64 ; x86_load64 * id by dup_x86_store64
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * copy * id * x86_store64 ; sw * id * id * id ; id * x86_store64 * id ; x86_load64 * id by -copy_assoc
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; x86_low64 * del * del * x86_store64 by load_stored_last
+  = copy * copy * id ; id * sw * id * id ; x86_low64 * del * x86_store64 by copy_del_l
+  = copy * id * id ; x86_low64 * x86_store64 by copy_del_l
+
+# --- 8 bits
+rewrite load_stored8_last :
+  id * copy * id ; sw * id * id ; id * x86_store8 ; x86_load8
+  = n.1 * id * copy * id ; sw[2, 0, 1] * id * id ; cons * x86_store8 ; peek by x86_load8_def
+  = sw * id ; n.1 * copy * n.1 * id * id ; sw * id * id * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek by x86_store8_def
+  = sw * id ; n.1 * copy * id * id ; sw * id * id * id ; id * copy * id * id * id ; id * id * sw * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek by -dup_n.1
+  = n.1 * copy * n.8 * copy * id ; id * id * sw * id * id * id ; copy * id * id * id * id * id * id ; id * id * id * id * sw * id * id ; mem.size * copy * id * id * id * id * id * id ; id * id * sw[2, 1, 3, 0] * sw * id ; id * mul * id * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * wrap * cons * cons * id * id ; id * id * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by peek_back
+  = n.1 * copy * n.8 * n.1 * copy * id ; sw * sw * id * id * id * id ; id * mem.size * id * id * copy * id * id * id ; sw * sw[2, 0, 1] * sw * id * id ; id * id * mul * id * id * copy * id * id ; id * sw * sw[1, 2, 0] * sw * id ; id * wrap * cons * id * cons * id ; id * id * id * sw * id ; id * id * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by dup_n.1
+  = copy * n.8 * n.1 * n.1 * copy * id ; id * sw * id * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * sw[2, 0, 4, 1, 5, 3] * id * id ; id * mul * id * id * id * copy * id * id ; sw * id * sw[1, 2, 0] * sw * id ; wrap * id * cons * id * cons * id ; id * id * id * sw * id ; id * id * id * cons * id ; id * id * id * poke ; sw * id * id ; id * id * peek ; ite by mem.size_n.1
+  = copy * n.8 * n.1 * copy * id ; id * sw * id * id * id * id ; id * id * id * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id ; id * mul * id * id * copy * id * id ; sw * sw[1, 2, 0] * sw * id ; wrap * cons * id * cons * id ; id * id * sw * id ; id * id * cons * id ; id * id * poke ; id * peek ; id * del by ite_1
+  = n.1 * copy * copy * n.1 * n.8 * id ; id * sw[2, 1, 3, 0] * id * id * id ; copy * id * id * id * id * mul * id ; sw[2, 0, 4, 1, 3] * sw * id ; cons * cons * id * wrap * id ; id * id * id * sw ; id * cons * id * id ; id * poke * id ; peek * id ; del * id by dup_n.1
+  = sw * id ; n.1 * copy * n.1 * n.1 * copy * n.8 * id ; sw * id * id * sw[2, 0, 3, 1] * id ; cons * cons * id * mul * id * id ; id * cons * wrap * id ; id * id * sw ; id * poke * id ; peek * id ; del * id by dup_n.1
+  = sw * id ; n.1 * n.1 * n.8 * copy * copy * n.1 * id ; sw[3, 0, 1, 2] * sw * sw * id ; cons * mul * id * cons * id * id ; del * wrap * cons * id ; id * poke ; id * del by drop_peek
+  = n.1 * n.1 * n.8 * copy * n.1 * copy * id ; id * id * id * id * sw[2, 3, 1, 0] * id ; del * mul * id * del * cons * id * id ; wrap * cons * id ; id * poke ; id * del by del_cons
+  = n.1 * n.1 * n.8 * copy * n.1 * id * id ; id * id * id * id * sw[2, 1, 0] * id ; del * mul * id * cons * id * id ; wrap * cons * id ; id * poke ; id * del by copy_del_l
+  = sw[2, 0, 1] ; n.1 * n.1 * n.8 * del * copy * n.1 * id ; id * id * id * id * sw[2, 1, 0] ; del * mul * id * cons * id ; wrap * cons ; id * del by drop_poke
+  = sw[2, 0, 1] ; n.1 * n.8 * del * copy * n.1 * id ; id * id * id * sw[2, 1, 0] ; mul * id * cons * id ; wrap * cons ; id * del by drop_n.1
+  = sw[1, 2, 0] ; n.1 * id * del * copy * n.1 * n.8 ; sw[3, 1, 0, 4, 5, 2] ; del * cons * mul * id ; del * wrap by del_cons
+  = sw[1, 2, 0] ; id * n.1 * del * n.1 * n.8 * id ; cons * mul * id ; del * wrap by copy_del_r
+  = sw[1, 2, 0] ; n.1 * del * n.1 * del * n.8 * id ; del * mul * id ; wrap by del_cons
+  = sw[1, 2, 0] ; n.1 * del * n.8 * del * id ; mul * id ; wrap by drop_n.1
+  = sw[1, 2, 0] ; n.8 * del * del * id ; wrap by mul_n.1_n.8
+  = x86_low8 * del * del by -x86_low8_def
+rewrite load_stored8 :
+  id * copy * id ; sw * id * id ; id * x86_store8 ; id * copy ; x86_load8 * id
+  = copy * copy * copy ; id * sw * id * id * id ; id * id * id * copy * id * id ; sw * sw[1, 3, 0, 2] * id ; id * x86_store8 * x86_store8 ; x86_load8 * id by dup_x86_store8
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * copy * id * x86_store8 ; sw * id * id * id ; id * x86_store8 * id ; x86_load8 * id by -copy_assoc
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; x86_low8 * del * del * x86_store8 by load_stored8_last
+  = copy * copy * id ; id * sw * id * id ; x86_low8 * del * x86_store8 by copy_del_l
+  = copy * id * id ; x86_low8 * x86_store8 by copy_del_l
+
+# --- 16 bits
+rewrite load_stored16_last :
+  id * copy * id ; sw * id * id ; id * x86_store16 ; x86_load16
+  = n.2 * id * copy * id ; sw[2, 0, 1] * id * id ; cons * x86_store16 ; peek by x86_load16_def
+  = sw * id ; n.2 * copy * n.2 * id * id ; sw * id * id * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek by x86_store16_def
+  = sw * id ; n.2 * copy * id * id ; sw * id * id * id ; id * copy * id * id * id ; id * id * sw * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek by -dup_n.2
+  = n.2 * copy * n.8 * copy * id ; id * id * sw * id * id * id ; copy * id * id * id * id * id * id ; id * id * id * id * sw * id * id ; mem.size * copy * id * id * id * id * id * id ; id * id * sw[2, 1, 3, 0] * sw * id ; id * mul * id * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * wrap * cons * cons * id * id ; id * id * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by peek_back
+  = n.2 * copy * n.8 * n.2 * copy * id ; sw * sw * id * id * id * id ; id * mem.size * id * id * copy * id * id * id ; sw * sw[2, 0, 1] * sw * id * id ; id * id * mul * id * id * copy * id * id ; id * sw * sw[1, 2, 0] * sw * id ; id * wrap * cons * id * cons * id ; id * id * id * sw * id ; id * id * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by dup_n.2
+  = copy * n.8 * n.2 * n.1 * copy * id ; id * sw * id * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * sw[2, 0, 4, 1, 5, 3] * id * id ; id * mul * id * id * id * copy * id * id ; sw * id * sw[1, 2, 0] * sw * id ; wrap * id * cons * id * cons * id ; id * id * id * sw * id ; id * id * id * cons * id ; id * id * id * poke ; sw * id * id ; id * id * peek ; ite by mem.size_n.2
+  = copy * n.8 * n.2 * copy * id ; id * sw * id * id * id * id ; id * id * id * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id ; id * mul * id * id * copy * id * id ; sw * sw[1, 2, 0] * sw * id ; wrap * cons * id * cons * id ; id * id * sw * id ; id * id * cons * id ; id * id * poke ; id * peek ; id * del by ite_1
+  = n.2 * copy * copy * n.2 * n.8 * id ; id * sw[2, 1, 3, 0] * id * id * id ; copy * id * id * id * id * mul * id ; sw[2, 0, 4, 1, 3] * sw * id ; cons * cons * id * wrap * id ; id * id * id * sw ; id * cons * id * id ; id * poke * id ; peek * id ; del * id by dup_n.2
+  = sw * id ; n.2 * copy * n.2 * n.2 * copy * n.8 * id ; sw * id * id * sw[2, 0, 3, 1] * id ; cons * cons * id * mul * id * id ; id * cons * wrap * id ; id * id * sw ; id * poke * id ; peek * id ; del * id by dup_n.2
+  = sw * id ; n.2 * n.2 * n.8 * copy * copy * n.2 * id ; sw[3, 0, 1, 2] * sw * sw * id ; cons * mul * id * cons * id * id ; del * wrap * cons * id ; id * poke ; id * del by drop_peek
+  = n.2 * n.2 * n.8 * copy * n.2 * copy * id ; id * id * id * id * sw[2, 3, 1, 0] * id ; del * mul * id * del * cons * id * id ; wrap * cons * id ; id * poke ; id * del by del_cons
+  = n.2 * n.2 * n.8 * copy * n.2 * id * id ; id * id * id * id * sw[2, 1, 0] * id ; del * mul * id * cons * id * id ; wrap * cons * id ; id * poke ; id * del by copy_del_l
+  = sw[2, 0, 1] ; n.2 * n.2 * n.8 * del * copy * n.2 * id ; id * id * id * id * sw[2, 1, 0] ; del * mul * id * cons * id ; wrap * cons ; id * del by drop_poke
+  = sw[2, 0, 1] ; n.2 * n.8 * del * copy * n.2 * id ; id * id * id * sw[2, 1, 0] ; mul * id * cons * id ; wrap * cons ; id * del by drop_n.2
+  = sw[1, 2, 0] ; n.2 * id * del * copy * n.2 * n.8 ; sw[3, 1, 0, 4, 5, 2] ; del * cons * mul * id ; del * wrap by del_cons
+  = sw[1, 2, 0] ; id * n.2 * del * n.2 * n.8 * id ; cons * mul * id ; del * wrap by copy_del_r
+  = sw[1, 2, 0] ; n.2 * del * n.2 * del * n.8 * id ; del * mul * id ; wrap by del_cons
+  = sw[1, 2, 0] ; n.2 * del * n.8 * del * id ; mul * id ; wrap by drop_n.2
+  = sw[1, 2, 0] ; n.16 * del * del * id ; wrap by mul_n.2_n.8
+  = x86_low16 * del * del by -x86_low16_def
+rewrite load_stored16 :
+  id * copy * id ; sw * id * id ; id * x86_store16 ; id * copy ; x86_load16 * id
+  = copy * copy * copy ; id * sw * id * id * id ; id * id * id * copy * id * id ; sw * sw[1, 3, 0, 2] * id ; id * x86_store16 * x86_store16 ; x86_load16 * id by dup_x86_store16
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * copy * id * x86_store16 ; sw * id * id * id ; id * x86_store16 * id ; x86_load16 * id by -copy_assoc
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; x86_low16 * del * del * x86_store16 by load_stored16_last
+  = copy * copy * id ; id * sw * id * id ; x86_low16 * del * x86_store16 by copy_del_l
+  = copy * id * id ; x86_low16 * x86_store16 by copy_del_l
+
+# --- 32 bits
+rewrite load_stored32_last :
+  id * copy * id ; sw * id * id ; id * x86_store32 ; x86_load32
+  = n.4 * id * copy * id ; sw[2, 0, 1] * id * id ; cons * x86_store32 ; peek by x86_load32_def
+  = sw * id ; n.4 * copy * n.4 * id * id ; sw * id * id * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek by x86_store32_def
+  = sw * id ; n.4 * copy * id * id ; sw * id * id * id ; id * copy * id * id * id ; id * id * sw * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek by -dup_n.4
+  = n.4 * copy * n.8 * copy * id ; id * id * sw * id * id * id ; copy * id * id * id * id * id * id ; id * id * id * id * sw * id * id ; mem.size * copy * id * id * id * id * id * id ; id * id * sw[2, 1, 3, 0] * sw * id ; id * mul * id * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * wrap * cons * cons * id * id ; id * id * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by peek_back
+  = n.4 * copy * n.8 * n.4 * copy * id ; sw * sw * id * id * id * id ; id * mem.size * id * id * copy * id * id * id ; sw * sw[2, 0, 1] * sw * id * id ; id * id * mul * id * id * copy * id * id ; id * sw * sw[1, 2, 0] * sw * id ; id * wrap * cons * id * cons * id ; id * id * id * sw * id ; id * id * id * cons * id ; id * id * id * poke ; id * id * peek ; ite by dup_n.4
+  = copy * n.8 * n.4 * n.1 * copy * id ; id * sw * id * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * sw[2, 0, 4, 1, 5, 3] * id * id ; id * mul * id * id * id * copy * id * id ; sw * id * sw[1, 2, 0] * sw * id ; wrap * id * cons * id * cons * id ; id * id * id * sw * id ; id * id * id * cons * id ; id * id * id * poke ; sw * id * id ; id * id * peek ; ite by mem.size_n.4
+  = copy * n.8 * n.4 * copy * id ; id * sw * id * id * id * id ; id * id * id * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id ; id * mul * id * id * copy * id * id ; sw * sw[1, 2, 0] * sw * id ; wrap * cons * id * cons * id ; id * id * sw * id ; id * id * cons * id ; id * id * poke ; id * peek ; id * del by ite_1
+  = n.4 * copy * copy * n.4 * n.8 * id ; id * sw[2, 1, 3, 0] * id * id * id ; copy * id * id * id * id * mul * id ; sw[2, 0, 4, 1, 3] * sw * id ; cons * cons * id * wrap * id ; id * id * id * sw ; id * cons * id * id ; id * poke * id ; peek * id ; del * id by dup_n.4
+  = sw * id ; n.4 * copy * n.4 * n.4 * copy * n.8 * id ; sw * id * id * sw[2, 0, 3, 1] * id ; cons * cons * id * mul * id * id ; id * cons * wrap * id ; id * id * sw ; id * poke * id ; peek * id ; del * id by dup_n.4
+  = sw * id ; n.4 * n.4 * n.8 * copy * copy * n.4 * id ; sw[3, 0, 1, 2] * sw * sw * id ; cons * mul * id * cons * id * id ; del * wrap * cons * id ; id * poke ; id * del by drop_peek
+  = n.4 * n.4 * n.8 * copy * n.4 * copy * id ; id * id * id * id * sw[2, 3, 1, 0] * id ; del * mul * id * del * cons * id * id ; wrap * cons * id ; id * poke ; id * del by del_cons
+  = n.4 * n.4 * n.8 * copy * n.4 * id * id ; id * id * id * id * sw[2, 1, 0] * id ; del * mul * id * cons * id * id ; wrap * cons * id ; id * poke ; id * del by copy_del_l
+  = sw[2, 0, 1] ; n.4 * n.4 * n.8 * del * copy * n.4 * id ; id * id * id * id * sw[2, 1, 0] ; del * mul * id * cons * id ; wrap * cons ; id * del by drop_poke
+  = sw[2, 0, 1] ; n.4 * n.8 * del * copy * n.4 * id ; id * id * id * sw[2, 1, 0] ; mul * id * cons * id ; wrap * cons ; id * del by drop_n.4
+  = sw[1, 2, 0] ; n.4 * id * del * copy * n.4 * n.8 ; sw[3, 1, 0, 4, 5, 2] ; del * cons * mul * id ; del * wrap by del_cons
+  = sw[1, 2, 0] ; id * n.4 * del * n.4 * n.8 * id ; cons * mul * id ; del * wrap by copy_del_r
+  = sw[1, 2, 0] ; n.4 * del * n.4 * del * n.8 * id ; del * mul * id ; wrap by del_cons
+  = sw[1, 2, 0] ; n.4 * del * n.8 * del * id ; mul * id ; wrap by drop_n.4
+  = sw[1, 2, 0] ; n.32 * del * del * id ; wrap by mul_n.4_n.8
+  = x86_low32 * del * del by -x86_low32_def
+rewrite load_stored32 :
+  id * copy * id ; sw * id * id ; id * x86_store32 ; id * copy ; x86_load32 * id
+  = copy * copy * copy ; id * sw * id * id * id ; id * id * id * copy * id * id ; sw * sw[1, 3, 0, 2] * id ; id * x86_store32 * x86_store32 ; x86_load32 * id by dup_x86_store32
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * copy * id * x86_store32 ; sw * id * id * id ; id * x86_store32 * id ; x86_load32 * id by -copy_assoc
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; x86_low32 * del * del * x86_store32 by load_stored32_last
+  = copy * copy * id ; id * sw * id * id ; x86_low32 * del * x86_store32 by copy_del_l
+  = copy * id * id ; x86_low32 * x86_store32 by copy_del_l

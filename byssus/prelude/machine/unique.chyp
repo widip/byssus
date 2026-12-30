@@ -1,0 +1,160 @@
+# A recursion has only one solution. That is what makes numbers, lists and trees "initial algebras", and it is the only thing about recursion
+# that is taken on trust. It is not in lib/pure/, because it asks if two values are the same, and only the machine can tell. In words:
+#
+#     if h(empty) = z, and h(next body) = g(shape(h . body)) for every body, then h = fold(shape, z, g)
+#
+# Chyp has equations only, so the rule asks both questions at one place, as lib/category/numbers/induction.chyp does:
+#
+#     h(x)  =  if (both hold at pure.where(...)) then fold(shape, z, g)(x) else h(x)
+#
+# pure.where finds a place in x where one of them fails, if there is one. If there is none, h(x) is the fold by ordinary induction. A proof shows
+# that they hold at every place. The rule is stated for each shape, because it is false for a "shape" that does something else with f than run it on
+# smaller values. It holds where all programs end. tests/test_fold.py runs it on random programs.
+import lib.pure.fold
+import lib.machine.laws
+
+# --- are two values the same? The answer is yes or no
+def pure.equal = eq ; id * quote.pure.yes * quote.pure.no ; ite
+# --- shape, z, g, h, x -> a place in x. Here only a name, and places.chyp says what it does
+gen pure.where : 5 -> 1
+rule pure.equal_same : copy ; pure.equal = del ; quote.pure.yes
+rule pure.equal_yes_no : quote.pure.yes * quote.pure.no ; pure.equal = quote.pure.no
+rule pure.copy_equal : pure.equal ; copy = copy * copy ; id * sw * id ; pure.equal * pure.equal
+rule pure.del_equal  : pure.equal ; del = del * del
+rule pure.copy_where : pure.where ; copy = copy * copy * copy * copy * copy ; sw[0, 2, 4, 6, 8, 1, 3, 5, 7, 9] ; pure.where * pure.where
+rule pure.del_where  : pure.where ; del = del * del * del * del * del
+
+# ------------------------------------------------------------ any value as one of this shape: what is not `next` of something counts as empty
+def pure.type.test = snd * quote.pure.no ; pure.is.zero * id ; pure.equal
+def pure.type.yes = unpair3 ; id * copy * pure.before ; sw[2, 0, 1] * id ; id * pev * id ; id * cons ; run ; pure.next
+def pure.type.no = del ; pure.zero
+gen quote.pure.type.test : 0 -> 1
+rule pure.run_type_test  : quote.pure.type.test * id ; run = pure.type.test
+rule pure.copy_type_test : quote.pure.type.test ; copy = quote.pure.type.test * quote.pure.type.test
+rule pure.del_type_test  : quote.pure.type.test ; del = id0
+gen quote.pure.type.yes : 0 -> 1
+rule pure.run_type_yes  : quote.pure.type.yes * id ; run = pure.type.yes
+rule pure.copy_type_yes : quote.pure.type.yes ; copy = quote.pure.type.yes * quote.pure.type.yes
+rule pure.del_type_yes  : quote.pure.type.yes ; del = id0
+gen quote.pure.type.no : 0 -> 1
+rule pure.run_type_no  : quote.pure.type.no * id ; run = pure.type.no
+rule pure.copy_type_no : quote.pure.type.no ; copy = quote.pure.type.no * quote.pure.type.no
+rule pure.del_type_no  : quote.pure.type.no ; del = id0
+def pure.type.program = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; pure.again
+def pure.type.of = pure.type.program * id ; pev        # shape
+
+# ------------------------------------------------------------ the rule
+# shape, z, g, h, place -> yes if h(empty) = z, and h(next body) = g(shape(h . body)) for the body at this place
+def pure.holds = sw * sw * id ; pure.zero * id * copy * copy * id * id ; sw[4, 0, 1, 3, 2] * sw[2, 1, 0] ; run * id * copy * pure.type.of * id * id * copy ; id * id * sw * id * id * sw * id ; pure.equal * id * id * cons * id * id * id ; id * id * run * id * id * id ; id * id * copy * id * id * id ; id * sw[1, 3, 0, 4, 5, 2] ; id * pure.next * id * id * id * cons ; id * sw * sw * id ; id * run * id * run ; id * id * run ; id * pure.equal ; pure.and
+# z, g, h, x
+rule pure.only_number : del * del * id * quote.pure.shape.number * id ; id * pure.type.of * id ; id * run ; run
+  = quote.pure.shape.number * copy * copy * quote.pure.shape.number * copy * copy ; id * id * id * id * id * sw[1, 3, 0, 2] * id ; copy * id * copy * id * copy * id * id * pure.type.of * copy * id ; sw[3, 1, 6, 0, 2, 5, 8, 9, 11, 4, 7, 12, 10] * id ; id * copy * id * pure.where * id * id * id * id * run ; sw * sw[1, 3, 2, 0] * id * id * id * id ; pure.holds * pure.fold.of * id * id ; pure.ite * id ; run
+rule pure.only_list : del * del * id * quote.pure.shape.list * id ; id * pure.type.of * id ; id * run ; run
+  = quote.pure.shape.list * copy * copy * quote.pure.shape.list * copy * copy ; id * id * id * id * id * sw[1, 3, 0, 2] * id ; copy * id * copy * id * copy * id * id * pure.type.of * copy * id ; sw[3, 1, 6, 0, 2, 5, 8, 9, 11, 4, 7, 12, 10] * id ; id * copy * id * pure.where * id * id * id * id * run ; sw * sw[1, 3, 2, 0] * id * id * id * id ; pure.holds * pure.fold.of * id * id ; pure.ite * id ; run
+rule pure.only_tree : del * del * id * quote.pure.shape.tree * id ; id * pure.type.of * id ; id * run ; run
+  = quote.pure.shape.tree * copy * copy * quote.pure.shape.tree * copy * copy ; id * id * id * id * id * sw[1, 3, 0, 2] * id ; copy * id * copy * id * copy * id * id * pure.type.of * copy * id ; sw[3, 1, 6, 0, 2, 5, 8, 9, 11, 4, 7, 12, 10] * id ; id * copy * id * pure.where * id * id * id * id * run ; sw * sw[1, 3, 2, 0] * id * id * id * id ; pure.holds * pure.fold.of * id * id ; pure.ite * id ; run
+
+# ------------------------------------------------------------ proofs
+
+rewrite pure.copy_type_program :
+  pure.type.program ; copy
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; pure.again ; copy by pure.type.program_def
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; pure.again * pure.again by pure.copy_again
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test ; id * copy * copy * id ; id * id * sw[1, 3, 0, 2] ; pure.again * pure.again by pure.copy_type_test
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes ; id * id * copy * id * id ; id * id * id * sw[1, 2, 0] ; pure.again * pure.again by pure.copy_type_yes
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; pure.again * pure.again by pure.copy_type_no
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * pure.type.program ; pure.again * id by -pure.type.program_def
+  = pure.type.program * pure.type.program by -pure.type.program_def
+
+rewrite pure.del_type_program :
+  pure.type.program ; del
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; pure.again ; del by pure.type.program_def
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; del * del * del by pure.del_again
+  = quote.pure.type.yes * quote.pure.type.no ; del * del by pure.del_type_test
+  = quote.pure.type.no ; del by pure.del_type_yes
+  = id0 by pure.del_type_no
+
+rewrite pure.copy_type_of :
+  pure.type.of ; copy
+  = pure.type.program * id ; pev ; copy by pure.type.of_def
+  = pure.type.program * copy ; copy * id * id ; id * sw * id ; pev * pev by copy_pev
+  = pure.type.program * pure.type.program * copy ; id * sw * id ; pev * pev by pure.copy_type_program
+  = pure.type.program * copy ; pev * pure.type.of by -pure.type.of_def
+  = copy ; pure.type.of * pure.type.of by -pure.type.of_def
+
+rewrite pure.del_type_of :
+  pure.type.of ; del
+  = pure.type.program * id ; pev ; del by pure.type.of_def
+  = pure.type.program * del ; del by del_pev
+  = del by pure.del_type_program
+
+rewrite pure.equal_no_no :
+  quote.pure.no * quote.pure.no ; pure.equal
+  = quote.pure.no ; copy ; pure.equal by -pure.copy_no
+  = quote.pure.no * quote.pure.yes ; del * id by pure.equal_same
+  = quote.pure.yes by pure.del_no
+
+rewrite pure.type_zero :
+  pure.type.of * pure.zero ; run
+  = pure.type.program * id * pure.zero ; pev * id ; run by pure.type.of_def
+  = pure.type.program * id * pure.zero ; id * cons ; run by run_pev
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.zero ; pure.again * cons ; run by pure.type.program_def
+  = quote.pure.type.test * id * pure.zero * quote.pure.type.yes * quote.pure.type.no ; copy * cons * copy * copy ; id * sw[2, 1, 4, 0, 3] * id ; id * id * copy * id * pure.again ; id * sw * sw[1, 2, 0] ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.type.test * quote.pure.type.yes * id * pure.zero * quote.pure.type.no * quote.pure.type.test ; id * copy * cons * copy * id ; sw * sw[2, 1, 4, 0, 3] ; id * id * id * copy * pure.again ; id * id * sw * sw ; id * run * id * cons ; sw * id * id ; pure.ite * id ; run by pure.copy_type_test
+  = quote.pure.type.yes * id * pure.zero * quote.pure.type.no * quote.pure.type.test ; copy * cons * copy * id ; id * sw[2, 1, 4, 0, 3] ; id * id * copy * pure.again ; id * sw * sw ; id * pure.type.test * id * cons ; sw * id * id ; pure.ite * id ; run by pure.run_type_test
+  = quote.pure.type.yes * id * pure.zero * quote.pure.type.no * quote.pure.type.test * quote.pure.no ; copy * cons * copy * id * id ; id * sw[2, 1, 4, 0, 3] * id ; id * id * copy * pure.again * id ; id * sw * sw[2, 1, 0] ; id * snd * id * id * cons ; id * pure.is.zero * id * id * id ; id * id * sw * id ; id * pure.equal * id * id ; sw * id * id ; pure.ite * id ; run by pure.type.test_def
+  = id * pure.zero * quote.pure.type.no * quote.pure.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.yes ; cons * copy * id * id * id * id ; sw * sw[1, 2, 3, 0] * id ; id * copy * id * pure.again * id ; sw * sw[1, 2, 0] * id ; snd * id * id * cons * id ; pure.is.zero * id * id * id * id ; id * sw * sw ; pure.equal * id * id * id ; id * sw * id ; pure.ite * id ; run by pure.copy_type_yes
+  = quote.pure.no * quote.pure.type.yes * id * pure.zero * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; id * id * cons * id * pure.again ; id * id * copy * id * id ; id * sw * sw[1, 2, 0] ; id * snd * id * id * cons ; id * pure.is.zero * id * id * id ; sw * id * id * id ; pure.equal * id * id * id ; pure.ite * id ; run by pure.copy_type_no
+  = quote.pure.no * pure.zero * quote.pure.type.yes * quote.pure.type.no * copy * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; id * sw[3, 0, 1, 2] * sw[1, 2, 3, 0] ; id * id * copy * id * id * pure.again * id ; sw[1, 2, 0] * sw[1, 2, 3, 4, 0] ; cons * id * id * id * id * cons ; snd * id * id * id * cons ; pure.is.zero * id * id * id * id ; pure.equal * id * id * id ; pure.ite * id ; run by copy_cons
+  = quote.pure.no * pure.zero * quote.pure.type.yes * quote.pure.type.no * copy * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; id * sw[3, 0, 1, 2] * sw[1, 2, 3, 0] ; id * del * copy * id * id * pure.again * id ; sw * sw[1, 2, 3, 4, 0] ; pure.is.zero * id * id * id * id * cons ; pure.equal * id * id * cons ; pure.ite * id ; run by snd_cons
+  = quote.pure.no * pure.zero * quote.pure.type.yes * id * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; id * copy * id * id * id * pure.again ; sw * sw[1, 3, 2, 0] * id ; pure.is.zero * id * id * id * cons * id ; id * id * id * id * sw ; pure.equal * id * id * cons ; pure.ite * id ; run by copy_del_l
+  = pure.zero * quote.pure.no * quote.pure.type.yes * quote.pure.type.no * id * pure.zero * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; pure.is.zero * id * id * id * cons * pure.again ; id * id * id * id * sw ; pure.equal * id * id * cons ; pure.ite * id ; run by pure.copy_zero
+  = quote.pure.yes * quote.pure.no * quote.pure.type.yes * quote.pure.type.no * id * pure.zero * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; pure.equal * id * id * cons * pure.again ; id * id * id * sw ; pure.ite * cons ; run by pure.is_zero_zero
+  = quote.pure.no * quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.zero ; pure.ite * pure.again * cons ; id * cons ; run by pure.equal_yes_no
+  = quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.zero ; del * id * pure.again * cons ; id * cons ; run by pure.if_false
+  = quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.zero ; id * pure.again * cons ; id * cons ; run by pure.del_type_yes
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.zero ; pure.again * cons ; cons ; pure.type.no by pure.run_type_no
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.zero * pure.zero ; pure.again * cons * id ; cons * id ; del * id by pure.type.no_def
+  = id * pure.zero * pure.zero * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; cons * id * pure.again ; del * id * del by del_cons
+  = id * pure.zero * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * pure.zero ; cons * del * del * del * id ; del * id by pure.del_again
+  = pure.zero * del * pure.zero * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no ; del * id * del * del * del by del_cons
+  = pure.zero * del * pure.zero * quote.pure.type.yes * quote.pure.type.no ; del * id * del * del by pure.del_type_test
+  = del * pure.zero * pure.zero * quote.pure.type.no ; id * del * del by pure.del_type_yes
+  = del * pure.zero * pure.zero ; id * del by pure.del_type_no
+  = del * pure.zero by pure.del_zero
+
+rewrite pure.type_next :
+  pure.type.of * pure.next ; run
+  = pure.type.program * id * pure.next ; pev * id ; run by pure.type.of_def
+  = pure.type.program * id * pure.next ; id * cons ; run by run_pev
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.again * cons ; run by pure.type.program_def
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; copy * copy * copy * cons ; id * sw[1, 3, 0, 2] * id * id ; id * id * id * pure.again * copy ; id * sw[3, 0, 1, 2] * id ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.type.yes * quote.pure.type.test * quote.pure.type.no * quote.pure.type.test * id * pure.next ; copy * id * copy * id * cons ; id * sw[1, 2, 4, 0, 3] * id ; id * id * id * pure.again * copy ; id * id * sw[2, 0, 1] * id ; id * run * id * cons ; sw * id * id ; pure.ite * id ; run by pure.copy_type_test
+  = quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * id * pure.next ; copy * copy * id * cons ; id * sw[1, 3, 0, 2] * id ; id * id * pure.again * copy ; id * sw[2, 0, 1] * id ; id * pure.type.test * id * cons ; sw * id * id ; pure.ite * id ; run by pure.run_type_test
+  = quote.pure.type.yes * quote.pure.type.no * quote.pure.no * quote.pure.type.test * id * pure.next ; copy * copy * id * id * cons ; id * sw[1, 3, 4, 0, 2] * id ; id * id * id * pure.again * copy ; id * sw * sw * id ; id * id * id * snd * cons ; id * id * sw * id ; id * id * pure.is.zero * id * id ; id * sw * id * id ; id * pure.equal * id * id ; sw * id * id ; pure.ite * id ; run by pure.type.test_def
+  = quote.pure.no * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.yes * id * pure.next ; id * copy * id * id * id * cons ; sw * sw[2, 1, 3, 0] * id ; id * id * id * pure.again * copy ; sw * sw[2, 0, 1] * id ; id * id * snd * id * cons ; id * sw * id * id ; id * pure.is.zero * id * id * id ; sw * sw * id ; pure.equal * id * id * id ; pure.ite * id ; run by pure.copy_type_yes
+  = quote.pure.no * quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; id * id * id * pure.again * cons ; id * id * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * id * snd * id * cons ; id * sw * id * id ; id * pure.is.zero * id * id * id ; sw * id * id * id ; pure.equal * id * id * id ; pure.ite * id ; run by pure.copy_type_no
+  = quote.pure.no * quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * copy * quote.pure.type.no * pure.next ; id * id * sw[3, 0, 1, 2] * sw[1, 2, 0] ; id * id * id * id * pure.again * copy * id ; id * id * id * sw[2, 0, 1] * sw ; id * id * cons * id * id * cons ; id * id * snd * id * cons ; id * sw * id * id ; id * pure.is.zero * id * id * id ; sw * id * id * id ; pure.equal * id * id * id ; pure.ite * id ; run by copy_cons
+  = quote.pure.no * quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * copy * quote.pure.type.yes * quote.pure.type.no * pure.next ; id * sw[3, 0, 1, 2] * sw[1, 2, 3, 0] ; id * del * id * id * pure.again * copy * id ; id * sw[3, 0, 1, 2] * sw ; id * pure.is.zero * id * id * id * cons ; sw * id * id * id * id ; pure.equal * id * id * cons ; pure.ite * id ; run by snd_cons
+  = quote.pure.no * quote.pure.type.yes * id * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * pure.next ; id * id * id * id * pure.again * copy ; id * sw[4, 0, 2, 3, 1] * id ; id * pure.is.zero * id * id * id * cons ; sw * id * id * id * id ; pure.equal * id * id * cons ; pure.ite * id ; run by copy_del_l
+  = quote.pure.no * quote.pure.type.yes * quote.pure.type.no * id * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * copy ; id * id * sw[5, 0, 1, 2, 3, 4] * id ; id * id * pure.next * id * id * pure.again * pure.next ; id * sw * id * sw * id ; id * pure.is.zero * id * id * id * cons ; sw * id * id * id * id ; pure.equal * id * id * cons ; pure.ite * id ; run by pure.copy_next
+  = quote.pure.no * quote.pure.no * quote.pure.type.yes * quote.pure.type.no * id * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * copy ; id * id * id * sw[5, 0, 1, 2, 3, 4] * id ; pure.equal * id * del * id * id * pure.again * pure.next ; id * id * id * sw * id ; pure.ite * id * cons ; id * cons ; run by pure.is_zero_next
+  = quote.pure.no * quote.pure.no * quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.equal * id * id * pure.again * cons ; pure.ite * cons ; run by copy_del_l
+  = quote.pure.yes * quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.ite * pure.again * cons ; id * cons ; run by pure.equal_no_no
+  = quote.pure.type.yes * quote.pure.type.no * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; id * del * pure.again * cons ; id * cons ; run by pure.if_true
+  = quote.pure.type.yes * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; id * pure.again * cons ; id * cons ; run by pure.del_type_no
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.again * cons ; cons ; pure.type.yes by pure.run_type_yes
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.again * cons ; cons ; copy ; fst * snd ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw[2, 0, 1] * id ; id * pev * id ; id * cons ; run ; pure.next by pure.type.yes_def
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.again * cons ; copy * copy ; id * sw * id ; cons * cons ; fst * snd ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw[2, 0, 1] * id ; id * pev * id ; id * cons ; run ; pure.next by copy_cons
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.again * cons ; copy * copy ; id * sw * id ; id * del * cons ; id * snd ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw[2, 0, 1] * id ; id * pev * id ; id * cons ; run ; pure.next by fst_cons
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.again * cons ; copy * id ; id * cons ; id * snd ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw[2, 0, 1] * id ; id * pev * id ; id * cons ; run ; pure.next by copy_del_l
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.again * cons ; copy * copy ; id * del * fst * snd ; id * copy * pure.before ; sw[2, 0, 1] * id ; id * pev * id ; id * cons ; run ; pure.next by snd_cons
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id * pure.next ; pure.again * cons ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw[2, 0, 1] * id ; id * pev * id ; id * cons ; run ; pure.next by copy_del_r
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * copy * pure.next ; pure.again * id * id * copy ; id * id * sw * id ; id * cons * cons ; id * fst * snd ; id * copy * pure.before ; sw[2, 0, 1] * id ; id * pev * id ; id * cons ; run ; pure.next by copy_cons
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * copy * pure.next ; id * id * id * id * sw ; pure.again * copy * copy * id ; sw[2, 3, 0, 1] * sw ; id * del * pev * cons ; id * id * snd ; id * id * pure.before ; id * cons ; run ; pure.next by fst_cons
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * copy * pure.next ; pure.again * copy * cons ; sw[2, 0, 1] * id ; id * pev * snd ; id * id * pure.before ; id * cons ; run ; pure.next by copy_del_l
+  = quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * copy * pure.next ; id * id * id * sw * id ; pure.again * del * copy * pure.before ; sw[2, 0, 1] * id ; id * pev * id ; id * cons ; run ; pure.next by snd_cons
+  = copy * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * pure.next ; sw * id * id * id * id ; id * id * pure.again * pure.before ; id * sw * id ; id * pev * id ; id * cons ; run ; pure.next by copy_del_r
+  = copy * quote.pure.type.test * quote.pure.type.yes * quote.pure.type.no * id ; sw * id * id * id * id ; id * id * pure.again * id ; id * sw * id ; id * pev * id ; id * cons ; run ; pure.next by pure.before_next
+  = copy * pure.type.program * id ; sw[1, 2, 0] * id ; id * pev * id ; id * cons ; run ; pure.next by -pure.type.program_def
+  = copy * id ; sw * id ; id * pure.type.of * id ; id * cons ; run ; pure.next by -pure.type.of_def

@@ -1,0 +1,307 @@
+# Arrays in a native program: how they are kept in memory, read from the arguments, and printed.
+#
+# While compiling, an array is what array.make gets: its size, and the program that gives each
+# number. So `b + 2 * c` is still only a program for one number, and becomes one loop, where
+# something needs the numbers in memory:
+#
+#     array.stored, or a program that copies an array      -> a row of 64-bit numbers
+#     anything that takes an array for the list that it is -> pairs, as in heap.chyp
+#
+# A row of numbers is an address and a size, and these two are in registers. Nothing ever
+# changes a row after it was filled, and a new one is always in memory that nothing uses.
+# So nothing else can be in the way, and no program can tell where an array is.
+#
+# The memory is the same as for pairs. Before the numbers of a row are 32 bytes:
+#
+#     how many places still need the row | how many cells of 32 bytes it has | the next free row | -
+#
+# A wire is used once, and `copy` says where that is not so. So while compiling it is known where
+# another place gets the row (heap.array.keep) and where one does not need it any more
+# (heap.array.drop). When nobody needs it, the row goes in a list of free rows, and a new array of
+# about that size takes it from there. And if `a + b` is the last to need a or b, the sums are
+# written over it (heap.array.store.over), and so is one other number (heap.array.put).
+# Python knows the names of the defs heap.array.at, .word, .store, .store.over, .store.parts, .fold.parts, .scan, .scan.over, .scan.fold,
+# .outer, .outer.fold, .matmul, .put, .row, .of, .keep and .drop, and nothing about what they do.
+import lib.array
+import lib.process
+
+gen n.16 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.m16 : 0 -> 1
+gen n.m24 : 0 -> 1
+gen n.m32 : 0 -> 1
+gen n.8208 : 0 -> 1
+gen heap.array.find : 1 -> 1
+gen quote.heap.array.look : 0 -> 1
+gen quote.heap.array.fresh : 0 -> 1
+gen quote.heap.array.next : 0 -> 1
+gen quote.heap.array.reuse : 0 -> 1
+gen quote.heap.array.release : 0 -> 1
+gen quote.heap.array.less : 0 -> 1
+gen quote.heap.array.over : 0 -> 1
+gen quote.heap.array.anew : 0 -> 1
+gen quote.heap.array.take : 0 -> 1
+gen quote.array.fill.at : 0 -> 1
+gen quote.counted : 0 -> 1
+gen quote.heap.array.copy.more : 0 -> 1
+gen quote.heap.array.copy.end : 0 -> 1
+gen quote.heap.array.itself : 0 -> 1
+gen quote.heap.array.put.none : 0 -> 1
+gen quote.heap.array.put.here : 0 -> 1
+gen quote.heap.array.put.copy : 0 -> 1
+gen quote.heap.array.put.some : 0 -> 1
+gen quote.array.scan.fill.at : 0 -> 1
+gen quote.heap.array.scan.end : 0 -> 1
+gen quote.heap.array.scan.begin : 0 -> 1
+gen heap.array.outer.fill : 1 -> 1
+gen quote.heap.array.outer.more : 0 -> 1
+gen quote.heap.array.outer.end : 0 -> 1
+gen heap.array.scan.fold.from : 1 -> 1
+gen quote.heap.array.scan.fold.first : 0 -> 1
+gen quote.heap.array.scan.fold.more : 0 -> 1
+gen quote.heap.array.scan.fold.end : 0 -> 1
+gen heap.array.outer.fold.from : 1 -> 1
+gen quote.heap.array.outer.fold.more : 0 -> 1
+gen heap.array.matmul.add : 1 -> 1
+gen quote.heap.array.matmul.add.more : 0 -> 1
+gen quote.heap.array.matmul.add.end : 0 -> 1
+gen heap.array.matmul.row : 1 -> 1
+gen quote.heap.array.matmul.row.more : 0 -> 1
+gen quote.heap.array.matmul.row.end : 0 -> 1
+gen heap.array.matmul.rows : 1 -> 1
+gen quote.heap.array.matmul.rows.more : 0 -> 1
+gen quote.heap.array.matmul.rows.end : 0 -> 1
+gen heap.array.matmul.all : 1 -> 1
+gen quote.heap.array.matmul.all.more : 0 -> 1
+gen quote.heap.array.matmul.all.end : 0 -> 1
+gen heap.array.copy : 1 -> 1
+
+let heap.array.open = unpair4 ; id * id * id * unpair
+
+# ------------------------------------------------------------ looking
+def heap.array.row = del ; n.0                    # array in memory -> its address. The Python runtime has none
+let heap.array.place = id * (id * n.8 ; mul) ; add                       # address, which one -> its address
+# --- address, which one, memory -> the number there
+def heap.array.word = (heap.array.place * n.8 ; cons) * id ; peek
+# --- address, which one, number, memory -> memory, with this number there
+def heap.array.write = (heap.array.place * n.8 ; cons) * id * id ; cons * id ; poke
+# --- address, size, which one, memory -> the number there, or 0. The 0 is read from heap.nil
+def heap.array.at = id * id * copy * id ; sw[1, 2, 0, 3, 4] ; (array.inside ; copy) * id * id * id ; sw[0, 2, 1, 3, 4] ; (id * id * heap.nil ; ite) * (id * id * n.0 ; ite) * id ; heap.array.word
+
+# ------------------------------------------------------------ making
+def heap.array.free = n.8208                      # here is the address of the first free row, or 0. In a native program it is another number
+let heap.array.plus = n.64 * add ; wrap           # a sum that is known to fit
+let heap.array.cells = id * n.3 ; add ; fits ; id * n.4 ; div ; id * n.1 ; heap.array.plus      # 4 numbers in a cell, and one cell before them
+let heap.array.left = heap.end * (heap.free * id ; heap.word) ; sub ; fits ; id * n.8 ; div ; id * n.4 ; div
+let heap.array.open3 = unpair4
+
+# --- memory that was never used: (how many cells . memory) -> (address . memory)
+def heap.array.take = unpair ; copy * copy ; id * id * (heap.free * id ; heap.word) * id ; id * id * (copy ; copy * copy) * id ; sw[2, 3, 4, 0, 5, 1, 6] ; id * id * id * id * (id * (id * n.32 ; mul ; fits) ; add ; fits) * id ; id * id * id * id * (heap.free * id * id ; heap.store) ; id * id * ((id * n.8 ; add) * id * id ; heap.store) ; id * (id * n.1 * id ; heap.store) ; (id * n.32 ; heap.array.plus) * id ; cons
+
+# --- a free row with enough cells, but not more than twice as many
+# (address of the address of a free row . (how many cells . (how many rows to look at . memory))) -> (address . memory)
+def heap.array.fresh = heap.array.open3 ; del * id * del * id ; copy * copy ; id * sw * id ; ((sw ; heap.array.left * id ; lt) * quote.heap.full * quote.heap.array.take ; ite) * cons ; run
+def heap.array.reuse = heap.array.open3 ; id * del * del * id ; copy * copy ; id * sw * id ; heap.word * id * id ; (copy ; copy * id) * id * copy ; sw[0, 1, 3, 2, 4, 5] ; id * id * id * ((id * n.m16 ; add) * id ; heap.word) * id ; id * id * heap.store ; id * ((id * n.m32 ; add) * n.1 * id ; heap.store) ; cons
+def heap.array.next = heap.array.open3 ; id * id * id * copy ; sw[0, 3, 1, 2, 4] ; heap.word * id * id * id ; (id * n.m16 ; heap.array.plus) * id * (id * n.m1 ; heap.array.plus) * id ; pair4 ; heap.array.find
+let heap.array.unfit = copy * copy ; id * sw * id ; lt * (sw ; (copy ; heap.array.plus) * id ; lt) ; bor           # its cells, how many are needed
+def heap.array.look = copy ; ((heap.array.open3 ; id * id * del * copy ; id * sw * id ; heap.word * id * id ; id * sw ; ((id * n.m24 ; add) * id ; heap.word) * id ; heap.array.unfit) * quote.heap.array.next * quote.heap.array.reuse ; ite) * id ; run
+def heap.array.find = copy ; ((heap.array.open3 ; id * del * sw ; heap.word * (n.0 * id ; lt) * n.0 ; ite) * quote.heap.array.look * quote.heap.array.fresh ; ite) * id ; run
+
+# size, memory -> (address . memory)
+def heap.array.reserve = heap.array.cells * (n.16 * id ; cons) ; cons ; heap.array.free * id ; cons ; heap.array.find
+
+# ------------------------------------------------------------ who still needs a row
+let heap.array.count = (id * n.m32 ; add) * id ; heap.word
+let heap.array.recount = (id * n.m32 ; add) * id * id ; heap.store
+# --- address, memory -> memory: one more place needs it
+def heap.array.keep = copy * copy ; id * heap.array.count * id ; id * (id * n.1 ; heap.array.plus) * id ; heap.array.recount
+# --- address, memory -> memory: one place does not need it any more
+def heap.array.less = unpair ; copy * copy ; id * heap.array.count * id ; id * (id * n.m1 ; heap.array.plus) * id ; heap.array.recount
+def heap.array.release = unpair ; copy * copy ; id * id * (heap.array.free * id ; heap.word) * id ; id * ((id * n.m16 ; add) * id * id ; heap.store) ; heap.array.free * id * id ; heap.store
+def heap.array.drop = cons ; copy ; ((unpair ; heap.array.count ; id * n.1 ; eq) * quote.heap.array.release * quote.heap.array.less ; ite) * id ; run
+
+# ------------------------------------------------------------ filling
+# size, program, memory -> (address . memory), with program(0), program(1), ... there
+# (which one . (size . (program . (address . memory))))
+# program, ((address . memory) . which one) -> (address . memory), with this number written
+def array.fill.at = id * (unpair ; unpair * copy ; copy * id * id * id) ; sw[1, 2, 4, 0, 5, 3] ; id * id * id * run * id ; id * heap.array.write ; cons
+def heap.array.fill = unpair4 ; id * id * (quote.array.fill.at * id ; pev) * id ; pair4 ; counted
+def heap.array.store = copy * id * id ; sw[0, 2, 1, 3] ; id * id * heap.array.reserve ; pair3 ; n.0 * id ; cons ; heap.array.fill
+
+# ------------------------------------------------------------ the numbers of array.take, in three loops
+# A loop up to k and one that goes on from there to m do the same as one loop up to m (loop_join in
+# category/numbers/counting.chyp). So the numbers that b has are read without asking for each one if it is there, and
+# the 0s before and after them need no memory to be read.
+# how many, where to start, size of b -> how many, how many 0s there are first, where the numbers of b end
+let heap.array.minus = n.64 * sub ; wrap
+let heap.array.low = copy * copy ; id * id * id * copy ; sw[2, 0, 3, 4, 1] ; id * n.0 * n.0 * id * id * n.0 * id * id * n.0 ; lt * heap.array.minus * id * heap.array.minus * id * id ; id * lt * id * id * id ; id * ite * id ; ite
+let heap.array.high = copy * copy * copy ; sw[2, 4, 0, 1, 5, 3] ; id * heap.array.minus * id * heap.array.minus ; lt * id * id ; ite
+let heap.array.greatest = copy * copy ; sw[0, 2, 3, 1] ; lt * id * id ; ite
+let heap.array.parts = copy * copy * id ; id * copy * id * id * id ; sw[0, 1, 3, 2, 4, 5] ; id * heap.array.low * heap.array.high ; id * copy * id ; id * id * heap.array.greatest
+# Each part is a def of its own, not a let: a loop that is called directly with one program and then with another would be compiled
+# once for both, with the program in memory.
+# from, to, program, (address . memory) -> (address . memory)
+def heap.array.part = pair4 ; heap.array.fill
+# to, (address . memory) -> (address . memory), with 0s up to there. Often there are none
+def heap.array.part.first = copy * (quote.array.fill.at * quote.array.nothing ; pev) * id ; n.0 * id * quote.counted * quote.counted.end * n.0 * id * cons ; lt * id * id * id * cons ; ite * cons ; run
+# how many, where to start, size of b, program for a number that b has, memory -> (address . memory)
+def heap.array.store.parts = heap.array.parts * id * id ; copy * copy * copy * id * id ; sw[4, 0, 2, 5, 6, 3, 1, 7] ; id * id * quote.array.nothing * id * id * id * id * heap.array.reserve ; id * id * id * id * id * id * heap.array.part.first ; id * id * id * heap.array.part ; heap.array.part
+# the same for array.fold: ..., program, b from there on, an array of 0s, start
+def heap.array.fold.part = id * id * (cons ; quote.array.fold.at * id ; pev) * id ; pair4 ; counted
+def heap.array.fold.first = copy * (cons ; quote.array.fold.at * id ; pev) * id ; n.0 * id * quote.counted * quote.counted.end * n.0 * id * cons ; lt * id * id * id * cons ; ite * cons ; run
+def heap.array.fold.parts = heap.array.parts * id * id * id * id ; id * copy * copy * copy * id * copy * id ; id * id * id * id * id * id * copy * id * id * id * id ; sw[3, 0, 5, 9, 1, 4, 6, 8, 2, 7, 10, 11] ; id * id * id * id * id * id * id * id * heap.array.fold.first ; id * id * id * id * heap.array.fold.part ; heap.array.fold.part
+
+# ------------------------------------------------------------ filling a row that nobody needs
+# size, program, two rows, memory -> the same, but over one of these rows if nothing else needs it. The program for number i
+# must not look at other places of these two rows
+let heap.array.usable = id * copy * copy ; id * id * sw * id ; id * heap.array.count * ((id * n.m24 ; add) * id ; heap.word) ; id * sw ; sw * id ; lt * n.0 * (id * n.1 ; eq) ; ite      # how many cells, row, memory -> 1 or 0
+let heap.array.pick = copy * copy * copy * copy ; sw[0, 2, 6, 3, 1, 4, 7, 5] ; heap.array.usable * id * (heap.array.usable * id * n.0 ; ite) ; ite
+def heap.array.over = unpair ; copy * snd ; id * heap.array.keep ; cons
+def heap.array.anew = snd ; unpair ; heap.array.reserve
+def heap.array.store.over = (copy ; copy * id) * id * id * id * copy ; sw[0, 3, 1, 4, 5, 6, 2, 7] ; id * id * (heap.array.cells * id * id * id ; heap.array.pick) * cons ; id * id * copy * id ; id * id * ((id * quote.heap.array.over * quote.heap.array.anew ; ite) * cons ; run) ; pair3 ; n.0 * id ; cons ; heap.array.fill
+
+# ------------------------------------------------------------ running totals
+# array.scan is one loop: what came out for the number before stays in a register.
+let heap.array.scan.open = heap.array.open ; id * id * id * id * unpair ; id * id * id * id * id * unpair
+let heap.array.scan.close = id * id * id * id * id * cons ; id * id * id * id * cons ; id * id * id * cons ; pair4
+# address, which one, number, memory -> (address . (number . memory)), with this number written
+let heap.array.scan.keep = copy * id * copy * id ; sw[0, 3, 1, 2, 4, 5] ; id * id * heap.array.write ; pair3
+# (program . program for one number of b), ((address . (the number before . memory)) . which one) -> the same for this one
+def array.scan.fill.at = unpair * (unpair ; unpair3 * copy) ; sw[2, 5, 0, 3, 1, 6, 4] ; id * id * (id * (id * run ; cons) ; run ; array.number) * id ; heap.array.scan.keep
+def heap.array.scan.end = unpair4 ; id * (cons ; quote.array.scan.fill.at * id ; pev) * (unpair ; id * (n.0 * id ; cons) ; cons) ; pair3 ; n.0 * id ; cons ; counted
+# (size . (program . (program for one number . (address . memory)))), if there is a number: the first one, and then the others
+def heap.array.scan.begin = unpair4 ; id * id * copy * unpair ; sw[4, 2, 5, 0, 1, 3] ; id * n.0 * (id * n.0 ; run ; array.number) * id * id * (cons ; quote.array.scan.fill.at * id ; pev) ; heap.array.scan.keep * id * id ; sw[1, 2, 0] ; n.1 * pair3 ; cons ; counted
+# (address . memory), size, program, program for one number -> (address . (the last number . memory)), with all numbers written
+let heap.array.scan.start = sw[1, 2, 3, 0] ; pair4 ; copy ; (fst * quote.heap.array.scan.begin * quote.heap.array.scan.end ; ite) * id ; run
+# size, program, program for one number, memory -> (address . (the last number . memory))
+def heap.array.scan = copy * id * id * id ; sw[0, 4, 1, 2, 3] ; heap.array.reserve * id * id * id ; heap.array.scan.start
+# size, program, program for one number, two rows, memory -> the same, but over one of these rows if nothing else needs it, as
+# in heap.array.store.over. The number at a place is read before anything is written there
+def heap.array.scan.over = (copy ; copy * id) * id * id * id * id * copy ; sw[0, 5, 6, 7, 1, 8, 2, 3, 4] ; (heap.array.cells * id * id * id ; heap.array.pick) * cons * id * id * id ; copy * id * id * id * id ; ((id * quote.heap.array.over * quote.heap.array.anew ; ite) * cons ; run) * id * id * id ; heap.array.scan.start
+
+# ------------------------------------------------------------ all pairs of two arrays
+# array.outer is two loops, one in the other: each number of b with all of c. As one loop over all places it would divide twice for
+# every number, to find out which two it needs.
+let heap.array.open8 = heap.array.open ; id * id * id * id * heap.array.open3
+# how many columns, program, program for one number of b, which row, c, address, which row, how many columns, memory
+# -> memory, with this row filled: that is array.map of c
+def heap.array.outer.row = id * id * run * id * (id * (mul ; fits ; id * n.8 ; mul ; fits) ; heap.array.plus) * id ; id * (pev * id ; cons ; quote.array.map.at * id ; pev) * cons ; pair3 ; n.0 * id ; cons ; heap.array.fill ; snd
+# (which row . (rows . (columns . (program . (program for b . (c . (address . memory)))))))
+def heap.array.outer.end = heap.array.open8 ; del * del * del * del * del * del * cons
+def heap.array.outer.more = heap.array.open8 ; copy3 * id * copy3 * copy * copy * copy * copy * id ; sw[0, 3, 4, 7, 9, 11, 13, 5, 8, 10, 1, 12, 14, 2, 6, 15] ; (id * n.1 ; heap.array.plus) * id * id * id * id * id * id * heap.array.outer.row ; id * heap.array.scan.close ; cons ; heap.array.outer.fill
+def heap.array.outer.fill = copy ; ((unpair ; id * fst ; lt) * quote.heap.array.outer.more * quote.heap.array.outer.end ; ite) * id ; run
+# how many numbers in all, rows, columns, program, program for one number of b, c, memory -> (address . memory)
+def heap.array.outer = sw[1, 2, 3, 4, 5, 0, 6] ; id * id * id * id * id * heap.array.reserve ; id * id * id * id * cons ; id * id * id * cons ; pair4 ; n.0 * id ; cons ; heap.array.outer.fill
+
+# ------------------------------------------------------------ products of matrices
+# array.matmul is four loops: over the matrices, the rows of b, the numbers of such a row, and the columns of c. The last one adds a
+# number of b times a row of c to a row of a. So all three arrays are read from one place to the next, and nothing is divided.
+let heap.array.after = id * n.8 ; heap.array.plus                       # the address of the next number
+let heap.array.far = id * (id * n.8 ; mul ; fits) ; heap.array.plus      # address, how many numbers further -> that address
+let heap.array.open6 = heap.array.open ; id * id * id * id * unpair
+let heap.array.open7 = heap.array.open6 ; id * id * id * id * id * unpair
+let heap.array.close5 = id * id * id * cons ; pair4
+let heap.array.close6 = id * id * id * id * cons ; heap.array.close5
+let heap.array.close7 = id * id * id * id * id * cons ; heap.array.close6
+let heap.array.close8 = id * id * id * id * id * id * cons ; heap.array.close7
+let heap.array.less.one = id * n.m1 ; heap.array.plus
+let heap.array.copy4 = copy ; copy * copy
+# (how many columns are left . (number of b . (place in c . (place in a . memory)))) -> memory
+def heap.array.matmul.add.end = snd ; snd ; snd ; snd
+def heap.array.matmul.add.more = heap.array.open ; id * copy * copy * copy3 * copy3 ; sw[0, 1, 3, 5, 7, 2, 4, 8, 6, 9, 10] ; heap.array.less.one * id * heap.array.after * heap.array.after * id * ((id * heap.word ; mul ; fits) * heap.word ; add ; fits) * id ; id * id * id * id * heap.store ; heap.array.close5 ; heap.array.matmul.add
+def heap.array.matmul.add = copy ; (fst * quote.heap.array.matmul.add.more * quote.heap.array.matmul.add.end ; ite) * id ; run
+# (how many numbers of the row of b are left . (columns of c . (place in b . (place in c . (row of a . memory))))) -> memory
+def heap.array.matmul.row.end = snd ; snd ; snd ; snd ; snd
+def heap.array.matmul.row.more = heap.array.open6 ; id * copy3 * copy * copy * copy * copy ; sw[0, 1, 4, 6, 2, 8, 3, 5, 10, 7, 9, 11] ; heap.array.less.one * id * heap.array.after * heap.array.far * id * (id * heap.word * id * id * id ; heap.array.close5 ; heap.array.matmul.add) ; heap.array.close6 ; heap.array.matmul.row
+def heap.array.matmul.row = copy ; (fst * quote.heap.array.matmul.row.more * quote.heap.array.matmul.row.end ; ite) * id ; run
+# (how many rows of b are left . (its columns . (columns of c . (row of b . (matrix of c . (row of a . memory)))))) -> memory
+def heap.array.matmul.rows.end = snd ; snd ; snd ; snd ; snd ; snd
+def heap.array.matmul.rows.more = heap.array.open7 ; id * copy3 * copy3 * copy * copy * copy * id ; sw[0, 1, 4, 7, 2, 9, 11, 5, 3, 6, 8, 10, 12, 13] ; heap.array.less.one * id * id * heap.array.far * id * heap.array.far * (heap.array.close6 ; heap.array.matmul.row) ; heap.array.close7 ; heap.array.matmul.rows
+def heap.array.matmul.rows = copy ; (fst * quote.heap.array.matmul.rows.more * quote.heap.array.matmul.rows.end ; ite) * id ; run
+# (how many matrices are left . (rows of b . (its columns . (columns of c . (matrix of b . (matrix of c . (matrix of a . memory))))))) -> memory
+def heap.array.matmul.all.end = snd ; snd ; snd ; snd ; snd ; snd ; snd
+def heap.array.matmul.all.more = heap.array.open8 ; id * heap.array.copy4 * heap.array.copy4 * heap.array.copy4 * copy * copy * copy * id ; sw[0, 1, 5, 9, 13, 2, 6, 15, 7, 10, 17, 3, 11, 4, 8, 12, 14, 16, 18, 19] ; heap.array.less.one * id * id * id * (id * (mul ; fits) ; heap.array.far) * (id * (mul ; fits) ; heap.array.far) * (id * (mul ; fits) ; heap.array.far) * (heap.array.close7 ; heap.array.matmul.rows) ; heap.array.close8 ; heap.array.matmul.all
+def heap.array.matmul.all = copy ; (fst * quote.heap.array.matmul.all.more * quote.heap.array.matmul.all.end ; ite) * id ; run
+# how many numbers in all, k, rows of b, p, q, b, c, memory -> (address . memory). The row starts with zeros
+def heap.array.zeroed = copy * id ; id * heap.array.reserve ; id * (quote.array.nothing * id ; cons) ; cons ; n.0 * id ; cons ; heap.array.fill
+def heap.array.matmul = copy * id * id * id * id * heap.array.row * heap.array.row * id ; sw[0, 8, 1, 2, 3, 4, 5, 6, 7] ; (heap.array.zeroed ; unpair ; copy * id) * (id * id * n.0 ; ite) * id * id * id * id * id ; sw[0, 3, 4, 5, 6, 7, 8, 1, 2] ; id * (heap.array.close8 ; heap.array.matmul.all) ; cons
+
+# ------------------------------------------------------------ a sum of running totals, or of all pairs, in one pass
+# array.fold of what array.scan gives: a loop that reads what another one wrote is one loop that carries both numbers
+# (loop_fuse in category/numbers/counting.chyp). So nothing is written to memory.
+# (which one . (size . (program of the fold . (program of the scan . (program for one number . (running total . so far))))))
+let heap.array.scan.six = id * id * id * id * id * cons ; id * id * id * id * cons ; id * id * id * cons ; pair4
+def heap.array.scan.fold.end = snd ; snd ; snd ; snd ; snd ; snd
+let heap.array.scan.fold.step = id * id * copy * id * id * copy * id ; sw[0, 1, 2, 4, 5, 6, 3, 8, 7] ; id * n.1 * id * id * id * id * id * id * cons ; heap.array.plus * id * id * id * id * id * run ; heap.array.scan.six ; heap.array.scan.fold.from
+def heap.array.scan.fold.more = heap.array.scan.open ; copy * id * id * copy * copy * id * id ; sw[0, 2, 3, 4, 6, 5, 8, 7, 1, 9] ; id * id * id * id * id * id * id * run * id ; id * id * id * id * id * id * cons * id ; id * id * id * id * id * run * id ; id * id * id * id * id * array.number * id ; heap.array.scan.fold.step
+def heap.array.scan.fold.first = heap.array.scan.open ; id * id * id * id * id * del * id ; copy * id * id * id * copy * id ; sw[0, 2, 3, 4, 5, 6, 1, 7] ; id * id * id * id * id * run * id ; id * id * id * id * id * array.number * id ; heap.array.scan.fold.step
+def heap.array.scan.fold.from = copy3 ; fst * snd * quote.heap.array.scan.fold.more * quote.heap.array.scan.fold.end * id ; id * fst * id * id * id ; lt * id * id * id ; ite * id ; run
+# size, program of the fold, start, program of the scan, program for one number
+def heap.array.scan.fold = sw[0, 1, 3, 4, 2] ; n.0 * id * id * id * id * n.0 * id ; id * id * id * id * id * cons ; id * id * id * id * cons ; id * id * id * cons ; pair4 ; copy ; snd * quote.heap.array.scan.fold.first * quote.heap.array.scan.fold.end * id ; fst * id * id * id ; ite * id ; run
+
+# array.fold of what array.outer gives: for each number of b, a loop over c that goes on from what the last one found
+# (loop_flat in category/numbers/counting.chyp)
+# (which row . (rows . (program of the fold . (program of the outer . (program for one number of b . (c . so far))))))
+def heap.array.outer.fold.more = heap.array.scan.open ; copy * id * copy * copy * copy * copy * id ; sw[0, 2, 3, 5, 7, 9, 4, 6, 8, 1, 11, 10] ; id * n.1 * id * id * id * id * id * quote.array.outer.step * id * id * run * id * id ; heap.array.plus * id * id * id * id * id * id * id * cons * id * id ; id * id * id * id * id * id * id * cons * id * id ; id * id * id * id * id * id * pev * id * id ; id * id * id * id * id * id * array.fold ; heap.array.scan.six ; heap.array.outer.fold.from
+def heap.array.outer.fold.from = copy3 ; fst * snd * quote.heap.array.outer.fold.more * quote.heap.array.scan.fold.end * id ; id * fst * id * id * id ; lt * id * id * id ; ite * id ; run
+# rows, program of the fold, start, program of the outer, program for one number of b, c
+def heap.array.outer.fold = sw[0, 1, 3, 4, 5, 2] ; n.0 * id * id * id * id * cons ; id * id * id * id * cons ; id * id * id * cons ; pair4 ; heap.array.outer.fold.from
+
+# ------------------------------------------------------------ one other number
+# array.put gives a new array, and the old one stays. But if nothing else needs the old one, nobody can see the difference
+# between a new array and the old one with one number written in it. Then this takes one store, for an array of any size.
+# If something else does need it, it is copied first. MLIR calls this one-shot bufferize; its pass works it out while
+# compiling, and here the count says it while the program runs.
+# (array . (which one . (number . memory))) -> (array . memory)
+let heap.array.copied = quote.heap.array.itself * id ; array.map ; array.stored
+def heap.array.itself = id
+def heap.array.put.none = unpair ; id * (snd ; snd) ; cons                                           # there is no such place
+def heap.array.put.here = heap.array.open3 ; copy * id * id * id ; id * heap.array.row * id * id * id ; id * ((heap.array.place * n.8 ; cons) * id ; cons) * id ; id * poke ; cons
+def heap.array.put.copy = unpair ; heap.array.copied * id ; cons ; heap.array.put.here
+def heap.array.put.some = copy ; ((unpair ; heap.array.row * (snd ; snd) ; heap.array.count ; id * n.1 ; eq) * quote.heap.array.put.here * quote.heap.array.put.copy ; ite) * id ; run
+def heap.array.put = id * pair3 ; cons ; copy ; ((unpair ; array.size * fst ; array.inside) * quote.heap.array.put.some * quote.heap.array.put.none ; ite) * id ; run
+
+# size, list, memory -> (address . memory), with the numbers of the list there
+# (which one . (address . (the rest of the list . memory)))
+def heap.array.copy.end = snd ; unpair ; id * snd ; cons
+def heap.array.copy.more = unpair4 ; copy * copy * copy * id ; sw[0, 2, 4, 3, 1, 5, 6] ; (id * n.1 ; heap.array.plus) * id * snd * ((heap.array.place * n.8 ; cons) * fst ; cons) * id ; id * id * id * poke ; pair4 ; heap.array.copy
+def heap.array.copy = copy ; ((snd ; snd ; fst ; pairp) * quote.heap.array.copy.more * quote.heap.array.copy.end ; ite) * id ; run
+def heap.array.of = sw * id ; id * heap.array.reserve ; id * unpair ; sw * id ; pair3 ; n.0 * id ; cons ; heap.array.copy
+
+# ------------------------------------------------------------ arrays from the arguments
+gen array.read : 1 -> 1
+gen quote.array.read.more : 0 -> 1
+gen quote.array.read.end : 0 -> 1
+
+# (how many are left . (argv . (the first one . (what was read already . world)))) -> (list . world): the last one first
+def array.read.end = snd ; snd ; snd
+def array.read.more = heap.array.open ; (id * n.1 ; sub) * id * id * id * id ; copy * copy * copy * id * id ; sw[0, 2, 4, 3, 5, 1, 7, 6] ; id * id * id * (id * add * id ; argument) * id ; sw[0, 1, 2, 3, 5, 4] ; id * id * id * cons * id ; id * id * id * cons ; pair4 ; array.read
+def array.read = copy ; (fst * quote.array.read.more * quote.array.read.end ; ite) * id ; run
+# --- argv, which argument is the first, how many, world -> array, world
+def array.argument = sw[2, 0, 1, 3] ; id * id * id * (n.0 * id ; cons) ; pair4 ; array.read ; unpair ; array.stored * id
+
+# --- argc, argv, world -> two arrays, world: the first half of the arguments, and the second half
+# --- argc, argv, world -> two arrays, world: the first half of the arguments, and the second half
+let array.odd = sw[0, 2, 1, 3] ; id * id * ((id * n.2 ; mod) * n.1 * id ; expect)       # argc counts the name of the program too
+def two.arrays = copy * id * id ; array.odd ; (id * n.2 ; div ; copy3) * copy * id ; sw[3, 0, 1, 4, 2, 5] ; id * (id * n.1 ; add) * id * (id * n.1 * id * id ; array.argument) ; sw[3, 0, 1, 2, 4] ; id * array.argument
+# --- argc, argv, world -> an array, world
+def one.array = (id * n.1 ; sub) * id * id ; sw * id ; id * n.1 * id * id ; array.argument
+
+# ------------------------------------------------------------ printing
+gen print.array.number : 1 -> 1
+gen quote.print.array.on : 0 -> 1
+gen quote.print.array.end : 0 -> 1
+gen quote.print.array.all : 0 -> 1
+gen quote.print.array.empty : 0 -> 1
+
+# (which one . (array . world))
+def print.array.on = unpair3 ; id * id * write.space ; pair3 ; print.array.number
+def print.array.end = snd ; snd ; n.41 * id ; write.char ; n.10 * id ; write.char ; n.0 * id ; cons
+def print.array.next = copy ; ((unpair ; id * (fst ; array.size) ; lt) * quote.print.array.on * quote.print.array.end ; ite) * id ; run
+def print.array.number = unpair3 ; copy * copy * id ; sw[0, 2, 3, 1, 4] ; (id * n.1 ; add) * id * (array.in * id ; cons ; write.number) ; pair3 ; print.array.next
+# (array . world)
+def print.array.all = unpair ; id * (n.40 * id ; write.char) ; n.0 * id * id ; pair3 ; print.array.number
+def print.array.empty = snd ; n.0 * id ; print
+# --- array, world -> (0 . world): as print.value does, but all numbers are worked out before the first is printed
+def print.array = array.stored * id ; cons ; copy ; ((fst ; array.size) * quote.print.array.all * quote.print.array.empty ; ite) * id ; run

@@ -1,0 +1,36 @@
+# What Linux does for a program that is run on its own: how it starts, prints and
+# ends. Between two boxes run 22 wires, in this order:
+#   rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 fa fb fo fs mem out
+# The last one, out, is what was printed so far: 0 for nothing, or a pair of
+# what came before and (file . bytes). Everything else the outside world could
+# do is left out: `write` always succeeds, and there is no input.
+import lib.pure.wires
+import lib.x86
+
+gen n.m1 : 0 -> 1
+gen n.m16 : 0 -> 1
+gen n.256 : 0 -> 1
+gen linux.bytes.none : 1 -> 1
+gen linux.bytes.more : 1 -> 1
+gen linux.bytes : 3 -> 1
+gen quote.linux.bytes.none : 0 -> 1
+gen quote.linux.bytes.more : 0 -> 1
+
+# --- address, how many, memory -> the list of bytes there
+let byte = x86_load8 ; id * n.256 ; mod
+def linux.bytes.none = del ; n.0
+def linux.bytes.more = unpair ; id * unpair ; (copy * id * copy ; id * id * sw * id ; id * sw * id * id) ; (byte * (id * n.1 ; add) * (id * n.1 ; sub) * id) ; id * linux.bytes ; cons
+def linux.bytes = id * copy * id ; sw * id * id ; (id * quote.linux.bytes.more * quote.linux.bytes.none ; ite) * pair3 ; run
+
+# --- memory -> all wires: registers are 0, and the stack is empty
+def linux.start = n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.m16 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * id * n.0
+
+# --- system call 1, write: rdi is the file, rsi the address, rdx how many bytes.
+# rax becomes how many were written; rcx and r11 are lost.
+def linux.write = id * id * id * sw[8, 3, 0, 4, 2, 1, 5, 6, 7] * id * id * id * id * id * id * id * sw * id ; del * id * x86_undefined * del * x86_undefined * del * id * copy * id * copy * copy * id * id * id * id * id * id * id * id * id * id * copy * id * id ; id * id * sw[3, 0, 8, 6, 1, 4, 9, 10, 11, 12, 5, 13, 14, 7, 2] * sw[4, 0, 1, 2, 3] * sw[1, 2, 0] ; id * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * linux.bytes * id * id * id * id * id * id * id ; sw[2, 0, 1] * id * sw[1, 2, 0] * id * id * id * id * id * id * sw[1, 2, 4, 0, 3] * id * id * id * sw * id ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * cons * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id * id * id * id * sw[1, 2, 3, 4, 0] * id * id ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * cons * id * id ; id * id * id * id * id * id * id * id * sw[1, 2, 3, 0] * id * id * id * id * id * id * id * sw[1, 2, 0]
+
+# --- system call 60, exit: rdi is the status. Gives (status . out)
+def linux.exit = del * del * del * del * del * id * del * del * del * del * del * del * del * del * del * n.256 * del * del * del * del * del * del * id ; mod * id ; cons
+
+# --- any other system call, or running past the end
+def linux.unknown = del * n.m1 * del * del * del * del * del * del * del * del * del * del * del * del * del * del * del * del * del * del * del * del * del

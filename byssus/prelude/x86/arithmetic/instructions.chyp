@@ -1,0 +1,138 @@
+# Binary arithmetic. (Intel's manual, volume 1: 5.1.2.)
+#
+# First what is computed, as boxes x86_..., and then the instructions, x86.... An instruction
+# takes whole registers: the source, then the destination, as in the assembly text. It gives the new
+# destination, then the flags. An input that goes straight to `del` is not read.
+#
+# Not here: adcx and adox.
+import lib.x86.memory.access
+
+gen n.m1 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.64 : 0 -> 1
+
+# --- sums, differences and products, cut to that size
+def x86_add8 = n.8 * add ; wrap
+def x86_add16 = n.16 * add ; wrap
+def x86_add32 = n.32 * add ; wrap
+def x86_add64 = n.64 * add ; wrap
+def x86_sub8 = n.8 * sub ; wrap
+def x86_sub16 = n.16 * sub ; wrap
+def x86_sub32 = n.32 * sub ; wrap
+def x86_sub64 = n.64 * sub ; wrap
+def x86_mul8 = n.8 * mul ; wrap
+def x86_mul16 = n.16 * mul ; wrap
+def x86_mul32 = n.32 * mul ; wrap
+def x86_mul64 = n.64 * mul ; wrap
+# --- the high half of a product, with and without a sign
+def x86_high8 = mul * n.8 ; shr
+def x86_high16 = mul * n.16 ; shr
+def x86_high32 = mul * n.32 ; shr
+def x86_high64 = mul * n.64 ; shr
+def x86_uhigh8 = n.8 * (unsigned8 * unsigned8 ; mul * n.8 ; shr) ; wrap
+def x86_uhigh16 = n.16 * (unsigned16 * unsigned16 ; mul * n.16 ; shr) ; wrap
+def x86_uhigh32 = n.32 * (unsigned32 * unsigned32 ; mul * n.32 ; shr) ; wrap
+def x86_uhigh64 = n.64 * (unsigned64 * unsigned64 ; mul * n.64 ; shr) ; wrap
+# --- all 64 bits of the product of two 32-bit numbers without sign
+def x86_mulu32 = x86_zero32 * x86_zero32 ; x86_mul64
+
+# --- signed division rounds towards 0. The processor stops the program when it
+# divides by 0 or the result does not fit; here the answer is 0, or wraps.
+def x86_sign = (id * n.0 ; lt) * n.m1 * n.1 ; ite
+let abs = copy ; x86_sign * id ; mul
+def x86_rem = (copy ; x86_sign * abs) * abs ; id * mod ; mul
+def x86_div = id * copy ; (copy * id ; id * x86_rem ; sub) * id ; div
+# --- without a sign
+def x86_udiv8 = n.8 * (unsigned8 * unsigned8 ; div) ; wrap
+def x86_udiv16 = n.16 * (unsigned16 * unsigned16 ; div) ; wrap
+def x86_udiv32 = n.32 * (unsigned32 * unsigned32 ; div) ; wrap
+def x86_udiv64 = n.64 * (unsigned64 * unsigned64 ; div) ; wrap
+def x86_urem8 = n.8 * (unsigned8 * unsigned8 ; mod) ; wrap
+def x86_urem16 = n.16 * (unsigned16 * unsigned16 ; mod) ; wrap
+def x86_urem32 = n.32 * (unsigned32 * unsigned32 ; mod) ; wrap
+def x86_urem64 = n.64 * (unsigned64 * unsigned64 ; mod) ; wrap
+
+# --- with a carry c, 0 or 1. a, b, c -> a + b + c and a - b - c
+def x86_adc32 = x86_add32 * id ; x86_add32
+def x86_adc64 = x86_add64 * id ; x86_add64
+def x86_sbb32 = x86_sub32 * id ; x86_sub32
+def x86_sbb64 = x86_sub64 * id ; x86_sub64
+# the carry flag after a + b, a + b + c and a - b - c: whether the answer without a sign was too large, or below 0
+def x86_carry32 = unsigned32 * unsigned32 ; add * n.32 ; shr
+def x86_carry64 = unsigned64 * unsigned64 ; add * n.64 ; shr
+def x86_carries32 = unsigned32 * unsigned32 * id ; add * id ; add * n.32 ; shr
+def x86_carries64 = unsigned64 * unsigned64 * id ; add * id ; add * n.64 ; shr
+def x86_borrows32 = unsigned32 * (unsigned32 * id ; add) ; lt
+def x86_borrows64 = unsigned64 * (unsigned64 * id ; add) ; lt
+
+# ------------------------------------------------------------ the instructions
+def x86.addb = both_b ; (x86_add8 ; partly) * id ; write_b
+def x86.addw = both_w ; (x86_add16 ; partly) * id ; write_w
+def x86.addl = both_l ; (x86_add32 ; partly) * id ; write_l
+def x86.addq = both_q ; (x86_add64 ; partly) * id ; write_q
+def x86.subb = both_b ; (copy * copy ; id * sw * id ; (x86_sub8 ; copy) * id * id * n.0 ; id * sw[1, 2, 3, 0]) * id ; write_b
+def x86.subw = both_w ; (copy * copy ; id * sw * id ; (x86_sub16 ; copy) * id * id * n.0 ; id * sw[1, 2, 3, 0]) * id ; write_w
+def x86.subl = both_l ; (copy * copy ; id * sw * id ; (x86_sub32 ; copy) * id * id * n.0 ; id * sw[1, 2, 3, 0]) * id ; write_l
+def x86.subq = both_q ; (copy * copy ; id * sw * id ; (x86_sub64 ; copy) * id * id * n.0 ; id * sw[1, 2, 3, 0]) * id ; write_q
+def x86.incb = copy ; (read_b ; id * n.1 ; x86_add8 ; partly) * id ; write_b
+def x86.incw = copy ; (read_w ; id * n.1 ; x86_add16 ; partly) * id ; write_w
+def x86.incl = copy ; (read_l ; id * n.1 ; x86_add32 ; partly) * id ; write_l
+def x86.incq = copy ; (read_q ; id * n.1 ; x86_add64 ; partly) * id ; write_q
+def x86.decb = copy ; (read_b ; id * n.1 ; x86_sub8 ; partly) * id ; write_b
+def x86.decw = copy ; (read_w ; id * n.1 ; x86_sub16 ; partly) * id ; write_w
+def x86.decl = copy ; (read_l ; id * n.1 ; x86_sub32 ; partly) * id ; write_l
+def x86.decq = copy ; (read_q ; id * n.1 ; x86_sub64 ; partly) * id ; write_q
+def x86.negb = copy ; (read_b ; copy ; (n.0 * id ; x86_sub8 ; copy) * n.0 * id * n.0 ; id * sw[1, 2, 3, 0]) * id ; write_b
+def x86.negw = copy ; (read_w ; copy ; (n.0 * id ; x86_sub16 ; copy) * n.0 * id * n.0 ; id * sw[1, 2, 3, 0]) * id ; write_w
+def x86.negl = copy ; (read_l ; copy ; (n.0 * id ; x86_sub32 ; copy) * n.0 * id * n.0 ; id * sw[1, 2, 3, 0]) * id ; write_l
+def x86.negq = copy ; (read_q ; copy ; (n.0 * id ; x86_sub64 ; copy) * n.0 * id * n.0 ; id * sw[1, 2, 3, 0]) * id ; write_q
+# --- comparing: only flags come out
+def x86.cmpb = sw ; read_b * read_b ; copy * copy ; id * sw * id ; id * id * n.0 * x86_sub8
+def x86.cmpw = sw ; read_w * read_w ; copy * copy ; id * sw * id ; id * id * n.0 * x86_sub16
+def x86.cmpl = sw ; read_l * read_l ; copy * copy ; id * sw * id ; id * id * n.0 * x86_sub32
+def x86.cmpq = sw ; read_q * read_q ; copy * copy ; id * sw * id ; id * id * n.0 * x86_sub64
+
+# --- products. There is no imulb with two operands; it is here so that all sizes are alike
+def x86.imulb = both_b ; (x86_mul8 ; noflags) * id ; write_b
+def x86.imulw = both_w ; (x86_mul16 ; noflags) * id ; write_w
+def x86.imull = both_l ; (x86_mul32 ; noflags) * id ; write_l
+def x86.imulq = both_q ; (x86_mul64 ; noflags) * id ; write_q
+# three operands: number, source, destination
+def x86.imulw.3 = read_w * read_w * id ; (x86_mul16 ; noflags) * id ; write_w
+def x86.imull.3 = read_l * read_l * id ; (x86_mul32 ; noflags) * id ; write_l
+def x86.imulq.3 = read_q * read_q * id ; (x86_mul64 ; noflags) * id ; write_q
+# twice as wide: operand, rax, rdx -> rax, rdx, flags
+def x86.imull.1 = read_l * read_l * del ; copy * copy ; id * sw * id ; (x86_mul32 ; x86_zero32) * (x86_high32 ; x86_zero32) * nothing
+def x86.mull.1 = read_l * read_l * del ; copy * copy ; id * sw * id ; (x86_mul32 ; x86_zero32) * (x86_uhigh32 ; x86_zero32) * nothing
+def x86.imulq.1 = read_q * read_q * del ; copy * copy ; id * sw * id ; (x86_mul64 ; id) * (x86_high64 ; id) * nothing
+def x86.mulq.1 = read_q * read_q * del ; copy * copy ; id * sw * id ; (x86_mul64 ; id) * (x86_uhigh64 ; id) * nothing
+# --- division: operand, rax, rdx -> rax, rdx, flags
+def x86.idivl = read_l * (sw ; read_l * read_l ; x86_wide32) ; sw ; copy * copy ; id * sw * id ; (x86_div ; x86_low32 ; x86_zero32) * (x86_rem ; x86_low32 ; x86_zero32) * nothing
+def x86.idivq = read_q * (sw ; read_q * read_q ; x86_wide64) ; sw ; copy * copy ; id * sw * id ; (x86_div ; x86_low64 ; id) * (x86_rem ; x86_low64 ; id) * nothing
+# the upper half, rdx, has to be 0 here
+def x86.divl = sw * del ; read_l * read_l ; copy * copy ; id * sw * id ; (x86_udiv32 ; x86_zero32) * (x86_urem32 ; x86_zero32) * nothing
+def x86.divq = sw * del ; read_q * read_q ; copy * copy ; id * sw * id ; (x86_udiv64 ; id) * (x86_urem64 ; id) * nothing
+
+# ------------------------------------------------------------ with the carry flag
+# The same as above, and then the carry flag. After neg it says whether the number was not 0.
+let write_l.c = sw[6, 0, 1, 2, 3, 4, 5] ; set_l * id * id * id * id * id
+let write_q.c = sw[6, 0, 1, 2, 3, 4, 5] ; set_q * id * id * id * id * id
+def x86.addl.c = both_l ; (copy * copy ; id * sw * id ; (x86_add32 ; partly) * x86_carry32) * id ; write_l.c
+def x86.subl.c = both_l ; (copy * copy ; id * sw * id ; (copy * copy ; id * sw * id ; (x86_sub32 ; copy) * id * id * n.0 ; id * sw[1, 2, 3, 0]) * x86_below) * id ; write_l.c
+def x86.negl.c = (copy ; x86.negl * id) ; id * id * id * id * id * (n.0 * read_l ; x86_below)
+def x86.cmpl.c = copy * copy ; id * sw * id ; x86.cmpl * (sw ; read_l * read_l ; x86_below)
+def x86.addq.c = both_q ; (copy * copy ; id * sw * id ; (x86_add64 ; partly) * x86_carry64) * id ; write_q.c
+def x86.subq.c = both_q ; (copy * copy ; id * sw * id ; (copy * copy ; id * sw * id ; (x86_sub64 ; copy) * id * id * n.0 ; id * sw[1, 2, 3, 0]) * x86_below) * id ; write_q.c
+def x86.negq.c = (copy ; x86.negq * id) ; id * id * id * id * id * (n.0 * read_q ; x86_below)
+def x86.cmpq.c = copy * copy ; id * sw * id ; x86.cmpq * (sw ; read_q * read_q ; x86_below)
+# source, carry, destination
+def x86.adcl = id * sw ; both_l * id ; id * id * sw ; (x86_adc32 ; partly) * id ; write_l
+def x86.adcl.c = id * sw ; both_l * id ; id * id * sw ; (copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (x86_adc32 ; partly) * x86_carries32) * id ; write_l.c
+def x86.sbbl = id * sw ; both_l * id ; id * id * sw ; (x86_sbb32 ; partly) * id ; write_l
+def x86.sbbl.c = id * sw ; both_l * id ; id * id * sw ; (copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (x86_sbb32 ; partly) * x86_borrows32) * id ; write_l.c
+def x86.adcq = id * sw ; both_q * id ; id * id * sw ; (x86_adc64 ; partly) * id ; write_q
+def x86.adcq.c = id * sw ; both_q * id ; id * id * sw ; (copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (x86_adc64 ; partly) * x86_carries64) * id ; write_q.c
+def x86.sbbq = id * sw ; both_q * id ; id * id * sw ; (x86_sbb64 ; partly) * id ; write_q
+def x86.sbbq.c = id * sw ; both_q * id ; id * id * sw ; (copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (x86_sbb64 ; partly) * x86_borrows64) * id ; write_q.c

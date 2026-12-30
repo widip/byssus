@@ -1,0 +1,94 @@
+"""A native program carries the messages for the errors that it can give, and no others."""
+import pathlib
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from byssus.x86 import native
+from byssus.x86.build import compile_program
+from byssus.specialize import PRELUDE
+
+EXAMPLES = pathlib.Path(__file__).parent.parent / 'examples' / 'native'
+MESSAGES = {1: 'this program takes another number of arguments', 2: 'an argument is not a whole number',
+            3: 'a number does not fit in 64 bits', 4: 'the recursion is too deep', 5: 'there is no memory left for more pairs',
+            6: 'a program from memory uses an operation that is not supported yet', 7: 'two values that have to be the same are not'}
+DEEP = """
+gen deep : 1 -> 1
+gen quote.deep.more : 0 -> 1
+gen quote.deep.end : 0 -> 1
+def deep.end = del ; n.0
+def deep.more = copy ; (id * n.1 ; sub ; deep) * id ; sw ; sub
+def deep = copy ; (id * quote.deep.more * quote.deep.end ; ite) * id ; run
+"""
+# main -> the troubles it can have, and arguments that give some of them. Every program has 3: `enter` in process.chyp adds 8
+# to an address, and the compiler does not know that this always fits.
+PROGRAMS = {
+    'nothing': ('def main = del * del * n.0 * id ; cons', {3}, {}),
+    'count': ('def main = one.argument ; del * id ; n.0 * id ; cons', {1, 2, 3}, {(): 1, (1, 2): 1, ('x',): 2, (10 ** 30,): 3}),
+    'only_five': ('def main = (id * n.1 ; eq ; five.if.0) * del * id ; cons', {3, 5}, {(1,): 5}),
+    'gap': ('def main = one.argument ; five.if.0 * id ; cons', {1, 2, 3, 5}, {(0,): 5, (): 1, ('x',): 2}),
+    'equal': ('def main = two.arguments ; must.equal * id ; cons', {1, 2, 3, 7}, {(1, 2): 7, (1,): 1, (1, 'x'): 2}),
+    'deep': ('def main = one.argument ; deep * id ; print', {1, 2, 3, 4}, {(10 ** 9,): 4, ('x',): 2}),
+    'any': ('def main = one.argument ; stop.if.not.0 * id ; cons', {1, 2, 3, 4, 5, 6, 7}, {(n,): n for n in range(1, 8)}),
+    'equal_quoted': ('def main = two.arguments ; (cons ; quote.pair.same * id ; run) * id ; print', {1, 2, 3, 7}, {(1, 2): 7}),
+}
+HELP = """import lib.process
+gen quote.five : 0 -> 1
+gen quote.same.number : 0 -> 1
+gen quote.stop.with.it : 0 -> 1
+gen quote.pair.same : 0 -> 1
+def five = del ; n.5 ; stop
+def same.number = id
+def stop.with.it = stop
+def five.if.0 = copy ; (id * quote.same.number * quote.five ; ite) * id ; run
+def stop.if.not.0 = copy ; (id * quote.stop.with.it * quote.same.number ; ite) * id ; run
+def pair.same = unpair ; must.equal
+"""
+
+
+def compiled(path):
+    compile_program(str(path))
+    code = (path.parent / 'build' / f'{path.stem}.s').read_text()
+    return {k for k, m in MESSAGES.items() if m in code}, code
+
+
+@pytest.fixture
+def folder(tmp_path):
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    return tmp_path
+
+
+@pytest.mark.parametrize('name', PROGRAMS)
+def test_programs(folder, name):
+    main, troubles, runs = PROGRAMS[name]
+    path = folder / f'{name}.chyp'
+    path.write_text(HELP + (DEEP if name == 'deep' else '') + main + '\n')
+    carried, code = compiled(path)
+    assert carried == troubles
+    # one message less than comparisons: the last one needs no question
+    assert len(re.findall(r'^\.?L?complain\S*:\n\tcmpq', code, re.M)) == max(len(troubles) - 1, 0)
+    for args, k in runs.items():
+        r = subprocess.run([folder / 'build' / name, *map(str, args)], capture_output=True, text=True, timeout=30)
+        assert (r.returncode, r.stderr) == (1, MESSAGES[k] + '\n'), args
+
+
+@pytest.mark.parametrize('name, troubles', [('fact', {1, 2, 3}), ('fib', {1, 2, 3, 4}), ('lists', {1, 2, 3, 5}), ('reverse', {1, 2, 3, 4, 5}),
+                                            ('square', {1, 2, 3, 7}), ('steps', {1, 2, 3, 4, 5, 6, 7})])
+def test_examples(folder, name, troubles):
+    (folder / f'{name}.chyp').write_text((EXAMPLES / f'{name}.chyp').read_text())
+    carried, code = compiled(folder / f'{name}.chyp')
+    assert carried == troubles
+    # and read from the assembly, whatever the compiler thought: every reason that is loaded has its message
+    loaded = {int(n) for n in re.findall(r'movq\t\$(\d+), %rdx\n\tret', code)} - {0}
+    assert loaded <= carried
+
+
+def test_a_forgotten_trouble_is_noticed(folder, monkeypatch):
+    """The tests above are not empty: a compiler that forgets one of the troubles fails them."""
+    found = native.Compiler.found_troubles
+    monkeypatch.setattr(native.Compiler, 'found_troubles', lambda self: found(self) - {3})
+    (folder / 'fact.chyp').write_text((EXAMPLES / 'fact.chyp').read_text())
+    carried, code = compiled(folder / 'fact.chyp')
+    assert 3 not in carried and re.search(r'movq\t\$3, %rdx\n\tret', code)

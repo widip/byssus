@@ -1,0 +1,77 @@
+# Chapter 5 of "Programs as Diagrams" (arXiv 2208.03817v4), the one construction behind all the limits (Lawvere's diagonal).
+#
+# c is a program that claims to know something about programs: on (p . x) it says something about the program p and the input x.
+# t is a program that takes what c says, with x. `against` makes a program P that asks c about P itself, and then does t:
+#     {P}(x) = {t}({c}(P . x) . x)
+# Both t and c are wires, so this holds for every t and every c, with nothing assumed about them.
+import truth
+
+# --- ((t . c) . (P . x))
+def against.g = unpair ; unpair * unpair ; id * id * id * copy ; id * (id * cons ; run) * id ; id * cons ; run
+gen quote.against.g : 0 -> 1
+rule copy_quote.against.g : quote.against.g ; copy = quote.against.g * quote.against.g
+rule del_quote.against.g : quote.against.g ; del = id0
+rule run_against.g : quote.against.g * id ; run = against.g
+def against = cons ; quote.against.g * id ; pev ; fixpoint
+
+rewrite run_against :
+  against * id ; run
+  = quote.against.g * cons * id ; pev * id ; fixpoint * id ; run by against_def
+  = quote.against.g * cons * id ; pev * id ; copy * id ; id * fixpoint * id ; id * cons ; run by kleene
+  = quote.against.g * cons * id ; copy * copy * id ; id * sw * id * id ; pev * pev * id ; id * fixpoint * id ; id * cons ; run by copy_pev
+  = quote.against.g * quote.against.g * cons * id ; id * id * copy * id ; id * sw * id * id ; pev * pev * id ; id * fixpoint * id ; id * cons ; run by copy_quote.against.g
+  = quote.against.g * quote.against.g * cons * id ; id * id * copy * id ; id * sw * id * id ; id * id * pev * id ; id * id * fixpoint * id ; id * id * cons ; id * cons ; run by run_pev
+  = quote.against.g * cons * id ; id * copy * id ; sw * id * id ; id * pev * id ; id * fixpoint * id ; id * cons ; cons ; against.g by run_against.g
+  = quote.against.g * cons * id ; id * copy * id ; sw * id * id ; id * pev * id ; id * fixpoint * id ; id * cons ; cons ; copy ; fst * snd ; copy * copy ; fst * snd * fst * snd ; id * id * id * copy ; id * id * cons * id ; id * run * id ; id * cons ; run by against.g_def
+  = quote.against.g * cons * id ; id * copy * id ; id * sw * id ; pev * copy * id ; sw * sw ; fst * fixpoint * id * snd ; id * cons * id ; id * copy * id ; id * fst * snd * id ; id * id * copy * id ; id * id * id * sw ; id * cons * id * id ; id * sw * id ; id * run * id ; id * cons ; run by unpair_cons
+  = quote.against.g * cons * copy ; id * copy * id * id ; id * sw * id * id ; pev * copy * id * id ; sw * id * id * id ; fst * fixpoint * snd * id * id ; id * sw * id * id ; id * id * cons * id ; id * run * id ; id * cons ; run by unpair_cons
+  = copy * quote.against.g * copy * copy ; id * sw[2, 1, 0] * id * id * id ; cons * id * cons * id * id ; copy * pev * id * id ; fst * snd * fixpoint * id * id ; id * id * cons * id ; id * run * id ; id * cons ; run by copy_cons
+  = copy * quote.against.g * copy * copy ; id * sw[2, 1, 0] * id * id * id ; id * id * id * cons * id * id ; id * id * pev * id * id ; id * id * fixpoint * id * id ; id * id * cons * id ; id * run * id ; id * cons ; run by unpair_cons
+  = copy * copy * copy ; id * sw * id * id * id ; id * id * against * id * id ; id * id * cons * id ; id * (run * id ; cons) ; run by -against_def
+rewrite del_against :
+  against ; del
+  = quote.against.g * cons ; pev ; fixpoint ; del by against_def
+  = quote.against.g * cons ; pev ; del by del_fixpoint
+  = quote.against.g * cons ; del * del by del_pev
+  = del * quote.against.g * del ; del by del_cons
+  = del * del by del_quote.against.g
+rewrite copy_against :
+  against ; copy
+  = quote.against.g * cons ; pev ; fixpoint ; copy by against_def
+  = quote.against.g * cons ; pev ; copy ; fixpoint * fixpoint by copy_fixpoint
+  = quote.against.g * cons ; copy * copy ; id * sw * id ; pev * pev ; fixpoint * fixpoint by copy_pev
+  = quote.against.g * copy * copy ; id * id * sw * id ; copy * cons * cons ; id * sw * id ; pev * pev ; fixpoint * fixpoint by copy_cons
+  = quote.against.g * copy * quote.against.g * copy ; id * id * sw[2, 1, 0] * id ; id * cons * id * cons ; pev * pev ; fixpoint * fixpoint by copy_quote.against.g
+  = copy * quote.against.g * copy ; id * sw[2, 1, 0] * id ; against * id * cons ; id * pev ; id * fixpoint by -against_def
+  = copy * copy ; id * sw * id ; against * against by -against_def
+
+# --- P answers the opposite of what c says about it. Used for evaluators and for Goedel's sentence
+def opposite = fst ; flip
+gen quote.opposite : 0 -> 1
+rule copy_quote.opposite : quote.opposite ; copy = quote.opposite * quote.opposite
+rule del_quote.opposite : quote.opposite ; del = id0
+rule run_opposite : quote.opposite * id ; run = opposite
+def unlike = quote.opposite * id ; against             # c -> P
+
+rewrite run_unlike :
+  unlike * id ; run
+  = quote.opposite * id * id ; against * id ; run by unlike_def
+  = quote.opposite * copy * copy ; copy * id * id * id * id ; id * sw * id * id * id ; id * id * against * id * id ; id * id * cons * id ; id * run * id ; id * cons ; run by run_against
+  = quote.opposite * quote.opposite * copy * copy ; id * sw * id * id * id ; id * id * against * id * id ; id * id * cons * id ; id * run * id ; id * cons ; run by copy_quote.opposite
+  = quote.opposite * copy * copy ; sw * id * id * id ; id * against * id * id ; id * cons * id ; run * id ; cons ; opposite by run_opposite
+  = quote.opposite * copy * copy ; sw * id * id * id ; id * against * id * id ; id * cons * id ; run * id ; cons ; fst ; flip by opposite_def
+  = copy * quote.opposite * copy ; id * sw[3, 1, 0, 2] ; id * del * against * id ; id * cons ; run ; flip by fst_cons
+  = quote.opposite * copy * id ; sw * id * id ; id * against * id ; id * cons ; run ; flip by copy_del_r
+  = copy * id ; id * unlike * id ; id * cons ; run ; flip by -unlike_def
+
+# --- the program that always answers yes
+def always = del ; quote.pure.yes
+gen quote.always : 0 -> 1
+rule copy_quote.always : quote.always ; copy = quote.always * quote.always
+rule del_quote.always : quote.always ; del = id0
+rule run_always : quote.always * id ; run = always
+rewrite del_unlike :
+  unlike ; del
+  = quote.opposite * id ; against ; del by unlike_def
+  = quote.opposite * del ; del by del_against
+  = del by del_quote.opposite

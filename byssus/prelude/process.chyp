@@ -1,0 +1,234 @@
+# How a program starts, reads and prints, as in C: `main` gets argc and argv, and gives its
+# exit status. A program that prints x to the n is
+#
+#     def main = two.arguments ; power * id ; print
+#
+# `byssus compile` makes a native program of it. The wires of main are
+#
+#     argc, argv, world -> (status . world)
+#
+# How that happens on Linux, or on a machine without Linux, is in system.chyp.
+# The world is (memory . what was printed). Everything that reads memory or prints
+# takes it and passes it on, so there is always one of it, and things happen in order.
+import lib.run
+import lib.system
+import lib.native
+import lib.heap
+import lib.interpreter
+
+# program, input, world -> (trouble . (answer . world)). The trouble is 0, or the number that the
+# program gave to `stop`. What it had already written stays written.
+gen checked : 3 -> 1
+
+gen n.m1 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.6 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.30 : 0 -> 1
+gen n.31 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.40 : 0 -> 1
+gen n.41 : 0 -> 1
+gen n.45 : 0 -> 1
+gen n.46 : 0 -> 1
+gen n.47 : 0 -> 1
+gen n.48 : 0 -> 1
+gen n.58 : 0 -> 1
+
+
+# ------------------------------------------------------------ from `_start` to main and back
+
+gen quote.enter : 0 -> 1
+gen quote.leave : 0 -> 1
+gen quote.complain : 0 -> 1
+gen quote.complain.count : 0 -> 1
+gen quote.complain.number : 0 -> 1
+gen quote.complain.size : 0 -> 1
+gen quote.complain.other : 0 -> 1
+gen quote.complain.more : 0 -> 1
+gen quote.complain.depth : 0 -> 1
+gen quote.complain.deep : 0 -> 1
+gen quote.complain.room : 0 -> 1
+gen quote.complain.last : 0 -> 1
+gen quote.complain.kind : 0 -> 1
+gen quote.complain.unknown : 0 -> 1
+gen quote.complain.equal : 0 -> 1
+gen s.this_program_takes_another_number_of_arguments : 0 -> 1
+gen s.an_argument_is_not_a_whole_number : 0 -> 1
+gen s.a_number_does_not_fit_in_64_bits : 0 -> 1
+gen s.two_values_that_have_to_be_the_same_are_not : 0 -> 1
+gen s.the_recursion_is_too_deep : 0 -> 1
+gen s.there_is_no_memory_left_for_more_pairs : 0 -> 1
+gen s.a_program_from_memory_uses_an_operation_that_is_not_supported_yet : 0 -> 1
+
+# main, what the system gives (see `enter`), world -> (status . what was printed)
+def start = cons * id ; quote.enter * id * id ; checked ; copy ; (fst * quote.complain * quote.leave ; ite) * id ; run
+def leave = snd ; unpair ; exit
+
+# The trouble is a number from 1 to 7. A number that does not fit (3), a recursion that is too
+# deep (4), no memory left (5) and an operation that heap.run does not know (6) are only found by a
+# native program. `trouble.is` asks for one of them, the lowest first. A program has only the messages that it
+# can need: the compiler knows the answer for a trouble that cannot happen, and for the last one that can.
+def trouble.is = eq
+let why = snd ; snd ; n.2 * id            # -> file 2, world
+let failed = n.1 * id ; exit
+def complain = copy ; ((fst ; id * n.1 ; trouble.is) * quote.complain.count * quote.complain.other ; ite) * id ; run
+def complain.other = copy ; ((fst ; id * n.2 ; trouble.is) * quote.complain.number * quote.complain.more ; ite) * id ; run
+def complain.more = copy ; ((fst ; id * n.3 ; trouble.is) * quote.complain.size * quote.complain.depth ; ite) * id ; run
+def complain.count  = why ; id * s.this_program_takes_another_number_of_arguments * id ; write.text ; failed
+def complain.number = why ; id * s.an_argument_is_not_a_whole_number * id ; write.text ; failed
+def complain.size   = why ; id * s.a_number_does_not_fit_in_64_bits * id ; write.text ; failed
+def complain.depth = copy ; ((fst ; id * n.4 ; trouble.is) * quote.complain.deep * quote.complain.last ; ite) * id ; run
+def complain.last = copy ; ((fst ; id * n.5 ; trouble.is) * quote.complain.room * quote.complain.kind ; ite) * id ; run
+def complain.deep   = why ; id * s.the_recursion_is_too_deep * id ; write.text ; failed
+def complain.room   = why ; id * s.there_is_no_memory_left_for_more_pairs * id ; write.text ; failed
+def complain.kind = copy ; ((fst ; id * n.6 ; trouble.is) * quote.complain.unknown * quote.complain.equal ; ite) * id ; run
+def complain.equal  = why ; id * s.two_values_that_have_to_be_the_same_are_not * id ; write.text ; failed
+def complain.unknown = why ; id * s.a_program_from_memory_uses_an_operation_that_is_not_supported_yet * id ; write.text ; failed
+
+# ------------------------------------------------------------ reading whole numbers
+
+gen quote.digits.more : 0 -> 1
+gen quote.digits.end : 0 -> 1
+gen quote.digits.next : 0 -> 1
+gen quote.not.a.number : 0 -> 1
+gen quote.number.minus : 0 -> 1
+gen quote.number.plus : 0 -> 1
+gen digits : 1 -> 1
+
+def not.a.number = del ; n.2 ; stop
+
+# (address . (value so far . world)) -> (value . world)
+# The value is kept below zero, because there is one more number there than above.
+def is.digit = copy ; (n.47 * id ; lt) * (id * n.58 ; lt) ; band
+def here = unpair ; id * snd ; read.byte ; id * del                        # the byte at the address
+def next.value = copy ; (snd ; snd ; fst ; id * n.10 ; mul) * (fst ; id * n.48 ; sub) ; sub
+def digits.next = copy ; (snd ; fst ; id * n.1 ; add) * (copy ; next.value * (snd ; snd ; snd) ; cons) ; cons ; digits
+def digits.end = snd ; snd
+def digits.more = copy ; ((fst ; is.digit) * quote.digits.next * quote.not.a.number ; ite) * id ; run
+def digits = copy ; here * id ; copy * id ; (id * quote.digits.more * quote.digits.end ; ite) * cons ; run
+
+# (address . world) -> (number . world)
+def first.digit = unpair ; id * (n.0 * id ; cons) ; cons ; copy ; here * id ; cons ; digits.more
+def number.minus = unpair ; (id * n.1 ; add) * id ; cons ; first.digit
+def number.plus = first.digit ; unpair ; (n.0 * id ; sub) * id ; cons
+def number = copy ; ((unpair ; read.byte ; id * del ; id * n.45 ; eq) * quote.number.minus * quote.number.plus ; ite) * id ; run
+
+# ------------------------------------------------------------ what comes in: the keyboard, or a file with `<`
+
+gen quote.read.more : 0 -> 1
+gen quote.read.keep : 0 -> 1
+gen quote.read.full : 0 -> 1
+gen quote.read.done : 0 -> 1
+gen quote.read.back : 0 -> 1
+gen n.127 : 0 -> 1
+gen quote.read.a.number : 0 -> 1
+gen quote.read.no.number : 0 -> 1
+gen n.255 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.0 : 0 -> 1
+gen n.4095 : 0 -> 1
+gen n.131072 : 0 -> 1
+gen read.more : 1 -> 1
+
+# world -> character, world      -1 at the end of what comes in
+def read.char = room * id ; copy * id ; id * read ; sw * id ; id * read.byte ; (id * (id * n.255 ; band) * n.m1 ; ite) * id
+
+# --- the address of 4096 bytes for a line. In a native program it is another number.
+def read.room = n.131072
+
+# (where the next character goes . world) -> (length of the line . world)
+def read.is.last = copy ; (id * n.10 ; eq) * (id * n.0 ; lt) ; bor
+def read.is.back = copy ; (id * n.8 ; eq) * (id * n.127 ; eq) ; bor
+def read.does = copy ; read.is.last * read.is.back ; id * quote.read.done * (id * quote.read.back * quote.read.keep ; ite) ; ite
+def read.more = unpair ; id * read.char ; id * copy * id ; sw[1, 0, 2, 3] ; read.does * pair3 ; run
+# These take the character too: (where . (character . world))
+def read.keep = unpair ; copy * unpair ; id * sw * id ; (id * n.1 ; add) * write.byte ; copy * id ; ((id * (read.room ; id * n.4095 ; add) ; lt) * quote.read.more * quote.read.full ; ite) * cons ; run
+# --- the key Backspace takes the last character away. On Linux the terminal does that itself
+def read.back = unpair ; copy * snd ; id * (id * read.room ; eq) * id ; (id * (id * n.0 * n.1 ; ite) ; sub) * id ; cons ; read.more
+# --- length, whether it is the end -> length, or -1 for nothing before the end
+def read.count = copy * id ; id * ((id * n.0 ; eq) * id ; band) ; sw ; id * n.m1 * id ; ite
+def read.done = unpair3 ; copy * id * id ; id * sw * id ; id * id * (n.0 * id * id ; write.byte) ; ((id * read.room ; sub) * (id * n.0 ; lt) ; read.count) * id ; cons
+# --- a line that is too long: the character stays, and the rest of it is the next line
+def read.full = unpair ; id * (n.0 * id ; cons) ; cons ; read.done
+
+# world -> length, world      The next line is at read.room, and ends in 0. A line of more than 4095
+# characters comes in parts. The length is -1 at the end of what comes in
+def read.line = (read.room * id ; cons) ; read.more ; unpair
+
+# world -> 1, number, world      the number on the next line
+#       or 0, 0, world           at the end of what comes in
+def read.a.number = read.room * id ; cons ; number ; n.1 * id ; cons
+def read.no.number = n.0 * (n.0 * id ; cons) ; cons
+def read.number = read.line ; ((id * n.0 ; lt) * quote.read.no.number * quote.read.a.number ; ite) * id ; run ; unpair3
+
+# ------------------------------------------------------------ arguments
+
+gen quote.wrong.count : 0 -> 1
+def wrong.count = del ; n.1 ; stop
+
+# argc, how many it has to be, world -> world
+def expect = eq * id ; (id * quote.same * quote.wrong.count ; ite) * id ; run
+# argv, which one, world -> number, world
+def argument = (id * (id * n.8 ; mul) ; add) * id ; read.word ; cons ; number ; unpair
+
+# argc, argv, world -> the numbers, world      (argv starts with the program's own name)
+def one.argument  = id * n.2 * sw ; expect * id ; sw ; id * n.1 * id ; argument
+def two.arguments = id * n.3 * sw ; expect * id ; sw ; copy * id ; id * (id * n.1 * id ; argument) ; sw * id ; id * (id * n.2 * id ; argument)
+
+# ------------------------------------------------------------ printing a whole number
+
+gen show : 3 -> 1
+gen quote.show.more : 0 -> 1
+gen quote.show.done : 0 -> 1
+gen quote.put.minus : 0 -> 1
+
+# address, value that is not above 0, world -> (address of the first digit . world)
+# The last digit goes to the address, and the others before it.
+def show.more = unpair ; (id * n.1 ; sub) * unpair ; show
+def show.done = unpair ; id * snd ; cons
+def show = id * (id * n.10 ; divide) * id ; copy * copy * (n.48 * id ; sub) * id ; sw[2, 0, 3, 4, 1, 5] ; id * id * id * write.byte ; (id * quote.show.more * quote.show.done ; ite) * pair3 ; run
+
+def minus.size = copy ; ((id * n.0 ; lt) * n.1 * n.m1 ; ite) * id ; mul     # v -> v or -v, whichever is not above 0
+def put.minus = unpair ; (id * n.1 ; sub ; copy) * id ; id * (n.45 * id * id ; write.byte) ; cons
+def put.newline = n.10 * (room ; id * n.31 ; add) * id ; write.byte
+# address of the first byte, world -> world
+def write.line = copy * id ; n.1 * id * ((room ; id * n.32 ; add) * id ; sub) * id ; write
+
+# number, world -> (0 . world)
+def print = copy * put.newline ; (id * n.0 ; lt) * ((room ; id * n.30 ; add) * minus.size * id ; show) ; (id * quote.put.minus * quote.same ; ite) * id ; run ; unpair ; write.line ; n.0 * id ; cons
+
+# ------------------------------------------------------------ printing any value, as (1 2 (3 . x) y): a list ends in 0
+
+gen write.value : 2 -> 1
+gen write.items : 1 -> 1
+gen quote.write.pair : 0 -> 1
+gen quote.write.atom : 0 -> 1
+gen quote.write.number : 0 -> 1
+gen quote.write.name : 0 -> 1
+gen quote.write.more : 0 -> 1
+gen quote.write.end : 0 -> 1
+gen quote.write.close : 0 -> 1
+gen quote.write.last : 0 -> 1
+
+# --- character, world -> world
+def write.char = id * room * id ; write.byte ; n.1 * room * n.1 * id ; write
+let write.space = n.32 * id ; write.char
+let write.dot = n.46 * id ; write.char
+
+# --- these take (value . world), and give the world
+def write.number = unpair ; copy * id ; (id * n.0 ; lt) * ((room ; id * n.30 ; add) * minus.size * id ; show) ; (id * quote.put.minus * quote.same ; ite) * id ; run ; unpair ; (copy ; n.1 * id * ((room ; id * n.31 ; add) * id ; sub)) * id ; write
+def write.name = unpair ; n.1 * id * id ; write.symbol
+def write.atom = copy ; ((fst ; copy ; id * (id * n.0 ; add) ; eq) * quote.write.number * quote.write.name ; ite) * id ; run
+def write.pair = unpair ; id * (n.40 * id ; write.char) ; cons ; write.items
+def write.items = unpair ; (copy ; snd * fst) * id ; id * write.value ; cons ; copy ; ((fst ; pairp) * quote.write.more * quote.write.end ; ite) * id ; run
+def write.more = unpair ; id * write.space ; cons ; write.items
+def write.end = copy ; (fst * quote.write.last * quote.write.close ; ite) * id ; run
+def write.last = unpair ; id * (write.space ; write.dot ; write.space) ; write.value ; n.41 * id ; write.char
+def write.close = snd ; n.41 * id ; write.char
+# --- any value, world -> world
+def write.value = copy * id ; (pairp * quote.write.pair * quote.write.atom ; ite) * cons ; run
+
+# any value, world -> (0 . world)
+def print.value = write.value ; n.10 * id ; write.char ; n.0 * id ; cons

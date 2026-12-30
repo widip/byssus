@@ -1,0 +1,24 @@
+# One round of unification keeps the solutions.
+#
+# A state is a list of equations, and clue finds a variable and a term in it: see terms/clue. fill puts the term for the variable in all of the
+# state, and round also adds the pair of the two to it, as an equation. round_keeps says: before and after a round the solutions are the same.
+import terms.clue.given
+
+
+# ------------------------------------------------------------ definitions
+# fill = then(fork(then(clue, bind), same), act)
+def fill = clue * bind * same * act ; then * id * id ; fork * id ; then
+# round = fork(clue, fill)
+def round = clue * fill ; fork
+# next = fork(left, then(right, fill))
+def next = left * right * fill ; id * then ; fork
+# later = fork(left, then(right, round))
+def later = left * right * round ; id * then ; fork
+
+# ------------------------------------------------------------ axioms
+# or(then(act, all), then(left, all)) = then(left, all)
+rule act_pairs : act * all * left * all ; then * then ; or = left * all ; then
+# then(fork(x, then(fork(y, z), act)), act) = then(fork(then(fork(x, y), after), z), act)
+rule action : id * act * fork * act ; id * sw * id ; id * then * id ; fork * id ; then = fork * after * act * id ; id * id * sw ; then * id * id ; fork * id ; then
+# then(fork(only(x), fork(then(only(y), clue), only(z))), then(act, solved)) = and(then(fork(only(x), then(only(y), clue)), good), then(fork(only(x), only(z)), then(act, solved)))
+rule solved_more : only * clue * only * act * only * solved ; id * sw * sw * id ; id * then * id * then ; id * fork * id ; fork * id ; then = sw * id ; clue * only * good * copy * act * solved * only ; sw[3, 1, 0, 2] * sw[1, 2, 0] * id ; only * then * id * then * only * id ; fork * id * id * fork ; id * id * sw ; then * then ; and

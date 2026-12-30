@@ -1,0 +1,61 @@
+# Uploads the wheel of a GitHub release to PyPI. Only by hand: Actions > pypi > Run workflow.
+# There is no token: PyPI knows this file, this repository and the environment `pypi` as a trusted publisher.
+# The source archive of the release is not uploaded: PyPI takes only .tar.gz files of its own form.
+name: pypi
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release whose wheel goes to PyPI, such as v1.0.0
+        required: true
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: main
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: tag
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: The files of the release
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release --pattern '*.whl' --pattern SHA256SUMS
+      - name: The hashes are those in docs/SHA256SUMS, and the wheel has its hash
+        run: |
+          cmp main/docs/SHA256SUMS release/SHA256SUMS
+          cd release
+          test "$(ls *.whl | wc -l)" = 1
+          grep " $(ls *.whl)$" SHA256SUMS | sha256sum --check --strict
+      - name: The wheel made again from the tag is the same, byte for byte
+        run: |
+          pip install setuptools==84.2.1 lark
+          cd tag && python tools/release.py --check ../release/SHA256SUMS package
+      - run: mkdir dist && mv release/*.whl dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+  upload:
+    needs: compare
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/byssus
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086   # v1.14.3

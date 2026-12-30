@@ -1,0 +1,53 @@
+# todo: a list of things to do, one on each line of the file todo.txt in this folder.
+#
+#     todo                    shows the list, with a number for each
+#     todo buy some bread     puts it at the end of the list
+#     todo done 2             takes number 2 out
+import lib.app
+
+gen s.todo : 0 -> 1
+gen s.txt : 0 -> 1
+gen s.done : 0 -> 1
+gen s.nothing_to_do : 0 -> 1
+gen s.which_number_is_done : 0 -> 1
+gen quote.todo.line : 0 -> 1
+gen quote.todo.item : 0 -> 1
+gen quote.todo.none : 0 -> 1
+gen quote.todo.show : 0 -> 1
+gen quote.todo.new : 0 -> 1
+gen quote.todo.done : 0 -> 1
+gen quote.todo.change : 0 -> 1
+gen quote.todo.take : 0 -> 1
+gen quote.todo.which : 0 -> 1
+gen quote.todo.look : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.46 : 0 -> 1
+
+let todo.file = (s.todo ; string.of) * (n.46 * (s.txt ; string.of) ; cons) ; list.join          # todo.txt
+def todo.line = id * n.10 ; list.add                                                           # string -> the same with the end of a line
+# world -> the things to do, world       none, if there is no file
+def todo.things = todo.file * id ; app.read ; del * string.lines * id
+
+# ------------------------------------------------------------ todo
+# ((number . text so far) . thing) -> (next number . text)
+let todo.number = string.show ; id * (n.46 * (n.32 ; string.one) ; cons) ; list.join           # 1 -> "1. "
+def todo.item = unpair ; unpair * todo.line ; copy * id * id ; id * todo.number * id * id ; id * sw * id ; (id * n.1 ; add) * id * list.join ; id * list.join ; cons
+def todo.show = unpair ; (quote.todo.item * (n.1 * n.0 ; cons) * id ; list.fold ; snd) * id ; app.print
+def todo.none = snd ; (s.nothing_to_do ; string.text ; todo.line) * id ; app.print
+
+# ------------------------------------------------------------ todo buy some bread
+# (arguments . world) -> world
+def todo.new = unpair ; (id * (n.32 ; string.one) ; string.merge ; todo.line) * id ; todo.file * id * id ; app.append ; del * id
+
+# ------------------------------------------------------------ todo done 2
+# (number . world): the things before it, and those after it
+def todo.take = unpair ; id * todo.things ; copy * copy * id ; id * sw * id * id ; (sw ; id * (id * n.1 ; sub) ; list.take) * (sw ; list.skip) * id ; (list.join ; quote.todo.line * id ; list.map ; id * n.0 ; string.merge) * id ; todo.file * id * id ; app.save ; del * id
+def todo.which = snd ; (s.which_number_is_done ; string.text ; todo.line) * id ; app.complain
+# (arguments . world), and the first argument is done
+def todo.done = unpair ; (snd ; fst ; string.number ; snd ; copy) * id ; (n.0 * id ; lt) * cons ; (id * quote.todo.take * quote.todo.which ; ite) * id ; run
+
+# ------------------------------------------------------------ which of the three
+def todo.change = copy ; ((fst ; fst ; id * (s.done ; string.of) ; eq) * quote.todo.done * quote.todo.new ; ite) * id ; run
+def todo.look = snd ; todo.things ; copy * id ; (pairp * quote.todo.show * quote.todo.none ; ite) * cons ; run
+def main = app.arguments ; copy * id ; (pairp * quote.todo.change * quote.todo.look ; ite) * cons ; run ; n.0 * id ; cons

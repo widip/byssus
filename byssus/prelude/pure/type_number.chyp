@@ -1,0 +1,83 @@
+# "Programs as Diagrams", section 4.2.4: the type of numbers.
+#
+# pure.type.number goes down a value and builds the number again. It gives 0 for 0 and n + 1 for n + 1.
+# The book asks first if the value is exactly 0. Its remark at the end of 4.2.4 allows the question used here, "is the first part
+# yes?". So every pair (yes . anything) counts as 0, and becomes the one 0 above.
+import lib.pure.again
+
+def pure.number.test = pure.is.zero
+def pure.number.yes  = del ; pure.zero
+def pure.number.no   = unpair ; id * pure.before ; run ; pure.next
+gen quote.pure.number.test : 0 -> 1
+rule pure.run_number_test  : quote.pure.number.test * id ; run = pure.number.test
+rule pure.copy_number_test : quote.pure.number.test ; copy = quote.pure.number.test * quote.pure.number.test
+rule pure.del_number_test  : quote.pure.number.test ; del = id0
+gen quote.pure.number.yes : 0 -> 1
+rule pure.run_number_yes  : quote.pure.number.yes * id ; run = pure.number.yes
+rule pure.copy_number_yes : quote.pure.number.yes ; copy = quote.pure.number.yes * quote.pure.number.yes
+rule pure.del_number_yes  : quote.pure.number.yes ; del = id0
+gen quote.pure.number.no : 0 -> 1
+rule pure.run_number_no  : quote.pure.number.no * id ; run = pure.number.no
+rule pure.copy_number_no : quote.pure.number.no ; copy = quote.pure.number.no * quote.pure.number.no
+rule pure.del_number_no  : quote.pure.number.no ; del = id0
+
+def pure.number.program = quote.pure.number.test * quote.pure.number.yes * quote.pure.number.no ; pure.again
+def pure.number.go = id * quote.pure.number.yes * quote.pure.number.no * (pure.number.program * id ; cons) ; pure.ite * id ; run      # answer, y -> yes or no goes on
+
+rewrite pure.run_number :                       # first the test, then one of the two
+  pure.number.program * id ; run
+  = quote.pure.number.test * quote.pure.number.yes * quote.pure.number.no * id ; pure.again * id ; run by pure.number.program_def
+  = quote.pure.number.test * quote.pure.number.yes * quote.pure.number.no * id ; copy * copy * copy * id ; id * sw * sw * id * id ; id * id * sw * id * id * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.number.test * (quote.pure.number.yes ; copy) * (quote.pure.number.no ; copy) * quote.pure.number.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_number_test
+  = quote.pure.number.test * quote.pure.number.yes * quote.pure.number.yes * (quote.pure.number.no ; copy) * quote.pure.number.test * id ; sw[0, 1, 3, 5, 2, 4, 6] ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_number_yes
+  = quote.pure.number.test * quote.pure.number.yes * quote.pure.number.no * quote.pure.number.test * quote.pure.number.yes * quote.pure.number.no * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.copy_number_no
+  = copy ; quote.pure.number.test * id * quote.pure.number.yes * quote.pure.number.no * pure.number.program * id ; run * id * id * cons ; pure.ite * id ; run by -pure.number.program_def
+  = copy ; pure.number.test * id ; id * quote.pure.number.yes * quote.pure.number.no * (pure.number.program * id ; cons) ; pure.ite * id ; run by pure.run_number_test
+  = copy ; pure.number.test * id ; pure.number.go by -pure.number.go_def
+rewrite pure.go_number_yes :
+  quote.pure.yes * id ; pure.number.go
+  = quote.pure.yes * quote.pure.number.yes * quote.pure.number.no * (pure.number.program * id ; cons) ; pure.ite * id ; run by pure.number.go_def
+  = quote.pure.number.yes * quote.pure.number.no * (pure.number.program * id ; cons) ; id * del * id ; run by pure.if_true
+  = quote.pure.number.yes * (pure.number.program * id ; cons) ; run by pure.del_number_no
+  = pure.number.program * id ; cons ; pure.number.yes by pure.run_number_yes
+rewrite pure.go_number_no :
+  quote.pure.no * id ; pure.number.go
+  = quote.pure.no * quote.pure.number.yes * quote.pure.number.no * (pure.number.program * id ; cons) ; pure.ite * id ; run by pure.number.go_def
+  = quote.pure.number.yes * quote.pure.number.no * (pure.number.program * id ; cons) ; del * id * id ; run by pure.if_false
+  = quote.pure.number.no * (pure.number.program * id ; cons) ; run by pure.del_number_yes
+  = pure.number.program * id ; cons ; pure.number.no by pure.run_number_no
+rewrite pure.del_number_program :
+  pure.number.program ; del
+  = quote.pure.number.test * quote.pure.number.yes * quote.pure.number.no ; pure.again ; del by pure.number.program_def
+  = quote.pure.number.test * quote.pure.number.yes * quote.pure.number.no ; del * del * del by pure.del_again
+  = quote.pure.number.yes * quote.pure.number.no ; del * del by pure.del_number_test
+  = quote.pure.number.no ; del by pure.del_number_yes
+  = id0 by pure.del_number_no
+
+def pure.type.number = pure.number.program * id ; run
+
+rewrite pure.type_number_zero :
+  pure.zero ; pure.type.number
+  = pure.zero ; pure.number.program * id ; run by pure.type.number_def
+  = pure.zero ; copy ; pure.number.test * id ; pure.number.go by pure.run_number
+  = pure.zero * pure.zero ; pure.number.test * id ; pure.number.go by pure.copy_zero
+  = pure.zero * pure.zero ; pure.is.zero * id ; pure.number.go by pure.number.test_def
+  = quote.pure.yes * pure.zero ; pure.number.go by pure.is_zero_zero
+  = pure.number.program * pure.zero ; cons ; pure.number.yes by pure.go_number_yes
+  = pure.number.program * pure.zero ; cons ; del ; pure.zero by pure.number.yes_def
+  = pure.number.program * pure.zero ; del * del ; pure.zero by del_cons
+  = pure.zero ; del ; pure.zero by pure.del_number_program
+  = pure.zero by pure.del_zero
+rewrite pure.type_number_next :
+  pure.next ; pure.type.number
+  = pure.next ; pure.number.program * id ; run by pure.type.number_def
+  = pure.next ; copy ; pure.number.test * id ; pure.number.go by pure.run_number
+  = copy ; pure.next * pure.next ; pure.number.test * id ; pure.number.go by pure.copy_next
+  = copy ; pure.next * pure.next ; pure.is.zero * id ; pure.number.go by pure.number.test_def
+  = copy ; (del ; quote.pure.no) * pure.next ; pure.number.go by pure.is_zero_next
+  = quote.pure.no * pure.next ; pure.number.go by copy_del_l
+  = pure.number.program * pure.next ; cons ; pure.number.no by pure.go_number_no
+  = pure.number.program * pure.next ; cons ; unpair ; id * pure.before ; run ; pure.next by pure.number.no_def
+  = pure.number.program * pure.next ; id * pure.before ; run ; pure.next by unpair_cons
+  = pure.number.program * id ; run ; pure.next by pure.before_next
+  = pure.type.number ; pure.next by -pure.type.number_def

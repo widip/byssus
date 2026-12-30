@@ -1,0 +1,1043 @@
+# The supercompiler, itself a chyp program, after Turchin (https://doi.org/10.1145/5956.5957).
+#
+#   smix       : 2 -> 1    program p, first input y  ->  program p specialized to y
+#   smix.runs  : 2 -> 1    the same, for a program that surely runs
+#   smix.whole : 2 -> 1    the same, following a call together with what waits for its result
+#
+# smix meets the same equation as pev: running the result on d gives the same
+# answer as running p on (y . d). It gets there by driving p's body with y known
+# and d unknown, instead of wrapping p up.
+#
+#   smix(interpreter, source)      = target program       (first projection)
+#   smix(mix, interpreter)         = compiler             (second projection)
+#   smix(mix, mix)                 = compiler generator   (third projection)
+#
+# There is one driver, with a setting. A configuration is a call together with what waits for its result, and each branch of a test knows what the
+# test has shown. That is smix.whole. In smix and smix.runs each call goes alone, and tests are left as they are, so that the proofs can
+# follow. mix.chyp has a smaller driver, for specializing the supercompiler itself.
+#
+# A configuration is a composition: the shape of the input, then the call, then what waits. Composition is associative, so
+# it can be cut anywhere: a function is made for the whole of it, or for the call alone and the rest goes on after it.
+# What waits is a shape too, (frame . the rest), where a frame is ((what to do . its code) . a shape). So one function
+# compares, generalizes and renames all of it.
+#
+# A call whose result goes into a pair, or on to another program, is put off: it stands for its result until a test or an operation asks for it
+# (Turchin works from the outside in). So a recursion that reads a list starts before the one that builds it, and the list is never there.
+#
+# x = (code . (shape . (u . m))) as in mix.chyp, with
+#   u = (what waits . (below an unknown test . (how many tests in a row . (calls that led here . (how much waited in them . facts)))))
+#
+# A fact is what a test showed that said no: this variable is not v, or it is not a pair. Turchin has them as restrictions, and Sorensen,
+# Gluck and Jones call them negative information. The facts are a shape too, a list of (((0 . v) or (1 . 0)) . variable). Those about
+# variables that a call still has belong to what it is stored under. They are not compared for growth, and generalizing drops them.
+import lib.mix
+
+gen n.1023 : 0 -> 1
+gen n.1024 : 0 -> 1
+gen n.1099511627776 : 0 -> 1
+gen n.150 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.200 : 0 -> 1
+gen n.2000 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.30000 : 0 -> 1
+gen n.384 : 0 -> 1
+gen n.3999 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.8000 : 0 -> 1
+gen n.m1 : 0 -> 1
+gen n.m1099511627776 : 0 -> 1
+gen quote.mk.pair : 0 -> 1
+gen quote.sc.back.again : 0 -> 1
+gen quote.sc.back.end : 0 -> 1
+gen quote.sc.back.found : 0 -> 1
+gen quote.sc.back.more : 0 -> 1
+gen quote.sc.back.next : 0 -> 1
+gen quote.sc.back.try : 0 -> 1
+gen quote.sc.first : 0 -> 1
+gen quote.sc.fits.2 : 0 -> 1
+gen quote.sc.fits.3 : 0 -> 1
+gen quote.sc.fits.pair : 0 -> 1
+gen quote.sc.grow.10 : 0 -> 1
+gen quote.sc.grow.3 : 0 -> 1
+gen quote.sc.grow.4 : 0 -> 1
+gen quote.sc.grow.5 : 0 -> 1
+gen quote.sc.grow.6 : 0 -> 1
+gen quote.sc.grow.7 : 0 -> 1
+gen quote.sc.grow.8 : 0 -> 1
+gen quote.sc.grow.9 : 0 -> 1
+gen quote.sc.grow.big : 0 -> 1
+gen quote.sc.grow.data : 0 -> 1
+gen quote.sc.grow.else : 0 -> 1
+gen quote.sc.grow.fail : 0 -> 1
+gen quote.sc.grow.known : 0 -> 1
+gen quote.sc.grow.least : 0 -> 1
+gen quote.sc.grow.max : 0 -> 1
+gen quote.sc.grow.most : 0 -> 1
+gen quote.sc.grow.number : 0 -> 1
+gen quote.sc.grow.one : 0 -> 1
+gen quote.sc.grow.pair : 0 -> 1
+gen quote.sc.grow.second : 0 -> 1
+gen quote.sc.grow.towards : 0 -> 1
+gen quote.sc.grow.var : 0 -> 1
+gen quote.sc.inside.2 : 0 -> 1
+gen quote.sc.inside.3 : 0 -> 1
+gen quote.sc.inside.4 : 0 -> 1
+gen quote.sc.inside.5 : 0 -> 1
+gen quote.sc.inside.either : 0 -> 1
+gen quote.sc.inside.first : 0 -> 1
+gen quote.sc.inside.pair : 0 -> 1
+gen quote.sc.inside.second : 0 -> 1
+gen quote.sc.inside.tail : 0 -> 1
+gen quote.sc.meet.2 : 0 -> 1
+gen quote.sc.meet.3 : 0 -> 1
+gen quote.sc.meet.pair : 0 -> 1
+gen quote.sc.meet.same : 0 -> 1
+gen quote.sc.neg : 0 -> 1
+gen quote.sc.no : 0 -> 1
+gen quote.sc.same : 0 -> 1
+gen quote.sc.split.P : 0 -> 1
+gen quote.sc.split.S : 0 -> 1
+gen quote.sc.widen.end : 0 -> 1
+gen quote.sc.widen.more : 0 -> 1
+gen quote.sc.widen.next : 0 -> 1
+gen quote.sc.widen.try : 0 -> 1
+gen quote.sc.widen.use : 0 -> 1
+gen quote.sc.yes : 0 -> 1
+gen quote.sc.zero : 0 -> 1
+gen quote.tu.again.done : 0 -> 1
+gen quote.tu.again.more : 0 -> 1
+gen quote.tu.apart : 0 -> 1
+gen quote.tu.apart.clear : 0 -> 1
+gen quote.tu.apart.now : 0 -> 1
+gen quote.tu.back.2 : 0 -> 1
+gen quote.tu.back.3 : 0 -> 1
+gen quote.tu.back.4 : 0 -> 1
+gen quote.tu.back.done : 0 -> 1
+gen quote.tu.back.fork : 0 -> 1
+gen quote.tu.back.if : 0 -> 1
+gen quote.tu.back.if.P : 0 -> 1
+gen quote.tu.back.if.later : 0 -> 1
+gen quote.tu.back.if.pair : 0 -> 1
+gen quote.tu.back.known : 0 -> 1
+gen quote.tu.back.later : 0 -> 1
+gen quote.tu.back.no : 0 -> 1
+gen quote.tu.back.pair : 0 -> 1
+gen quote.tu.back.pop : 0 -> 1
+gen quote.tu.back.seq : 0 -> 1
+gen quote.tu.back.yes : 0 -> 1
+gen quote.tu.call.far : 0 -> 1
+gen quote.tu.call.far.2 : 0 -> 1
+gen quote.tu.call.far.split : 0 -> 1
+gen quote.tu.call.far.wide : 0 -> 1
+gen quote.tu.call.new : 0 -> 1
+gen quote.tu.call.old : 0 -> 1
+gen quote.tu.clear.all : 0 -> 1
+gen quote.tu.clear.more : 0 -> 1
+gen quote.tu.clear.none : 0 -> 1
+gen quote.tu.config : 0 -> 1
+gen quote.tu.config.2 : 0 -> 1
+gen quote.tu.config.alone : 0 -> 1
+gen quote.tu.config.clear : 0 -> 1
+gen quote.tu.config.facts : 0 -> 1
+gen quote.tu.config.key : 0 -> 1
+gen quote.tu.config.look : 0 -> 1
+gen quote.tu.config.mend : 0 -> 1
+gen quote.tu.config.none : 0 -> 1
+gen quote.tu.config.wider : 0 -> 1
+gen quote.tu.count.2 : 0 -> 1
+gen quote.tu.count.pair : 0 -> 1
+gen quote.tu.deep.more : 0 -> 1
+gen quote.tu.fact.more : 0 -> 1
+gen quote.tu.force : 0 -> 1
+gen quote.tu.forget : 0 -> 1
+gen quote.tu.h.args.alone : 0 -> 1
+gen quote.tu.h.args.parts : 0 -> 1
+gen quote.tu.key.alike : 0 -> 1
+gen quote.tu.key.apart : 0 -> 1
+gen quote.tu.l.params.alone : 0 -> 1
+gen quote.tu.l.params.parts : 0 -> 1
+gen quote.tu.learn.2 : 0 -> 1
+gen quote.tu.learn.3 : 0 -> 1
+gen quote.tu.learn.a : 0 -> 1
+gen quote.tu.learn.b : 0 -> 1
+gen quote.tu.learn.eq : 0 -> 1
+gen quote.tu.learn.eq.1 : 0 -> 1
+gen quote.tu.learn.eq.2 : 0 -> 1
+gen quote.tu.learn.no : 0 -> 1
+gen quote.tu.learn.nothing : 0 -> 1
+gen quote.tu.learn.one : 0 -> 1
+gen quote.tu.learn.op : 0 -> 1
+gen quote.tu.learn.pair : 0 -> 1
+gen quote.tu.learn.pairp : 0 -> 1
+gen quote.tu.learn.yes : 0 -> 1
+gen quote.tu.live.drop : 0 -> 1
+gen quote.tu.live.end : 0 -> 1
+gen quote.tu.live.keep : 0 -> 1
+gen quote.tu.live.more : 0 -> 1
+gen quote.tu.live.next : 0 -> 1
+gen quote.tu.marks.P : 0 -> 1
+gen quote.tu.marks.args.more : 0 -> 1
+gen quote.tu.name.2 : 0 -> 1
+gen quote.tu.name.known : 0 -> 1
+gen quote.tu.name.new : 0 -> 1
+gen quote.tu.name.old : 0 -> 1
+gen quote.tu.name.pair : 0 -> 1
+gen quote.tu.name.var : 0 -> 1
+gen quote.tu.op.sure : 0 -> 1
+gen quote.tu.parts.2 : 0 -> 1
+gen quote.tu.parts.new : 0 -> 1
+gen quote.tu.parts.none : 0 -> 1
+gen quote.tu.parts.pair : 0 -> 1
+gen quote.tu.parts.var : 0 -> 1
+gen quote.tu.pick.P : 0 -> 1
+gen quote.tu.pick.b : 0 -> 1
+gen quote.tu.pick.both : 0 -> 1
+gen quote.tu.pick.it : 0 -> 1
+gen quote.tu.pick.self : 0 -> 1
+gen quote.tu.place : 0 -> 1
+gen quote.tu.place.alone : 0 -> 1
+gen quote.tu.place.more : 0 -> 1
+gen quote.tu.place.on : 0 -> 1
+gen quote.tu.place.spend : 0 -> 1
+gen quote.tu.place.stop : 0 -> 1
+gen quote.tu.put.2 : 0 -> 1
+gen quote.tu.put.it : 0 -> 1
+gen quote.tu.put.pair : 0 -> 1
+gen quote.tu.put.same : 0 -> 1
+gen quote.tu.shift.2 : 0 -> 1
+gen quote.tu.shift.known : 0 -> 1
+gen quote.tu.shift.pair : 0 -> 1
+gen quote.tu.shift.var : 0 -> 1
+gen quote.tu.sure.2 : 0 -> 1
+gen quote.tu.sure.3 : 0 -> 1
+gen quote.tu.sure.eq : 0 -> 1
+gen quote.tu.swap.2 : 0 -> 1
+gen quote.tu.swap.it : 0 -> 1
+gen quote.tu.swap.pair : 0 -> 1
+gen quote.tu.t.no.rest : 0 -> 1
+gen quote.tu.t.no.told : 0 -> 1
+gen quote.tu.test : 0 -> 1
+gen quote.tu.test.apart : 0 -> 1
+gen quote.tu.test.whole : 0 -> 1
+gen quote.tu.told.2 : 0 -> 1
+gen quote.tu.told.3 : 0 -> 1
+gen quote.tu.told.4 : 0 -> 1
+gen quote.tu.told.5 : 0 -> 1
+gen quote.tu.told.eq : 0 -> 1
+gen quote.tu.told.eq.2 : 0 -> 1
+gen quote.tu.told.none : 0 -> 1
+gen quote.tu.told.pair : 0 -> 1
+gen quote.tu.told.put : 0 -> 1
+gen quote.tu.told.same : 0 -> 1
+gen quote.tu.twice.P : 0 -> 1
+gen quote.tu.twice.b : 0 -> 1
+gen quote.tu.twice.both : 0 -> 1
+gen quote.tu.twice.in : 0 -> 1
+gen quote.tu.twice.it : 0 -> 1
+gen quote.tu.waits.end : 0 -> 1
+gen quote.tu.waits.more : 0 -> 1
+gen quote.tu.wh.2 : 0 -> 1
+gen quote.tu.wh.3 : 0 -> 1
+gen quote.tu.wh.4 : 0 -> 1
+gen quote.tu.wh.5 : 0 -> 1
+gen quote.tu.wh.6 : 0 -> 1
+gen quote.tu.wh.7 : 0 -> 1
+gen quote.tu.wh.8 : 0 -> 1
+gen quote.tu.wh.9 : 0 -> 1
+gen quote.tu.wh.both : 0 -> 1
+gen quote.tu.wh.call : 0 -> 1
+gen quote.tu.wh.const : 0 -> 1
+gen quote.tu.wh.fork : 0 -> 1
+gen quote.tu.wh.id : 0 -> 1
+gen quote.tu.wh.if : 0 -> 1
+gen quote.tu.wh.keep : 0 -> 1
+gen quote.tu.wh.later : 0 -> 1
+gen quote.tu.wh.mcall : 0 -> 1
+gen quote.tu.wh.none : 0 -> 1
+gen quote.tu.wh.now : 0 -> 1
+gen quote.tu.wh.op : 0 -> 1
+gen quote.tu.wh.op.alone : 0 -> 1
+gen quote.tu.wh.op.asks : 0 -> 1
+gen quote.tu.wh.op.now : 0 -> 1
+gen quote.tu.wh.plain : 0 -> 1
+gen quote.tu.wh.plain.clear : 0 -> 1
+gen quote.tu.wh.plain.now : 0 -> 1
+gen quote.tu.wh.rec : 0 -> 1
+gen quote.tu.wh.run : 0 -> 1
+gen quote.tu.wh.run.1 : 0 -> 1
+gen quote.tu.wh.run.2 : 0 -> 1
+gen quote.tu.wh.run.3 : 0 -> 1
+gen quote.tu.wh.run.P : 0 -> 1
+gen quote.tu.wh.run.S : 0 -> 1
+gen quote.tu.wh.run.call : 0 -> 1
+gen quote.tu.wh.run.code : 0 -> 1
+gen quote.tu.wh.run.go : 0 -> 1
+gen quote.tu.wh.run.zero : 0 -> 1
+gen quote.tu.wh.seq : 0 -> 1
+gen s.eq : 0 -> 1
+gen s.lt : 0 -> 1
+gen s.tu.alone : 0 -> 1
+gen s.tu.hole : 0 -> 1
+gen s.tu.later : 0 -> 1
+gen sc.back : 1 -> 1
+gen sc.first : 1 -> 1
+gen sc.fits : 1 -> 1
+gen sc.grow : 1 -> 1
+gen sc.inside : 1 -> 1
+gen sc.meet : 1 -> 1
+gen sc.widen : 1 -> 1
+gen tu.again : 1 -> 1
+gen tu.again.done : 1 -> 1
+gen tu.again.more : 1 -> 1
+gen tu.apart : 1 -> 1
+gen tu.apart.clear : 1 -> 1
+gen tu.apart.now : 1 -> 1
+gen tu.back.1 : 1 -> 1
+gen tu.back.2 : 1 -> 1
+gen tu.back.3 : 1 -> 1
+gen tu.back.4 : 1 -> 1
+gen tu.back.done : 1 -> 1
+gen tu.back.fork : 1 -> 1
+gen tu.back.if : 1 -> 1
+gen tu.back.if.P : 1 -> 1
+gen tu.back.if.later : 1 -> 1
+gen tu.back.if.pair : 1 -> 1
+gen tu.back.known : 1 -> 1
+gen tu.back.later : 1 -> 1
+gen tu.back.no : 1 -> 1
+gen tu.back.pair : 1 -> 1
+gen tu.back.pop : 1 -> 1
+gen tu.back.seq : 1 -> 1
+gen tu.back.yes : 1 -> 1
+gen tu.branch : 1 -> 1
+gen tu.call.far : 1 -> 1
+gen tu.call.far.1 : 1 -> 1
+gen tu.call.far.2 : 1 -> 1
+gen tu.call.far.split : 1 -> 1
+gen tu.call.far.wide : 1 -> 1
+gen tu.call.new : 1 -> 1
+gen tu.call.old : 1 -> 1
+gen tu.call.store : 1 -> 1
+gen tu.clear : 1 -> 1
+gen tu.clear.more : 1 -> 1
+gen tu.clear.none : 1 -> 1
+gen tu.clear.put : 1 -> 1
+gen tu.config : 1 -> 1
+gen tu.config.2 : 1 -> 1
+gen tu.config.facts : 1 -> 1
+gen tu.config.key : 1 -> 1
+gen tu.config.none : 1 -> 1
+gen tu.config.wide : 1 -> 1
+gen tu.count : 1 -> 1
+gen tu.count.2 : 1 -> 1
+gen tu.count.pair : 1 -> 1
+gen tu.deep : 1 -> 1
+gen tu.deep.more : 1 -> 1
+gen tu.fact : 1 -> 1
+gen tu.fact.more : 1 -> 1
+gen tu.force : 1 -> 1
+gen tu.forget : 1 -> 1
+gen tu.learn.2 : 1 -> 1
+gen tu.learn.3 : 1 -> 1
+gen tu.learn.a : 1 -> 1
+gen tu.learn.b : 1 -> 1
+gen tu.learn.eq : 1 -> 1
+gen tu.learn.eq.1 : 1 -> 1
+gen tu.learn.eq.2 : 1 -> 1
+gen tu.learn.no : 1 -> 1
+gen tu.learn.nothing : 1 -> 1
+gen tu.learn.one : 1 -> 1
+gen tu.learn.op : 1 -> 1
+gen tu.learn.pair : 1 -> 1
+gen tu.learn.pair.1 : 1 -> 1
+gen tu.learn.pair.2 : 1 -> 1
+gen tu.learn.pairp : 1 -> 1
+gen tu.learn.yes : 1 -> 1
+gen tu.live : 1 -> 1
+gen tu.live.drop : 1 -> 1
+gen tu.live.end : 1 -> 1
+gen tu.live.keep : 1 -> 1
+gen tu.live.more : 1 -> 1
+gen tu.live.next : 1 -> 1
+gen tu.marks : 1 -> 1
+gen tu.marks.args : 1 -> 1
+gen tu.name : 1 -> 1
+gen tu.name.2 : 1 -> 1
+gen tu.name.known : 1 -> 1
+gen tu.name.new : 1 -> 1
+gen tu.name.old : 1 -> 1
+gen tu.name.pair : 1 -> 1
+gen tu.name.pair.1 : 1 -> 1
+gen tu.name.pair.2 : 1 -> 1
+gen tu.name.var : 1 -> 1
+gen tu.op.sure : 1 -> 1
+gen tu.parts : 1 -> 1
+gen tu.parts.2 : 1 -> 1
+gen tu.parts.new : 1 -> 1
+gen tu.parts.none : 1 -> 1
+gen tu.parts.pair : 1 -> 1
+gen tu.parts.var : 1 -> 1
+gen tu.pick : 1 -> 1
+gen tu.pick.P : 1 -> 1
+gen tu.pick.b : 1 -> 1
+gen tu.pick.both : 1 -> 1
+gen tu.pick.it : 1 -> 1
+gen tu.pick.self : 1 -> 1
+gen tu.place : 1 -> 1
+gen tu.place.more : 1 -> 1
+gen tu.place.spend : 1 -> 1
+gen tu.place.stop : 1 -> 1
+gen tu.put : 1 -> 1
+gen tu.put.2 : 1 -> 1
+gen tu.put.it : 1 -> 1
+gen tu.put.pair : 1 -> 1
+gen tu.put.same : 1 -> 1
+gen tu.shift : 1 -> 1
+gen tu.shift.2 : 1 -> 1
+gen tu.shift.known : 1 -> 1
+gen tu.shift.pair : 1 -> 1
+gen tu.shift.var : 1 -> 1
+gen tu.sure : 1 -> 1
+gen tu.sure.2 : 1 -> 1
+gen tu.sure.3 : 1 -> 1
+gen tu.sure.eq : 1 -> 1
+gen tu.sure.eq.2 : 1 -> 1
+gen tu.swap : 1 -> 1
+gen tu.swap.2 : 1 -> 1
+gen tu.swap.it : 1 -> 1
+gen tu.swap.pair : 1 -> 1
+gen tu.test : 1 -> 1
+gen tu.test.apart : 1 -> 1
+gen tu.test.apart.now : 1 -> 1
+gen tu.test.end : 1 -> 1
+gen tu.test.no : 1 -> 1
+gen tu.test.whole : 1 -> 1
+gen tu.test.yes : 1 -> 1
+gen tu.told : 1 -> 1
+gen tu.told.2 : 1 -> 1
+gen tu.told.3 : 1 -> 1
+gen tu.told.4 : 1 -> 1
+gen tu.told.5 : 1 -> 1
+gen tu.told.eq : 1 -> 1
+gen tu.told.eq.2 : 1 -> 1
+gen tu.told.none : 1 -> 1
+gen tu.told.pair : 1 -> 1
+gen tu.told.put : 1 -> 1
+gen tu.told.same : 1 -> 1
+gen tu.twice : 1 -> 1
+gen tu.twice.P : 1 -> 1
+gen tu.twice.b : 1 -> 1
+gen tu.twice.both : 1 -> 1
+gen tu.twice.in : 1 -> 1
+gen tu.twice.it : 1 -> 1
+gen tu.waits : 1 -> 1
+gen tu.waits.end : 1 -> 1
+gen tu.waits.more : 1 -> 1
+gen tu.wh : 1 -> 1
+gen tu.wh.2 : 1 -> 1
+gen tu.wh.3 : 1 -> 1
+gen tu.wh.4 : 1 -> 1
+gen tu.wh.5 : 1 -> 1
+gen tu.wh.6 : 1 -> 1
+gen tu.wh.7 : 1 -> 1
+gen tu.wh.8 : 1 -> 1
+gen tu.wh.9 : 1 -> 1
+gen tu.wh.back : 1 -> 1
+gen tu.wh.both : 1 -> 1
+gen tu.wh.call : 1 -> 1
+gen tu.wh.const : 1 -> 1
+gen tu.wh.fork : 1 -> 1
+gen tu.wh.id : 1 -> 1
+gen tu.wh.if : 1 -> 1
+gen tu.wh.keep : 1 -> 1
+gen tu.wh.later : 1 -> 1
+gen tu.wh.mcall : 1 -> 1
+gen tu.wh.none : 1 -> 1
+gen tu.wh.now : 1 -> 1
+gen tu.wh.op : 1 -> 1
+gen tu.wh.op.now : 1 -> 1
+gen tu.wh.plain : 1 -> 1
+gen tu.wh.plain.clear : 1 -> 1
+gen tu.wh.plain.now : 1 -> 1
+gen tu.wh.rec : 1 -> 1
+gen tu.wh.run : 1 -> 1
+gen tu.wh.run.1 : 1 -> 1
+gen tu.wh.run.2 : 1 -> 1
+gen tu.wh.run.3 : 1 -> 1
+gen tu.wh.run.P : 1 -> 1
+gen tu.wh.run.S : 1 -> 1
+gen tu.wh.run.call : 1 -> 1
+gen tu.wh.run.code : 1 -> 1
+gen tu.wh.run.go : 1 -> 1
+gen tu.wh.run.zero : 1 -> 1
+gen tu.wh.seq : 1 -> 1
+
+# --- the state: count = (functions made . (fuel . (wide . stay))): the calls that may still be worked out in place, the generalizations found,
+# and the definitions that are no longer worked out in place
+let m.fuel = snd ; fst ; snd ; fst
+let m.found = snd ; fst ; snd ; snd
+let m.wide = m.found ; fst
+let m.stay = m.found ; snd
+let sc.count.spend = unpair ; id * (unpair ; (id * n.1 ; sub) * id ; cons) ; cons
+let m.spend = copy4 ; m.n * (m.count ; sc.count.spend) * m.b * (snd ; snd ; snd) ; pair4 ; dyn
+let x.spend = copy4 ; x.c * x.s * x.u * (x.m ; m.spend) ; pair4
+
+# ---------------------------------------------------------------- growing calls
+# After Turchin: a call is compared with the calls that led to it. If it is an earlier one that has grown, what grows is
+# no longer kept known. This is always allowed, since composition is associative: a shape is a diagram from its
+# variables to the input, a more general shape g has s = r ; g for some r, and so s ; f = r ; (g ; f). The residual
+# function is g ; f, whatever g is. That is theorem generalize in supercompiler_laws.chyp.
+def sc.yes = del ; n.1
+def sc.no = del ; n.0
+def sc.neg = del ; n.m1
+def sc.zero = del ; n.0
+let sc.g.a = fst
+let sc.g.k = snd
+let sc.g.eq = unpair ; eq
+
+# a shape that is a pair, as two shapes: (P . (a . b)) and (S . (v . w)) -> (a . b)
+def sc.split.P = snd
+def sc.split.S = snd ; unpair ; (s.S * id ; cons) * (s.S * id ; cons) ; cons
+def sc.split = copy ; (is.P * quote.sc.split.P * quote.sc.split.S ; ite) * id ; run
+let sc.is.pair = copy ; (is.P) * (copy ; is.S * (snd ; pairp) ; mul) ; add
+# (a . k), both pairs -> ((a1 . k1) . (a2 . k2))
+let sc.zip = unpair ; sc.split * sc.split ; cons ; copy ; (unpair ; fst * fst ; cons) * (unpair ; snd * snd ; cons) ; cons
+let sc.both.pairs = copy ; (sc.g.a ; sc.is.pair) * (sc.g.k ; sc.is.pair) ; mul
+
+# How much (a . k) grew: -1 if k is not a grown a, 0 if nothing new is known. After 1024 it is generalized. A number
+# that moves away from 0 counts 16, any other new number 4, known data around the old data 256, a pair in place of a
+# variable 384. So a loop is written out up to 64 or 256 times. If a number comes closer to 0, only that counts:
+# the rest may grow until it is there.
+let sc.holds = copy ; (copy ; (sc.g.a ; snd) * (sc.g.k ; snd ; fst) ; eq) * (copy ; (sc.g.a ; snd) * (sc.g.k ; snd ; snd) ; eq) ; add
+let sc.known.both = copy ; (sc.g.a ; is.S) * (sc.g.k ; is.S) ; mul
+let sc.max2 = copy * copy ; id * sw * id ; lt * sw ; ite
+def sc.grow.fail = fst
+def sc.grow.second = unpair ; id * sc.grow ; cons ; copy ; ((snd ; n.m1 * id ; eq) * quote.sc.neg * quote.sc.grow.max ; ite) * id ; run
+let sc.four = id * n.4 ; eq
+def sc.grow.least = del ; n.4
+def sc.grow.most = unpair ; sc.max2
+def sc.grow.max = copy ; ((unpair ; sc.four * sc.four ; add) * quote.sc.grow.least * quote.sc.grow.most ; ite) * id ; run
+def sc.grow.couple = sc.zip ; unpair ; sc.grow * id ; cons ; copy ; ((fst ; n.m1 * id ; eq) * quote.sc.grow.fail * quote.sc.grow.second ; ite) * id ; run
+# is a in k, with other parts around it? This is Kruskal's order: among endless shapes, one is always in a later one.
+# Known values must be the same here. If the first halves fit and the second do not, a is not in the second half either.
+let sc.in.first = copy ; sc.g.a * (sc.g.k ; sc.split ; fst) ; cons
+let sc.in.second = copy ; sc.g.a * (sc.g.k ; sc.split ; snd) ; cons
+def sc.inside.first = sc.in.first ; sc.inside
+def sc.inside.second = sc.in.second ; sc.inside
+def sc.inside.tail = copy ; ((sc.zip ; snd ; sc.inside) * quote.sc.yes * quote.sc.inside.first ; ite) * id ; run
+def sc.inside.pair = copy ; ((sc.zip ; fst ; sc.inside) * quote.sc.inside.tail * quote.sc.inside.second ; ite) * id ; run
+def sc.inside.either = copy ; ((sc.in.first ; sc.inside) * quote.sc.yes * quote.sc.inside.second ; ite) * id ; run
+def sc.inside.5 = copy ; ((copy ; (sc.g.a ; is.S) * (sc.g.k ; is.P) ; mul) * quote.sc.inside.either * quote.sc.no ; ite) * id ; run
+def sc.inside.4 = copy ; (sc.both.pairs * quote.sc.inside.pair * quote.sc.inside.5 ; ite) * id ; run
+def sc.inside.3 = copy ; ((sc.g.a ; is.D) * quote.sc.no * quote.sc.inside.4 ; ite) * id ; run
+def sc.inside.2 = copy ; ((copy ; (sc.g.a ; is.D) * (sc.g.k ; is.P) ; mul) * quote.sc.yes * quote.sc.inside.3 ; ite) * id ; run
+def sc.inside = copy ; (sc.g.eq * quote.sc.yes * quote.sc.inside.2 ; ite) * id ; run
+def sc.grow.around = copy ; ((copy ; (sc.g.k ; is.P) * (copy ; (sc.in.first ; sc.inside) * (sc.in.second ; sc.inside) ; add) ; mul) * quote.sc.grow.var * quote.sc.neg ; ite) * id ; run
+def sc.grow.known = fst
+def sc.grow.pair = copy ; sc.grow.couple * id ; cons ; copy ; ((fst ; n.m1 * id ; eq) * quote.sc.grow.else * quote.sc.grow.known ; ite) * id ; run
+def sc.grow.else = snd ; sc.grow.around
+def sc.grow.data = del ; n.256
+def sc.grow.var = del ; n.384
+def sc.grow.big = del ; n.1024
+def sc.grow.one = del ; n.16
+def sc.grow.towards = del ; n.4
+let sc.up = copy ; (sc.g.a ; snd ; n.m1 * id ; lt) * (copy ; (sc.g.a ; snd) * (sc.g.k ; snd) ; lt) ; mul
+let sc.down = copy ; (sc.g.a ; snd ; id * n.1 ; lt) * (copy ; (sc.g.k ; snd) * (sc.g.a ; snd) ; lt) ; mul
+let sc.huge = sc.g.k ; snd ; copy ; (n.1099511627776 * id ; lt) * (id * n.m1099511627776 ; lt) ; add
+def sc.grow.number = copy ; (sc.huge * quote.sc.grow.big * quote.sc.grow.one ; ite) * id ; run
+let sc.is.number = copy ; id * (id * n.0 ; add) ; eq       # a symbol counts as 0
+def sc.grow.5 = copy ; ((copy ; (copy ; (sc.g.a ; snd ; sc.is.number) * (sc.g.k ; snd ; sc.is.number) ; mul) * (copy ; sc.up * sc.down ; add) ; mul) * quote.sc.grow.number * quote.sc.grow.10 ; ite) * id ; run
+let sc.both.numbers = copy ; (sc.g.a ; snd ; sc.is.number) * (sc.g.k ; snd ; sc.is.number) ; mul
+def sc.grow.10 = copy ; (sc.both.numbers * quote.sc.grow.towards * quote.sc.neg ; ite) * id ; run
+let sc.zero.to.pair = copy ; (sc.g.a ; snd ; id * n.0 ; eq) * (sc.g.k ; snd ; pairp) ; mul
+def sc.grow.4 = copy ; (sc.both.pairs * quote.sc.grow.pair * quote.sc.grow.6 ; ite) * id ; run
+def sc.grow.6 = copy ; ((copy ; sc.known.both * sc.zero.to.pair ; mul) * quote.sc.grow.data * quote.sc.grow.7 ; ite) * id ; run
+def sc.grow.7 = copy ; (sc.known.both * quote.sc.grow.5 * quote.sc.grow.8 ; ite) * id ; run
+def sc.grow.8 = copy ; ((copy ; (sc.g.k ; is.D) * (sc.g.a ; sc.is.pair ; id * n.0 ; eq) ; mul) * quote.sc.zero * quote.sc.grow.9 ; ite) * id ; run
+def sc.grow.9 = copy ; ((sc.g.k ; is.P) * quote.sc.grow.var * quote.sc.neg ; ite) * id ; run
+def sc.grow.3 = copy ; ((copy ; sc.known.both * sc.holds ; mul) * quote.sc.grow.data * quote.sc.grow.4 ; ite) * id ; run
+def sc.grow = copy ; (sc.g.eq * quote.sc.zero * quote.sc.grow.3 ; ite) * id ; run
+
+# what (a . k) have in common, with (D . 0) where they differ
+def sc.meet.same = fst
+def sc.meet.pair = sc.zip ; unpair ; sc.meet * sc.meet ; cons ; mk.pair
+# a call that lib/turchin.chyp has put off is a pair whose first half says so, and which call. Two of them share only what the same call has
+let sc.put.off = copy ; is.S * (snd ; fst ; copy ; (id * s.tu.later ; eq) * (id * s.tu.hole ; eq) ; add) ; mul
+let sc.other.call = copy ; (copy ; (sc.g.a ; sc.split ; fst ; sc.put.off) * (sc.g.k ; sc.split ; fst ; sc.put.off) ; add) * (sc.zip ; fst ; unpair ; eq ; id * n.0 ; eq) ; mul
+def sc.meet.3 = copy ; ((copy ; sc.both.pairs * (sc.other.call ; id * n.0 ; eq) ; mul) * quote.sc.meet.pair * quote.skel.D ; ite) * id ; run
+def sc.meet.2 = copy ; ((copy ; sc.known.both * sc.holds ; mul) * quote.skel.D * quote.sc.meet.3 ; ite) * id ; run
+def sc.meet = copy ; (sc.g.eq * quote.sc.meet.same * quote.sc.meet.2 ; ite) * id ; run
+
+# is (k . g) an instance: is k = r ; g for some r?
+def sc.fits.pair = sc.zip ; unpair ; sc.fits * sc.fits ; mul
+def sc.fits.3 = copy ; ((unpair ; sc.is.pair * is.P ; mul) * quote.sc.fits.pair * quote.sc.no ; ite) * id ; run
+def sc.fits.2 = copy ; ((snd ; is.D) * quote.sc.yes * quote.sc.fits.3 ; ite) * id ; run
+def sc.fits = copy ; (sc.g.eq * quote.sc.yes * quote.sc.fits.2 ; ite) * id ; run
+
+# (generalizations . (name . key)) -> the first one that fits, or the key
+let sc.e.name = fst ; fst ; fst
+let sc.e.key = fst ; fst ; snd
+def sc.widen.end = snd ; snd
+def sc.widen.use = sc.e.key
+def sc.widen.next = unpair ; snd * id ; cons ; sc.widen
+def sc.widen.try = copy ; ((copy ; (snd ; snd) * sc.e.key ; cons ; sc.fits) * quote.sc.widen.use * quote.sc.widen.next ; ite) * id ; run
+def sc.widen.more = copy ; ((copy ; sc.e.name * (snd ; fst) ; eq) * quote.sc.widen.try * quote.sc.widen.next ; ite) * id ; run
+def sc.widen = copy ; ((fst ; pairp) * quote.sc.widen.more * quote.sc.widen.end ; ite) * id ; run
+
+# (path . (left . (name . key))) -> (growth . what is common), from the last call that this one grew out of.
+# A path is a list of (name . (key . growth)); only the last 200 calls are looked at.
+let sc.p.name = fst ; fst ; fst
+let sc.p.key = fst ; fst ; snd ; fst
+let sc.p.growth = fst ; fst ; snd ; snd
+let sc.p.left = snd ; fst
+let sc.p.now = snd ; snd
+def sc.back.end = snd ; snd ; snd ; n.0 * id ; cons
+def sc.back.next = unpair ; snd * (unpair ; (id * n.1 ; sub) * id ; cons) ; cons ; sc.back
+# (growth . z)
+def sc.back.found = copy ; (unpair ; id * sc.p.growth ; add) * (snd ; copy ; sc.p.key * (sc.p.now ; snd) ; cons ; sc.meet) ; cons
+def sc.back.again = snd ; sc.back.next
+def sc.back.try = copy ; (copy ; sc.p.key * (sc.p.now ; snd) ; cons ; sc.grow) * id ; cons ; copy ; ((fst ; n.0 * id ; lt) * quote.sc.back.found * quote.sc.back.again ; ite) * id ; run
+def sc.back.more = copy ; ((copy ; sc.p.name * (sc.p.now ; fst) ; eq) * quote.sc.back.try * quote.sc.back.next ; ite) * id ; run
+def sc.back = copy ; ((copy ; (fst ; pairp) * sc.p.left ; mul) * quote.sc.back.more * quote.sc.back.end ; ite) * id ; run
+
+# (generalization . x) -> x, remembering it for the next calls
+let sc.count.found = copy4 ; (snd ; x.m ; m.cnt) * (snd ; x.m ; m.fuel) * (copy ; (copy ; (snd ; x.c ; snd) * fst ; cons) * (snd ; x.m ; m.wide) ; cons) * (snd ; x.m ; m.stay) ; pair4
+let sc.set.count = copy4 ; (snd ; m.n) * fst * (snd ; m.b) * (snd ; snd ; snd ; snd) ; pair4 ; dyn
+let sc.set.m = copy4 ; (snd ; x.c) * (snd ; x.s) * (snd ; x.u) * fst ; pair4
+def sc.remember = copy ; (copy ; sc.count.found * (snd ; x.m) ; cons ; sc.set.count) * snd ; cons ; sc.set.m
+
+let sc.count.stop = copy4 ; (x.m ; m.cnt) * (del ; n.0) * (x.m ; m.wide) * (copy ; (x.c ; snd ; id * n.1 ; cons) * (x.m ; m.stay) ; cons) ; pair4
+let sc.may.place = copy ; (copy ; (x.c ; snd) * (x.m ; m.stay) ; assoc ; id * n.0 ; eq) * (x.m ; m.fuel) ; mul
+
+let tu.v.K = x.u ; fst
+let tu.v.below = x.u ; snd ; fst
+let tu.v.level = x.u ; snd ; snd ; fst
+let tu.v.path = x.u ; snd ; snd ; snd ; fst
+let tu.v.depths = x.u ; snd ; snd ; snd ; snd ; fst
+let tu.v.facts = x.u ; snd ; snd ; snd ; snd ; snd
+let tu.v.rest = x.u ; snd
+let tu.end = s.S * n.0 ; cons
+# A setting, kept with the definitions that are not worked out in place: each call is followed alone, tests are left as they are, and nothing is
+# put off
+let tu.m.alone = m.stay ; s.tu.alone * id ; assoc
+let tu.alone = x.m ; tu.m.alone
+let tu.known = s.S * id ; cons
+let tu.pair = cons ; mk.pair
+# (what to do . its code), a shape, what waits already -> what waits now
+let tu.frame = (tu.known * id ; tu.pair) * id ; tu.pair
+
+# ---------------------------------------------------------------- calls that are put off
+# (P . ((S . (tu.later . name)) . the shape of its input)). It is never folded into a known value, so it is always seen
+let tu.later = (s.tu.later * id ; cons ; s.S * id ; cons) * id ; cons ; s.P * id ; cons          # name, shape
+let tu.is.later = copy ; is.P * (snd ; fst ; copy ; is.S * (snd ; fst ; id * s.tu.later ; eq) ; mul) ; mul
+let tu.later.name = snd ; fst ; snd ; snd
+let tu.later.s = snd ; snd
+let tu.keep.pair = cons ; copy ; ((fst ; sc.put.off) * quote.pair.mixed * quote.mk.pair ; ite) * id ; run
+
+# While such a call is worked out, a hole stands for it in what waits: (P . ((S . (tu.hole . 0)) . (S . how many frames wait below it)))
+let tu.hole = tu.deep ; s.S * id ; cons ; (s.tu.hole * n.0 ; cons ; s.S * id ; cons) * id ; cons ; s.P * id ; cons
+
+# (shape . (L . v)) -> the shape with v for each L
+def tu.swap.it = snd ; snd
+def tu.swap.pair = copy ; (unpair ; (snd ; fst) * id ; cons ; tu.swap) * (unpair ; (snd ; snd) * id ; cons ; tu.swap) ; tu.keep.pair
+def tu.swap.2 = copy ; ((fst ; is.P) * quote.tu.swap.pair * quote.tu.put.same ; ite) * id ; run
+def tu.swap = copy ; ((unpair ; id * fst ; eq) * quote.tu.swap.it * quote.tu.swap.2 ; ite) * id ; run
+
+# (shape . L) -> how many times L is in it
+def tu.count.pair = copy ; (unpair ; (snd ; fst) * id ; cons ; tu.count) * (unpair ; (snd ; snd) * id ; cons ; tu.count) ; add
+def tu.count.2 = copy ; ((fst ; is.P) * quote.tu.count.pair * quote.sc.no ; ite) * id ; run
+def tu.count = copy ; ((unpair ; eq) * quote.sc.yes * quote.tu.count.2 ; ite) * id ; run
+
+# (shape . whole) -> the first call in the shape that is put off, or 0. One inside of it goes first if the whole has it twice, so that
+# no work is done twice
+let tu.o.a = unpair ; (snd ; fst) * id ; cons
+let tu.o.b = unpair ; (snd ; snd) * id ; cons
+def tu.pick.b = snd ; tu.o.b ; tu.pick
+def tu.pick.both = copy ; (tu.o.a ; tu.pick) * id ; cons ; copy ; ((fst ; pairp) * quote.sc.first * quote.tu.pick.b ; ite) * id ; run
+def tu.pick.self = snd ; fst
+def tu.pick.it = copy ; (tu.o.b ; tu.twice) * id ; cons ; copy ; ((fst ; pairp) * quote.sc.first * quote.tu.pick.self ; ite) * id ; run
+def tu.pick.P = copy ; ((fst ; tu.is.later) * quote.tu.pick.it * quote.tu.pick.both ; ite) * id ; run
+def tu.pick = copy ; ((fst ; is.P) * quote.tu.pick.P * quote.sc.no ; ite) * id ; run
+def tu.twice.b = snd ; tu.o.b ; tu.twice
+def tu.twice.both = copy ; (tu.o.a ; tu.twice) * id ; cons ; copy ; ((fst ; pairp) * quote.sc.first * quote.tu.twice.b ; ite) * id ; run
+def tu.twice.in = tu.o.b ; tu.twice
+def tu.twice.it = copy ; ((n.1 * (copy ; snd * fst ; cons ; tu.count) ; lt) * quote.tu.pick.it * quote.tu.twice.in ; ite) * id ; run
+def tu.twice.P = copy ; ((fst ; tu.is.later) * quote.tu.twice.it * quote.tu.twice.both ; ite) * id ; run
+def tu.twice = copy ; ((fst ; is.P) * quote.tu.twice.P * quote.sc.no ; ite) * id ; run
+def sc.first = fst
+
+# x -> x where no call in the shape is put off: each becomes a call of a function of its own, also in what waits
+let tu.x.whole = copy ; x.s * tu.v.K ; cons ; s.P * id ; cons
+let tu.x.calls = copy ; (copy ; x.s * tu.x.whole ; cons ; tu.pick) * id ; cons
+let tu.on.L = fst
+let tu.on.x = snd
+let tu.clear.call = copy4 ; (tu.on.L ; tu.later.name ; s.mcall * id ; cons) * (tu.on.L ; tu.later.s) * (tu.on.x ; tu.v.rest ; snd ; n.1 * id ; cons ; tu.end * id ; cons) * (tu.on.x ; x.m) ; pair4 ; tu.config
+# ((v . m) . (L . x))
+let tu.clear.swap = copy ; (snd ; tu.on.x ; tu.x.whole) * (copy ; (snd ; tu.on.L) * (fst ; fst) ; cons) ; cons ; tu.swap
+def tu.clear.put = copy ; tu.clear.swap * id ; cons ; copy4 ; (snd ; snd ; tu.on.x ; x.c) * (fst ; sc.split ; fst) * (unpair ; (sc.split ; snd) * (snd ; tu.on.x ; tu.v.rest) ; cons) * (snd ; fst ; snd) ; pair4 ; tu.clear
+def tu.clear.more = copy ; tu.clear.call * id ; cons ; tu.clear.put
+def tu.clear.none = snd
+def tu.clear = copy ; (tu.alone * quote.sc.same * quote.tu.clear.all ; ite) * id ; run
+def tu.clear.all = tu.x.calls ; copy ; ((fst ; pairp) * quote.tu.clear.more * quote.tu.clear.none ; ite) * id ; run
+
+# (L . x): work out L now, and then go on with x where its result is in the place of each L
+let tu.force.K = copy ; (tu.on.x ; tu.x.whole) * (copy ; tu.on.L * (tu.on.x ; tu.v.K ; tu.hole) ; cons) ; cons ; tu.swap ; sc.split
+def tu.force = copy4 ; (tu.on.L ; tu.later.name ; s.mcall * id ; cons) * (tu.on.L ; tu.later.s)
+  * (copy ; (copy ; (tu.on.x ; x.c ; s.tu.later * id ; cons) * (tu.force.K ; unpair) ; tu.frame) * (tu.on.x ; tu.v.rest) ; cons)
+  * (tu.on.x ; x.m) ; pair4 ; tu.wh.mcall
+
+# what an operation asks for: its input, or a half of it
+let tu.unary = op.is ; copy ; (id * s.fst ; eq) * (copy ; (id * s.snd ; eq) * (id * s.pairp ; eq) ; add) ; add
+let tu.in.a = x.s ; snd ; fst
+let tu.in.b = x.s ; snd ; snd
+let tu.two = copy ; (x.s ; is.P) * (tu.unary ; id * n.0 ; eq) ; mul
+let tu.asks.b = copy ; ((copy ; (copy ; tu.two * (op.is ; id * s.run ; eq ; id * n.0 ; eq) ; mul) * (tu.in.b ; tu.is.later) ; mul) * tu.in.b * n.0 ; ite)
+let tu.asks.a = copy3 ; (copy ; tu.two * (tu.in.a ; tu.is.later) ; mul) * tu.in.a * tu.asks.b ; ite
+let tu.asks = copy3 ; (x.s ; tu.is.later) * x.s * tu.asks.a ; ite
+
+# x with another code and more to wait for
+
+# ---------------------------------------------------------------- driving
+def tu.wh.seq = copy4 ; (x.c ; snd ; fst) * x.s * (copy ; (copy3 ; (x.c ; snd ; snd ; s.seq * id ; cons) * (del ; tu.end) * tu.v.K ; tu.frame) * tu.v.rest ; cons) * x.m ; pair4 ; tu.wh
+def tu.wh.both = copy4 ; (x.c ; snd ; fst) * x.s * (copy ; (copy3 ; (x.c ; snd ; snd ; s.fork * id ; cons) * x.s * tu.v.K ; tu.frame) * tu.v.rest ; cons) * x.m ; pair4 ; tu.wh
+def tu.wh.if = copy4 ; (x.c ; snd ; fst) * x.s * (copy ; (copy3 ; (x.c ; snd ; snd ; s.if * id ; cons) * x.s * tu.v.K ; tu.frame) * tu.v.rest ; cons) * x.m ; pair4 ; tu.wh
+def sc.same = id
+def tu.wh.fork = copy ; ((x.c ; snd ; pairp) * quote.tu.wh.both * quote.tu.wh.none ; ite) * id ; run
+def tu.wh.none = copy ; sp.none * x.u ; cons ; tu.wh.back
+def tu.wh.id = copy ; sp.id * x.u ; cons ; tu.wh.back
+def tu.wh.const = copy ; sp.const * x.u ; cons ; tu.wh.back
+def tu.wh.plain = copy ; (tu.unary * quote.tu.wh.plain.now * quote.tu.wh.plain.clear ; ite) * id ; run
+def tu.wh.plain.clear = tu.clear ; tu.wh.plain.now
+def tu.wh.plain.now = copy ; op.plain * x.u ; cons ; tu.wh.back
+def tu.wh.keep = tu.clear ; copy ; op.emit * x.u ; cons ; tu.wh.back
+# is this fact in the list? (fact . facts)
+def tu.fact.more = copy ; ((unpair ; id * (snd ; fst) ; eq) * quote.tu.op.sure * quote.tu.live.next ; ite) * id ; run
+def tu.op.sure = del ; n.1
+def tu.live.next = unpair ; id * (snd ; snd) ; cons ; tu.fact
+def tu.fact = copy ; ((snd ; is.P) * quote.tu.fact.more * quote.sc.no ; ite) * id ; run
+let tu.fact.value = n.0 * id ; cons ; tu.known              # v -> what stands for "is not v"
+let tu.fact.pair = n.1 * n.0 ; cons ; tu.known               # and for "is not a pair"
+let tu.not = cons ; mk.pair                                  # what it is not, variable -> the fact
+# x: does a fact show that this eq, or this pairp, gives 0?
+def tu.sure.eq.2 = copy ; ((copy ; (x.s ; snd ; fst ; is.D) * (x.s ; snd ; snd ; is.S) ; mul) * (copy ; (copy ; (x.s ; snd ; snd ; snd ; tu.fact.value) * (x.s ; snd ; fst) ; tu.not) * tu.v.facts ; cons ; tu.fact) * n.0 ; ite)
+def tu.sure.eq = copy3 ; ((copy ; (x.s ; snd ; fst ; is.S) * (x.s ; snd ; snd ; is.D) ; mul) * (copy ; (copy ; (x.s ; snd ; fst ; snd ; tu.fact.value) * (x.s ; snd ; snd) ; tu.not) * tu.v.facts ; cons ; tu.fact) * tu.sure.eq.2 ; ite)
+def tu.sure.2 = copy ; ((x.s ; is.D) * (copy ; (copy ; (del ; tu.fact.pair) * x.s ; tu.not) * tu.v.facts ; cons ; tu.fact) * n.0 ; ite)
+def tu.sure.3 = copy ; ((copy ; (op.is ; id * s.eq ; eq) * (x.s ; is.P) ; mul) * quote.tu.sure.eq * quote.sc.no ; ite) * id ; run
+def tu.sure = copy ; ((op.is ; id * s.pairp ; eq) * quote.tu.sure.2 * quote.tu.sure.3 ; ite) * id ; run
+def tu.wh.op = copy ; (tu.alone * quote.tu.wh.op.alone * quote.tu.wh.op.asks ; ite) * id ; run
+def tu.wh.op.alone = copy ; ((op.is ; id * s.run ; eq) * quote.tu.wh.run * quote.tu.wh.plain.now ; ite) * id ; run
+def tu.wh.op.asks = copy ; tu.asks * id ; cons ; copy ; ((fst ; pairp) * quote.tu.force * quote.tu.wh.op.now ; ite) * id ; run
+def tu.wh.op.now = snd ; copy ; ((op.is ; id * s.run ; eq) * quote.tu.wh.run * quote.tu.told.none ; ite) * id ; run
+def tu.told.none = copy ; (tu.sure * quote.tu.wh.run.zero * quote.tu.wh.plain ; ite) * id ; run
+def tu.wh.call = copy4 ; (x.c ; snd ; body) * x.s * x.u * x.m ; pair4 ; tu.wh
+
+# run with a known program: x becomes ((mcall . name) or the program . (its input . ...))
+let tu.run.half = x.s ; sc.split
+def tu.wh.run.go = copy4 ; (tu.run.half ; fst ; snd) * (tu.run.half ; snd) * x.u * x.m ; pair4 ; x.spend ; tu.wh
+def tu.wh.run.call = copy4 ; (tu.run.half ; fst ; snd ; snd ; s.mcall * id ; cons) * (tu.run.half ; snd) * x.u * x.m ; pair4 ; tu.wh
+def tu.wh.run.code = copy ; ((x.m ; m.fuel) * quote.tu.wh.run.go * quote.tu.wh.keep ; ite) * id ; run
+def tu.wh.run.2 = copy ; ((tu.run.half ; fst ; snd ; fst * s.call ; eq) * quote.tu.wh.run.call * quote.tu.wh.run.code ; ite) * id ; run
+def tu.wh.run.1 = copy ; ((tu.run.half ; fst ; snd ; fst * s.rec ; eq) * quote.tu.wh.keep * quote.tu.wh.run.2 ; ite) * id ; run
+def tu.wh.run.zero = copy ; (x.m ; (s.S * n.0 ; cons) * id ; cons) * x.u ; cons ; tu.wh.back
+def tu.wh.run.S = copy ; ((x.s ; snd ; pairp) * quote.tu.wh.run.1 * quote.tu.wh.run.zero ; ite) * id ; run
+def tu.wh.run.P = copy ; ((x.s ; snd ; fst ; is.S) * quote.tu.wh.run.1 * quote.tu.wh.keep ; ite) * id ; run
+def tu.wh.run.3 = copy ; ((x.s ; is.P) * quote.tu.wh.run.P * quote.tu.wh.keep ; ite) * id ; run
+def tu.wh.run = copy ; ((x.s ; is.S) * quote.tu.wh.run.S * quote.tu.wh.run.3 ; ite) * id ; run
+
+def tu.wh.9 = copy ; ((x.c ; fst * s.id    ; eq) * quote.tu.wh.id    * quote.tu.wh.none ; ite) * id ; run
+def tu.wh.8 = copy ; ((x.c ; fst * s.mcall ; eq) * quote.tu.wh.mcall * quote.tu.wh.9 ; ite) * id ; run
+def tu.wh.7 = copy ; ((x.c ; fst * s.rec   ; eq) * quote.tu.wh.rec   * quote.tu.wh.8 ; ite) * id ; run
+def tu.wh.6 = copy ; ((x.c ; fst * s.call  ; eq) * quote.tu.wh.call  * quote.tu.wh.7 ; ite) * id ; run
+def tu.wh.5 = copy ; ((x.c ; fst * s.const ; eq) * quote.tu.wh.const * quote.tu.wh.6 ; ite) * id ; run
+def tu.wh.4 = copy ; ((x.c ; fst * s.op    ; eq) * quote.tu.wh.op    * quote.tu.wh.5 ; ite) * id ; run
+def tu.wh.3 = copy ; ((x.c ; fst * s.if    ; eq) * quote.tu.wh.if    * quote.tu.wh.4 ; ite) * id ; run
+def tu.wh.2 = copy ; ((x.c ; fst * s.fork  ; eq) * quote.tu.wh.fork  * quote.tu.wh.3 ; ite) * id ; run
+def tu.wh   = copy ; ((x.c ; fst * s.seq   ; eq) * quote.tu.wh.seq   * quote.tu.wh.2 ; ite) * id ; run
+def tu.wh.rec = tu.clear ; copy ; sp.rec * x.u ; cons ; tu.wh.back
+
+# ---------------------------------------------------------------- a result, and what waits for it
+# y = ((result . m) . u). p = ((the frame . what waits after it) . y)
+let tu.y.r = fst ; fst
+let tu.y.m = fst ; snd
+let tu.y.K = snd ; fst
+let tu.y.rest = snd ; snd
+let tu.p.what = fst ; fst ; sc.split ; fst ; snd ; fst
+let tu.p.code = fst ; fst ; sc.split ; fst ; snd ; snd
+let tu.p.s = fst ; fst ; sc.split ; snd
+let tu.p.K = fst ; snd
+let tu.p.y = snd
+let tu.p.whole = copy ; tu.p.s * tu.p.K ; cons ; s.P * id ; cons
+def tu.back.later = copy ; (copy ; tu.p.whole * (copy ; (tu.p.K ; tu.hole) * (tu.p.y ; tu.y.r) ; cons) ; cons ; tu.swap) * id ; cons
+  ; copy4 ; (snd ; tu.p.code) * (fst ; sc.split ; fst) * (copy ; (fst ; sc.split ; snd) * (snd ; tu.p.y ; tu.y.rest) ; cons) * (snd ; tu.p.y ; tu.y.m) ; pair4 ; tu.wh
+def tu.back.done = copy4 ; (del ; s.id * n.0 ; cons) * tu.y.r * snd * tu.y.m ; pair4 ; tu.clear ; copy ; x.s * x.m ; cons
+let tu.what = sc.split ; fst ; sc.split ; fst ; snd ; fst             # what waits -> what to do first
+let tu.p.again = copy4 ; (del ; s.id * n.0 ; cons) * (tu.p.y ; tu.y.r) * (copy ; (fst ; s.P * id ; cons) * (tu.p.y ; tu.y.rest) ; cons) * (tu.p.y ; tu.y.m) ; pair4
+def tu.back.if.later = copy ; (tu.p.y ; tu.y.r) * tu.p.again ; cons ; tu.force
+def tu.back.if.pair = copy ; ((tu.p.y ; tu.y.r ; tu.is.later) * quote.tu.back.if.later * quote.tu.back.yes ; ite) * id ; run
+def tu.back.seq = copy4 ; tu.p.code * (tu.p.y ; tu.y.r) * (copy ; tu.p.K * (tu.p.y ; tu.y.rest) ; cons) * (tu.p.y ; tu.y.m) ; pair4 ; tu.wh
+def tu.back.fork = copy4 ; tu.p.code * tu.p.s * (copy ; (copy3 ; (del ; s.P * n.0 ; cons) * (tu.p.y ; tu.y.r) * tu.p.K ; tu.frame) * (tu.p.y ; tu.y.rest) ; cons) * (tu.p.y ; tu.y.m) ; pair4 ; tu.wh
+def tu.back.pair = copy ; (copy ; (copy ; tu.p.s * (tu.p.y ; tu.y.r) ; tu.pair) * (tu.p.y ; tu.y.m) ; cons) * (copy ; tu.p.K * (tu.p.y ; tu.y.rest) ; cons) ; cons ; tu.wh.back
+def tu.back.yes = copy4 ; (tu.p.code ; fst) * tu.p.s * (copy ; tu.p.K * (tu.p.y ; tu.y.rest) ; cons) * (tu.p.y ; tu.y.m) ; pair4 ; tu.wh
+def tu.back.no = copy4 ; (tu.p.code ; snd) * tu.p.s * (copy ; tu.p.K * (tu.p.y ; tu.y.rest) ; cons) * (tu.p.y ; tu.y.m) ; pair4 ; tu.wh
+def tu.back.known = copy ; ((tu.p.y ; tu.y.r ; snd) * quote.tu.back.yes * quote.tu.back.no ; ite) * id ; run
+def tu.back.if.P = copy ; ((tu.p.y ; tu.y.r ; is.P) * quote.tu.back.if.pair * quote.tu.back.known ; ite) * id ; run
+def tu.back.if = copy ; ((tu.p.y ; tu.y.r ; is.D) * quote.tu.test * quote.tu.back.if.P ; ite) * id ; run
+def tu.back.4 = copy ; ((tu.p.what * s.tu.later ; eq) * quote.tu.back.later * quote.tu.back.if ; ite) * id ; run
+def tu.back.3 = copy ; ((tu.p.what * s.P ; eq) * quote.tu.back.pair * quote.tu.back.4 ; ite) * id ; run
+def tu.back.2 = copy ; ((tu.p.what * s.fork ; eq) * quote.tu.back.fork * quote.tu.back.3 ; ite) * id ; run
+def tu.back.1 = copy ; ((tu.p.what * s.seq ; eq) * quote.tu.back.seq * quote.tu.back.2 ; ite) * id ; run
+def tu.back.pop = copy ; (tu.y.K ; sc.split) * id ; cons ; tu.back.1
+def tu.wh.back = copy ; ((tu.y.K ; sc.is.pair) * quote.tu.back.pop * quote.tu.back.done ; ite) * id ; run
+
+# ---------------------------------------------------------------- what a test shows
+# (shape . (k . w)) -> the shape with w for variable k
+def tu.put.pair = copy ; (unpair ; (snd ; fst) * id ; cons ; tu.put) * (unpair ; (snd ; snd) * id ; cons ; tu.put) ; tu.keep.pair
+def tu.put.it = snd ; snd
+def tu.put.same = fst
+def tu.put.2 = copy ; ((unpair ; id * (fst ; s.D * id ; cons) ; eq) * quote.tu.put.it * quote.tu.put.same ; ite) * id ; run
+def tu.put = copy ; ((fst ; is.P) * quote.tu.put.pair * quote.tu.put.2 ; ite) * id ; run
+
+# f = (q . ((k . rhs) . m)): q is the input of the branch paired with what waits, k the test, rhs how it was made. -> (q . m)
+let tu.f.q = fst
+let tu.f.k = snd ; fst ; fst
+let tu.f.rhs = snd ; fst ; snd
+let tu.f.op = tu.f.rhs ; snd ; fst
+let tu.f.arg = tu.f.rhs ; snd ; snd
+let tu.f.m = snd ; snd
+let tu.f.a = tu.f.arg ; snd ; fst
+let tu.f.b = tu.f.arg ; snd ; snd
+let tu.f.put = cons * id ; sw ; cons ; tu.put      # k, w, q -> q
+def tu.learn.no = copy ; (copy3 ; tu.f.k * (del ; tu.end) * tu.f.q ; tu.f.put) * tu.f.m ; cons
+def tu.learn.nothing = copy ; tu.f.q * tu.f.m ; cons
+# the test gave 1
+# (how the test was made . (1 . (level . (path . (depths . facts))))) -> the same with one more fact, if it is one
+let tu.told.arg = fst ; snd ; snd
+let tu.told.op = fst ; snd ; fst
+# (fact . r) -> r with it
+def tu.told.put = copy ; (snd ; fst) * (copy ; (snd ; snd ; fst) * (copy ; (snd ; snd ; snd ; fst) * (copy ; (snd ; snd ; snd ; snd ; fst) * (unpair ; id * (snd ; snd ; snd ; snd) ; tu.pair) ; cons) ; cons) ; cons) ; cons
+def tu.told.same = snd
+let tu.told.new = copy ; ((snd ; snd ; snd ; snd ; snd ; snd ; tu.deep ; id * n.16 ; lt) * quote.tu.told.put * quote.tu.told.same ; ite) * id ; run
+def tu.told.eq.2 = copy ; (copy ; (tu.told.arg ; snd ; snd ; snd ; tu.fact.value) * (tu.told.arg ; snd ; fst) ; tu.not) * snd ; cons ; tu.told.new
+def tu.told.eq = copy ; (copy ; (tu.told.arg ; snd ; fst ; snd ; tu.fact.value) * (tu.told.arg ; snd ; snd) ; tu.not) * snd ; cons ; tu.told.new
+def tu.told.pair = copy ; (copy ; (del ; tu.fact.pair) * tu.told.arg ; tu.not) * snd ; cons ; tu.told.new
+let tu.told.p = tu.told.arg ; is.P
+def tu.told.4 = copy ; ((copy ; (copy ; tu.told.p * (tu.told.arg ; snd ; fst ; is.D) ; mul) * (tu.told.arg ; snd ; snd ; is.S) ; mul) * quote.tu.told.eq.2 * quote.tu.told.same ; ite) * id ; run
+def tu.told.3 = copy ; ((copy ; (copy ; tu.told.p * (tu.told.arg ; snd ; snd ; is.D) ; mul) * (tu.told.arg ; snd ; fst ; is.S) ; mul) * quote.tu.told.eq * quote.tu.told.4 ; ite) * id ; run
+def tu.told.5 = copy ; ((copy ; (tu.told.op * s.pairp ; eq) * (tu.told.arg ; is.D) ; mul) * quote.tu.told.pair * quote.tu.told.same ; ite) * id ; run
+def tu.told.2 = copy ; ((tu.told.op * s.eq ; eq) * quote.tu.told.3 * quote.tu.told.5 ; ite) * id ; run
+def tu.told = copy ; ((fst ; fst * s.op ; eq) * quote.tu.told.2 * quote.tu.told.same ; ite) * id ; run
+def tu.learn.one = copy ; (copy3 ; tu.f.k * (del ; s.S * n.1 ; cons) * tu.f.q ; tu.f.put) * tu.f.m ; cons
+def tu.learn.a = copy ; (copy3 ; (tu.f.a ; snd) * tu.f.b * tu.f.q ; tu.f.put) * snd ; cons ; tu.learn.one
+def tu.learn.b = copy ; (copy3 ; (tu.f.b ; snd) * tu.f.a * tu.f.q ; tu.f.put) * snd ; cons ; tu.learn.one
+let tu.plain.a = copy ; (tu.f.a ; is.D) * (tu.f.b ; is.P ; id * n.0 ; eq) ; mul
+let tu.plain.b = copy ; (tu.f.b ; is.D) * (tu.f.a ; is.P ; id * n.0 ; eq) ; mul
+def tu.learn.eq.2 = copy ; (tu.plain.b * quote.tu.learn.b * quote.tu.learn.one ; ite) * id ; run
+def tu.learn.eq.1 = copy ; (tu.plain.a * quote.tu.learn.a * quote.tu.learn.eq.2 ; ite) * id ; run
+def tu.learn.eq = copy ; ((tu.f.arg ; is.P) * quote.tu.learn.eq.1 * quote.tu.learn.one ; ite) * id ; run
+# x is a pair: its halves get names. (first . m), f -> (second . m) . (first . f) -> ...
+let tu.half = unpair ; (s.op * id ; cons) * id ; cons ; emit                               # ((name . shape) . m) -> (variable . m)
+def tu.learn.pair.2 = copy ; (copy3 ; (snd ; snd ; tu.f.arg ; snd) * (copy ; (snd ; fst) * (fst ; fst) ; tu.pair) * (snd ; snd ; tu.f.q) ; tu.f.put) * (copy ; (snd ; snd ; snd ; fst) * (fst ; snd) ; cons) ; cons ; tu.learn.one
+def tu.learn.pair.1 = copy ; (copy ; (snd ; tu.f.arg ; s.snd * id ; cons) * (fst ; snd) ; cons ; tu.half) * (unpair ; fst * id ; cons) ; cons ; tu.learn.pair.2
+def tu.learn.pair = copy ; (copy ; (tu.f.arg ; s.fst * id ; cons) * tu.f.m ; cons ; tu.half) * id ; cons ; tu.learn.pair.1
+def tu.learn.pairp = copy ; ((tu.f.arg ; is.D) * quote.tu.learn.pair * quote.tu.learn.one ; ite) * id ; run
+def tu.learn.3 = copy ; ((tu.f.op * s.lt ; eq) * quote.tu.learn.one * quote.tu.learn.nothing ; ite) * id ; run
+def tu.learn.2 = copy ; ((tu.f.op * s.pairp ; eq) * quote.tu.learn.pairp * quote.tu.learn.3 ; ite) * id ; run
+def tu.learn.op = copy ; ((tu.f.op * s.eq ; eq) * quote.tu.learn.eq * quote.tu.learn.2 ; ite) * id ; run
+let tu.learn.alone = tu.f.m ; tu.m.alone
+def tu.learn.yes.any = copy ; (tu.learn.alone * quote.tu.learn.nothing * quote.tu.learn.yes ; ite) * id ; run
+def tu.learn.no.any = copy ; (tu.learn.alone * quote.tu.learn.nothing * quote.tu.learn.no ; ite) * id ; run
+def tu.learn.yes = copy ; ((tu.f.rhs ; fst * s.op ; eq) * quote.tu.learn.op * quote.tu.learn.nothing ; ite) * id ; run
+
+# An unknown test: each branch goes on to the end, with what waits, in a block of its own. After six tests in a row inside
+# one function the branches meet again before the rest, since they would get to be too many.
+let tu.p.alone = tu.p.y ; tu.y.m ; tu.m.alone
+let tu.t.level = tu.p.y ; tu.y.rest ; snd ; fst
+let tu.t.fact = copy ; (tu.p.y ; tu.y.r ; snd) * (copy ; (tu.p.y ; tu.y.r ; snd) * (tu.p.y ; tu.y.m ; m.b) ; assoc) ; cons
+let tu.t.rest = tu.p.y ; tu.y.rest ; snd ; unpair ; (id * n.1 ; add) * id ; cons ; n.1 * id ; cons
+let tu.t.no = copy ; (tu.t.fact ; snd) * tu.t.rest ; cons ; tu.told
+def tu.t.no.rest = tu.t.rest
+def tu.t.no.told = tu.t.no
+let tu.t.no.any = copy ; (tu.p.alone * quote.tu.t.no.rest * quote.tu.t.no.told ; ite) * id ; run
+# e = ((q . m) . (code . rest)): drive one branch
+def tu.branch = copy4 ; (snd ; fst) * (fst ; fst ; sc.split ; fst) * (unpair ; (fst ; sc.split ; snd) * snd ; cons) * (fst ; snd) ; pair4 ; tu.wh
+# j = (q . p) ; (yes . j) ; (no . (yes . j))
+def tu.test.no = copy ; (copy ; (copy ; (snd ; fst) * (copy ; (snd ; snd ; tu.t.fact) * (fst ; snd ; new.block) ; cons) ; cons ; tu.learn.no.any)
+    * (snd ; snd ; copy ; (tu.p.code ; snd) * tu.t.no.any ; cons) ; cons ; tu.branch) * id ; cons ; tu.test.end
+def tu.test.yes = copy ; (copy ; (copy ; fst * (snd ; copy ; tu.t.fact * (tu.p.y ; tu.y.m ; new.block) ; cons) ; cons ; tu.learn.yes.any)
+    * (snd ; copy ; (tu.p.code ; fst) * tu.t.rest ; cons) ; cons ; tu.branch) * id ; cons ; tu.test.no
+let tu.test.p = snd ; snd ; snd
+def tu.test.end =
+  copy ; (copy4 ; (tu.test.p ; tu.p.y ; tu.y.r) * (snd ; fst ; blk) * (fst ; blk) * (tu.test.p ; copy ; tu.p.code * tu.p.s ; cons) ; pair4 ; s.if * id ; cons)
+       * (copy ; (tu.test.p ; tu.p.y ; tu.y.m ; m.b) * (fst ; snd) ; cons ; set.block) ; cons ; emit
+def tu.test.whole = copy ; (copy ; tu.p.s * tu.p.K ; tu.pair) * id ; cons ; tu.test.yes
+let tu.p.x = copy4 ; (del ; s.id * n.0 ; cons) * tu.p.s * (copy ; tu.p.K * (tu.p.y ; tu.y.rest) ; cons) * (tu.p.y ; tu.y.m) ; pair4 ; tu.clear
+# (x . p) -> p with the shape, what waits and the state of x
+def tu.test.apart = copy ; tu.p.x * id ; cons ; copy ; (copy ; (copy ; (snd ; fst ; fst ; sc.split ; fst) * (fst ; x.s) ; cons ; s.P * id ; cons) * (fst ; tu.v.K) ; cons)
+  * (copy ; (copy ; (snd ; tu.p.y ; tu.y.r) * (fst ; x.m) ; cons) * (snd ; snd ; snd) ; cons) ; cons ; tu.test.apart.now
+def tu.test.apart.now = copy ; (copy ; (copy ; tu.p.s * (del ; tu.end) ; tu.pair) * id ; cons ; tu.test.yes) * (copy ; tu.p.K * (tu.p.y ; tu.y.rest) ; cons) ; cons ; tu.wh.back
+def tu.test = copy ; ((copy ; (tu.p.K ; sc.is.pair) * (copy ; (tu.t.level ; n.3 * id ; lt) * tu.p.alone ; add) ; mul) * quote.tu.test.apart * quote.tu.test.whole ; ite) * id ; run
+
+# ---------------------------------------------------------------- calls
+# (what waits) -> how many frames
+def tu.deep.more = sc.split ; snd ; tu.deep ; id * n.1 ; add
+def tu.deep = copy ; (sc.is.pair * quote.tu.deep.more * quote.sc.no ; ite) * id ; run
+
+# (shape . (names . n)) -> (the shape with its variables numbered 0, 1, ... . (names . n)), equal ones alike
+def tu.name.known = id
+def tu.name.new = copy ; (snd ; snd ; s.D * id ; cons) * (copy ; (copy ; (unpair ; snd * (snd ; s.D * id ; cons) ; cons) * (snd ; fst) ; cons) * (snd ; snd ; id * n.1 ; add) ; cons) ; cons
+def tu.name.old = copy ; (unpair ; snd * fst ; assoc) * snd ; cons
+def tu.name.var = copy ; ((unpair ; snd * fst ; assoc) * quote.tu.name.old * quote.tu.name.new ; ite) * id ; run
+def tu.name.pair.2 = copy ; (copy ; (snd ; fst) * (fst ; fst) ; cons ; s.P * id ; cons) * (fst ; snd) ; cons
+def tu.name.pair.1 = copy ; (copy ; (snd ; fst ; snd ; snd) * (fst ; snd) ; cons ; tu.name) * (unpair ; fst * id ; cons) ; cons ; tu.name.pair.2
+def tu.name.pair = copy ; (unpair ; (snd ; fst) * id ; cons ; tu.name) * id ; cons ; tu.name.pair.1
+def tu.name.2 = copy ; ((fst ; is.P) * quote.tu.name.pair * quote.tu.name.var ; ite) * id ; run
+def tu.name = copy ; ((fst ; is.S) * quote.tu.name.known * quote.tu.name.2 ; ite) * id ; run
+
+# ((key . shape) . (list . n)): the parts of the shape at the variables of the key, the last first. The key has them numbered in order
+def tu.parts.new = copy ; (unpair ; snd * fst ; tu.pair) * (snd ; snd ; id * n.1 ; add) ; cons
+def tu.parts.none = snd
+def tu.parts.var = copy ; ((unpair ; (fst ; snd) * snd ; eq) * quote.tu.parts.new * quote.tu.parts.none ; ite) * id ; run
+def tu.parts.pair = copy ; (fst ; sc.zip ; snd) * (unpair ; (sc.zip ; fst) * id ; cons ; tu.parts) ; cons ; tu.parts
+def tu.parts.2 = copy ; ((fst ; fst ; is.P) * quote.tu.parts.pair * quote.tu.parts.var ; ite) * id ; run
+def tu.parts = copy ; ((fst ; fst ; is.S) * quote.tu.parts.none * quote.tu.parts.2 ; ite) * id ; run
+
+# (key . n) -> the key with n more in each variable
+# (facts . the new names) -> the facts about variables that have one
+def tu.live.keep = copy ; (copy ; (snd ; fst ; snd ; fst ; snd ; fst) * fst ; tu.not) * (copy ; (snd ; fst ; snd ; snd) * (snd ; snd) ; cons ; tu.live) ; tu.pair
+def tu.live.drop = snd ; unpair ; (snd ; snd) * id ; cons ; tu.live
+def tu.live.more = copy ; (unpair ; (snd ; fst ; snd ; snd ; snd) * id ; assoc) * id ; cons ; copy ; (fst * quote.tu.live.keep * quote.tu.live.drop ; ite) * id ; run
+def tu.live = copy ; ((fst ; is.P) * quote.tu.live.more * quote.tu.live.end ; ite) * id ; run
+def tu.live.end = del ; tu.end
+def tu.shift.pair = copy ; (unpair ; (snd ; fst) * id ; cons ; tu.shift) * (unpair ; (snd ; snd) * id ; cons ; tu.shift) ; cons ; s.P * id ; cons
+def tu.shift.var = unpair ; snd * id ; add ; s.D * id ; cons
+def tu.shift.known = fst
+def tu.shift.2 = copy ; ((fst ; is.P) * quote.tu.shift.pair * quote.tu.shift.var ; ite) * id ; run
+def tu.shift = copy ; ((fst ; is.S) * quote.tu.shift.known * quote.tu.shift.2 ; ite) * id ; run
+
+# is this something that can wait: are all its programs known?
+def tu.waits.more = sc.split ; unpair ; (copy ; sc.is.pair * (sc.split ; fst ; is.S) ; mul) * tu.waits ; mul
+def tu.waits = copy ; (sc.is.pair * quote.tu.waits.more * quote.tu.waits.end ; ite) * id ; run
+def tu.waits.end = is.S
+
+# h = ((key . the facts about its variables) . x)
+let tu.h.name = snd ; x.c ; snd
+let tu.h.whole = snd ; copy ; x.s * tu.v.K ; tu.pair
+# what is given to the function: the parts at the variables of the key, or, alone, the input as it is
+def tu.h.args.alone = snd ; x.s
+def tu.h.args.parts = copy ; (copy ; (fst ; fst) * tu.h.whole ; cons) * (del ; tu.end * n.0 ; cons) ; cons ; tu.parts ; fst
+let tu.h.args = copy ; ((snd ; tu.alone) * quote.tu.h.args.alone * quote.tu.h.args.parts ; ite) * id ; run
+let tu.h.memo = copy ; (copy ; tu.h.name * fst ; cons) * (snd ; x.m ; m.memo) ; assoc
+# (residual name . h): call it
+# (name . (arguments . ((rest of u) . m)))
+let tu.call.emit = unpair ; id * (copy4 ; (del ; s.id * n.0 ; cons) * fst * (snd ; fst ; tu.end * id ; cons) * (snd ; snd) ; pair4 ; tu.clear) ; cons
+  ; copy ; (unpair ; id * x.s ; cons ; s.call * id ; cons) * (snd ; x.m) ; cons ; emit
+def tu.call.old = copy4 ; fst * (snd ; tu.h.args) * (snd ; snd ; tu.v.rest) * (snd ; snd ; x.m) ; pair4 ; tu.call.emit
+# l = (((growth . common) . h)
+let tu.l.h = snd
+let tu.l.name = snd ; tu.h.name
+let tu.l.x = snd ; snd
+let tu.l.n = tu.l.x ; x.m ; m.n
+let tu.l.key = snd ; fst ; fst
+let tu.l.under = snd ; fst
+let tu.l.facts = copy ; (snd ; fst ; snd) * tu.l.n ; cons ; tu.shift
+let tu.l.count = tu.l.key ; id * (n.0 * n.0 ; cons) ; cons ; tu.name ; snd ; snd
+let tu.l.shape = copy ; tu.l.key * tu.l.n ; cons ; tu.shift ; sc.split
+let tu.l.path = copy ; (copy ; (copy ; tu.l.name * (copy ; (tu.l.key ; skel) * (fst ; fst) ; cons) ; cons) * (tu.l.x ; tu.v.path) ; cons)
+                  * (copy ; (copy ; (copy ; tu.l.name * (tu.l.x ; tu.v.K ; tu.deep ; id * n.1 ; add) ; cons) * (tu.l.x ; tu.v.depths) ; cons) * tu.l.facts ; cons) ; cons
+let tu.l.m = copy ; (copy4 ; (copy ; tu.l.n * tu.l.count ; add) * (tu.l.x ; x.m ; m.count ; copy ; (fst ; id * n.1 ; add) * snd ; cons) * (del ; n.0)
+       * (copy ; (copy ; (copy ; tu.l.name * tu.l.under ; cons) * (tu.l.x ; memo.name) ; cons) * (tu.l.x ; x.m ; m.memo) ; cons)) * (tu.l.x ; x.m ; m.defs) ; mk.m
+def tu.l.params.alone = tu.l.shape ; fst
+def tu.l.params.parts = copy ; (copy ; tu.l.key * (copy ; tu.l.key * tu.l.n ; cons ; tu.shift) ; cons) * (del ; tu.end * n.0 ; cons) ; cons ; tu.parts ; fst
+let tu.l.params = copy ; ((tu.l.x ; tu.alone) * quote.tu.l.params.alone * quote.tu.l.params.parts ; ite) * id ; run
+# w = ((result . m) . (parameters . x)), and the arguments: store the function, and call it
+def tu.call.new = copy ; (tu.l.h ; tu.h.args) * (copy ; (copy4 ; (tu.l.name ; body) * (tu.l.shape ; fst) * (copy ; (tu.l.shape ; snd) * (tu.l.path ; n.0 * id ; cons ; n.0 * id ; cons) ; cons) * tu.l.m ; pair4 ; tu.wh)
+       * (copy ; tu.l.params * tu.l.x ; cons) ; cons) ; cons ; tu.call.store
+def tu.call.store = copy4 ; (snd ; snd ; snd ; memo.name) * fst * (snd ; snd ; snd ; tu.v.rest) * (snd ; memo.state) ; pair4 ; tu.call.emit
+def tu.call.far.wide = copy ; (fst ; snd ; id * n.0 ; cons ; fresh ; fst) * tu.l.x ; cons ; sc.remember ; tu.config.key
+def tu.call.far.2 = copy ; ((fst ; snd ; sc.split ; snd ; tu.waits) * quote.tu.call.far.wide * quote.tu.call.far.split ; ite) * id ; run
+def tu.call.far.split = tu.l.x ; tu.apart
+def tu.call.far.1 = copy ; ((fst ; fst ; n.1023 * id ; lt) * quote.tu.call.far.2 * quote.tu.call.new ; ite) * id ; run
+def tu.call.far = snd ; copy ; (copy ; (snd ; tu.v.path) * (copy ; tu.h.name * (fst ; fst ; skel) ; cons ; n.200 * id ; cons) ; cons ; sc.back) * id ; cons ; tu.call.far.1
+# (the wider key . ((key . (names . n)) . x)): both the same, or else without the facts
+def tu.config.facts = snd ; copy ; (snd ; tu.v.facts) * (fst ; snd ; fst) ; cons ; tu.live
+def tu.config.none = del ; tu.end
+def tu.config.wide = copy ; fst * (copy ; ((unpair ; id * (fst ; fst) ; eq) * quote.tu.config.facts * quote.tu.config.none ; ite) * id ; run) ; cons
+# A wider key may take a call that is put off, or a hole, to pieces: then its mark would be passed as data. So all marks have to be whole,
+# in the key or in one of the arguments. If not, the calls that are put off are made first. If it is a hole, this call goes alone
+let tu.is.hole = copy ; is.P * (snd ; fst ; copy ; is.S * (snd ; fst ; id * s.tu.hole ; eq) ; mul) ; mul
+def tu.marks.pair = sc.split ; copy ; (fst ; tu.marks) * (snd ; tu.marks) ; add
+def tu.marks.P = copy3 ; tu.is.later * tu.is.hole * tu.marks.pair ; id * add ; add
+def tu.marks = copy ; (is.P * quote.tu.marks.P * quote.sc.no ; ite) * id ; run
+def tu.marks.args.more = sc.split ; copy ; (fst ; tu.marks) * (snd ; tu.marks.args) ; add
+def tu.marks.args = copy ; (sc.is.pair * quote.tu.marks.args.more * quote.sc.no ; ite) * id ; run
+# w = (the wider key . ((key . (names . n)) . x))
+let tu.w.x = snd ; snd
+let tu.w.whole = tu.w.x ; copy ; x.s * tu.v.K ; tu.pair
+let tu.w.args = copy ; (copy ; fst * tu.w.whole ; cons) * (del ; tu.end * n.0 ; cons) ; cons ; tu.parts ; fst
+let tu.w.broken = copy3 ; (fst ; tu.marks) * (tu.w.args ; tu.marks.args) * (tu.w.whole ; tu.marks) ; add * id ; eq ; id * n.0 ; eq
+def tu.config.clear = tu.w.x ; tu.clear ; tu.config.key
+def tu.config.alone = tu.w.x ; tu.apart
+def tu.config.mend = copy ; ((tu.w.x ; tu.x.calls ; fst ; pairp) * quote.tu.config.clear * quote.tu.config.alone ; ite) * id ; run
+def tu.config.wider = copy ; (tu.w.broken * quote.tu.config.mend * quote.tu.config.look ; ite) * id ; run
+def tu.config.look = copy ; tu.config.wide * tu.w.x ; cons
+  ; copy ; tu.h.memo * id ; cons ; copy ; (fst * quote.tu.call.old * quote.tu.call.far ; ite) * id ; run
+# the key, with its variables numbered: (key . (names . how many)). Alone, two variables that are equal here stay two inputs, as the proofs have them
+let tu.key.whole = copy ; x.s * tu.v.K ; tu.pair
+def tu.key.alike = tu.key.whole ; id * (n.0 * n.0 ; cons) ; cons ; tu.name
+def tu.key.apart = tu.key.whole ; id * n.0 ; cons ; fresh ; unpair ; id * (n.0 * id ; cons) ; cons
+let tu.key = copy ; (tu.alone * quote.tu.key.apart * quote.tu.key.alike ; ite) * id ; run
+def tu.config.key = copy ; tu.key * id ; cons
+  ; copy ; (copy ; (snd ; x.m ; m.wide) * (copy ; (snd ; x.c ; snd) * (fst ; fst) ; cons) ; cons ; sc.widen) * id ; cons
+  ; copy ; ((unpair ; id * (fst ; fst) ; eq) * quote.tu.config.look * quote.tu.config.wider ; ite) * id ; run
+# the call alone, and then what waits
+def tu.apart = copy ; ((copy ; (tu.v.K) * (tu.v.K) ; cons ; tu.pick ; pairp) * quote.tu.apart.clear * quote.tu.apart.now ; ite) * id ; run
+def tu.apart.clear = tu.clear ; tu.apart.now
+def tu.apart.now = copy ; (copy4 ; x.c * x.s * (copy ; (del ; tu.end) * tu.v.rest ; cons) * x.m ; pair4 ; tu.config) * x.u ; cons ; tu.wh.back
+let tu.longer = copy ; (copy ; (x.c ; snd) * tu.v.depths ; assoc) * (tu.v.K ; tu.deep ; id * n.1 ; add) ; copy * copy ; id * sw * id ; (n.0 * id ; lt) * id * lt ; id * del * id ; mul
+def tu.forget = tu.clear ; copy4 ; x.c * (copy ; (copy ; (del ; s.dyn) * x.s ; cons ; s.op * id ; cons) * x.m ; cons ; emit) * x.u * del ; id * unpair * id ; id * id * sw ; pair4 ; tu.config.key
+let tu.full = copy ; (x.m ; m.cnt ; n.3999 * id ; lt) * (x.s ; is.D ; id * n.0 ; eq) ; mul
+def tu.config.2 = copy ; (tu.full * quote.tu.forget * quote.tu.config.key ; ite) * id ; run
+let tu.many = x.m ; m.cnt ; n.150 * id ; lt                  # so many functions already that calls go alone from now on
+def tu.config = copy ; ((copy ; (tu.v.K ; sc.is.pair) * (copy3 ; tu.longer * tu.many * tu.alone ; add * id ; add) ; mul) * quote.tu.apart * quote.tu.config.2 ; ite) * id ; run
+
+def tu.place.on = x.spend ; tu.wh.call
+# alone, the call is worked out before what waits goes on, as smix.plain does, so that long known computations are not too deep. The number of
+# tests in a row counts how deep it is
+let tu.place.deeper = copy4 ; x.c * x.s * (copy ; (del ; tu.end) * (tu.v.rest ; copy ; fst * (snd ; copy ; (fst ; id * n.1 ; add) * snd ; cons) ; cons) ; cons) * x.m ; pair4
+def tu.place.alone = copy ; (tu.place.deeper ; tu.place.on) * x.u ; cons ; tu.wh.back
+def tu.place.spend = copy ; (tu.alone * quote.tu.place.alone * quote.tu.place.on ; ite) * id ; run
+def tu.place.stop = copy ; (copy ; sc.count.stop * x.m ; cons ; sc.set.count) * id ; cons ; sc.set.m ; tu.config
+def tu.place.more = copy ; ((copy ; (x.m ; m.fuel ; n.1 * id ; eq) * (copy ; tu.alone * (tu.v.level ; n.8000 * id ; lt) ; mul) ; add) * quote.tu.place.stop * quote.tu.place.spend ; ite) * id ; run
+def tu.place = copy ; (sc.may.place * quote.tu.place.more * quote.tu.config ; ite) * id ; run
+let tu.waiting = tu.v.K ; tu.what ; copy3 ; (id * s.seq ; eq) * (id * s.fork ; eq) * (id * s.P ; eq) ; id * add ; add
+let tu.may.wait = copy ; tu.waiting * (x.s ; is.S ; id * n.0 ; eq) ; mul
+def tu.wh.later = copy ; (copy ; (copy ; (x.c ; snd) * x.s ; tu.later) * x.m ; cons) * x.u ; cons ; tu.wh.back
+def tu.wh.mcall = copy ; ((copy ; tu.may.wait * (tu.alone ; id * n.0 ; eq) ; mul) * quote.tu.wh.later * quote.tu.wh.now ; ite) * id ; run
+def tu.wh.now = copy ; (tu.v.below * quote.tu.config * quote.tu.place ; ite) * id ; run
+
+# ---------------------------------------------------------------- entry
+# r = (rounds left . (found . (program . (input . under)))). When a generalization is found on the way, everything is
+# done again with it from the start, as in Turchin's supercompiler, so that no functions from before it are left.
+let sc.r.found = snd ; fst
+let sc.r.code = snd ; snd ; fst
+let sc.r.shape = snd ; snd ; snd ; fst ; sc.input
+let sc.r.under = snd ; snd ; snd ; snd
+let sc.round.new = copy ; (snd ; fst) * (copy ; (unpair ; (snd ; m.found) * sc.r.found ; eq) * (del ; n.0) ; eq) ; mul
+def tu.again.done = fst ; smix.made
+def tu.again.more = copy ; (snd ; fst ; id * n.1 ; sub) * (unpair ; (snd ; m.found) * (snd ; snd) ; cons) ; cons ; tu.again
+# 2,000 calls may be worked out in place. Here all that follows is inside the call, so more would be too deep for the runtime
+# how many calls may be worked out in place. With what waits, all that follows is inside the call, so more would be too deep for the runtime
+let tu.fuel = id * n.30000 * n.2000 ; ite
+let tu.first.state = sc.r.found ; copy ; (snd ; s.tu.alone * id ; assoc ; tu.fuel) * id ; cons ; n.0 * id ; cons ; n.1 * id * n.0 * n.0 * n.0 ; mk.m
+def tu.again = copy ; (copy4 ; sc.r.code * sc.r.shape * sc.r.under * tu.first.state ; pair4 ; tu.wh) * id ; cons ; copy ; (sc.round.new * quote.tu.again.more * quote.tu.again.done ; ite) * id ; run
+# below an unknown test?, setting -> what stands under the program at the start, and what was found
+let tu.start = id * n.0 * n.0 * n.0 * tu.end ; id * id * id * cons ; id * id * cons ; id * cons ; cons ; tu.end * id ; cons
+def smix.whole = id * id * (n.1 ; tu.start) ; pair3 ; (n.0 * n.0 ; cons) * id ; cons ; n.8 * id ; cons ; tu.again
+let tu.each = (n.0 * ((s.tu.alone * n.1 ; cons) * n.0 ; cons) ; cons) * id ; cons ; n.8 * id ; cons ; tu.again
+def smix = id * id * (n.1 ; tu.start) ; id * cons ; cons ; tu.each
+# The n.1 above says that what is made may never run, so a call that can recur becomes a function, and the program that made the call loses
+# what is known about the result. With n.0 such a call is worked out in place, as long as no unknown test decides on it.
+def smix.runs = id * id * (n.0 ; tu.start) ; id * cons ; cons ; tu.each

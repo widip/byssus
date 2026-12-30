@@ -1,0 +1,201 @@
+# How a native program keeps pairs and symbols in memory.
+#
+# Every value is two numbers, its kind and its word:
+#
+#     kind 0   a number: the word is the number
+#     kind 1   a pair:   the word is the address of 32 bytes: kind and word of the first part,
+#                        and then kind and word of the second part
+#     kind 2   a symbol: the word is the address of its text, which has its length before it
+#     kind 3   the name of a definition: as a symbol, and before the length is the address of its code,
+#                        and before that the address of its program, if anything asks for it
+#
+# A quoted program is a pair (mcall . name) or (call . name). Larger programs are pairs too, as in
+# the Python runtime; interpreter.chyp has a list of them, and runs them.
+# `byssus compile` only uses this for what it cannot take apart while compiling, such as a
+# list. A pair is never changed while anything uses it. Python knows the names of the defs that
+# take the numbers above, and nothing about what is in memory.
+#
+# Memory is used again. A kind takes only 4 of its 8 bytes, and the others say who uses the pair:
+#
+#     bytes    0      4       8      16     20     24
+#            kind | count | word | kind | next | word
+#
+# The count is how many wires and other pairs lead to this pair. A `copy` adds one, and the end of a wire
+# takes one away: see heap.keep and heap.drop. At 0 nothing uses the pair. It goes in a list of free pairs,
+# where `next` leads to the one after it, and heap.pair takes it from there. A pair that is written in the file has
+# the count 0 from the start, and stays as it is. Pairs can't lead to themselves, so nothing is forgotten.
+import lib.run
+import lib.x86
+import lib.native
+
+gen n.4 : 0 -> 1
+gen n.5 : 0 -> 1
+gen n.2 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.m8 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.24 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.8192 : 0 -> 1
+gen n.8200 : 0 -> 1
+gen n.16384 : 0 -> 1
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.20 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.m1 : 0 -> 1
+gen n.255 : 0 -> 1
+gen n.8232 : 0 -> 1
+gen quote.heap.again : 0 -> 1
+gen quote.heap.new : 0 -> 1
+gen quote.heap.fill : 0 -> 1
+gen quote.heap.keep.pair : 0 -> 1
+gen quote.heap.keep.more : 0 -> 1
+gen quote.heap.drop.pair : 0 -> 1
+gen quote.heap.drop.less : 0 -> 1
+gen quote.heap.drop.last : 0 -> 1
+gen quote.heap.drop.free : 0 -> 1
+gen quote.heap.leave : 0 -> 1
+gen quote.heap.nothing.to.count : 0 -> 1
+gen quote.heap.open.last : 0 -> 1
+gen quote.heap.open.first.last : 0 -> 1
+gen quote.heap.open.second.last : 0 -> 1
+gen quote.heap.open.more : 0 -> 1
+gen quote.heap.open.first.more : 0 -> 1
+gen quote.heap.open.second.more : 0 -> 1
+gen quote.heap.full : 0 -> 1
+gen quote.heap.equal.both : 0 -> 1
+gen quote.heap.equal.words : 0 -> 1
+gen quote.heap.equal : 0 -> 1
+gen quote.heap.differ : 0 -> 1
+gen heap.equal : 2 -> 1
+
+# ------------------------------------------------------------ places. In a native program they are other numbers
+def heap.free = n.8192        # here is the address of the first byte that is not used yet
+def heap.nil = n.8200         # 32 bytes that are always 0, so as a pair they are (0 . 0)
+def heap.cells = n.8232       # here is the address of the first pair that is free again, or 0
+def heap.end = n.16384        # the end of the memory for pairs
+
+gen n.m16 : 0 -> 1
+gen n.m24 : 0 -> 1
+gen quote.heap.nothing.runs : 0 -> 1
+gen s.mcall : 0 -> 1
+
+let heap.word = (id * n.8 ; cons) * id ; peek                      # address, memory -> what is there
+let heap.store = ((id * n.8 ; cons) * id ; cons) * id ; poke       # address, value, memory -> memory
+
+let heap.short = (id * n.4 ; cons) * id ; peek                     # the same two, for 4 bytes
+let heap.store.short = ((id * n.4 ; cons) * id ; cons) * id ; poke
+
+
+# ------------------------------------------------------------ the two parts of a pair
+# --- address, memory -> kind, word
+def heap.first  = copy * copy ; id * sw * id ; heap.short * ((id * n.8 ; add) * id ; heap.word)
+def heap.second = copy * copy ; id * sw * id ; ((id * n.16 ; add) * id ; heap.short) * ((id * n.24 ; add) * id ; heap.word)
+
+# ------------------------------------------------------------ who uses a pair
+# address, memory -> the count
+let heap.count = (id * n.4 ; add) * id ; heap.short
+# (count . (address . memory)) -> memory, where the count is this much more
+let heap.store.count = unpair3 ; sw * id ; (id * n.4 ; add) * id * id ; heap.store.short
+def heap.leave = snd ; snd
+def heap.nothing.to.count = snd
+def heap.keep.more = unpair ; (n.64 * id * n.1 ; id * add ; wrap) * id ; cons ; heap.store.count
+def heap.drop.less = unpair ; (n.64 * id * n.m1 ; id * add ; wrap) * id ; cons ; heap.store.count
+# its parts stay in it until heap.pair takes it: so this takes the same time for every pair, also the start of a long list
+# (count . (address . memory)): the pair leads to what was the first free one, and is the first one now
+def heap.drop.free = snd ; unpair ; copy * id ; id * ((id * n.20 ; add) * copy ; id * (heap.cells * id ; heap.word) * id ; heap.store.short) ; heap.cells * id * id ; heap.store
+# (address of a pair . memory) -> memory
+let heap.look = copy ; (unpair ; heap.count) * id ; copy * id
+def heap.keep.pair = heap.look ; (id * quote.heap.keep.more * quote.heap.leave ; ite) * cons ; run
+def heap.drop.last = copy ; (fst * quote.heap.drop.free * quote.heap.leave ; ite) * id ; run
+def heap.drop.pair = heap.look ; ((n.1 * id ; lt) * quote.heap.drop.less * quote.heap.drop.last ; ite) * cons ; run
+# kind, word, memory -> memory. Only a pair has a count
+def heap.keep = (id * n.1 ; eq) * cons ; (id * quote.heap.keep.pair * quote.heap.nothing.to.count ; ite) * id ; run
+def heap.drop = (id * n.1 ; eq) * cons ; (id * quote.heap.drop.pair * quote.heap.nothing.to.count ; ite) * id ; run
+
+# --- A pair ends, and its parts go on as wires of their own, both or one of them. If nothing else uses the pair, its parts
+# move out: a 0 stays in their place, and the pair is free. Otherwise the parts have one more user, and the pair one less.
+let heap.empty.first  = copy * id ; id * (id * n.0 * id ; heap.store.short)                      # address, memory -> address, memory
+let heap.empty.second = copy * id ; id * ((id * n.16 ; add) * n.0 * id ; heap.store.short)
+def heap.open.last        = unpair ; id * (unpair ; heap.empty.first ; heap.empty.second ; cons) ; cons ; heap.drop.free
+def heap.open.first.last  = unpair ; id * (unpair ; heap.empty.first ; cons) ; cons ; heap.drop.free
+def heap.open.second.last = unpair ; id * (unpair ; heap.empty.second ; cons) ; cons ; heap.drop.free
+let heap.keep.first  = copy * copy ; id * heap.first * id ; id * heap.keep
+let heap.keep.second = copy * copy ; id * heap.second * id ; id * heap.keep
+def heap.open.more        = snd ; unpair ; heap.keep.first ; heap.keep.second ; cons ; heap.drop.pair
+def heap.open.first.more  = snd ; unpair ; heap.keep.first ; cons ; heap.drop.pair
+def heap.open.second.more = snd ; unpair ; heap.keep.second ; cons ; heap.drop.pair
+# (address of a pair . memory) -> memory
+def heap.open        = heap.look ; ((id * n.1 ; eq) * quote.heap.open.last * quote.heap.open.more ; ite) * cons ; run
+def heap.open.first  = heap.look ; ((id * n.1 ; eq) * quote.heap.open.first.last * quote.heap.open.first.more ; ite) * cons ; run
+def heap.open.second = heap.look ; ((id * n.1 ; eq) * quote.heap.open.second.last * quote.heap.open.second.more ; ite) * cons ; run
+
+# ------------------------------------------------------------ making a pair
+# where, value, memory -> where, memory
+let heap.put.0  = copy * id * id ; id * heap.store.short
+let heap.put.8  = copy * id * id ; id * ((id * n.8  ; add) * id * id ; heap.store)
+let heap.put.16 = copy * id * id ; id * ((id * n.16 ; add) * id * id ; heap.store.short)
+let heap.put.24 = copy * id * id ; id * ((id * n.24 ; add) * id * id ; heap.store)
+# where, memory -> where, memory. One wire leads to a new pair
+let heap.put.count = copy * id ; id * ((id * n.4 ; add) * n.1 * id ; heap.store.short)
+# where, kind, word, kind, word, memory -> where, memory
+let heap.put = sw[0, 1, 5, 2, 3, 4] ; heap.put.0 * id * id * id ; id * sw * id * id ; heap.put.8 * id * id ; id * sw * id ; heap.put.16 * id ; id * sw ; heap.put.24 ; heap.put.count
+let heap.next = (id * n.32 ; add ; fits) * id ; heap.free * id * id ; heap.store
+let heap.unpack = unpair4 ; id * id * id * unpair ; id * id * id * id * unpair
+let heap.pack = id * id * id * id * cons ; id * id * id * cons ; pair4
+
+# These take (where . (kind . (word . (kind . (word . memory))))) and give (where . memory)
+def heap.fill = heap.unpack ; heap.put ; copy * id ; id * heap.next ; cons
+def heap.full = del ; n.5 ; stop
+# --- no pair is free again: take memory that was never used
+def heap.new = snd ; unpair4 ; id * id * id * unpair ; id * id * id * id * (copy ; (heap.free * id ; heap.word) * id) ; sw[4, 0, 1, 2, 3, 5] ; copy * id * id * id * id * id ; ((id * heap.end ; lt) * quote.heap.fill * quote.heap.full ; ite) * heap.pack ; run
+# --- take the first free pair. The one after it is the first now, and only now its two old parts are dropped
+let heap.take = copy * id * id * id * id * id ; sw[0, 2, 3, 4, 5, 1, 6] ; id * id * id * id * id * ((id * n.20 ; add) * copy ; heap.short * id ; heap.cells * id * id ; heap.store)
+let heap.old  = unpair ; id * (snd ; snd ; snd ; snd) ; copy * copy ; id * sw * id ; heap.first * heap.second
+def heap.again = copy ; heap.old * (heap.unpack ; heap.take ; heap.put) ; sw[4, 0, 1, 2, 3, 5] ; id * id * id * heap.drop ; id * heap.drop ; cons
+# --- kind, word, kind, word, memory -> (where . memory)
+def heap.pair = id * id * id * id * (copy ; (heap.cells * id ; heap.word) * id) ; sw[4, 0, 1, 2, 3, 5] ; copy * id * id * id * id * id ; (id * quote.heap.again * quote.heap.new ; ite) * heap.pack ; run
+
+# ------------------------------------------------------------ looking at a value
+# --- kind, word -> an address for heap.first and heap.second: what is not a pair has 0 for its parts
+def heap.parts = (id * n.1 ; eq) * id * heap.nil ; ite
+# --- kind, word -> the number; what is not a number counts as 0
+def heap.number = (id * n.0 ; eq) * id * n.0 ; ite
+# --- kind, word -> 1 for a pair
+def heap.pairp = id * del ; id * n.1 ; eq
+# --- kind, word -> not 0, for everything but the number 0
+def heap.truth = bor
+# --- kind, word, kind, word -> 1 if they are the same, and not pairs
+def heap.same = id * sw * id ; eq * eq ; band
+# --- kind -> 1 for what has a text: a symbol or a name
+def heap.texts = n.1 * id ; lt
+# --- an address for heap.length that finds the length 0, for what is not a symbol
+def heap.nothing = heap.nil * n.8 ; add ; fits
+# --- address of a symbol, memory -> how many bytes its text has
+def heap.length = (id * n.m8 ; add) * id ; heap.word
+# --- kind, word, memory -> the same for any value: what is not a symbol or a name has 0 bytes
+def heap.symsize = heap.texts * id * heap.nothing * id ; ite * id ; heap.length
+# --- kind, word, which one, memory -> that byte of its text, or 0 where there is none
+let heap.inside = id * copy ; sw * id ; lt * (n.m1 * id ; lt) ; band
+def heap.symbyte = id * copy * copy * copy ; sw[0, 1, 5, 3, 2, 4, 6] ; (heap.symsize * id ; heap.inside) * (n.64 * add ; wrap) * heap.nil * id ; ite * id ; (id * n.1 ; cons) * id ; peek ; id * n.255 ; band
+# --- address of a name, memory -> where its code is
+def heap.code = (id * n.m16 ; add) * id ; heap.word
+# --- address of a name, memory -> the address of its program, for `body`
+def heap.body = (id * n.m24 ; add) * id ; heap.word
+
+# ------------------------------------------------------------ two values -> 1 if they are equal
+def heap.words = eq              # as heap.same, for two values
+def heap.differ = del ; n.0
+def heap.equal.words = unpair ; heap.words
+def heap.equal.both = copy ; ((unpair ; fst * fst ; heap.equal) * quote.heap.equal * quote.heap.differ ; ite) * (unpair ; snd * snd ; cons) ; run
+def heap.equal = copy * copy ; id * sw * id ; ((pairp * pairp ; band) * quote.heap.equal.both * quote.heap.equal.words ; ite) * cons ; run
+
+# ------------------------------------------------------------ running a program that was in memory
+# The interpreter is in interpreter.chyp. These two need to know how the name of a definition is kept.
+
+# --- name, input -> what the definition gives: a jump to its code. What is not a name gives 0
+def heap.enter = (s.mcall * id ; cons) * id ; run
+def heap.nothing.runs = del ; n.0
+# --- name -> the program of the definition, as a value. A native program only knows it if the program itself asks for one
+def heap.run.body = body

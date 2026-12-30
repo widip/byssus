@@ -1,0 +1,257 @@
+import sets.processes.given
+
+# turn(equals) = equals
+rule equals_turn : equals ; turn
+  = equals
+
+# or(equals, included) = included
+rule equals_part : equals * included ; or
+  = included
+
+# or(then(comes, equals), belongs) = belongs
+rule equals_moves : comes * equals * belongs ; then * id ; or
+  = belongs
+
+# turn(nearly) = nearly
+rule nearly_turn : nearly ; turn
+  = nearly
+
+# or(then(comes, then(equals, equals)), then(equals, belongs)) = then(equals, belongs)
+rule nearly_two : comes * equals * equals * equals * belongs ; id * then * then ; then * id ; or
+  = equals * belongs ; then
+
+# or(then(comes, nearly), then(nearly, comes)) = then(nearly, comes)
+rule nearly_moves : comes * nearly * nearly * comes ; then * then ; or
+  = nearly * comes ; then
+
+# and(x, or(and(x, y), and(not(x), z))) = and(x, y)
+rule cut_off : copy * id * id ; id * copy * id * id ; id * id * sw * id ; id * and * not * id ; id * id * and ; id * or ; and
+  = and * del
+
+# or(and(x, y), and(x, not(y))) = x
+rule cut_right : copy * copy ; id * sw * id ; and * id * not ; id * and ; or
+  = id * del
+
+# or(and(x, y), and(not(x), y)) = y
+rule cut_left : copy * copy ; id * sw * id ; and * not * id ; id * and ; or
+  = del * id
+
+# or(and(x, y), and(or(x, z), y)) = and(or(x, z), y)
+rule and_less : copy * copy * id ; id * sw * sw ; and * or * id ; id * and ; or
+  = id * sw ; or * id ; and
+
+# or(x, then(x, all)) = then(x, all)
+rule rows_reach : copy * all ; id * then ; or
+  = id * all ; then
+
+# or(then(and(then(x, all), y), z), then(x, all)) = then(x, all)
+rule rows_part : all * copy * id * all * id ; sw * sw * id * id ; then * id * then * id ; id * id * sw ; and * id * id ; then * id ; or
+  = id * del * del * all ; then
+
+# or(then(and(not(then(x, all)), y), z), not(then(x, all))) = not(then(x, all))
+rule rows_part_not : all * copy * id * all * id ; sw * sw * id * id ; then * id * then * id ; not * id * not * id ; id * id * sw ; and * id * id ; then * id ; or
+  = id * del * del * all ; then ; not
+
+# or(then(and(then(x, all), y), z), then(and(not(then(x, all)), y), z)) = then(y, z)
+rule rows_split : all * copy * all * copy * copy ; sw * sw[2, 0, 1] * sw * id ; then * id * then * id * id * id ; and * not * id * id * id ; id * sw * id * id ; then * and * id ; id * then ; or
+  = del * then
+
+# and(then(x, all), then(and(then(x, all), y), z)) = then(and(then(x, all), y), z)
+rule rows_kept : all * copy * all * id * id ; sw * id * id * id * id ; then * then * id * id ; id * and * id ; id * then ; and
+  = id * all * id * id ; then * id * id ; and * id ; then
+
+# and(not(then(x, all)), then(and(not(then(x, all)), y), z)) = then(and(not(then(x, all)), y), z)
+rule rows_kept_not : all * copy * all * id * id ; sw * id * id * id * id ; then * then * id * id ; not * not * id * id ; id * and * id ; id * then ; and
+  = id * all * id * id ; then * id * id ; not * id * id ; and * id ; then
+
+# and(then(x, all), then(y, z)) = then(and(then(x, all), y), z)
+rule rows : id * all * then ; then * id ; and
+  = id * all * id * id ; then * id * id ; and * id ; then
+
+# and(not(then(x, all)), then(y, z)) = then(and(not(then(x, all)), y), z)
+rule rows_not : id * all * then ; then * id ; not * id ; and
+  = id * all * id * id ; then * id * id ; not * id * id ; and * id ; then
+
+# then(turn(then(x, all)), not(then(x, all))) = not(all)
+rule rows_apart : all * copy * all ; sw * id * id ; then * then ; turn * not ; then
+  = all * del ; not
+
+# then(turn(not(then(x, all))), then(x, all)) = not(all)
+rule rows_apart_too : all * copy * all ; sw * id * id ; then * then ; not * id ; turn * id ; then
+  = all * del ; not
+
+# then(and(x, turn(then(y, all))), and(not(then(y, all)), z)) = not(all)
+rule rows_middle : id * all * copy * all * id ; id * sw * id * id * id ; id * then * then * id ; id * turn * not * id ; and * and ; then
+  = all * del * del * del ; not
+
+# then(and(x, turn(not(then(y, all)))), and(then(y, all), z)) = not(all)
+rule rows_middle_too : id * all * copy * all * id ; id * sw * id * id * id ; id * then * then * id ; id * not * and ; id * turn * id ; and * id ; then
+  = all * del * del * del ; not
+
+# then(x, and(not(then(y, all)), z)) = then(and(x, turn(not(then(y, all)))), and(not(then(y, all)), z))
+rule rows_left : id * id * all * id ; id * then * id ; id * not * id ; id * and ; then
+  = id * all * copy * all * id ; id * sw * id * id * id ; id * then * then * id ; id * not * not * id ; id * turn * and ; and * id ; then
+
+# then(and(x, turn(not(then(y, all)))), z) = then(and(x, turn(not(then(y, all)))), and(not(then(y, all)), z))
+rule rows_right : id * id * all * id ; id * then * id ; id * not * id ; id * turn * id ; and * id ; then
+  = id * all * copy * all * id ; id * sw * id * id * id ; id * then * then * id ; id * not * not * id ; id * turn * and ; and * id ; then
+
+# then(x, and(not(then(y, all)), z)) = then(and(x, turn(not(then(y, all)))), z)
+rule rows_turned : id * id * all * id ; id * then * id ; id * not * id ; id * and ; then
+  = id * id * all * id ; id * then * id ; id * not * id ; id * turn * id ; and * id ; then
+
+# or(and(not(doubt), nearly), equals) = equals
+rule no_doubt : doubt * nearly * equals ; not * id * id ; and * id ; or
+  = equals
+
+# or(and(nearly, turn(not(doubt))), equals) = equals
+rule no_doubt_turned : nearly * doubt * equals ; id * not * id ; id * turn * id ; and * id ; or
+  = equals
+
+# then(calm, all) = calm
+rule calm_rows : calm * all ; then
+  = calm
+
+# or(then(comes, calm), not(doubt)) = not(doubt)
+rule calm_use : comes * calm * doubt ; then * not ; or
+  = doubt ; not
+
+# or(then(comes, and(calm, nearly)), not(doubt)) = not(doubt)
+rule calm_out_calm : comes * calm * nearly * doubt ; id * and * not ; then * id ; or
+  = doubt ; not
+
+# or(then(comes, and(calm, nearly)), then(nearly, comes)) = then(nearly, comes)
+rule calm_out_nearly : comes * calm * nearly * nearly * comes ; id * and * then ; then * id ; or
+  = nearly * comes ; then
+
+# or(and(not(doubt), then(nearly, comes)), belongs) = belongs
+rule calm_out_equals : doubt * nearly * comes * belongs ; not * then * id ; and * id ; or
+  = belongs
+
+# or(then(comes, and(calm, nearly)), belongs) = belongs
+rule calm_out : comes * calm * nearly * belongs ; id * and * id ; then * id ; or
+  = belongs
+
+# or(and(calm, nearly), included) = included
+rule calm_out_part : calm * nearly * included ; and * id ; or
+  = included
+
+# or(and(comes, turn(calm)), not(doubt)) = not(doubt)
+rule calm_down : comes * calm * doubt ; id * turn * not ; and * id ; or
+  = doubt ; not
+
+# and(then(x, y), turn(calm)) = then(x, and(y, turn(calm)))
+rule calm_columns : then * calm ; id * turn ; and
+  = id * calm * id ; id * turn * id ; id * sw ; id * and ; then
+
+# then(comes, and(turn(calm), nearly)) = and(then(comes, nearly), turn(calm))
+rule calm_back_is : comes * calm * nearly ; id * turn * id ; id * and ; then
+  = comes * nearly * calm ; then * turn ; and
+
+# or(then(comes, and(turn(calm), nearly)), then(nearly, and(comes, turn(calm)))) = then(nearly, and(comes, turn(calm)))
+rule calm_back_moves : comes * calm * nearly * nearly * comes * calm ; id * turn * id * id * id * turn ; id * and * id * and ; then * then ; or
+  = nearly * comes * calm ; id * id * turn ; id * and ; then
+
+# or(and(comes, turn(calm)), and(not(doubt), comes)) = and(not(doubt), comes)
+rule calm_down_both : comes * calm * doubt * comes ; id * turn * not * id ; and * and ; or
+  = doubt * comes ; not * id ; and
+
+# or(then(nearly, and(comes, turn(calm))), then(nearly, and(not(doubt), comes))) = then(nearly, and(not(doubt), comes))
+rule calm_back_down : nearly * comes * calm * nearly * doubt * comes ; id * id * turn * id * not * id ; id * and * id * and ; then * then ; or
+  = nearly * doubt * comes ; id * not * id ; id * and ; then
+
+# or(then(nearly, and(not(doubt), comes)), belongs) = belongs
+rule calm_back_equals : nearly * doubt * comes * belongs ; id * not * id * id ; id * and * id ; then * id ; or
+  = belongs
+
+# or(then(comes, and(turn(calm), nearly)), belongs) = belongs
+rule calm_back : comes * calm * nearly * belongs ; id * turn * id * id ; id * and * id ; then * id ; or
+  = belongs
+
+# or(and(turn(calm), nearly), included) = included
+rule calm_back_in : calm * nearly * included ; turn * id * id ; and * id ; or
+  = included
+
+# or(and(calm, nearly), turn(included)) = turn(included)
+rule calm_back_part : calm * nearly * included ; and * turn ; or
+  = included ; turn
+
+# or(and(calm, nearly), equals) = equals
+rule calm_equals : calm * nearly * equals ; and * id ; or
+  = equals
+
+# or(doubt, not(calm)) = not(calm)
+rule doubt_less : doubt * calm ; id * not ; or
+  = calm ; not
+
+# not(calm) = then(turn(comes), doubt)
+rule calm_not : calm ; not
+  = comes * doubt ; turn * id ; then
+
+# and(calm, doubt) = not(all)
+rule doubt_calm : calm * doubt ; and
+  = all ; not
+
+# and(doubt, not(then(turn(comes), doubt))) = not(all)
+rule doubt_lowest : doubt * comes * doubt ; id * turn * id ; id * then ; id * not ; and
+  = all ; not
+
+# doubt = not(all)
+rule doubt_none : doubt
+  = all ; not
+
+# or(nearly, equals) = equals
+rule nearly_equals : nearly * equals ; or
+  = equals
+
+# or(same, equals) = equals
+rule equals_same : same * equals ; or
+  = equals
+
+# then(equals, equals) = equals
+rule equals_two : equals * equals ; then
+  = equals
+
+# then(equals, belongs) = belongs
+rule belongs_left : equals * belongs ; then
+  = belongs
+
+# then(belongs, equals) = belongs
+rule belongs_right : belongs * equals ; then
+  = belongs
+
+# or(comes, belongs) = belongs
+rule comes_belongs : comes * belongs ; or
+  = belongs
+
+# or(then(belongs, included), belongs) = belongs
+rule included_use : belongs * included * belongs ; then * id ; or
+  = belongs
+
+# or(inside(belongs, belongs), included) = included
+rule included_less : belongs * belongs * included ; inside * id ; or
+  = included
+
+# or(included, inside(belongs, belongs)) = inside(belongs, belongs)
+rule included_more : included * belongs * belongs ; id * inside ; or
+  = belongs * belongs ; inside
+
+# inside(belongs, belongs) = included
+rule included_same : belongs * belongs ; inside
+  = included
+
+# alike(belongs) = equals
+rule belongs_known : belongs ; alike
+  = equals
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.included : included ; copy = included * included
+rule drop.included : included ; del = id0
+rule dup.belongs : belongs ; copy = belongs * belongs
+rule drop.belongs : belongs ; del = id0
+rule dup.nearly : nearly ; copy = nearly * nearly
+rule drop.nearly : nearly ; del = id0
+rule dup.doubt : doubt ; copy = doubt * doubt
+rule drop.doubt : doubt ; del = id0
+rule dup.calm : calm ; copy = calm * calm
+rule drop.calm : calm ; del = id0

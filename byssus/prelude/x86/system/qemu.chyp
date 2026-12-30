@@ -1,0 +1,253 @@
+# A program without an operating system, in the machine that QEMU makes: these defs take the
+# place of those with the same name in system.chyp. All they use is memory, and the instructions of
+# x86/io/instructions.chyp that talk to devices. The firmware of the machine (UEFI) loads the program and jumps to it,
+# and is never called after that.
+import lib.system
+import lib.x86.io.instructions
+
+gen n.5 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.m1 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.255 : 0 -> 1
+gen n.244 : 0 -> 1
+gen n.1540 : 0 -> 1
+gen n.8192 : 0 -> 1
+gen n.4095 : 0 -> 1
+gen n.4096 : 0 -> 1
+gen n.65536 : 0 -> 1
+gen n.7 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.6 : 0 -> 1
+gen n.9 : 0 -> 1
+gen n.11 : 0 -> 1
+gen n.12 : 0 -> 1
+gen n.14 : 0 -> 1
+gen n.15 : 0 -> 1
+gen n.20 : 0 -> 1
+gen n.650817833867422246 : 0 -> 1
+gen n.650837410446915639 : 0 -> 1
+gen n.3026470824953343586 : 0 -> 1
+gen n.3026488486125194818 : 0 -> 1
+gen n.3906085646303828736 : 0 -> 1
+gen n.4200815334842123844 : 0 -> 1
+gen n.4281915450484811364 : 0 -> 1
+gen n.5284227956481546065 : 0 -> 1
+gen n.5999076223689117775 : 0 -> 1
+gen n.6215909056352124450 : 0 -> 1
+gen n.6783868147521886976 : 0 -> 1
+gen n.7599113487299999601 : 0 -> 1
+gen n.8313926431618592879 : 0 -> 1
+gen n.8530794586094723111 : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.13 : 0 -> 1
+gen n.24576 : 0 -> 1
+gen n.29 : 0 -> 1
+gen n.33 : 0 -> 1
+gen n.42 : 0 -> 1
+gen n.54 : 0 -> 1
+gen n.127 : 0 -> 1
+gen n.128 : 0 -> 1
+
+let qemu.plus = n.64 * add ; wrap          # no number here gets near 64 bits
+let qemu.pack.4 = pair4
+let qemu.pack.5 = id * qemu.pack.4 ; cons
+let qemu.open.4 = unpair4
+let qemu.open.5 = unpair ; id * qemu.open.4
+
+# ------------------------------------------------------------ ports, for a world that is (memory . devices)
+# --- value, port, world -> world        8 bits, and 16
+let qemu.send = id * id * unpair ; sw[2, 0, 1, 3] ; id * x86.outb ; cons
+let qemu.send.two = id * id * unpair ; sw[2, 0, 1, 3] ; id * x86.outw ; cons
+# --- port, world -> byte, world
+let qemu.ask = id * unpair ; sw * id ; id * (n.0 * id * id ; x86.inb) ; sw * id ; id * cons
+
+# ------------------------------------------------------------ write
+gen qemu.put : 1 -> 1
+gen quote.qemu.put : 0 -> 1
+gen quote.qemu.put.now : 0 -> 1
+gen qemu.bytes : 1 -> 1
+gen quote.qemu.bytes.more : 0 -> 1
+gen quote.qemu.bytes.none : 0 -> 1
+
+# (byte . (port . world)) -> world      A serial port is slow: ask, until it can take the byte
+def qemu.put.now = unpair3 ; qemu.send
+def qemu.put = unpair3 ; id * copy * id ; id * id * ((id * n.5 ; qemu.plus) * id ; qemu.ask) ; sw[2, 0, 1, 3] ; ((id * n.32 ; band) * quote.qemu.put.now * quote.qemu.put ; ite) * pair3 ; run
+
+# (address . (how many . (port . world))) -> world
+def qemu.bytes.none = qemu.open.4 ; del * del * del * id
+let qemu.this.byte = copy * id * id * id ; sw[0, 2, 3, 1, 4] ; id * id * copy * read.byte ; sw[0, 1, 2, 4, 3, 5] ; id * id * id * (pair3 ; qemu.put)
+def qemu.bytes.more = qemu.open.4 ; qemu.this.byte ; (id * n.1 ; qemu.plus) * (id * n.m1 ; qemu.plus) * id * id ; qemu.pack.4 ; qemu.bytes
+def qemu.bytes = unpair3 ; id * copy * id ; sw[1, 0, 2, 3] ; (id * quote.qemu.bytes.more * quote.qemu.bytes.none ; ite) * pair3 ; run
+
+# --- file, address, how many bytes, world -> world      file 2 goes to the second serial port
+def qemu.write = sw[1, 2, 0, 3] ; id * id * ((id * n.2 ; eq) * io.port.errors * io.port.output ; ite) * id ; qemu.pack.4 ; qemu.bytes
+
+# ------------------------------------------------------------ exit
+# Port 244 is a device of QEMU for tests (isa-debug-exit): QEMU ends, and gives 2 * status + 1. Without that
+# device, 8192 at port 1540 switches the machine off (ACPI, as the machine q35 has it).
+# --- status, world -> (status . devices)
+def qemu.exit = (id * n.255 ; band ; copy) * id ; id * (id * n.244 * id ; qemu.send) ; id * (n.8192 * n.1540 * id ; qemu.send.two) ; id * (unpair ; del * x86.hlt) ; cons
+
+# ------------------------------------------------------------ enter
+# The arguments are the words behind `-append`. They are put in memory as Linux does: argv is a list of
+# addresses, and every word ends in 0. The first one is the name of the program, which is empty here.
+def qemu.line = n.65536                                                  # 4096 bytes for the words, and then argv
+let qemu.argv = qemu.line ; id * n.4096 ; qemu.plus
+let qemu.twice = copy ; qemu.plus
+let qemu.slot = qemu.argv * (qemu.twice ; qemu.twice ; qemu.twice) ; qemu.plus      # which word -> where its address goes
+let qemu.write.word = sw * unpair ; ((id * n.8 ; cons) * id ; cons) * id * id ; poke * id ; cons     # value, address, world -> world
+
+gen qemu.words : 1 -> 1
+gen quote.qemu.words.next : 0 -> 1
+gen quote.qemu.words.end : 0 -> 1
+gen quote.qemu.words.keep : 0 -> 1
+gen quote.qemu.words.too.long : 0 -> 1
+
+# (where the next byte goes . (how many words so far . (whether we are in a word . world))) -> (argc . (argv . world))
+def qemu.words = qemu.open.4 ; id * id * id * (io.port.read * id ; qemu.ask) ; id * id * id * copy * id ; sw[3, 4, 0, 1, 2, 5] ; (id * quote.qemu.words.next * quote.qemu.words.end ; ite) * qemu.pack.5 ; run
+# These four take the byte too: (byte . (where . (how many . (in a word . world))))
+def qemu.words.end = qemu.open.5 ; del * id * copy * del * id ; sw * id * id ; id * (n.0 * id * id * id) ; id * id * id * (n.0 * qemu.slot * id ; qemu.write.word) ; id * write.byte ; id * (qemu.argv * id ; cons) ; cons
+def qemu.words.too.long = del ; n.1 ; stop                               # said as: another number of arguments
+def qemu.words.next = qemu.open.5 ; id * copy * id * id * id ; sw[1, 0, 2, 3, 4, 5] ; ((id * (qemu.line ; id * n.4095 ; qemu.plus) ; lt) * quote.qemu.words.keep * quote.qemu.words.too.long ; ite) * qemu.pack.5 ; run
+# --- byte -> 1 if it is not a space, and the byte, or 0 for a space
+let qemu.letter = copy ; (id * n.32 ; eq ; id * n.0 ; eq ; copy) * id ; id * (id * id * n.0 ; ite)
+let qemu.keep.byte = qemu.letter * id * id * id * id ; id * id * copy * id * id * id ; sw[3, 4, 5, 0, 1, 2, 6] ; id * id * id * id * write.byte
+# --- every byte is kept as the start of the next word, which only stays if it is one
+let qemu.keep.start = copy * copy * id * id * id ; sw[0, 2, 4, 5, 1, 3, 6] ; id * id * id * id * (id * qemu.slot * id ; qemu.write.word)
+def qemu.words.keep = qemu.open.5 ; qemu.keep.byte ; qemu.keep.start ; id * id * id * copy * id ; (id * n.1 ; qemu.plus) * (id * ((id * n.0 ; eq) * id ; band) ; qemu.plus) * id * id ; qemu.pack.4 ; qemu.words
+
+# ((main . what the firmware gives) . world) -> what main gives
+let qemu.start.devices = unpair ; id * x86.cli ; cons ; io.text.append * io.port.pick * id ; qemu.send.two
+let qemu.start.words = n.0 * qemu.line * id ; write.byte ; qemu.line * qemu.argv * id ; qemu.write.word ; (qemu.line ; id * n.1 ; qemu.plus) * n.1 * n.0 * id ; qemu.pack.4 ; qemu.words
+def qemu.enter = unpair ; fst * (qemu.start.devices ; qemu.start.words) ; run
+
+# ------------------------------------------------------------ read
+# A byte can come from the third serial port, which `byssus boot` uses, from the first one, or from the
+# keyboard of the machine. Nothing tells the program that a byte is there, so it asks each of them in turn.
+# There is no end of a serial port, so the character 4 (Ctrl-D) says it, as on a terminal.
+gen quote.qemu.wait : 0 -> 1
+gen quote.qemu.wait.first : 0 -> 1
+gen quote.qemu.wait.key : 0 -> 1
+gen quote.qemu.no.more : 0 -> 1
+gen quote.qemu.third : 0 -> 1
+gen quote.qemu.first : 0 -> 1
+gen quote.qemu.key : 0 -> 1
+gen quote.qemu.key.mode : 0 -> 1
+gen quote.qemu.key.letter : 0 -> 1
+gen quote.qemu.came : 0 -> 1
+gen quote.qemu.came.end : 0 -> 1
+gen quote.qemu.came.byte : 0 -> 1
+gen qemu.wait : 1 -> 1
+
+# --- three numbers in memory, behind argv
+let qemu.word = qemu.line ; id * n.24576 ; qemu.plus                    # to pick a letter from
+let qemu.mode = qemu.word ; id * n.8 ; qemu.plus                        # 8 while Shift is down, 16 while Ctrl is
+let qemu.ended = qemu.mode ; id * n.8 ; qemu.plus                       # 1 after the end
+
+# --- state of a serial port -> not 0 if a byte is there. Where there is no port, it is 255
+def qemu.has.byte = copy ; (id * n.1 ; band) * (id * n.255 ; eq ; id * n.0 ; eq) ; band
+
+# (address . world) -> (1 . world), with the byte at the address, or (0 . world)
+def qemu.no.more = snd ; n.0 * id ; cons
+def qemu.wait = unpair ; id * (io.port.input.state * id ; qemu.ask) ; sw * id ; (qemu.has.byte * quote.qemu.third * quote.qemu.wait.first ; ite) * cons ; run
+def qemu.wait.first = unpair ; id * (io.port.output.state * id ; qemu.ask) ; sw * id ; (qemu.has.byte * quote.qemu.first * quote.qemu.wait.key ; ite) * cons ; run
+# --- 32 is for the mouse, which has the same port
+def qemu.wait.key = unpair ; id * (io.port.key.state * id ; qemu.ask) ; sw * id ; ((id * n.33 ; band ; id * n.1 ; eq) * quote.qemu.key * quote.qemu.wait ; ite) * cons ; run
+
+# --- the key Enter sends 13 through a serial port, and 10 is the end of a line
+def qemu.line.end = copy ; (id * n.13 ; eq) * n.10 * id ; ite
+
+# --- byte, world -> byte, world      Nobody else shows what is typed there, so it goes back to the first port.
+# After Backspace a space and another Backspace go too, to clear the place. The end is not shown
+gen quote.qemu.show.byte : 0 -> 1
+gen quote.qemu.show.back : 0 -> 1
+gen quote.qemu.show.none : 0 -> 1
+let qemu.show.one = io.port.output * id ; cons
+def qemu.show.none = snd
+def qemu.show.byte = unpair ; id * qemu.show.one ; cons ; qemu.put
+def qemu.show.8 = n.8 * qemu.show.one ; cons ; qemu.put
+def qemu.show.32 = n.32 * qemu.show.one ; cons ; qemu.put
+def qemu.show.back = snd ; qemu.show.8 ; qemu.show.32 ; qemu.show.8
+def qemu.shows = copy ; (id * n.4 ; eq) * (id * n.8 ; eq) ; id * quote.qemu.show.none * (id * quote.qemu.show.back * quote.qemu.show.byte ; ite) ; ite
+let qemu.show = qemu.line.end * id ; copy * id ; id * copy * id ; id * qemu.shows * cons ; id * run
+
+# (address . (byte . world))
+def qemu.came = unpair3 ; id * (qemu.line.end ; copy) * id ; sw[1, 0, 2, 3] ; ((id * n.4 ; eq) * quote.qemu.came.end * quote.qemu.came.byte ; ite) * pair3 ; run
+def qemu.came.end = snd ; snd ; n.1 * qemu.ended * id ; qemu.write.word ; n.0 * id ; cons
+def qemu.came.byte = unpair3 ; sw * id ; write.byte ; n.1 * id ; cons
+
+def qemu.third = unpair ; id * (io.port.input * id ; qemu.ask) ; pair3 ; qemu.came
+def qemu.first = unpair ; id * (io.port.output * id ; qemu.ask) ; id * qemu.show ; pair3 ; qemu.came
+
+# --- address, world -> 1, world, or 0, world
+def qemu.read = id * (qemu.ended * id ; read.word) ; sw * id ; (id * quote.qemu.no.more * quote.qemu.wait ; ite) * cons ; run ; unpair
+
+# ------------------------------------------------------------ keys
+# The keyboard gives a number for each key. Eight keys are one row here: the characters are the bytes of
+# one number, from the lowest. This is a US keyboard; `none` is for a key without a character.
+let qemu.keys.0  = n.3906085646303828736 # none Esc 1 2 3 4 5 6
+let qemu.keys.1  = n.650837410446915639  # 7 8 9 0 - = Back Tab
+let qemu.keys.2  = n.7599113487299999601 # q w e r t y u i
+let qemu.keys.3  = n.8313926431618592879 # o p [ ] Enter none a s
+let qemu.keys.4  = n.4281915450484811364 # d f g h j k l ;
+let qemu.keys.5  = n.8530794586094723111 # ' ` none \ z x c v
+let qemu.keys.6  = n.3026470824953343586 # b n m , . / none *
+let qemu.keys.7  = n.8192                # none Space none none none none none none
+let qemu.keys.8  = n.6783868147521886976 # none Esc ! @ # $ % ^
+let qemu.keys.9  = n.650817833867422246  # & * ( ) _ + Back Tab
+let qemu.keys.10 = n.5284227956481546065 # Q W E R T Y U I
+let qemu.keys.11 = n.5999076223689117775 # O P { } Enter none A S
+let qemu.keys.12 = n.4200815334842123844 # D F G H J K L :
+let qemu.keys.13 = n.6215909056352124450 # " ~ none | Z X C V
+let qemu.keys.14 = n.3026488486125194818 # B N M < > ? none *
+let qemu.keys.15 = n.8192                # none Space none none none none none none
+let qemu.keys.end = n.4                      # with Ctrl, only D has a character, the end
+
+# --- which row -> its eight characters
+let qemu.row.0 = del ; n.0
+let qemu.three = copy3
+def qemu.row.from.20 = qemu.three ; (id * n.20 ; eq) * (del ; qemu.keys.end) * qemu.row.0 ; ite
+def qemu.row.from.15 = qemu.three ; (id * n.15 ; eq) * (del ; qemu.keys.15) * qemu.row.from.20 ; ite
+def qemu.row.from.14 = qemu.three ; (id * n.14 ; eq) * (del ; qemu.keys.14) * qemu.row.from.15 ; ite
+def qemu.row.from.13 = qemu.three ; (id * n.13 ; eq) * (del ; qemu.keys.13) * qemu.row.from.14 ; ite
+def qemu.row.from.12 = qemu.three ; (id * n.12 ; eq) * (del ; qemu.keys.12) * qemu.row.from.13 ; ite
+def qemu.row.from.11 = qemu.three ; (id * n.11 ; eq) * (del ; qemu.keys.11) * qemu.row.from.12 ; ite
+def qemu.row.from.10 = qemu.three ; (id * n.10 ; eq) * (del ; qemu.keys.10) * qemu.row.from.11 ; ite
+def qemu.row.from.9 = qemu.three ; (id * n.9 ; eq) * (del ; qemu.keys.9) * qemu.row.from.10 ; ite
+def qemu.row.from.8 = qemu.three ; (id * n.8 ; eq) * (del ; qemu.keys.8) * qemu.row.from.9 ; ite
+def qemu.row.from.7 = qemu.three ; (id * n.7 ; eq) * (del ; qemu.keys.7) * qemu.row.from.8 ; ite
+def qemu.row.from.6 = qemu.three ; (id * n.6 ; eq) * (del ; qemu.keys.6) * qemu.row.from.7 ; ite
+def qemu.row.from.5 = qemu.three ; (id * n.5 ; eq) * (del ; qemu.keys.5) * qemu.row.from.6 ; ite
+def qemu.row.from.4 = qemu.three ; (id * n.4 ; eq) * (del ; qemu.keys.4) * qemu.row.from.5 ; ite
+def qemu.row.from.3 = qemu.three ; (id * n.3 ; eq) * (del ; qemu.keys.3) * qemu.row.from.4 ; ite
+def qemu.row.from.2 = qemu.three ; (id * n.2 ; eq) * (del ; qemu.keys.2) * qemu.row.from.3 ; ite
+def qemu.row.from.1 = qemu.three ; (id * n.1 ; eq) * (del ; qemu.keys.1) * qemu.row.from.2 ; ite
+def qemu.row.from.0 = qemu.three ; (id * n.0 ; eq) * (del ; qemu.keys.0) * qemu.row.from.1 ; ite
+
+# --- key, mode -> its character, or 0. The row goes to the memory, to take one byte of it
+let qemu.key.row = (id * n.8 ; div) * id ; qemu.plus ; qemu.row.from.0
+let qemu.key.byte = (id * n.7 ; band) * qemu.word ; qemu.plus
+# (address . (key . world))
+gen quote.qemu.key.none : 0 -> 1
+def qemu.key.none = unpair ; id * snd ; cons ; qemu.wait
+gen quote.qemu.key.came : 0 -> 1
+def qemu.key.came = unpair3 ; id * qemu.show ; pair3 ; qemu.came
+def qemu.key.letter = unpair3 ; id * copy * (qemu.mode * id ; read.word) ; id * id * qemu.key.row * id ; id * id * (id * qemu.word * id ; qemu.write.word) ; id * (qemu.key.byte * id ; read.byte) ; id * copy * id ; sw[1, 0, 2, 3] ; (id * quote.qemu.key.came * quote.qemu.key.none ; ite) * pair3 ; run
+# --- Shift and Ctrl change the mode when they go down, and it is 0 again when they go up
+let qemu.is.ctrl = id * n.29 ; eq
+def qemu.is.mode = id * n.127 ; band ; qemu.three ; (id * n.42 ; eq) * (id * n.54 ; eq) * qemu.is.ctrl ; bor * id ; bor
+def qemu.new.mode = qemu.three ; (id * n.128 ; lt) * (qemu.is.ctrl ; id * n.16 * n.8 ; ite) * (del ; n.0) ; ite
+def qemu.key.mode = unpair3 ; id * (qemu.new.mode * qemu.mode * id ; qemu.write.word) ; cons ; qemu.wait
+# --- a key that has no place in the rows, or that went up, has no character
+def qemu.key.does = copy ; qemu.is.mode * (id * n.64 ; lt) ; id * quote.qemu.key.mode * (id * quote.qemu.key.letter * quote.qemu.key.none ; ite) ; ite
+def qemu.key = unpair ; id * (io.port.key * id ; qemu.ask) ; id * copy * id ; sw[1, 0, 2, 3] ; qemu.key.does * pair3 ; run
+
+# ------------------------------------------------------------ programs made while running
+# lib/jit.chyp has `as` and `ld` make machine code of them. They are programs for Linux, so here the interpreter runs them
+def qemu.jit = id

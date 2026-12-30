@@ -1,0 +1,89 @@
+# Setting several registers at once.
+#
+# The compiler has a list of moves (to . from) that all have to look at the old values: after
+# (rax . rcx) and (rcx . rax), rax has what was in rcx, and rcx what was in rax. A processor does one
+# instruction after the other, so this finds an order, and swaps two registers where no order works.
+#
+#     moves.order : moves -> steps       a step is (set . (to . from)) or (swap . (to . from))
+#
+# No register is set twice, and `from` is a register or a number. A list is (first . rest) and ends in 0.
+import lib.pure.wires
+import lib.run
+
+gen n.0 : 0 -> 1
+gen s.set : 0 -> 1
+gen s.swap : 0 -> 1
+
+# used before they are defined
+gen moves.needed : 1 -> 1
+gen moves.read : 2 -> 1
+gen moves.free : 2 -> 1
+gen moves.without : 2 -> 1
+gen moves.renamed : 2 -> 1
+gen moves.order : 1 -> 1
+gen quote.moves.end : 0 -> 1
+gen quote.moves.needed.skip : 0 -> 1
+gen quote.moves.needed.keep : 0 -> 1
+gen quote.moves.needed.look : 0 -> 1
+gen quote.moves.read.yes : 0 -> 1
+gen quote.moves.read.next : 0 -> 1
+gen quote.moves.read.look : 0 -> 1
+gen quote.moves.free.this : 0 -> 1
+gen quote.moves.free.next : 0 -> 1
+gen quote.moves.free.look : 0 -> 1
+gen quote.moves.without.skip : 0 -> 1
+gen quote.moves.without.keep : 0 -> 1
+gen quote.moves.without.look : 0 -> 1
+gen quote.moves.renamed.look : 0 -> 1
+gen quote.moves.set : 0 -> 1
+gen quote.moves.swap : 0 -> 1
+gen quote.moves.some : 0 -> 1
+
+let moves.to    = fst ; fst                        # of the first move in a list
+let moves.from  = fst ; snd
+
+def moves.end = del ; n.0
+
+# ------------------------------------------------------------ moves -> those that change something
+def moves.needed.skip = snd ; moves.needed
+def moves.needed.keep = unpair ; id * moves.needed ; cons
+def moves.needed.look = copy ; ((copy ; moves.to * moves.from ; eq) * quote.moves.needed.skip * quote.moves.needed.keep ; ite) * id ; run
+def moves.needed      = copy ; (pairp * quote.moves.needed.look * quote.moves.end ; ite) * id ; run
+
+# ------------------------------------------------------------ register, moves -> 1 if a move reads the register
+# --- these take (register . moves)
+def moves.read.yes  = del ; n.1
+def moves.read.next = unpair ; id * snd ; moves.read
+def moves.read.look = copy ; ((unpair ; id * moves.from ; eq) * quote.moves.read.yes * quote.moves.read.next ; ite) * id ; run
+def moves.read      = cons ; copy ; ((snd ; pairp) * quote.moves.read.look * quote.moves.end ; ite) * id ; run
+
+# ------------------------------------------------------------ the moves to look at, all moves -> the first that can go now, or 0
+# A move can go when no move reads the register that it sets. These take (moves to look at . all moves)
+def moves.free.this = fst ; fst
+def moves.free.next = unpair ; snd * id ; moves.free
+def moves.free.look = copy ; ((unpair ; moves.to * id ; moves.read) * quote.moves.free.next * quote.moves.free.this ; ite) * id ; run
+def moves.free      = cons ; copy ; ((fst ; pairp) * quote.moves.free.look * quote.moves.end ; ite) * id ; run
+
+# ------------------------------------------------------------ register, moves -> the moves, without the one that sets the register
+# --- these take (register . moves)
+def moves.without.skip = snd ; snd
+def moves.without.keep = unpair3 ; sw * id ; id * moves.without ; cons
+def moves.without.look = copy ; ((unpair ; id * moves.to ; eq) * quote.moves.without.skip * quote.moves.without.keep ; ite) * id ; run
+def moves.without      = cons ; copy ; ((snd ; pairp) * quote.moves.without.look * quote.moves.end ; ite) * id ; run
+
+# ------------------------------------------------------------ (to . from), moves -> the moves after these two are swapped
+# What was in `to` is in `from` now, so that is where it has to be read.
+# --- (to . from), register -> register
+def moves.now = copy * copy ; id * sw * id ; (fst * id ; eq) * snd * id ; ite
+# --- (to . from), move -> move
+def moves.renamed.one  = id * unpair ; sw * id ; id * moves.now ; cons
+def moves.renamed.look = unpair ; copy * unpair ; id * sw * id ; moves.renamed.one * moves.renamed ; cons
+def moves.renamed      = cons ; copy ; ((snd ; pairp) * quote.moves.renamed.look * quote.moves.end ; ite) * id ; run
+
+# ------------------------------------------------------------ moves -> steps
+# --- these take (a move that can go now, or 0 . moves)
+def moves.set  = unpair ; copy * id ; (s.set * id ; cons) * (fst * id ; moves.without ; moves.order) ; cons
+# --- every register that is set is also read, so they go round in circles: swap the first two
+def moves.swap = snd ; unpair ; copy * id ; (s.swap * id ; cons) * (moves.renamed ; moves.order) ; cons
+def moves.some = copy ; (copy ; moves.free) * id ; cons ; copy ; ((fst ; pairp) * quote.moves.set * quote.moves.swap ; ite) * id ; run
+def moves.order = moves.needed ; copy ; (pairp * quote.moves.some * quote.moves.end ; ite) * id ; run

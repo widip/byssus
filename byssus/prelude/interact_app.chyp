@@ -1,0 +1,61 @@
+# More requests for a program that talks to the world as a process (see interact.chyp): files, folders and other programs.
+# The program never has the world, so one that comes out of a list, or was made a moment ago, can use files too.
+#
+#     request                          what the world does              its answer
+#     (file . path)                    reads the whole file             (trouble . string)
+#     (save . (path . string))         writes the file                  trouble
+#     (append . (path . string))       writes after what is there       trouble
+#     (folder . path)                  looks what is in the folder      (trouble . names)
+#     (start . (arguments . input))    runs an installed program        (status . output)
+#     anything else                    as in interact.chyp
+#
+#     def main = del * del * id ; my.program * id ; interact.app
+#
+# A trouble is 0, or minus the number of the error, as in app.chyp.
+import lib.interact
+import lib.app
+
+gen interact.app.loop : 1 -> 1
+gen quote.interact.app.more : 0 -> 1
+gen quote.interact.append : 0 -> 1
+gen quote.interact.end : 0 -> 1
+gen quote.interact.file : 0 -> 1
+gen quote.interact.folder : 0 -> 1
+gen quote.interact.is.append : 0 -> 1
+gen quote.interact.is.folder : 0 -> 1
+gen quote.interact.is.save : 0 -> 1
+gen quote.interact.is.start : 0 -> 1
+gen quote.interact.save : 0 -> 1
+gen quote.interact.start : 0 -> 1
+gen quote.interact.world : 0 -> 1
+gen s.append : 0 -> 1
+gen s.exit : 0 -> 1
+gen s.file : 0 -> 1
+gen s.folder : 0 -> 1
+gen s.save : 0 -> 1
+gen s.start : 0 -> 1
+
+# ------------------------------------------------------------ requests
+def to.file   = s.file * id ; cons                             # path
+def to.save   = s.save * cons ; cons                           # path, string
+def to.append = s.append * cons ; cons                         # path, string
+def to.folder = s.folder * id ; cons                           # path
+def to.start  = s.start * cons ; cons                          # arguments, input
+
+# ------------------------------------------------------------ one step of the world: (request . world) -> (answer . world)
+def interact.file   = interact.open ; app.read ; cons * id ; cons
+def interact.folder = interact.open ; app.list ; cons * id ; cons
+def interact.save   = interact.open ; unpair * id ; app.save ; cons
+def interact.append = interact.open ; unpair * id ; app.append ; cons
+def interact.start  = interact.open ; unpair * id ; app.start ; cons * id ; cons
+def interact.is.append = copy ; ((fst ; fst ; id * s.append ; eq) * quote.interact.append * quote.interact.world ; ite) * id ; run
+def interact.is.folder = copy ; ((fst ; fst ; id * s.folder ; eq) * quote.interact.folder * quote.interact.is.append ; ite) * id ; run
+def interact.is.start  = copy ; ((fst ; fst ; id * s.start ; eq) * quote.interact.start * quote.interact.is.folder ; ite) * id ; run
+def interact.is.save   = copy ; ((fst ; fst ; id * s.save ; eq) * quote.interact.save * quote.interact.is.start ; ite) * id ; run
+def interact.app.world = copy ; ((fst ; fst ; id * s.file ; eq) * quote.interact.file * quote.interact.is.save ; ite) * id ; run
+
+# ------------------------------------------------------------ both together, as interact.loop
+def interact.app.more = unpair ; id * interact.app.world ; cons ; interact.app.loop
+def interact.app.loop = unpair3 ; state.run * id ; id * copy * id ; id * (fst ; id * s.exit ; eq) * cons ; sw * id ; (id * quote.interact.end * quote.interact.app.more ; ite) * cons ; run
+# --- program, world -> (status . world)
+def interact.app = id * (n.0 * id ; cons) ; cons ; interact.app.loop

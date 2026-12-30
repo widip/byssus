@@ -1,0 +1,63 @@
+# How the two sides fit together: lib/pure/ has yes and no, `ite` and numbers built from RUN, lib/machine/ has the boxes of the
+# processor. A file that imports this one gets both.
+#
+#     yes, no       the machine's conditions become the programs that pick, and `ite` is RUN (ite_is_run, proved)
+#     numbers       to.machine and to.pure go from one kind of number to the other. That they undo each other, and that adding
+#                   and multiplying agree, is only tested (tests/test_pure.py): the machine's numbers end at 2^64, the pure ones don't
+import lib.pure.loops
+import lib.machine.laws
+
+# ------------------------------------------------------------ yes and no: 0 is no, anything else is yes
+def truth = id * quote.pure.yes * quote.pure.no ; ite
+
+rewrite truth_1 :
+  n.1 ; truth
+  = n.1 * quote.pure.yes * quote.pure.no ; ite by truth_def
+  = quote.pure.yes * (quote.pure.no ; del) by ite_1
+  = quote.pure.yes by pure.del_no
+rewrite truth_0 :
+  n.0 ; truth
+  = n.0 * quote.pure.yes * quote.pure.no ; ite by truth_def
+  = (quote.pure.yes ; del) * quote.pure.no by ite_0
+  = quote.pure.no by pure.del_yes
+
+# --- the machine's `ite` is the pure one, after its question is turned into a program
+rewrite ite_is_run :
+  truth * id * id ; pure.ite
+  = id * quote.pure.yes * quote.pure.no * id * id ; ite * id * id ; pure.ite by truth_def
+  = id * quote.pure.yes * quote.pure.no * cons ; ite * id ; run by pure.ite_def
+  = id * cons ; id * copy ; id * quote.pure.yes * id * quote.pure.no * id ; id * run * run ; ite by run_ite
+  = id * cons ; id * copy ; id * pure.yes * (quote.pure.no * id ; run) ; ite by pure.run_yes
+  = id * cons ; id * copy ; id * pure.yes * pure.no ; ite by pure.run_no
+  = id * cons ; id * copy ; id * fst * pure.no ; ite by pure.yes_def
+  = id * cons ; id * copy ; id * fst * snd ; ite by pure.no_def
+  = ite by unpair_cons
+
+# ------------------------------------------------------------ a pure number, counted by the machine
+def plus.one = id * n.1 ; add
+gen quote.plus.one : 0 -> 1
+rule run_plus_one  : quote.plus.one * id ; run = plus.one
+rule copy_plus_one : quote.plus.one ; copy = quote.plus.one * quote.plus.one
+rule del_plus_one  : quote.plus.one ; del = id0
+def to.machine = n.0 * quote.plus.one * id ; pure.induct
+
+rewrite to_machine_zero :
+  pure.zero ; to.machine
+  = n.0 * quote.plus.one * pure.zero ; pure.induct by to.machine_def
+  = n.0 * quote.plus.one ; id * del by pure.induct_zero
+  = n.0 by del_plus_one
+rewrite to_machine_next :
+  pure.next ; to.machine
+  = n.0 * quote.plus.one * pure.next ; pure.induct by to.machine_def
+  = n.0 * quote.plus.one * id ; id * copy * id ; sw * id * id ; id * pure.induct ; run by pure.induct_next
+  = n.0 * quote.plus.one * id ; quote.plus.one * pure.induct ; run by copy_plus_one
+  = n.0 * quote.plus.one * id ; pure.induct ; plus.one by run_plus_one
+  = to.machine ; plus.one by -to.machine_def
+
+# ------------------------------------------------------------ and back: while n is not 0, take 1 from it and put one `next` around
+def to.pure.yes = unpair ; id * (id * n.1 ; sub) ; run ; pure.next
+def to.pure.no  = del ; pure.zero
+gen quote.truth       : 0 -> 1
+gen quote.to.pure.yes : 0 -> 1
+gen quote.to.pure.no  : 0 -> 1
+def to.pure = quote.truth * quote.to.pure.yes * quote.to.pure.no * id ; pure.again * id ; run

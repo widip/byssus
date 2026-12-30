@@ -1,0 +1,38 @@
+# Optimizing arithmetic: operations that do nothing.
+import lib.x86.arithmetic.sums
+
+# --- arithmetic that does nothing
+rewrite mul_one_l : n.1 * id ; x86_mul64
+  = n.64 * n.1 * id ; id * mul ; wrap by x86_mul64_def
+  = n.1 * id ; mul ; x86_low64 by -x86_low64_def
+  = id * n.1 ; mul ; x86_low64 by -turn_mul
+  = id * n.0 ; add ; x86_low64 by mul_one
+  = n.64 * id * n.0 ; id * add ; wrap by x86_low64_def
+  = n.64 * id ; wrap by cut_number
+  = x86_low64 by -x86_low64_def
+rewrite mul_one_r : id * n.1 ; x86_mul64
+  = n.1 * id ; x86_mul64 by mul_comm
+  = x86_low64 by mul_one_l
+rule mul_zero_l : n.0 * id ; x86_mul64 = del ; n.0
+rewrite mul_zero_r : id * n.0 ; x86_mul64
+  = n.0 * id ; x86_mul64 by -mul_comm
+  = del ; n.0 by mul_zero_l
+rewrite add_zero_l : n.0 * id ; x86_add64
+  = n.64 * n.0 * id ; id * add ; wrap by x86_add64_def
+  = n.0 * id ; add ; x86_low64 by -x86_low64_def
+  = id * n.0 ; add ; x86_low64 by -turn_add
+  = n.64 * id * n.0 ; id * add ; wrap by x86_low64_def
+  = n.64 * id ; wrap by cut_number
+  = x86_low64 by -x86_low64_def
+rewrite add_zero_r : id * n.0 ; x86_add64
+  = n.0 * id ; x86_add64 by sum64_comm
+  = x86_low64 by add_zero_l
+rewrite sub_zero : id * n.0 ; x86_sub64
+  = n.64 * id * n.0 ; id * sub ; wrap by x86_sub64_def
+  = id * n.0 ; sub ; x86_low64 by -x86_low64_def
+  = id * n.0 ; add ; x86_low64 by sub_none
+  = id * n.0 ; bxor ; x86_low64 by -xor_none
+  = n.64 * id * n.0 ; id * bxor ; wrap by x86_low64_def
+  = n.64 * id * n.0 ; id * add ; wrap by xor_none
+  = n.64 * id ; wrap by cut_number
+  = x86_low64 by -x86_low64_def

@@ -1,0 +1,66 @@
+# Optimizing vector code: 8 bytes that are really two 4-byte numbers.
+import lib.x86.flags.tests
+gen n.32 : 0 -> 1
+gen n.4294967295 : 0 -> 1
+
+# --- taking a lane out of two that were just joined
+rule upper_join  : x86_wide32 ; x86_upper32 = x86_low32 * del
+rule low_join    : x86_wide32 ; x86_low32 = del * x86_low32
+rule zero_join   : x86_wide32 ; x86_zero32 = del * x86_zero32
+rewrite copy_join : x86_wide32 ; copy
+  = copy * copy ; id * sw * id ; x86_wide32 * x86_wide32 by dup_x86_wide32
+rewrite join_low_r : id * x86_low32 ; x86_wide32
+  = id * n.32 * n.4294967296 * x86_low32 ; id * id * sw ; shl * mod ; add by x86_wide32_def
+  = id * n.32 * x86_low32 ; shl * x86_zero32 ; add by -x86_zero32_def
+  = id * n.32 * x86_zero32 ; shl * id ; add by zero32_low32
+  = id * n.32 * n.4294967296 * id ; id * id * sw ; shl * mod ; add by x86_zero32_def
+  = x86_wide32 by -x86_wide32_def
+rewrite join_zero_r : id * x86_zero32 ; x86_wide32
+  = id * n.32 * n.4294967296 * x86_zero32 ; id * id * sw ; shl * mod ; add by x86_wide32_def
+  = id * n.32 * x86_zero32 ; shl * x86_zero32 ; add by -x86_zero32_def
+  = id * n.32 * x86_zero32 ; shl * id ; add by zero32_zero32
+  = id * n.32 * n.4294967296 * id ; id * id * sw ; shl * mod ; add by x86_zero32_def
+  = x86_wide32 by -x86_wide32_def
+rule join_zero   : n.0 * id ; x86_wide32 = x86_zero32
+rule join_split  : copy ; x86_upper32 * x86_low32 ; x86_wide32 = x86_low64
+
+# --- the upper lane is a 32-bit number
+rule low_upper   : x86_upper32 ; x86_low32 = x86_upper32
+rewrite upper_low64 : x86_low64 ; x86_upper32
+  = x86_low64 * n.32 ; x86_low64 * id ; shr by x86_upper32_def
+  = x86_low64 * n.32 ; shr by low_low
+  = x86_upper32 by -x86_upper32_def
+rule upper_zero  : x86_zero32 ; x86_upper32 = del ; n.0
+
+# --- `pmuludq` reads the lower lane of its operands, and gives 64 bits
+rewrite mulu_low_l : x86_low32 * id ; x86_mulu32
+  = x86_low32 * x86_zero32 ; x86_zero32 * id ; x86_mul64 by x86_mulu32_def
+  = x86_zero32 * x86_zero32 ; x86_mul64 by zero32_low32
+  = x86_mulu32 by -x86_mulu32_def
+rewrite mulu_low_r : id * x86_low32 ; x86_mulu32
+  = sw ; x86_low32 * id ; x86_mulu32 by -mulu_comm
+  = sw ; x86_mulu32 by mulu_low_l
+  = x86_mulu32 by mulu_comm
+rewrite mulu_zero_l : x86_zero32 * id ; x86_mulu32
+  = x86_zero32 * x86_zero32 ; x86_zero32 * id ; x86_mul64 by x86_mulu32_def
+  = x86_zero32 * x86_zero32 ; x86_mul64 by zero32_zero32
+  = x86_mulu32 by -x86_mulu32_def
+rewrite mulu_zero_r : id * x86_zero32 ; x86_mulu32
+  = sw ; x86_zero32 * id ; x86_mulu32 by -mulu_comm
+  = sw ; x86_mulu32 by mulu_zero_l
+  = x86_mulu32 by mulu_comm
+rewrite low_mulu : x86_mulu32 ; x86_low64
+  = sw ; x86_mulu32 ; x86_low64 by -mulu_comm
+  = sw ; x86_zero32 * x86_zero32 ; x86_mul64 ; x86_low64 by x86_mulu32_def
+  = sw ; x86_zero32 * x86_zero32 ; x86_mul64 by low_mul
+  = sw ; x86_mulu32 by -x86_mulu32_def
+  = x86_mulu32 by mulu_comm
+
+# --- other ways to keep only the lower lane
+rule and_mask_r  : id * n.4294967295 ; x86_and = x86_zero32
+rule and_mask_l  : n.4294967295 * id ; x86_and = x86_zero32
+
+# --- two halves put together by a shuffle, or by shifting and `or`
+rule join_shifted :
+  (id * n.32 ; x86_shl64 ; x86_upper32) * id ; x86_wide32
+  = sw ; x86_zero32 * (id * n.32 ; x86_shl64) ; x86_or

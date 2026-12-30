@@ -1,0 +1,48 @@
+# Which instruction does what in optimized assembly: sums, differences, products and divisions.
+#
+# `byssus optimize` writes the boxes of an optimized diagram with the rules in the files pick.chyp. They are
+# like those of pick_checked.chyp, for numbers that wrap around at 64 bits, where nothing has to
+# stop when a result is too big.
+#
+# A box x86_low64 or x86_low32 in front only says that a wire holds a number of that size,
+# as every wire does in the diagrams that `optimize` makes; it needs no instruction.
+# On the left is what is left in the diagram, on the right the instruction x86.addq, ...
+# from instructions.chyp. Its first operand is the source, the second the destination.
+# What Python still chooses is which register holds what, and so the `movq` between them.
+import lib.x86.pick_checked
+
+gen n.m1 : 0 -> 1
+
+let widen = copy ; x86.movslq                  # a 32-bit answer as a whole register, with its sign
+
+rewrite pick_add64 : x86_add64
+  = sw ; x86.addq ; answer by simp(+nodefs, x86.addq_def, del_n0, drop_x86_undefined, dup_x86_add64, drop_x86_add64, copy_assoc, copy_del_l, copy_del_r)
+rewrite pick_sub64 : x86_sub64
+  = sw ; x86.subq ; answer by simp(+nodefs, x86.subq_def, del_n0, dup_x86_sub64, drop_x86_sub64, copy_assoc, copy_del_l, copy_del_r)
+rewrite pick_mul64 : x86_mul64
+  = sw ; x86.imulq ; answer by simp(+nodefs, x86.imulq_def, drop_x86_undefined, copy_del_r)
+rule pick_add32 : x86_add32 = sw ; x86.addl  ; answer ; widen
+rule pick_sub32 : x86_sub32 = sw ; x86.subl  ; answer ; widen
+rule pick_mul32 : x86_mul32 = sw ; x86.imull ; answer ; widen
+
+# --- one division gives both answers, one product both halves
+let divided = sw ; id * (copy ; id * x86.cqto) ; x86.idivq
+rule pick_div  : x86_low64 * x86_low64 ; x86_div ; x86_low64 = x86_low64 * x86_low64 ; divided ; id * del * del * del * del * del
+rule pick_rem  : x86_low64 * x86_low64 ; x86_rem ; x86_low64 = x86_low64 * x86_low64 ; divided ; del * id * del * del * del * del
+rule pick_high : x86_uhigh64 = sw ; id * copy ; x86.mulq.1 ; del * id * del * del * del * del
+rule pick_high_signed : x86_high64 = sw ; id * copy ; x86.imulq.1 ; del * id * del * del * del * del
+rule pick_times_m1 : id * n.m1 ; x86_mul64 = x86.negq ; answer
+
+# --- operands that may change places
+rule turn_add64 : sw ; x86.addq  ; answer = x86.addq  ; answer
+rule turn_add32 : sw ; x86.addl  ; answer = x86.addl  ; answer
+rule turn_mul64 : sw ; x86.imulq ; answer = x86.imulq ; answer
+rule turn_mul32 : sw ; x86.imull ; answer = x86.imull ; answer
+rule turn_high  : sw * id ; x86.mulq.1 ; id * id * del * del * del * del = x86.mulq.1 ; id * id * del * del * del * del
+rule turn_high_signed  : sw * id ; x86.imulq.1 ; id * id * del * del * del * del = x86.imulq.1 ; id * id * del * del * del * del
+
+# --- with the carry flag: a, b, carry
+rewrite pick_adc64 : x86_adc64
+  = sw[1, 2, 0] ; x86.adcq ; answer by simp(+nodefs, x86.adcq_def, del_n0, drop_x86_undefined, dup_x86_adc64, drop_x86_adc64, copy_assoc, copy_del_l, copy_del_r)
+rewrite pick_sbb64 : x86_sbb64
+  = sw[1, 2, 0] ; x86.sbbq ; answer by simp(+nodefs, x86.sbbq_def, del_n0, drop_x86_undefined, dup_x86_sbb64, drop_x86_sbb64, copy_assoc, copy_del_l, copy_del_r)

@@ -1,0 +1,37 @@
+# A lens L reads one part of a whole, get(L, S), and replaces it, put(L, A, S).
+#
+# Three laws are enough for all that follows. Two things that a lens is often asked for are not among them, because they are false for the
+# memory of a computer, for the low bits of a register and for a place of an array. What is read back may be less than what was put: that is
+# cut(L, A, S). And putting back what is there may tidy up the whole: that is clean(L, S). Both are defined here, and nothing is assumed of them.
+
+gen copy : 1 -> 2
+gen del : 1 -> 0
+gen put : 3 -> 1
+gen get : 2 -> 1
+gen nothing : 0 -> 1
+
+# ------------------------------------------------------------ definitions
+# clean(x, y) = put(x, get(x, y), y)
+def clean = copy * copy ; id * get * id ; put
+# cut(x, y, z) = get(x, put(x, y, z))
+def cut = copy * id * id ; id * put ; get
+
+# ------------------------------------------------------------ axioms
+# put(x, y, put(x, z, w)) = put(x, y, w)
+rule put_last : copy * id * id * id ; id * sw * id * id ; id * id * put ; put = id * id * sw ; put * del
+# put(x, get(x, put(x, y, z)), put(x, y, z)) = put(x, y, z)
+rule put_is_clean : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * put * put ; id * get * id ; put = put
+# get(x, put(x, get(x, y), y)) = get(x, y)
+rule clean_reads : copy * copy ; id * copy * id * id ; id * id * get * id ; id * put ; get = get
+
+# ------------------------------------------------------------ values can be copied and erased
+rule copy_assoc : copy ; copy * id = copy ; id * copy
+rule copy_comm : copy ; sw = copy
+rule copy_del_l : copy ; del * id = id
+rule copy_del_r : copy ; id * del = id
+rule dup.put : put ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; put * put
+rule drop.put : put ; del = del * del * del
+rule dup.get : get ; copy = copy * copy ; sw[0, 2, 1, 3] ; get * get
+rule drop.get : get ; del = del * del
+rule dup.nothing : nothing ; copy = nothing * nothing
+rule drop.nothing : nothing ; del = id0

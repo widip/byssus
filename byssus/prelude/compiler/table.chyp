@@ -1,0 +1,68 @@
+# Tables: from numbers to values, quick also when there are many.
+#
+# A table is 0 when it is empty, or (value . (odd . even)): the value of 0, and two tables for the
+# other numbers. 1, 3, 5, ... are 0, 1, 2, ... in the first, and 2, 4, 6, ... in the second.
+# So a number n is found in about log2 n steps.
+#
+#     table.get : key, table -> value, or 0
+#     table.put : (key . value), table -> table
+#     table.all : list of keys, table -> 1 if none of their values is 0
+#     table.fill : list of (key . value), table -> the table with all of these
+#     table.mark : list of keys, table -> the table with 1 for each of them
+import lib.run
+import lib.list
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
+
+# used before they are defined
+gen table.get : 2 -> 1
+gen table.put : 2 -> 1
+gen table.all : 2 -> 1
+gen quote.table.get.odd : 0 -> 1
+gen quote.table.get.even : 0 -> 1
+gen quote.table.get.down : 0 -> 1
+gen quote.table.get.here : 0 -> 1
+gen quote.table.get.look : 0 -> 1
+gen quote.table.get.none : 0 -> 1
+gen quote.table.put.odd : 0 -> 1
+gen quote.table.put.even : 0 -> 1
+gen quote.table.put.down : 0 -> 1
+gen quote.table.put.here : 0 -> 1
+gen quote.table.all.next : 0 -> 1
+gen quote.table.all.look : 0 -> 1
+gen quote.table.all.yes : 0 -> 1
+gen quote.table.fill.one : 0 -> 1
+gen quote.table.mark.one : 0 -> 1
+
+let table.odd   = id * n.2 ; mod
+let table.half  = id * n.1 ; sub ; id * n.2 ; div     # the key in the smaller table
+
+# --- key, table -> value
+def table.get.odd  = unpair ; table.half * (snd ; fst) ; table.get
+def table.get.even = unpair ; table.half * (snd ; snd) ; table.get
+def table.get.here = snd ; fst
+def table.get.down = copy ; ((fst ; table.odd) * quote.table.get.odd * quote.table.get.even ; ite) * id ; run
+def table.get.look = copy ; (fst * quote.table.get.down * quote.table.get.here ; ite) * id ; run
+def table.get.none = del ; n.0
+def table.get = cons ; copy ; ((snd ; pairp) * quote.table.get.look * quote.table.get.none ; ite) * id ; run
+
+# --- (key . value), table -> table. These take ((key . value) . table)
+let table.key  = fst ; fst
+let table.next = fst ; unpair ; table.half * id ; cons               # the same value for the smaller table
+def table.put.here = unpair ; snd * snd ; cons
+def table.put.odd  = copy ; (snd ; fst) * (copy ; (copy ; table.next * (snd ; snd ; fst) ; table.put) * (snd ; snd ; snd) ; cons) ; cons
+def table.put.even = copy ; (snd ; fst) * (copy ; (snd ; snd ; fst) * (copy ; table.next * (snd ; snd ; snd) ; table.put) ; cons) ; cons
+def table.put.down = copy ; ((table.key ; table.odd) * quote.table.put.odd * quote.table.put.even ; ite) * id ; run
+def table.put = cons ; copy ; (table.key * quote.table.put.down * quote.table.put.here ; ite) * id ; run
+
+# --- lists of keys. These take (keys . table)
+def table.all.yes  = del ; n.1
+def table.all.next = unpair ; snd * id ; table.all
+def table.all.look = copy ; ((unpair ; fst * id ; table.get) * quote.table.all.next * quote.table.get.none ; ite) * id ; run
+def table.all = cons ; copy ; ((fst ; pairp) * quote.table.all.look * quote.table.all.yes ; ite) * id ; run
+def table.mark.one = unpair ; sw ; (id * n.1 ; cons) * id ; table.put            # (table . key) -> table
+def table.mark = sw ; quote.table.mark.one * id * id ; list.fold
+def table.fill.one = unpair ; sw ; table.put
+def table.fill = sw ; quote.table.fill.one * id * id ; list.fold

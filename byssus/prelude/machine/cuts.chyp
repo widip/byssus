@@ -1,0 +1,62 @@
+# Numbers cut to n bits. The rules of x86/ about low and high parts of registers, and about when a result may be cut, follow from these laws.
+#
+# `wrap` cuts a number to n bits, with a sign. `mod` by 2^n cuts it to n bits without one. The size n is a wire in the first laws, so each one holds
+# for all sizes. Assumed here; `byssus check` runs both sides, and tests/test_z3_laws.py asks z3.
+#
+# This file is not in the list of x86/optimize.chyp, so the optimizer does not look for places to use these.
+import lib.loops
+import lib.category.products.bits
+
+# --- a number that is cut later need not be cut before
+rule cut_add : copy * id * id ; id * wrap * id ; id * add ; wrap = id * add ; wrap   # n, x, y
+rule cut_sub : copy * id * id ; id * wrap * id ; id * sub ; wrap = id * sub ; wrap   # n, x, y
+rule cut_mul : copy * id * id ; id * wrap * id ; id * mul ; wrap = id * mul ; wrap   # n, x, y
+rule cut_and : copy * id * id ; id * wrap * id ; id * band ; wrap = id * band ; wrap   # n, x, y
+rule cut_or : copy * id * id ; id * wrap * id ; id * bor ; wrap = id * bor ; wrap   # n, x, y
+rule cut_xor : copy * id * id ; id * wrap * id ; id * bxor ; wrap = id * bxor ; wrap   # n, x, y
+rule cut_sub_r : copy * id * id ; id * sw * id ; id * id * wrap ; id * sub ; wrap = id * sub ; wrap   # n, x, y
+
+# --- with a sign and without one
+rule plain_of_cut8 : (n.8 * id ; wrap) * n.256 ; mod = id * n.256 ; mod
+rule cut_of_plain8 : n.8 * (id * n.256 ; mod) ; wrap = n.8 * id ; wrap
+rule plain_of_cut16 : (n.16 * id ; wrap) * n.65536 ; mod = id * n.65536 ; mod
+rule cut_of_plain16 : n.16 * (id * n.65536 ; mod) ; wrap = n.16 * id ; wrap
+rule plain_of_cut32 : (n.32 * id ; wrap) * n.4294967296 ; mod = id * n.4294967296 ; mod
+rule cut_of_plain32 : n.32 * (id * n.4294967296 ; mod) ; wrap = n.32 * id ; wrap
+rule plain_of_cut64 : (n.64 * id ; wrap) * n.18446744073709551616 ; mod = id * n.18446744073709551616 ; mod
+rule cut_of_plain64 : n.64 * (id * n.18446744073709551616 ; mod) ; wrap = n.64 * id ; wrap
+
+# --- two cuts, one after the other
+rule plain_8_16 : (id * n.65536 ; mod) * n.256 ; mod = id * n.256 ; mod
+rule fits_8_16 : n.16 * (n.8 * id ; wrap) ; wrap = n.8 * id ; wrap
+rule plain_fits_8_16 : n.16 * (id * n.256 ; mod) ; wrap = id * n.256 ; mod
+rule plain_16_32 : (id * n.4294967296 ; mod) * n.65536 ; mod = id * n.65536 ; mod
+rule fits_16_32 : n.32 * (n.16 * id ; wrap) ; wrap = n.16 * id ; wrap
+rule plain_fits_16_32 : n.32 * (id * n.65536 ; mod) ; wrap = id * n.65536 ; mod
+rule plain_32_64 : (id * n.18446744073709551616 ; mod) * n.4294967296 ; mod = id * n.4294967296 ; mod
+rule fits_32_64 : n.64 * (n.32 * id ; wrap) ; wrap = n.32 * id ; wrap
+rule plain_fits_32_64 : n.64 * (id * n.4294967296 ; mod) ; wrap = id * n.4294967296 ; mod
+
+# --- sums and differences
+rule add_sub : id * sub ; add = add * id ; sub
+rule sub_sub : sub * id ; sub = id * add ; sub
+rule sub_self : copy ; sub = del ; n.0
+
+# --- adding 0 changes no number, and makes a pair 0. So "x + 0" is x as a number
+rule cut_number : id * (id * n.0 ; add) ; wrap = wrap
+rule add_number : id * (id * n.0 ; add) ; add = add
+rule wrap_number : wrap ; id * n.0 ; add = wrap
+rule mod_number : mod ; id * n.0 ; add = mod
+rule mod_none : n.0 * id ; mod = del ; n.0
+rule mul_none : id * n.0 ; mul = del ; n.0
+rule sub_none : id * n.0 ; sub = id * n.0 ; add
+rule mul_one : id * n.1 ; mul = id * n.0 ; add
+rule and_self : copy ; band = id * n.0 ; add
+rule or_self : copy ; bor = id * n.0 ; add
+rule or_none : id * n.0 ; bor = id * n.0 ; add
+rule xor_none : id * n.0 ; bxor = id * n.0 ; add
+
+# --- the order of the two inputs
+rule and_turn : band = sw ; band
+rule or_turn : bor = sw ; bor
+rule xor_turn : bxor = sw ; bxor

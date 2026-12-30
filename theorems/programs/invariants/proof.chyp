@@ -1,0 +1,117 @@
+import programs.invariants.given
+import logic.boolean.says
+import relations.basics.says
+import relations.inside.says
+import relations.single.says
+import relations.solutions.says
+import relations.pairs.says
+import relations.fixed.says
+import relations.repeat.says
+import programs.run.says
+import relations.loops.says
+import programs.compose.says
+import programs.loops.says
+
+# or(star(step), alike(kept)) = alike(kept)
+rewrite steps_keep : step * kept ; star * alike ; or
+  = step * kept ; star * alike ; id * star ; or by -alike_star
+  = step * step * kept ; star * id * alike ; id * or ; id * star ; or by -step_keeps
+  = step * kept ; copy * alike ; star * or ; id * star ; or by simp(+nodefs, dup.step)
+  = step * kept ; id * alike ; or ; star by star_grow
+  = kept ; alike ; star by step_keeps
+  = kept ; alike by alike_star
+# or(loop(step, stop), then(alike(kept), stop)) = then(alike(kept), stop)
+rewrite rounds_keep : step * stop * kept * stop ; loop * alike * id ; id * then ; or
+  = step * stop * kept * stop ; star * id * alike * id ; then * then ; or by loop_def
+  = step * stop * step * kept * stop ; star * id * star * alike * id ; then * or * id ; id * then ; or by -steps_keep
+  = step * stop * kept ; star * copy * alike ; id * id * sw ; copy * id * id * id ; id * sw * id * id ; then * or * id ; id * then ; or by simp(+nodefs, dup.star, dup.stop, dup.step)
+  = step * kept * stop ; star * alike * id ; or * id ; then by less_then
+  = kept * stop ; alike * id ; then by steps_keep
+# or(alike(x), then(alike(x), alike(x))) = alike(x)
+rewrite step.1 : copy ; alike * copy ; id * alike * alike ; id * then ; or
+  = copy ; alike * copy ; sw * id ; alike * id * alike ; id * then ; or by copy_swap
+  = copy ; alike * copy ; id * sw ; id * alike * alike ; sw * id ; id * then ; or by copy_comm
+  = copy ; alike * copy ; id * alike * alike ; then * id ; or by -or_turn
+  = alike by alike_twice
+# or(then(alike(kept), stop), alike(kept)) = alike(kept)
+rewrite out_keeps : kept * stop * kept ; alike * id * alike ; then * id ; or
+  = kept * kept * stop ; alike * alike * id ; id * then ; or by -or_turn
+  = kept * kept * stop ; copy * alike * id ; alike * copy * then ; id * alike * alike * id ; id * then * id ; or * id ; or by -step.1
+  = kept * kept * kept * kept * stop ; alike * alike * alike * alike * id ; id * id * sw * id ; id * then * then ; or * id ; or by simp(+nodefs, dup.kept)
+  = kept * kept * kept * kept * stop ; alike * alike * alike * alike * id ; id * then * then ; id * or ; or by or_assoc
+  = kept * kept * kept * stop * kept ; alike * alike * alike * id * alike ; id * id * sw * id ; id * then * then ; id * or ; or by or_turn
+  = kept * kept * stop * kept * stop * kept ; alike * alike * id * alike * id * alike ; id * then * id * or ; id * id * then ; id * or ; or by -stop_keeps
+  = kept * kept * stop * kept ; alike * alike * copy * alike ; id * copy * id * or ; id * id * sw * id ; id * then * then ; id * or ; or by simp(+nodefs, dup.alike, dup.stop, dup.kept)
+  = kept * kept * stop * kept ; alike * alike * id * alike ; id * id * or ; id * then ; or by more_then
+  = kept * kept * kept ; alike * alike * alike ; id * then ; or by stop_keeps
+  = kept ; copy ; alike * copy ; id * alike * alike ; id * then ; or by simp(+nodefs, dup.kept)
+  = kept ; alike by step.1
+# or(alike(kept), then(alike(kept), stop)) = alike(kept)
+rewrite step.2 : kept * kept * stop ; alike * alike * id ; id * then ; or
+  = kept * stop * kept ; alike * id * alike ; then * id ; or by -or_turn
+  = kept ; alike by out_keeps
+# or(computes(then(body, repeat)), alike(kept)) = alike(kept)
+rewrite repeat_keeps : body * repeat * kept ; then * alike ; computes * id ; or
+  = kept * body * repeat ; alike * then ; id * computes ; or by or_turn
+  = kept * step * stop ; alike * loop ; or by repeat_body
+  = kept * kept * stop * step * stop ; alike * alike * id * loop ; id * then * id ; or * id ; or by -step.2
+  = kept * kept * stop * step * stop ; alike * alike * id * loop ; id * then * id ; id * or ; or by or_assoc
+  = kept * kept * step * stop * stop ; alike * alike * loop * id ; id * sw * id ; id * id * then ; id * or ; or by or_turn
+  = kept * kept * stop ; alike * alike * id ; id * then ; or by rounds_keep
+  = kept ; alike by step.2
+# or(turn(computes(then(body, repeat))), alike(kept)) = alike(kept)
+rewrite repeat_back : body * repeat * kept ; then * alike ; computes * id ; turn * id ; or
+  = body * repeat * kept ; then * alike ; computes * turn ; turn * id ; or by -alike_turn
+  = body * repeat * kept ; then * alike ; computes * id ; or ; turn by -turn_or
+  = kept ; alike ; turn by repeat_keeps
+  = kept ; alike by alike_turn
+# or(x, then(x, alike(x))) = x
+rewrite step.3 : copy ; id * copy ; id * id * alike ; id * then ; or
+  = copy ; id * copy ; sw * id ; id * id * alike ; id * then ; or by copy_swap
+  = copy ; id * copy ; id * sw ; id * id * alike ; sw * id ; id * then ; or by copy_comm
+  = copy ; id * copy ; id * alike * id ; then * id ; or by -or_turn
+  = id by any_carried
+# or(alike(kept), computes(then(body, repeat))) = alike(kept)
+rewrite step.4 : kept * body * repeat ; alike * then ; id * computes ; or
+  = body * repeat * kept ; then * alike ; computes * id ; or by -or_turn
+  = kept ; alike by repeat_keeps
+# or(then(kept, computes(then(body, repeat))), kept) = kept
+rewrite answer_has_all : kept * body * repeat * kept ; id * then * id ; id * computes * id ; then * id ; or
+  = kept * kept * body * repeat ; id * id * then ; id * id * computes ; sw * id ; id * then ; or by or_turn
+  = kept * kept * body * repeat ; copy * id * then ; id * copy * id * computes ; id * id * alike * then ; id * then * id ; or * id ; or by -step.3
+  = kept * kept * kept * body * repeat * kept ; id * id * id * then * alike ; sw * id * sw ; id * id * then * computes ; id * sw * id ; or * then ; or by simp(+nodefs, dup.kept)
+  = kept * kept * kept * kept * body * repeat ; id * id * alike * id * then ; id * then * id * computes ; id * id * then ; id * or ; or by or_assoc
+  = kept * kept * body * repeat * kept * kept ; id * id * then * id * alike ; id * id * computes * then ; id * then * id ; id * or ; or by -or_turn
+  = kept * kept * body * repeat * kept * kept * body * repeat ; id * id * then * id * alike * then ; id * id * computes * id * id * computes ; id * then * id * or ; id * id * then ; id * or ; or by -step.4
+  = kept * kept * body * repeat * kept * body * repeat * kept ; id * id * then * id * then * alike ; id * id * computes * id * computes * id ; id * then * id * or ; id * id * then ; id * or ; or by -or_turn
+  = kept * kept * body * repeat * kept ; id * copy * then * alike ; id * id * id * computes * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * then * id * or ; id * id * then ; id * or ; or by simp(+nodefs, dup.kept, dup.computes, dup.then, dup.body, dup.repeat)
+  = kept * kept * body * repeat * kept ; id * id * then * alike ; id * id * computes * id ; id * id * or ; id * then ; or by more_then
+  = kept * kept * kept * body * repeat ; id * id * alike * then ; id * id * id * computes ; id * id * or ; id * then ; or by or_turn
+  = kept * kept * kept ; id * id * alike ; id * then ; or by step.4
+  = kept ; copy ; id * copy ; id * id * alike ; id * then ; or by simp(+nodefs, dup.kept)
+  = kept by step.3
+# or(x, then(x, alike(x))) = x
+rewrite step.5 : copy ; id * copy ; id * id * alike ; id * then ; or
+  = copy ; id * copy ; sw * id ; id * id * alike ; id * then ; or by copy_swap
+  = copy ; id * copy ; id * sw ; id * id * alike ; sw * id ; id * then ; or by copy_comm
+  = copy ; id * copy ; id * alike * id ; then * id ; or by -or_turn
+  = id by any_carried
+# or(alike(kept), turn(computes(then(body, repeat)))) = alike(kept)
+rewrite step.6 : kept * body * repeat ; alike * then ; id * computes ; id * turn ; or
+  = body * repeat * kept ; then * alike ; computes * id ; turn * id ; or by -or_turn
+  = kept ; alike by repeat_back
+# or(then(kept, turn(computes(then(body, repeat)))), kept) = kept
+rewrite answer_has_no_more : kept * body * repeat * kept ; id * then * id ; id * computes * id ; id * turn * id ; then * id ; or
+  = kept * kept * body * repeat ; id * id * then ; id * id * computes ; id * id * turn ; sw * id ; id * then ; or by or_turn
+  = kept * kept * body * repeat ; copy * id * then ; id * copy * id * computes ; id * id * alike * id * turn ; id * then * then ; or * id ; or by -step.5
+  = kept * kept * kept * body * repeat * kept ; id * id * id * then * alike ; sw * id * sw ; id * id * then * computes ; id * sw * id ; or * id * turn ; id * then ; or by simp(+nodefs, dup.kept)
+  = kept * kept * kept * kept * body * repeat ; id * id * alike * id * then ; id * then * id * computes ; id * id * id * turn ; id * id * then ; id * or ; or by or_assoc
+  = kept * kept * body * repeat * kept * kept ; id * id * then * id * alike ; id * id * computes * then ; id * id * turn * id ; id * then * id ; id * or ; or by -or_turn
+  = kept * kept * body * repeat * kept * kept * body * repeat ; id * id * then * id * alike * then ; id * id * computes * id * id * computes ; id * id * turn * id * id * turn ; id * then * id * or ; id * id * then ; id * or ; or by -step.6
+  = kept * kept * body * repeat * kept * body * repeat * kept ; id * id * then * id * then * alike ; id * id * computes * id * computes * id ; id * id * turn * id * turn * id ; id * then * id * or ; id * id * then ; id * or ; or by -or_turn
+  = kept * kept * body * repeat * kept ; id * copy * then * alike ; id * id * id * computes * id ; id * id * id * turn * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * then * id * or ; id * id * then ; id * or ; or by simp(+nodefs, dup.kept, dup.turn, dup.computes, dup.then, dup.body, dup.repeat)
+  = kept * kept * body * repeat * kept ; id * id * then * alike ; id * id * computes * id ; id * id * turn * id ; id * id * or ; id * then ; or by more_then
+  = kept * kept * kept * body * repeat ; id * id * alike * then ; id * id * id * computes ; id * id * id * turn ; id * id * or ; id * then ; or by or_turn
+  = kept * kept * kept ; id * id * alike ; id * then ; or by step.6
+  = kept ; copy ; id * copy ; id * id * alike ; id * then ; or by simp(+nodefs, dup.kept)
+  = kept by step.5

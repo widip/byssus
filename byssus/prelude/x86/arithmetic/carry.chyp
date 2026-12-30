@@ -1,0 +1,221 @@
+# Optimizing with the carry flag: sums and differences of more than 64 bits, and tests that are added.
+#
+# In C, s = a + b; s < a is 1 when a + b did not fit in 64 bits. That is the carry flag, so no comparison
+# is needed, and adcq adds it to another sum. x + (a < b) and x - (a < b) are a cmpq and one more step, and
+# a < b ? -1 : 0 is sbbq of a register with itself. gcc and clang -O3 know these too.
+import lib.x86.flags.tests
+
+gen n.m1 : 0 -> 1
+
+# --- whether a sum was too large
+rule carry_a     : copy * id ; id * sw ; x86_add64 * id ; x86_below = x86_carry64
+rewrite carry_b : id * copy ; x86_add64 * id ; x86_below
+  = id * copy ; sw * id ; x86_add64 * id ; x86_below by -sum64_comm
+  = sw ; x86_carry64 by carry_a
+  = sw ; n.18446744073709551616 * id * id * n.18446744073709551616 * n.64 ; sw * id * id * id ; mod * mod * id ; add * id ; shr by x86_carry64_def
+  = id * n.18446744073709551616 * n.18446744073709551616 * id * n.64 ; id * id * sw * id ; mod * mod * id ; add * id ; shr by turn_add
+  = x86_carry64 by -x86_carry64_def
+rewrite carry_a_cut : copy * id ; id * sw ; x86_add64 * x86_low64 ; x86_below
+  = sw ; id * copy ; x86_add64 * x86_low64 ; x86_below by sum64_comm
+  = copy * id ; id * sw ; x86_low64 * id * x86_low64 ; sw * id ; x86_add64 * id ; x86_below by -add_low_r
+  = sw ; id * x86_low64 ; id * copy ; x86_add64 * id ; x86_below by simp(+nodefs, dup_x86_low64)
+  = sw ; id * x86_low64 ; x86_carry64 by carry_b
+  = x86_low64 * copy ; sw * id ; x86_add64 * id ; x86_below by -carry_a
+  = id * copy ; sw * id ; x86_add64 * id ; x86_below by add_low_r
+  = sw ; x86_carry64 by carry_a
+  = sw ; id * copy ; x86_add64 * id ; x86_below by -carry_b
+  = copy * id ; id * sw ; x86_add64 * id ; x86_below by sum64_comm
+  = x86_carry64 by carry_a
+rewrite carry_b_cut : id * copy ; x86_add64 * x86_low64 ; x86_below
+  = id * copy ; id * x86_low64 * x86_low64 ; x86_add64 * id ; x86_below by -add_low_r
+  = id * copy ; sw * id ; x86_low64 * id * x86_low64 ; x86_add64 * id ; x86_below by sum64_comm
+  = id * x86_low64 ; id * copy ; sw * id ; x86_add64 * id ; x86_below by simp(+nodefs, dup_x86_low64)
+  = sw ; x86_low64 * id ; x86_carry64 by carry_a
+  = sw ; x86_low64 * copy ; x86_add64 * id ; x86_below by -carry_b
+  = copy * x86_low64 ; id * sw ; x86_add64 * id ; x86_below by -sum64_comm
+  = copy * id ; id * sw ; x86_add64 * id ; x86_below by add_low_r
+  = x86_carry64 by carry_a
+rewrite carries_0 : id * id * n.0 ; x86_carries64
+  = id * n.18446744073709551616 * n.0 * n.18446744073709551616 * id * n.64 ; id * id * id * sw * id ; mod * id * mod * id ; id * sw * id ; add * id * id ; add * id ; shr by x86_carries64_def
+  = id * n.18446744073709551616 * n.18446744073709551616 * id * n.0 * n.64 ; id * id * sw * id * id ; mod * mod * id * id ; id * add * id ; add * id ; shr by -regroup_add
+  = id * n.18446744073709551616 * n.18446744073709551616 * id * n.64 ; id * id * sw * id ; mod * mod * id ; add * id ; shr by add_number
+  = x86_carry64 by -x86_carry64_def
+rule borrows_0   : id * id * n.0 ; x86_borrows64 = x86_below
+rewrite borrows_low_l : x86_low64 * id * id ; x86_borrows64
+  = x86_low64 * n.18446744073709551616 * id * n.18446744073709551616 * id ; mod * mod * id ; id * add ; lt by x86_borrows64_def
+  = n.64 * id * n.18446744073709551616 * n.18446744073709551616 * id * id ; id * id * id * sw * id ; wrap * id * mod * id ; mod * add ; lt by x86_low64_def
+  = id * n.18446744073709551616 * id * n.18446744073709551616 * id ; mod * mod * id ; id * add ; lt by plain_of_cut64
+  = x86_borrows64 by -x86_borrows64_def
+rewrite borrows_low_r : id * x86_low64 * id ; x86_borrows64
+  = id * n.18446744073709551616 * x86_low64 * n.18446744073709551616 * id ; mod * mod * id ; id * add ; lt by x86_borrows64_def
+  = id * n.18446744073709551616 * n.64 * n.18446744073709551616 * id * id ; id * id * id * sw * id ; mod * wrap * id * id ; id * mod * id ; id * add ; lt by x86_low64_def
+  = id * n.18446744073709551616 * id * n.18446744073709551616 * id ; mod * mod * id ; id * add ; lt by plain_of_cut64
+  = x86_borrows64 by -x86_borrows64_def
+rewrite low_carry_l : x86_low64 * id ; x86_carry64
+  = x86_low64 * n.18446744073709551616 * n.18446744073709551616 * id * n.64 ; id * id * sw * id ; mod * mod * id ; add * id ; shr by x86_carry64_def
+  = n.64 * id * n.18446744073709551616 * n.18446744073709551616 * id * n.64 ; id * id * id * sw * id ; wrap * id * mod * id ; mod * id * id ; add * id ; shr by x86_low64_def
+  = id * n.18446744073709551616 * n.18446744073709551616 * id * n.64 ; id * id * sw * id ; mod * mod * id ; add * id ; shr by plain_of_cut64
+  = x86_carry64 by -x86_carry64_def
+rewrite low_carry_r : id * x86_low64 ; x86_carry64
+  = id * n.18446744073709551616 * n.18446744073709551616 * x86_low64 * n.64 ; id * id * sw * id ; mod * mod * id ; add * id ; shr by x86_carry64_def
+  = sw ; n.18446744073709551616 * x86_low64 * id * n.18446744073709551616 * n.64 ; sw * id * id * id ; mod * mod * id ; add * id ; shr by -turn_add
+  = sw ; x86_low64 * id ; x86_carry64 by -x86_carry64_def
+  = sw ; x86_carry64 by low_carry_l
+  = sw ; n.18446744073709551616 * id * id * n.18446744073709551616 * n.64 ; sw * id * id * id ; mod * mod * id ; add * id ; shr by x86_carry64_def
+  = id * n.18446744073709551616 * n.18446744073709551616 * id * n.64 ; id * id * sw * id ; mod * mod * id ; add * id ; shr by turn_add
+  = x86_carry64 by -x86_carry64_def
+
+# --- adding and taking away that
+rewrite add_carry_r : id * x86_carry64 ; x86_add64
+  = x86_low64 * x86_carry64 ; x86_add64 by -add_low_l
+  = id * n.0 * x86_carry64 ; x86_add64 * id ; x86_add64 by -add_zero_r
+  = id * n.0 * x86_carry64 ; x86_adc64 by -x86_adc64_def
+rewrite add_carry_l : x86_carry64 * id ; x86_add64
+  = sw[2, 0, 1] ; id * x86_carry64 ; x86_add64 by -sum64_comm
+  = sw[2, 0, 1] ; id * n.0 * x86_carry64 ; x86_adc64 by add_carry_r
+rewrite sub_carry : id * x86_carry64 ; x86_sub64
+  = x86_low64 * x86_carry64 ; x86_sub64 by -sub_low_l
+  = id * n.0 * x86_carry64 ; x86_sub64 * id ; x86_sub64 by -sub_zero
+  = id * n.0 * x86_carry64 ; x86_sbb64 by -x86_sbb64_def
+rule mask_carry  : x86_carry64 * n.m1 * n.0 ; x86_choose = n.0 * n.0 * x86_carry64 ; x86_sbb64
+# --- adding and taking away a test
+rewrite add_below_r : id * x86_below ; x86_add64
+  = x86_low64 * x86_below ; x86_add64 by -add_low_l
+  = id * n.0 * x86_below ; x86_add64 * id ; x86_add64 by -add_zero_r
+  = id * n.0 * x86_below ; x86_adc64 by -x86_adc64_def
+rewrite add_below_l : x86_below * id ; x86_add64
+  = sw[2, 0, 1] ; id * x86_below ; x86_add64 by -sum64_comm
+  = sw[2, 0, 1] ; id * n.0 * x86_below ; x86_adc64 by add_below_r
+rewrite sub_below : id * x86_below ; x86_sub64
+  = x86_low64 * x86_below ; x86_sub64 by -sub_low_l
+  = id * n.0 * x86_below ; x86_sub64 * id ; x86_sub64 by -sub_zero
+  = id * n.0 * x86_below ; x86_sbb64 by -x86_sbb64_def
+rule mask_below  : x86_below * n.m1 * n.0 ; x86_choose = n.0 * n.0 * x86_below ; x86_sbb64
+# --- and together with one more number
+rewrite adc_after_add : (x86_add64 * n.0) * id ; x86_adc64
+  = x86_add64 * n.0 * id ; x86_add64 * id ; x86_add64 by x86_adc64_def
+  = x86_add64 * id ; x86_low64 * id ; x86_add64 by add_zero_r
+  = x86_add64 * id ; x86_add64 by add_low_l
+  = x86_adc64 by -x86_adc64_def
+rewrite add_after_adc_l : (id * n.0 * id ; x86_adc64) * id ; x86_add64
+  = id * sw ; id * id * n.0 * id ; sw * id * id ; id * x86_adc64 ; x86_add64 by -sum64_comm
+  = id * sw ; id * id * n.0 * id ; sw * id * id ; id * x86_add64 * id ; id * x86_add64 ; x86_add64 by x86_adc64_def
+  = sw[2, 0, 1] ; n.0 * id * id * id ; sw * id * id ; id * x86_add64 * id ; id * x86_add64 ; x86_add64 by -sum64_comm
+  = sw[2, 0, 1] ; n.0 * id * x86_add64 ; sw * id ; id * x86_add64 ; x86_add64 by sum64_assoc
+  = sw[2, 0, 1] ; id * x86_add64 * n.0 ; id * x86_add64 ; x86_add64 by sum64_comm
+  = sw[2, 0, 1] ; id * x86_add64 * n.0 ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = sw[2, 0, 1] ; n.0 * id * x86_add64 ; id * x86_add64 ; x86_add64 by -sum64_comm
+  = sw[2, 0, 1] ; n.0 * id * x86_add64 ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = sw[2, 0, 1] ; n.0 * id * x86_add64 ; x86_adc64 by -x86_adc64_def
+  = sw[2, 1, 0] ; n.0 * id * x86_add64 ; x86_adc64 by -sum64_comm
+  = sw[2, 1, 0] ; n.0 * id * x86_add64 ; x86_add64 * id ; x86_add64 by x86_adc64_def
+  = sw[2, 1, 0] ; n.0 * id * x86_add64 ; sw * id ; x86_add64 * id ; x86_add64 by -sum64_comm
+  = sw[2, 1, 0] ; n.0 * id * x86_add64 ; sw * id ; id * x86_add64 ; x86_add64 by sum64_assoc
+  = sw * id ; n.0 * x86_add64 * id ; x86_add64 * id ; x86_add64 by sum64_comm
+  = sw * id ; n.0 * x86_add64 * id ; id * x86_add64 ; x86_add64 by sum64_assoc
+  = n.0 * x86_add64 * id ; id * x86_add64 ; x86_add64 by -sum64_comm
+  = n.0 * id * x86_add64 ; id * x86_add64 ; x86_add64 by sum64_assoc
+  = sw[1, 2, 0] ; n.0 * x86_add64 * id ; id * x86_add64 ; x86_add64 by sum64_comm
+  = sw[1, 2, 0] ; n.0 * id * x86_add64 ; id * x86_add64 ; x86_add64 by sum64_assoc
+  = sw[2, 0, 1] ; n.0 * x86_add64 * id ; id * x86_add64 ; x86_add64 by sum64_comm
+  = sw[2, 0, 1] ; n.0 * x86_add64 * id ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = sw[2, 0, 1] ; x86_add64 * n.0 * id ; x86_add64 * id ; x86_add64 by -sum64_comm
+  = sw[2, 0, 1] ; x86_add64 * n.0 * id ; x86_adc64 by -x86_adc64_def
+  = sw[2, 0, 1] ; x86_adc64 by adc_after_add
+  = sw[2, 0, 1] ; x86_add64 * id ; x86_add64 by x86_adc64_def
+  = id * sw ; x86_add64 * id ; x86_add64 by -sum64_comm
+  = id * sw ; x86_adc64 by -x86_adc64_def
+rewrite add_after_adc_r : id * (id * n.0 * id ; x86_adc64) ; x86_add64
+  = sw * id ; id * n.0 * id * id ; id * id * sw ; x86_adc64 * id ; x86_add64 by -sum64_comm
+  = sw * id ; x86_adc64 by add_after_adc_l
+  = sw * id ; x86_add64 * id ; x86_add64 by x86_adc64_def
+  = x86_add64 * id ; x86_add64 by sum64_comm
+  = x86_adc64 by -x86_adc64_def
+rewrite sbb_after_sub : (x86_sub64 * n.0) * id ; x86_sbb64
+  = x86_sub64 * n.0 * id ; x86_sub64 * id ; x86_sub64 by x86_sbb64_def
+  = x86_sub64 * id ; x86_low64 * id ; x86_sub64 by sub_zero
+  = x86_sub64 * id ; x86_sub64 by sub_low_l
+  = x86_sbb64 by -x86_sbb64_def
+rule sub_after_sbb : (id * n.0 * id ; x86_sbb64) * id ; x86_sub64 = id * sw ; x86_sbb64
+rewrite adc_0 : id * id * n.0 ; x86_adc64
+  = x86_add64 * n.0 ; x86_add64 by x86_adc64_def
+  = x86_add64 ; x86_low64 by add_zero_r
+  = x86_add64 by low_add
+rewrite sbb_0 : id * id * n.0 ; x86_sbb64
+  = x86_sub64 * n.0 ; x86_sub64 by x86_sbb64_def
+  = x86_sub64 ; x86_low64 by sub_zero
+  = x86_sub64 by low_sub
+
+# --- cuts that change nothing
+rewrite low_adc : x86_adc64 ; x86_low64
+  = x86_add64 * id ; x86_add64 ; x86_low64 by x86_adc64_def
+  = sw * id ; x86_add64 * id ; x86_add64 ; x86_low64 by -sum64_comm
+  = sw * id ; id * x86_add64 ; x86_add64 ; x86_low64 by sum64_assoc
+  = id * sw ; x86_add64 * id ; x86_add64 ; x86_low64 by sum64_comm
+  = id * sw ; id * x86_add64 ; x86_add64 ; x86_low64 by sum64_assoc
+  = sw[2, 1, 0] ; x86_add64 * id ; x86_add64 ; x86_low64 by sum64_comm
+  = sw[2, 1, 0] ; x86_add64 * id ; x86_add64 by low_add
+  = id * sw ; id * x86_add64 ; x86_add64 by -sum64_comm
+  = id * sw ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = sw * id ; id * x86_add64 ; x86_add64 by -sum64_comm
+  = sw * id ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = x86_add64 * id ; x86_add64 by sum64_comm
+  = x86_adc64 by -x86_adc64_def
+rewrite low_sbb : x86_sbb64 ; x86_low64
+  = x86_sub64 * id ; x86_sub64 ; x86_low64 by x86_sbb64_def
+  = x86_sub64 * id ; x86_sub64 by low_sub
+  = x86_sbb64 by -x86_sbb64_def
+rewrite adc_low_l : x86_low64 * id * id ; x86_adc64
+  = x86_low64 * id * id ; x86_add64 * id ; x86_add64 by x86_adc64_def
+  = sw * id ; id * x86_low64 * id ; x86_add64 * id ; x86_add64 by -sum64_comm
+  = sw * id ; id * x86_low64 * id ; id * x86_add64 ; x86_add64 by sum64_assoc
+  = id * sw ; x86_low64 * id * id ; x86_add64 * id ; x86_add64 by sum64_comm
+  = id * sw ; x86_low64 * x86_add64 ; x86_add64 by sum64_assoc
+  = sw[2, 1, 0] ; x86_add64 * x86_low64 ; x86_add64 by sum64_comm
+  = sw[1, 2, 0] ; x86_add64 * x86_low64 ; x86_add64 by sum64_comm
+  = sw[1, 2, 0] ; x86_add64 * id ; x86_add64 by add_low_r
+  = sw[1, 2, 0] ; id * x86_add64 ; x86_add64 by sum64_assoc
+  = sw * id ; id * x86_add64 ; x86_add64 by -sum64_comm
+  = sw * id ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = x86_add64 * id ; x86_add64 by -sum64_comm
+  = x86_adc64 by -x86_adc64_def
+rewrite adc_low_r : id * x86_low64 * id ; x86_adc64
+  = id * x86_low64 * id ; x86_add64 * id ; x86_add64 by x86_adc64_def
+  = sw * id ; x86_low64 * id * id ; x86_add64 * id ; x86_add64 by sum64_comm
+  = sw * id ; x86_low64 * x86_add64 ; x86_add64 by sum64_assoc
+  = sw[1, 2, 0] ; x86_low64 * x86_add64 ; x86_add64 by -sum64_comm
+  = sw * id ; x86_low64 * id * id ; id * sw ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = sw * id ; x86_low64 * id * id ; id * sw ; x86_adc64 by -x86_adc64_def
+  = sw[1, 2, 0] ; x86_adc64 by adc_low_l
+  = sw[1, 2, 0] ; x86_add64 * id ; x86_add64 by x86_adc64_def
+  = sw[1, 2, 0] ; id * x86_add64 ; x86_add64 by sum64_assoc
+  = sw * id ; id * x86_add64 ; x86_add64 by sum64_comm
+  = sw * id ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = x86_add64 * id ; x86_add64 by -sum64_comm
+  = x86_adc64 by -x86_adc64_def
+rewrite sbb_low_l : x86_low64 * id * id ; x86_sbb64
+  = x86_low64 * id * id ; x86_sub64 * id ; x86_sub64 by x86_sbb64_def
+  = x86_sub64 * id ; x86_sub64 by sub_low_l
+  = x86_sbb64 by -x86_sbb64_def
+rewrite sbb_low_r : id * x86_low64 * id ; x86_sbb64
+  = id * x86_low64 * id ; x86_sub64 * id ; x86_sub64 by x86_sbb64_def
+  = x86_low64 * x86_low64 * id ; x86_sub64 * id ; x86_sub64 by -sub_low_l
+  = id * n.0 * x86_low64 * id ; x86_sub64 * id * id ; x86_sub64 * id ; x86_sub64 by -sub_zero
+  = id * n.0 * x86_low64 * id ; x86_sbb64 * id ; x86_sub64 by -x86_sbb64_def
+  = id * sw ; id * id * x86_low64 ; x86_sbb64 by sub_after_sbb
+  = id * sw ; x86_sub64 * x86_low64 ; x86_sub64 by x86_sbb64_def
+  = id * sw ; x86_sub64 * id ; x86_sub64 by sub_low_r
+  = id * sw ; x86_low64 * id * id ; x86_sub64 * id ; x86_sub64 by -sub_low_l
+  = id * sw ; id * n.0 * id * id ; x86_sub64 * id * id ; x86_sub64 * id ; x86_sub64 by -sub_zero
+  = id * sw ; id * n.0 * id * id ; x86_sbb64 * id ; x86_sub64 by -x86_sbb64_def
+  = x86_sbb64 by sub_after_sbb
+
+# --- the carry flag is 0 or 1
+rule zero8_carry   : x86_carry64 ; x86_zero8 = x86_carry64
+rule zero8_carries : id * id * x86_below ; x86_carries64 ; x86_zero8 = id * id * x86_below ; x86_carries64
+rewrite zero8_borrows : x86_borrows64 ; x86_zero8
+  = id * n.18446744073709551616 * id * n.18446744073709551616 * id ; mod * mod * id ; id * add ; lt ; x86_zero8 by x86_borrows64_def
+  = id * n.18446744073709551616 * id * n.18446744073709551616 * id ; mod * mod * id ; id * add ; x86_less ; x86_zero8 by -x86_less_def
+  = id * n.18446744073709551616 * id * n.18446744073709551616 * id ; mod * mod * id ; id * add ; x86_less by zero8_less
+  = id * n.18446744073709551616 * id * n.18446744073709551616 * id ; mod * mod * id ; id * add ; lt by x86_less_def
+  = x86_borrows64 by -x86_borrows64_def

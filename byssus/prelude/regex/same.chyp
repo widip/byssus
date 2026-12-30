@@ -1,0 +1,85 @@
+# What `regex.same` says, proved from two rules about `regex.smallest` that are tested, not proved (tests/test_regex.py).
+import lib.regex.laws
+
+# it always ends. byssus sees that from the program
+rule regex.del_smallest : regex.smallest ; del = del
+# it is an idempotent
+rule regex.smallest_twice : regex.smallest ; regex.smallest = regex.smallest
+# and it keeps what a regex matches
+rule regex.smallest_keeps : regex.smallest * id ; regex.match.back
+  = regex.match.back
+# (text . regex)
+def regex.text.match = copy ; snd * fst ; regex.match.back
+
+# ------------------------------------------------------------ proofs. What follows from the three rules about `smallest`. The test always answers (same_ends). It says 1 for a regex and itself, and for a
+# regex and its smallest machine. And when it says 1, both regexes match the same texts (same_sound): "if same(a, b) then match(a, t),
+# or else match(b, t)" is match(b, t).
+# A script found the steps, and the chyp kernel checks them.
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen quote.regex.text.match : 0 -> 1
+
+rewrite regex.same_ends :
+  regex.same ; del
+  = regex.smallest * regex.smallest ; eq ; del by regex.same_def
+  = regex.smallest * regex.smallest ; del * del by del_eq
+  = del * regex.smallest ; del by regex.del_smallest
+  = del * del by regex.del_smallest
+rule regex.copy_smallest : regex.smallest ; copy = copy ; regex.smallest * regex.smallest
+rewrite regex.same_self :
+  copy ; regex.same
+  = copy ; regex.smallest * regex.smallest ; eq by regex.same_def
+  = regex.smallest ; copy ; eq by -regex.copy_smallest
+  = n.1 * regex.smallest ; id * del by eq_same
+  = n.1 * del by regex.del_smallest
+rewrite regex.same_smallest :
+  copy ; regex.smallest * id ; regex.same
+  = copy ; regex.smallest * regex.smallest ; regex.smallest * id ; eq by regex.same_def
+  = copy ; regex.smallest * regex.smallest ; eq by regex.smallest_twice
+  = copy ; sw ; regex.smallest * regex.smallest ; eq by copy_comm
+  = regex.smallest ; copy ; sw ; eq by -regex.copy_smallest
+  = regex.smallest ; copy ; eq by copy_comm
+  = regex.smallest * n.1 ; del * id by eq_same
+  = n.1 * del by regex.del_smallest
+rule regex.dup_quote.text.match : quote.regex.text.match ; copy = quote.regex.text.match * quote.regex.text.match
+rule regex.run_text.match : quote.regex.text.match * id ; run = regex.text.match
+rewrite regex.same_sound :
+  copy * copy * copy ; id * sw * sw * id ; regex.same * regex.match.back * regex.match.back ; ite
+  = copy * copy * copy ; id * sw * sw * id ; regex.smallest * regex.smallest * regex.match.back * regex.match.back ; eq * id * id ; ite by regex.same_def
+  = copy * copy * copy ; sw[1, 2, 0] * sw * id ; regex.smallest * regex.smallest * regex.match.back * regex.match.back ; eq * id * id ; ite by copy_comm
+  = copy * copy * copy ; sw[1, 3, 0, 4, 2] * id ; regex.smallest * regex.smallest * regex.match.back * regex.match.back ; eq * id * id ; ite by copy_comm
+  = copy * copy * copy ; sw[1, 3, 0, 4, 2] * id ; regex.smallest * regex.smallest * regex.match.back * regex.smallest * id ; eq * id * regex.match.back ; ite by -regex.smallest_keeps
+  = copy * regex.smallest * copy ; sw * sw * id ; regex.smallest * regex.match.back * copy * id ; id * sw[2, 0, 1] * id ; eq * id * regex.match.back ; ite by -regex.copy_smallest
+  = copy * regex.smallest * copy ; sw * sw * id ; regex.smallest * regex.match.back * copy * id ; id * sw * id * id ; eq * id * regex.match.back ; ite by -copy_comm
+  = copy * regex.smallest * copy ; sw * sw * id ; regex.smallest * regex.match.back * copy * id ; id * sw * id * id ; eq * id * copy * id ; id * sw[2, 0, 1] * id ; id * del * id * regex.match.back ; ite by -copy_del_r
+  = copy * regex.smallest * copy ; sw * sw * id ; regex.smallest * regex.match.back * copy * id ; id * sw * id * id ; eq * id * copy * id ; id * id * id * sw ; id * id * id * cons ; id * id * id * fst ; id * id * regex.match.back ; ite by -fst_cons
+  = copy * regex.smallest * copy ; sw * sw * id ; regex.smallest * regex.match.back * copy * copy ; id * sw * sw * id ; eq * id * del * copy * id ; id * id * id * sw ; id * id * id * cons ; id * id * id * fst ; id * id * regex.match.back ; ite by -copy_del_l
+  = copy * regex.smallest * copy ; sw * sw * id ; regex.smallest * regex.match.back * copy * copy ; id * sw * sw * id ; eq * id * id * copy * id ; id * id * id * id * sw ; id * id * cons * cons ; id * id * snd * fst ; id * id * regex.match.back ; ite by -snd_cons
+  = copy * regex.smallest * copy ; sw * sw * id ; regex.smallest * regex.match.back * copy * id ; id * sw * sw ; eq * id * cons ; id * id * copy ; id * id * snd * fst ; id * id * regex.match.back ; ite by -copy_cons
+  = copy * regex.smallest * copy ; sw * sw * id ; regex.smallest * regex.match.back * copy * id ; id * sw * sw ; eq * id * cons ; id * id * regex.text.match ; ite by -regex.text.match_def
+  = copy * regex.smallest * copy ; sw * id * id * id ; regex.smallest * regex.smallest * copy * id * id ; id * sw * sw[1, 2, 0] ; eq * regex.match.back * cons ; id * id * regex.text.match ; ite by -regex.smallest_keeps
+  = regex.smallest * regex.smallest * copy ; copy * copy * id * id ; sw[1, 2, 0] * sw[1, 2, 0] ; eq * regex.match.back * cons ; id * id * regex.text.match ; ite by -regex.copy_smallest
+  = regex.smallest * regex.smallest * copy ; copy * copy * id * id ; id * sw * sw[1, 2, 0] ; eq * regex.match.back * cons ; id * id * regex.text.match ; ite by -copy_comm
+  = regex.smallest * regex.smallest * copy ; copy * copy * id * id ; sw * id * sw[1, 2, 0] ; copy * eq * id * cons ; sw[1, 2, 0] * id * id ; del * id * regex.match.back * regex.text.match ; ite by -copy_del_r
+  = regex.smallest * regex.smallest * copy ; copy * copy * id * id ; id * sw * sw[1, 2, 0] ; eq * copy * id * cons ; id * id * sw * id ; id * id * cons * regex.text.match ; id * id * fst * id ; id * regex.match.back * id ; ite by -fst_cons
+  = regex.smallest * regex.smallest * copy ; copy * copy * copy * id ; id * sw[1, 3, 0, 4, 5, 2] ; eq * del * copy * id * cons ; id * id * sw * id ; id * id * cons * regex.text.match ; id * id * fst * id ; id * regex.match.back * id ; ite by -copy_del_l
+  = regex.smallest * regex.smallest * copy ; copy * copy * copy * id ; id * sw[1, 3, 0, 4, 5, 2] ; eq * id * copy * id * cons ; id * id * id * sw * id ; id * cons * cons * regex.text.match ; id * snd * fst * id ; id * regex.match.back * id ; ite by -snd_cons
+  = regex.smallest * regex.smallest * copy ; id * sw * id ; copy * id * copy * id ; id * sw[2, 1, 0] * sw ; eq * cons * cons ; id * copy * regex.text.match ; id * snd * fst * id ; id * regex.match.back * id ; ite by -copy_cons
+  = regex.smallest * regex.smallest * copy ; id * sw * id ; copy * id * copy * id ; id * sw[2, 1, 0] * sw ; eq * cons * cons ; id * regex.text.match * regex.text.match ; ite by -regex.text.match_def
+  = quote.regex.text.match * regex.smallest * regex.smallest * copy ; id * copy * copy * id * id ; sw[1, 3, 0, 5, 2, 6, 4] ; eq * id * cons * cons ; id * sw * id ; id * regex.text.match * run ; ite by -regex.run_text.match
+  = regex.smallest * quote.regex.text.match * quote.regex.text.match * regex.smallest * copy ; id * id * sw[2, 1, 0] * id ; copy * id * id * copy * id * id ; id * sw[3, 1, 2, 0] * sw[1, 2, 0] ; eq * id * cons * id * cons ; id * run * run ; ite by -regex.run_text.match
+  = quote.regex.text.match * regex.smallest * regex.smallest * copy ; copy * copy * copy * id * id ; sw[2, 4, 0, 1, 6, 3, 7, 5] ; eq * id * id * cons * cons ; id * id * sw * id ; id * run * run ; ite by -regex.dup_quote.text.match
+  = regex.smallest * quote.regex.text.match * regex.smallest * copy ; id * id * sw * id ; copy * copy * id * copy * id ; id * sw[4, 1, 3, 0, 2] * sw ; eq * id * cons * pev * id ; id * run * run ; ite by -run_pev
+  = regex.smallest * quote.regex.text.match * regex.smallest * copy ; id * id * sw * id ; copy * copy * id * copy * id ; id * sw[4, 1, 3, 0, 2] * sw ; eq * pev * id * pev * id ; id * run * run ; ite by -run_pev
+  = regex.smallest * regex.smallest * quote.regex.text.match * id ; copy * copy * pev ; id * sw * sw ; eq * id * copy * id ; id * sw * id * id ; id * run * run ; ite by -copy_pev
+  = id * sw ; regex.smallest * quote.regex.text.match * id * regex.smallest ; del * pev * id ; run by regex.eq_stands
+  = id * sw ; quote.regex.text.match * del * id * regex.smallest ; pev * id ; run by regex.del_smallest
+  = id * sw ; del * quote.regex.text.match * id * regex.smallest ; id * cons ; run by run_pev
+  = id * sw ; del * id * regex.smallest ; cons ; regex.text.match by regex.run_text.match
+  = id * sw ; del * id * regex.smallest ; cons ; copy ; snd * fst ; regex.match.back by regex.text.match_def
+  = del * regex.smallest * copy ; sw * id ; id * copy * id ; id * id * sw ; cons * cons ; snd * fst ; regex.match.back by copy_cons
+  = del * regex.smallest * copy ; sw * id ; del * copy * id ; id * sw ; id * cons ; id * fst ; regex.match.back by snd_cons
+  = del * regex.smallest * id ; copy * id ; id * sw ; id * cons ; id * fst ; regex.match.back by copy_del_l
+  = del * regex.smallest * id ; copy * id ; sw * id ; del * regex.match.back by fst_cons
+  = del * regex.smallest * id ; regex.match.back by copy_del_r
+  = del * regex.match.back by regex.smallest_keeps

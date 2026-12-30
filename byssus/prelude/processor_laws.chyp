@@ -1,0 +1,55 @@
+# What holds for the counter whatever the code is. Import this from a file with proofs.
+# The steps were found by a program, and the chyp kernel checks them.
+import lib.processor
+import lib.laws
+
+rule drop_quote.pc.more : quote.pc.more ; del = id0
+rule run_pc.stopped : quote.pc.stopped * id ; run = pc.stopped
+
+# counter 0: the answer is the rest of the state
+rewrite pc.stopped_run :
+  n.0 * id * id ; cons * id ; pc.run
+  = quote.pc.more * quote.pc.stopped * n.0 * id * id ; id * id * cons * id ; id * id * cons ; id * id * copy ; id * sw * id ; id * fst * id * id ; id * fst * id * id ; sw * id * id ; ite * id ; run by pc.run_def
+  = quote.pc.more * n.0 * id * quote.pc.stopped * copy ; id * id * id * sw * id ; id * cons * id * id * id ; id * copy * id * id * id ; sw[1, 3, 0, 4, 2] * id ; cons * id * id * cons ; fst * id * id * id ; fst * id * id * id ; ite * id ; run by copy_cons
+  = quote.pc.more * n.0 * id * quote.pc.stopped * copy ; id * sw[3, 0, 1, 2] * id ; id * del * cons * id * id ; id * copy * id * id ; sw * sw * id ; fst * id * id * cons ; ite * id ; run by fst_cons
+  = quote.pc.more * n.0 * id * quote.pc.stopped * id ; id * cons * id * id ; id * copy * id * id ; sw * sw * id ; fst * id * id * cons ; ite * id ; run by copy_del_l
+  = n.0 * quote.pc.more * quote.pc.stopped * copy * id ; id * id * sw * id * id ; copy * id * id * id * id * id ; id * sw[2, 1, 3, 0] * id * id ; cons * id * id * cons * id ; fst * id * id * cons ; ite * id ; run by copy_cons
+  = n.0 * quote.pc.more * quote.pc.stopped * copy * id ; id * id * sw * id * id ; copy * id * del * id * id * id ; id * sw[1, 2, 0] * id * id ; ite * cons * id ; id * cons ; run by fst_cons
+  = n.0 * quote.pc.more * quote.pc.stopped * id * id ; copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; ite * cons * id ; id * cons ; run by copy_del_l
+  = n.0 * quote.pc.more * quote.pc.stopped * n.0 * id * id ; ite * cons * id ; id * cons ; run by copy_n0
+  = quote.pc.more * quote.pc.stopped * n.0 * id * id ; del * id * cons * id ; id * cons ; run by ite_0
+  = quote.pc.stopped * n.0 * id * id ; id * cons * id ; id * cons ; run by drop_quote.pc.more
+  = n.0 * id * id ; cons * id ; cons ; pc.stopped by run_pc.stopped
+  = n.0 * id * id ; cons * id ; cons ; fst ; snd by pc.stopped_def
+  = sw ; n.0 * del * id ; cons ; snd by fst_cons
+  = id * del * n.0 ; id * del by snd_cons
+  = id * del by del_n0
+
+# one step: the instruction at the counter, with the state
+rewrite pc.step_opened :
+  cons * id ; pc.step
+  = cons * id ; copy * id ; sw * id ; fst * id * id ; id * sw ; pc.fetch * id ; run by pc.step_def
+  = copy * copy * id ; sw[1, 3, 0, 2] * id ; cons * cons * id ; fst * id * id ; id * sw ; pc.fetch * id ; run by copy_cons
+  = id * sw ; copy * id * copy ; sw[1, 2, 4, 0, 3] ; pc.fetch * del * cons ; run by fst_cons
+  = id * sw ; copy * id * id ; sw[1, 2, 0] * id ; pc.fetch * cons ; run by copy_del_r
+  = id * sw ; copy * id * id ; id * sw * id ; pc.fetch * cons ; run by copy_comm
+
+rewrite pc.more_opened :
+  cons ; pc.more
+  = cons ; copy ; fst * snd ; id * copy ; pc.step * id ; pc.run by pc.more_def
+  = copy * copy ; id * sw * id ; cons * cons ; fst * snd ; id * copy ; pc.step * id ; pc.run by copy_cons
+  = copy * copy ; id * sw * id ; id * del * cons ; id * snd ; id * copy ; pc.step * id ; pc.run by fst_cons
+  = copy * id ; id * cons ; id * snd ; id * copy ; pc.step * id ; pc.run by copy_del_l
+  = copy * copy ; sw * id * id ; del * pc.step * id ; pc.run by snd_cons
+  = id * copy ; pc.step * id ; pc.run by copy_del_r
+
+# running: is the counter 0?
+rewrite pc.run_opened :
+  cons * id ; pc.run
+  = quote.pc.more * quote.pc.stopped * cons * id ; id * id * cons ; id * id * copy ; id * sw * id ; id * fst * id * id ; id * fst * id * id ; sw * id * id ; ite * id ; run by pc.run_def
+  = quote.pc.more * quote.pc.stopped * cons * copy ; id * id * copy * id * id ; id * sw[1, 3, 0, 2] * id ; id * cons * id * cons ; id * fst * id * id ; id * fst * id * id ; sw * id * id ; ite * id ; run by copy_cons
+  = quote.pc.more * quote.pc.stopped * cons * copy ; id * sw[2, 0, 1] * id ; id * del * id * copy * id ; sw[2, 0, 1] * id * id ; fst * id * id * cons ; ite * id ; run by fst_cons
+  = quote.pc.more * quote.pc.stopped * cons * id ; id * id * copy * id ; sw[2, 0, 1] * id * id ; fst * id * id * cons ; ite * id ; run by copy_del_l
+  = quote.pc.more * copy * quote.pc.stopped * copy * id ; id * id * sw[2, 1, 0] * id * id ; id * cons * id * cons * id ; sw * id * id * id ; fst * id * id * cons ; ite * id ; run by copy_cons
+  = quote.pc.more * quote.pc.stopped * copy * copy * id ; sw[2, 0, 1] * sw * id * id ; ite * del * cons * id ; id * cons ; run by fst_cons
+  = quote.pc.more * copy * quote.pc.stopped * id * id ; sw * sw * id * id ; ite * cons * id ; id * cons ; run by copy_del_l

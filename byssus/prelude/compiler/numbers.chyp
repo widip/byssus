@@ -1,0 +1,57 @@
+# Small sums that the compiler does about numbers.
+import lib.run
+import lib.list
+import lib.bits
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.63 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.18446744073709551616 : 0 -> 1
+gen n.m1 : 0 -> 1
+gen numbers.magic.try : 1 -> 1
+gen numbers.power.try : 1 -> 1
+gen quote.numbers.power.here : 0 -> 1
+gen quote.numbers.power.next : 0 -> 1
+gen quote.numbers.power.none : 0 -> 1
+gen quote.numbers.power.look : 0 -> 1
+gen quote.numbers.magic.found : 0 -> 1
+gen quote.numbers.magic.more : 0 -> 1
+gen quote.numbers.magic.look : 0 -> 1
+gen quote.numbers.magic.none : 0 -> 1
+
+# --- value, bits -> the signed number with these last bits
+def numbers.signed = sw ; wrap
+
+# --- a, k -> a / k, rounded towards 0, for k > 0
+let numbers.minus = n.0 * id ; sub
+def numbers.divide = copy * copy ; id * sw * id ; (copy ; (id * n.0 ; lt) * numbers.minus) * id * id * id ; id * (div ; numbers.minus) * div ; ite
+
+# ------------------------------------------------------------ d, signs -> (m . (s . 0))
+# Multiplying by m and shifting by 64 + s divides by d (see x86/arithmetic/division.chyp). m is 2^(64 + s) / d + 1,
+# if that is less than 2^64 and close enough. The first s that will do, up to 62, or 0 if there is none.
+# --- these take (s . (d . signs))
+let numbers.s = fst
+let numbers.d = snd ; fst
+let numbers.shifted = n.1 * (numbers.s ; n.64 * id ; add) ; shl                      # 2^(64 + s)
+let numbers.m = copy ; numbers.shifted * numbers.d ; div ; id * n.1 ; add
+let numbers.over = copy ; (copy ; numbers.m * numbers.d ; mul) * numbers.shifted ; sub          # m * d - 2^(64 + s)
+let numbers.close = n.1 * (copy ; numbers.s * (snd ; snd) ; add) ; shl             # 2^(s + signs)
+let numbers.small = numbers.m ; id * n.18446744073709551616 ; lt
+let numbers.near = copy ; (n.0 * numbers.over ; lt) * (copy ; numbers.close * numbers.over ; lt ; id * n.0 ; eq) ; band
+def numbers.magic.found = copy ; numbers.m * (numbers.s ; id * n.0 ; cons) ; cons
+def numbers.magic.more = copy ; (numbers.s ; id * n.1 ; add) * snd ; cons ; numbers.magic.try
+def numbers.magic.look = copy ; ((copy ; numbers.small * numbers.near ; band) * quote.numbers.magic.found * quote.numbers.magic.more ; ite) * id ; run
+def numbers.magic.none = del ; n.0
+def numbers.magic.try = copy ; ((numbers.s ; id * n.63 ; lt) * quote.numbers.magic.look * quote.numbers.magic.none ; ite) * id ; run
+def numbers.magic = n.0 * cons ; cons ; numbers.magic.try
+
+# ------------------------------------------------------------ v -> k if v is 2^k, or -1
+# --- these take (k . v)
+let numbers.two = n.1 * fst ; shl                                                 # 2^k
+def numbers.power.here = fst
+def numbers.power.none = del ; n.m1
+def numbers.power.next = unpair ; (id * n.1 ; add) * id ; cons ; numbers.power.try
+def numbers.power.look = copy ; ((copy ; numbers.two * snd ; lt) * quote.numbers.power.next * quote.numbers.power.none ; ite) * id ; run
+def numbers.power.try  = copy ; ((copy ; numbers.two * snd ; eq) * quote.numbers.power.here * quote.numbers.power.look ; ite) * id ; run
+def numbers.power = n.0 * id ; cons ; numbers.power.try

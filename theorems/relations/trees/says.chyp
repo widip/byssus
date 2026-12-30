@@ -1,0 +1,129 @@
+import relations.trees.given
+
+# fork(or(x, y), z) = or(fork(x, z), fork(y, z))
+rule fork_or : or * id ; fork
+  = id * id * copy ; id * sw * id ; fork * fork ; or
+
+# fork(x, or(y, z)) = or(fork(x, y), fork(x, z))
+rule fork_or_right : id * or ; fork
+  = copy * id * id ; id * sw * id ; fork * fork ; or
+
+# or(fork(x, y), then(x, all)) = then(x, all)
+rule fork_there : copy * id * all ; id * sw * id ; fork * then ; or
+  = id * del * all ; then
+
+# or(fork(x, y), then(y, all)) = then(y, all)
+rule fork_there_right : id * copy * all ; fork * then ; or
+  = del * id * all ; then
+
+# or(fork(or(x, y), or(z, w)), or(fork(x, or(z, w)), then(y, all))) = or(fork(x, or(z, w)), then(y, all))
+rule fork_split_left : copy * copy * all * copy * copy ; id * sw * sw[2, 4, 0, 1, 3] * id ; or * id * or * then * or ; id * sw * sw ; fork * fork * id ; id * or ; or
+  = id * sw[1, 2, 0] ; id * or * id * all ; fork * then ; or
+
+# or(fork(x, or(y, z)), or(fork(x, y), then(z, all))) = or(fork(x, y), then(z, all))
+rule fork_split_right : copy * copy * copy * all ; id * sw[1, 3, 0, 2] * id * id ; id * or * fork * then ; fork * or ; or
+  = fork * all * id ; id * sw ; id * then ; or
+
+# or(fork(or(x, y), or(z, w)), or(fork(x, z), or(then(y, all), then(w, all)))) = or(fork(x, z), or(then(y, all), then(w, all)))
+rule fork_split : copy * copy * copy * all * all * copy ; id * sw[1, 3, 7, 0, 4, 2, 5, 8, 6] ; or * or * fork * then * then ; fork * id * or ; id * or ; or
+  = id * sw * id ; fork * id * all * all * id ; id * id * id * sw ; id * then * then ; id * or ; or
+
+# or(x, and(y, not(x))) = or(y, x)
+rule split : copy * id ; id * sw ; id * id * not ; id * and ; or
+  = sw ; or
+
+# or(then(x, y), then(x, or(y, z))) = then(x, or(y, z))
+rule less_or : copy * copy * id ; id * sw * id * id ; then * id * or ; id * then ; or
+  = id * or ; then
+
+# or(then(x, y), or(then(x, z), then(x, and(y, not(z))))) = or(then(x, z), then(x, and(y, not(z))))
+rule down_split : copy * copy * copy ; id * sw * sw * id ; then * copy * id * id * not ; id * id * sw * id * id ; id * then * id * and ; id * id * then ; id * or ; or
+  = copy * id * copy ; id * sw[2, 0, 1] * id ; then * id * id * not ; id * id * and ; id * then ; or
+
+# or(fork(x, y), fork(or(x, z), y)) = fork(or(x, z), y)
+rule fork_more : copy * copy * id ; id * sw * sw ; fork * or * id ; id * fork ; or
+  = id * sw ; or * id ; fork
+
+# or(fork(x, y), fork(x, or(y, z))) = fork(x, or(y, z))
+rule fork_more_right : copy * copy * id ; id * sw * id * id ; fork * id * or ; id * fork ; or
+  = id * or ; fork
+
+# or(fork(then(left, x), y), fork(or(then(left, z), then(left, and(x, not(z)))), y)) = fork(or(then(left, z), then(left, and(x, not(z)))), y)
+rule ways_left : left * left * copy * left * copy * copy ; id * sw[1, 4, 0, 6, 3, 2, 7, 5] ; then * id * then * id * id * not * id ; fork * id * id * and * id ; id * id * then * id ; id * or * id ; id * fork ; or
+  = id * sw ; left * left * id * copy * id ; id * sw[2, 0, 1] * id * id ; then * id * id * not * id ; id * id * and * id ; id * then * id ; or * id ; fork
+
+# or(fork(x, then(right, y)), fork(x, or(then(right, z), then(right, and(y, not(z)))))) = fork(x, or(then(right, z), then(right, and(y, not(z)))))
+rule ways_right : right * copy * right * right * copy * copy ; sw * sw[3, 0, 1, 2] * sw * id ; id * then * id * id * then * id * not ; fork * id * id * id * and ; id * id * sw * id ; id * id * id * then ; id * id * or ; id * fork ; or
+  = id * right * right * id * copy ; id * id * sw[2, 0, 1] * id ; id * then * id * id * not ; id * id * id * and ; id * id * then ; id * or ; fork
+
+# or(both_ways(x), fork(or(then(left, y), then(left, and(x, not(y)))), or(then(right, y), then(right, and(x, not(y)))))) = fork(or(then(left, y), then(left, and(x, not(y)))), or(then(right, y), then(right, and(x, not(y)))))
+rule ways_both : left * left * right * right * copy * copy ; id * id * sw[4, 0, 2, 1, 3] * id ; id * then * id * both_ways * id * copy * copy ; id * id * sw * sw[1, 3, 0, 2] * id ; id * id * id * id * id * not * id * id * copy ; sw[2, 1, 0] * sw[1, 2, 0] * sw[2, 0, 1] * id ; id * id * id * and * then * id * id * not ; id * id * then * id * id * and ; id * or * id * then ; id * id * or ; id * fork ; or
+  = left * right * left * right * copy * copy ; id * sw[5, 0, 1, 2, 3, 4] * id ; then * id * id * id * id * id * copy ; id * sw * id * id * sw * id ; id * id * id * id * id * not * id * copy ; id * id * id * sw[1, 2, 0] * sw * id ; id * id * id * and * then * id * not ; id * id * sw * id * id * id ; id * then * id * id * and ; id * id * sw * id ; or * id * then ; id * or ; fork
+
+# then(under(x, y), all) = under(x, y)
+rule under_row : under * all ; then
+  = under
+
+# under(x, y) = or(then(then(left, and(x, not(y))), all), then(then(right, and(x, not(y))), all))
+rule under_open : under
+  = left * all * right * copy * all * copy ; id * id * sw * sw[2, 1, 0] * id ; id * id * id * id * not * id * id * not ; id * id * id * sw * id * id * id ; id * id * and * id * id * and ; id * sw * id * sw ; then * id * then * id ; then * then ; or
+
+# or(fork(or(then(left, x), then(left, and(y, not(x)))), or(then(right, x), then(right, and(y, not(x))))), or(both_ways(x), under(y, x))) = or(both_ways(x), under(y, x))
+rule ways_split : left * left * right * copy * right * copy ; id * sw[2, 0, 1] * sw * id * id ; then * id * id * id * copy * id * copy ; id * id * id * sw[1, 3, 0, 2] * id * id ; id * id * id * not * id * id * copy * id * id ; id * id * sw[2, 1, 0] * sw * sw * id ; id * id * and * then * id * id * copy * id ; id * then * id * id * id * not * copy * id ; id * id * id * id * id * id * id * sw ; or * id * id * and * both_ways * under ; id * id * then * or ; id * or * id ; fork * id ; or
+  = copy * id ; id * sw ; both_ways * under ; or
+
+# or(both_ways(x), or(both_ways(y), under(x, y))) = or(both_ways(y), under(x, y))
+rule ways_less : copy * copy ; id * sw * id ; both_ways * both_ways * under ; id * or ; or
+  = id * copy ; sw * id ; both_ways * under ; or
+
+# or(then(under(x, y), z), under(x, y)) = under(x, y)
+rule under_then : copy * copy * id ; id * sw[1, 3, 0, 2] ; under * id * under ; then * id ; or
+  = under * del
+
+# or(then(both_ways(x), y), or(then(both_ways(z), y), then(under(x, z), y))) = or(then(both_ways(z), y), then(under(x, z), y))
+rule ways_then : copy * copy * copy ; id * sw[1, 3, 0, 4, 2] ; both_ways * id * both_ways * under * copy ; id * id * id * sw * id ; then * then * then ; id * or ; or
+  = id * sw ; id * copy * copy ; sw[1, 3, 0, 2] * id ; both_ways * id * under * id ; then * then ; or
+
+# or(then(both_ways(x), y), or(then(both_ways(z), y), under(x, z))) = or(then(both_ways(z), y), under(x, z))
+rule ways_then_less : copy * copy * copy ; id * sw[1, 3, 2, 0] * id ; both_ways * id * both_ways * id * under ; then * then * id ; id * or ; or
+  = sw * id ; id * id * copy ; sw[2, 0, 1] * id ; both_ways * id * under ; then * id ; or
+
+# built(x, y, z) = or(x, then(both_ways(z), y))
+rule built_open : built
+  = id * sw ; id * both_ways * id ; id * then ; or
+
+# or(built(x, y, z), or(built(x, y, w), under(z, w))) = or(built(x, y, w), under(z, w))
+rule built_less : copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * sw * id ; built * built * under ; id * or ; or
+  = id * id * id * copy ; id * id * sw * id ; built * under ; or
+
+# or(and(or(x, y), not(x)), y) = y
+rule rest_less : copy * copy ; id * sw * id ; or * not * id ; and * id ; or
+  = del * id
+
+# or(and(x, y), and(or(x, z), y)) = and(or(x, z), y)
+rule apart_less : copy * copy * id ; id * sw * sw ; and * or * id ; id * and ; or
+  = id * sw ; or * id ; and
+
+# or(and(built(x, y, z), not(built(x, y, w))), and(or(built(x, y, w), under(z, w)), not(built(x, y, w)))) = and(or(built(x, y, w), under(z, w)), not(built(x, y, w)))
+rule built_apart : copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * sw * id ; built * copy * copy * id * id * copy ; id * id * sw[1, 3, 0, 2] * id * id * id ; id * built * copy * copy * id * id * copy ; id * id * id * sw[1, 4, 3, 5, 0, 2] * id ; id * not * built * under * built ; and * or * not ; id * and ; or
+  = copy * copy * id * copy ; id * sw[1, 4, 3, 0, 2] * id ; built * id * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * under * built ; or * not ; and
+
+# or(and(built(x, y, z), not(built(x, y, w))), under(z, w)) = under(z, w)
+rule built_wrong : copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * sw * id ; built * built * under ; id * not * id ; and * id ; or
+  = del * del * under
+
+# or(wrong(built(x, y, z), built(x, y, w)), then(halves, wrong(z, w))) = then(halves, wrong(z, w))
+rule wrong_down : copy * copy * halves * copy * copy ; id * sw[1, 4, 0, 2, 6, 3, 5] * id ; built * built * id * wrong ; wrong * then ; or
+  = halves * del * del * wrong ; then
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.halves : halves ; copy = halves * halves
+rule drop.halves : halves ; del = id0
+rule dup.built : built ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; built * built
+rule drop.built : built ; del = del * del * del
+rule dup.wrong : wrong ; copy = copy * copy ; sw[0, 2, 1, 3] ; wrong * wrong
+rule drop.wrong : wrong ; del = del * del
+rule dup.both_ways : both_ways ; copy = copy ; both_ways * both_ways
+rule drop.both_ways : both_ways ; del = del
+rule dup.under : under ; copy = copy * copy ; sw[0, 2, 1, 3] ; under * under
+rule drop.under : under ; del = del * del

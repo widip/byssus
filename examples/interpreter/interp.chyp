@@ -1,0 +1,61 @@
+# An interpreter for a small language of recursive one-argument functions.
+#
+#   expression = (lit . n)            the number n
+#              | (arg . 0)            the function's argument
+#              | (add . (a . b))  (sub . (a . b))  (mul . (a . b))
+#              | (if . (t . (a . b)))
+#              | (self . a)           call the function itself on a
+#
+# interp : 1 -> 1 takes (program . argument); the program is one expression.
+import lib.run
+
+gen s.lit : 0 -> 1
+gen s.arg : 0 -> 1
+gen s.add : 0 -> 1
+gen s.sub : 0 -> 1
+gen s.mul : 0 -> 1
+gen s.if  : 0 -> 1
+
+gen quote.ev.lit : 0 -> 1
+gen quote.ev.arg : 0 -> 1
+gen quote.ev.add : 0 -> 1
+gen quote.ev.sub : 0 -> 1
+gen quote.ev.mul : 0 -> 1
+gen quote.ev.if : 0 -> 1
+gen quote.ev.then : 0 -> 1
+gen quote.ev.else : 0 -> 1
+gen quote.ev.self : 0 -> 1
+gen quote.ev1 : 0 -> 1
+gen quote.ev2 : 0 -> 1
+gen quote.ev3 : 0 -> 1
+gen quote.ev4 : 0 -> 1
+gen quote.ev5 : 0 -> 1
+
+# x = (expression . (argument . program))
+gen ev : 1 -> 1
+let e.tag  = fst ; fst
+let e.body = fst ; snd
+let env    = snd
+
+def ev.lit = e.body
+def ev.arg = env ; fst
+# evaluate both operands
+let operands = copy ; (copy ; (e.body ; fst) * env ; cons ; ev) * (copy ; (e.body ; snd) * env ; cons ; ev)
+def ev.add = operands ; add
+def ev.sub = operands ; sub
+def ev.mul = operands ; mul
+def ev.then = copy ; (e.body ; snd ; fst) * env ; cons ; ev
+def ev.else = copy ; (e.body ; snd ; snd) * env ; cons ; ev
+def ev.if = copy ; ((copy ; (e.body ; fst) * env ; cons ; ev) * quote.ev.then * quote.ev.else ; ite) * id ; run
+def ev.self =
+  copy ; (env ; snd) * (copy ; (copy ; e.body * env ; cons ; ev) * (env ; snd) ; cons) ; cons ; ev
+
+def ev5 = copy ; ((e.tag ; id * s.if  ; eq) * quote.ev.if  * quote.ev.self ; ite) * id ; run
+def ev4 = copy ; ((e.tag ; id * s.mul ; eq) * quote.ev.mul * quote.ev5 ; ite) * id ; run
+def ev3 = copy ; ((e.tag ; id * s.sub ; eq) * quote.ev.sub * quote.ev4 ; ite) * id ; run
+def ev2 = copy ; ((e.tag ; id * s.add ; eq) * quote.ev.add * quote.ev3 ; ite) * id ; run
+def ev1 = copy ; ((e.tag ; id * s.arg ; eq) * quote.ev.arg * quote.ev2 ; ite) * id ; run
+def ev  = copy ; ((e.tag ; id * s.lit ; eq) * quote.ev.lit * quote.ev1 ; ite) * id ; run
+
+def interp = copy ; fst * (copy ; snd * fst ; cons) ; cons ; ev
+gen quote.interp : 0 -> 1

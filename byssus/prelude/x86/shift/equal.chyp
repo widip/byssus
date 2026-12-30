@@ -1,0 +1,35 @@
+# Rules about shifts that only `byssus equal` uses. They do not make a program cheaper, but bring two
+# programs to the same form.
+import lib.x86.registers.width
+
+gen n.31 : 0 -> 1
+
+# --- a 32-bit shift is a 64-bit one, then cut to 32 bits, like the rules of x86/arithmetic/widen.chyp.
+# The processor shifts a 32-bit number by the last 5 bits of k, and a 64-bit one by the last 6.
+rule shl_wide : x86_shl32 = id * (id * n.31 ; x86_and) ; x86_shl64 ; x86_low32
+
+# --- cuts to 32 bits that are not needed, as in x86/registers/width.chyp
+rule shl32_low_l : x86_low32 * id ; x86_shl32 = x86_shl32
+rewrite shl32_zero_l : x86_zero32 * id ; x86_shl32
+  = x86_zero32 * id ; x86_low32 * id ; x86_shl32 by -shl32_low_l
+  = x86_low32 * id ; x86_shl32 by low32_zero32
+  = x86_shl32 by shl32_low_l
+rule low_shl64_low_l : x86_low32 * id ; x86_shl64 ; x86_low32 = x86_shl64 ; x86_low32
+rewrite zero_shl64_low_l : x86_low32 * id ; x86_shl64 ; x86_zero32
+  = x86_low32 * id ; x86_shl64 ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_shl64 ; x86_low32 ; x86_zero32 by low_shl64_low_l
+  = x86_shl64 ; x86_zero32 by zero32_low32
+rewrite low_shl64_zero_l : x86_zero32 * id ; x86_shl64 ; x86_low32
+  = x86_zero32 * id ; x86_shl64 ; x86_low32 ; x86_low32 by -low32_low32
+  = x86_zero32 * id ; x86_shl64 ; x86_low32 ; x86_zero32 ; x86_low32 by -low32_zero32
+  = x86_zero32 * id ; x86_shl64 ; x86_zero32 ; x86_low32 by zero32_low32
+  = x86_zero32 * id ; x86_low32 * id ; x86_shl64 ; x86_zero32 ; x86_low32 by -zero_shl64_low_l
+  = x86_low32 * id ; x86_shl64 ; x86_zero32 ; x86_low32 by low32_zero32
+  = x86_shl64 ; x86_zero32 ; x86_low32 by zero_shl64_low_l
+  = x86_shl64 ; x86_low32 ; x86_zero32 ; x86_low32 by -zero32_low32
+  = x86_shl64 ; x86_low32 ; x86_low32 by low32_zero32
+  = x86_shl64 ; x86_low32 by low32_low32
+rewrite zero_shl64_zero_l : x86_zero32 * id ; x86_shl64 ; x86_zero32
+  = x86_zero32 * id ; x86_shl64 ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_shl64 ; x86_low32 ; x86_zero32 by low_shl64_zero_l
+  = x86_shl64 ; x86_zero32 by zero32_low32

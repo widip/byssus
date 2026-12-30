@@ -1,0 +1,64 @@
+# "Programs as Diagrams", section 2.4: true and false are the programs that pick the first and the second of two inputs, so `if` is RUN.
+# The machine has its own box for this, `ite`, which asks for a number. lib/machine/meaning.chyp says how they fit.
+import lib.pure.fixpoint
+
+
+# --- true and false are the programs that pick the first and the second of two inputs
+def pure.yes = fst
+def pure.no  = snd
+gen quote.pure.yes : 0 -> 1
+gen quote.pure.no  : 0 -> 1
+rule pure.run_yes : quote.pure.yes * id ; run = pure.yes
+rule pure.run_no  : quote.pure.no * id ; run = pure.no
+rule pure.del_yes : quote.pure.yes ; del = id0
+rule pure.del_no  : quote.pure.no ; del = id0
+rule pure.copy_yes : quote.pure.yes ; copy = quote.pure.yes * quote.pure.yes
+rule pure.copy_no  : quote.pure.no ; copy = quote.pure.no * quote.pure.no
+
+def pure.ite = id * cons ; run
+
+rewrite pure.if_true :
+  quote.pure.yes * id * id ; pure.ite
+  = quote.pure.yes * cons ; run by pure.ite_def
+  = cons ; pure.yes by pure.run_yes
+  = cons ; fst by pure.yes_def
+  = id * del by fst_cons
+rewrite pure.if_false :
+  quote.pure.no * id * id ; pure.ite
+  = quote.pure.no * cons ; run by pure.ite_def
+  = cons ; pure.no by pure.run_no
+  = cons ; snd by pure.no_def
+  = del * id by snd_cons
+
+# --- figure 2.12: and, or, implies, by fixing one branch
+def pure.and     = id * id * quote.pure.no ; pure.ite
+def pure.or      = id * quote.pure.yes * id ; pure.ite
+def pure.implies = id * id * quote.pure.yes ; pure.ite
+
+rewrite pure.and_true :
+  quote.pure.yes * id ; pure.and
+  = quote.pure.yes * id * quote.pure.no ; pure.ite by pure.and_def
+  = id * quote.pure.no ; id * del by pure.if_true
+  = id by pure.del_no
+rewrite pure.and_false :
+  quote.pure.no * id ; pure.and
+  = quote.pure.no * id * quote.pure.no ; pure.ite by pure.and_def
+  = del ; quote.pure.no by pure.if_false
+rewrite pure.or_true :
+  quote.pure.yes * id ; pure.or
+  = quote.pure.yes * quote.pure.yes * id ; pure.ite by pure.or_def
+  = del ; quote.pure.yes by pure.if_true
+rewrite pure.or_false :
+  quote.pure.no * id ; pure.or
+  = quote.pure.no * quote.pure.yes * id ; pure.ite by pure.or_def
+  = quote.pure.yes * id ; del * id by pure.if_false
+  = id by pure.del_yes
+rewrite pure.implies_true :
+  quote.pure.yes * id ; pure.implies
+  = quote.pure.yes * id * quote.pure.yes ; pure.ite by pure.implies_def
+  = id * quote.pure.yes ; id * del by pure.if_true
+  = id by pure.del_yes
+rewrite pure.implies_false :
+  quote.pure.no * id ; pure.implies
+  = quote.pure.no * id * quote.pure.yes ; pure.ite by pure.implies_def
+  = del ; quote.pure.yes by pure.if_false

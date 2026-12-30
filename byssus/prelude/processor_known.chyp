@@ -1,0 +1,72 @@
+# The same processor, written so that byssus's supercompiler can work the counter out before the program runs.
+#
+# Two things stand in the way of that in processor.chyp, and each has a known answer in partial evaluation:
+#
+# 1. After a conditional jump the counter is one of two numbers, and it is only known later which one. But in each of the two
+#    branches it is known. So what comes after an instruction has to go into its branches. pc.then does that to the text of an
+#    instruction, by the law  ite(t, f, g) ; k = ite(t, f ; k, g ; k)  (ite_comp in lib/machine/laws.chyp).
+# 2. After a jump to a computed address, the counter can be the address of any line. pc.find compares it with all of them. When
+#    one is equal, the counter is known again, because it is the number in the list ("The Trick" in Jones, Gomard, Sestoft).
+import lib.processor
+
+gen s.seq : 0 -> 1
+gen s.fork : 0 -> 1
+gen s.if : 0 -> 1
+gen s.op : 0 -> 1
+gen s.fst : 0 -> 1
+gen s.snd : 0 -> 1
+gen s.call : 0 -> 1
+gen s.mcall : 0 -> 1
+gen quote.pc.go.pair : 0 -> 1
+gen quote.pc.go.on : 0 -> 1
+gen quote.pc.go.stopped : 0 -> 1
+gen quote.pc.find.look : 0 -> 1
+gen quote.pc.find.none : 0 -> 1
+gen quote.pc.find.here : 0 -> 1
+gen quote.pc.find.next : 0 -> 1
+gen quote.pc.then.seq : 0 -> 1
+gen quote.pc.then.if : 0 -> 1
+gen quote.pc.then.call : 0 -> 1
+gen quote.pc.then.last : 0 -> 1
+gen quote.pc.then.2 : 0 -> 1
+gen quote.pc.then.3 : 0 -> 1
+gen quote.pc.then.4 : 0 -> 1
+gen quote.pc.ready.more : 0 -> 1
+gen quote.pc.ready.none : 0 -> 1
+gen pc.go.pair : 1 -> 1
+gen pc.find : 1 -> 1
+gen pc.then : 1 -> 1
+gen pc.ready : 1 -> 1
+
+# ------------------------------------------------------------ an instruction, and then the rest of the program
+# program f on states -> the program (code . state) -> pc.go(code . f(state)), with pc.go inside the branches of f
+let pc.first = s.op * s.fst ; cons
+let pc.second = s.op * s.snd ; cons
+let pc.pair.of = cons ; s.seq * id ; cons
+let pc.keep = pc.second * id ; pc.pair.of ; pc.first * id ; cons ; s.fork * id ; cons
+def pc.then.seq = snd ; pc.unpair ; pc.keep * pc.then ; pc.pair.of
+def pc.then.if = snd ; pc.unpair ; (pc.second * id ; pc.pair.of) * (pc.unpair ; pc.then * pc.then ; cons) ; cons ; s.if * id ; cons
+def pc.then.call = snd ; body ; pc.then
+def pc.then.last = pc.keep * quote.pc.go.pair ; pc.pair.of
+def pc.then.4 = copy ; ((fst * s.mcall ; eq) * quote.pc.then.call * quote.pc.then.last ; ite) * id ; run
+def pc.then.3 = copy ; ((fst * s.call ; eq) * quote.pc.then.call * quote.pc.then.4 ; ite) * id ; run
+def pc.then.2 = copy ; ((fst * s.if ; eq) * quote.pc.then.if * quote.pc.then.3 ; ite) * id ; run
+def pc.then = copy ; ((fst * s.seq ; eq) * quote.pc.then.seq * quote.pc.then.2 ; ite) * id ; run
+# --- code -> the same list, with every instruction so
+def pc.ready.none = del ; n.0
+def pc.ready.more = pc.unpair ; (pc.unpair ; id * pc.then ; cons) * pc.ready ; cons
+def pc.ready = copy ; (pairp * quote.pc.ready.more * quote.pc.ready.none ; ite) * id ; run
+
+# ------------------------------------------------------------ the loop. The code is what pc.ready gives
+# (code . (counter . rest)) -> answer
+def pc.go.stopped = snd ; snd
+def pc.go.on = copy ; fst * id ; cons ; pc.find
+def pc.go.pair = copy ; ((snd ; fst) * quote.pc.go.on * quote.pc.go.stopped ; ite) * id ; run
+# (what is left of the code . (code . (counter . rest))) -> answer. dyn: do not specialize to what is known about the registers
+def pc.find.none = del ; n.m1
+def pc.find.here = copy ; (fst ; fst ; pc.unpair) * (snd ; pc.unpair ; id * (snd ; dyn)) ; sw * id * id ; id * sw * id ; id * id * cons ; id * cons ; run
+def pc.find.next = copy ; (fst ; snd) * snd ; cons ; pc.find
+def pc.find.look = copy ; ((copy ; (fst ; fst ; fst) * (snd ; snd ; fst) ; eq) * quote.pc.find.here * quote.pc.find.next ; ite) * id ; run
+def pc.find = copy ; ((fst ; pairp) * quote.pc.find.look * quote.pc.find.none ; ite) * id ; run
+# --- ready code, counter, rest -> answer. The same as pc.run, which is tested
+def pc.go = id * cons ; cons ; pc.go.pair

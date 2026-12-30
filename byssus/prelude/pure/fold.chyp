@@ -1,0 +1,380 @@
+# Recursion, whatever it goes over. Numbers, lists and trees are made in one way: the empty value `pure.zero`, or `pure.next`
+# around a body. What tells them apart is the shape of the body, a program (f . body) -> the body with f run on the smaller values:
+#
+#     numbers   n                   ->  f(n)
+#     lists     (a . rest)          ->  (a . f(rest))
+#     trees     (left . (a . right)) ->  (f(left) . (a . f(right)))
+#
+# pure.fold (structural recursion, foldr) is the only recursion here that is needed:
+#
+#     fold(empty)  =  z                fold(next body)  =  g(shape(fold . body))
+#
+# Both lines are proved for every shape, z and g, from the Fundamental Theorem, and nothing is assumed besides what lib/pure/ assumes.
+import lib.pure.loops
+
+# ------------------------------------------------------------ three shapes
+def pure.shape.number = unpair ; run
+gen quote.pure.shape.number : 0 -> 1
+rule pure.run_shape_number  : quote.pure.shape.number * id ; run = pure.shape.number
+rule pure.copy_shape_number : quote.pure.shape.number ; copy = quote.pure.shape.number * quote.pure.shape.number
+rule pure.del_shape_number  : quote.pure.shape.number ; del = id0
+def pure.shape.list = unpair ; id * copy ; sw * id ; fst * id * snd ; id * run ; cons
+gen quote.pure.shape.list : 0 -> 1
+rule pure.run_shape_list  : quote.pure.shape.list * id ; run = pure.shape.list
+rule pure.copy_shape_list : quote.pure.shape.list ; copy = quote.pure.shape.list * quote.pure.shape.list
+rule pure.del_shape_list  : quote.pure.shape.list ; del = id0
+def pure.shape.tree = unpair ; copy * copy ; id * sw * id ; id * fst * id * snd ; run * id * copy ; id * id * fst * snd ; id * sw * id ; id * id * run ; pair3
+gen quote.pure.shape.tree : 0 -> 1
+rule pure.run_shape_tree  : quote.pure.shape.tree * id ; run = pure.shape.tree
+rule pure.copy_shape_tree : quote.pure.shape.tree ; copy = quote.pure.shape.tree * quote.pure.shape.tree
+rule pure.del_shape_tree  : quote.pure.shape.tree ; del = id0
+
+# ------------------------------------------------------------ structural recursion. The input is ((shape . (z . g)) . x)
+def pure.fold.test = snd ; pure.is.zero
+def pure.fold.yes = snd ; fst ; snd ; fst
+def pure.fold.no = unpair3 ; id * copy * pure.before ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run
+gen quote.pure.fold.test : 0 -> 1
+rule pure.run_fold_test  : quote.pure.fold.test * id ; run = pure.fold.test
+rule pure.copy_fold_test : quote.pure.fold.test ; copy = quote.pure.fold.test * quote.pure.fold.test
+rule pure.del_fold_test  : quote.pure.fold.test ; del = id0
+gen quote.pure.fold.yes : 0 -> 1
+rule pure.run_fold_yes  : quote.pure.fold.yes * id ; run = pure.fold.yes
+rule pure.copy_fold_yes : quote.pure.fold.yes ; copy = quote.pure.fold.yes * quote.pure.fold.yes
+rule pure.del_fold_yes  : quote.pure.fold.yes ; del = id0
+gen quote.pure.fold.no : 0 -> 1
+rule pure.run_fold_no  : quote.pure.fold.no * id ; run = pure.fold.no
+rule pure.copy_fold_no : quote.pure.fold.no ; copy = quote.pure.fold.no * quote.pure.fold.no
+rule pure.del_fold_no  : quote.pure.fold.no ; del = id0
+def pure.fold.program = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no ; pure.again
+def pure.fold.of = pure.fold.program * id * cons ; id * cons ; pev
+def pure.fold = pure.fold.of * id ; run          # shape, z, g, x
+def pure.foldr = quote.pure.shape.list * id * id * id ; pure.fold     # z, g, list. g gets (first item . the result for the rest)
+
+# ------------------------------------------------------------ primitive recursion, recr: g also sees the smaller values themselves
+def pure.recr.test = snd ; pure.is.zero
+def pure.recr.yes = snd ; fst ; snd ; fst
+def pure.recr.no = copy * text.same ; fst * snd * id ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * copy * id * pure.before ; sw * id * id * id ; fst * id * copy * id * id ; sw[2, 0, 1] * id * id * id ; snd * id * pev * id * id ; id * id * sw * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run
+gen quote.pure.recr.test : 0 -> 1
+rule pure.run_recr_test  : quote.pure.recr.test * id ; run = pure.recr.test
+rule pure.copy_recr_test : quote.pure.recr.test ; copy = quote.pure.recr.test * quote.pure.recr.test
+rule pure.del_recr_test  : quote.pure.recr.test ; del = id0
+gen quote.pure.recr.yes : 0 -> 1
+rule pure.run_recr_yes  : quote.pure.recr.yes * id ; run = pure.recr.yes
+rule pure.copy_recr_yes : quote.pure.recr.yes ; copy = quote.pure.recr.yes * quote.pure.recr.yes
+rule pure.del_recr_yes  : quote.pure.recr.yes ; del = id0
+gen quote.pure.recr.no : 0 -> 1
+rule pure.run_recr_no  : quote.pure.recr.no * id ; run = pure.recr.no
+rule pure.copy_recr_no : quote.pure.recr.no ; copy = quote.pure.recr.no * quote.pure.recr.no
+rule pure.del_recr_no  : quote.pure.recr.no ; del = id0
+def pure.recr.program = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no ; pure.again
+def pure.recr.of = pure.recr.program * id * cons ; id * cons ; pev
+def pure.recr = pure.recr.of * id ; run          # shape, z, g, x. For lists g gets (first item . (rest . the result for the rest))
+
+# --- the same from pure.fold: the result carries the value along, and `snd` takes it off at the end
+def pure.first = fst
+gen quote.pure.first : 0 -> 1
+rule pure.run_first  : quote.pure.first * id ; run = pure.first
+rule pure.copy_first : quote.pure.first ; copy = quote.pure.first * quote.pure.first
+rule pure.del_first  : quote.pure.first ; del = id0
+def pure.paired = copy * quote.pure.first ; id * sw ; fst * id * snd ; copy * id * copy ; id * sw[1, 2, 0] * id ; fst * cons * snd * id ; run * run ; pure.next * id ; cons
+gen quote.pure.paired : 0 -> 1
+rule pure.run_paired  : quote.pure.paired * id ; run = pure.paired
+rule pure.copy_paired : quote.pure.paired ; copy = quote.pure.paired * quote.pure.paired
+rule pure.del_paired  : quote.pure.paired ; del = id0
+def pure.paired.of = pure.zero * copy * quote.pure.paired * id * id ; sw[2, 0, 4, 3, 1] * id ; id * cons * id * cons ; id * id * pev ; pure.fold.of      # shape, z, g
+def pure.recr.fold = pure.paired.of * id ; run ; snd     # shape, z, g, x. schemes.chyp proves that it is pure.recr
+
+# ------------------------------------------------------------ iterative recursion, foldl, from pure.fold: the fold makes a program, and runs it on s at the end
+# (g . (a . k)) -> the program "s -> k(g(s . a))"
+def pure.foldl.step = copy * text.same ; fst * snd * id ; id * copy * id ; sw * sw ; fst * id * id * snd ; id * sw * id ; text.const * id * id * id ; sw * id * id ; text.fork * id * id ; text.seq * id ; text.seq
+gen quote.pure.foldl.step : 0 -> 1
+rule pure.run_foldl_step  : quote.pure.foldl.step * id ; run = pure.foldl.step
+rule pure.copy_foldl_step : quote.pure.foldl.step ; copy = quote.pure.foldl.step * quote.pure.foldl.step
+rule pure.del_foldl_step  : quote.pure.foldl.step ; del = id0
+def pure.foldl = quote.pure.shape.list * text.same * quote.pure.foldl.step * id * id * id ; id * id * id * id * sw ; id * id * pev * id * id ; pure.fold.of * id * id ; run * id ; run     # g, s, list
+
+# ------------------------------------------------------------ proofs
+
+rewrite pure.copy_again :
+  pure.again ; copy
+  = id * cons ; cons ; pure.again.of ; copy by pure.again_def
+  = id * cons ; cons ; copy ; pure.again.of * pure.again.of by pure.copy_again_of
+  = copy * cons ; id * id * copy ; id * sw * id ; cons * cons ; pure.again.of * pure.again.of by copy_cons
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * cons * id * cons ; cons * cons ; pure.again.of * pure.again.of by copy_cons
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * cons * pure.again ; cons * id ; pure.again.of * id by -pure.again_def
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; pure.again * pure.again by -pure.again_def
+
+rewrite pure.copy_fold_program :
+  pure.fold.program ; copy
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no ; pure.again ; copy by pure.fold.program_def
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no ; copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; pure.again * pure.again by pure.copy_again
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test ; id * copy * copy * id ; id * id * sw[1, 3, 0, 2] ; pure.again * pure.again by pure.copy_fold_test
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes ; id * id * copy * id * id ; id * id * id * sw[1, 2, 0] ; pure.again * pure.again by pure.copy_fold_yes
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no ; pure.again * pure.again by pure.copy_fold_no
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * pure.fold.program ; pure.again * id by -pure.fold.program_def
+  = pure.fold.program * pure.fold.program by -pure.fold.program_def
+
+rewrite pure.del_fold_program :
+  pure.fold.program ; del
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no ; pure.again ; del by pure.fold.program_def
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no ; del * del * del by pure.del_again
+  = quote.pure.fold.yes * quote.pure.fold.no ; del * del by pure.del_fold_test
+  = quote.pure.fold.no ; del by pure.del_fold_yes
+  = id0 by pure.del_fold_no
+
+rewrite pure.copy_fold_of :
+  pure.fold.of ; copy
+  = pure.fold.program * id * cons ; id * cons ; pev ; copy by pure.fold.of_def
+  = id * cons * pure.fold.program ; cons * copy ; sw * id ; id * copy * id ; id * id * sw ; pev * pev by copy_pev
+  = pure.fold.program * pure.fold.program * id * cons ; id * id * cons ; id * id * copy ; id * sw * id ; pev * pev by pure.copy_fold_program
+  = pure.fold.program * pure.fold.program * copy * cons ; id * id * id * id * copy ; id * id * id * sw * id ; id * id * cons * cons ; id * sw * id ; pev * pev by copy_cons
+  = pure.fold.program * pure.fold.program * copy * copy * copy ; id * sw * sw[1, 3, 0, 2] * id ; id * id * id * cons * id * cons ; id * id * sw * id * id ; id * cons * id * cons ; pev * pev by copy_cons
+  = pure.fold.program * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * id * cons * pure.fold.of ; id * cons * id ; pev * id by -pure.fold.of_def
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; pure.fold.of * pure.fold.of by -pure.fold.of_def
+
+rewrite pure.del_fold_of :
+  pure.fold.of ; del
+  = pure.fold.program * id * cons ; id * cons ; pev ; del by pure.fold.of_def
+  = id * cons * pure.fold.program ; cons * del ; del by del_pev
+  = id * cons ; cons ; del by pure.del_fold_program
+  = del * cons ; del by del_cons
+  = del * del * del by del_cons
+
+rewrite pure.fold_zero :
+  pure.fold.of * pure.zero ; run
+  = pure.fold.program * id * pure.zero * cons ; id * id * sw ; id * cons * id ; pev * id ; run by pure.fold.of_def
+  = pure.fold.program * id * pure.zero * cons ; id * id * sw ; id * cons * id ; id * cons ; run by run_pev
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * pure.zero * id * cons ; pure.again * id * cons ; id * sw ; id * cons ; run by pure.fold.program_def
+  = pure.zero * quote.pure.fold.test * quote.pure.fold.yes * id * quote.pure.fold.no * cons ; id * id * id * id * sw ; id * copy * copy * cons * copy ; sw[1, 3, 5, 0, 6, 2, 4] * id ; id * id * cons * id * pure.again ; id * id * copy * id * id ; id * sw * sw[1, 2, 0] ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.fold.test * quote.pure.fold.yes * pure.zero * quote.pure.fold.no * id * quote.pure.fold.test * cons ; id * id * id * id * id * sw ; id * copy * id * copy * cons * id ; sw * sw[2, 4, 1, 5, 0, 3] ; id * id * id * cons * pure.again ; id * id * id * copy * id ; id * id * sw * sw ; id * run * id * cons ; sw * id * id ; pure.ite * id ; run by pure.copy_fold_test
+  = pure.zero * quote.pure.fold.yes * id * quote.pure.fold.no * cons * quote.pure.fold.test ; id * id * id * sw * id ; id * copy * cons * copy * id ; sw[1, 4, 3, 0, 6, 2, 5] ; id * id * cons * pure.again ; id * id * copy * id ; sw[2, 0, 1] * sw ; pure.fold.test * id * id * cons ; pure.ite * id ; run by pure.run_fold_test
+  = pure.zero * quote.pure.fold.yes * id * quote.pure.fold.no * cons * quote.pure.fold.test ; id * id * id * sw * id ; id * copy * cons * copy * id ; sw[1, 4, 3, 0, 6, 2, 5] ; id * id * cons * pure.again ; id * id * copy * id ; id * sw * sw ; id * snd * id * cons ; id * pure.is.zero * id * id ; sw * id * id ; pure.ite * id ; run by pure.fold.test_def
+  = pure.zero * quote.pure.fold.no * id * quote.pure.fold.yes * cons * quote.pure.fold.test * quote.pure.fold.yes ; id * id * id * sw * id * id ; id * copy * cons * id * id * id ; sw[1, 3, 0, 4, 5, 6, 2] ; id * cons * id * pure.again ; id * copy * id * id ; sw * sw[1, 2, 0] ; snd * id * id * cons ; pure.is.zero * id * id * id ; id * sw * id ; pure.ite * id ; run by pure.copy_fold_yes
+  = quote.pure.fold.yes * pure.zero * id * quote.pure.fold.test * quote.pure.fold.yes * cons * quote.pure.fold.no * quote.pure.fold.no ; id * id * id * sw[2, 0, 1] * id * id ; id * id * cons * pure.again * id ; id * sw * id * id ; id * cons * id * id ; id * copy * id * id ; sw * sw[2, 1, 0] ; snd * id * id * cons ; pure.is.zero * id * id * id ; pure.ite * id ; run by pure.copy_fold_no
+  = quote.pure.fold.yes * pure.zero * id * quote.pure.fold.no * quote.pure.fold.test * cons * quote.pure.fold.yes * quote.pure.fold.no ; id * id * id * sw[2, 0, 1] * id * id ; id * copy * cons * id * pure.again ; sw * sw[1, 2, 3, 0] ; id * id * copy * id * id * id ; sw[2, 0, 1] * sw[1, 2, 0] * id ; cons * id * id * id * cons ; snd * id * id * cons ; pure.is.zero * id * id * id ; pure.ite * id ; run by copy_cons
+  = quote.pure.fold.yes * pure.zero * quote.pure.fold.no * id * quote.pure.fold.test * quote.pure.fold.yes * cons * quote.pure.fold.no ; id * id * id * id * sw[2, 0, 1] * id ; id * copy * id * cons * pure.again ; sw * sw[1, 2, 3, 0] ; pure.is.zero * id * id * copy * id * id ; id * id * id * id * sw * id ; pure.ite * del * id * cons ; id * cons ; run by snd_cons
+  = quote.pure.fold.yes * pure.zero * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons ; id * copy * id * pure.again * cons ; sw * sw[1, 2, 3, 0] ; pure.is.zero * id * id * id * cons ; pure.ite * cons ; run by copy_del_l
+  = pure.zero * quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * pure.zero * id * cons ; pure.is.zero * id * id * pure.again * id * cons ; id * id * id * id * sw ; pure.ite * id * cons ; id * cons ; run by pure.copy_zero
+  = quote.pure.yes * quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * pure.zero * id * cons ; pure.ite * pure.again * id * cons ; id * id * sw ; id * id * cons ; id * cons ; run by pure.is_zero_zero
+  = quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * pure.zero * id * cons ; id * del * pure.again * id * cons ; id * id * sw ; id * id * cons ; id * cons ; run by pure.if_true
+  = quote.pure.fold.yes * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * pure.zero * id * cons ; id * pure.again * id * cons ; id * id * sw ; id * id * cons ; id * cons ; run by pure.del_fold_no
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * pure.zero * cons ; id * id * id * id * sw ; pure.again * cons * id ; id * cons ; cons ; pure.fold.yes by pure.run_fold_yes
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * pure.zero * cons ; id * id * id * id * sw ; pure.again * cons * id ; id * cons ; cons ; snd ; fst ; snd ; fst by pure.fold.yes_def
+  = id * pure.zero * cons * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no ; id * sw * id * id * id ; cons * id * pure.again ; cons * del ; fst ; snd ; fst by snd_cons
+  = quote.pure.fold.test * id * quote.pure.fold.yes * cons * quote.pure.fold.no * pure.zero ; id * id * sw * id * id ; del * cons * del * del * id ; cons ; fst ; snd ; fst by pure.del_again
+  = quote.pure.fold.yes * id * quote.pure.fold.no * cons * pure.zero ; id * id * sw * id ; del * cons * del * id ; cons ; fst ; snd ; fst by pure.del_fold_test
+  = id * quote.pure.fold.no * cons * pure.zero ; id * sw * id ; cons * del * id ; cons ; fst ; snd ; fst by pure.del_fold_yes
+  = id * cons * pure.zero ; cons * id ; cons ; fst ; snd ; fst by pure.del_fold_no
+  = pure.zero * id * cons ; del * cons ; snd ; fst by fst_cons
+  = id * cons ; cons ; snd ; fst by pure.del_zero
+  = del * cons ; fst by snd_cons
+  = del * id * del by fst_cons
+
+rewrite pure.fold_next :
+  pure.fold.of * pure.next ; run
+  = pure.fold.program * id * cons * pure.next ; id * cons * id ; pev * id ; run by pure.fold.of_def
+  = pure.fold.program * id * cons * pure.next ; id * cons * id ; id * cons ; run by run_pev
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * id ; id * cons ; run by pure.fold.program_def
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; copy * copy * copy * cons * id ; id * sw[1, 3, 0, 2] * id * id * id ; id * id * id * pure.again * cons ; id * id * id * id * copy ; id * sw[3, 0, 1, 2] * id ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.fold.yes * quote.pure.fold.test * quote.pure.fold.no * quote.pure.fold.test * id * cons * pure.next ; copy * id * copy * id * cons * id ; id * sw[1, 2, 4, 0, 3] * id * id ; id * id * id * pure.again * cons ; id * id * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * run * id * cons ; sw * id * id ; pure.ite * id ; run by pure.copy_fold_test
+  = quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * id * cons * pure.next ; copy * copy * id * cons * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * pure.again * cons ; id * id * id * copy ; id * sw[2, 0, 1] * id ; id * pure.fold.test * id * cons ; sw * id * id ; pure.ite * id ; run by pure.run_fold_test
+  = quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * id * cons * pure.next ; copy * copy * id * cons * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * pure.again * cons ; id * id * id * copy ; id * sw[2, 0, 1] * id ; id * snd * id * cons ; id * pure.is.zero * id * id ; sw * id * id ; pure.ite * id ; run by pure.fold.test_def
+  = quote.pure.fold.no * quote.pure.fold.yes * quote.pure.fold.test * quote.pure.fold.yes * id * cons * pure.next ; copy * id * id * id * cons * id ; id * sw[1, 2, 3, 0] * id * id ; id * id * pure.again * cons ; id * id * id * copy ; sw * sw * id ; id * id * snd * cons ; id * sw * id ; id * pure.is.zero * id * id ; sw * id * id ; pure.ite * id ; run by pure.copy_fold_yes
+  = quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; id * id * pure.again * cons * id ; id * id * id * cons ; id * id * id * copy ; id * sw[2, 0, 1] * id ; id * snd * id * cons ; id * pure.is.zero * id * id ; sw * id * id ; pure.ite * id ; run by pure.copy_fold_no
+  = quote.pure.fold.yes * id * quote.pure.fold.no * cons * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * pure.next ; id * id * sw * id * id * id * id ; id * cons * id * pure.again * copy ; id * id * sw[2, 0, 1] * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 3, 0] * id ; id * cons * id * id * cons ; sw * id * id * id ; snd * id * id * cons ; pure.is.zero * id * id * id ; pure.ite * id ; run by copy_cons
+  = quote.pure.fold.yes * id * quote.pure.fold.no * cons * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * pure.next ; id * id * sw * id * id * id * id ; id * cons * id * pure.again * copy ; id * id * sw[2, 0, 1] * id ; id * copy * pure.is.zero * id * id * id ; sw[1, 3, 0, 4, 5, 2] * id ; del * pure.ite * id * cons ; id * cons ; run by snd_cons
+  = quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; id * id * pure.again * cons * copy ; id * sw[3, 0, 1, 2] * id ; id * pure.is.zero * id * id * cons ; sw * id * id * id ; pure.ite * cons ; run by copy_del_l
+  = id * sw[2, 0, 1] ; quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * copy * cons ; id * id * sw[4, 0, 1, 2, 3] * sw ; id * id * pure.next * pure.again * cons * pure.next ; id * sw * id * id * id ; id * pure.is.zero * id * id * cons ; sw * id * id * id ; pure.ite * cons ; run by pure.copy_next
+  = id * sw[2, 0, 1] ; quote.pure.no * quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * copy * cons ; id * id * id * sw[4, 0, 1, 2, 3] * sw ; pure.ite * del * pure.again * cons * pure.next ; id * id * cons ; id * cons ; run by pure.is_zero_next
+  = quote.pure.no * quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.ite * pure.again * cons * id ; id * id * cons ; id * cons ; run by copy_del_l
+  = quote.pure.fold.yes * quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; del * id * pure.again * cons * id ; id * id * cons ; id * cons ; run by pure.if_false
+  = quote.pure.fold.no * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; id * pure.again * cons * id ; id * id * cons ; id * cons ; run by pure.del_fold_yes
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * id ; id * cons ; cons ; pure.fold.no by pure.run_fold_no
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * id ; id * cons ; cons ; copy ; fst * snd ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by pure.fold.no_def
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * id ; copy * cons ; id * id * copy ; id * sw * id ; cons * cons ; fst * snd ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by copy_cons
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * id ; copy * cons ; id * id * copy ; id * sw * id ; id * del * cons ; id * snd ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by fst_cons
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * id ; copy * cons ; id * cons ; id * snd ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by copy_del_l
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * id ; copy * cons ; id * del * copy ; id * fst * snd ; id * copy * pure.before ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by snd_cons
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * id ; id * cons ; id * copy ; id * fst * snd ; id * copy * pure.before ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by copy_del_r
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * copy ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; id * fst * snd ; id * copy * pure.before ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by copy_cons
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * copy ; id * sw * id ; id * del * copy * id ; id * copy * cons ; sw * id * id ; fst * id * copy * snd ; sw[2, 0, 1] * id * id ; snd * id * pev * pure.before ; snd * id * cons ; id * run ; run by fst_cons
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * id ; id * copy * id ; id * copy * cons ; sw * id * id ; fst * id * copy * snd ; sw[2, 0, 1] * id * id ; snd * id * pev * pure.before ; snd * id * cons ; id * run ; run by copy_del_l
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * pure.before ; id * copy * id ; id * sw * id ; id * del * copy * id ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by snd_cons
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * pure.next ; pure.again * cons * pure.before ; id * copy * id ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by copy_del_r
+  = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * cons * id ; pure.again * cons * id ; id * copy * id ; sw * id * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by pure.before_next
+  = quote.pure.fold.test * copy * quote.pure.fold.yes * quote.pure.fold.no * cons * id ; sw * sw[1, 2, 0] * id * id ; id * pure.again * id * copy * id ; id * sw[2, 0, 1] * id * id ; cons * id * cons * id ; fst * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by copy_cons
+  = quote.pure.fold.test * copy * quote.pure.fold.yes * quote.pure.fold.no * cons * id ; sw * sw[1, 2, 0] * id * id ; id * pure.again * id * copy * id ; id * sw[2, 0, 1] * id * id ; id * del * id * cons * id ; id * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by fst_cons
+  = quote.pure.fold.test * copy * quote.pure.fold.yes * quote.pure.fold.no * cons * id ; sw * sw[1, 2, 0] * id * id ; id * pure.again * cons * id ; id * id * copy * id ; sw[2, 0, 1] * id * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by copy_del_l
+  = copy * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * cons * id ; id * copy * pure.again * copy * id ; sw[1, 4, 0, 3, 2] * id * id ; cons * id * id * cons * id ; snd * id * pev * id ; snd * id * cons ; id * run ; run by copy_cons
+  = copy * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * cons * id ; id * copy * pure.again * copy * id ; id * id * sw[2, 1, 0] * id * id ; id * del * snd * id * cons * id ; id * id * pev * id ; sw * id * id ; id * id * cons ; id * run ; run by snd_cons
+  = quote.pure.fold.test * copy * quote.pure.fold.yes * quote.pure.fold.no * cons * id ; sw * sw[1, 2, 0] * id * id ; id * pure.again * id * copy * id ; id * sw[2, 0, 1] * id * id ; id * snd * id * cons * id ; id * id * pev * id ; sw * id * id ; id * id * cons ; id * run ; run by copy_del_l
+  = copy * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * copy * copy * id ; id * sw[4, 6, 1, 2, 3, 0, 5] * id * id ; id * cons * pure.again * id * cons * id ; id * snd * id * cons * id ; id * id * pev * id ; sw * id * id ; id * id * cons ; id * run ; run by copy_cons
+  = quote.pure.fold.test * copy * quote.pure.fold.yes * quote.pure.fold.no * copy * copy * id ; sw[1, 5, 0, 3, 4, 7, 2, 6] * id * id ; id * del * pure.again * id * id * cons * id ; id * sw * id * id * id ; id * id * id * cons * id ; id * id * pev * id ; sw * id * id ; id * id * cons ; id * run ; run by snd_cons
+  = quote.pure.fold.test * quote.pure.fold.yes * copy * quote.pure.fold.no * id * copy * id ; sw[2, 0, 1] * sw[1, 3, 0, 2] * id * id ; id * pure.again * id * id * cons * id ; id * sw * id * id * id ; id * id * id * cons * id ; id * id * pev * id ; sw * id * id ; id * id * cons ; id * run ; run by copy_del_l
+  = quote.pure.fold.test * quote.pure.fold.yes * copy * quote.pure.fold.no * id * copy * id ; sw[2, 0, 1] * sw[1, 4, 0, 2, 3] * id ; id * pure.again * id * id * cons * id ; id * sw * id * id * id ; id * id * id * cons * id ; sw * id * id * id ; id * id * pev * id ; id * id * cons ; id * run ; run by -copy_comm
+  = copy * quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no * id * copy * id ; sw * id * id * id * sw[2, 0, 1] * id ; id * id * pure.again * id * cons * id ; id * sw[2, 1, 0] * id * id ; id * id * id * cons * id ; id * id * pev * id ; sw * id * id ; id * id * cons ; id * run ; run by -copy_comm
+  = copy * pure.fold.program * id * copy * id ; sw[1, 2, 0] * sw[2, 0, 1] * id ; id * id * id * id * cons * id ; id * sw[2, 0, 1] * id * id ; id * id * id * cons * id ; id * id * pev * id ; sw * id * id ; id * id * cons ; id * run ; run by -pure.fold.program_def
+  = copy * id * copy * id ; sw[1, 4, 0, 2, 3] * id ; id * id * pure.fold.of * id ; sw * id * id ; id * id * cons ; id * run ; run by -pure.fold.of_def
+
+rewrite pure.copy_recr_program :
+  pure.recr.program ; copy
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no ; pure.again ; copy by pure.recr.program_def
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no ; copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; pure.again * pure.again by pure.copy_again
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test ; id * copy * copy * id ; id * id * sw[1, 3, 0, 2] ; pure.again * pure.again by pure.copy_recr_test
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes ; id * id * copy * id * id ; id * id * id * sw[1, 2, 0] ; pure.again * pure.again by pure.copy_recr_yes
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no ; pure.again * pure.again by pure.copy_recr_no
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * pure.recr.program ; pure.again * id by -pure.recr.program_def
+  = pure.recr.program * pure.recr.program by -pure.recr.program_def
+
+rewrite pure.del_recr_program :
+  pure.recr.program ; del
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no ; pure.again ; del by pure.recr.program_def
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no ; del * del * del by pure.del_again
+  = quote.pure.recr.yes * quote.pure.recr.no ; del * del by pure.del_recr_test
+  = quote.pure.recr.no ; del by pure.del_recr_yes
+  = id0 by pure.del_recr_no
+
+rewrite pure.copy_recr_of :
+  pure.recr.of ; copy
+  = pure.recr.program * id * cons ; id * cons ; pev ; copy by pure.recr.of_def
+  = id * cons * pure.recr.program ; cons * copy ; sw * id ; id * copy * id ; id * id * sw ; pev * pev by copy_pev
+  = pure.recr.program * pure.recr.program * id * cons ; id * id * cons ; id * id * copy ; id * sw * id ; pev * pev by pure.copy_recr_program
+  = pure.recr.program * pure.recr.program * copy * cons ; id * id * id * id * copy ; id * id * id * sw * id ; id * id * cons * cons ; id * sw * id ; pev * pev by copy_cons
+  = pure.recr.program * pure.recr.program * copy * copy * copy ; id * sw * sw[1, 3, 0, 2] * id ; id * id * id * cons * id * cons ; id * id * sw * id * id ; id * cons * id * cons ; pev * pev by copy_cons
+  = pure.recr.program * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * id * cons * pure.recr.of ; id * cons * id ; pev * id by -pure.recr.of_def
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; pure.recr.of * pure.recr.of by -pure.recr.of_def
+
+rewrite pure.del_recr_of :
+  pure.recr.of ; del
+  = pure.recr.program * id * cons ; id * cons ; pev ; del by pure.recr.of_def
+  = id * cons * pure.recr.program ; cons * del ; del by del_pev
+  = id * cons ; cons ; del by pure.del_recr_program
+  = del * cons ; del by del_cons
+  = del * del * del by del_cons
+
+rewrite pure.recr_zero :
+  pure.recr.of * pure.zero ; run
+  = pure.recr.program * id * pure.zero * cons ; id * id * sw ; id * cons * id ; pev * id ; run by pure.recr.of_def
+  = pure.recr.program * id * pure.zero * cons ; id * id * sw ; id * cons * id ; id * cons ; run by run_pev
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * pure.zero * id * cons ; pure.again * id * cons ; id * sw ; id * cons ; run by pure.recr.program_def
+  = pure.zero * quote.pure.recr.test * quote.pure.recr.yes * id * quote.pure.recr.no * cons ; id * id * id * id * sw ; id * copy * copy * cons * copy ; sw[1, 3, 5, 0, 6, 2, 4] * id ; id * id * cons * id * pure.again ; id * id * copy * id * id ; id * sw * sw[1, 2, 0] ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.recr.test * quote.pure.recr.yes * pure.zero * quote.pure.recr.no * id * quote.pure.recr.test * cons ; id * id * id * id * id * sw ; id * copy * id * copy * cons * id ; sw * sw[2, 4, 1, 5, 0, 3] ; id * id * id * cons * pure.again ; id * id * id * copy * id ; id * id * sw * sw ; id * run * id * cons ; sw * id * id ; pure.ite * id ; run by pure.copy_recr_test
+  = pure.zero * quote.pure.recr.yes * id * quote.pure.recr.no * cons * quote.pure.recr.test ; id * id * id * sw * id ; id * copy * cons * copy * id ; sw[1, 4, 3, 0, 6, 2, 5] ; id * id * cons * pure.again ; id * id * copy * id ; sw[2, 0, 1] * sw ; pure.recr.test * id * id * cons ; pure.ite * id ; run by pure.run_recr_test
+  = pure.zero * quote.pure.recr.yes * id * quote.pure.recr.no * cons * quote.pure.recr.test ; id * id * id * sw * id ; id * copy * cons * copy * id ; sw[1, 4, 3, 0, 6, 2, 5] ; id * id * cons * pure.again ; id * id * copy * id ; id * sw * sw ; id * snd * id * cons ; id * pure.is.zero * id * id ; sw * id * id ; pure.ite * id ; run by pure.recr.test_def
+  = pure.zero * quote.pure.recr.no * id * quote.pure.recr.yes * cons * quote.pure.recr.test * quote.pure.recr.yes ; id * id * id * sw * id * id ; id * copy * cons * id * id * id ; sw[1, 3, 0, 4, 5, 6, 2] ; id * cons * id * pure.again ; id * copy * id * id ; sw * sw[1, 2, 0] ; snd * id * id * cons ; pure.is.zero * id * id * id ; id * sw * id ; pure.ite * id ; run by pure.copy_recr_yes
+  = quote.pure.recr.yes * pure.zero * id * quote.pure.recr.test * quote.pure.recr.yes * cons * quote.pure.recr.no * quote.pure.recr.no ; id * id * id * sw[2, 0, 1] * id * id ; id * id * cons * pure.again * id ; id * sw * id * id ; id * cons * id * id ; id * copy * id * id ; sw * sw[2, 1, 0] ; snd * id * id * cons ; pure.is.zero * id * id * id ; pure.ite * id ; run by pure.copy_recr_no
+  = quote.pure.recr.yes * pure.zero * id * quote.pure.recr.no * quote.pure.recr.test * cons * quote.pure.recr.yes * quote.pure.recr.no ; id * id * id * sw[2, 0, 1] * id * id ; id * copy * cons * id * pure.again ; sw * sw[1, 2, 3, 0] ; id * id * copy * id * id * id ; sw[2, 0, 1] * sw[1, 2, 0] * id ; cons * id * id * id * cons ; snd * id * id * cons ; pure.is.zero * id * id * id ; pure.ite * id ; run by copy_cons
+  = quote.pure.recr.yes * pure.zero * quote.pure.recr.no * id * quote.pure.recr.test * quote.pure.recr.yes * cons * quote.pure.recr.no ; id * id * id * id * sw[2, 0, 1] * id ; id * copy * id * cons * pure.again ; sw * sw[1, 2, 3, 0] ; pure.is.zero * id * id * copy * id * id ; id * id * id * id * sw * id ; pure.ite * del * id * cons ; id * cons ; run by snd_cons
+  = quote.pure.recr.yes * pure.zero * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons ; id * copy * id * pure.again * cons ; sw * sw[1, 2, 3, 0] ; pure.is.zero * id * id * id * cons ; pure.ite * cons ; run by copy_del_l
+  = pure.zero * quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * pure.zero * id * cons ; pure.is.zero * id * id * pure.again * id * cons ; id * id * id * id * sw ; pure.ite * id * cons ; id * cons ; run by pure.copy_zero
+  = quote.pure.yes * quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * pure.zero * id * cons ; pure.ite * pure.again * id * cons ; id * id * sw ; id * id * cons ; id * cons ; run by pure.is_zero_zero
+  = quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * pure.zero * id * cons ; id * del * pure.again * id * cons ; id * id * sw ; id * id * cons ; id * cons ; run by pure.if_true
+  = quote.pure.recr.yes * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * pure.zero * id * cons ; id * pure.again * id * cons ; id * id * sw ; id * id * cons ; id * cons ; run by pure.del_recr_no
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * pure.zero * cons ; id * id * id * id * sw ; pure.again * cons * id ; id * cons ; cons ; pure.recr.yes by pure.run_recr_yes
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * pure.zero * cons ; id * id * id * id * sw ; pure.again * cons * id ; id * cons ; cons ; snd ; fst ; snd ; fst by pure.recr.yes_def
+  = id * pure.zero * cons * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no ; id * sw * id * id * id ; cons * id * pure.again ; cons * del ; fst ; snd ; fst by snd_cons
+  = quote.pure.recr.test * id * quote.pure.recr.yes * cons * quote.pure.recr.no * pure.zero ; id * id * sw * id * id ; del * cons * del * del * id ; cons ; fst ; snd ; fst by pure.del_again
+  = quote.pure.recr.yes * id * quote.pure.recr.no * cons * pure.zero ; id * id * sw * id ; del * cons * del * id ; cons ; fst ; snd ; fst by pure.del_recr_test
+  = id * quote.pure.recr.no * cons * pure.zero ; id * sw * id ; cons * del * id ; cons ; fst ; snd ; fst by pure.del_recr_yes
+  = id * cons * pure.zero ; cons * id ; cons ; fst ; snd ; fst by pure.del_recr_no
+  = pure.zero * id * cons ; del * cons ; snd ; fst by fst_cons
+  = id * cons ; cons ; snd ; fst by pure.del_zero
+  = del * cons ; fst by snd_cons
+  = del * id * del by fst_cons
+
+rewrite pure.recr_next :
+  pure.recr.of * pure.next ; run
+  = pure.recr.program * id * cons * pure.next ; id * cons * id ; pev * id ; run by pure.recr.of_def
+  = pure.recr.program * id * cons * pure.next ; id * cons * id ; id * cons ; run by run_pev
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons * pure.next ; pure.again * cons * id ; id * cons ; run by pure.recr.program_def
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons * pure.next ; copy * copy * copy * cons * id ; id * sw[1, 3, 0, 2] * id * id * id ; id * id * id * pure.again * cons ; id * id * id * id * copy ; id * sw[3, 0, 1, 2] * id ; run * id * id * cons ; pure.ite * id ; run by pure.run_again
+  = quote.pure.recr.yes * quote.pure.recr.test * quote.pure.recr.no * quote.pure.recr.test * id * cons * pure.next ; copy * id * copy * id * cons * id ; id * sw[1, 2, 4, 0, 3] * id * id ; id * id * id * pure.again * cons ; id * id * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * run * id * cons ; sw * id * id ; pure.ite * id ; run by pure.copy_recr_test
+  = quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * id * cons * pure.next ; copy * copy * id * cons * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * pure.again * cons ; id * id * id * copy ; id * sw[2, 0, 1] * id ; id * pure.recr.test * id * cons ; sw * id * id ; pure.ite * id ; run by pure.run_recr_test
+  = quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * id * cons * pure.next ; copy * copy * id * cons * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * pure.again * cons ; id * id * id * copy ; id * sw[2, 0, 1] * id ; id * snd * id * cons ; id * pure.is.zero * id * id ; sw * id * id ; pure.ite * id ; run by pure.recr.test_def
+  = quote.pure.recr.no * quote.pure.recr.yes * quote.pure.recr.test * quote.pure.recr.yes * id * cons * pure.next ; copy * id * id * id * cons * id ; id * sw[1, 2, 3, 0] * id * id ; id * id * pure.again * cons ; id * id * id * copy ; sw * sw * id ; id * id * snd * cons ; id * sw * id ; id * pure.is.zero * id * id ; sw * id * id ; pure.ite * id ; run by pure.copy_recr_yes
+  = quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons * pure.next ; id * id * pure.again * cons * id ; id * id * id * cons ; id * id * id * copy ; id * sw[2, 0, 1] * id ; id * snd * id * cons ; id * pure.is.zero * id * id ; sw * id * id ; pure.ite * id ; run by pure.copy_recr_no
+  = quote.pure.recr.yes * id * quote.pure.recr.no * cons * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * pure.next ; id * id * sw * id * id * id * id ; id * cons * id * pure.again * copy ; id * id * sw[2, 0, 1] * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 3, 0] * id ; id * cons * id * id * cons ; sw * id * id * id ; snd * id * id * cons ; pure.is.zero * id * id * id ; pure.ite * id ; run by copy_cons
+  = quote.pure.recr.yes * id * quote.pure.recr.no * cons * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * pure.next ; id * id * sw * id * id * id * id ; id * cons * id * pure.again * copy ; id * id * sw[2, 0, 1] * id ; id * copy * pure.is.zero * id * id * id ; sw[1, 3, 0, 4, 5, 2] * id ; del * pure.ite * id * cons ; id * cons ; run by snd_cons
+  = quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons * pure.next ; id * id * pure.again * cons * copy ; id * sw[3, 0, 1, 2] * id ; id * pure.is.zero * id * id * cons ; sw * id * id * id ; pure.ite * cons ; run by copy_del_l
+  = id * sw[2, 0, 1] ; quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * copy * cons ; id * id * sw[4, 0, 1, 2, 3] * sw ; id * id * pure.next * pure.again * cons * pure.next ; id * sw * id * id * id ; id * pure.is.zero * id * id * cons ; sw * id * id * id ; pure.ite * cons ; run by pure.copy_next
+  = id * sw[2, 0, 1] ; quote.pure.no * quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * copy * cons ; id * id * id * sw[4, 0, 1, 2, 3] * sw ; pure.ite * del * pure.again * cons * pure.next ; id * id * cons ; id * cons ; run by pure.is_zero_next
+  = quote.pure.no * quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons * pure.next ; pure.ite * pure.again * cons * id ; id * id * cons ; id * cons ; run by copy_del_l
+  = quote.pure.recr.yes * quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons * pure.next ; del * id * pure.again * cons * id ; id * id * cons ; id * cons ; run by pure.if_false
+  = quote.pure.recr.no * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons * pure.next ; id * pure.again * cons * id ; id * id * cons ; id * cons ; run by pure.del_recr_yes
+  = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons * pure.next ; pure.again * cons * id ; id * cons ; cons ; pure.recr.no by pure.run_recr_no
+  = text.same * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * cons * pure.next ; id * pure.again * cons * id ; id * id * cons ; id * cons ; id * copy ; id * fst * snd ; id * id * copy ; id * id * fst * snd ; id * id * copy * pure.before ; id * sw * id * id ; id * fst * id * copy * id ; sw[3, 1, 0, 2] * id * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by pure.recr.no_def
+  = text.same * id * cons * quote.pure.recr.test * quote.pure.recr.yes * pure.next * quote.pure.recr.no ; id * id * id * sw[2, 0, 1] * id ; id * cons * id * pure.again ; id * cons * copy ; id * sw * id ; id * id * copy * id ; id * id * id * sw ; id * cons * cons ; id * fst * snd ; id * id * copy ; id * id * fst * snd ; id * id * copy * pure.before ; id * sw * id * id ; id * fst * id * copy * id ; sw[3, 1, 0, 2] * id * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by copy_cons
+  = text.same * id * cons * quote.pure.recr.test * quote.pure.recr.yes * pure.next * quote.pure.recr.no ; id * id * id * sw[2, 0, 1] * id ; id * cons * id * pure.again ; id * cons * copy ; id * copy * id * id ; id * id * sw[1, 2, 0] ; id * del * id * cons ; id * id * snd ; id * id * copy ; id * id * fst * snd ; id * id * copy * pure.before ; id * sw * id * id ; id * fst * id * copy * id ; sw[3, 1, 0, 2] * id * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by fst_cons
+  = text.same * id * cons * quote.pure.recr.test * quote.pure.recr.yes * pure.next * quote.pure.recr.no ; id * id * id * sw[2, 0, 1] * id ; id * cons * id * pure.again ; id * cons * copy ; id * sw[2, 0, 1] ; id * cons * id ; id * snd * id ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * copy * id * pure.before ; sw * id * id * id ; fst * id * copy * id * id ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by copy_del_l
+  = text.same * id * cons * quote.pure.recr.test * quote.pure.recr.yes * pure.next * quote.pure.recr.no ; id * id * id * sw[2, 0, 1] * id ; id * cons * id * pure.again ; id * cons * copy ; id * sw[2, 0, 1] ; id * del * copy * id ; id * id * sw ; id * fst * id * snd ; id * copy * id * pure.before ; sw * id * id * id ; fst * id * copy * id * id ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by snd_cons
+  = text.same * id * cons * quote.pure.recr.test * quote.pure.recr.yes * pure.next * quote.pure.recr.no ; id * id * id * sw[2, 0, 1] * id ; id * cons * id * pure.again ; id * cons * id ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * copy * id * pure.before ; sw * id * id * id ; fst * id * copy * id * id ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by copy_del_r
+  = text.same * id * quote.pure.recr.test * cons * quote.pure.recr.yes * quote.pure.recr.no * pure.next ; id * id * sw * id * id * id ; id * cons * pure.again * copy ; id * id * sw * id ; id * copy * id * id * id ; id * id * sw[1, 2, 0] * id ; id * cons * id * cons ; id * fst * id * snd ; id * copy * id * pure.before ; sw * id * id * id ; fst * id * copy * id * id ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by copy_cons
+  = text.same * id * quote.pure.recr.test * cons * quote.pure.recr.yes * quote.pure.recr.no * pure.next ; id * id * sw * id * id * id ; id * cons * pure.again * copy ; id * sw[2, 0, 1] * id ; id * del * copy * id * id ; id * id * sw * id ; id * copy * id * cons ; sw * id * id * id ; fst * id * copy * id * snd ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * pure.before ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by fst_cons
+  = text.same * id * quote.pure.recr.test * cons * quote.pure.recr.yes * quote.pure.recr.no * pure.next ; id * id * sw * id * id * id ; id * cons * pure.again * id ; id * copy * id * id ; id * id * sw * id ; id * copy * id * cons ; sw * id * id * id ; fst * id * copy * id * snd ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * pure.before ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by copy_del_l
+  = text.same * id * quote.pure.recr.test * cons * quote.pure.recr.yes * quote.pure.recr.no * pure.next ; id * id * sw * id * id * id ; id * cons * pure.again * pure.before ; id * copy * id * id ; id * sw * id * id ; id * del * copy * id * id ; sw * id * id * id ; fst * id * copy * id * id ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by snd_cons
+  = text.same * id * quote.pure.recr.test * cons * quote.pure.recr.yes * quote.pure.recr.no * pure.next ; id * id * sw * id * id * id ; id * cons * pure.again * pure.before ; id * copy * id * id ; sw * id * id * id ; fst * id * copy * id * id ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by copy_del_r
+  = text.same * id * quote.pure.recr.test * cons * quote.pure.recr.yes * quote.pure.recr.no * id ; id * id * sw * id * id * id ; id * cons * pure.again * id ; id * copy * id * id ; sw * id * id * id ; fst * id * copy * id * id ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by pure.before_next
+  = copy * text.same * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * cons * id ; id * sw * id * id * id * id * id ; id * id * id * pure.again * copy * id ; id * sw[3, 0, 2, 1] * id * id ; cons * id * id * cons * id ; fst * id * id * copy * id ; id * sw[2, 0, 1] * id * id ; id * snd * id * pev * id ; sw * id * id * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by copy_cons
+  = copy * text.same * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * cons * id ; id * sw * id * id * id * id * id ; id * id * id * pure.again * copy * id ; id * sw[3, 0, 2, 1] * id * id ; id * del * id * id * cons * id ; id * id * id * copy * id ; id * sw[2, 0, 1] * id * id ; id * snd * id * pev * id ; sw * id * id * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by fst_cons
+  = copy * text.same * quote.pure.recr.test * cons * quote.pure.recr.yes * quote.pure.recr.no * id ; id * sw * sw * id * id * id ; id * id * cons * pure.again * id ; id * id * copy * id * id ; sw[2, 0, 1] * sw * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by copy_del_l
+  = copy * text.same * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * cons * id ; id * copy * id * pure.again * copy * id ; id * id * sw[3, 1, 2, 0] * id * id ; id * cons * id * id * cons * id ; sw * id * id * id * id ; snd * id * id * pev * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run by copy_cons
+  = copy * text.same * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * cons * id ; id * sw * id * id * id * id * id ; id * id * copy * pure.again * copy * id ; id * sw * sw[2, 1, 0] * id * id ; id * del * id * snd * id * cons * id ; id * id * id * pev * id ; id * sw * id * id ; id * id * text.fork * id ; sw * id * id ; id * id * cons ; id * run ; run by snd_cons
+  = copy * text.same * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * cons * id ; id * sw * id * id * id * id * id ; id * id * id * pure.again * copy * id ; id * id * sw[2, 1, 0] * id * id ; id * id * snd * id * cons * id ; id * id * id * pev * id ; id * sw * id * id ; id * id * text.fork * id ; sw * id * id ; id * id * cons ; id * run ; run by copy_del_l
+  = text.same * copy * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * copy * copy * id ; sw * sw[4, 6, 1, 2, 3, 0, 5] * id * id ; id * id * cons * pure.again * id * cons * id ; id * id * snd * id * cons * id ; id * id * id * pev * id ; id * sw * id * id ; id * id * text.fork * id ; sw * id * id ; id * id * cons ; id * run ; run by copy_cons
+  = text.same * copy * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * copy * copy * id ; sw * sw[4, 1, 2, 3, 0] * sw * id * id ; id * id * del * pure.again * id * id * cons * id ; id * id * sw[2, 0, 1] * id * id ; id * id * id * id * cons * id ; id * id * id * pev * id ; id * sw * id * id ; id * id * text.fork * id ; sw * id * id ; id * id * cons ; id * run ; run by snd_cons
+  = copy * text.same * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * copy * id ; id * sw * id * id * id * sw * id * id ; id * id * id * pure.again * id * cons * id ; id * id * sw[2, 1, 0] * id * id ; id * id * id * id * cons * id ; id * id * id * pev * id ; id * sw * id * id ; id * id * text.fork * id ; sw * id * id ; id * id * cons ; id * run ; run by copy_del_l
+  = text.same * quote.pure.recr.test * quote.pure.recr.yes * copy * quote.pure.recr.no * id * copy * id ; id * sw[2, 0, 1] * sw[1, 4, 0, 2, 3] * id ; id * id * pure.again * id * id * cons * id ; sw * sw * id * id * id ; id * id * id * id * cons * id ; sw[2, 0, 1] * id * id * id ; id * id * id * pev * id ; id * id * text.fork * id ; id * id * cons ; id * run ; run by -copy_comm
+  = copy * text.same * quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no * id * copy * id ; sw[1, 2, 0] * id * id * id * sw[2, 0, 1] * id ; id * id * id * pure.again * id * cons * id ; id * id * sw[2, 1, 0] * id * id ; id * id * id * id * cons * id ; id * sw * id * id * id ; id * id * id * pev * id ; id * id * text.fork * id ; sw * id * id ; id * id * cons ; id * run ; run by -copy_comm
+  = copy * text.same * pure.recr.program * id * copy * id ; sw[1, 2, 0] * id * sw[2, 0, 1] * id ; id * id * id * id * id * cons * id ; id * id * sw[2, 1, 0] * id * id ; id * id * id * id * cons * id ; id * sw * id * id * id ; id * id * id * pev * id ; id * id * text.fork * id ; sw * id * id ; id * id * cons ; id * run ; run by -pure.recr.program_def
+  = text.same * copy * id * copy * id ; sw[2, 0, 5, 1, 3, 4] * id ; id * id * id * pure.recr.of * id ; id * sw * id * id ; id * id * text.fork * id ; sw * id * id ; id * id * cons ; id * run ; run by -pure.recr.of_def
+
+# --- foldl(g, s, empty) = s, and foldl(g, s, (a . rest)) = foldl(g, g(s . a), rest), for every g, s, a and rest
+rewrite pure.foldl_zero :
+  id * id * pure.zero ; pure.foldl
+  = quote.pure.shape.list * text.same * pure.zero * quote.pure.foldl.step * id * id ; id * id * id * pev * id ; id * id * sw * id ; pure.fold.of * id * id ; run * id ; run by pure.foldl_def
+  = sw ; quote.pure.shape.list * text.same * quote.pure.foldl.step * id * id ; id * id * sw * id ; del * run * pev ; id * del by pure.fold_zero
+  = quote.pure.foldl.step * id * text.same * id ; pev * run ; del * id by pure.del_shape_list
+  = text.same * del * id * quote.pure.foldl.step ; run * del by del_pev
+  = text.same * del * id ; run by pure.del_foldl_step
+  = del * id by run_text.same
+
+rewrite pure.foldl_next :
+  id * id * cons ; id * id * pure.next ; pure.foldl
+  = quote.pure.shape.list * text.same * quote.pure.foldl.step * id * id * cons ; id * id * id * id * sw ; id * id * pev * pure.next * id ; pure.fold.of * id * id ; run * id ; run by pure.foldl_def
+  = quote.pure.shape.list * text.same * quote.pure.foldl.step * id * id * cons ; id * id * id * id * sw ; copy * id * pev * id * id ; sw * id * id * id * id ; id * id * id * copy * id * id ; id * sw[3, 0, 1, 2] * id * id ; id * id * pure.fold.of * id * id ; sw * id * id * id ; id * id * cons * id ; id * run * id ; run * id ; run by pure.fold_next
+  = quote.pure.shape.list * text.same * quote.pure.foldl.step * id * quote.pure.shape.list * id * cons ; id * id * id * id * id * sw ; id * id * pev * id * id * id ; id * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * id * id ; id * pure.fold.of * id * id * id ; id * sw * id * id ; id * id * cons * id ; id * run * id ; run * id ; run by pure.copy_shape_list
+  = text.same * quote.pure.foldl.step * id * quote.pure.shape.list * id * cons ; id * id * id * id * sw ; id * pev * id * id * id ; id * copy * id * id * id ; sw[2, 3, 0, 1] * id * id ; id * pure.fold.of * id * id ; id * cons * id ; id * pure.shape.list * id ; run * id ; run by pure.run_shape_list
+  = text.same * quote.pure.foldl.step * id * quote.pure.shape.list * id * cons ; id * id * id * id * sw ; id * pev * id * id * id ; id * copy * id * id * id ; sw[2, 3, 0, 1] * id * id ; id * pure.fold.of * id * id ; id * cons * id ; id * copy * id ; id * fst * snd * id ; id * id * copy * id ; id * sw * id * id ; id * fst * id * snd * id ; id * id * run * id ; id * cons * id ; run * id ; run by pure.shape.list_def
+  = text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * cons ; id * id * sw[2, 0, 1] * sw ; id * copy * id * id * id * id * id ; sw[2, 3, 0, 4, 1] * id * id * id ; pev * id * id * pev * id * id ; id * sw * id * id * id ; id * pure.fold.of * id * id ; id * cons * id ; id * copy * id ; id * fst * snd * id ; id * id * copy * id ; id * sw * id * id ; id * fst * id * snd * id ; id * id * run * id ; id * cons * id ; run * id ; run by copy_pev
+  = text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * cons ; id * id * id * sw * sw ; id * copy * id * id * id * id * id ; sw[2, 0, 4, 3, 1] * id * id * id ; id * id * id * id * pev * id * id ; id * sw[1, 2, 0] * id * id * id ; id * id * pure.fold.of * id * id ; id * id * cons * id ; id * id * copy * id ; id * id * fst * snd * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * fst * id * snd * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by run_pev
+  = text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * cons ; id * id * id * sw * id * id ; id * copy * id * id * id * id * copy ; sw[2, 0, 4, 3, 1] * id * sw * id ; id * id * id * id * pev * id * id * id ; id * sw[1, 2, 0] * id * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * copy * id * id * id ; id * id * id * sw * sw ; id * id * cons * cons * id ; id * id * fst * snd * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * fst * id * snd * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by copy_cons
+  = id * sw[1, 2, 0] ; text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * cons * id ; id * id * sw[2, 0, 3, 1] * id ; id * copy * id * id * copy * id * id ; sw[2, 5, 3, 0, 4, 1] * sw * id ; id * del * id * id * id * pev * id * id ; id * id * sw * id * id * id ; id * id * pure.fold.of * id * id ; id * id * copy * id * id ; id * id * id * cons * id ; id * id * id * snd * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * fst * id * snd * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by fst_cons
+  = text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * cons ; id * id * id * sw * sw ; id * copy * id * id * id * id * id ; sw[2, 0, 4, 3, 1] * id * id * id ; id * id * id * id * pev * id * id ; id * sw[1, 2, 0] * id * id * id ; id * id * pure.fold.of * id * id ; id * id * copy * id * id ; id * id * id * cons * id ; id * id * id * snd * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * fst * id * snd * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by copy_del_l
+  = text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * cons ; id * copy * id * id * id * id * copy ; sw[2, 0, 3, 1] * id * id * sw * id ; id * id * id * pev * id * fst * id * snd ; id * sw * id * id * id * id * id ; id * pure.fold.of * id * id * id * id ; id * copy * id * id * id * id ; id * sw[1, 2, 3, 0] * sw ; id * del * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by snd_cons
+  = text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * cons ; id * id * id * sw * sw ; id * copy * id * id * id * copy * id ; sw[2, 0, 4, 3, 1] * id * id * id * id ; id * id * id * id * pev * fst * snd * id ; id * sw[1, 2, 0] * id * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * sw * id * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by copy_del_r
+  = text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * copy * copy ; id * id * sw[2, 0, 1] * sw[1, 3, 0, 2] * id ; id * copy * id * id * id * cons * id * cons ; sw[2, 0, 3, 4, 1] * id * id * sw ; id * id * id * id * pev * fst * snd * id ; id * sw[1, 2, 0] * id * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * sw * id * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by copy_cons
+  = id * id * sw ; text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * copy * copy ; id * id * sw[4, 2, 0, 1, 6, 3, 7, 5] ; id * copy * del * id * id * id * id * id * cons ; sw[2, 0, 3, 4, 1] * id * id * sw ; id * id * id * id * pev * id * snd * id ; id * sw[1, 2, 0] * id * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * sw * id * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by fst_cons
+  = text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * copy * id ; id * id * id * sw * sw * id * id ; id * copy * id * id * id * id * id * cons ; sw[2, 0, 4, 3, 1] * id * id * sw ; id * id * id * id * pev * id * snd * id ; id * sw[1, 2, 0] * id * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * sw * id * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by copy_del_l
+  = id * sw * id ; text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * copy * id * id ; id * id * sw[4, 0, 2, 1, 3] * id * id ; id * copy * del * id * id * id * id * id * id ; sw[2, 0, 4, 3, 1] * id * id * sw ; id * id * id * id * pev * id * id * id ; id * sw[1, 2, 0] * id * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * sw * id * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by snd_cons
+  = text.same * quote.pure.foldl.step * quote.pure.shape.list * copy * id * id * id ; id * id * id * sw * sw * id ; id * copy * id * id * id * id * id * id ; sw[2, 0, 4, 3, 1] * id * id * sw ; id * id * id * id * pev * id * id * id ; id * sw[1, 2, 0] * id * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * sw * id * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by copy_del_r
+  = id * sw * id ; quote.pure.foldl.step * text.same * quote.pure.shape.list * copy * quote.pure.foldl.step * id * id * id ; id * id * sw[2, 0, 3, 1] * id * sw ; id * id * id * id * pev * id * id * id ; id * sw[1, 2, 0] * id * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * sw * id * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; run * id ; run by pure.copy_foldl_step
+  = id * sw * id ; quote.pure.shape.list * text.same * copy * quote.pure.foldl.step * id * id * id ; sw[3, 0, 1, 4, 2] * id * sw ; id * id * id * pev * id * id * id ; id * pure.fold.of * id * id * id ; id * sw * id * id ; id * id * run * id ; id * cons * id ; cons * id ; pure.foldl.step * id ; run by pure.run_foldl_step
+  = sw * id * id ; text.same * quote.pure.shape.list * id * text.same * quote.pure.foldl.step * copy * id * id ; id * sw * id * sw[2, 0, 1] * id * id ; id * id * id * id * id * pev * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * id * id * pure.fold.of * id * id ; id * id * id * sw * id ; id * id * id * id * run ; id * id * id * cons ; id * id * cons ; id * id * copy ; id * sw * id ; id * fst * id * snd ; id * id * id * copy ; id * sw[2, 0, 1] * id ; id * fst * id * id * snd ; id * text.const * id * id * id ; text.fork * id * id * id ; text.seq * id * id ; id * sw ; text.seq * id ; run by pure.foldl.step_def
+  = sw * id * id ; text.same * quote.pure.shape.list * id * text.same * quote.pure.foldl.step * copy * id * id ; id * sw * id * sw[2, 0, 1] * id * id ; id * id * id * id * id * pev * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * id * id * pure.fold.of * id * id ; id * id * id * sw * id ; id * id * id * id * run ; id * id * id * cons ; id * id * cons ; id * id * copy ; id * sw * id ; id * fst * id * snd ; id * id * id * copy ; id * sw[2, 0, 1] * id ; id * fst * id * id * snd ; id * id * id * sw ; id * text.const * id * id * id ; id * id * sw * id ; text.fork * id * id * id ; sw * id * id ; id * text.seq * id ; id * run ; run by run_text.seq
+  = sw * id * id ; text.same * quote.pure.shape.list * id * text.same * quote.pure.foldl.step * copy * id * id ; id * sw * id * sw[2, 0, 1] * id * id ; id * id * id * id * id * pev * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * id * id * pure.fold.of * id * id ; id * id * id * sw * id ; id * id * id * id * run ; id * id * id * cons ; id * id * cons ; id * id * copy ; id * sw * id ; id * fst * id * snd ; id * id * sw ; id * id * copy * id ; id * id * sw * id ; id * id * snd * fst * id ; id * id * id * text.const * id ; sw[2, 1, 0] * id * id ; id * id * text.fork * id ; id * id * run ; id * run ; run by run_text.seq
+  = sw * id * id ; text.same * quote.pure.shape.list * copy * text.same * quote.pure.foldl.step * copy * id * id ; id * sw * id * id * sw[2, 0, 1] * id * id ; run * id * id * id * id * pev * id * id ; id * sw[1, 3, 0, 2] * id * id * id ; id * id * id * pure.fold.of * id * id ; id * id * id * sw * id ; id * id * id * id * run ; id * id * id * cons ; id * id * cons ; id * id * copy ; id * sw * id ; id * fst * id * snd ; id * id * sw ; id * id * copy * id ; id * id * sw * id ; id * id * snd * fst * id ; id * id * id * text.const * id ; sw[2, 1, 0] * id * id ; id * id * id * run ; id * id * cons ; id * run ; run by run_text.fork
+  = quote.pure.shape.list * text.same * copy * quote.pure.foldl.step * copy * id * id ; sw[5, 3, 0, 1, 4, 2] * sw[1, 2, 0] ; id * id * id * id * pev * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * sw * id * id ; id * id * id * run * id ; id * id * cons * id ; id * cons * id ; id * copy * id ; sw * id * id ; fst * id * snd * id ; id * id * copy * id ; sw[3, 0, 1, 2] * id ; snd * id * id * fst * id ; id * id * id * text.const * id ; id * id * id * run ; id * id * cons ; id * run ; run by run_text.same
+  = quote.pure.shape.list * text.same * copy * quote.pure.foldl.step * copy * id * id ; sw[3, 0, 1, 6, 4, 2, 7, 5] * id ; id * id * id * del * pev * id * id * id ; id * id * id * id * id * sw ; id * pure.fold.of * id * id * id ; id * sw * id * id ; id * id * run * id ; id * cons * id ; cons * id ; copy * id ; fst * snd * id ; id * copy * id ; id * sw * id ; id * snd * fst * id ; sw * sw ; id * id * cons ; id * run ; run by run_text.const
+  = sw * id * id ; id * quote.pure.shape.list * text.same * copy * quote.pure.foldl.step * id * id ; id * sw[3, 0, 1, 4, 2] * id * id ; id * id * id * id * pev * id * id ; id * id * pure.fold.of * id * id ; id * id * sw * id ; id * id * id * run ; id * id * cons ; id * cons ; id * copy ; sw * id ; fst * id * snd ; id * id * copy ; id * sw[2, 0, 1] ; id * snd * id * fst ; sw * id * id ; id * id * cons ; id * run ; run by copy_del_r
+  = sw * id * id ; text.same * id * copy * quote.pure.shape.list * quote.pure.foldl.step * id * id ; sw[3, 1, 0, 4, 5, 2] * id * id ; copy * id * id * id * pev * id * id ; id * sw * sw * id * id * id ; id * id * id * pure.fold.of * id * id ; id * id * id * sw * id ; id * id * id * id * run ; id * id * id * cons ; id * id * id * copy ; id * sw[2, 0, 1] * id ; cons * id * cons ; fst * id * snd ; id * id * copy ; id * id * sw ; id * id * snd * fst ; id * sw * id ; id * id * cons ; sw * id ; id * run ; run by copy_cons
+  = sw * id * id ; text.same * id * copy * quote.pure.shape.list * quote.pure.foldl.step * id * id ; sw[3, 1, 0, 4, 5, 2] * id * id ; copy * id * id * id * pev * id * id ; id * sw * sw * id * id * id ; id * id * id * pure.fold.of * id * id ; id * id * id * sw * id ; id * id * id * id * run ; id * id * id * cons ; id * id * id * copy ; id * sw[2, 0, 1] * id ; id * del * id * cons ; id * id * snd ; id * id * copy ; id * id * sw ; id * id * snd * fst ; id * sw * id ; id * id * cons ; sw * id ; id * run ; run by fst_cons
+  = sw * id * id ; text.same * id * copy * quote.pure.shape.list * quote.pure.foldl.step * id * id ; sw[3, 1, 0, 4, 5, 2] * id * id ; copy * id * id * id * pev * id * id ; id * sw * sw * id * id * id ; id * id * id * pure.fold.of * id * id ; id * id * id * sw * id ; id * id * id * id * run ; id * id * id * cons ; id * id * cons ; id * id * snd ; id * id * copy ; id * id * sw ; id * id * snd * fst ; id * sw * id ; id * id * cons ; sw * id ; id * run ; run by copy_del_l
+  = text.same * quote.pure.shape.list * copy * quote.pure.foldl.step * id * id * id ; sw[3, 0, 1, 4, 2] * sw * id ; copy * id * id * pev * id * id * id ; id * id * sw * id * id * sw ; id * del * pure.fold.of * id * id * id ; id * sw * id * id ; id * id * run * id ; id * cons * id ; id * copy * id ; id * sw * id ; id * snd * fst * id ; sw * sw ; id * id * cons ; id * run ; run by snd_cons
+  = id * sw * id ; quote.pure.shape.list * text.same * copy * quote.pure.foldl.step * id * id * id ; sw[3, 0, 1, 4, 2] * id * sw ; id * id * id * pev * id * id * id ; id * pure.fold.of * id * id * id ; id * sw * id * id ; id * id * run * id ; id * cons * id ; id * copy * id ; id * sw * id ; id * snd * fst * id ; sw * sw ; id * id * cons ; id * run ; run by copy_del_r
+  = quote.pure.shape.list * text.same * copy * quote.pure.foldl.step * id * copy * id ; sw[3, 0, 1, 5, 4, 2] * sw[1, 2, 0] ; id * id * id * id * pev * id * id * id ; id * sw[2, 0, 1] * id * id * id * id ; id * id * pure.fold.of * id * id * id ; id * id * sw * id * id ; id * id * id * run * id ; id * id * id * copy * id ; id * id * id * sw[1, 2, 0] ; id * id * cons * cons ; id * id * snd * fst ; id * sw * id ; id * id * cons ; sw * id ; id * run ; run by copy_cons
+  = id * sw[2, 0, 1] ; quote.pure.shape.list * text.same * quote.pure.foldl.step * copy * id * id * copy ; id * id * id * id * sw * sw[2, 0, 1] ; id * id * pev * id * id * id * cons ; id * id * id * id * sw * id ; pure.fold.of * id * id * run ; run * id * id ; copy * id * id ; id * sw * id ; del * cons * id ; snd * id ; run by fst_cons
+  = quote.pure.shape.list * text.same * quote.pure.foldl.step * copy * id * copy * id ; id * id * id * id * sw[3, 0, 4, 1, 2] ; id * id * pev * id * id * id * cons ; id * id * id * id * sw * id ; pure.fold.of * id * id * run ; sw * id * id ; id * run * id ; cons * id ; snd * id ; run by copy_del_l
+  = id * sw * id ; quote.pure.shape.list * text.same * quote.pure.foldl.step * copy * copy * id * id ; id * id * sw[4, 0, 1, 2, 6, 5, 3] ; id * id * del * pev * id * id * cons ; id * id * id * sw * id ; pure.fold.of * id * run ; run * id ; run by snd_cons
+  = id * sw[2, 0, 1] ; quote.pure.shape.list * text.same * quote.pure.foldl.step * copy * id * cons ; id * id * id * id * sw * id ; id * id * pev * id * run ; pure.fold.of * id * id ; run * id ; run by copy_del_r
+  = quote.pure.shape.list * text.same * quote.pure.foldl.step * copy * cons * id ; id * id * id * sw * id * id ; id * id * pev * run * id ; id * id * id * sw ; pure.fold.of * id * id ; run * id ; run by -copy_comm
+  = copy * cons * id ; sw * id * id ; id * run * id ; pure.foldl by -pure.foldl_def

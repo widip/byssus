@@ -1,0 +1,33 @@
+# Which instruction does what in optimized assembly: tests.
+import lib.x86.bmi.pick
+
+rewrite pick_equal : x86_equal
+  = sw ; x86.cmpq ; x86.if_e * n.0 ; x86.set by simp(+nodefs, x86_equal_def, pick_eq)
+rewrite pick_less : x86_less
+  = sw ; x86.cmpq ; x86.if_l * n.0 ; x86.set by simp(+nodefs, x86_less_def, pick_lt)
+rule pick_below   : x86_below   = sw ; x86.cmpq ; x86.if_b * n.0 ; x86.set
+rule pick_equal32 : x86_equal32 = sw ; x86.cmpl ; x86.if_e * n.0 ; x86.set
+rule pick_less32  : x86_less32  = sw ; x86.cmpl ; x86.if_l * n.0 ; x86.set
+rule pick_below32 : x86_below32 = sw ; x86.cmpl ; x86.if_b * n.0 ; x86.set
+# --- comparing with 0 needs no constant, and no copy of what `and` gives
+rule pick_zero     : x86_low64 * n.0 ; x86_equal = x86_low64 ; copy ; x86.testq ; x86.if_e * n.0 ; x86.set
+rule pick_and_zero : x86_and * n.0 ; x86_equal   = sw ; x86.testq ; x86.if_e * n.0 ; x86.set
+# --- jumping when a test fails
+rewrite pick_not_e : x86.if_e ; x86_not
+  = x86_equal * del * del ; x86_not by x86.if_e_def
+  = x86.if_ne by -x86.if_ne_def
+rewrite pick_not_l : x86.if_l ; x86_not
+  = id * sw[2, 1, 0] ; id * del * x86_if_set ; x86_less ; x86_not by x86.if_l_def
+  = x86.if_ge by -x86.if_ge_def
+rewrite pick_not_b : x86.if_b ; x86_not
+  = id * sw[2, 1, 0] ; id * del * x86_if_set ; x86_below ; x86_not by x86.if_b_def
+  = x86.if_ae by -x86.if_ae_def
+
+# --- operands that may change places. turn_e is in pick_checked.chyp.
+rule turn_e32   : sw ; x86.cmpl ; x86.if_e = x86.cmpl ; x86.if_e
+# --- the carry flag as a number
+rewrite pick_not_c : x86.if_c ; x86_not
+  = x86.if_c ; x86.if_nc by -x86.if_nc_def
+  = x86.if_nc by x86.if_c_def
+rule pick_carry64 : x86_carry64 = sw ; x86.addq.c ; del * del * del * del * del * (x86.if_c * n.0 ; x86.set)
+rule pick_borrows64 : x86_borrows64 = sw[1, 2, 0] ; x86.sbbq.c ; del * del * del * del * del * (x86.if_c * n.0 ; x86.set)

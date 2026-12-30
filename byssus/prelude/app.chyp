@@ -1,0 +1,190 @@
+# What an app needs from the system, with strings (string.chyp) and no addresses: its arguments, what comes in, files,
+# folders, and other programs. For Linux; the boxes for addresses are in file.chyp.
+#
+#     app.arguments : argc, argv, world -> strings, world               without the name of the program itself
+#     app.print     : string, world -> world                            app.complain is the same for errors
+#     app.input     : world -> string, world                            everything that comes in, until the end
+#     app.read      : path, world -> trouble, string, world             a whole file
+#     app.save      : path, string, world -> trouble, world             app.append puts it after what is there
+#     app.list      : path, world -> trouble, names, world              what is in a folder, in order
+#     app.kind      : path, world -> kind, size, world                  as file.kind
+#     app.start     : arguments, input, world -> status, output, world  runs an installed program, as a shell does
+#     app.variable  : name, world -> value, world                       from the environment, such as HOME: (1 . string), or 0
+#
+# A trouble is 0 if all went well, and otherwise minus the number of the error, as in file.chyp.
+# Every string is a list, so a file takes 32 bytes of memory for each of its bytes: up to about 30 MB. For more, use file.map.
+import lib.file
+import lib.string
+
+gen n.8 : 0 -> 1
+gen n.9 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.17 : 0 -> 1
+gen n.19 : 0 -> 1
+gen n.45 : 0 -> 1
+gen n.46 : 0 -> 1
+gen n.47 : 0 -> 1
+gen n.61 : 0 -> 1
+gen n.127 : 0 -> 1
+gen n.255 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.65536 : 0 -> 1
+gen app.put.from : 1 -> 1
+gen app.get.from : 1 -> 1
+gen app.name.from : 1 -> 1
+gen app.write.from : 1 -> 1
+gen app.fetch.from : 1 -> 1
+gen app.entries.from : 1 -> 1
+gen app.list.from : 1 -> 1
+gen app.arguments.from : 1 -> 1
+gen app.texts.from : 1 -> 1
+gen quote.app.arguments.end : 0 -> 1
+gen quote.app.arguments.more : 0 -> 1
+gen quote.app.command.env : 0 -> 1
+gen quote.app.entries.more : 0 -> 1
+gen quote.app.fetch.end : 0 -> 1
+gen quote.app.fetch.more : 0 -> 1
+gen quote.app.get.end : 0 -> 1
+gen quote.app.get.more : 0 -> 1
+gen quote.app.is.name : 0 -> 1
+gen quote.app.list.more : 0 -> 1
+gen quote.app.list.some : 0 -> 1
+gen quote.app.name.end : 0 -> 1
+gen quote.app.name.more : 0 -> 1
+gen quote.app.put.end : 0 -> 1
+gen quote.app.put.more : 0 -> 1
+gen quote.app.read.none : 0 -> 1
+gen quote.app.read.some : 0 -> 1
+gen quote.app.save.none : 0 -> 1
+gen quote.app.save.some : 0 -> 1
+gen quote.app.start.child : 0 -> 1
+gen quote.app.start.parent : 0 -> 1
+gen quote.app.texts.end : 0 -> 1
+gen quote.app.texts.more : 0 -> 1
+gen quote.app.texts.size : 0 -> 1
+gen quote.app.variable.is : 0 -> 1
+gen quote.app.write.bad : 0 -> 1
+gen quote.app.write.end : 0 -> 1
+gen quote.app.write.more : 0 -> 1
+gen quote.app.write.on : 0 -> 1
+gen quote.string.same : 0 -> 1
+gen s.bin : 0 -> 1
+gen s.env : 0 -> 1
+gen s.environ : 0 -> 1
+gen s.proc : 0 -> 1
+gen s.self : 0 -> 1
+gen s.usr : 0 -> 1
+
+# ------------------------------------------------------------ strings in memory
+# (string . (address . world)) -> world
+def app.put.end  = snd ; snd
+def app.put.more = unpair3 ; unpair * copy * id ; sw[1, 3, 0, 2, 4] ; id * (id * n.1 ; add) * write.byte ; pair3 ; app.put.from
+def app.put.from = copy ; ((fst ; pairp) * quote.app.put.more * quote.app.put.end ; ite) * id ; run
+# string, world -> address, how many bytes, world.  It ends in 0, which is not counted. app.drop gives the memory back
+def app.put  = (copy ; id * (list.size ; copy)) * id ; id * id * ((id * n.1 ; add) * id ; memory.block) ; id * id * copy * id ; sw[2, 1, 0, 3, 4] ; id * id * (pair3 ; app.put.from)
+def app.drop = id * (id * n.1 ; add) * id ; file.unmap                       # address, how many bytes, world -> world
+# (how many . (address . (done . world))) -> (the bytes turned round, and then done . world)
+def app.get.end  = snd ; snd
+def app.get.more = unpair4 ; (id * n.1 ; sub) * copy * id * id ; sw[0, 1, 3, 2, 4] ; id * (id * n.1 ; add) * id * read.byte ; sw[0, 1, 3, 2, 4] ; id * id * ((id * n.255 ; band) * id ; cons) * id ; pair4 ; app.get.from
+def app.get.from = copy ; (fst * quote.app.get.more * quote.app.get.end ; ite) * id ; run
+# (address . (done . world)) -> (string . world).  The bytes until the next 0
+def app.name.end  = snd ; unpair ; list.turn * id ; cons
+def app.name.more = unpair3 ; copy * id * id ; sw[0, 2, 1, 3] ; (id * n.1 ; add) * id * read.byte ; id * sw * id ; id * ((id * n.255 ; band) * id ; cons) * id ; pair3 ; app.name.from
+def app.name.from = copy ; ((unpair ; id * snd ; read.byte ; id * del) * quote.app.name.more * quote.app.name.end ; ite) * id ; run
+def app.name = id * (n.0 * id ; cons) ; cons ; app.name.from ; unpair        # address, world -> string, world
+
+# ------------------------------------------------------------ going out
+# (how many are left . (address . (file . world))) -> (trouble . world).  Linux may write less than all at once
+def app.write.end  = snd ; snd ; snd ; n.0 * id ; cons
+def app.write.bad  = unpair ; id * (snd ; snd ; snd) ; cons
+def app.write.on   = unpair ; copy * unpair3 ; sw[2, 0, 3, 1, 4] ; sub * add * id ; pair3 ; app.write.from
+def app.write.more = unpair4 ; copy * copy * copy * id ; sw[0, 2, 4, 5, 3, 1, 6] ; id * id * id * file.write ; sw[3, 0, 1, 2, 4] ; copy * id * id * id * id ; ((n.0 * id ; lt) * quote.app.write.on * quote.app.write.bad ; ite) * (id * pair4 ; cons) ; run
+def app.write.from = copy ; ((fst ; n.0 * id ; lt) * quote.app.write.more * quote.app.write.end ; ite) * id ; run
+# --- a string in memory, as long as something needs its address:   app.before ; id * id * (address, world -> answer, world) ; app.after
+let app.after  = sw[2, 0, 1, 3] ; id * app.drop
+let app.before = app.put ; copy * id * id ; sw[1, 2, 0, 3]
+# file, string, world -> trouble, world
+def app.write = id * app.put ; id * copy * copy * id ; sw[1, 3, 4, 2, 0, 5] ; id * id * (pair4 ; app.write.from ; unpair) ; app.after
+def app.print    = n.1 * id * id ; app.write ; del * id
+def app.complain = n.2 * id * id ; app.write ; del * id
+
+# ------------------------------------------------------------ files
+# (file . (address of 65536 bytes . (done . world))) -> (trouble . (everything in the file, turned round . world))
+def app.fetch.end  = unpair ; id * (snd ; snd) ; cons
+def app.fetch.more = unpair ; id * unpair3 ; id * id * copy * id ; sw[1, 2, 0, 3, 4] ; id * id * (pair3 ; app.get.from) ; pair3 ; app.fetch.from
+def app.fetch.from = unpair4 ; copy * copy * id * id ; sw[0, 2, 4, 1, 3, 5] ; id * id * id * (id * id * n.65536 * id ; file.fetch) ; sw[3, 0, 1, 2, 4] ; copy * id * id * id * id ; ((n.0 * id ; lt) * quote.app.fetch.more * quote.app.fetch.end ; ite) * (id * pair4 ; cons) ; run
+# file, world -> trouble, string, world
+def app.fetch = id * (n.65536 * id ; memory.block ; copy * id) ; sw[1, 0, 2, 3] ; id * (id * id * (n.0 * id ; cons) ; pair3 ; app.fetch.from ; unpair3) ; sw[1, 2, 0, 3] ; id * list.turn * (id * n.65536 * id ; file.unmap)
+def app.input = n.0 * id ; app.fetch ; del * id * id
+# (file or trouble . world) -> (trouble . (string . world))
+def app.read.none = unpair ; id * (n.0 * id ; cons) ; cons
+def app.read.some = unpair ; copy * id ; id * app.fetch ; sw[1, 2, 0, 3] ; id * id * file.close ; pair3
+def app.read = app.before ; id * id * file.open ; app.after ; copy * id ; ((id * n.0 ; lt) * quote.app.read.none * quote.app.read.some ; ite) * cons ; run ; unpair3
+# (file or trouble . (string . world)) -> (trouble . world)
+def app.save.none = unpair ; id * snd ; cons
+def app.save.some = unpair3 ; copy * id * id ; id * app.write ; sw * id ; id * file.close ; cons
+let app.save.in = copy * id * id ; ((id * n.0 ; lt) * quote.app.save.none * quote.app.save.some ; ite) * pair3 ; run ; unpair
+def app.save   = sw * id ; id * (app.before ; id * id * file.create ; app.after) ; sw * id ; app.save.in
+def app.append = sw * id ; id * (app.before ; id * id * file.append ; app.after) ; sw * id ; app.save.in
+# the boxes of file.chyp for a path that is a string
+def app.kind   = app.before ; id * id * (file.kind ; cons * id) ; app.after ; unpair * id
+def app.remove = app.before ; id * id * file.remove ; app.after              # path, world -> trouble, world
+def app.folder = app.before ; id * id * folder.make ; app.after              # path, world -> trouble, world.  Makes a folder
+
+# ------------------------------------------------------------ folders
+# (how many bytes are left . (address . (names . world))) -> (names . world).  See folder.read for the bytes
+let app.byte = read.byte ; (id * n.255 ; band) * id
+let app.entry.size = copy * id ; id * ((id * n.16 ; add) * id ; app.byte) ; sw * id ; id * ((id * n.17 ; add) * id ; app.byte) ; (id * (id * n.256 ; mul) ; add) * id      # address, world -> the size of the entry there, world
+let app.entry.name = (id * n.19 ; add) * id ; app.name
+def app.entries.more = unpair4 ; id * copy3 * id * id ; sw[0, 1, 4, 2, 3, 5] ; id * id * id * id * app.entry.size ; sw[0, 1, 2, 4, 3, 5] ; id * id * id * id * app.entry.name ; id * id * id * copy * id * id ; sw[0, 3, 1, 4, 5, 2, 6] ; sub * add * cons * id ; pair4 ; app.entries.from
+def app.entries.from = copy ; ((fst ; n.0 * id ; lt) * quote.app.entries.more * quote.app.get.end ; ite) * id ; run
+# (folder . (address of 65536 bytes . (names . world))) -> (trouble . (names . world))
+def app.list.more = unpair ; id * unpair3 ; id * id * copy * id ; sw[1, 2, 0, 3, 4] ; id * id * (pair3 ; app.entries.from) ; pair3 ; app.list.from
+def app.list.from = unpair4 ; copy * copy * id * id ; sw[0, 2, 4, 1, 3, 5] ; id * id * id * (id * id * n.65536 * id ; folder.read) ; sw[3, 0, 1, 2, 4] ; copy * id * id * id * id ; ((n.0 * id ; lt) * quote.app.list.more * quote.app.fetch.end ; ite) * (id * pair4 ; cons) ; run
+# "." and "..", the folder itself and the one that it is in, are not names in it
+let app.dot = n.46 ; string.one
+def app.is.name = copy ; (id * app.dot ; eq) * (id * (n.46 * app.dot ; cons) ; eq) * n.1 ; id * (id * n.0 * id ; ite) ; id * n.0 * id ; ite
+let app.names = quote.app.is.name * id ; list.keep ; string.sort
+def app.list.all = id * (n.65536 * id ; memory.block ; copy * id) ; sw[1, 0, 2, 3] ; id * (id * id * (n.0 * id ; cons) ; pair3 ; app.list.from ; unpair3) ; sw[1, 2, 0, 3] ; id * app.names * (id * n.65536 * id ; file.unmap)
+def app.list.some = unpair ; copy * id ; id * app.list.all ; sw[1, 2, 0, 3] ; id * id * file.close ; pair3
+def app.list = app.before ; id * id * folder.open ; app.after ; copy * id ; ((id * n.0 ; lt) * quote.app.read.none * quote.app.list.some ; ite) * cons ; run ; unpair3
+
+# ------------------------------------------------------------ arguments and the environment
+# (how many are left . (address . (strings, turned round . world)))
+def app.arguments.end  = snd ; snd ; unpair ; list.turn * id ; cons
+def app.arguments.more = unpair4 ; (id * n.1 ; sub) * copy * id * id ; sw[0, 1, 3, 2, 4] ; id * (id * n.8 ; add) * id * (read.word ; app.name) ; sw[0, 1, 3, 2, 4] ; id * id * cons * id ; pair4 ; app.arguments.from
+def app.arguments.from = copy ; ((fst ; n.0 * id ; lt) * quote.app.arguments.more * quote.app.arguments.end ; ite) * id ; run
+def app.arguments = (id * n.1 ; sub) * (id * n.8 ; add) * (n.0 * id ; cons) ; pair3 ; app.arguments.from ; unpair
+
+let app.slash = n.47 ; string.one
+def app.path.environ = app.slash * (s.proc ; string.of) * app.slash * (s.self ; string.of) * app.slash * (s.environ ; string.of) ; id * id * id * id * list.join ; id * id * id * list.join ; id * id * list.join ; id * list.join ; list.join
+# world -> the strings NAME=value, world
+def app.environment = app.path.environ * id ; app.read ; del * (id * (n.0 ; string.one) ; string.split ; string.no.last) * id
+def app.variable.is = unpair ; sw ; string.starts                             # (start . string)
+def app.variable = (id * (n.61 ; string.one) ; list.join ; copy) * app.environment ; id * (quote.app.variable.is * id ; pev) * id * id ; id * list.keep * id ; (sw ; fst * id ; string.after) * id
+
+# ------------------------------------------------------------ other programs
+# --- strings, world -> address, how many bytes, world.  Texts for another program: their addresses and a 0, and then the texts
+def app.texts.size = unpair ; id * list.size ; add ; id * n.9 ; add
+let app.write.word = sw * unpair ; ((id * n.8 ; cons) * id ; cons) * id * id ; poke * id ; cons       # value, address, world -> world
+# (strings . (where the next address goes . (where the next text goes . world))) -> world
+def app.texts.end  = snd ; snd ; snd
+def app.texts.more = unpair4 ; unpair * id * id * id ; copy * id * copy * copy3 * id ; sw[2, 3, 5, 0, 1, 7, 6, 4, 8] ; id * (id * n.8 ; add) * (id * list.size ; add ; id * n.1 ; add) * id * id * app.write.word ; id * id * id * (pair3 ; app.put.from) ; pair4 ; app.texts.from
+def app.texts.from = copy ; ((fst ; pairp) * quote.app.texts.more * quote.app.texts.end ; ite) * id ; run
+def app.texts = (copy ; id * (quote.app.texts.size * n.8 * id ; list.fold ; copy)) * id ; id * id * memory.block ; copy * id * copy3 * id ; sw[3, 2, 0, 4, 5, 1, 6] ; id * id * id * id * (id * (list.size ; id * n.1 ; add ; id * n.8 ; mul) ; add) * id ; id * id * (pair4 ; app.texts.from)
+
+# --- the arguments, as a shell takes them: a name without / is looked for in the folders of PATH, which /usr/bin/env does
+def app.path.env = app.slash * (s.usr ; string.of) * app.slash * (s.bin ; string.of) * app.slash * (s.env ; string.of) ; id * id * id * id * list.join ; id * id * id * list.join ; id * id * list.join ; id * list.join ; list.join
+def app.command.env = app.path.env * ((n.45 * (n.45 ; string.one) ; cons) * id ; cons) ; cons
+def app.command = copy ; ((fst ; id * app.slash ; string.has) * quote.string.same * quote.app.command.env ; ite) * id ; run
+
+# (0 or number of the process . (arguments . (environment . (file for its input . (file for its output . world))))) -> (status . world)
+let app.stream = file.same ; del * id
+def app.start.child  = snd ; unpair4 ; id * id * id * unpair ; id * id * id * (id * n.1 * id ; app.stream) ; id * id * (id * n.0 * id ; app.stream) ; copy * id * id ; sw[2, 0, 1, 3] ; id * id * read.word ; sw[2, 1, 0, 3] ; program.become ; del * id ; n.127 * id ; program.end ; cons
+def app.start.parent = unpair ; id * (snd ; snd ; snd ; snd) ; program.wait ; cons
+def app.start.both   = id * id * id * id * program.fork ; sw[4, 0, 1, 2, 3, 5] ; copy * id * id * id * id * id ; (id * quote.app.start.parent * quote.app.start.child ; ite) * (id * id * id * id * cons ; id * pair4 ; cons) ; run ; unpair
+# string, world -> file, world.   A file that is only in memory, to be read from its start
+let app.held = id * file.temporary ; sw * id ; copy3 * id * id ; id * id * app.write ; id * id * del * id ; id * file.again
+# file, world -> everything in it, world.  It is closed then
+let app.taken = copy * id ; id * file.again ; copy * id ; id * app.fetch ; sw[1, 2, 0, 3] ; id * id * file.close ; del * id * id
+def app.start = app.command * id * id ; id * app.held ; id * id * file.temporary ; sw[1, 2, 0, 3] ; id * id * app.texts ; id * id * id * id * (app.environment ; app.texts) ; copy * copy * copy * id * copy * id * id ; sw[0, 2, 4, 6, 7, 9, 5, 8, 1, 3, 10] ; id * id * id * id * id * id * app.start.both ; sw[6, 0, 1, 2, 3, 4, 5, 7] ; id * id * id * id * id * file.unmap ; id * id * id * file.unmap ; id * id * app.taken ; id * sw * id ; id * id * file.close

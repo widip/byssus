@@ -1,0 +1,103 @@
+import relations.inside.given
+
+# or(then(x, y), then(or(x, z), y)) = then(or(x, z), y)
+rule less_then : copy * copy * id ; id * sw * sw ; then * or * id ; id * then ; or
+  = id * sw ; or * id ; then
+
+# or(then(x, y), then(x, or(y, z))) = then(x, or(y, z))
+rule more_then : copy * copy * id ; id * sw * id * id ; then * id * or ; id * then ; or
+  = id * or ; then
+
+# then(all, all) = all
+rule all_all : all * all ; then
+  = all
+
+# then(all, not(all)) = not(all)
+rule all_none : all * all ; id * not ; then
+  = all ; not
+
+# then(x, not(all)) = not(all)
+rule then_none : id * all ; id * not ; then
+  = all * del ; not
+
+# then(not(all), x) = not(all)
+rule none_then : all * id ; not * id ; then
+  = all * del ; not
+
+# or(then(x, inside(x, y)), y) = y
+rule inside_use : copy * copy ; id * inside * id ; then * id ; or
+  = del * id
+
+# or(x, inside(y, then(y, x))) = inside(y, then(y, x))
+rule inside_make : copy * copy ; id * sw[1, 2, 0] ; id * id * then ; id * inside ; or
+  = sw ; copy * id ; id * then ; inside
+
+# or(inside(x, y), inside(x, or(y, z))) = inside(x, or(y, z))
+rule inside_grow : copy * copy * id ; id * sw * id * id ; inside * id * or ; id * inside ; or
+  = id * or ; inside
+
+# or(inside(x, y), inside(and(x, z), y)) = inside(and(x, z), y)
+rule inside_less : copy * copy * id ; id * sw * sw ; inside * and * id ; id * inside ; or
+  = id * sw ; and * id ; inside
+
+# or(same, inside(x, x)) = inside(x, x)
+rule inside_self : same * copy ; id * inside ; or
+  = copy ; inside
+
+# or(then(x, then(inside(x, y), inside(y, z))), z) = z
+rule inside_two : copy * copy * copy ; id * inside * inside * id ; id * then * id ; then * id ; or
+  = del * del * id
+
+# or(then(inside(x, y), inside(y, z)), inside(x, z)) = inside(x, z)
+rule inside_twice : copy * copy * copy ; id * sw[1, 2, 3, 0] * id ; inside * inside * inside ; then * id ; or
+  = sw * id ; del * inside
+
+# or(turn(not(then(all, x))), inside(x, y)) = inside(x, y)
+rule inside_none : all * copy * id ; then * inside ; not * id ; turn * id ; or
+  = inside
+
+# or(same, alike(x)) = alike(x)
+rule alike_self : same * alike ; or
+  = alike
+
+# turn(alike(x)) = alike(x)
+rule alike_turn : alike ; turn
+  = alike
+
+# or(alike(x), inside(x, x)) = inside(x, x)
+rule alike_inside : copy ; alike * copy ; id * inside ; or
+  = copy ; inside
+
+# or(then(alike(x), alike(x)), inside(x, x)) = inside(x, x)
+rule alike_two : copy ; alike * copy ; id * alike * copy ; then * inside ; or
+  = copy ; inside
+
+# or(then(alike(x), alike(x)), turn(inside(x, x))) = turn(inside(x, x))
+rule alike_two_turned : copy ; alike * copy ; id * alike * copy ; then * inside ; id * turn ; or
+  = copy ; inside ; turn
+
+# or(then(alike(x), alike(x)), alike(x)) = alike(x)
+rule alike_twice : copy ; alike * copy ; id * alike * alike ; then * id ; or
+  = alike
+
+# or(inside(or(same, x), y), y) = y
+rule any_use : same * id * copy ; or * id * id ; inside * id ; or
+  = del * id
+
+# or(x, inside(y, or(then(y, x), y))) = inside(y, or(then(y, x), y))
+rule any_into : copy * copy ; id * sw * id ; id * id * id * copy ; id * id * sw * id ; id * id * then * id ; id * id * or ; id * inside ; or
+  = id * copy ; sw * id ; id * id * copy ; id * sw * id ; id * then * id ; id * or ; inside
+
+# and(x, inside(y, or(then(y, x), y))) = x
+rule any_in : copy * copy ; id * sw * id ; id * id * id * copy ; id * id * sw * id ; id * id * then * id ; id * id * or ; id * inside ; and
+  = id * del
+
+# or(then(x, alike(x)), x) = x
+rule any_carried : copy ; id * copy ; id * alike * id ; then * id ; or
+  = id
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.inside : inside ; copy = copy * copy ; sw[0, 2, 1, 3] ; inside * inside
+rule drop.inside : inside ; del = del * del
+rule dup.alike : alike ; copy = copy ; alike * alike
+rule drop.alike : alike ; del = del

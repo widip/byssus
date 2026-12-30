@@ -1,0 +1,228 @@
+# The theorems of byssus
+
+Like mathlib for Lean: proofs that nobody has to read, on top of general notions that everybody uses. It is pure mathematics, apart from the library that
+programs import (`byssus/prelude`), and it needs no byssus, except to test two theories about its boxes: only [Chyp](https://github.com/akissinger/chyp), by Aleks Kissinger, a prover for string diagrams, which judges every step.
+
+    pip install lark
+    git clone https://github.com/akissinger/chyp /tmp/chyp && git -C /tmp/chyp checkout 3d2848361e261b07a86daaacf70b2b4b018affcf
+    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it. Most of the time goes to unification/
+    PYTHONPATH=/tmp/chyp python tools/check.py sets.russell --rules   # one theory, and what it assumes
+
+## What to read, and what not
+
+A theory is a folder with three files:
+
+| File | What is in it | Who reads it |
+|---|---|---|
+| `given.chyp` | boxes, definitions, and the rules that are assumed | people |
+| `says.chyp` | the theorems, without proofs | people, and other theories import it |
+| `proof.chyp` | the proofs | Chyp |
+
+`tools/check.py` makes that safe. It refuses a proof file that assumes something, gives a name a new meaning, defines a box by itself, proves
+something else than `says.chyp` states, or rests on itself through other theories. For each theorem it follows which rules are used, through
+all the theories below. It is what `lake comparator` does for Lean. `tests/test_check.py` has 23 false proofs and 10 false theories that
+it must refuse, and breaks a real proof in 12 places.
+
+What you still have to judge: that `says.chyp` says what you mean, that the rules in `given.chyp` are true, Chyp, and `tools/check.py`.
+
+## The rising sea
+
+Grothendieck's way: raise the general theory until the theorem is easy. A long proof is a sign that a notion is missing. Russell's
+paradox was the first try here:
+
+| | Steps of the theorem |
+|---|---|
+| straight from the axioms, found by a prover | 938 |
+| from the notions below it | 22 |
+
+The notion that did it: "one of the two, but not both" is the sum of a ring (`over_differ`). The tower:
+
+| Theory | What it is about | Steps |
+|---|---|---|
+| `logic/boolean` | "and", "or", "not", from Huntington's axioms | 1,191 |
+| `relations/basics` | relations, from Tarski's axioms | 640 |
+| `relations/inside` | "all that is related to x is related to y", for any relation | 417 |
+| `relations/single` | relations that give one value at most, made from any relation | 240 |
+| `relations/solutions` | where two relations give the same, for any two: solving an equation | 307 |
+| `relations/most_general` | solving part of an equation first, and then what is left, gives the most general solution | 5 |
+| `relations/repeat` | doing R again and again, with induction as an equation (Pratt, 1990) | 215 |
+| `relations/loops` | rounds and a way out: what every round keeps, the loop keeps | 227 |
+| `relations/until` | a loop with rounds that give one value gives one value | 126 |
+| `relations/pairs` | pairs from two projections | 216 |
+| `relations/fixed` | constants, and maps made from maps | 274 |
+| `relations/graphs` | when two maps give the same | 280 |
+| `relations/seen` | from what holds of a pair to a relation between its halves | 104 |
+| `relations/trees` | programs that do the same on both halves of a pair: one step | 485 |
+| `relations/tree_induction` | induction for them: what one step keeps, the program keeps | 92 |
+| `relations/diagonal` | no column of a relation is the set of all x that are not related to themselves | 25 |
+| `programs/run` | the relation that a program computes, where programs are data | 79 |
+| `programs/compose` | programs made from programs, in three rules | 75 |
+| `programs/recursion` | the recursion theorem: a program can use its own text | 230 |
+| `programs/loops` | a choice between two programs, and a program that repeats: it does its rounds and nothing else | 162 |
+| `programs/yields` | programs as sets: a program lets out what it gives on any input. Programs for the empty set, a pair and a union | 1,045 |
+| `programs/invariants` | what every round of a program keeps, the program keeps | 77 |
+| `programs/halting` | no program ends on exactly the programs that don't end on themselves | 3 |
+| `terms/filling` | filling in a variable changes nothing for a substitution that is a solution already | 519 |
+| `terms/clue` | what solves an equation solves the first difference between its two sides | 341 |
+| `terms/rounds` | a round of unification keeps the solutions | 511 |
+| `terms/unification` | so does any number of rounds | 44 |
+| `sets/russell` | the same for "is a member of" | 3 |
+| `sets/extensionality` | axiom: sets with the same members are the same. There is at most one empty set, and one {x} | 99 |
+| `sets/processes` | sets as processes that let things out, with Turchin's equality (1987). For them the axiom of extensionality is a theorem | 893 |
+| `sets/programs` | the axioms of the empty set, pairs and union hold for these programs, with Turchin's equality, and they are regular | 331 |
+| `sets/replacement` | for the same programs, replacement when a program finds y from x (Turchin's limited form), and separation | 945 |
+| `sets/infinity` | a program lets out 0, 1, 2 ..., nothing else, and it is a regular set. So the axiom of infinity | 1,493 |
+| `sets/power` | the set of the parts that a program can find, and no program gives the full power set: that needs an answer from outside | 1,456 |
+| `sets/pairs` | axiom: all x and y have an ordered pair. First and second give one value | 39 |
+| `algebra/group`, `algebra/halving` | values that can be added, and that have a half | 62 |
+| `bilinear/tensor`, `bilinear/products`, `bilinear/lists` | what a list of products computes depends only on its sum in the tensor product, for any product that is linear on both sides | 411 |
+| `algebra/multiples`, `algebra/vectors` | multiples by whole numbers, and sums of up to 48 values: one theorem for each number, because Chyp can't say "for every n" | 5,115 |
+| `matrices/strassen` | Strassen, 1969: two 2×2 matrices with 7 products, also when the entries are matrices | 773 |
+| `lenses/laws` | reading a part of a whole, and replacing it: what follows from three laws | 53 |
+| `lenses/fitted` | lenses that give back what was put, cut to size, and running a program on the part | 79 |
+| `lenses/inside` | a lens inside a lens is a lens | 94 |
+| `lenses/apart` | two lenses that are apart: neither changes what the other reads, and together they are one lens | 254 |
+| `lenses/pairs` | the two halves of a pair are lenses, and they are apart | 54 |
+| `numbers/cuts` | numbers cut to 8, 16, 32 and 64 bits: 175 rules of byssus from 41 laws | 2,612 |
+| `lenses/processor` | memory, registers and arrays of byssus are lenses: 50 of its rules follow | 1,698 |
+
+The theorems about sets are short because the work is in theories that are not about sets. In `relations/inside` the notion is an adjunction
+(`inside_use` and `inside_make`): before it, the prover did not find in 40 seconds that "is a subset of" is transitive; with it, 10 steps.
+
+`computability/substitutions` is the opposite: 4,215 steps, because each induction starts from the bottom. A notion is missing there.
+
+## Unification
+
+`unification/` proves what a program does, `unify`, the one that byssus comes with. For all terms a, b and all substitutions theta, with m = unify(a, b):
+
+- theta solves m exactly when theta(a) = theta(b), and if there is no answer, no theta makes a and b equal (`unify_solutions`, `unify_no_all`)
+- m(a) = m(b), and filling in m twice is filling it in once (`unify_solves_all`, `unify_twice_all`)
+- if theta(a) = theta(b), then theta(m(u)) = theta(u) for all u: m is the most general (`unify_general_all`)
+- so m is the coequalizer of a and b, said term by term (`unify_coequalizer_all`)
+
+| | What it is about | Steps |
+|---|---|---|
+| `unification/copies` | the copies of a wire may come in any order | 19,378 |
+| `unification/choices` | choices inside choices: a condition that is known may be asked again, and conditions may change places | 4,433 |
+| `unification/filling` | filling in what solves an equation changes nothing, and a variable never equals a term that has it inside | 3,185 |
+| `unification/substitutions` | one more binding in front of a substitution, and what it does to a term | 5,146 |
+| `unification/variables` | which variables a term has, and how many. Filling one in uses it up, so the rounds end | 2,904 |
+| `unification/difference` | the first difference between two terms, and when nothing can make it equal | 5,418 |
+| `unification/rounds` | theta solves what comes out of any number of rounds exactly when it solves what went in | 2,118 |
+| `unification/answer` | the theorems above, about `unify` itself | 5,184 |
+
+Read `unification/program.chyp` and `unification/answer/says.chyp`. A first proof had 204 MB, and this one has 13. Two things made it short: one induction over the
+rounds for both halves at once, "theta solves the answer when it solves the question" and the converse, and using a fact only where its conditions are known.
+
+What to judge here, besides the rules of `program.chyp`: a file `programs.chyp` in each theory gives names to programs that the proof uses, and assumes that
+running `quote.p` does what p does, that its text and its answers can be copied, and that an answer nobody uses can be left out, for programs that always end.
+That they end is not proved here.
+
+`computability/substitutions` uses `unify_general_all` from there.
+
+An older proof has 38,875 steps for `unify_general_all` and 76,443 for the rest. It is in `unification/` of byssus-proofs, a download beside each release.
+About 16,200 of those steps argue about solutions, one round after the other. `relations/most_general` is that argument for all relations,
+in 5 steps on top of `relations/solutions`. The other 22,600 are about what the program does.
+`relations/loops` has the induction over the rounds, once for all loops: `loop_kept`.
+
+`programs/invariants` says it for programs: if no round changes what is a solution, the solutions of the answer are those of the question.
+
+`terms/` proves it for unification: before and after any number of rounds, the solutions are the same. Two ideas make it short. A substitution is
+known by what it gives for variables, as a set is by its members, so filling in a variable needs no induction over terms. And the first
+difference is found by going down only, so what solves an equation solves it too.
+
+The four theories in `terms/` have 1,496 steps. They say less than `unification/`: not when to stop, not that two different constants or a variable inside its
+own value have no solution, and nothing about the text of one program.
+
+## Programs that call themselves
+
+`relations/tree_induction` is for programs that do the same on both halves of a pair and put the answers together, like a fold over a tree. If a
+claim holds of one step, given that it holds of the halves, it holds of all that the program gives. One rule is on trust for this: going down
+from a pair to its halves ends (`ground`). The theorem is about the boxes `leaf`, `node`, `go` and `claim`, and Chyp can't put others in their
+place, so a proof about another program repeats its last 8 theorems. The steps below it, in `relations/trees`, are for all relations.
+
+## Lenses
+
+A lens reads one part of a whole, `get(L, S)`, and replaces it, `put(L, A, S)`. The textbook has three laws, and two of them are false for a real machine. A
+byte of memory gives back only 8 bits of what was put there, and an array gives back 0 for a place that it doesn't have. And putting back what is there can change
+a value that is not in the usual form. So `lenses/laws` asks for less:
+
+    put_last     : put(L, B, put(L, A, S)) = put(L, B, S)                      of two puts, the last one counts
+    clean_reads  : get(L, put(L, get(L, S), S)) = get(L, S)                    putting back what is there doesn't change what is read
+    put_is_clean : put(L, get(L, T), T) = T, for T = put(L, A, S)              and it changes nothing at all after a put
+
+What is read back after a put is `cut(L, A, S)`, and putting back what is there is `clean(L, S)`: definitions, not laws. The theorem that does the work is
+`put_cut`: putting a value, or that value cut, is the same. For memory it says that a store of one byte sees only 8 bits.
+
+L is a wire, so a theorem holds for all lenses at once. The price: the rules of byssus speak of `peek` and `poke`, so `lenses/processor` first says which lens each
+of them is. That, and what a cut is for each lens, is on trust: 20 rules. `tests/test_byssus.py` tries them, and the laws, on random memories, registers and
+arrays, and compares the theorems with the rules of byssus. It does the same for the 41 laws of `numbers/cuts`. Tested, not proved. byssus itself
+still has these rules on trust, one by one: its optimizer reads them there.
+
+That a load doesn't see a store at another place is `get_past`, for lenses that are known to be apart. The rule of byssus, `peek_past`, asks if the two places
+overlap, and is not proved here.
+
+## Categories
+
+`categories/` is from the lambda calculus: terms with beta and eta, and arrows with products and functions, each satisfy the laws of the other, and
+going there and back loses nothing (Curry, Howard and Lambek). The laws of terms follow Abadi, Cardelli, Curien and Lévy (1991), those of arrows
+Lambek and Scott. There is one object, so no types, and no law for the unit type. The induction over whole terms is done by hand; only its cases are theorems.
+
+## Programs
+
+Induction is an equation here: `star(inside(X, X)) = inside(X, X)`. No rule with a program inside is needed, and no "if ... then".
+
+`programs/halting` and `sets/russell` are the same theorem, `relations/diagonal`, once for "ends on" and once for "is a member of".
+`programs/compose` has three rules on trust: do p and then q, do both, and fix the first input of p. With them and programs for the two halves of
+a pair and for `pev`, `programs/recursion` proves Kleene's recursion theorem: for every program `goal` there is a program that does what `goal`
+does on the pair of that program and the input. The tests run these rules on programs. One of them makes a program that gives its own text, and
+another a factorial that calls itself through its text.
+
+`programs/loops` adds two rules on trust: a choice, and a program that repeats its body until the body says stop.
+
+`programs/run` assumes one thing about running a program: it gives one value at most. `relations/pairs` assumes that all things have a pair, so
+its world is infinite; `tests/test_check.py` runs it on 4 programs, 4 inputs and their pairs, for theorems where that is enough.
+
+## Sets
+
+Set theory without variables is from Tarski and Givant (1987). `member` is the only box about sets, and everything else is defined from it.
+`sets/pairs` doesn't assume Kuratowski's pair itself, but what one needs from it: some p has x as its first and y as its second. That follows from
+the usual axiom of pairs. It is written this way because "z is in p exactly if z is x or z is y" is about four things at once, and
+an equation between relations follows only three.
+
+`tests/test_check.py` computes both definitions on real finite sets: extensionality and all theorems of that file hold there, and `first` and `second`
+find x and y in the pairs of 4 sets. The axiom of pairs itself needs infinitely many sets, so no finite test can confirm it.
+
+## What an equation can say
+
+- **For every x:** yes. A wire that is left open is any x.
+- **There is an x:** only by giving the box that makes it.
+- **Exactly one x**, as in a universal property: a box that makes it, and an equation that says that any other is the same.
+- **If ... then, and there is no:** not between equations about values. Between relations, yes: "R is part of S" is the equation `or(R, S) = S`,
+  and "there is no" is about `not` and `all`. That is why sets start from relations here (Tarski and Givant, 1987).
+- **For every property**, as in replacement or induction: no. Each use is a rule of its own, and `check.py` lists it.
+
+A theory chooses its own foundation. Here a wire is a value in `algebra/`, `numbers/` and `lenses/`, a program in `computability/`, a term or an arrow in `categories/`, and a relation in `relations/`, `programs/`, `terms/` and `sets/`. Rules of one are
+not true in the others, so theories that mix them need a proof that they may.
+
+## How to add a theorem
+
+Write `given.chyp` and `says.chyp`, find the proof in any way, and run `check.py`. `tools/from_twee.py` asks the prover Twee and writes its
+answer as a theory, with `python tools/from_twee.py TWEE sets/pairs`; the questions are in `tools/theories.py`. Asked again, Twee may find another proof. `tools/split.py` makes a theory out of one file with everything in it.
+
+## What is missing
+
+- **Size.** 79 theories and 4,763 theorems. 1,365 of these are the tables of `algebra/multiples`, `algebra/vectors` and `bilinear/lists`, and 1,233 are small steps about wires and choices in `unification/copies` and `unification/choices`. mathlib's page says 301,380 theorems.
+- **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
+  finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
+  is there for one level: not the power set of a power set. Full replacement and choice are missing.
+- **Fewer rules on trust.** Lean's proofs usually rest on 3 axioms. Here a theory rests on 5 to 141 rules, and in some theories several of them follow from others.
+- `check.py` starts from zero each time.
+
+## Licence
+
+Copyright 2026 WIDIP LLC, [Apache License 2.0 with LLVM Exceptions](LICENSE).
+
+## Credits
+
+Chyp is by Aleks Kissinger. Most proofs were found by [Twee](https://github.com/nick8325/twee), by Nick Smallbone. Neither is included.

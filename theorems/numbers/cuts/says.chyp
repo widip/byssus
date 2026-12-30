@@ -1,0 +1,760 @@
+import numbers.cuts.given
+
+# x86_add64(x, y) = x86_leaq_sum(x, y)
+rule got_lea_sum : x86_add64
+  = x86_leaq_sum
+
+# x86_adc64(x86_add64(x, y), n_0, z) = x86_adc64(x, y, z)
+rule got_adc_after_add : x86_add64 * n_0 * id ; x86_adc64
+  = x86_adc64
+
+# x86_add64(x86_adc64(x, n_0, y), z) = x86_adc64(x, z, y)
+rule got_add_after_adc_l : id * n_0 * id * id ; x86_adc64 * id ; x86_add64
+  = id * sw ; x86_adc64
+
+# x86_add64(x, x86_adc64(y, n_0, z)) = x86_adc64(x, y, z)
+rule got_add_after_adc_r : id * id * n_0 * id ; id * x86_adc64 ; x86_add64
+  = x86_adc64
+
+# x86_sbb64(x86_sub64(x, y), n_0, z) = x86_sbb64(x, y, z)
+rule got_sbb_after_sub : x86_sub64 * n_0 * id ; x86_sbb64
+  = x86_sbb64
+
+# x86_sub64(x86_sbb64(x, n_0, y), z) = x86_sbb64(x, z, y)
+rule got_sub_after_sbb : id * n_0 * id * id ; x86_sbb64 * id ; x86_sub64
+  = id * sw ; x86_sbb64
+
+# x86_adc64(x, y, n_0) = x86_add64(x, y)
+rule got_adc_0 : id * id * n_0 ; x86_adc64
+  = x86_add64
+
+# x86_sbb64(x, y, n_0) = x86_sub64(x, y)
+rule got_sbb_0 : id * id * n_0 ; x86_sbb64
+  = x86_sub64
+
+# x86_low64(x86_adc64(x, y, z)) = x86_adc64(x, y, z)
+rule got_low_adc : x86_adc64 ; x86_low64
+  = x86_adc64
+
+# x86_low64(x86_sbb64(x, y, z)) = x86_sbb64(x, y, z)
+rule got_low_sbb : x86_sbb64 ; x86_low64
+  = x86_sbb64
+
+# x86_adc64(x86_low64(x), y, z) = x86_adc64(x, y, z)
+rule got_adc_low_l : x86_low64 * id * id ; x86_adc64
+  = x86_adc64
+
+# x86_adc64(x, x86_low64(y), z) = x86_adc64(x, y, z)
+rule got_adc_low_r : id * x86_low64 * id ; x86_adc64
+  = x86_adc64
+
+# x86_sbb64(x86_low64(x), y, z) = x86_sbb64(x, y, z)
+rule got_sbb_low_l : x86_low64 * id * id ; x86_sbb64
+  = x86_sbb64
+
+# x86_sbb64(x, x86_low64(y), z) = x86_sbb64(x, y, z)
+rule got_sbb_low_r : id * x86_low64 * id ; x86_sbb64
+  = x86_sbb64
+
+# x86_mul64(n_1, x) = x86_low64(x)
+rule got_mul_one_l : n_1 * id ; x86_mul64
+  = x86_low64
+
+# x86_mul64(x, n_1) = x86_low64(x)
+rule got_mul_one_r : id * n_1 ; x86_mul64
+  = x86_low64
+
+# x86_add64(n_0, x) = x86_low64(x)
+rule got_add_zero_l : n_0 * id ; x86_add64
+  = x86_low64
+
+# x86_add64(x, n_0) = x86_low64(x)
+rule got_add_zero_r : id * n_0 ; x86_add64
+  = x86_low64
+
+# x86_sub64(x, n_0) = x86_low64(x)
+rule got_sub_zero : id * n_0 ; x86_sub64
+  = x86_low64
+
+# x86_mul64(x, y) = x86_mul64(y, x)
+rule got_mul_comm : x86_mul64
+  = sw ; x86_mul64
+
+# x86_add64(x86_add64(x, y), z) = x86_add64(x, x86_add64(y, z))
+rule got_sum64_assoc : x86_add64 * id ; x86_add64
+  = id * x86_add64 ; x86_add64
+
+# x86_add64(x, y) = x86_add64(y, x)
+rule got_sum64_comm : x86_add64
+  = sw ; x86_add64
+
+# x86_mulu32(x, y) = x86_mulu32(y, x)
+rule got_mulu_comm : x86_mulu32
+  = sw ; x86_mulu32
+
+# x86_add32(x, y) = x86_low32(x86_add64(x, y))
+rule got_add_wide : x86_add32
+  = x86_add64 ; x86_low32
+
+# x86_sub32(x, y) = x86_low32(x86_sub64(x, y))
+rule got_sub_wide : x86_sub32
+  = x86_sub64 ; x86_low32
+
+# x86_mul32(x, y) = x86_low32(x86_mul64(x, y))
+rule got_mul_wide : x86_mul32
+  = x86_mul64 ; x86_low32
+
+# x86_and(x86_low64(x), x86_sub64(x, n_1)) = x86_blsr64(x)
+rule got_blsr_sub_l : copy * n_1 ; x86_low64 * x86_sub64 ; x86_and
+  = x86_blsr64
+
+# x86_and(x86_sub64(x, n_1), x86_low64(x)) = x86_blsr64(x)
+rule got_blsr_sub_r : n_1 * copy ; sw * id ; x86_sub64 * x86_low64 ; x86_and
+  = x86_blsr64
+
+# x86_and(x86_low64(x), x86_sub64(n_0, x)) = x86_blsi64(x)
+rule got_blsi_sub_l : n_0 * copy ; sw * id ; x86_low64 * x86_sub64 ; x86_and
+  = x86_blsi64
+
+# x86_and(x86_sub64(n_0, x), x86_low64(x)) = x86_blsi64(x)
+rule got_blsi_sub_r : n_0 * copy ; x86_sub64 * x86_low64 ; x86_and
+  = x86_blsi64
+
+# x86_low32(x86_and(x86_low32(x), y)) = x86_low32(x86_and(x, y))
+rule got_low_and_low_l : x86_low32 * id ; x86_and ; x86_low32
+  = x86_and ; x86_low32
+
+# x86_zero32(x86_and(x86_low32(x), y)) = x86_zero32(x86_and(x, y))
+rule got_zero_and_low_l : x86_low32 * id ; x86_and ; x86_zero32
+  = x86_and ; x86_zero32
+
+# x86_low32(x86_and(x86_zero32(x), y)) = x86_low32(x86_and(x, y))
+rule got_low_and_zero_l : x86_zero32 * id ; x86_and ; x86_low32
+  = x86_and ; x86_low32
+
+# x86_zero32(x86_and(x86_zero32(x), y)) = x86_zero32(x86_and(x, y))
+rule got_zero_and_zero_l : x86_zero32 * id ; x86_and ; x86_zero32
+  = x86_and ; x86_zero32
+
+# x86_low32(x86_and(x, x86_low32(y))) = x86_low32(x86_and(x, y))
+rule got_low_and_low_r : id * x86_low32 ; x86_and ; x86_low32
+  = x86_and ; x86_low32
+
+# x86_zero32(x86_and(x, x86_low32(y))) = x86_zero32(x86_and(x, y))
+rule got_zero_and_low_r : id * x86_low32 ; x86_and ; x86_zero32
+  = x86_and ; x86_zero32
+
+# x86_low32(x86_and(x, x86_zero32(y))) = x86_low32(x86_and(x, y))
+rule got_low_and_zero_r : id * x86_zero32 ; x86_and ; x86_low32
+  = x86_and ; x86_low32
+
+# x86_zero32(x86_and(x, x86_zero32(y))) = x86_zero32(x86_and(x, y))
+rule got_zero_and_zero_r : id * x86_zero32 ; x86_and ; x86_zero32
+  = x86_and ; x86_zero32
+
+# x86_low32(x86_or(x86_low32(x), y)) = x86_low32(x86_or(x, y))
+rule got_low_or_low_l : x86_low32 * id ; x86_or ; x86_low32
+  = x86_or ; x86_low32
+
+# x86_zero32(x86_or(x86_low32(x), y)) = x86_zero32(x86_or(x, y))
+rule got_zero_or_low_l : x86_low32 * id ; x86_or ; x86_zero32
+  = x86_or ; x86_zero32
+
+# x86_low32(x86_or(x, x86_low32(y))) = x86_low32(x86_or(x, y))
+rule got_low_or_low_r : id * x86_low32 ; x86_or ; x86_low32
+  = x86_or ; x86_low32
+
+# x86_zero32(x86_or(x, x86_low32(y))) = x86_zero32(x86_or(x, y))
+rule got_zero_or_low_r : id * x86_low32 ; x86_or ; x86_zero32
+  = x86_or ; x86_zero32
+
+# x86_low32(x86_or(x86_zero32(x), y)) = x86_low32(x86_or(x, y))
+rule got_low_or_zero_l : x86_zero32 * id ; x86_or ; x86_low32
+  = x86_or ; x86_low32
+
+# x86_zero32(x86_or(x86_zero32(x), y)) = x86_zero32(x86_or(x, y))
+rule got_zero_or_zero_l : x86_zero32 * id ; x86_or ; x86_zero32
+  = x86_or ; x86_zero32
+
+# x86_low32(x86_or(x, x86_zero32(y))) = x86_low32(x86_or(x, y))
+rule got_low_or_zero_r : id * x86_zero32 ; x86_or ; x86_low32
+  = x86_or ; x86_low32
+
+# x86_zero32(x86_or(x, x86_zero32(y))) = x86_zero32(x86_or(x, y))
+rule got_zero_or_zero_r : id * x86_zero32 ; x86_or ; x86_zero32
+  = x86_or ; x86_zero32
+
+# x86_low32(x86_xor(x86_low32(x), y)) = x86_low32(x86_xor(x, y))
+rule got_low_xor_low_l : x86_low32 * id ; x86_xor ; x86_low32
+  = x86_xor ; x86_low32
+
+# x86_zero32(x86_xor(x86_low32(x), y)) = x86_zero32(x86_xor(x, y))
+rule got_zero_xor_low_l : x86_low32 * id ; x86_xor ; x86_zero32
+  = x86_xor ; x86_zero32
+
+# x86_low32(x86_xor(x86_zero32(x), y)) = x86_low32(x86_xor(x, y))
+rule got_low_xor_zero_l : x86_zero32 * id ; x86_xor ; x86_low32
+  = x86_xor ; x86_low32
+
+# x86_zero32(x86_xor(x86_zero32(x), y)) = x86_zero32(x86_xor(x, y))
+rule got_zero_xor_zero_l : x86_zero32 * id ; x86_xor ; x86_zero32
+  = x86_xor ; x86_zero32
+
+# x86_low32(x86_xor(x, x86_low32(y))) = x86_low32(x86_xor(x, y))
+rule got_low_xor_low_r : id * x86_low32 ; x86_xor ; x86_low32
+  = x86_xor ; x86_low32
+
+# x86_zero32(x86_xor(x, x86_low32(y))) = x86_zero32(x86_xor(x, y))
+rule got_zero_xor_low_r : id * x86_low32 ; x86_xor ; x86_zero32
+  = x86_xor ; x86_zero32
+
+# x86_low32(x86_xor(x, x86_zero32(y))) = x86_low32(x86_xor(x, y))
+rule got_low_xor_zero_r : id * x86_zero32 ; x86_xor ; x86_low32
+  = x86_xor ; x86_low32
+
+# x86_zero32(x86_xor(x, x86_zero32(y))) = x86_zero32(x86_xor(x, y))
+rule got_zero_xor_zero_r : id * x86_zero32 ; x86_xor ; x86_zero32
+  = x86_xor ; x86_zero32
+
+# x86_xor(x86_low64(x), n_0) = x86_low64(x)
+rule got_xor_zero_low : x86_low64 * n_0 ; x86_xor
+  = x86_low64
+
+# x86_and(x86_low64(x), x86_low64(x)) = x86_low64(x)
+rule got_and_same : copy ; x86_low64 * x86_low64 ; x86_and
+  = x86_low64
+
+# x86_and(x86_low8(x), x86_low8(x)) = x86_low8(x)
+rule got_and_same8 : copy ; x86_low8 * x86_low8 ; x86_and
+  = x86_low8
+
+# x86_and(x86_low16(x), x86_low16(x)) = x86_low16(x)
+rule got_and_same16 : copy ; x86_low16 * x86_low16 ; x86_and
+  = x86_low16
+
+# x86_and(x86_low32(x), x86_low32(x)) = x86_low32(x)
+rule got_and_same32 : copy ; x86_low32 * x86_low32 ; x86_and
+  = x86_low32
+
+# x86_and(x86_zero8(x), x86_zero8(x)) = x86_zero8(x)
+rule got_and_same_zero8 : copy ; x86_zero8 * x86_zero8 ; x86_and
+  = x86_zero8
+
+# x86_and(x86_zero16(x), x86_zero16(x)) = x86_zero16(x)
+rule got_and_same_zero16 : copy ; x86_zero16 * x86_zero16 ; x86_and
+  = x86_zero16
+
+# x86_and(x86_zero32(x), x86_zero32(x)) = x86_zero32(x)
+rule got_and_same_zero32 : copy ; x86_zero32 * x86_zero32 ; x86_and
+  = x86_zero32
+
+# x86_or(x86_low64(x), x86_low64(x)) = x86_low64(x)
+rule got_or_same : copy ; x86_low64 * x86_low64 ; x86_or
+  = x86_low64
+
+# x86_or(x86_low64(x), n_0) = x86_low64(x)
+rule got_or_zero_r : x86_low64 * n_0 ; x86_or
+  = x86_low64
+
+# x86_or(n_0, x86_low64(x)) = x86_low64(x)
+rule got_or_zero_l : n_0 * x86_low64 ; x86_or
+  = x86_low64
+
+# x86_low64(x86_low64(x)) = x86_low64(x)
+rule got_low_low : x86_low64 ; x86_low64
+  = x86_low64
+
+# x86_low64(x86_add64(x, y)) = x86_add64(x, y)
+rule got_low_add : x86_add64 ; x86_low64
+  = x86_add64
+
+# x86_low64(x86_sub64(x, y)) = x86_sub64(x, y)
+rule got_low_sub : x86_sub64 ; x86_low64
+  = x86_sub64
+
+# x86_low64(x86_mul64(x, y)) = x86_mul64(x, y)
+rule got_low_mul : x86_mul64 ; x86_low64
+  = x86_mul64
+
+# x86_mul64(x86_low64(x), y) = x86_mul64(x, y)
+rule got_mul_low_l : x86_low64 * id ; x86_mul64
+  = x86_mul64
+
+# x86_mul64(x, x86_low64(y)) = x86_mul64(x, y)
+rule got_mul_low_r : id * x86_low64 ; x86_mul64
+  = x86_mul64
+
+# x86_add64(x86_low64(x), y) = x86_add64(x, y)
+rule got_add_low_l : x86_low64 * id ; x86_add64
+  = x86_add64
+
+# x86_add64(x, x86_low64(y)) = x86_add64(x, y)
+rule got_add_low_r : id * x86_low64 ; x86_add64
+  = x86_add64
+
+# x86_sub64(x86_low64(x), y) = x86_sub64(x, y)
+rule got_sub_low_l : x86_low64 * id ; x86_sub64
+  = x86_sub64
+
+# x86_sub64(x, x86_low64(y)) = x86_sub64(x, y)
+rule got_sub_low_r : id * x86_low64 ; x86_sub64
+  = x86_sub64
+
+# x86_low8(x86_low64(x)) = x86_low8(x)
+rule got_low8_low64 : x86_low64 ; x86_low8
+  = x86_low8
+
+# x86_low64(x86_low8(x)) = x86_low8(x)
+rule got_low64_low8 : x86_low8 ; x86_low64
+  = x86_low8
+
+# x86_low64(x86_zero8(x)) = x86_zero8(x)
+rule got_low64_zero8 : x86_zero8 ; x86_low64
+  = x86_zero8
+
+# x86_zero8(x86_low64(x)) = x86_zero8(x)
+rule got_zero8_low64 : x86_low64 ; x86_zero8
+  = x86_zero8
+
+# x86_low8(x86_low8(x)) = x86_low8(x)
+rule got_low8_low8 : x86_low8 ; x86_low8
+  = x86_low8
+
+# x86_low8(x86_zero8(x)) = x86_low8(x)
+rule got_low8_zero8 : x86_zero8 ; x86_low8
+  = x86_low8
+
+# x86_zero8(x86_low8(x)) = x86_zero8(x)
+rule got_zero8_low8 : x86_low8 ; x86_zero8
+  = x86_zero8
+
+# x86_zero8(x86_zero8(x)) = x86_zero8(x)
+rule got_zero8_zero8 : x86_zero8 ; x86_zero8
+  = x86_zero8
+
+# x86_low8(x86_low16(x)) = x86_low8(x)
+rule got_low8_low16 : x86_low16 ; x86_low8
+  = x86_low8
+
+# x86_low8(x86_zero16(x)) = x86_low8(x)
+rule got_low8_zero16 : x86_zero16 ; x86_low8
+  = x86_low8
+
+# x86_zero8(x86_low16(x)) = x86_zero8(x)
+rule got_zero8_low16 : x86_low16 ; x86_zero8
+  = x86_zero8
+
+# x86_zero8(x86_zero16(x)) = x86_zero8(x)
+rule got_zero8_zero16 : x86_zero16 ; x86_zero8
+  = x86_zero8
+
+# x86_low8(x86_low32(x)) = x86_low8(x)
+rule got_low8_low32 : x86_low32 ; x86_low8
+  = x86_low8
+
+# x86_low8(x86_zero32(x)) = x86_low8(x)
+rule got_low8_zero32 : x86_zero32 ; x86_low8
+  = x86_low8
+
+# x86_zero8(x86_low32(x)) = x86_zero8(x)
+rule got_zero8_low32 : x86_low32 ; x86_zero8
+  = x86_zero8
+
+# x86_zero8(x86_zero32(x)) = x86_zero8(x)
+rule got_zero8_zero32 : x86_zero32 ; x86_zero8
+  = x86_zero8
+
+# x86_low16(x86_low64(x)) = x86_low16(x)
+rule got_low16_low64 : x86_low64 ; x86_low16
+  = x86_low16
+
+# x86_low64(x86_low16(x)) = x86_low16(x)
+rule got_low64_low16 : x86_low16 ; x86_low64
+  = x86_low16
+
+# x86_low64(x86_zero16(x)) = x86_zero16(x)
+rule got_low64_zero16 : x86_zero16 ; x86_low64
+  = x86_zero16
+
+# x86_zero16(x86_low64(x)) = x86_zero16(x)
+rule got_zero16_low64 : x86_low64 ; x86_zero16
+  = x86_zero16
+
+# x86_low16(x86_low8(x)) = x86_low8(x)
+rule got_low16_low8 : x86_low8 ; x86_low16
+  = x86_low8
+
+# x86_low16(x86_zero8(x)) = x86_zero8(x)
+rule got_low16_zero8 : x86_zero8 ; x86_low16
+  = x86_zero8
+
+# x86_low16(x86_low16(x)) = x86_low16(x)
+rule got_low16_low16 : x86_low16 ; x86_low16
+  = x86_low16
+
+# x86_low16(x86_zero16(x)) = x86_low16(x)
+rule got_low16_zero16 : x86_zero16 ; x86_low16
+  = x86_low16
+
+# x86_zero16(x86_low16(x)) = x86_zero16(x)
+rule got_zero16_low16 : x86_low16 ; x86_zero16
+  = x86_zero16
+
+# x86_zero16(x86_zero16(x)) = x86_zero16(x)
+rule got_zero16_zero16 : x86_zero16 ; x86_zero16
+  = x86_zero16
+
+# x86_low16(x86_low32(x)) = x86_low16(x)
+rule got_low16_low32 : x86_low32 ; x86_low16
+  = x86_low16
+
+# x86_low16(x86_zero32(x)) = x86_low16(x)
+rule got_low16_zero32 : x86_zero32 ; x86_low16
+  = x86_low16
+
+# x86_zero16(x86_low32(x)) = x86_zero16(x)
+rule got_zero16_low32 : x86_low32 ; x86_zero16
+  = x86_zero16
+
+# x86_zero16(x86_zero32(x)) = x86_zero16(x)
+rule got_zero16_zero32 : x86_zero32 ; x86_zero16
+  = x86_zero16
+
+# x86_low32(x86_low64(x)) = x86_low32(x)
+rule got_low32_low64 : x86_low64 ; x86_low32
+  = x86_low32
+
+# x86_low64(x86_low32(x)) = x86_low32(x)
+rule got_low64_low32 : x86_low32 ; x86_low64
+  = x86_low32
+
+# x86_low64(x86_zero32(x)) = x86_zero32(x)
+rule got_low64_zero32 : x86_zero32 ; x86_low64
+  = x86_zero32
+
+# x86_zero32(x86_low64(x)) = x86_zero32(x)
+rule got_zero32_low64 : x86_low64 ; x86_zero32
+  = x86_zero32
+
+# x86_low32(x86_low8(x)) = x86_low8(x)
+rule got_low32_low8 : x86_low8 ; x86_low32
+  = x86_low8
+
+# x86_low32(x86_zero8(x)) = x86_zero8(x)
+rule got_low32_zero8 : x86_zero8 ; x86_low32
+  = x86_zero8
+
+# x86_low32(x86_low16(x)) = x86_low16(x)
+rule got_low32_low16 : x86_low16 ; x86_low32
+  = x86_low16
+
+# x86_low32(x86_zero16(x)) = x86_zero16(x)
+rule got_low32_zero16 : x86_zero16 ; x86_low32
+  = x86_zero16
+
+# x86_low32(x86_low32(x)) = x86_low32(x)
+rule got_low32_low32 : x86_low32 ; x86_low32
+  = x86_low32
+
+# x86_low32(x86_zero32(x)) = x86_low32(x)
+rule got_low32_zero32 : x86_zero32 ; x86_low32
+  = x86_low32
+
+# x86_zero32(x86_low32(x)) = x86_zero32(x)
+rule got_zero32_low32 : x86_low32 ; x86_zero32
+  = x86_zero32
+
+# x86_zero32(x86_zero32(x)) = x86_zero32(x)
+rule got_zero32_zero32 : x86_zero32 ; x86_zero32
+  = x86_zero32
+
+# x86_low32(x86_add32(x, y)) = x86_add32(x, y)
+rule got_low32_add32 : x86_add32 ; x86_low32
+  = x86_add32
+
+# x86_low32(x86_sub32(x, y)) = x86_sub32(x, y)
+rule got_low32_sub32 : x86_sub32 ; x86_low32
+  = x86_sub32
+
+# x86_low32(x86_mul32(x, y)) = x86_mul32(x, y)
+rule got_low32_mul32 : x86_mul32 ; x86_low32
+  = x86_mul32
+
+# x86_add32(x86_low32(x), y) = x86_add32(x, y)
+rule got_add32_low_l : x86_low32 * id ; x86_add32
+  = x86_add32
+
+# x86_add32(x, x86_low32(y)) = x86_add32(x, y)
+rule got_add32_low_r : id * x86_low32 ; x86_add32
+  = x86_add32
+
+# x86_add32(x86_zero32(x), y) = x86_add32(x, y)
+rule got_add32_zero_l : x86_zero32 * id ; x86_add32
+  = x86_add32
+
+# x86_add32(x, x86_zero32(y)) = x86_add32(x, y)
+rule got_add32_zero_r : id * x86_zero32 ; x86_add32
+  = x86_add32
+
+# x86_sub32(x86_low32(x), y) = x86_sub32(x, y)
+rule got_sub32_low_l : x86_low32 * id ; x86_sub32
+  = x86_sub32
+
+# x86_sub32(x, x86_low32(y)) = x86_sub32(x, y)
+rule got_sub32_low_r : id * x86_low32 ; x86_sub32
+  = x86_sub32
+
+# x86_sub32(x86_zero32(x), y) = x86_sub32(x, y)
+rule got_sub32_zero_l : x86_zero32 * id ; x86_sub32
+  = x86_sub32
+
+# x86_sub32(x, x86_zero32(y)) = x86_sub32(x, y)
+rule got_sub32_zero_r : id * x86_zero32 ; x86_sub32
+  = x86_sub32
+
+# x86_mul32(x86_low32(x), y) = x86_mul32(x, y)
+rule got_mul32_low_l : x86_low32 * id ; x86_mul32
+  = x86_mul32
+
+# x86_mul32(x, x86_low32(y)) = x86_mul32(x, y)
+rule got_mul32_low_r : id * x86_low32 ; x86_mul32
+  = x86_mul32
+
+# x86_mul32(x86_zero32(x), y) = x86_mul32(x, y)
+rule got_mul32_zero_l : x86_zero32 * id ; x86_mul32
+  = x86_mul32
+
+# x86_mul32(x, x86_zero32(y)) = x86_mul32(x, y)
+rule got_mul32_zero_r : id * x86_zero32 ; x86_mul32
+  = x86_mul32
+
+# x86_put8(x, x86_low8(y)) = x86_put8(x, y)
+rule got_put8_low : id * x86_low8 ; x86_put8
+  = x86_put8
+
+# x86_put8(x, x86_zero8(y)) = x86_put8(x, y)
+rule got_put8_zero : id * x86_zero8 ; x86_put8
+  = x86_put8
+
+# x86_low8(x86_put8(x, y)) = x86_low8(y)
+rule got_low8_put8 : x86_put8 ; x86_low8
+  = del * x86_low8
+
+# x86_zero8(x86_put8(x, y)) = x86_zero8(y)
+rule got_zero8_put8 : x86_put8 ; x86_zero8
+  = del * x86_zero8
+
+# x86_put16(x, x86_low16(y)) = x86_put16(x, y)
+rule got_put16_low : id * x86_low16 ; x86_put16
+  = x86_put16
+
+# x86_put16(x, x86_zero16(y)) = x86_put16(x, y)
+rule got_put16_zero : id * x86_zero16 ; x86_put16
+  = x86_put16
+
+# x86_low8(x86_put16(x, y)) = x86_low8(y)
+rule got_low8_put16 : x86_put16 ; x86_low8
+  = del * x86_low8
+
+# x86_zero8(x86_put16(x, y)) = x86_zero8(y)
+rule got_zero8_put16 : x86_put16 ; x86_zero8
+  = del * x86_zero8
+
+# x86_low16(x86_put16(x, y)) = x86_low16(y)
+rule got_low16_put16 : x86_put16 ; x86_low16
+  = del * x86_low16
+
+# x86_zero16(x86_put16(x, y)) = x86_zero16(y)
+rule got_zero16_put16 : x86_put16 ; x86_zero16
+  = del * x86_zero16
+
+# x86_low32(x86_add64(x86_low32(x), y)) = x86_low32(x86_add64(x, y))
+rule got_low_add64_low_l : x86_low32 * id ; x86_add64 ; x86_low32
+  = x86_add64 ; x86_low32
+
+# x86_zero32(x86_add64(x86_low32(x), y)) = x86_zero32(x86_add64(x, y))
+rule got_zero_add64_low_l : x86_low32 * id ; x86_add64 ; x86_zero32
+  = x86_add64 ; x86_zero32
+
+# x86_low32(x86_add64(x86_zero32(x), y)) = x86_low32(x86_add64(x, y))
+rule got_low_add64_zero_l : x86_zero32 * id ; x86_add64 ; x86_low32
+  = x86_add64 ; x86_low32
+
+# x86_zero32(x86_add64(x86_zero32(x), y)) = x86_zero32(x86_add64(x, y))
+rule got_zero_add64_zero_l : x86_zero32 * id ; x86_add64 ; x86_zero32
+  = x86_add64 ; x86_zero32
+
+# x86_low32(x86_add64(x, x86_low32(y))) = x86_low32(x86_add64(x, y))
+rule got_low_add64_low_r : id * x86_low32 ; x86_add64 ; x86_low32
+  = x86_add64 ; x86_low32
+
+# x86_zero32(x86_add64(x, x86_low32(y))) = x86_zero32(x86_add64(x, y))
+rule got_zero_add64_low_r : id * x86_low32 ; x86_add64 ; x86_zero32
+  = x86_add64 ; x86_zero32
+
+# x86_low32(x86_add64(x, x86_zero32(y))) = x86_low32(x86_add64(x, y))
+rule got_low_add64_zero_r : id * x86_zero32 ; x86_add64 ; x86_low32
+  = x86_add64 ; x86_low32
+
+# x86_zero32(x86_add64(x, x86_zero32(y))) = x86_zero32(x86_add64(x, y))
+rule got_zero_add64_zero_r : id * x86_zero32 ; x86_add64 ; x86_zero32
+  = x86_add64 ; x86_zero32
+
+# x86_low32(x86_sub64(x86_low32(x), y)) = x86_low32(x86_sub64(x, y))
+rule got_low_sub64_low_l : x86_low32 * id ; x86_sub64 ; x86_low32
+  = x86_sub64 ; x86_low32
+
+# x86_zero32(x86_sub64(x86_low32(x), y)) = x86_zero32(x86_sub64(x, y))
+rule got_zero_sub64_low_l : x86_low32 * id ; x86_sub64 ; x86_zero32
+  = x86_sub64 ; x86_zero32
+
+# x86_low32(x86_sub64(x86_zero32(x), y)) = x86_low32(x86_sub64(x, y))
+rule got_low_sub64_zero_l : x86_zero32 * id ; x86_sub64 ; x86_low32
+  = x86_sub64 ; x86_low32
+
+# x86_zero32(x86_sub64(x86_zero32(x), y)) = x86_zero32(x86_sub64(x, y))
+rule got_zero_sub64_zero_l : x86_zero32 * id ; x86_sub64 ; x86_zero32
+  = x86_sub64 ; x86_zero32
+
+# x86_low32(x86_sub64(x, x86_low32(y))) = x86_low32(x86_sub64(x, y))
+rule got_low_sub64_low_r : id * x86_low32 ; x86_sub64 ; x86_low32
+  = x86_sub64 ; x86_low32
+
+# x86_zero32(x86_sub64(x, x86_low32(y))) = x86_zero32(x86_sub64(x, y))
+rule got_zero_sub64_low_r : id * x86_low32 ; x86_sub64 ; x86_zero32
+  = x86_sub64 ; x86_zero32
+
+# x86_low32(x86_sub64(x, x86_zero32(y))) = x86_low32(x86_sub64(x, y))
+rule got_low_sub64_zero_r : id * x86_zero32 ; x86_sub64 ; x86_low32
+  = x86_sub64 ; x86_low32
+
+# x86_zero32(x86_sub64(x, x86_zero32(y))) = x86_zero32(x86_sub64(x, y))
+rule got_zero_sub64_zero_r : id * x86_zero32 ; x86_sub64 ; x86_zero32
+  = x86_sub64 ; x86_zero32
+
+# x86_low32(x86_mul64(x86_low32(x), y)) = x86_low32(x86_mul64(x, y))
+rule got_low_mul64_low_l : x86_low32 * id ; x86_mul64 ; x86_low32
+  = x86_mul64 ; x86_low32
+
+# x86_zero32(x86_mul64(x86_low32(x), y)) = x86_zero32(x86_mul64(x, y))
+rule got_zero_mul64_low_l : x86_low32 * id ; x86_mul64 ; x86_zero32
+  = x86_mul64 ; x86_zero32
+
+# x86_low32(x86_mul64(x86_zero32(x), y)) = x86_low32(x86_mul64(x, y))
+rule got_low_mul64_zero_l : x86_zero32 * id ; x86_mul64 ; x86_low32
+  = x86_mul64 ; x86_low32
+
+# x86_zero32(x86_mul64(x86_zero32(x), y)) = x86_zero32(x86_mul64(x, y))
+rule got_zero_mul64_zero_l : x86_zero32 * id ; x86_mul64 ; x86_zero32
+  = x86_mul64 ; x86_zero32
+
+# x86_low32(x86_mul64(x, x86_low32(y))) = x86_low32(x86_mul64(x, y))
+rule got_low_mul64_low_r : id * x86_low32 ; x86_mul64 ; x86_low32
+  = x86_mul64 ; x86_low32
+
+# x86_zero32(x86_mul64(x, x86_low32(y))) = x86_zero32(x86_mul64(x, y))
+rule got_zero_mul64_low_r : id * x86_low32 ; x86_mul64 ; x86_zero32
+  = x86_mul64 ; x86_zero32
+
+# x86_low32(x86_mul64(x, x86_zero32(y))) = x86_low32(x86_mul64(x, y))
+rule got_low_mul64_zero_r : id * x86_zero32 ; x86_mul64 ; x86_low32
+  = x86_mul64 ; x86_low32
+
+# x86_zero32(x86_mul64(x, x86_zero32(y))) = x86_zero32(x86_mul64(x, y))
+rule got_zero_mul64_zero_r : id * x86_zero32 ; x86_mul64 ; x86_zero32
+  = x86_mul64 ; x86_zero32
+
+# x86_low8(x) = x86_movsbq(x, x)
+rule got_pick_low8 : x86_low8
+  = copy ; x86_movsbq
+
+# x86_low16(x) = x86_movswq(x, x)
+rule got_pick_low16 : x86_low16
+  = copy ; x86_movswq
+
+# x86_low32(x) = x86_movslq(x, x)
+rule got_pick_low32 : x86_low32
+  = copy ; x86_movslq
+
+# x86_zero32(x) = x86_movl(x, x)
+rule got_pick_zero32 : x86_zero32
+  = copy ; x86_movl
+
+# x86_mulu32(x86_low32(x), y) = x86_mulu32(x, y)
+rule got_mulu_low_l : x86_low32 * id ; x86_mulu32
+  = x86_mulu32
+
+# x86_mulu32(x, x86_low32(y)) = x86_mulu32(x, y)
+rule got_mulu_low_r : id * x86_low32 ; x86_mulu32
+  = x86_mulu32
+
+# x86_mulu32(x86_zero32(x), y) = x86_mulu32(x, y)
+rule got_mulu_zero_l : x86_zero32 * id ; x86_mulu32
+  = x86_mulu32
+
+# x86_mulu32(x, x86_zero32(y)) = x86_mulu32(x, y)
+rule got_mulu_zero_r : id * x86_zero32 ; x86_mulu32
+  = x86_mulu32
+
+# x86_low64(x86_mulu32(x, y)) = x86_mulu32(x, y)
+rule got_low_mulu : x86_mulu32 ; x86_low64
+  = x86_mulu32
+
+# ------------------------------------------------------------ values can be copied and erased
+rule copy_swap : copy ; id * copy ; sw * id = copy ; id * copy
+rule dup.x86_add64 : x86_add64 ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_add64 * x86_add64
+rule drop.x86_add64 : x86_add64 ; del = del * del
+rule dup.x86_leaq_sum : x86_leaq_sum ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_leaq_sum * x86_leaq_sum
+rule drop.x86_leaq_sum : x86_leaq_sum ; del = del * del
+rule dup.x86_low32 : x86_low32 ; copy = copy ; x86_low32 * x86_low32
+rule drop.x86_low32 : x86_low32 ; del = del
+rule dup.x86_zero32 : x86_zero32 ; copy = copy ; x86_zero32 * x86_zero32
+rule drop.x86_zero32 : x86_zero32 ; del = del
+rule dup.x86_movl : x86_movl ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_movl * x86_movl
+rule drop.x86_movl : x86_movl ; del = del * del
+rule dup.x86_low8 : x86_low8 ; copy = copy ; x86_low8 * x86_low8
+rule drop.x86_low8 : x86_low8 ; del = del
+rule dup.x86_movsbq : x86_movsbq ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_movsbq * x86_movsbq
+rule drop.x86_movsbq : x86_movsbq ; del = del * del
+rule dup.x86_movslq : x86_movslq ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_movslq * x86_movslq
+rule drop.x86_movslq : x86_movslq ; del = del * del
+rule dup.x86_low16 : x86_low16 ; copy = copy ; x86_low16 * x86_low16
+rule drop.x86_low16 : x86_low16 ; del = del
+rule dup.x86_movswq : x86_movswq ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_movswq * x86_movswq
+rule drop.x86_movswq : x86_movswq ; del = del * del
+rule dup.x86_adc64 : x86_adc64 ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86_adc64 * x86_adc64
+rule drop.x86_adc64 : x86_adc64 ; del = del * del * del
+rule dup.x86_add32 : x86_add32 ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_add32 * x86_add32
+rule drop.x86_add32 : x86_add32 ; del = del * del
+rule dup.x86_and : x86_and ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_and * x86_and
+rule drop.x86_and : x86_and ; del = del * del
+rule dup.x86_low64 : x86_low64 ; copy = copy ; x86_low64 * x86_low64
+rule drop.x86_low64 : x86_low64 ; del = del
+rule dup.x86_sub64 : x86_sub64 ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_sub64 * x86_sub64
+rule drop.x86_sub64 : x86_sub64 ; del = del * del
+rule dup.x86_blsi64 : x86_blsi64 ; copy = copy ; x86_blsi64 * x86_blsi64
+rule drop.x86_blsi64 : x86_blsi64 ; del = del
+rule dup.x86_blsr64 : x86_blsr64 ; copy = copy ; x86_blsr64 * x86_blsr64
+rule drop.x86_blsr64 : x86_blsr64 ; del = del
+rule dup.x86_mul32 : x86_mul32 ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_mul32 * x86_mul32
+rule drop.x86_mul32 : x86_mul32 ; del = del * del
+rule dup.x86_mul64 : x86_mul64 ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_mul64 * x86_mul64
+rule drop.x86_mul64 : x86_mul64 ; del = del * del
+rule dup.x86_mulu32 : x86_mulu32 ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_mulu32 * x86_mulu32
+rule drop.x86_mulu32 : x86_mulu32 ; del = del * del
+rule dup.x86_or : x86_or ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_or * x86_or
+rule drop.x86_or : x86_or ; del = del * del
+rule dup.x86_put16 : x86_put16 ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_put16 * x86_put16
+rule drop.x86_put16 : x86_put16 ; del = del * del
+rule dup.x86_put8 : x86_put8 ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_put8 * x86_put8
+rule drop.x86_put8 : x86_put8 ; del = del * del
+rule dup.x86_sbb64 : x86_sbb64 ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86_sbb64 * x86_sbb64
+rule drop.x86_sbb64 : x86_sbb64 ; del = del * del * del
+rule dup.x86_sub32 : x86_sub32 ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_sub32 * x86_sub32
+rule drop.x86_sub32 : x86_sub32 ; del = del * del
+rule dup.x86_xor : x86_xor ; copy = copy * copy ; sw[0, 2, 1, 3] ; x86_xor * x86_xor
+rule drop.x86_xor : x86_xor ; del = del * del
+rule dup.x86_zero16 : x86_zero16 ; copy = copy ; x86_zero16 * x86_zero16
+rule drop.x86_zero16 : x86_zero16 ; del = del
+rule dup.x86_zero8 : x86_zero8 ; copy = copy ; x86_zero8 * x86_zero8
+rule drop.x86_zero8 : x86_zero8 ; del = del

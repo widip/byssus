@@ -1,0 +1,47 @@
+import categories.terms.given
+
+rewrite copy_swap : copy ; id * copy ; sw * id
+  = copy ; copy * id ; sw * id by -copy_assoc
+  = copy ; copy * id by copy_comm
+  = copy ; id * copy by copy_assoc
+# put(x, on(put(here, y), both(up, y))) = put(x, y)
+rewrite put_deep : id * here * up * copy ; id * id * sw * id ; id * put * both ; id * on ; put
+  = put by on_all
+# on(here, up) = keep
+rewrite up_all : here * up ; on
+  = here * up * keep ; on * id ; both by -both_keep
+  = here * up * keep ; id * id * copy ; id * sw * id ; put * both ; on by both_on
+  = here * keep * up * keep ; put * both ; on by simp(+nodefs, dup.keep)
+  = here * keep * up ; id * copy * id ; id * id * sw ; put * both ; on by simp(+nodefs, dup.keep)
+  = keep by on_all
+# put(call(lam(x), y), z) = put(x, on(put(y, z), z))
+rewrite beta_put : lam * id * id ; call * id ; put
+  = id * id * keep * id ; id * on * id ; put * id ; put by beta
+  = id * id * keep * id ; id * on * id ; id * both ; put by put_put
+  = id * id * keep * copy ; id * id * sw * id ; id * put * both ; id * on ; put by both_on
+  = id * id * copy ; id * put * id ; id * on ; put by keep_both
+# call(put(lam(x), y), z) = put(x, on(z, y))
+rewrite beta_in : lam * id * id ; put * id ; call
+  = id * here * id * up * id ; id * id * both * id ; id * on * id ; put * id ; lam * id ; call by put_lam
+  = here * id * up * id * keep * id ; id * id * sw * sw ; id * id * both * on ; sw * id * id ; id * on * id ; put * id ; put by beta
+  = here * id * up * id * keep * id ; id * id * sw * sw ; id * id * both * on ; sw * id * id ; id * on * id ; id * both ; put by put_put
+  = here * id * up * id * keep * id ; id * id * sw * sw ; id * id * both * on ; id * id * id * copy ; sw * sw * id ; id * put * both ; id * on ; put by both_on
+  = here * id * keep * up * id * copy * keep ; id * id * sw[3, 0, 2, 1] * id * id ; id * id * on * both * on ; sw * id * id * id ; id * put * both ; id * on ; put by simp(+nodefs, dup.on, dup.keep)
+  = keep * id * up * id * copy * keep ; id * id * sw[2, 1, 0] * id * id ; del * id * id * both * on ; id * id * both ; id * on ; put by here_on
+  = id * up * id * copy * keep ; id * sw[2, 1, 0] * id * id ; id * id * both * on ; id * id * both ; id * on ; put by simp(+nodefs, drop.keep)
+  = id * up * id * copy * keep ; id * sw[2, 0, 1] * id * id ; id * id * id * id * on ; id * id * sw * id ; id * id * id * both ; id * id * both ; id * on ; put by both_assoc
+  = id * sw ; id * copy * id * keep ; id * sw * id * id ; id * del * id * both ; id * on ; put by up_on
+  = id * sw ; id * id * id * keep ; id * id * both ; id * on ; put by simp(+nodefs, copy_del_r)
+  = id * sw ; id * on ; put by both_keep
+# lam(call(put(x, both(y, up)), here)) = put(x, y)
+rewrite eta_put : id * up * id * here ; id * sw * id ; id * both * id ; put * id ; call ; lam
+  = put * up * here ; put * id ; call ; lam by -put_put
+  = put by eta
+# both(both(up, up), on(x, on(y, z))) = z
+rewrite up_twice : up * up * id * on ; both * on ; both
+  = up * up * id * on ; id * id * on ; id * both ; both by both_assoc
+  = up * del * on ; both by up_on
+  = del * del * id by up_on
+# put(x, on(two(one(y), other(y)), z)) = put(x, on(y, z))
+rewrite on_halves : id * copy * id ; id * one * other * id ; id * two * id ; id * on ; put
+  = id * on ; put by two_all

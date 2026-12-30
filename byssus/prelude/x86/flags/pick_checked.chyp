@@ -1,0 +1,40 @@
+# Which instruction does what, for `byssus compile`: tests.
+import lib.x86.shift.pick_checked
+
+rule pick_eq : eq = sw ; x86.cmpq ; x86.if_e * n.0 ; x86.set
+rule pick_lt : lt = sw ; x86.cmpq ; x86.if_l * n.0 ; x86.set
+# --- `truth` is where a program branches, or picks one of two numbers: no need for a 0 or 1 in a register
+rule pick_jump_e : x86.if_e * n.0 ; x86.set ; truth = x86.if_e
+rule pick_jump_l : x86.if_l * n.0 ; x86.set ; truth = x86.if_l
+rule pick_jump   : truth = n.0 * id ; x86.cmpq ; x86.if_ne
+
+# --- operands that may change places
+rule turn_e : sw ; x86.cmpq ; x86.if_e = x86.cmpq ; x86.if_e
+rule turn_l : sw ; x86.cmpq ; x86.if_l = x86.cmpq ; x86.if_g
+
+# --- check that two values are the same
+# `must.equal` gives a, if a = b, and stops the program if not. So after it a, b and its answer are one
+# value: whatever else uses a or b can take the answer. These are the Frobenius rules of `copy` and `must.equal`.
+rule pick_same_l : copy * id ; id * must.equal = must.equal ; copy
+rule must_turn   : sw ; must.equal = must.equal
+# --- the same for the other output of copy, and for b
+rewrite pick_same_m : copy * id ; sw * id ; id * must.equal
+  = copy * id ; id * must.equal by copy_comm
+  = must.equal ; copy by pick_same_l
+rewrite pick_same_r : id * copy ; must.equal * id
+  = sw ; copy * id ; id * sw ; must.equal * id by must_turn
+  = sw ; must.equal ; copy ; sw by pick_same_m
+  = must.equal ; copy ; sw by must_turn
+  = must.equal ; copy by copy_comm
+rewrite pick_same_s : id * copy ; id * sw ; must.equal * id
+  = id * copy ; must.equal * id by copy_comm
+  = must.equal ; copy by pick_same_r
+# --- so a second check of the same two values compares the answer with itself, and that is no check
+rule pick_same   : copy ; must.equal = id
+rewrite pick_same_t : copy ; sw ; must.equal
+  = copy ; must.equal by copy_comm
+  = id by pick_same
+
+# --- compare, and jump to the end of the program if they are not equal
+def x86.cmpq.jne = copy * copy ; id * sw * id ; (x86.cmpq ; x86.if_e) * del * id ; (id * quote.same * quote.not.equal ; ite) * id ; run
+rule pick_check : must.equal = sw ; x86.cmpq.jne

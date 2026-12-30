@@ -1,0 +1,94 @@
+import relations.graphs.given
+
+# or(and(then(x, all), y), then(x, then(turn(x), y))) = then(x, then(turn(x), y))
+rule reach_back : all * copy * copy ; sw * sw * id ; then * id * copy * id ; and * id * turn * id ; id * id * then ; id * then ; or
+  = copy * id ; id * turn * id ; id * then ; then
+
+# or(then(turn(and(x, y)), x), then(turn(x), x)) = then(turn(x), x)
+rule common_less : copy * id ; id * sw ; and * copy ; turn * id * copy ; then * turn * id ; id * then ; or
+  = copy * del ; turn * id ; then
+
+# or(then(turn(and(only(x), y)), only(x)), same) = same
+rule common_one : same * copy * id ; sw * sw ; only * id * id * only ; id * sw * id ; and * id * id ; turn * id * id ; id * sw ; then * id ; or
+  = same * del * del
+
+# or(then(and(only(x), y), then(turn(and(only(x), y)), only(x))), and(only(x), y)) = and(only(x), y)
+rule common_back : copy * copy ; id * sw * id ; only * id * copy * copy ; id * id * id * sw * id ; and * only * id * copy * id ; id * and * only * only * id ; id * turn * id * and ; id * then * id ; then * id ; or
+  = only * id ; and
+
+# or(and(solutions(only(x), y), only(x)), and(only(x), y)) = and(only(x), y)
+rule agree_common : copy * copy ; id * sw * id ; only * id * copy * id ; solutions * only * only * id ; and * and ; or
+  = only * id ; and
+
+# or(and(solutions(only(x), y), only(x)), y) = y
+rule agree_part : copy * copy ; id * sw * id ; only * id * only * id ; solutions * id * id ; and * id ; or
+  = del * id
+
+# or(and(solutions(only(x), y), only(x)), and(solutions(only(x), y), y)) = and(solutions(only(x), y), y)
+rule agree_less : copy * copy ; id * sw * id ; only * id * copy * copy ; solutions * only * only * id * id ; and * solutions * id ; id * and ; or
+  = only * copy ; solutions * id ; and
+
+# solutions(x, y) = solutions(y, x)
+rule solutions_turn : solutions
+  = sw ; solutions
+
+# and(solutions(only(x), only(y)), only(x)) = and(solutions(only(x), only(y)), only(y))
+rule agree : copy * only ; id * sw ; only * id * only ; solutions * id ; and
+  = only * copy ; id * only * only ; solutions * id ; and
+
+# turn(then(and(then(x, all), y), z)) = turn(and(then(x, all), then(y, z)))
+rule row_turned : id * all * id * id ; then * id * id ; and * id ; then ; turn
+  = id * all * then ; then * id ; and ; turn
+
+# then(and(then(x, all), y), z) = and(then(x, all), then(y, z))
+rule row_then : id * all * id * id ; then * id * id ; and * id ; then
+  = id * all * then ; then * id ; and
+
+# or(and(x, same), then(x, turn(x))) = then(x, turn(x))
+rule near : same * copy ; sw * id ; and * copy ; id * id * turn ; id * then ; or
+  = copy ; id * turn ; then
+
+# or(and(x, same), same) = same
+rule place_less : id * same * same ; and * id ; or
+  = same * del
+
+# or(and(x, same), then(and(x, same), turn(and(x, same)))) = then(and(x, same), turn(and(x, same)))
+rule place_reach : same * copy * same * same ; sw * id * id * id ; and * copy * id * id ; id * id * sw * id ; id * and * and ; id * id * turn ; id * then ; or
+  = same * copy * same ; sw * id * id ; and * and ; id * turn ; then
+
+# or(then(and(x, same), turn(and(x, same))), turn(and(x, same))) = turn(and(x, same))
+rule place_back : same * copy * same * same ; sw * sw * id ; and * id * copy * id ; id * sw * id * id ; id * and * and ; id * turn * turn ; then * id ; or
+  = id * same ; and ; turn
+
+# or(and(x, same), turn(and(x, same))) = turn(and(x, same))
+rule place_part : same * copy * same ; sw * id * id ; and * and ; id * turn ; or
+  = id * same ; and ; turn
+
+# turn(and(x, same)) = and(x, same)
+rule place_turn : id * same ; and ; turn
+  = id * same ; and
+
+# then(and(then(x, all), same), y) = and(then(x, all), y)
+rule placed : id * all * same * id ; then * id * id ; and * id ; then
+  = id * all * id ; then * id ; and
+
+# then(turn(and(then(x, all), y)), z) = then(turn(y), and(then(x, all), z))
+rule row_moved : id * all * id * id ; then * id * id ; and * id ; turn * id ; then
+  = sw * id ; turn * id * all * id ; id * then * id ; id * and ; then
+
+# or(then(turn(and(only(x), y)), and(only(x), y)), same) = same
+rule part_maps : copy * same * copy ; id * id * sw * id ; only * only * id * id * id ; id * sw * sw ; and * and * id ; turn * id * id ; then * id ; or
+  = same * del * del
+
+# or(not(same), not(then(turn(and(only(x), y)), and(only(x), y)))) = not(then(turn(and(only(x), y)), and(only(x), y)))
+rule part_apart : same * copy * copy ; id * id * sw * id ; not * only * id * only * id ; id * and * and ; id * turn * id ; id * then ; id * not ; or
+  = copy * copy ; id * sw * id ; only * id * only * id ; and * and ; turn * id ; then ; not
+
+# or(then(and(only(x), y), not(same)), not(and(only(x), y))) = not(and(only(x), y))
+rule part_apart_less : copy * same * copy ; id * sw[2, 1, 0] * id ; only * id * not * only * id ; and * id * and ; then * not ; or
+  = only * id ; and ; not
+
+# only(and(only(x), y)) = and(only(x), y)
+rule only_part_of : only * id ; and ; only
+  = only * id ; and
+

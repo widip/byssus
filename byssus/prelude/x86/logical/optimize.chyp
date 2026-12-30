@@ -1,0 +1,51 @@
+# Exclusive or: order and grouping do not matter, so constants can meet.
+import lib.x86.vector.lanes
+
+rule xor_assoc : x86_xor * id ; x86_xor = id * x86_xor ; x86_xor
+rewrite xor_comm : sw ; x86_xor
+  = sw ; bxor by x86_xor_def
+  = bxor by -xor_turn
+  = x86_xor by -x86_xor_def
+rewrite xor_swap : id * x86_xor ; x86_xor
+  = x86_xor * id ; x86_xor by -xor_assoc
+  = sw * id ; x86_xor * id ; x86_xor by -xor_comm
+  = sw * id ; id * x86_xor ; x86_xor by xor_assoc
+
+# --- exclusive or with 0 does nothing to a number
+rule xor_zero_in   : (id * n.0 ; x86_xor) * id ; x86_xor = x86_xor
+rewrite xor_zero_last : id * (id * n.0 ; x86_xor) ; x86_xor
+  = id * id * n.0 ; id * x86_xor ; bxor by x86_xor_def
+  = id * n.0 * id ; id * x86_xor ; bxor by xor_comm
+  = id * n.0 * id ; id * x86_xor ; x86_xor by -x86_xor_def
+  = id * n.0 * id ; x86_xor * id ; x86_xor by -xor_assoc
+  = x86_xor by xor_zero_in
+rewrite xor_zero_xor : x86_xor * n.0 ; x86_xor
+  = id * id * n.0 ; id * x86_xor ; x86_xor by xor_assoc
+  = x86_xor by xor_zero_last
+rewrite xor_zero_l : n.0 * x86_xor ; x86_xor
+  = n.0 * id * id ; x86_xor * id ; x86_xor by -xor_assoc
+  = n.0 * id * id ; x86_xor * id ; bxor by x86_xor_def
+  = n.0 * id * id ; bxor * id ; bxor by x86_xor_def
+  = n.0 * id * id ; bxor * id ; x86_xor by -x86_xor_def
+  = sw ; id * n.0 * id ; id * bxor ; x86_xor by -xor_comm
+  = sw ; id * n.0 * id ; id * bxor ; bxor by x86_xor_def
+  = sw ; id * n.0 * id ; id * x86_xor ; bxor by -x86_xor_def
+  = sw ; id * n.0 * id ; id * x86_xor ; x86_xor by -x86_xor_def
+  = sw ; id * n.0 * id ; x86_xor * id ; x86_xor by -xor_assoc
+  = sw ; x86_xor by xor_zero_in
+  = x86_xor by xor_comm
+rewrite xor_zero_low : x86_low64 * n.0 ; x86_xor
+  = x86_low64 * n.0 ; bxor by x86_xor_def
+  = x86_low64 * n.0 ; add by xor_none
+  = n.64 * id * n.0 ; wrap * id ; add by x86_low64_def
+  = n.64 * id ; wrap by wrap_number
+  = x86_low64 by -x86_low64_def
+rule low_xor       : x86_low64 * x86_low64 ; x86_xor ; x86_low64 = x86_low64 * x86_low64 ; x86_xor
+
+# --- cutting the result to 64 bits is cutting both inputs, bit by bit
+rule xor_low : x86_xor ; x86_low64 = x86_low64 * x86_low64 ; x86_xor
+rule or_low  : x86_or ; x86_low64 = x86_low64 * x86_low64 ; x86_or
+rewrite or_comm : sw ; x86_or
+  = sw ; bor by x86_or_def
+  = bor by -or_turn
+  = x86_or by -x86_or_def

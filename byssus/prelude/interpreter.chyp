@@ -1,0 +1,436 @@
+# Runs a program that was in memory: a small interpreter for programs that are values.
+#
+# `byssus compile` compiles what it knows while compiling. A program that is only known when
+# the compiled program runs, because it was read, picked from a list or made a moment ago, is
+# handed to `heap.run`. The kinds of programs are those of the Python runtime:
+#
+#     (call . name)   (mcall . name)      a definition: jump to its code
+#     (seq . (f . g))                     f, and then g on what it gives
+#     (fork . (f . g))                    the pair of what f and g give
+#     (if . (test . (f . g)))             f or g
+#     (op . name)                         one operation
+#     (const . v)   (id . 0)              v; the input itself
+#     (rec . (defs . (params . block)))   what the supercompiler makes, see below
+#
+# The Python runtime is the reference: `heap.run` gives what the box `run` gives there.
+import lib.run
+import lib.list
+import lib.heap
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.6 : 0 -> 1
+gen s.D : 0 -> 1
+gen s.P : 0 -> 1
+gen s.add : 0 -> 1
+gen s.assoc : 0 -> 1
+gen s.band : 0 -> 1
+gen s.body : 0 -> 1
+gen s.bor : 0 -> 1
+gen s.bxor : 0 -> 1
+gen s.call : 0 -> 1
+gen s.checked : 0 -> 1
+gen s.comp : 0 -> 1
+gen s.const : 0 -> 1
+gen s.div : 0 -> 1
+gen s.dyn : 0 -> 1
+gen s.eq : 0 -> 1
+gen s.fork : 0 -> 1
+gen s.fst : 0 -> 1
+gen s.id : 0 -> 1
+gen s.if : 0 -> 1
+gen s.ite : 0 -> 1
+gen s.lt : 0 -> 1
+gen s.mcall : 0 -> 1
+gen s.mod : 0 -> 1
+gen s.mul : 0 -> 1
+gen s.op : 0 -> 1
+gen s.pairp : 0 -> 1
+gen s.peek : 0 -> 1
+gen s.pev : 0 -> 1
+gen s.poke : 0 -> 1
+gen s.rec : 0 -> 1
+gen s.run : 0 -> 1
+gen s.seq : 0 -> 1
+gen s.shl : 0 -> 1
+gen s.shr : 0 -> 1
+gen s.snd : 0 -> 1
+gen s.stop : 0 -> 1
+gen s.sub : 0 -> 1
+gen s.wrap : 0 -> 1
+
+# used before they are defined
+gen heap.assoc : 2 -> 1
+gen heap.run : 2 -> 1
+gen heap.run.with : 3 -> 1
+gen heap.run.form : 1 -> 1
+gen heap.run.bind : 1 -> 1
+gen heap.run.block : 1 -> 1
+gen heap.run.has : 1 -> 1
+gen heap.run.vars : 1 -> 1
+gen heap.run.clean : 1 -> 1
+gen heap.run.clean.steps : 1 -> 1
+gen quote.heap.assoc.found : 0 -> 1
+gen quote.heap.assoc.next : 0 -> 1
+gen quote.heap.assoc.look : 0 -> 1
+gen quote.heap.assoc.end : 0 -> 1
+gen quote.heap.run.do.unknown : 0 -> 1
+gen quote.heap.run.nothing : 0 -> 1
+gen quote.heap.run.enter : 0 -> 1
+gen quote.heap.run.do : 0 -> 1
+gen quote.heap.run.op.is.poke : 0 -> 1
+gen quote.heap.run.op.is.peek : 0 -> 1
+gen quote.heap.run.op.is.wrap : 0 -> 1
+gen quote.heap.run.op.is.shr : 0 -> 1
+gen quote.heap.run.op.is.shl : 0 -> 1
+gen quote.heap.run.do.body : 0 -> 1
+gen quote.heap.run.op.is.checked : 0 -> 1
+gen quote.heap.run.do.stop : 0 -> 1
+gen quote.heap.run.op.is.body : 0 -> 1
+gen quote.heap.run.do.bxor : 0 -> 1
+gen quote.heap.run.op.is.stop : 0 -> 1
+gen quote.heap.run.do.bor : 0 -> 1
+gen quote.heap.run.op.is.bxor : 0 -> 1
+gen quote.heap.run.do.band : 0 -> 1
+gen quote.heap.run.op.is.bor : 0 -> 1
+gen quote.heap.run.do.comp : 0 -> 1
+gen quote.heap.run.op.is.band : 0 -> 1
+gen quote.heap.run.do.pev : 0 -> 1
+gen quote.heap.run.op.is.comp : 0 -> 1
+gen quote.heap.run.do.dyn : 0 -> 1
+gen quote.heap.run.op.is.pev : 0 -> 1
+gen quote.heap.run.do.assoc : 0 -> 1
+gen quote.heap.run.op.is.dyn : 0 -> 1
+gen quote.heap.run.do.run : 0 -> 1
+gen quote.heap.run.op.is.assoc : 0 -> 1
+gen quote.heap.run.do.ite : 0 -> 1
+gen quote.heap.run.op.is.run : 0 -> 1
+gen quote.heap.run.do.mod : 0 -> 1
+gen quote.heap.run.op.is.ite : 0 -> 1
+gen quote.heap.run.do.div : 0 -> 1
+gen quote.heap.run.op.is.mod : 0 -> 1
+gen quote.heap.run.do.mul : 0 -> 1
+gen quote.heap.run.op.is.div : 0 -> 1
+gen quote.heap.run.do.sub : 0 -> 1
+gen quote.heap.run.op.is.mul : 0 -> 1
+gen quote.heap.run.do.add : 0 -> 1
+gen quote.heap.run.op.is.sub : 0 -> 1
+gen quote.heap.run.do.lt : 0 -> 1
+gen quote.heap.run.op.is.add : 0 -> 1
+gen quote.heap.run.do.eq : 0 -> 1
+gen quote.heap.run.op.is.lt : 0 -> 1
+gen quote.heap.run.do.pairp : 0 -> 1
+gen quote.heap.run.op.is.eq : 0 -> 1
+gen quote.heap.run.do.snd : 0 -> 1
+gen quote.heap.run.op.is.pairp : 0 -> 1
+gen quote.heap.run.do.fst : 0 -> 1
+gen quote.heap.run.op.is.snd : 0 -> 1
+gen quote.heap.run.form.var : 0 -> 1
+gen quote.heap.run.form.known : 0 -> 1
+gen quote.heap.run.form.pair : 0 -> 1
+gen quote.heap.run.form.other : 0 -> 1
+gen quote.heap.run.bind.var : 0 -> 1
+gen quote.heap.run.bind.known : 0 -> 1
+gen quote.heap.run.bind.pair : 0 -> 1
+gen quote.heap.run.bind.other : 0 -> 1
+gen quote.heap.run.step.yes : 0 -> 1
+gen quote.heap.run.step.no : 0 -> 1
+gen quote.heap.run.step.call : 0 -> 1
+gen quote.heap.run.step.if : 0 -> 1
+gen quote.heap.run.step.op : 0 -> 1
+gen quote.heap.run.step.other : 0 -> 1
+gen quote.heap.run.block.last : 0 -> 1
+gen quote.heap.run.block.next : 0 -> 1
+gen quote.heap.run.block.more : 0 -> 1
+gen quote.heap.run.block.end : 0 -> 1
+gen quote.heap.run.has.yes : 0 -> 1
+gen quote.heap.run.has.next : 0 -> 1
+gen quote.heap.run.has.look : 0 -> 1
+gen quote.heap.run.has.end : 0 -> 1
+gen quote.heap.run.vars.one : 0 -> 1
+gen quote.heap.run.vars.none : 0 -> 1
+gen quote.heap.run.vars.pair : 0 -> 1
+gen quote.heap.run.vars.other : 0 -> 1
+gen heap.run.clean.runs.any : 1 -> 1
+gen quote.heap.run.clean.runs.op : 0 -> 1
+gen quote.heap.run.clean.runs.call : 0 -> 1
+gen quote.heap.run.clean.runs.if : 0 -> 1
+gen quote.heap.run.clean.runs.not : 0 -> 1
+gen quote.heap.run.clean.runs.more : 0 -> 1
+gen quote.heap.run.clean.runs.none : 0 -> 1
+gen quote.heap.run.clean.if : 0 -> 1
+gen quote.heap.run.clean.plain : 0 -> 1
+gen quote.heap.run.clean.keep : 0 -> 1
+gen quote.heap.run.clean.skip : 0 -> 1
+gen quote.heap.run.clean.look : 0 -> 1
+gen quote.heap.run.clean.end : 0 -> 1
+gen quote.heap.run.clean.def : 0 -> 1
+gen quote.heap.run.both : 0 -> 1
+gen quote.heap.run.yes : 0 -> 1
+gen quote.heap.run.no : 0 -> 1
+gen quote.heap.run.rec : 0 -> 1
+gen quote.heap.run.if : 0 -> 1
+gen quote.heap.run.is.rec : 0 -> 1
+gen quote.heap.run.id : 0 -> 1
+gen quote.heap.run.is.if : 0 -> 1
+gen quote.heap.run.const : 0 -> 1
+gen quote.heap.run.is.id : 0 -> 1
+gen quote.heap.run.fork : 0 -> 1
+gen quote.heap.run.is.const : 0 -> 1
+gen quote.heap.run.seq : 0 -> 1
+gen quote.heap.run.is.fork : 0 -> 1
+gen quote.heap.run.op : 0 -> 1
+gen quote.heap.run.is.seq : 0 -> 1
+gen quote.heap.run.call : 0 -> 1
+gen quote.heap.run.is.op : 0 -> 1
+gen quote.heap.run.is.mcall : 0 -> 1
+gen quote.heap.run.pair : 0 -> 1
+
+# ------------------------------------------------------------ what a list of pairs (key . value) says about a key, or 0
+# --- these take (key . list)
+def heap.assoc.end = del ; n.0
+def heap.assoc.found = snd ; fst ; snd
+def heap.assoc.next = unpair ; id * snd ; heap.assoc
+def heap.assoc.look = copy ; ((copy ; (snd ; fst ; pairp) * (copy ; (snd ; fst ; fst) * fst ; eq) ; band) * quote.heap.assoc.found * quote.heap.assoc.next ; ite) * id ; run
+# --- key, list -> value
+def heap.assoc = cons ; copy ; ((snd ; pairp) * quote.heap.assoc.look * quote.heap.assoc.end ; ite) * id ; run
+
+# ------------------------------------------------------------ how calls and operations are done
+# There is one interpreter, for programs of the program that is running and for those that it reads. What differs is what a call does,
+# and what an operation does. So the interpreter gets that as an input, and passes it on as it is:
+#
+#     how = (call . (op . table))
+#
+# `call` and `op` are programs that take (how . (name . input)) and give the answer. `table` is for them, and nothing here looks at it.
+# `heap.run`, at the end, knows both while compiling, so nothing of `how` is left in the compiled program.
+# --- how, (name . input) -> what it gives
+let heap.do.call = copy * id ; fst * cons ; run
+let heap.do.op   = copy * id ; (snd ; fst) * cons ; run
+
+# ------------------------------------------------------------ one operation
+# These take (how . (name . input)), see below for `how`. The input is a pair, if the operation has two.
+let heap.one = snd ; snd
+let heap.two = snd ; snd ; unpair
+
+def heap.run.nothing  = del ; n.0
+def heap.run.do.fst   = heap.one ; fst
+def heap.run.do.snd   = heap.one ; snd
+def heap.run.do.pairp = heap.one ; pairp
+def heap.run.do.eq    = heap.two ; eq
+def heap.run.do.lt    = heap.two ; lt
+def heap.run.do.add   = heap.two ; add
+def heap.run.do.sub   = heap.two ; sub
+def heap.run.do.mul   = heap.two ; mul
+def heap.run.do.div   = heap.two ; div
+def heap.run.do.mod   = heap.two ; mod
+def heap.run.do.ite   = heap.two ; id * unpair ; ite
+def heap.run.do.run   = copy ; fst * heap.two ; heap.run.with
+def heap.run.do.assoc = heap.two ; heap.assoc
+def heap.run.do.dyn   = heap.one
+def heap.run.do.pev   = heap.two ; pev
+def heap.run.do.comp  = heap.two ; comp
+def heap.run.do.band  = heap.two ; band
+def heap.run.do.bor   = heap.two ; bor
+def heap.run.do.bxor  = heap.two ; bxor
+def heap.run.do.stop  = heap.one ; stop
+def heap.run.do.body  = heap.one ; heap.run.body
+def heap.run.do.unknown = del ; n.6 ; stop          # there is no code for these yet
+
+# --- which operation it is: one question after the other, from the last line up
+def heap.run.op.is.poke    = copy ; ((snd ; fst ; id * s.poke    ; eq) * quote.heap.run.do.unknown * quote.heap.run.nothing   ; ite) * id ; run
+def heap.run.op.is.peek    = copy ; ((snd ; fst ; id * s.peek    ; eq) * quote.heap.run.do.unknown * quote.heap.run.op.is.poke    ; ite) * id ; run
+def heap.run.op.is.wrap    = copy ; ((snd ; fst ; id * s.wrap    ; eq) * quote.heap.run.do.unknown * quote.heap.run.op.is.peek    ; ite) * id ; run
+def heap.run.op.is.shr     = copy ; ((snd ; fst ; id * s.shr     ; eq) * quote.heap.run.do.unknown * quote.heap.run.op.is.wrap    ; ite) * id ; run
+def heap.run.op.is.shl     = copy ; ((snd ; fst ; id * s.shl     ; eq) * quote.heap.run.do.unknown * quote.heap.run.op.is.shr     ; ite) * id ; run
+def heap.run.op.is.checked = copy ; ((snd ; fst ; id * s.checked ; eq) * quote.heap.run.do.unknown * quote.heap.run.op.is.shl     ; ite) * id ; run
+def heap.run.op.is.body    = copy ; ((snd ; fst ; id * s.body    ; eq) * quote.heap.run.do.body    * quote.heap.run.op.is.checked ; ite) * id ; run
+def heap.run.op.is.stop    = copy ; ((snd ; fst ; id * s.stop    ; eq) * quote.heap.run.do.stop    * quote.heap.run.op.is.body    ; ite) * id ; run
+def heap.run.op.is.bxor    = copy ; ((snd ; fst ; id * s.bxor    ; eq) * quote.heap.run.do.bxor    * quote.heap.run.op.is.stop    ; ite) * id ; run
+def heap.run.op.is.bor     = copy ; ((snd ; fst ; id * s.bor     ; eq) * quote.heap.run.do.bor     * quote.heap.run.op.is.bxor    ; ite) * id ; run
+def heap.run.op.is.band    = copy ; ((snd ; fst ; id * s.band    ; eq) * quote.heap.run.do.band    * quote.heap.run.op.is.bor     ; ite) * id ; run
+def heap.run.op.is.comp    = copy ; ((snd ; fst ; id * s.comp    ; eq) * quote.heap.run.do.comp    * quote.heap.run.op.is.band    ; ite) * id ; run
+def heap.run.op.is.pev     = copy ; ((snd ; fst ; id * s.pev     ; eq) * quote.heap.run.do.pev     * quote.heap.run.op.is.comp    ; ite) * id ; run
+def heap.run.op.is.dyn     = copy ; ((snd ; fst ; id * s.dyn     ; eq) * quote.heap.run.do.dyn     * quote.heap.run.op.is.pev     ; ite) * id ; run
+def heap.run.op.is.assoc   = copy ; ((snd ; fst ; id * s.assoc   ; eq) * quote.heap.run.do.assoc   * quote.heap.run.op.is.dyn     ; ite) * id ; run
+def heap.run.op.is.run     = copy ; ((snd ; fst ; id * s.run     ; eq) * quote.heap.run.do.run     * quote.heap.run.op.is.assoc   ; ite) * id ; run
+def heap.run.op.is.ite     = copy ; ((snd ; fst ; id * s.ite     ; eq) * quote.heap.run.do.ite     * quote.heap.run.op.is.run     ; ite) * id ; run
+def heap.run.op.is.mod     = copy ; ((snd ; fst ; id * s.mod     ; eq) * quote.heap.run.do.mod     * quote.heap.run.op.is.ite     ; ite) * id ; run
+def heap.run.op.is.div     = copy ; ((snd ; fst ; id * s.div     ; eq) * quote.heap.run.do.div     * quote.heap.run.op.is.mod     ; ite) * id ; run
+def heap.run.op.is.mul     = copy ; ((snd ; fst ; id * s.mul     ; eq) * quote.heap.run.do.mul     * quote.heap.run.op.is.div     ; ite) * id ; run
+def heap.run.op.is.sub     = copy ; ((snd ; fst ; id * s.sub     ; eq) * quote.heap.run.do.sub     * quote.heap.run.op.is.mul     ; ite) * id ; run
+def heap.run.op.is.add     = copy ; ((snd ; fst ; id * s.add     ; eq) * quote.heap.run.do.add     * quote.heap.run.op.is.sub     ; ite) * id ; run
+def heap.run.op.is.lt      = copy ; ((snd ; fst ; id * s.lt      ; eq) * quote.heap.run.do.lt      * quote.heap.run.op.is.add     ; ite) * id ; run
+def heap.run.op.is.eq      = copy ; ((snd ; fst ; id * s.eq      ; eq) * quote.heap.run.do.eq      * quote.heap.run.op.is.lt      ; ite) * id ; run
+def heap.run.op.is.pairp   = copy ; ((snd ; fst ; id * s.pairp   ; eq) * quote.heap.run.do.pairp   * quote.heap.run.op.is.eq      ; ite) * id ; run
+def heap.run.op.is.snd     = copy ; ((snd ; fst ; id * s.snd     ; eq) * quote.heap.run.do.snd     * quote.heap.run.op.is.pairp   ; ite) * id ; run
+def heap.run.op.is.fst     = copy ; ((snd ; fst ; id * s.fst     ; eq) * quote.heap.run.do.fst     * quote.heap.run.op.is.snd     ; ite) * id ; run
+# --- (how . (name . input)) -> what the operation gives
+def heap.run.do = heap.run.op.is.fst
+
+# ------------------------------------------------------------ programs that the supercompiler made
+# A block is (steps . result). A step (k . what) gives variable k its value, and `what` is
+#     (op . (name . form))   (call . (key of one of the defs . form))   (if . (form . (block . block)))
+# A form is like a value with holes, where the values of variables go:
+#     (S . v) the value v      (D . k) variable k      (P . (a . b)) a pair of two forms
+# The values of the variables are a list of (k . value).
+
+let heap.is.P = fst ; fst ; id * s.P ; eq          # these two take (form . anything)
+let heap.is.D = fst ; fst ; id * s.D ; eq
+let heap.left  = fst ; snd ; fst                    # the two forms in (P . (a . b))
+let heap.right = fst ; snd ; snd
+
+# --- the value of a form: (form . values) -> value
+def heap.run.form.known = fst ; snd
+def heap.run.form.var   = unpair ; snd * id ; heap.assoc
+def heap.run.form.pair  = copy ; (copy ; heap.left * snd ; cons ; heap.run.form) * (copy ; heap.right * snd ; cons ; heap.run.form) ; cons
+def heap.run.form.other = copy ; (heap.is.D * quote.heap.run.form.var * quote.heap.run.form.known ; ite) * id ; run
+def heap.run.form       = copy ; (heap.is.P * quote.heap.run.form.pair * quote.heap.run.form.other ; ite) * id ; run
+
+# --- the variables in a form get what is at their place in the input: (form . (input . values)) -> values
+def heap.run.bind.known = snd ; snd
+def heap.run.bind.var   = copy ; (unpair ; snd * fst ; cons) * (snd ; snd) ; cons
+def heap.run.bind.left  = copy ; heap.left * (snd ; unpair ; fst * id ; cons) ; cons ; heap.run.bind
+def heap.run.bind.pair  = copy ; heap.right * (copy ; (snd ; fst ; snd) * heap.run.bind.left ; cons) ; cons ; heap.run.bind
+def heap.run.bind.other = copy ; (heap.is.D * quote.heap.run.bind.var * quote.heap.run.bind.known ; ite) * id ; run
+def heap.run.bind       = copy ; (heap.is.P * quote.heap.run.bind.pair * quote.heap.run.bind.other ; ite) * id ; run
+
+# --- one step: (defs . (what . values)) -> value. `defs` is (how . the list of defs)
+let heap.what.kind = snd ; fst ; fst
+let heap.what.a    = snd ; fst ; snd ; fst           # name, key or test
+let heap.what.b    = snd ; fst ; snd ; snd           # form, or the two blocks
+let heap.values    = snd ; snd
+let heap.what.input = copy ; heap.what.b * heap.values ; cons ; heap.run.form
+
+def heap.run.step.op   = copy ; (fst ; fst) * (copy ; heap.what.a * heap.what.input ; cons) ; heap.do.op
+# (defs . ((params . block) . input)): the def starts with only its own input
+def heap.run.step.enter = unpair ; id * (copy ; (fst ; snd) * (unpair ; fst * (id * n.0 ; cons) ; cons ; heap.run.bind) ; cons) ; cons ; heap.run.block
+def heap.run.step.call = copy ; fst * (copy ; (copy ; heap.what.a * (fst ; snd) ; heap.assoc) * heap.what.input ; cons) ; cons ; heap.run.step.enter
+def heap.run.step.yes  = copy ; fst * (copy ; (heap.what.b ; fst) * heap.values ; cons) ; cons ; heap.run.block
+def heap.run.step.no   = copy ; fst * (copy ; (heap.what.b ; snd) * heap.values ; cons) ; cons ; heap.run.block
+def heap.run.step.if   = copy ; ((copy ; heap.what.a * heap.values ; cons ; heap.run.form) * quote.heap.run.step.yes * quote.heap.run.step.no ; ite) * id ; run
+def heap.run.step.other = copy ; ((heap.what.kind ; id * s.call ; eq) * quote.heap.run.step.call * quote.heap.run.step.if ; ite) * id ; run
+def heap.run.step      = copy ; ((heap.what.kind ; id * s.op ; eq) * quote.heap.run.step.op * quote.heap.run.step.other ; ite) * id ; run
+
+# --- all steps: (defs . (block . values)) -> value
+let heap.steps  = snd ; fst ; fst
+let heap.result = snd ; fst ; snd
+let heap.first.step = copy ; fst * (copy ; (heap.steps ; fst ; snd) * heap.values ; cons) ; cons      # what heap.run.step takes
+
+def heap.run.block.end  = copy ; heap.result * heap.values ; cons ; heap.run.form
+def heap.run.block.last = heap.first.step ; heap.run.step                     # the result is what this step gives
+def heap.run.block.values = copy ; (copy ; (heap.steps ; fst ; fst) * (heap.first.step ; heap.run.step) ; cons) * heap.values ; cons
+def heap.run.block.next = copy ; fst * (copy ; (copy ; (heap.steps ; snd) * heap.result ; cons) * heap.run.block.values ; cons) ; cons ; heap.run.block
+let heap.is.last = copy ; (heap.steps ; snd ; pairp ; id * n.0 ; eq) * (copy ; heap.result * (heap.steps ; fst ; fst ; s.D * id ; cons) ; eq) ; band
+def heap.run.block.more = copy ; (heap.is.last * quote.heap.run.block.last * quote.heap.run.block.next ; ite) * id ; run
+def heap.run.block      = copy ; ((heap.steps ; pairp) * quote.heap.run.block.more * quote.heap.run.block.end ; ite) * id ; run
+
+# ------------------------------------------------------------ leaving out steps that nothing needs
+# The supercompiler lists the last step first, also those that nothing needs. `clean` leaves those out, and
+# turns the list round. It keeps the steps that could stop the program or never end: leaving them out would be another program.
+# `needed` is the list of the variables that something needs.
+
+# --- (k . needed) -> 1 if k is in the list
+def heap.run.has.end  = del ; n.0
+def heap.run.has.yes  = del ; n.1
+def heap.run.has.next = unpair ; id * snd ; cons ; heap.run.has
+def heap.run.has.look = copy ; ((copy ; (snd ; fst) * fst ; eq) * quote.heap.run.has.yes * quote.heap.run.has.next ; ite) * id ; run
+def heap.run.has      = copy ; ((snd ; pairp) * quote.heap.run.has.look * quote.heap.run.has.end ; ite) * id ; run
+
+# --- (form . needed) -> needed, with the variables of the form
+def heap.run.vars.none  = snd
+def heap.run.vars.one   = unpair ; snd * id ; cons
+def heap.run.vars.pair  = copy ; heap.right * (copy ; heap.left * snd ; cons ; heap.run.vars) ; cons ; heap.run.vars
+def heap.run.vars.other = copy ; (heap.is.D * quote.heap.run.vars.one * quote.heap.run.vars.none ; ite) * id ; run
+def heap.run.vars       = copy ; (heap.is.P * quote.heap.run.vars.pair * quote.heap.run.vars.other ; ite) * id ; run
+
+# --- (what . needed) -> (what . needed), where the blocks of an `if` are clean too
+let heap.w.a = fst ; snd ; fst
+let heap.w.b = fst ; snd ; snd
+def heap.run.clean.plain = copy ; fst * (copy ; heap.w.b * snd ; cons ; heap.run.vars) ; cons
+# ((yes . needed) . what) -> ((no . needed) . (yes . what)) -> (what . needed)
+def heap.run.clean.if.end = copy ; (copy ; (snd ; snd ; fst) * (copy ; (snd ; snd ; snd ; fst) * (copy ; (snd ; fst) * (fst ; fst) ; cons) ; cons) ; cons) * (fst ; snd) ; cons
+def heap.run.clean.if.no  = copy ; (copy ; (snd ; snd ; snd ; snd ; fst) * (fst ; snd) ; cons ; heap.run.clean) * (unpair ; fst * id ; cons) ; cons ; heap.run.clean.if.end
+def heap.run.clean.if     = copy ; (copy ; (heap.w.b ; fst) * (copy ; heap.w.a * snd ; cons ; heap.run.vars) ; cons ; heap.run.clean) * fst ; cons ; heap.run.clean.if.no
+def heap.run.clean.what   = copy ; ((fst ; fst ; id * s.if ; eq) * quote.heap.run.clean.if * quote.heap.run.clean.plain ; ite) * id ; run
+
+# --- (steps . (needed . kept)) -> (kept . needed)
+let heap.c.k      = fst ; fst ; fst
+let heap.c.what   = fst ; fst ; snd
+let heap.c.needed = snd ; fst
+let heap.c.kept   = snd ; snd
+def heap.run.clean.end  = snd ; copy ; snd * fst ; cons
+def heap.run.clean.skip = unpair ; snd * id ; cons ; heap.run.clean.steps
+# ((what . needed) . (steps . (needed . kept))): keep this step, and go on with what is needed now
+def heap.run.clean.kept = copy ; (copy ; (snd ; heap.c.k) * (fst ; fst) ; cons) * (snd ; heap.c.kept) ; cons
+def heap.run.clean.go   = copy ; (snd ; fst ; snd) * (copy ; (fst ; snd) * heap.run.clean.kept ; cons) ; cons ; heap.run.clean.steps
+def heap.run.clean.keep = copy ; (copy ; heap.c.what * heap.c.needed ; cons ; heap.run.clean.what) * id ; cons ; heap.run.clean.go
+# what -> not 0 if this may not end: a call, the operations `run` and `stop`, and an `if` with one of those in a block
+def heap.run.clean.runs.op   = snd ; fst ; copy ; (id * s.run ; eq) * (id * s.stop ; eq) ; add
+def heap.run.clean.runs.call = del ; n.1
+def heap.run.clean.runs.if   = snd ; snd ; unpair ; (fst ; heap.run.clean.runs.any) * (fst ; fst ; heap.run.clean.runs.any) ; add
+def heap.run.clean.runs.not  = copy ; ((fst ; id * s.if ; eq) * quote.heap.run.clean.runs.if * quote.heap.run.clean.runs.call ; ite) * id ; run
+def heap.run.clean.runs      = copy ; ((fst ; id * s.op ; eq) * quote.heap.run.clean.runs.op * quote.heap.run.clean.runs.not ; ite) * id ; run
+# steps -> not 0 if one of them may not end
+def heap.run.clean.runs.more = unpair ; (snd ; heap.run.clean.runs) * heap.run.clean.runs.any ; add
+def heap.run.clean.runs.none = del ; n.0
+def heap.run.clean.runs.any  = copy ; (pairp * quote.heap.run.clean.runs.more * quote.heap.run.clean.runs.none ; ite) * id ; run
+def heap.run.clean.look = copy ; ((copy ; (copy ; heap.c.k * heap.c.needed ; cons ; heap.run.has) * (heap.c.what ; heap.run.clean.runs) ; add) * quote.heap.run.clean.keep * quote.heap.run.clean.skip ; ite) * id ; run
+def heap.run.clean.steps = copy ; ((fst ; pairp) * quote.heap.run.clean.look * quote.heap.run.clean.end ; ite) * id ; run
+
+# --- (block . needed) -> (block . needed)
+# ((kept . needed) . result) -> ((kept . result) . needed)
+def heap.run.clean.back = copy ; (unpair ; fst * id ; cons) * (fst ; snd) ; cons
+def heap.run.clean = copy ; (copy ; (fst ; fst) * (unpair ; snd * id ; cons ; heap.run.vars ; id * n.0 ; cons) ; cons ; heap.run.clean.steps) * (fst ; snd) ; cons ; heap.run.clean.back
+let heap.clean.block = id * n.0 ; cons ; heap.run.clean ; fst
+
+# --- the same for every def in a list of (key . (params . block))
+def heap.run.clean.def  = unpair ; id * (unpair ; id * heap.clean.block ; cons) ; cons
+def heap.run.clean.defs = quote.heap.run.clean.def * id ; list.map
+
+# ------------------------------------------------------------ running a program
+# These take (how . (program . input)), and the program is a pair (kind . p).
+let heap.how  = fst
+let heap.prog = snd ; fst
+let heap.in   = snd ; snd
+let heap.kind = heap.prog ; fst
+let heap.p    = heap.prog ; snd
+let heap.f    = heap.p ; fst                        # p is (f . g)
+let heap.g    = heap.p ; snd
+let heap.on.f = copy ; heap.how * (copy ; heap.f * heap.in) ; heap.run.with          # what f gives
+let heap.on.g = copy ; heap.how * (copy ; heap.g * heap.in) ; heap.run.with
+
+def heap.run.call  = copy ; heap.how * (copy ; heap.p * heap.in ; cons) ; heap.do.call
+def heap.run.op    = copy ; heap.how * (copy ; heap.p * heap.in ; cons) ; heap.do.op
+def heap.run.const = heap.p
+def heap.run.id    = heap.in
+# --- first the one program, and then the other on what it gives
+def heap.run.seq   = copy ; heap.how * (copy ; heap.g * heap.on.f) ; heap.run.with
+# --- both programs on the same input
+def heap.run.both  = copy ; heap.on.f * heap.on.g ; cons
+def heap.run.fork  = copy ; ((heap.p ; pairp) * quote.heap.run.both * quote.heap.run.nothing ; ite) * id ; run
+# --- the test is f, and g is the pair of the two sides
+def heap.run.yes   = copy ; heap.how * (copy ; (heap.g ; fst) * heap.in) ; heap.run.with
+def heap.run.no    = copy ; heap.how * (copy ; (heap.g ; snd) * heap.in) ; heap.run.with
+def heap.run.if    = copy ; (heap.on.f * quote.heap.run.yes * quote.heap.run.no ; ite) * id ; run
+# --- p is (defs . (params . block))
+def heap.run.rec   = copy ; (copy ; heap.how * (heap.f ; heap.run.clean.defs) ; cons) * (copy ; (heap.g ; snd ; heap.clean.block) * (copy ; (heap.g ; fst) * (heap.in ; id * n.0 ; cons) ; cons ; heap.run.bind) ; cons) ; cons ; heap.run.block
+
+# --- which kind of program it is: one question after the other, from the last line up
+def heap.run.is.rec   = copy ; ((heap.kind ; id * s.rec   ; eq) * quote.heap.run.rec   * quote.heap.run.nothing  ; ite) * id ; run
+def heap.run.is.if    = copy ; ((heap.kind ; id * s.if    ; eq) * quote.heap.run.if    * quote.heap.run.is.rec   ; ite) * id ; run
+def heap.run.is.id    = copy ; ((heap.kind ; id * s.id    ; eq) * quote.heap.run.id    * quote.heap.run.is.if    ; ite) * id ; run
+def heap.run.is.const = copy ; ((heap.kind ; id * s.const ; eq) * quote.heap.run.const * quote.heap.run.is.id    ; ite) * id ; run
+def heap.run.is.fork  = copy ; ((heap.kind ; id * s.fork  ; eq) * quote.heap.run.fork  * quote.heap.run.is.const ; ite) * id ; run
+def heap.run.is.seq   = copy ; ((heap.kind ; id * s.seq   ; eq) * quote.heap.run.seq   * quote.heap.run.is.fork  ; ite) * id ; run
+def heap.run.is.op    = copy ; ((heap.kind ; id * s.op    ; eq) * quote.heap.run.op    * quote.heap.run.is.seq   ; ite) * id ; run
+def heap.run.is.mcall = copy ; ((heap.kind ; id * s.mcall ; eq) * quote.heap.run.call  * quote.heap.run.is.op    ; ite) * id ; run
+def heap.run.is.call  = copy ; ((heap.kind ; id * s.call  ; eq) * quote.heap.run.call  * quote.heap.run.is.mcall ; ite) * id ; run
+def heap.run.pair = heap.run.is.call
+# --- how, program, input -> what it gives. A program that is not a pair gives 0
+def heap.run.with = id * cons ; cons ; copy ; ((heap.prog ; pairp) * quote.heap.run.pair * quote.heap.run.nothing ; ite) * id ; run
+
+# ------------------------------------------------------------ programs of the program that is running
+# --- the code of a definition is in memory, so a call jumps there
+def heap.run.enter = snd ; unpair ; heap.enter
+# --- program, input -> what it gives. There is no table: a program stands there, because the compiler would hand a number from call to call
+def heap.run = (quote.heap.run.enter * (quote.heap.run.do * quote.heap.run.nothing ; cons) ; cons) * id * id ; heap.run.with

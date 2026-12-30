@@ -1,0 +1,189 @@
+import terms.filling.given
+
+# only(binding) = binding
+rule binding_one : binding ; only
+  = binding
+
+# only(var) = var
+rule var_one : var ; only
+  = var
+
+# only(val) = val
+rule val_one : val ; only
+  = val
+
+# only(at_var) = at_var
+rule at_var_one : at_var ; only
+  = at_var
+
+# only(at_val) = at_val
+rule at_val_one : at_val ; only
+  = at_val
+
+# only(refilled) = refilled
+rule refilled_one : refilled ; only
+  = refilled
+
+# then(good, all) = good
+rule good_row : good * all ; then
+  = good
+
+# and(good, at_var) = and(good, at_val)
+rule good_agree : good * at_var ; and
+  = good * at_val ; and
+
+# and(good, fork(x, y)) = fork(x, and(good, y))
+rule good_fork : good * fork ; and
+  = id * good * id ; id * and ; fork
+
+# and(good, fork(var, at_var)) = and(good, fork(var, at_val))
+rule good_same : good * var * at_var ; id * fork ; and
+  = good * var * at_val ; id * fork ; and
+
+# or(good, then(at_val, all)) = then(at_val, all)
+rule good_val : good * at_val * all ; id * then ; or
+  = at_val * all ; then
+
+# or(then(fork(x, y), z), then(y, all)) = then(y, all)
+rule fork_all : id * copy * id * all ; id * id * sw * id ; fork * id * then ; then * id ; or
+  = del * id * del * all ; then
+
+# or(then(at_val, all), then(binding, all)) = then(binding, all)
+rule val_bound : at_val * all * binding * all ; then * then ; or
+  = binding * all ; then
+
+# and(good, then(binding, all)) = good
+rule good_bound : good * binding * all ; id * then ; and
+  = good
+
+# then(left, gives) = or(fork(var, at_var), and(then(left, gives), not(here)))
+rule old_gives : left * gives ; then
+  = var * at_var * left * gives * here ; fork * then * not ; id * and ; or
+
+# and(good, then(left, gives)) = or(and(good, fork(var, at_val)), and(good, and(then(left, gives), not(here))))
+rule old_good : good * left * gives ; id * then ; and
+  = good * var * at_val * good * left * gives * here ; id * fork * id * then * not ; and * id * and ; id * and ; or
+
+# and(good, and(and(then(left, gives), then(binding, all)), not(here))) = and(good, and(then(left, gives), not(here)))
+rule new_rest : good * left * gives * binding * all * here ; id * then * then * not ; id * and * id ; id * and ; and
+  = good * left * gives * here ; id * then * not ; id * and ; and
+
+# and(good, then(refilled, gives)) = or(and(good, fork(var, at_val)), and(good, and(then(left, gives), not(here))))
+rule new_good : good * refilled * gives ; id * then ; and
+  = var * at_val * good * left * gives * good * here ; fork * id * then * id * not ; sw * sw * id ; and * id * and ; id * and ; or
+
+# and(good, then(refilled, gives)) = and(good, then(left, gives))
+rule good_gives : good * refilled * gives ; id * then ; and
+  = good * left * gives ; id * then ; and
+
+# then(twin, gives) = then(turn(refilled), and(good, then(left, gives)))
+rule twin_gives : twin * gives ; then
+  = refilled * good * left * gives ; turn * id * then ; id * and ; then
+
+# or(then(twin, gives), gives) = gives
+rule twin_less : twin * gives * gives ; then * id ; or
+  = gives
+
+# then(turn(twin), gives) = then(turn(left), and(good, then(refilled, gives)))
+rule twin_back : twin * gives ; turn * id ; then
+  = left * good * refilled * gives ; turn * id * then ; id * and ; then
+
+# or(then(turn(twin), gives), gives) = gives
+rule twin_back_less : twin * gives * gives ; turn * id * id ; then * id ; or
+  = gives
+
+# or(turn(twin), inside(turn(gives), turn(gives))) = inside(turn(gives), turn(gives))
+rule twin_in : twin * gives * gives ; turn * turn * turn ; id * inside ; or
+  = gives * gives ; turn * turn ; inside
+
+# or(twin, inside(turn(gives), turn(gives))) = inside(turn(gives), turn(gives))
+rule twin_in_back : twin * gives * gives ; id * turn * turn ; id * inside ; or
+  = gives * gives ; turn * turn ; inside
+
+# or(twin, alike(turn(gives))) = alike(turn(gives))
+rule twin_alike : twin * gives ; id * turn ; id * alike ; or
+  = gives ; turn ; alike
+
+# then(refilled, subst) = refilled
+rule refilled_sub : refilled * subst ; then
+  = refilled
+
+# then(part, subst) = part
+rule part_sub : part * subst ; then
+  = part
+
+# then(subst, twin) = twin
+rule twin_sub : subst * twin ; then
+  = twin
+
+# or(twin, then(gives, all)) = then(gives, all)
+rule twin_some : twin * gives * all ; id * then ; or
+  = gives * all ; then
+
+# or(twin, and(alike(turn(gives)), then(gives, all))) = and(alike(turn(gives)), then(gives, all))
+rule twin_both : twin * gives * gives * all ; id * turn * then ; id * alike * id ; id * and ; or
+  = gives * gives * all ; turn * then ; alike * id ; and
+
+# or(twin, same) = same
+rule twin_same : twin * same ; or
+  = same
+
+# then(part, all) = good
+rule part_all : part * all ; then
+  = good
+
+# or(and(good, left), part) = part
+rule part_less : good * left * part ; and * id ; or
+  = part
+
+# then(and(good, left), all) = good
+rule good_left : good * left * all ; and * id ; then
+  = good
+
+# or(and(good, left), refilled) = refilled
+rule good_part : good * left * refilled ; and * id ; or
+  = refilled
+
+# or(and(good, left), and(refilled, left)) = and(refilled, left)
+rule good_common : good * left * refilled * left ; and * and ; or
+  = refilled * left ; and
+
+# or(good, solutions(refilled, left)) = solutions(refilled, left)
+rule good_solves : good * refilled * left ; id * solutions ; or
+  = refilled * left ; solutions
+
+# and(solutions(refilled, left), refilled) = and(solutions(refilled, left), left)
+rule both_agree : refilled * left * refilled ; solutions * id ; and
+  = refilled * left * left ; solutions * id ; and
+
+# and(good, solutions(refilled, left)) = good
+rule good_within : good * refilled * left ; id * solutions ; and
+  = good
+
+# and(good, refilled) = and(good, left)
+rule refilled_same : good * refilled ; and
+  = good * left ; and
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.subst : subst ; copy = subst * subst
+rule drop.subst : subst ; del = id0
+rule dup.here : here ; copy = here * here
+rule drop.here : here ; del = id0
+rule dup.var : var ; copy = var * var
+rule drop.var : var ; del = id0
+rule dup.at_var : at_var ; copy = at_var * at_var
+rule drop.at_var : at_var ; del = id0
+rule dup.refilled : refilled ; copy = refilled * refilled
+rule drop.refilled : refilled ; del = id0
+rule dup.binding : binding ; copy = binding * binding
+rule drop.binding : binding ; del = id0
+rule dup.at_val : at_val ; copy = at_val * at_val
+rule drop.at_val : at_val ; del = id0
+rule dup.val : val ; copy = val * val
+rule drop.val : val ; del = id0
+rule dup.good : good ; copy = good * good
+rule drop.good : good ; del = id0
+rule dup.part : part ; copy = part * part
+rule drop.part : part ; del = id0
+rule dup.twin : twin ; copy = twin * twin
+rule drop.twin : twin ; del = id0

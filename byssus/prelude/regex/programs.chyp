@@ -1,0 +1,139 @@
+# Regular expressions as a language: its programs, and its evaluator `match`.
+#
+# A program is (kind . data), and the kind is a symbol. The seven kinds are below. Whatever else is on a wire counts as `nothing`,
+# so that every box here answers for every input.
+# The evaluator is a process (chapter 7): its state is a regex, and after each letter it is the regex for what may still come.
+# These are the derivatives of Brzozowski (1964). A state machine is one more kind of program here.
+import lib.run
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.97 : 0 -> 1
+gen n.98 : 0 -> 1
+gen n.99 : 0 -> 1
+gen quote.regex.after.end : 0 -> 1
+gen quote.regex.after.more : 0 -> 1
+gen quote.regex.blank.ends : 0 -> 1
+gen quote.regex.ends.not.letter : 0 -> 1
+gen quote.regex.ends.not.machine : 0 -> 1
+gen quote.regex.ends.not.or : 0 -> 1
+gen quote.regex.ends.not.seq : 0 -> 1
+gen quote.regex.ends.not.star : 0 -> 1
+gen quote.regex.letter.ends : 0 -> 1
+gen quote.regex.letter.step : 0 -> 1
+gen quote.regex.machine.ends : 0 -> 1
+gen quote.regex.machine.step : 0 -> 1
+gen quote.regex.nothing.ends : 0 -> 1
+gen quote.regex.nothing.step : 0 -> 1
+gen quote.regex.or.ends : 0 -> 1
+gen quote.regex.or.step : 0 -> 1
+gen quote.regex.seq.ends : 0 -> 1
+gen quote.regex.seq.step : 0 -> 1
+gen quote.regex.star.ends : 0 -> 1
+gen quote.regex.star.step : 0 -> 1
+gen quote.regex.step.not.letter : 0 -> 1
+gen quote.regex.step.not.or : 0 -> 1
+gen quote.regex.step.not.seq : 0 -> 1
+gen quote.regex.step.not.star : 0 -> 1
+gen quote.regex.turn.end : 0 -> 1
+gen quote.regex.turn.more : 0 -> 1
+gen s.blank : 0 -> 1
+gen s.letter : 0 -> 1
+gen s.machine : 0 -> 1
+gen s.nothing : 0 -> 1
+gen s.or : 0 -> 1
+gen s.seq : 0 -> 1
+gen s.star : 0 -> 1
+gen regex.step : 2 -> 1
+gen regex.ends : 1 -> 1
+gen regex.ends.not.or : 1 -> 1
+gen regex.ends.not.seq : 1 -> 1
+gen regex.ends.not.star : 1 -> 1
+gen regex.ends.not.letter : 1 -> 1
+gen regex.ends.not.machine : 1 -> 1
+gen regex.step.from : 1 -> 1
+gen regex.step.not.or : 1 -> 1
+gen regex.step.not.seq : 1 -> 1
+gen regex.step.not.star : 1 -> 1
+gen regex.step.not.letter : 1 -> 1
+gen regex.after.from : 1 -> 1
+gen regex.turn.onto : 1 -> 1
+
+# ------------------------------------------------------------ the programs
+# no text at all
+def regex.nothing = s.nothing * n.0 ; cons
+# only the empty text
+def regex.blank = s.blank * n.0 ; cons
+# one letter, given as its number
+def regex.letter = s.letter * id ; cons
+# one or the other
+def regex.or = s.or * cons ; cons
+# one after the other
+def regex.seq = s.seq * cons ; cons
+# any number of times
+def regex.star = s.star * id ; cons
+# a state machine: the state it is in, and its lines (state . (1 if a text may end here . ((letter . next state) ...))).
+# State 0 has no line: nothing matches from there
+def regex.machine = s.machine * cons ; cons
+
+# ------------------------------------------------------------ does it match the empty text?
+let regex.is.blank = fst ; id * s.blank ; eq
+let regex.is.letter = fst ; id * s.letter ; eq
+let regex.is.or = fst ; id * s.or ; eq
+let regex.is.seq = fst ; id * s.seq ; eq
+let regex.is.star = fst ; id * s.star ; eq
+let regex.is.machine = fst ; id * s.machine ; eq
+def regex.nothing.ends = del * n.0
+def regex.blank.ends = del * n.1
+def regex.letter.ends = del * n.0
+def regex.or.ends = snd * n.1 ; copy * id ; id * sw ; fst * id * snd ; regex.ends * id * regex.ends ; ite
+def regex.seq.ends = snd * n.0 ; copy * id ; fst * snd * id ; regex.ends * regex.ends * id ; ite
+def regex.star.ends = del * n.1
+def regex.machine.ends = snd ; copy ; fst * snd ; assoc ; fst
+def regex.ends = copy ; (regex.is.or * quote.regex.or.ends * quote.regex.ends.not.or ; ite) * id ; run
+def regex.ends.not.or = copy ; (regex.is.seq * quote.regex.seq.ends * quote.regex.ends.not.seq ; ite) * id ; run
+def regex.ends.not.seq = copy ; (regex.is.star * quote.regex.star.ends * quote.regex.ends.not.star ; ite) * id ; run
+def regex.ends.not.star = copy ; (regex.is.letter * quote.regex.letter.ends * quote.regex.ends.not.letter ; ite) * id ; run
+def regex.ends.not.letter = copy ; (regex.is.machine * quote.regex.machine.ends * quote.regex.ends.not.machine ; ite) * id ; run
+def regex.ends.not.machine = copy ; (regex.is.blank * quote.regex.blank.ends * quote.regex.nothing.ends ; ite) * id ; run
+
+# ------------------------------------------------------------ what is left to match after a letter: (regex . letter) -> a regex
+let regex.in.blank = fst ; regex.is.blank
+let regex.in.letter = fst ; regex.is.letter
+let regex.in.or = fst ; regex.is.or
+let regex.in.seq = fst ; regex.is.seq
+let regex.in.star = fst ; regex.is.star
+let regex.in.machine = fst ; regex.is.machine
+def regex.nothing.step = del * regex.nothing
+def regex.letter.step = copy * regex.blank * regex.nothing ; fst * snd * id * id ; snd * id * id * id ; eq * id * id ; ite
+def regex.or.step = copy ; fst * snd ; snd * copy ; copy * id * id ; id * sw * id ; fst * id * snd * id ; regex.step * regex.step ; regex.or
+def regex.seq.step = copy * regex.nothing ; fst * snd * id ; snd * copy * id ; copy * id * id * id ; id * sw * id * id ; fst * id * snd * id * id ; copy * id * copy * id * id ; id * sw[1, 2, 0] * id * id * id ; regex.step * id * regex.ends * regex.step * id ; regex.seq * ite ; regex.or
+def regex.star.step = copy ; fst * snd ; snd * id ; copy * id ; id * sw ; regex.step * regex.star ; regex.seq
+def regex.machine.step = copy ; fst * snd ; snd * id ; copy * id ; fst * snd * id ; id * copy * id ; id * id * sw ; assoc * id * id ; snd * id * id ; sw * id ; assoc * id ; regex.machine
+def regex.step.from = copy ; (regex.in.or * quote.regex.or.step * quote.regex.step.not.or ; ite) * id ; run
+def regex.step.not.or = copy ; (regex.in.seq * quote.regex.seq.step * quote.regex.step.not.seq ; ite) * id ; run
+def regex.step.not.seq = copy ; (regex.in.star * quote.regex.star.step * quote.regex.step.not.star ; ite) * id ; run
+def regex.step.not.star = copy ; (regex.in.letter * quote.regex.letter.step * quote.regex.step.not.letter ; ite) * id ; run
+def regex.step.not.letter = copy ; (regex.in.machine * quote.regex.machine.step * quote.regex.nothing.step ; ite) * id ; run
+# regex, letter
+def regex.step = cons ; regex.step.from
+
+# ------------------------------------------------------------ the evaluator
+# (regex . a text with its last letter first) -> what is left after the text
+def regex.after.more = copy ; fst * snd ; id * copy ; id * snd * fst ; cons * id ; regex.after.from * id ; regex.step
+def regex.after.end = fst
+def regex.after.from = copy * quote.regex.after.more * quote.regex.after.end ; id * sw * id ; snd * id * id * id ; pairp * id * id * id ; id * id * sw ; ite * id ; run
+def regex.after = cons ; regex.after.from
+# regex, a text with its last letter first -> 1 if it matches
+def regex.match.back = regex.after ; regex.ends
+# (text . done) -> the text turned round, and then done
+def regex.turn.more = copy ; fst * snd ; copy * id ; snd * fst * id ; id * cons ; cons ; regex.turn.onto
+def regex.turn.end = snd
+def regex.turn.onto = copy * quote.regex.turn.more * quote.regex.turn.end ; id * sw * id ; fst * id * id * id ; pairp * id * id * id ; id * id * sw ; ite * id ; run
+# regex, text -> 1 if it matches the whole text
+def regex.match = id * id * n.0 ; id * cons ; id * regex.turn.onto ; regex.match.back
+
+# ------------------------------------------------------------ letters to write examples with
+def regex.a = n.97 ; regex.letter
+def regex.b = n.98 ; regex.letter
+def regex.c = n.99 ; regex.letter

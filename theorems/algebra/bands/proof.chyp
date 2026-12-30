@@ -1,0 +1,57 @@
+import algebra.bands.given
+
+rewrite copy_swap : copy ; id * copy ; sw * id
+  = copy ; copy * id ; sw * id by -copy_assoc
+  = copy ; copy * id by copy_comm
+  = copy ; id * copy by copy_assoc
+
+# ------------------------------------------------------------ steps on the way
+# dot(dot(x, y), y) = dot(x, y)
+rewrite step.1 : id * copy ; dot * id ; dot
+  = copy * copy ; id * sw * id ; dot * del * id ; dot by simp(+nodefs, copy_del_r)
+  = copy * copy ; id * sw * id ; dot * id * copy ; id * sw * id ; id * id * dot ; id * dot ; dot by -back
+  = copy * copy ; id * sw * id ; dot * id * copy ; id * sw[2, 0, 1] ; id * id * dot ; id * dot ; dot by copy_comm
+  = id * copy ; dot * id ; copy * id ; id * sw ; id * dot ; dot by simp(+nodefs, dup.dot, copy_assoc)
+  = id * copy ; dot * del by back
+  = dot by simp(+nodefs, copy_del_r)
+
+# dot(x, dot(y, y)) = dot(x, y)
+rewrite step.2 : id * copy ; id * dot ; dot
+  = id * copy ; dot * id ; dot by -assoc
+  = dot by step.1
+
+# dot(x, x) = x
+rewrite step.3 : copy ; dot
+  = copy ; id * copy ; id * dot ; dot by -step.2
+  = copy ; id * copy ; id * sw ; id * dot ; dot by copy_comm
+  = copy ; copy * id ; id * sw ; id * dot ; dot by simp(+nodefs, copy_assoc)
+  = copy ; id * del by back
+  = id by simp(+nodefs, copy_del_r)
+
+# dot(x, dot(y, dot(z, x))) = x
+rewrite step.4 : copy * id * id ; id * sw[1, 2, 0] ; id * id * dot ; id * dot ; dot
+  = copy * dot ; id * sw ; id * dot ; dot by -assoc
+  = id * dot ; id * del by back
+  = id * del * del by simp(+nodefs, drop.dot)
+
+# dot(x, dot(y, dot(x, z))) = dot(x, z)
+rewrite step.5 : copy * id * id ; id * sw * id ; id * id * dot ; id * dot ; dot
+  = copy * id * id ; id * sw * id ; id * dot * id ; id * dot ; dot by -assoc
+  = copy * id * id ; id * sw * id ; id * dot * id ; dot * id ; dot by -assoc
+  = sw * id ; del * dot by back
+
+# dot(x, dot(y, z)) = dot(x, z)
+rewrite step.6 : id * dot ; dot
+  = id * id * copy ; id * sw * id ; id * del * dot ; dot by simp(+nodefs, copy_del_l)
+  = copy * id * copy ; id * sw[2, 0, 1] * id ; id * id * id * dot ; id * id * dot ; id * dot ; dot by -step.5
+  = copy * del * id ; sw * id ; del * dot by step.4
+  = sw * id ; del * dot by simp(+nodefs, copy_del_r)
+
+# ------------------------------------------------------------ theorems
+# dot(x, x) = x
+rewrite idempotent : copy ; dot
+  = id by step.3
+
+# dot(x, dot(y, z)) = dot(x, z)
+rewrite ends : id * dot ; dot
+  = id * sw ; dot * del by step.6

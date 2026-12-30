@@ -1,0 +1,64 @@
+# Chapter 5 of "Programs as Diagrams" (arXiv 2208.03817v4), section 5.2: an evaluator cannot answer always.
+#
+# u is any program that claims to say, on (p . x), what the program p answers on x. Suppose only that u always gives an answer.
+# Then `unlike` makes a program from u, and on every x that program answers something else than what u says.
+# `unlike` uses a fixpoint, and a language where all programs end has none. For such a language, as Lean's logic, there is u.diagonal at the
+# end: it uses only copy, cons, u and flip, and all its programs end. u is wrong about it too, so u is not the evaluator of
+# any language that has those four.
+import against
+
+# --- any program that always answers
+gen u : 0 -> 1
+rule copy_u : u ; copy = u * u
+rule del_u : u ; del = id0
+rule copy_u_run : u * id ; run ; copy = copy ; u * id * u * id ; run * run
+rule del_u_run  : u * id ; run ; del = del
+rewrite u_is_wrong :
+  (u ; unlike) * id ; run ; says.yes
+  = u * id ; copy * id ; id * unlike * id ; id * cons ; run ; flip ; says.yes by run_unlike
+  = (u ; copy) * id ; id * unlike * id ; id * cons ; run ; flip by truth_flip
+# --- the program from u and u itself never say the same
+rewrite u_disagrees :
+  copy ; ((u ; unlike) * id ; run) * ((u ; unlike) * id ; cons ; u * id ; run) ; says.yes * says.yes ; pure.equal
+  = copy * u * u * u ; id * sw * id * id ; id * copy * id * unlike * id ; sw * id * sw * id ; id * id * unlike * cons * id ; id * sw * sw ; id * cons * run ; run * says.yes ; flip * id ; says.yes * id ; pure.equal by run_unlike
+  = copy * u * u * u ; id * sw * id * id ; id * copy * id * unlike * id ; sw * id * sw * id ; id * id * unlike * cons * id ; id * sw * sw ; id * cons * run ; run * says.yes ; flip * id ; pure.equal by truth_flip
+  = u * u * copy * u * u ; sw[2, 0, 1] * sw[1, 2, 0] ; id * id * unlike * id * unlike * id ; sw[1, 2, 0] * id * id * id ; id * cons * id * cons ; run * run ; flip * says.yes ; pure.equal by copy_u
+  = u * quote.opposite * u * copy * u * u ; id * sw[2, 0, 1] * sw[1, 2, 0] ; id * id * against * id * unlike * id ; id * sw * id * id * id ; id * cons * id * cons ; run * run ; flip * says.yes ; pure.equal by unlike_def
+  = u * quote.opposite * copy * u * u * quote.opposite * u ; id * sw * sw[1, 2, 0] * id * id ; id * id * against * id * id * against ; id * sw * id * sw ; id * cons * id * cons ; run * run ; flip * says.yes ; pure.equal by unlike_def
+  = u * quote.opposite * copy * u * u * quote.opposite * u ; id * sw * sw[1, 2, 0] * id * id ; id * id * against * id * id * against ; id * sw * id * sw ; id * cons * id * cons ; run * run ; says.yes * says.yes ; not * id ; pure.equal by flip_def
+  = quote.pure.yes * u * u * quote.opposite * u * quote.opposite * copy * u ; id * id * id * id * id * sw * sw ; del * id * id * against * id * against * id ; id * id * cons * cons ; id * sw * id ; run * run ; says.yes * says.yes ; not * id ; pure.equal by -pure.del_yes
+  = quote.pure.yes * u * quote.opposite * u * copy * u * u ; id * id * id * sw * sw * id ; del * id * copy * id * id * id * id * id ; id * id * sw[2, 1, 3, 0] * sw ; id * against * id * id * against * id ; id * cons * id * cons ; run * run ; says.yes * says.yes ; not * id ; pure.equal by -copy_quote.opposite
+  = quote.pure.yes * u * quote.opposite * u * copy * u ; id * id * id * id * id * sw ; del * copy * copy * id * id * id * id ; sw[2, 0, 4, 5, 3, 1] * id * id ; against * id * id * against * id * id ; sw * id * sw * id ; id * cons * id * cons ; run * run ; says.yes * says.yes ; not * id ; pure.equal by -copy_u
+  = quote.pure.yes * u * quote.opposite * u * copy * u ; id * id * id * id * id * sw ; del * id * against * id * id * id ; id * copy * id * id * id ; id * id * sw[1, 2, 0] * id ; id * cons * id * cons ; run * run ; says.yes * says.yes ; not * id ; pure.equal by -copy_against
+  = quote.pure.yes * u * quote.opposite * u * id * u ; del * id * against * id * id ; id * cons * id ; id * copy * id ; id * id * sw ; run * run ; says.yes * says.yes ; not * id ; pure.equal by -copy_cons
+  = u * quote.pure.yes * quote.opposite * u * id ; id * del * against * id ; id * cons ; run ; copy ; says.yes * says.yes ; not * id ; pure.equal by -copy_u_run
+  = u * quote.pure.yes * quote.opposite * u * id ; id * del * against * id ; id * cons ; run ; says.yes ; copy ; not * id ; pure.equal by -copy_truth
+  = u * u * quote.pure.yes * id ; id * unlike * del * id ; id * cons ; run ; says.yes ; copy ; not * id ; pure.equal by -unlike_def
+  = u * quote.pure.yes * u * id * quote.pure.no ; id * del * unlike * id * id ; id * cons * id ; run * id ; del * id by not_other
+  = u * quote.pure.yes * id * quote.pure.no ; unlike * del * id * id ; cons * id ; del * id by del_u_run
+  = u * del * quote.pure.yes * quote.pure.no ; unlike * del * id ; del * id by del_cons
+  = u * del * quote.pure.no * quote.pure.yes ; del * id * del by del_unlike
+  = quote.pure.no * del * quote.pure.yes ; id * del by del_u
+  = del ; quote.pure.no by pure.del_yes
+
+# --- the same without a fixpoint: x -> the opposite of what u says about the program x on the input x
+def u.diagonal = copy ; cons ; u * id ; run ; flip
+gen quote.u.diagonal : 0 -> 1
+rule copy_quote.u.diagonal : quote.u.diagonal ; copy = quote.u.diagonal * quote.u.diagonal
+rule del_quote.u.diagonal : quote.u.diagonal ; del = id0
+rule run_u.diagonal : quote.u.diagonal * id ; run = u.diagonal
+rewrite u_disagrees_without_fix :
+  (quote.u.diagonal * quote.u.diagonal ; run ; says.yes) * (quote.u.diagonal * quote.u.diagonal ; cons ; u * id ; run ; says.yes) ; pure.equal
+  = quote.u.diagonal * u * quote.u.diagonal * quote.u.diagonal ; u.diagonal * id * cons ; says.yes * run ; id * says.yes ; pure.equal by run_u.diagonal
+  = quote.u.diagonal * u * u * quote.u.diagonal * quote.u.diagonal ; copy * id * id * cons ; cons * id * run ; sw * id ; run * says.yes ; flip * id ; says.yes * id ; pure.equal by u.diagonal_def
+  = u * quote.u.diagonal * quote.u.diagonal * u * quote.u.diagonal * quote.u.diagonal ; id * cons * id * cons ; run * run ; flip * says.yes ; says.yes * id ; pure.equal by copy_quote.u.diagonal
+  = u * quote.u.diagonal * quote.u.diagonal * u * quote.u.diagonal * quote.u.diagonal ; id * cons * id * cons ; run * run ; flip * says.yes ; pure.equal by truth_flip
+  = u * quote.u.diagonal * quote.u.diagonal * u * quote.u.diagonal ; id * copy * id * id * id ; id * id * sw[1, 2, 0] * id ; id * cons * id * cons ; run * run ; flip * says.yes ; pure.equal by -copy_quote.u.diagonal
+  = quote.u.diagonal * quote.u.diagonal * u * u ; copy * copy * id * id ; id * sw[1, 3, 0, 2] * id ; cons * id * cons * id ; sw * sw ; run * run ; flip * says.yes ; pure.equal by -copy_quote.u.diagonal
+  = u * quote.u.diagonal * quote.u.diagonal * u ; id * cons * id ; id * copy * id ; id * id * sw ; run * run ; flip * says.yes ; pure.equal by -copy_cons
+  = u * quote.u.diagonal * quote.u.diagonal ; id * cons ; run ; copy ; flip * says.yes ; pure.equal by -copy_u_run
+  = u * quote.u.diagonal * quote.u.diagonal * quote.pure.no ; id * cons * id ; run * id ; del * id by flip_other
+  = quote.u.diagonal * quote.u.diagonal * quote.pure.no ; cons * id ; del * id by del_u_run
+  = quote.u.diagonal * quote.u.diagonal * quote.pure.no ; del * del * id by del_cons
+  = quote.u.diagonal * quote.pure.no ; del * id by del_quote.u.diagonal
+  = quote.pure.no by del_quote.u.diagonal

@@ -1,0 +1,38 @@
+# Chapter 5 of "Programs as Diagrams" (arXiv 2208.03817v4), section 5.1: no program tells which programs do the same.
+#
+# e is any program that claims to say, on (p . r), if the programs p and r answer the same on every x. `same.unlike` makes from e a
+# program P to compare with `always`, the program that always answers yes:
+#     {P}(x) = the opposite of what {e}(P . always) says
+# This limit is Chyp's own: Chyp proves that two programs do the same, and no program can find out for every two.
+import against
+
+# --- (e . (P . x))
+def same.g = unpair ; id * unpair ; id * id * del ; id * id * quote.always ; id * cons ; run ; flip
+gen quote.same.g : 0 -> 1
+rule copy_quote.same.g : quote.same.g ; copy = quote.same.g * quote.same.g
+rule del_quote.same.g : quote.same.g ; del = id0
+rule run_same.g : quote.same.g * id ; run = same.g
+def same.unlike = quote.same.g * id ; pev ; fixpoint        # e -> P
+
+# --- for every e and every x
+rewrite run_same.unlike :
+  same.unlike * id ; run
+  = quote.same.g * id * id ; pev * id ; fixpoint * id ; run by same.unlike_def
+  = quote.same.g * id * id ; pev * id ; copy * id ; id * fixpoint * id ; id * cons ; run by kleene
+  = quote.same.g * copy * id ; copy * id * id * id ; id * sw * id * id ; pev * pev * id ; id * fixpoint * id ; id * cons ; run by copy_pev
+  = quote.same.g * copy * quote.same.g * id ; id * id * sw * id ; pev * pev * id ; id * fixpoint * id ; id * cons ; run by copy_quote.same.g
+  = quote.same.g * copy * quote.same.g * id ; sw * sw * id ; id * id * pev * id ; id * id * fixpoint * id ; sw * id * id ; id * id * cons ; id * cons ; run by run_pev
+  = copy * quote.same.g * id ; id * sw * id ; id * pev * id ; id * fixpoint * id ; id * cons ; cons ; same.g by run_same.g
+  = quote.always * copy * quote.same.g * id ; id * id * sw * id ; id * id * pev * id ; id * id * fixpoint * id ; id * id * cons ; id * cons ; id * copy ; sw * id ; fst * id * snd ; id * id * copy ; id * sw[2, 0, 1] ; id * snd * id * fst ; id * id * sw ; id * del * cons ; run ; flip by same.g_def
+  = quote.always * copy * quote.same.g * id ; sw * sw * id ; id * id * pev * id ; id * id * fixpoint * id ; id * id * cons ; id * id * copy ; id * sw[2, 0, 1] ; id * snd * id * fst ; id * id * sw ; id * del * cons ; run ; flip by unpair_cons
+  = sw ; quote.always * del * copy * quote.same.g ; sw * sw ; id * id * pev ; id * id * fixpoint ; id * sw ; id * cons ; run ; flip by unpair_cons
+  = copy * del ; id * same.unlike * quote.always ; id * cons ; run ; flip by -same.unlike_def
+# --- if P and always answer the same on x, or not, is the opposite of what e says
+rewrite same :
+  same.unlike * copy ; id * id * quote.always * id ; run * run ; pure.equal
+  = same.unlike * copy ; run * always ; pure.equal by run_always
+  = same.unlike * copy * quote.pure.yes ; run * del * id ; pure.equal by always_def
+  = same.unlike * id * quote.pure.yes ; run * id ; pure.equal by copy_del_r
+  = copy * del * quote.pure.yes * quote.always ; id * same.unlike * id * id ; id * id * sw ; id * cons * id ; run * id ; flip * id ; pure.equal by run_same.unlike
+  = copy * del * quote.always ; id * same.unlike * id ; id * cons ; run ; flip ; says.yes by -says.yes_def
+  = copy * del ; id * same.unlike * quote.always ; id * cons ; run ; flip by truth_flip

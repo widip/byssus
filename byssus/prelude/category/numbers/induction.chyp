@@ -1,0 +1,85 @@
+# Induction, the way category theory states it: a recursion has only one solution.
+#
+# If h(0) = k(0), and both h(m + 1) = g(m . h(m)) and k(m + 1) = g(m . k(m)), then h = k. That is what makes
+# the whole numbers a "natural numbers object", and lists an "initial algebra". But it says "if", and Chyp's
+# rules are equations. So these rules ask first, at one place m:
+#
+#     h(n) = ite (h(0) = k(0), and both satisfy it at m ; k(n) ; h(n))
+#
+# The program nat.where finds m: the first place below n where h or k does not satisfy it. If there is none, h(n) = k(n)
+# by ordinary induction. If there is one, the rule says h(n) = h(n). So the rule holds for all programs
+# h, k and g that end. In a proof m is a wire like any other: what is proved for every m holds for this one, the test
+# becomes 1, and h(n) = k(n) is left.
+#
+# The two rules `induction_...` are not proved. `byssus check` runs them, and tests/test_induction.py does so on random programs.
+# An example is examples/basics/sum_proof.chyp.
+#
+# They need programs that end, and `byssus check` looks for that: name h, k and g in the proof, as quote.something.
+import lib.pure.wires
+import lib.laws
+
+gen quote.nat.where.stop : 0 -> 1
+gen nat.where.from : 1 -> 1
+gen quote.nat.where.next : 0 -> 1
+gen quote.nat.where.look : 0 -> 1
+gen quote.nat.where.none : 0 -> 1
+gen list.end : 1 -> 1
+gen quote.list.end.on : 0 -> 1
+gen quote.list.end.here : 0 -> 1
+gen quote.list.where.stop : 0 -> 1
+gen list.where.from : 1 -> 1
+gen quote.list.where.next : 0 -> 1
+gen quote.list.where.look : 0 -> 1
+gen quote.list.where.none : 0 -> 1
+
+# ------------------------------------------------------------ whole numbers
+# a number; what is below 0 counts as 0
+def nat = n.0 * copy * n.0 ; lt * id * id ; ite
+def succ = id * n.1 ; add
+# h, g, m -> 1 if h(m + 1) = g(m . h(m))
+def nat.step = copy * id * copy ; id * sw[2, 1, 0] * id ; id * succ * id * id * copy ; id * id * id * sw[2, 0, 1] ; run * id * id * run ; id * id * cons ; id * run ; eq
+# h, k, g, m -> 1 if both do
+def nat.steps = id * id * copy * copy ; id * sw[1, 3, 0, 2] * id ; nat.step * nat.step ; mul
+# (h . (k . (g . (m . n)))) -> the first m, from this one and below n, where one of them does not. If there is none, 0
+def nat.where.stop = snd ; snd ; snd ; fst
+def nat.where.next = unpair4 ; id * id * id * unpair ; id * id * id * succ * id ; id * id * id * cons ; pair4 ; nat.where.from
+def nat.where.look = copy * quote.nat.where.next * quote.nat.where.stop ; fst * copy * id * id ; id * id * sw * id ; id * snd * id * id * id ; id * copy * id * id * id ; id * fst * snd * id * id * id ; id * id * copy * id * id * id ; id * id * fst * snd * id * id * id ; id * id * id * fst * id * id * id ; id * id * id * id * id * sw ; nat.steps * id * id * id ; ite * id ; run
+def nat.where.none = del * n.0
+def nat.where.from = copy * quote.nat.where.look * quote.nat.where.none ; id * sw * id ; snd * id * id * id ; snd * id * id * id ; snd * id * id * id ; copy * id * id * id ; fst * snd * id * id * id ; id * id * id * sw ; lt * id * id * id ; ite * id ; run
+def nat.where = id * id * n.0 * id * id ; id * id * sw * id ; id * id * id * cons ; pair4 ; nat.where.from
+# h, k, g, m -> 1 if h(0) = k(0) and both satisfy the recursion at m
+def nat.holds = n.0 * copy * n.0 * copy * id * id ; sw * sw[2, 1, 0] * id * id * id ; run * run * nat.steps ; eq * id ; mul
+# h, k, g, n
+rule induction_nat : id * del * del * nat ; run
+  = copy * copy * copy * copy ; sw[1, 3, 5, 0, 2, 4] * id * id ; copy * copy * id * nat.where * nat ; id * sw[1, 3, 4, 2, 0] * id ; id * id * id * nat * id * id * copy ; id * id * id * id * id * sw * id ; nat.holds * run * run ; ite
+
+# ------------------------------------------------------------ lists: (a . (b . (c . 0)))
+def list.end.on = snd ; list.end
+def list.end.here = id
+# what is at the end of a list, usually 0. It is not a pair
+def list.end = copy * quote.list.end.on * quote.list.end.here ; id * sw * id ; pairp * id * id * id ; id * id * sw ; ite * id ; run
+# h, g, a, rest -> 1 if h(a . rest) = g(a . (rest . h(rest)))
+def list.step = sw * id * id ; id * copy * copy * copy ; sw * sw[1, 3, 0, 2] * id ; id * id * cons * id * id * copy ; id * sw * sw * id * id ; run * id * id * run * id ; id * id * id * sw ; id * id * id * cons ; id * id * cons ; id * run ; eq
+# h, k, g, a, rest -> 1 if both do
+def list.steps = id * sw * id * id ; id * copy * id * copy * copy ; id * id * sw[2, 4, 1, 0, 3] * id ; list.step * list.step ; mul
+# (h . (k . (g . x))) -> the first pair along x where one of them does not. If there is none, 0
+def list.where.stop = snd ; snd ; snd
+def list.where.next = unpair4 ; id * id * id * snd ; pair4 ; list.where.from
+def list.where.look = copy * quote.list.where.next * quote.list.where.stop ; fst * copy * id * id ; id * id * sw * id ; id * snd * id * id * id ; id * copy * id * id * id ; id * fst * snd * id * id * id ; id * id * copy * id * id * id ; id * id * fst * snd * id * id * id ; id * id * id * copy * id * id * id ; id * id * id * fst * snd * id * id * id ; id * id * id * id * id * id * sw ; list.steps * id * id * id ; ite * id ; run
+def list.where.none = del * n.0
+def list.where.from = copy * quote.list.where.look * quote.list.where.none ; id * sw * id ; snd * id * id * id ; snd * id * id * id ; snd * id * id * id ; pairp * id * id * id ; id * id * sw ; ite * id ; run
+def list.where = pair4 ; list.where.from
+# h, k, g, end, a, rest -> 1 if h(end) = k(end) and both satisfy the recursion at (a . rest)
+def list.holds = id * id * sw * id * id ; copy * copy * copy * id * id * id ; id * sw[3, 1, 4, 0, 2] * id * id * id ; run * run * list.steps ; eq * id ; mul
+# h, k, g, x
+rule induction_list : sw * sw ; del * run * del
+  = copy * copy * copy * copy ; sw[1, 3, 0, 2] * id * sw * id ; copy * copy * list.where * id * copy ; id * sw[1, 4, 3, 5, 2, 0] * id ; id * id * id * copy * list.end * id * id * copy ; id * id * id * id * sw * id * sw * id ; id * id * id * fst * id * snd * run * run ; id * id * id * sw * id * id * id ; list.holds * id * id ; ite
+
+# ------------------------------------------------------------ what proofs need to know besides
+rule nat_nat   : nat ; nat = nat
+rule zero_nat  : n.0 ; nat = n.0
+rule succ_more : nat ; succ ; n.0 * id ; lt = del ; n.1
+rule succ_back : nat ; succ ; id * n.1 ; sub = nat
+rule end_pairp : list.end ; pairp = del ; n.0
+rule eq_same   : copy ; eq = del ; n.1
+rule one_one   : n.1 * n.1 ; mul = n.1

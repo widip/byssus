@@ -1,0 +1,59 @@
+# "Programs as Diagrams", sections 4.2.3 and 4.2.4: numbers as programs.
+#
+# A number is a pair: 0 = (yes . nothing), n + 1 = (no . n). The first part says if it is 0, the second is the number before.
+import lib.pure.choice
+
+gen s.nothing : 0 -> 1
+rule pure.copy_nothing : s.nothing ; copy = s.nothing * s.nothing
+rule pure.del_nothing  : s.nothing ; del = id0
+
+def pure.zero    = quote.pure.yes * s.nothing ; cons
+def pure.next    = quote.pure.no * id ; cons          # n -> n + 1, written s in the book
+def pure.is.zero = fst                           # written 0?
+def pure.before  = snd                           # n + 1 -> n, written r
+
+rewrite pure.is_zero_zero :
+  pure.zero ; pure.is.zero
+  = quote.pure.yes * s.nothing ; cons ; pure.is.zero by pure.zero_def
+  = quote.pure.yes * s.nothing ; cons ; fst by pure.is.zero_def
+  = quote.pure.yes * s.nothing ; id * del by fst_cons
+  = quote.pure.yes by pure.del_nothing
+rewrite pure.is_zero_next :
+  pure.next ; pure.is.zero
+  = quote.pure.no * id ; cons ; pure.is.zero by pure.next_def
+  = quote.pure.no * id ; cons ; fst by pure.is.zero_def
+  = del ; quote.pure.no by fst_cons
+rewrite pure.before_next :
+  pure.next ; pure.before
+  = quote.pure.no * id ; cons ; pure.before by pure.next_def
+  = quote.pure.no * id ; cons ; snd by pure.before_def
+  = quote.pure.no * id ; del * id by snd_cons
+  = id by pure.del_no
+
+# --- numbers can be copied and dropped, as every value
+rewrite pure.copy_zero :
+  pure.zero ; copy
+  = quote.pure.yes * s.nothing ; cons ; copy by pure.zero_def
+  = quote.pure.yes * s.nothing ; copy * copy ; id * sw * id ; cons * cons by copy_cons
+  = quote.pure.yes * quote.pure.yes * (s.nothing ; copy) ; id * sw * id ; cons * cons by pure.copy_yes
+  = quote.pure.yes * s.nothing * quote.pure.yes * s.nothing ; cons * cons by pure.copy_nothing
+  = pure.zero * (quote.pure.yes * s.nothing ; cons) by -pure.zero_def
+  = pure.zero * pure.zero by -pure.zero_def
+rewrite pure.copy_next :
+  pure.next ; copy
+  = quote.pure.no * id ; cons ; copy by pure.next_def
+  = quote.pure.no * id ; copy * copy ; id * sw * id ; cons * cons by copy_cons
+  = copy ; quote.pure.no * id * quote.pure.no * id ; cons * cons by pure.copy_no
+  = copy ; pure.next * (quote.pure.no * id ; cons) by -pure.next_def
+  = copy ; pure.next * pure.next by -pure.next_def
+rewrite pure.del_zero :
+  pure.zero ; del
+  = quote.pure.yes * s.nothing ; cons ; del by pure.zero_def
+  = quote.pure.yes * s.nothing ; del * del by del_cons
+  = s.nothing ; del by pure.del_yes
+  = id0 by pure.del_nothing
+rewrite pure.del_next :
+  pure.next ; del
+  = quote.pure.no * id ; cons ; del by pure.next_def
+  = quote.pure.no * id ; del * del by del_cons
+  = del by pure.del_no

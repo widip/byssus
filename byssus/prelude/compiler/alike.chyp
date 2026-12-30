@@ -1,0 +1,55 @@
+# What emit.py asks about programs that it has written.
+#
+#     alike.left  : list of (0 . number) and (1 . name), the terms of an exclusive or -> those that are left.
+#                   Equal names cancel, and the numbers become one, at the end
+#     alike.weigh : list of (what a line counts . the line it jumps to, or -1) -> about how long the program takes:
+#                   a line counts ten times if it is in a loop, between a jump back and where that goes
+import lib.run
+import lib.list
+import lib.bits
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.m1 : 0 -> 1
+
+gen quote.alike.differ : 0 -> 1
+gen quote.alike.equal : 0 -> 1
+gen quote.alike.cancel : 0 -> 1
+gen quote.alike.add : 0 -> 1
+gen quote.alike.number : 0 -> 1
+gen quote.alike.name : 0 -> 1
+gen quote.alike.one : 0 -> 1
+gen quote.alike.all : 0 -> 1
+gen quote.alike.names : 0 -> 1
+gen quote.alike.step : 0 -> 1
+
+# ------------------------------------------------------------ ((names . number) . term) -> (names . number)
+def alike.equal  = unpair ; eq
+def alike.differ = unpair ; eq ; n.1 * id ; sub
+let alike.number.of = fst ; snd
+let alike.both = copy ; (fst ; fst) * snd                                     # the names, and the term
+def alike.number = copy ; (fst ; fst) * (copy ; alike.number.of * (snd ; snd) ; bxor) ; cons
+def alike.cancel = copy ; (alike.both ; sw ; (quote.alike.differ * id ; pev) * id ; list.keep) * alike.number.of ; cons
+def alike.add    = copy ; (alike.both ; list.add) * alike.number.of ; cons
+def alike.name   = copy ; ((alike.both ; sw ; (quote.alike.equal * id ; pev) * id ; list.keep ; pairp) * quote.alike.cancel * quote.alike.add ; ite) * id ; run
+def alike.one    = copy ; ((snd ; fst) * quote.alike.name * quote.alike.number ; ite) * id ; run
+def alike.all    = unpair ; id * (n.0 * id ; cons) ; list.add
+def alike.names  = fst
+def alike.left   = quote.alike.one * (n.0 * n.0 ; cons) * id ; list.fold ; copy ; (snd * quote.alike.all * quote.alike.names ; ite) * id ; run
+
+# ------------------------------------------------------------ from the last line back
+# so far: (line . (the first line of a loop that goes on here . total))
+# --- (line . (jumps to . reach)) -> reach
+let alike.to    = snd ; fst
+let alike.reach = snd ; snd
+let alike.back  = copy ; (n.m1 * alike.to ; lt) * (copy ; (copy ; alike.to * fst ; lt) * (copy ; alike.to * alike.reach ; lt) ; band) ; band
+def alike.next  = copy ; alike.back * (copy ; alike.to * alike.reach) ; ite
+# --- (so far . line)
+let alike.line  = fst ; fst ; id * n.1 ; sub
+let alike.there = copy ; alike.line * (copy ; alike.line * (copy ; (snd ; snd) * (fst ; snd ; fst) ; cons) ; cons ; alike.next) ; cons
+# --- ((line . reach) . (so far . the line))
+let alike.times = fst ; unpair ; lt ; id * n.1 * n.10 ; ite
+def alike.total = copy ; (snd ; fst ; snd ; snd) * (copy ; (snd ; snd ; fst) * alike.times ; mul) ; add
+def alike.step  = copy ; alike.there * id ; cons ; copy ; (fst ; fst) * (copy ; (fst ; snd) * alike.total ; cons) ; cons
+def alike.weigh = copy ; quote.alike.step * (list.size ; copy ; id * (id * n.0 ; cons) ; cons) * list.turn ; list.fold ; snd ; snd

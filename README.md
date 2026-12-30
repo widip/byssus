@@ -1,0 +1,215 @@
+# byssus
+
+[widip.github.io/byssus](https://widip.github.io/byssus/)
+
+    git clone https://github.com/widip/byssus && cd byssus && python3 -m venv .venv && . .venv/bin/activate && pip install .
+
+**Write programs as diagrams. Keep the proof.** byssus compiles string diagrams, in plain text files, to small Linux
+programs. When it specializes a program, turns a recursion into a loop or picks an instruction, it writes the proof, in
+[Chyp](https://github.com/akissinger/chyp), by Aleks Kissinger, a theorem prover that you can also run without byssus.
+
+**Assembly is a source language too.** x86-64 assembly from gcc, from clang or written by hand is read as the same kind of diagram as a Chyp program. byssus can
+[optimize it](#byssus-also-optimizes-what-gcc-wrote), fix its inputs, prove two functions equal, run it step by step, and write assembly again, with the proof.
+It reads the whole-number instructions that compilers use most, and refuses the rest with the line and the reason.
+
+A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.chyp) keeps a list in a file, in about 50 lines:
+
+    $ byssus compile examples/native/todo.chyp
+    $ examples/native/build/todo buy some bread
+    $ examples/native/build/todo
+    1. buy some bread
+
+[`echo.chyp`](examples/native/echo.chyp) is small enough to show here. It writes every line that it reads, in 137 instructions:
+
+    def echo = read.line ; copy * id ; ((id * n.0 ; lt) * quote.echo.end * quote.echo.line ; ite) * cons ; run
+    def echo.line = unpair ; n.1 * read.room * id * id ; write ; n.10 * id ; write.char ; echo
+    def echo.end = snd
+    def main = del * del * echo ; n.0 * id ; cons
+
+![echo.line as a string diagram: it writes the line, then the end of the line, and starts again](docs/images/echo-line.svg)
+
+A folder is a program too. [`examples/search`](examples/search) holds only the code of a file searcher, in Chyp:
+
+    $ byssus run examples/search -n '^def main' examples/native
+
+The first run compiles the searcher, in about a minute. Later runs start the program that was kept. The searcher gives the lines that ripgrep gives, and in the
+searches that we timed on the Linux sources it was faster than ripgrep: numbers and limits are [there](examples/search).
+
+Other examples: a [small web server](examples/native/serve.chyp), and
+[questions to a SQLite database](examples/native/query.chyp).
+
+byssus doesn't try to bring a library for everything. Its own library is for what can be stated, and in part proved, about
+diagrams: laws, loops, arrays, instructions. For the rest, a program calls what is installed: a box `clib.sqlite3.sqlite3_open` is a
+function of a C library, and `app.start` runs another program. What they do is an assumption. Strings, files and the network are
+thin layers over Linux, tested but not proved.
+
+## Try it
+
+Install byssus with the line at the top. It needs Python 3.10 or later and is tested on Linux only: on Windows, use WSL. Native programs also need `as` and `ld`, on x86-64 Linux.
+The line makes an environment of its own in `.venv`, because Ubuntu and Debian don't let pip install outside of one. There it needs `apt install python3-venv` first.
+The commands below are for the folder of the clone, and in a new terminal `. .venv/bin/activate` comes first.
+
+To remove byssus, delete the clone and `~/.cache/byssus`, where compiled programs and checked proofs are kept.
+
+    byssus new hello                           # a program directory, with AGENTS.md for coding agents
+    byssus run hello/hello.chyp scale n.3 n.4  # n.13
+    byssus check hello                         # errors, proofs, and what they rest on
+
+Or paste this into your coding agent:
+
+    Install byssus from https://github.com/widip/byssus, run `byssus new hello`, and read hello/AGENTS.md.
+
+A branch picks one of two programs, and runs it. This is a step of `power`, drawn with
+`byssus draw examples/basics/power.chyp power.step`:
+
+    def power.step = copy ; ((fst ; id * n.2 ; mod) * quote.power.odd * quote.power.even ; ite) * id ; run
+
+![power.step as a string diagram](docs/images/power-step.svg)
+
+`;` is "then" and `*` is "beside". There are no variables: a wire is used once, and `copy` splits it. For a proof, `byssus draw`
+writes a page with one diagram for each step.
+
+## One file, without Python
+
+    mkdir -p ~/.local/bin && curl -Lo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.0.0/byssus-linux-x86_64
+    chmod +x ~/.local/bin/byssus && ~/.local/bin/byssus
+
+`byssus` is also one native program of about 2.3 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
+
+- `byssus` opens a live shell, and `byssus FILE.chyp` opens it with a file. It runs what you type, and loads the file again when you save it.
+- `byssus run FILE NAME INPUTS` runs a definition, and `byssus FILE -c DIAGRAM` one line, for scripts and agents.
+
+`check`, `compile` and the other commands need the Python part, which is what the line at the top installs. The native program starts it when it is there.
+It is tested, not proved, and tried on Linux 6.18 only. Numbers in it have 64 bits. The Python part goes on with larger ones, and is what the tests compare the interpreter with.
+
+## Make the same files again
+
+Every file of a release has its SHA-256 in `SHA256SUMS`, and `python tools/release.py --check SHA256SUMS` in a clone of the tag makes the source archive, the package
+and the searcher again and compares. It leaves out two files: the long proofs, which a search found and Chyp checks, and the native `byssus`, which was built once.
+
+## What byssus does
+
+| | |
+|---|---|
+| `check` | errors, proofs, and what is taken on trust; `--json` for tools |
+| `run` | run a folder with a `main` as a program, or one definition of a file |
+| `laws` | whether a program keeps the laws that you wrote, in one line; `--seal` refuses changed laws, so a coding agent can't change them unseen |
+| `draw` | a definition as SVG, a proof step by step |
+| `compile` | make a Linux program, without libc. `--release` runs the strongest supercompiler first. Calls that stand side by side are shared over the cores; `--threads 1` turns that off |
+| `specialize` | fix the first inputs, with a supercompiler that is itself a chyp program |
+| `mutate` | break a program on purpose, to see whether its tests notice |
+| `optimize` | rewrite x86-64 assembly from a C compiler |
+| `equal` | prove two assembly functions equal, such as gcc's and clang's |
+
+`loop`, `execute`, `discover` and `asm` are in the [manual](docs/manual.md), with all details and limits.
+
+## byssus also optimizes what gcc wrote
+
+`power(n, x)` from `gcc -O0`, 27 instructions with a loop, for `n = 5`:
+
+    $ byssus optimize examples/assembly/power.s power 5 --as power5
+    wrote examples/assembly/power5.chyp: 6 boxes, after 915 rewrites
+    wrote examples/assembly/power5_proof.chyp, and checked it: power5 = n.5 * id ; power
+    wrote examples/assembly/power5.s: 5 instructions, which mean the same when read back
+
+![power5 as a string diagram: the input is copied, squared twice, and multiplied by itself once more](docs/images/power5.svg)
+
+```asm
+movq  %rdi, %rax
+imulq %rax, %rax
+imulq %rax, %rax
+imulq %rdi, %rax
+ret
+```
+
+`gcc -O3` finds these instructions too, when it knows that n is 5. gcc doesn't give you the proof.
+
+The function can come from any compiler, or from you. `equal` compares two of them, `asm` draws one, and `execute` runs a whole program with a `_start`, one step per
+line. [What byssus reads](docs/manual.md#what-there-is-of-x86-64) is a part of x86-64: no floating point, few vector instructions. For an idea of how large a part:
+of the 130 functions of zlib 1.3.1, compiled by `gcc -O2`, byssus reads 37. 58 call a function of another file, 14 jump to a
+computed address, 14 are too large or carry large tables, and 7 have an instruction that byssus doesn't know.
+
+## What is proved, and what is not
+
+| | |
+|---|---|
+| **Proved**, step by step, from the rules | An optimized, specialized or looped program equals its source, when byssus writes a `_proof.chyp` for it. The choice of each instruction in `compile` |
+| **Tested**, not proved | The rules that proofs start from: `check` tries nearly all of them, each on about 2,000 inputs, and names the few that it can't run; z3 proves many of those about numbers. Reading and writing assembly. Registers, the stack and memory in `compile`. `jit`, `--release`, `specialize --whole`, the file searcher and the native `byssus` |
+| **Assumed** | The proof checker, Python, the assembler, Linux and the processor. What C libraries and other programs do. That a program stops, where a proof doesn't need it: proofs are equations |
+
+Eleven theorems stand in the library as rules without their proofs: seven about unification (`unify_laws.chyp`) and four about products of matrices
+(`array_laws.chyp`). The proofs, 240 MB, are `byssus-proofs` in the [release](https://github.com/widip/byssus/releases/latest), with a script that gives them to Chyp, and one
+that compares what they prove with the rules here. If you don't check them, count those eleven as assumed. A shorter proof of the main theorems about
+unification, 13 MB, is in [`theorems/unification`](theorems/unification).
+
+A proof is about the `.chyp` text. The program file comes from the same text by steps that are partly tested only, so a fault in the compiler can still make
+a wrong program. The last two that we found and fixed, just before this release: loops with six or more values, and a choice that compares
+with a number beyond 32 bits, could give a wrong answer.
+
+Erasing a program that never ends is enough to prove 0 = 1, so `byssus check` refuses that unless it can see that the program ends:
+[`examples/unsound`](examples/unsound/zero_is_one.chyp). A way to 0 = 1 that `check` accepts is a bug, and we want to know.
+
+## Check the proofs without trusting us
+
+You need Python, git and this repository. byssus doesn't have to be installed: the proofs go to
+[Chyp](https://github.com/akissinger/chyp), which we didn't write. In the folder of this repository:
+
+    python3 -m venv /tmp/check && . /tmp/check/bin/activate && pip install lark
+    git clone https://github.com/akissinger/chyp /tmp/chyp
+    PYTHONPATH=/tmp/chyp python tools/upstream_check.py examples/*/*_proof.chyp examples/linux/*_run.chyp
+
+It takes a minute or two, and all 14 files hold. For each one it says what is proved and how many rules that takes on trust. `--rules` prints them,
+and they are for you to judge: a proof is as good as its rules. A rule such as `power5_spec` only gives a name to what the proof is about.
+
+The [script](tools/upstream_check.py) is ours, and short enough to read. Chyp judges the steps. The script gives it the imported files too,
+because Chyp uses their results without checking them, and it refuses a proof that isn't about the definitions in the `.chyp` file beside it.
+What stays outside: that `power5.s` says the same as `power5.chyp`, and that `power.chyp` says the same as gcc's `power.s`. byssus reads and
+writes assembly, and that is tested, not proved.
+
+## Why x86-64
+
+Because the proof can then reach the instruction. `imulq` is a box with a definition, and choosing it is one rewrite rule. It is also
+what gcc and clang give us to read, so `optimize` and `equal` work on real compiler output, and the tests run it on a real processor.
+
+It is the only target so far because it is the processor that byssus is developed and tested on, and we took one all the way down
+before trying a second. Chyp, `run`, `check`, `specialize` and the general laws don't depend on it. About half of the Python and four fifths of the
+library's rules do.
+
+| | What it would give | Where the proof stops | What it takes |
+|---|---|---|---|
+| **x86-64**, now | what is above, on one kind of processor | at the instruction. Registers, memory and the assembler are outside | done, for whole numbers |
+| **C** | every processor, and the optimizer of gcc or clang | at the C text. You trust a C compiler, unless it is [CompCert](https://compcert.org), and our reading of C, where some overflows are undefined | a writer for C. Probably the least work. `optimize` and `equal` would still need assembly |
+| **LLVM or WebAssembly** | many processors, and browsers | at that code. You trust what compiles it | the same as C, with fewer undefined cases in WebAssembly |
+| **ARM64 or RISC-V** | other machines, such as today's Macs | at the instruction, as on x86-64 | instructions and their rules, a compiler that separates the general steps from x86, system calls, and ARM or RISC-V versions of the optimizer's rules |
+
+None of the others has been started. With C, the interesting part would be somebody else's compiler, and that is the part we want to see proved.
+
+## Limits
+
+Native programs are for Linux only. No floating point, few vector instructions. `optimize` takes one function at a time, and the example above takes
+about 15 seconds. This is a young research tool: don't build anything on it that matters.
+
+Most of the code was written by an AI, Claude, directed by a person.
+
+## The theorems
+
+[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 79 theories and 4,763 theorems about logic, relations, programs,
+sets, orders, algebra and categories. People read what is assumed and what is stated. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it.
+
+## The name
+
+Byssus is the thread that mussels make to hold on to rock.
+
+## Owner, licence and what we use
+
+byssus is a project of [WIDIP LLC](https://widip.llc), under the [Apache License 2.0 with LLVM Exceptions](LICENSE). Programs that you make with byssus are yours: they don't have to carry its licence.
+
+Not WIDIP's:
+
+- **[Chyp](https://github.com/akissinger/chyp)**, by Aleks Kissinger, Apache 2.0. Its proof checker is copied into `byssus/kernel`, with the changes listed
+  [there](byssus/kernel/README.md).
+- **[rapidhash](https://github.com/Nicoshev/rapidhash)**, by Nicolas De Carli, MIT. One header and its assembly, in `examples/rapidhash`.
+- **[lark](https://github.com/lark-parser/lark)**, MIT, is the one Python package that byssus needs. `as` and `ld`, of
+  [GNU binutils](https://www.gnu.org/software/binutils/), GPL 3, make native programs. Neither is included.
+
+[THIRD-PARTY.md](THIRD-PARTY.md) has the whole list. The ideas are from [Programs as Diagrams](https://arxiv.org/abs/2208.03817), by Dusko Pavlovic.

@@ -1,0 +1,33 @@
+# The loop of lib/machine/counted.chyp, that makes, folds and scans arrays, is the loop of counting.chyp, and the `while` of lib/pure/.
+# The step is `count.step`, as in counting.chyp: it stands for any program that ends, no proof opens it.
+#
+# Proved from the laws in order.chyp, by induction, in the case study about APL (one-loop/, 2 files, 3 MB). That `counted.while` ends
+# is taken for granted there: `byssus check` can't see it for a `while` of lib/pure/. counted_count and counted_of don't need it.
+import lib.machine.counted
+import lib.machine.meaning
+import lib.category.numbers.counting
+
+gen quote.count.step : 0 -> 1
+gen quote.counted.test : 0 -> 1
+gen quote.counted.step : 0 -> 1
+gen counted.while : 1 -> 1
+gen quote.counted.while : 0 -> 1
+# --- the same loop as a pure `while`: while i < n, go from (i . so far) to (i + 1 . step(so far . i)). The rest, (n . step), stays
+def counted.test = copy ; fst * snd ; fst * fst ; lt ; truth
+def counted.step = copy * n.1 ; id * sw ; fst * id * snd ; copy * id * snd ; id * sw[1, 2, 0] ; fst * id * id * snd ; copy * id * id * id ; id * sw[1, 2, 3, 0] ; add * id * cons ; id * run ; cons
+def counted.while = copy * quote.counted.test * quote.counted.step ; fst * snd * id * id ; id * copy * id * id ; id * id * sw * id ; id * fst * id * snd * id ; id * sw * id * id ; id * id * id * copy * id ; id * id * sw[2, 0, 3, 1] ; id * id * snd * id * id * fst ; sw * id * sw * id ; id * cons * id * cons ; id * sw * id ; pure.while ; snd
+
+# --- one round, the same for both
+rule counted_next : id * id * quote.count.step * id ; id * id * cons ; id * cons ; cons ; counted
+  = n.1 * copy * quote.count.step * copy * copy ; id * id * sw[2, 0, 1] * sw * id ; id * lt * copy * copy * id * id * id ; sw[2, 0, 1] * sw[2, 1, 3, 0] * id * id ; add * id * id * id * cons * id * id ; id * id * id * run * id * id ; id * id * cons * id * id ; sw * sw * id ; id * id * cons * id ; id * cons * id ; id * counted * id ; ite
+rule while_next : id * id * quote.count.step * id ; id * id * cons ; id * cons ; cons ; counted.while
+  = n.1 * copy * quote.count.step * copy * copy ; id * id * sw[2, 0, 1] * sw * id ; id * lt * copy * copy * id * id * id ; sw[2, 0, 1] * sw[2, 1, 3, 0] * id * id ; add * id * id * id * cons * id * id ; id * id * id * run * id * id ; id * id * cons * id * id ; sw * sw * id ; id * id * cons * id ; id * cons * id ; id * counted.while * id ; ite
+# --- from m on, up to m + k: k rounds of count.loop. So the laws in counting_laws.chyp are about this loop
+rule counted_count : sw * id ; nat * quote.count.step * id * nat ; copy * cons * id ; sw * sw ; id * add * id ; id * cons ; cons ; counted
+  = id * nat * nat ; count.loop
+# --- and that is what the pure `while` gives
+rule counted_while : sw * id ; nat * quote.count.step * id * nat ; copy * cons * id ; sw * sw ; id * add * id ; id * cons ; cons ; counted
+  = sw * id ; nat * quote.count.step * id * nat ; copy * cons * id ; sw * sw ; id * add * id ; id * cons ; cons ; counted.while
+# --- the box that array.chyp uses
+rule counted_of : quote.count.step * id * nat ; counted.of
+  = id * n.0 * nat ; count.loop

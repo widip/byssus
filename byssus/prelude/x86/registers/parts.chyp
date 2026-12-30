@@ -1,0 +1,66 @@
+# The registers of the x86-64 processor, and the parts of them that an instruction can use.
+# (Intel's manual, volume 1: 3.4.1 General-Purpose Registers.)
+#
+# A wire is a whole register, as a signed 64-bit number. The number in a box's name is
+# how many bits it is about: it takes and gives signed numbers of that size. In the assembly
+# text the size is the last letter of an instruction: b, w, l, q for 8, 16, 32, 64 bits.
+#
+# Each file in this folder imports the one before it, in the order of the list in lib/x86.chyp.
+import lib.run
+import lib.bits
+
+gen n.8 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.65536 : 0 -> 1
+gen n.4294967296 : 0 -> 1
+gen n.18446744073709551616 : 0 -> 1
+
+let unsigned8 = id * n.256 ; mod
+let unsigned16 = id * n.65536 ; mod
+let unsigned32 = id * n.4294967296 ; mod
+let unsigned64 = id * n.18446744073709551616 ; mod
+
+# --- the last bits of a register, signed
+def x86_low8 = n.8 * id ; wrap
+def x86_low16 = n.16 * id ; wrap
+def x86_low32 = n.32 * id ; wrap
+def x86_low64 = n.64 * id ; wrap
+
+# --- the same, filled up with zeros. All 64 bits are the register itself
+def x86_zero8 = unsigned8
+def x86_zero16 = unsigned16
+def x86_zero32 = unsigned32
+def x86_zero64 = unsigned64 ; x86_low64
+
+# --- writing 8 or 16 bits keeps the rest of the register: old, new -> register
+def x86_put8  = (copy ; id * unsigned8  ; sub) * unsigned8  ; add
+def x86_put16 = (copy ; id * unsigned16 ; sub) * unsigned16 ; add
+
+# --- two registers as one number of twice the size, such as rdx and rax: high half, low half
+def x86_wide8 = (id * n.8 ; shl) * unsigned8 ; add
+def x86_wide16 = (id * n.16 ; shl) * unsigned16 ; add
+def x86_wide32 = (id * n.32 ; shl) * unsigned32 ; add
+def x86_wide64 = (id * n.64 ; shl) * unsigned64 ; add
+
+# --- the upper half of 64 bits, as a signed 32-bit number (see x86_wide32 for the way back)
+def x86_upper32 = x86_low64 ; id * n.32 ; shr
+
+# --- a value as a register of that size, and a register with that part replaced: old, new -> register
+let read_b = x86_low8
+let read_w = x86_low16
+let read_l = x86_low32
+let read_q = id
+let set_b = x86_put8
+let set_w = x86_put16
+# a 32-bit result clears the upper half
+let set_l = del * x86_zero32
+let set_q = del * id
+
+# --- source, destination -> destination, source at that size; destination
+let both_b = id * copy ; sw * id ; read_b * read_b * id
+let both_w = id * copy ; sw * id ; read_w * read_w * id
+let both_l = id * copy ; sw * id ; read_l * read_l * id
+let both_q = id * copy ; sw * id ; read_q * read_q * id

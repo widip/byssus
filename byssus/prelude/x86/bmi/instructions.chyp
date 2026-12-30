@@ -1,0 +1,46 @@
+# Bit instructions of processors since about 2013. (Intel's manual, volume 1: 5.1.16, BMI1, BMI2 and LZCNT.)
+#
+# gcc and clang only use them when told to, with -march=x86-64-v3. They write to a register of their own, so
+# they take the sources and the old destination, which they do not look at.
+#
+# Not here: bextr, bzhi, pdep and pext.
+import lib.x86.address.instructions
+
+gen n.m1 : 0 -> 1
+# ------------------------------------------------------------ what is computed
+def x86_andn   = (id * n.m1 ; x86_xor) * id ; x86_and              # ~a & b
+def x86_blsr64 = x86_low64 ; copy ; id * (id * n.1 ; x86_sub64) ; x86_and            # x & (x - 1): without the lowest 1
+def x86_blsi64 = x86_low64 ; copy ; id * (n.0 * id ; x86_sub64) ; x86_and            # x & -x: only the lowest 1
+def x86_blsmsk64 = x86_low64 ; copy ; id * (id * n.1 ; x86_sub64) ; x86_xor          # ones up to the lowest 1
+def x86_blsr32 = x86_low32 ; copy ; id * (id * n.1 ; x86_sub32) ; x86_and
+def x86_blsi32 = x86_low32 ; copy ; id * (n.0 * id ; x86_sub32) ; x86_and
+def x86_blsmsk32 = x86_low32 ; copy ; id * (id * n.1 ; x86_sub32) ; x86_xor
+
+# ------------------------------------------------------------ the instructions
+# source, inverted source, destination
+def x86.andnl = (sw ; read_l * read_l ; x86_andn ; whole) * id ; write_l
+def x86.andnq = (sw ; read_q * read_q ; x86_andn ; whole) * id ; write_q
+def x86.blsrl = (x86_blsr32 ; partly) * id ; write_l
+def x86.blsrq = (x86_blsr64 ; partly) * id ; write_q
+def x86.blsil = (x86_blsi32 ; partly) * id ; write_l
+def x86.blsiq = (x86_blsi64 ; partly) * id ; write_q
+def x86.blsmskl = (x86_blsmsk32 ; partly) * id ; write_l
+def x86.blsmskq = (x86_blsmsk64 ; partly) * id ; write_q
+# only whether there are no zeros at the end, or at the start, is known
+let nozeros = copy ; id * ifzero
+def x86.tzcntl = (x86_tzcnt32 ; nozeros) * id ; write_l
+def x86.tzcntq = (x86_tzcnt64 ; nozeros) * id ; write_q
+def x86.lzcntl = (x86_lzcnt32 ; nozeros) * id ; write_l
+def x86.lzcntq = (x86_lzcnt64 ; nozeros) * id ; write_q
+# --- no flags at all. By how much, source, destination
+def x86.rorxl = (sw ; read_l * x86_low8 ; x86_ror32) * id ; sw ; set_l
+def x86.rorxq = (sw ; read_q * x86_low8 ; x86_ror64) * id ; sw ; set_q
+def x86.shlxl = (sw ; read_l * x86_low8 ; x86_shl32) * id ; sw ; set_l
+def x86.shlxq = (sw ; read_q * x86_low8 ; x86_shl64) * id ; sw ; set_q
+def x86.shrxl = (sw ; read_l * x86_low8 ; x86_shr32) * id ; sw ; set_l
+def x86.shrxq = (sw ; read_q * x86_low8 ; x86_shr64) * id ; sw ; set_q
+def x86.sarxl = (sw ; read_l * x86_low8 ; x86_sar32) * id ; sw ; set_l
+def x86.sarxq = (sw ; read_q * x86_low8 ; x86_sar64) * id ; sw ; set_q
+# --- a product: source, rdx -> low half, high half
+def x86.mulxl = read_l * read_l ; copy * copy ; id * sw * id ; (x86_mul32 ; x86_zero32) * (x86_uhigh32 ; x86_zero32)
+def x86.mulxq = read_q * read_q ; copy * copy ; id * sw * id ; x86_mul64 * x86_uhigh64

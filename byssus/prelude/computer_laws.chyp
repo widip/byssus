@@ -1,0 +1,126 @@
+# Equations of Programs as Diagrams about programs, proved from laws.chyp. Import this from a file with proofs.
+# Section numbers are those of arXiv 2208.03817v4.
+#
+# Only smix_run and smix_plain_run are new and not proved. They say what a supercompiler is.
+# `byssus check` runs both sides, and tests/test_computer_laws.py does so on random programs.
+# The Fundamental Theorem is in pure/fixpoint.chyp.
+import lib.pure.fixpoint
+import lib.machine.laws
+import lib.supercompiler
+
+# --- section 6.2.2: running what smix makes of a program is running what pev makes of it
+rule smix_run : smix * id ; run = pev * id ; run
+# mix is made of the plain one, which does not look for growing calls
+rule smix_plain_run : smix.plain * id ; run = pev * id ; run
+
+gen quote.same.again : 0 -> 1
+def same.again = id
+
+# --- running a quoted program is that program
+rule run_mix  : quote.mix * id ; run = mix
+rule run_same : quote.same.again * id ; run = same.again
+
+# ------------------------------------------------------------ composing programs (2.2.3)
+# f, g, h: it does not matter which two are composed first
+rewrite comp.group :
+  comp * id * id ; comp * id ; run
+  = sw[2, 0, 1] * id ; id * comp * id ; id * run ; run by run_comp
+  = sw[2, 1, 0] * id ; id * id * run ; id * run ; run by run_comp
+  = sw[1, 2, 0] * id ; comp * run ; run by -run_comp
+  = id * comp * id ; comp * id ; run by -run_comp
+
+# a program that does nothing, before and after f
+rewrite comp.same_l :
+  quote.same.again * id * id ; comp * id ; run
+  = id * quote.same.again * id ; id * run ; run by run_comp
+  = id * same.again ; run by run_same
+  = run by same.again_def
+rewrite comp.same_r :
+  id * quote.same.again * id ; comp * id ; run
+  = quote.same.again * run ; run by run_comp
+  = run ; same.again by run_same
+  = run by same.again_def
+
+# two programs side by side: beside(f, g) takes a pair (x . y) and gives (f(x) . g(y))
+gen quote.beside.run : 0 -> 1
+def beside.run = unpair ; unpair * unpair ; id * sw * id ; run * run ; cons
+def beside = quote.beside.run * cons ; pev
+rule run_beside : quote.beside.run * id ; run = beside.run
+
+rewrite beside.runs :
+  beside * cons ; run
+  = quote.beside.run * cons * cons ; pev * id ; run by beside_def
+  = quote.beside.run * cons * cons ; id * cons ; run by run_pev
+  = cons * cons ; cons ; beside.run by run_beside
+  = cons * cons ; cons ; copy ; fst * snd ; (copy ; fst * snd) * (copy ; fst * snd) ; id * sw * id ; run * run ; cons by beside.run_def
+  = cons * cons ; (copy ; fst * snd) * (copy ; fst * snd) ; id * sw * id ; run * run ; cons by unpair_cons
+  = id * id * cons ; id * id * (copy ; fst * snd) ; id * sw * id ; run * run ; cons by unpair_cons
+  = id * sw * id ; run * run ; cons by unpair_cons
+
+# ------------------------------------------------------------ the three Futamura projections (6.2.2)
+# interpreter, source, input: the compiled program does what the interpreter does with the source
+rewrite futamura1 :
+  smix * id ; run
+  = pev * id ; run by smix_run
+  = id * cons ; run by run_pev
+
+# mix specialized to an interpreter is a compiler: it gives the same program as the line above
+rewrite futamura2 :
+  quote.mix * id * id ; smix * id ; run
+  = quote.mix * id * id ; pev * id ; run by smix_run
+  = quote.mix * cons ; run by run_pev
+  = cons ; mix by run_mix
+  = cons ; copy ; fst * snd ; smix.plain by mix_def
+  = copy * copy ; id * sw * id ; cons * cons ; fst * snd ; smix.plain by copy_cons
+  = copy * copy ; id * sw * id ; id * del * cons ; id * snd ; smix.plain by fst_cons
+  = copy * id ; id * cons ; id * snd ; smix.plain by copy_del_l
+  = copy * id ; sw * id ; del * smix.plain by snd_cons
+  = smix.plain by copy_del_r
+rewrite futamura2.twice :
+  quote.mix * id * id * id ; smix * id * id ; run * id ; run
+  = quote.mix * id * id * id ; pev * id * id ; run * id ; run by smix_run
+  = quote.mix * cons * id ; run * id ; run by run_pev
+  = cons * id ; mix * id ; run by run_mix
+  = cons * id ; copy * id ; fst * snd * id ; smix.plain * id ; run by mix_def
+  = cons * id ; copy * id ; fst * snd * id ; pev * id ; run by smix_plain_run
+  = cons * id ; copy * id ; fst * snd * id ; id * cons ; run by run_pev
+  = copy * copy * id ; id * sw * id * id ; cons * cons * id ; fst * snd * id ; id * cons ; run by copy_cons
+  = copy * copy * id ; id * sw * id * id ; id * del * cons * id ; id * snd * id ; id * cons ; run by fst_cons
+  = copy * id * id ; id * cons * id ; id * snd * id ; id * cons ; run by copy_del_l
+  = copy * cons ; id * sw ; run * del by snd_cons
+  = id * cons ; run by copy_del_r
+
+# mix specialized to itself makes that compiler
+rewrite futamura3 :
+  quote.mix * quote.mix * id ; smix * id ; run
+  = quote.mix * quote.mix * id ; pev * id ; run by smix_run
+  = quote.mix * quote.mix * id ; id * cons ; run by run_pev
+  = quote.mix * id ; cons ; mix by run_mix
+  = quote.mix * id ; cons ; copy ; fst * snd ; smix.plain by mix_def
+  = quote.mix * copy ; copy * id * id ; id * sw * id ; cons * cons ; fst * snd ; smix.plain by copy_cons
+  = quote.mix * copy ; copy * del * id ; id * cons ; id * snd ; smix.plain by fst_cons
+  = quote.mix * id ; copy * id ; id * cons ; id * snd ; smix.plain by copy_del_l
+  = quote.mix * id ; copy * id ; sw * id ; del * smix.plain by snd_cons
+  = quote.mix * id ; smix.plain by copy_del_r
+rewrite futamura3.twice :
+  quote.mix * quote.mix * id * id * id ; smix * id * id * id ; run * id * id ; run * id ; run
+  = quote.mix * quote.mix * id * id * id ; pev * id * id * id ; run * id * id ; run * id ; run by smix_run
+  = quote.mix * quote.mix * id * id * id ; id * cons * id * id ; run * id * id ; run * id ; run by run_pev
+  = quote.mix * id * id * id ; cons * id * id ; mix * id * id ; run * id ; run by run_mix
+  = quote.mix * id * id * id ; cons * id * id ; copy * id * id ; fst * snd * id * id ; smix.plain * id * id ; run * id ; run by mix_def
+  = quote.mix * id * id * id ; cons * id * id ; copy * id * id ; fst * snd * id * id ; pev * id * id ; run * id ; run by smix_plain_run
+  = quote.mix * id * id * id ; cons * id * id ; copy * id * id ; fst * snd * id * id ; id * cons * id ; run * id ; run by run_pev
+  = quote.mix * copy * id * id ; copy * id * id * id * id ; id * sw * id * id * id ; cons * cons * id * id ; fst * snd * id * id ; id * cons * id ; run * id ; run by copy_cons
+  = quote.mix * copy * id * id ; copy * del * id * id * id ; id * cons * id * id ; id * snd * id * id ; id * cons * id ; run * id ; run by fst_cons
+  = quote.mix * id * id * id ; copy * id * id * id ; id * cons * id * id ; id * snd * id * id ; id * cons * id ; run * id ; run by copy_del_l
+  = quote.mix * cons * id ; copy * id * id ; sw * id * id ; del * run * id ; run by snd_cons
+  = quote.mix * cons * id ; run * id ; run by copy_del_r
+  = cons * id ; mix * id ; run by run_mix
+  = cons * id ; copy * id ; fst * snd * id ; smix.plain * id ; run by mix_def
+  = cons * id ; copy * id ; fst * snd * id ; pev * id ; run by smix_plain_run
+  = cons * id ; copy * id ; fst * snd * id ; id * cons ; run by run_pev
+  = copy * copy * id ; id * sw * id * id ; cons * cons * id ; fst * snd * id ; id * cons ; run by copy_cons
+  = copy * copy * id ; id * sw * id * id ; id * del * cons * id ; id * snd * id ; id * cons ; run by fst_cons
+  = copy * id * id ; id * cons * id ; id * snd * id ; id * cons ; run by copy_del_l
+  = copy * cons ; id * sw ; run * del by snd_cons
+  = id * cons ; run by copy_del_r

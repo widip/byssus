@@ -1,0 +1,45 @@
+# The Fundamental Theorem of Computation (3.3, 3.16)
+# For every program p there is a program q = fixpoint(p) with q(x) = p(q . x). So a program can use
+# its own text, and recursion needs no definition that names itself.
+# The box itself is in lib/category/traced/fixpoint.chyp.
+import lib.pure.texts
+import lib.category.traced.fixpoint
+
+rule run_fix_step  : quote.fix.step * id ; run = fix.step
+rule copy_fix_step : quote.fix.step ; copy = quote.fix.step * quote.fix.step
+rule del_fix_step  : quote.fix.step ; del = id0
+
+rewrite kleene :
+  fixpoint * id ; run
+  = quote.fix.step * id * id ; pev * id ; copy * id ; pev * id ; run by fixpoint_def
+  = quote.fix.step * id * id ; pev * id ; copy * id ; id * cons ; run by run_pev
+  = quote.fix.step * id * id ; copy * copy * id ; id * sw * id * id ; pev * pev * id ; id * cons ; run by copy_pev
+  = quote.fix.step * quote.fix.step * copy * id ; id * sw * id * id ; pev * pev * id ; id * cons ; run by copy_fix_step
+  = quote.fix.step * quote.fix.step * copy * id ; id * sw * id * id ; id * id * pev * id ; id * id * cons ; id * cons ; run by run_pev
+  = copy * id ; id * quote.fix.step * id * id ; id * pev * id ; id * cons ; cons ; fix.step by run_fix_step
+  = copy * id ; id * quote.fix.step * id * id ; id * pev * id ; id * cons ; cons ; copy ; fst * snd ; id * copy ; id * fst * snd ; id * copy * id ; id * pev * id ; id * cons ; run by fix.step_def
+  = copy * id ; id * quote.fix.step * id * id ; id * pev * id ; id * cons ; id * copy ; id * fst * snd ; id * copy * id ; id * pev * id ; id * cons ; run by unpair_cons
+  = copy * id ; id * quote.fix.step * id * id ; id * pev * id ; id * copy * id ; id * pev * id ; id * cons ; run by unpair_cons
+  = copy * id ; id * fixpoint * id ; id * cons ; run by -fixpoint_def
+
+# --- making the fixpoint always ends, and gives one program
+rewrite copy_fixpoint :
+  fixpoint ; copy
+  = quote.fix.step * id ; pev ; copy ; pev ; copy by fixpoint_def
+  = quote.fix.step * id ; pev ; copy ; copy * copy ; id * sw * id ; pev * pev by copy_pev
+  = quote.fix.step * id ; pev ; copy ; id * copy ; id * id * copy ; id * sw * id ; pev * pev by copy_assoc
+  = quote.fix.step * id ; pev ; copy ; id * copy ; id * copy * id ; id * sw * id ; pev * pev by -copy_assoc
+  = quote.fix.step * id ; pev ; copy ; id * copy ; id * copy * id ; pev * pev by copy_comm
+  = quote.fix.step * id ; pev ; copy ; id * copy ; id * id * copy ; pev * pev by copy_assoc
+  = quote.fix.step * id ; pev ; copy ; copy * copy ; pev * pev by -copy_assoc
+  = quote.fix.step * id ; copy * copy ; id * sw * id ; pev * pev ; copy * copy ; pev * pev by copy_pev
+  = copy ; quote.fix.step * id * quote.fix.step * id ; pev * pev ; copy * copy ; pev * pev by copy_fix_step
+  = copy ; fixpoint * (quote.fix.step * id ; pev ; copy ; pev) by -fixpoint_def
+  = copy ; fixpoint * fixpoint by -fixpoint_def
+rewrite del_fixpoint :
+  fixpoint ; del
+  = quote.fix.step * id ; pev ; copy ; pev ; del by fixpoint_def
+  = quote.fix.step * id ; pev ; copy ; del * del by del_pev
+  = quote.fix.step * id ; pev ; del by copy_del_l
+  = quote.fix.step * id ; del * del by del_pev
+  = del by del_fix_step

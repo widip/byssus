@@ -1,0 +1,54 @@
+# The first difference between two terms: every solution of an equation solves it too.
+#
+# A state is a term: a list of equations. An equation is a pair of terms.
+# listed  from a state to the equations in it       down   from an equation (a, b) to those between the first halves and the second halves, and to (b, a)
+# clue    from a state to a pair (x, v), a variable and a term, found by going down from an equation in the state
+# solved  holds for a state where both sides of every equation are the same
+# kept    s kept T: the state s(T) is solved, so s is a solution of T       evens   s evens (a, b): s(a) is s(b)
+# Finding the clue is a program that calls itself in the middle, but no induction over terms is needed: it only goes down.
+import terms.filling.given
+import relations.seen.given
+import relations.repeat.given
+
+gen clue : 0 -> 1
+gen listed : 0 -> 1
+gen down : 0 -> 1
+gen solved : 0 -> 1
+
+# ------------------------------------------------------------ definitions
+# solves = then(act, solved)
+def solves = act * solved ; then
+# level = solutions(then(fork(left, then(right, left)), act), then(fork(left, then(right, right)), act))
+def level = left * right * left * act * left * right * right * act ; id * then * id * id * then * id ; fork * id * fork * id ; then * then ; solutions
+# kept = seen(solves)
+def kept = solves ; seen
+# evens = seen(level)
+def evens = level ; seen
+# ask = fork(left, then(right, clue))
+def ask = left * right * clue ; id * then ; fork
+
+# ------------------------------------------------------------ axioms
+# only(clue) = clue
+rule clue_one : clue ; only = clue
+# or(clue, then(listed, star(down))) = then(listed, star(down))
+rule clue_found : clue * listed * down ; id * id * star ; id * then ; or = listed * down ; id * star ; then
+# or(clue, then(clue, and(then(bind, all), same))) = then(clue, and(then(bind, all), same))
+rule clue_binds : clue * clue * bind * all * same ; id * id * then * id ; id * id * and ; id * then ; or = clue * bind * all * same ; id * then * id ; id * and ; then
+# then(solved, all) = solved
+rule solved_row : solved * all ; then = solved
+# then(left, all) = then(right, all)
+rule both_halves : left * all ; then = right * all ; then
+# or(then(kept, listed), evens) = evens
+rule even_listed : kept * listed * evens ; then * id ; or = evens
+# or(then(evens, down), evens) = evens
+rule even_down : evens * down * evens ; then * id ; or = evens
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.clue : clue ; copy = clue * clue
+rule drop.clue : clue ; del = id0
+rule dup.listed : listed ; copy = listed * listed
+rule drop.listed : listed ; del = id0
+rule dup.down : down ; copy = down * down
+rule drop.down : down ; del = id0
+rule dup.solved : solved ; copy = solved * solved
+rule drop.solved : solved ; del = id0

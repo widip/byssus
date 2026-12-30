@@ -1,0 +1,139 @@
+# How to bring two copies of a value together, and equal terms of a sum.
+#
+#     terms.meet : way, way -> (rule . (1 if it is used backwards . boxes)), the next step to make two copies of a value
+#                  come from one copy box, the first one first. 0 if they do already, or are not copies of the same
+#     terms.pair : list of numbers -> (i . (j . 0)), the places of the first two that are equal, or 0
+#     terms.join : last, i, j, 1 if they are numbers -> (rule . boxes), how to join terms i and j of a sum, or 0
+#
+# A way is a list of (copy box . which output) from the top down to a copy. A sum is t0 + (t1 + (t2 + ...)): box k adds
+# term k to the rest, and `last` is the place of the last term.
+import lib.pure.wires
+import lib.run
+import lib.bits
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen s.copy_comm : 0 -> 1
+gen s.copy_assoc : 0 -> 1
+gen s.sum64_comm : 0 -> 1
+gen s.sum64_swap : 0 -> 1
+gen s.sum64_assoc : 0 -> 1
+gen s.like : 0 -> 1
+
+# used before they are defined
+gen quote.terms.first.top : 0 -> 1
+gen quote.terms.first.inner : 0 -> 1
+gen quote.terms.first.regroup : 0 -> 1
+gen quote.terms.first.below : 0 -> 1
+gen terms.walk : 1 -> 1
+gen terms.find : 1 -> 1
+gen terms.pairs : 1 -> 1
+gen quote.terms.none : 0 -> 1
+gen quote.terms.left.over : 0 -> 1
+gen quote.terms.left.turn : 0 -> 1
+gen quote.terms.right.over : 0 -> 1
+gen quote.terms.right.turn : 0 -> 1
+gen quote.terms.left : 0 -> 1
+gen quote.terms.right : 0 -> 1
+gen quote.terms.longer : 0 -> 1
+gen quote.terms.other : 0 -> 1
+gen quote.terms.both.turn : 0 -> 1
+gen quote.terms.sides : 0 -> 1
+gen quote.terms.ends : 0 -> 1
+gen quote.terms.apart : 0 -> 1
+gen quote.terms.next : 0 -> 1
+gen quote.terms.same : 0 -> 1
+gen quote.terms.box : 0 -> 1
+gen quote.terms.walk : 0 -> 1
+gen quote.terms.find.here : 0 -> 1
+gen quote.terms.find.next : 0 -> 1
+gen quote.terms.find.look : 0 -> 1
+gen quote.terms.pairs.found : 0 -> 1
+gen quote.terms.pairs.next : 0 -> 1
+gen quote.terms.pairs.look : 0 -> 1
+gen quote.terms.far : 0 -> 1
+gen quote.terms.far.last : 0 -> 1
+gen quote.terms.far.swap : 0 -> 1
+gen quote.terms.near : 0 -> 1
+gen quote.terms.number : 0 -> 1
+gen quote.terms.like : 0 -> 1
+gen quote.terms.number.two : 0 -> 1
+gen quote.terms.like.one : 0 -> 1
+gen quote.terms.like.two : 0 -> 1
+
+let terms.one = id * n.0 ; cons                                 # x -> (x . 0)
+let terms.two = id * terms.one ; cons                           # x, y -> (x . (y . 0))
+def terms.none = del ; n.0
+
+# ------------------------------------------------------------ two copies of one value. On (way . way)
+let terms.box.a  = fst ; fst ; fst
+let terms.box.b  = snd ; fst ; fst
+let terms.out.a  = fst ; fst ; snd
+let terms.out.b  = snd ; fst ; snd
+let terms.rest.a = fst ; snd
+let terms.rest.b = snd ; snd
+let terms.under.a = terms.rest.a ; fst                          # the next copy box, and which output
+let terms.under.b = terms.rest.b ; fst
+# --- a box, or two of them -> the step
+let terms.turn    = s.copy_comm * (n.1 * terms.one ; cons) ; cons
+let terms.regroup = s.copy_assoc * (n.0 * terms.two ; cons) ; cons
+let terms.back    = s.copy_assoc * (n.1 * terms.two ; cons) ; cons
+# --- the first way takes output 0 of the box where they part, and the second takes output 1
+def terms.left.over  = copy ; terms.box.a * (terms.under.a ; fst) ; terms.regroup
+def terms.left.turn  = terms.under.a ; fst ; terms.turn
+def terms.left       = copy ; ((terms.under.a ; snd) * quote.terms.left.over * quote.terms.left.turn ; ite) * id ; run
+def terms.right.over = copy ; terms.box.a * (terms.under.b ; fst) ; terms.back
+def terms.right.turn = terms.under.b ; fst ; terms.turn
+def terms.right      = copy ; ((terms.under.b ; snd) * quote.terms.right.turn * quote.terms.right.over ; ite) * id ; run
+def terms.longer = copy ; ((terms.rest.a ; pairp) * quote.terms.left * quote.terms.right ; ite) * id ; run
+# --- any way first
+def terms.other = unpair ; sw ; cons ; terms.longer
+def terms.sides = copy ; (terms.out.a * quote.terms.other * quote.terms.longer ; ite) * id ; run
+def terms.both.turn = terms.box.a ; terms.turn
+def terms.ends  = copy ; (terms.out.a * quote.terms.both.turn * quote.terms.none ; ite) * id ; run
+def terms.apart = copy ; ((copy ; (terms.rest.a ; pairp) * (terms.rest.b ; pairp) ; bor) * quote.terms.sides * quote.terms.ends ; ite) * id ; run
+# --- from the top, as long as both go the same way
+def terms.next = copy ; terms.rest.a * terms.rest.b ; cons ; terms.walk
+def terms.same = copy ; ((copy ; (terms.rest.a ; pairp) * (terms.rest.b ; pairp) ; band) * quote.terms.next * quote.terms.none ; ite) * id ; run
+def terms.box  = copy ; ((copy ; terms.out.a * terms.out.b ; eq) * quote.terms.same * quote.terms.apart ; ite) * id ; run
+def terms.walk = copy ; ((copy ; terms.box.a * terms.box.b ; eq) * quote.terms.box * quote.terms.none ; ite) * id ; run
+def terms.meet = cons ; copy ; ((unpair ; pairp * pairp ; band) * quote.terms.walk * quote.terms.none ; ite) * id ; run
+
+# ------------------------------------------------------------ the first two that are equal
+# --- (list . (x . the place of the first in the list)) -> the place of x, or 0
+def terms.find.here = snd ; snd
+def terms.find.next = unpair ; snd * (unpair ; id * (id * n.1 ; add) ; cons) ; cons ; terms.find
+def terms.find.look = copy ; ((unpair ; fst * fst ; eq) * quote.terms.find.here * quote.terms.find.next ; ite) * id ; run
+def terms.find = copy ; ((fst ; pairp) * quote.terms.find.look * quote.terms.none ; ite) * id ; run
+# --- (list . the place of its first)
+let terms.again = copy ; (fst ; snd) * (unpair ; fst * (id * n.1 ; add) ; cons) ; cons ; terms.find
+def terms.pairs.found = copy ; (snd ; snd) * fst ; terms.two                                      # these take (j . (list . i))
+def terms.pairs.next  = snd ; unpair ; snd * (id * n.1 ; add) ; cons ; terms.pairs
+def terms.pairs.look  = copy ; terms.again * id ; cons ; copy ; (fst * quote.terms.pairs.found * quote.terms.pairs.next ; ite) * id ; run
+def terms.pairs = copy ; ((fst ; pairp) * quote.terms.pairs.look * quote.terms.none ; ite) * id ; run
+def terms.pair = id * n.0 ; cons ; terms.pairs
+
+# ------------------------------------------------------------ joining two terms. On (last . (i . (j . numbers)))
+let terms.last = fst
+let terms.i = snd ; fst
+let terms.j = snd ; snd ; fst
+let terms.these  = copy ; terms.i * terms.j ; terms.two
+let terms.inside = copy ; terms.j * terms.last ; lt                  # something comes after j
+def terms.far.last = s.sum64_comm * (terms.last ; id * n.1 ; sub ; terms.one) ; cons
+def terms.far.swap = s.sum64_swap * (terms.j ; copy ; (id * n.1 ; sub) * id ; terms.two) ; cons
+def terms.far = copy ; (terms.inside * quote.terms.far.swap * quote.terms.far.last ; ite) * id ; run
+def terms.number.two = s.sum64_assoc * terms.these ; cons
+def terms.number = copy ; (terms.inside * quote.terms.number.two * quote.terms.none ; ite) * id ; run
+def terms.like.one = s.like * (terms.i ; terms.one) ; cons
+def terms.like.two = s.like * terms.these ; cons
+def terms.like = copy ; (terms.inside * quote.terms.like.two * quote.terms.like.one ; ite) * id ; run
+def terms.near = copy ; ((snd ; snd ; snd) * quote.terms.number * quote.terms.like ; ite) * id ; run
+def terms.join = pair4 ; copy ; ((copy ; (terms.i ; id * n.1 ; add) * terms.j ; lt) * quote.terms.far * quote.terms.near ; ite) * id ; run
+
+# ------------------------------------------------------------ way -> the next step to make this copy the first of all
+let terms.next.box = snd ; fst
+def terms.first.top     = fst ; fst ; terms.turn
+def terms.first.inner   = terms.next.box ; fst ; terms.turn
+def terms.first.regroup = copy ; (fst ; fst) * (terms.next.box ; fst) ; terms.regroup
+def terms.first.below   = copy ; ((terms.next.box ; snd) * quote.terms.first.inner * quote.terms.first.regroup ; ite) * id ; run
+def terms.first         = copy ; ((fst ; snd) * quote.terms.first.top * quote.terms.first.below ; ite) * id ; run

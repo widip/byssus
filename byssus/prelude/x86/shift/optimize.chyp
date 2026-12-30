@@ -1,0 +1,81 @@
+# Optimizing shifts: two shifts that are joined are one instruction.
+#
+# In C, x << 13 | x >> 51 is a rotation of a 64-bit x, `rolq $13`, and x << 13 | y >> 51 is
+# `shldq $13`. gcc and clang -O3 know this too, also with + and ^ in the place of |.
+import lib.x86.vector.lanes
+
+gen n.63 : 0 -> 1
+gen n.31 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.64 : 0 -> 1
+
+# --- high half, low half, how far -> the high one shifted left, the low one shifted right by the rest
+let shift.halves64 = id * id * copy ; id * sw * id ; x86_shl64 * (id * (n.64 * id ; x86_sub64) ; x86_shr64)
+let shift.halves32 = id * id * copy ; id * sw * id ; x86_shl32 * (id * (n.32 * id ; x86_sub32) ; x86_shr32)
+# the same three again, for: is it a shift at all?, the one instruction, the shifts
+let shift.thrice = copy * copy * (copy ; copy * id) ; sw[4, 0, 2, 5, 1, 3, 6]
+
+# --- These ask first whether k is a shift from 1 to 63, so they hold for every k. They are only used where k
+# is known and the answer is yes. In a shift by 0, the right half would not shift at all.
+rule join_or64 : shift.halves64 ; x86_or
+  = shift.thrice ; (n.0 * (id * n.63 ; x86_and) ; x86_below) * x86_shld64 * (shift.halves64 ; x86_or) ; ite
+rule join_add64 : shift.halves64 ; x86_add64
+  = shift.thrice ; (n.0 * (id * n.63 ; x86_and) ; x86_below) * x86_shld64 * (shift.halves64 ; x86_add64) ; ite
+rule join_xor64 : shift.halves64 ; x86_xor
+  = shift.thrice ; (n.0 * (id * n.63 ; x86_and) ; x86_below) * x86_shld64 * (shift.halves64 ; x86_xor) ; ite
+rule join_or32 : shift.halves32 ; x86_or
+  = shift.thrice ; (n.0 * (id * n.31 ; x86_and) ; x86_below) * x86_shld32 * (shift.halves32 ; x86_or) ; ite
+rule join_add32 : shift.halves32 ; x86_add32
+  = shift.thrice ; (n.0 * (id * n.31 ; x86_and) ; x86_below) * x86_shld32 * (shift.halves32 ; x86_add32) ; ite
+rule join_xor32 : shift.halves32 ; x86_xor
+  = shift.thrice ; (n.0 * (id * n.31 ; x86_and) ; x86_below) * x86_shld32 * (shift.halves32 ; x86_xor) ; ite
+
+# --- the same number twice: a rotation
+rewrite rotate64 : copy * id ; x86_shld64 = x86_rol64 by -x86_rol64_def
+rewrite rotate32 : copy * id ; x86_shld32 = x86_rol32 by -x86_rol32_def
+
+# --- cuts that change nothing
+rewrite low_rol : x86_rol64 ; x86_low64
+  = copy * id ; x86_shld64 ; x86_low64 by x86_rol64_def
+  = copy * n.64 * id * n.64 ; id * id * sw * id ; x86_wide64 * mod * id ; shl * id ; shr ; x86_low64 ; x86_low64 by x86_shld64_def
+  = copy * n.64 * id * n.64 ; id * id * sw * id ; x86_wide64 * mod * id ; shl * id ; shr ; x86_low64 by low_low
+  = copy * id ; x86_shld64 by -x86_shld64_def
+  = x86_rol64 by -x86_rol64_def
+rewrite low_shld : x86_shld64 ; x86_low64
+  = x86_wide64 * n.64 * id * n.64 ; id * sw * id ; id * mod * id ; shl * id ; shr ; x86_low64 ; x86_low64 by x86_shld64_def
+  = x86_wide64 * n.64 * id * n.64 ; id * sw * id ; id * mod * id ; shl * id ; shr ; x86_low64 by low_low
+  = x86_shld64 by -x86_shld64_def
+rewrite low32_rol32 : x86_rol32 ; x86_low32
+  = copy * id ; x86_shld32 ; x86_low32 by x86_rol32_def
+  = copy * n.32 * id * n.32 ; id * id * sw * id ; x86_wide32 * mod * id ; shl * id ; shr ; x86_low32 ; x86_low32 by x86_shld32_def
+  = copy * n.32 * id * n.32 ; id * id * sw * id ; x86_wide32 * mod * id ; shl * id ; shr ; x86_low32 by low32_low32
+  = copy * id ; x86_shld32 by -x86_shld32_def
+  = x86_rol32 by -x86_rol32_def
+rewrite low32_shld32 : x86_shld32 ; x86_low32
+  = x86_wide32 * n.32 * id * n.32 ; id * sw * id ; id * mod * id ; shl * id ; shr ; x86_low32 ; x86_low32 by x86_shld32_def
+  = x86_wide32 * n.32 * id * n.32 ; id * sw * id ; id * mod * id ; shl * id ; shr ; x86_low32 by low32_low32
+  = x86_shld32 by -x86_shld32_def
+rule rol64_low64_l : x86_low64 * id ; x86_rol64 = x86_rol64
+rule rol32_low32_l : x86_low32 * id ; x86_rol32 = x86_rol32
+rewrite rol32_zero32_l : x86_zero32 * id ; x86_rol32
+  = x86_zero32 * id ; x86_low32 * id ; x86_rol32 by -rol32_low32_l
+  = x86_low32 * id ; x86_rol32 by low32_zero32
+  = x86_rol32 by rol32_low32_l
+rule shld64_low64_l : x86_low64 * id * id ; x86_shld64 = x86_shld64
+rewrite shld64_low64_r : id * x86_low64 * id ; x86_shld64
+  = id * x86_low64 * n.64 * id * n.64 ; id * id * sw * id ; x86_wide64 * mod * id ; shl * id ; shr ; x86_low64 by x86_shld64_def
+  = x86_wide64 * n.64 * id * n.64 ; id * sw * id ; id * mod * id ; shl * id ; shr ; x86_low64 by wide64_low_r
+  = x86_shld64 by -x86_shld64_def
+rule shld32_low32_l : x86_low32 * id * id ; x86_shld32 = x86_shld32
+rewrite shld32_low32_r : id * x86_low32 * id ; x86_shld32
+  = id * x86_low32 * n.32 * id * n.32 ; id * id * sw * id ; x86_wide32 * mod * id ; shl * id ; shr ; x86_low32 by x86_shld32_def
+  = x86_wide32 * n.32 * id * n.32 ; id * sw * id ; id * mod * id ; shl * id ; shr ; x86_low32 by join_low_r
+  = x86_shld32 by -x86_shld32_def
+rewrite shld32_zero32_l : x86_zero32 * id * id ; x86_shld32
+  = x86_zero32 * id * id ; x86_low32 * id * id ; x86_shld32 by -shld32_low32_l
+  = x86_low32 * id * id ; x86_shld32 by low32_zero32
+  = x86_shld32 by shld32_low32_l
+rewrite shld32_zero32_r : id * x86_zero32 * id ; x86_shld32
+  = id * x86_zero32 * id ; id * x86_low32 * id ; x86_shld32 by -shld32_low32_r
+  = id * x86_low32 * id ; x86_shld32 by low32_zero32
+  = x86_shld32 by shld32_low32_r

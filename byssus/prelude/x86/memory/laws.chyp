@@ -1,0 +1,68 @@
+# The laws of memory, for any address and any number of bytes.
+#
+# A number stored at one place changes nothing at another. Chyp has no way to say "if the places are
+# apart, then ...", so each law asks first: ite (are they apart?, the short way, as before). That holds
+# for all places. With known addresses `mem.apart` is worked out in the proof, and one way is left.
+#
+# A place is an address and a number of bytes. These laws are not proved: `byssus check` runs both
+# sides, and tests/test_memory_laws.py does so on many memories. What `optimize` does with loads and
+# stores is proved from them.
+import lib.x86.memory.pointers
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.9 : 0 -> 1
+gen n.4611686018427387904 : 0 -> 1
+
+let mem.not.before = sw ; lt ; id * n.0 ; eq                     # x, y -> 1 if x <= y
+
+# --- a, n, b, k -> 1 if n bytes at a and k bytes at b have none in common: a + n <= b, or b + k <= a
+def mem.apart = copy * id * copy * id ; id * add * id * add ; sw[1, 2, 3, 0] ; mem.not.before * n.1 * mem.not.before ; ite
+
+# --- load n bytes at a, after storing v in k bytes at b
+let mem.get.after = id * id * mem.put ; mem.get                                         # a, n, b, k, v, m
+rule peek_past :
+  mem.get.after
+  = (copy ; id * copy) * (copy ; id * copy) * copy * copy * id * copy ; sw[0, 3, 6, 8, 1, 4, 11, 2, 5, 7, 9, 10, 12]
+  ; mem.apart * mem.get * mem.get.after ; ite
+
+# --- two stores: at places that are apart they can change order
+let mem.put.after = id * id * id * mem.put ; mem.put                                    # a, n, w, b, k, v, m
+rule poke_swap :
+  mem.put.after
+  = (copy ; id * copy) * (copy ; id * copy) * copy * (copy ; id * copy) * (copy ; id * copy) * copy * copy
+  ; sw[0, 3, 8, 11, 9, 12, 14, 1, 4, 6, 16, 2, 5, 7, 10, 13, 15, 17] ; mem.apart * mem.put.after * mem.put.after ; ite
+
+# --- of two stores at one place only the last one matters
+rewrite poke_over : 
+  copy * copy * id * id * id ; sw[0, 2, 4, 1, 3, 5, 6] ; mem.put.after
+  = cons * id * id * id ; copy * id * id * id ; id * sw * id * id ; cons * cons * id ; id * poke ; poke by simp(+nodefs, copy_cons)
+  = id * id * id * del * id ; mem.put by place_last
+
+# --- loading what was just stored: the last n bytes of it, for 0 < n < 9
+rewrite peek_back : 
+  copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; mem.get.after
+  = copy * (copy ; id * copy ; id * id * copy) * copy * id ; sw[2, 3, 6, 0, 4, 1, 5, 7, 8] ; mem.size * ((id * n.8 ; mul) * id ; wrap) * mem.get.after ; ite by place_read
+
+# --- a pointer from the caller (see x86/memory/pointers.chyp) leads away from the stack, which lies below address 0:
+# o, b, k -> 1 if 0 <= o < 2^62 and b + k <= 0
+def mem.on.stack = (copy ; (n.0 * id ; mem.not.before) * (id * n.4611686018427387904 ; lt) ; mul) * (add ; id * n.0 ; mem.not.before) ; mul
+rewrite pointer_as_sum : x86_apart
+  = x86_apart ; x86_low64 by -apart_low
+  = x86_apart * n.0 ; x86_add64 by -add_zero_r
+rule pointer_apart :                                                                    # p, o, n, b, k -> 1
+  (x86_apart * id ; x86_add64) * id * id * id ; mem.apart
+  = id * copy * id * copy * copy ; sw[1, 4, 6, 0, 2, 3, 5, 7]
+  ; mem.on.stack * n.1 * ((x86_apart * id ; x86_add64) * id * id * id ; mem.apart) ; ite
+
+# ------------------------------------------------------------ for the proofs in x86/memory/optimize.chyp
+gen n.2 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.64 : 0 -> 1
+rule drop_n.1 : n.1 ; del = id0
+rule drop_n.2 : n.2 ; del = id0
+rule dup_n.1 : n.1 ; copy = n.1 * n.1
+rule dup_n.2 : n.2 ; copy = n.2 * n.2

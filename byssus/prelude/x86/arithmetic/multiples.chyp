@@ -1,0 +1,119 @@
+# Optimizing multiples: x + x + x, 4*x + 3*x and 6*(5*x + 1) + 2 take one multiplication.
+#
+# gcc -O3 does this to assembly that byssus has specialized. Everything here is proved, from
+# four laws of whole numbers and from what x86_add64, ... are defined to be.
+import lib.x86.registers.width
+
+gen n.m1 : 0 -> 1
+gen n.1 : 0 -> 1
+
+# ------------------------------------------------------------ laws of whole numbers
+rule law_mul_add : add * id ; mul = id * id * copy ; id * sw * id ; mul * mul ; add
+rule law_sub     : sub = id * (id * n.m1 ; mul) ; add
+rule law_shl     : shl = id * (n.1 * id ; shl) ; mul
+
+# ------------------------------------------------------------ the same for 64 bits
+let sum.each = id * id * copy ; id * sw * id        # a, b, c -> a, c, b, c
+
+rewrite add64_low : x86_add64
+  = n.64 * add ; wrap by x86_add64_def
+  = add ; x86_low64 by -x86_low64_def
+rewrite sub64_low : x86_sub64
+  = n.64 * sub ; wrap by x86_sub64_def
+  = sub ; x86_low64 by -x86_low64_def
+rewrite mul64_low : x86_mul64
+  = n.64 * mul ; wrap by x86_mul64_def
+  = mul ; x86_low64 by -x86_low64_def
+
+# (a + b) * c = a*c + b*c
+rewrite mul64_add : x86_add64 * id ; x86_mul64
+  = add * id ; x86_low64 * id ; x86_mul64 by add64_low
+  = add * id ; x86_mul64 by mul_low_l
+  = add * id ; mul ; x86_low64 by mul64_low
+  = sum.each ; mul * mul ; add ; x86_low64 by law_mul_add
+  = sum.each ; mul * mul ; x86_add64 by -add64_low
+  = sum.each ; (mul ; x86_low64) * mul ; x86_add64 by -add_low_l
+  = sum.each ; (mul ; x86_low64) * (mul ; x86_low64) ; x86_add64 by -add_low_r
+  = sum.each ; x86_mul64 * (mul ; x86_low64) ; x86_add64 by -mul64_low
+  = sum.each ; x86_mul64 * x86_mul64 ; x86_add64 by -mul64_low
+
+# (a * b) * c = a * (b * c)
+rewrite mul64_regroup : x86_mul64 * id ; x86_mul64
+  = mul * id ; x86_low64 * id ; x86_mul64 by mul64_low
+  = mul * id ; x86_mul64 by mul_low_l
+  = mul * id ; mul ; x86_low64 by mul64_low
+  = id * mul ; mul ; x86_low64 by -regroup_mul
+  = id * mul ; x86_mul64 by -mul64_low
+  = id * (mul ; x86_low64) ; x86_mul64 by -mul_low_r
+  = id * x86_mul64 ; x86_mul64 by -mul64_low
+
+# a - b = a + b * -1
+rewrite sub64_as_sum : x86_sub64
+  = sub ; x86_low64 by sub64_low
+  = id * (id * n.m1 ; mul) ; add ; x86_low64 by law_sub
+  = id * (id * n.m1 ; mul) ; x86_add64 by -add64_low
+  = id * (id * n.m1 ; mul ; x86_low64) ; x86_add64 by -add_low_r
+  = id * (id * n.m1 ; x86_mul64) ; x86_add64 by -mul64_low
+
+# a * (b + c) = a*b + a*c
+let sum.split = copy * id * id ; id * sw * id       # a, b, c -> a, b, a, c
+rewrite mul64_add_r : id * x86_add64 ; x86_mul64
+  = sw * id ; id * sw ; x86_add64 * id ; x86_mul64 by -mul_comm
+  = sw * id ; id * sw ; sum.each ; x86_mul64 * x86_mul64 ; x86_add64 by mul64_add
+  = sum.split ; x86_mul64 * (sw ; x86_mul64) ; x86_add64 by mul_comm
+  = sum.split ; x86_mul64 * x86_mul64 ; x86_add64 by mul_comm
+
+# `negq` is 0 - a
+rewrite minus_one : n.0 * id ; x86_sub64
+  = n.0 * (id * n.m1 ; x86_mul64) ; x86_add64 by sub64_as_sum
+  = id * n.m1 ; x86_mul64 ; x86_low64 by add_zero_l
+  = id * n.m1 ; x86_mul64 by low_mul
+
+# ------------------------------------------------------------ multiples of the same number
+# x*a + x*b = x*(a + b), and x is x*1. After `:` there can be more to add, r.
+rewrite like_ab : sum.split ; x86_mul64 * x86_mul64 ; x86_add64
+  = id * x86_add64 ; x86_mul64 by -mul64_add_r
+rewrite like_a1 : copy * id ; id * sw ; x86_mul64 * id ; x86_add64
+  = copy * id ; id * sw ; x86_mul64 * x86_low64 ; x86_add64 by -add_low_r
+  = copy * id ; id * sw ; x86_mul64 * (id * n.1 ; x86_mul64) ; x86_add64 by -mul_one_r
+  = id * (id * n.1 ; x86_add64) ; x86_mul64 by like_ab
+rewrite like_1b : copy * id ; id * x86_mul64 ; x86_add64
+  = copy * id ; x86_low64 * x86_mul64 ; x86_add64 by -add_low_l
+  = copy * id ; (id * n.1 ; x86_mul64) * x86_mul64 ; x86_add64 by -mul_one_r
+  = id * (n.1 * id ; x86_add64) ; x86_mul64 by like_ab
+rewrite like_11 : copy ; x86_add64
+  = copy ; x86_low64 * id ; x86_add64 by -add_low_l
+  = copy ; (id * n.1 ; x86_mul64) * id ; x86_add64 by -mul_one_r
+  = id * (n.1 * n.1 ; x86_add64) ; x86_mul64 by like_a1
+
+rewrite like_ab_r : sum.split * id ; x86_mul64 * x86_mul64 * id ; id * x86_add64 ; x86_add64
+  = sum.split * id ; x86_mul64 * x86_mul64 * id ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = (id * x86_add64 ; x86_mul64) * id ; x86_add64 by like_ab
+rewrite like_a1_r : (copy * id ; id * sw ; x86_mul64 * id) * id ; id * x86_add64 ; x86_add64
+  = (copy * id ; id * sw ; x86_mul64 * id) * id ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = (id * (id * n.1 ; x86_add64) ; x86_mul64) * id ; x86_add64 by like_a1
+rewrite like_1b_r : (copy * id ; id * x86_mul64) * id ; id * x86_add64 ; x86_add64
+  = (copy * id ; id * x86_mul64) * id ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = (id * (n.1 * id ; x86_add64) ; x86_mul64) * id ; x86_add64 by like_1b
+rewrite like_11_r : copy * id ; id * x86_add64 ; x86_add64
+  = copy * id ; x86_add64 * id ; x86_add64 by -sum64_assoc
+  = (id * (n.1 * n.1 ; x86_add64) ; x86_mul64) * id ; x86_add64 by like_11
+
+# ------------------------------------------------------------ rules for known numbers
+# These are used only where every input but the first is a constant, so that the right side
+# has less to do when the program runs: 6*(5*x + 1) = 30*x + 6.
+rewrite known_times_times : x86_mul64 * id ; x86_mul64 = id * x86_mul64 ; x86_mul64 by mul64_regroup
+rewrite known_plus_times : (x86_mul64 * id ; x86_add64) * id ; x86_mul64
+  = x86_mul64 * id * id ; sum.each ; x86_mul64 * x86_mul64 ; x86_add64 by mul64_add
+  = id * id * id * copy ; id * id * sw * id ; (id * x86_mul64 ; x86_mul64) * x86_mul64 ; x86_add64 by mul64_regroup
+rewrite known_minus : x86_sub64 = id * (id * n.m1 ; x86_mul64) ; x86_add64 by sub64_as_sum
+
+# --- shifting left by k is multiplying by 2^k
+rewrite known_shift : x86_shl64
+  = n.64 * (id * (id * n.64 ; mod) ; shl) ; wrap by x86_shl64_def
+  = id * (id * n.64 ; mod) ; shl ; x86_low64 by -x86_low64_def
+  = id * (id * n.64 ; mod) ; id * (n.1 * id ; shl) ; mul ; x86_low64 by law_shl
+  = id * (id * n.64 ; mod) ; id * (n.1 * id ; shl) ; x86_mul64 by -mul64_low
+  = id * (id * n.64 ; mod) ; id * (n.1 * id ; shl ; x86_low64) ; x86_mul64 by -mul_low_r
+  = id * (n.1 * id ; n.64 * (id * (id * n.64 ; mod) ; shl) ; wrap) ; x86_mul64 by x86_low64_def
+  = id * (n.1 * id ; x86_shl64) ; x86_mul64 by -x86_shl64_def

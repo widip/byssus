@@ -1,0 +1,30 @@
+# Diverse double-compiling, by David A. Wheeler (https://arxiv.org/abs/1004.5534): is this compiler made from this source?
+#
+# A compiler written in its own language can add something that its source does not say, also to its own next version. That it gives
+# itself for its own source does not rule this out. (Ken Thompson, "Reflections on Trusting Trust", 1984.) So another compiler
+# compiles the source, and what comes out compiles the source again. If the other one is right about this one source, the result is what the
+# source says, bit for bit, also when the programs that the other one makes look quite different.
+#
+# import lib.run is enough to run the two boxes. The theorem is for any compiler.
+import lib.run
+
+# another compiler, the compiler's source -> the compiler that this source describes
+def compile.twice = id * copy ; run * id ; run
+# a compiler, another one, the source -> 1 if the first is what the source describes, or 0
+def compile.same = id * compile.twice ; eq
+
+# --- any source, and what it says a compiler does: a source -> a program
+gen compile.source : 0 -> 1
+gen compile.meant : 1 -> 1
+gen compile.other : 0 -> 1
+rule copy_compile.source : compile.source ; copy = compile.source * compile.source
+
+# --- the one assumption: what the other compiler makes of this source does what the source says
+rule other_is_right : compile.other * compile.source * id ; run * id ; run = compile.meant
+
+# --- then two rounds give the source compiled as it is meant
+rewrite double_compiling :
+  compile.other * compile.source ; compile.twice
+  = compile.other * compile.source ; id * copy ; run * id ; run by compile.twice_def
+  = compile.other * compile.source * compile.source ; run * id ; run by copy_compile.source
+  = compile.source ; compile.meant by other_is_right

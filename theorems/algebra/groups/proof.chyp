@@ -1,0 +1,88 @@
+import algebra.groups.given
+
+rewrite copy_swap : copy ; id * copy ; sw * id
+  = copy ; copy * id ; sw * id by -copy_assoc
+  = copy ; copy * id by copy_comm
+  = copy ; id * copy by copy_assoc
+
+# ------------------------------------------------------------ steps on the way
+# dot(inv(x), dot(x, y)) = y
+rewrite step.1 : copy * id ; inv * dot ; dot
+  = copy * id ; inv * id * id ; dot * id ; dot by -assoc
+  = e * del * id ; dot by left_inverse
+  = del * id by left_unit
+
+# dot(inv(inv(x)), e) = x
+rewrite step.2 : inv * e ; inv * id ; dot
+  = copy * e ; inv * del * id ; inv * id ; dot by simp(+nodefs, copy_del_r)
+  = copy ; inv * copy ; inv * inv * id ; id * dot ; dot by -left_inverse
+  = copy ; inv * id ; copy * id ; inv * dot ; dot by simp(+nodefs, dup.inv, copy_assoc)
+  = copy ; inv * id ; del * id by step.1
+  = id by simp(+nodefs, drop.inv, copy_del_l)
+
+# dot(inv(inv(x)), y) = dot(x, y)
+rewrite step.3 : inv * id ; inv * id ; dot
+  = copy * id ; inv * del * id ; inv * id ; dot by simp(+nodefs, copy_del_r)
+  = copy * id ; inv * copy * id ; inv * inv * dot ; id * dot ; dot by -step.1
+  = copy * id ; inv * dot ; copy * id ; inv * dot ; dot by simp(+nodefs, dup.inv, copy_assoc)
+  = copy * id ; inv * dot ; del * id by step.1
+  = dot by simp(+nodefs, drop.inv, copy_del_l)
+
+# dot(x, e) = x
+rewrite step.4 : id * e ; dot
+  = inv * e ; inv * id ; dot by -step.3
+  = id by step.2
+
+# dot(x, inv(x)) = e
+rewrite step.5 : copy ; id * inv ; dot
+  = copy ; inv * inv ; inv * id ; dot by -step.3
+  = inv ; copy ; inv * id ; dot by simp(+nodefs, dup.inv)
+  = inv * e ; del * id by left_inverse
+  = e * del by simp(+nodefs, drop.inv)
+
+# inv(inv(x)) = x
+rewrite step.6 : inv ; inv
+  = inv * e ; inv * id ; dot by -step.4
+  = id * e ; dot by step.3
+  = id by step.4
+
+# dot(x, dot(y, inv(dot(x, y)))) = e
+rewrite step.7 : copy * copy ; id * sw * id ; id * id * dot ; id * id * inv ; id * dot ; dot
+  = copy * copy ; id * sw * id ; dot * dot ; id * inv ; dot by -assoc
+  = dot ; copy ; id * inv ; dot by simp(+nodefs, dup.dot)
+  = e * dot ; id * del by step.5
+  = e * del * del by simp(+nodefs, drop.dot)
+
+# dot(x, inv(dot(y, x))) = inv(y)
+rewrite step.8 : copy * id ; id * sw ; id * dot ; id * inv ; dot
+  = copy * copy ; id * sw[1, 2, 0] ; id * del * dot ; id * inv ; dot by simp(+nodefs, copy_del_l)
+  = copy * copy ; id * sw[1, 2, 0] ; id * copy * dot ; sw * id * id ; inv * id * id * inv ; id * sw * id ; id * id * dot ; id * dot ; dot by -step.1
+  = copy * copy ; id * sw[1, 2, 0] ; id * inv * copy * id ; sw * id * id * id ; id * id * id * dot ; id * id * id * inv ; id * sw * id ; id * id * dot ; id * dot ; dot by simp(+nodefs, copy_assoc)
+  = del * copy * e ; inv * del * id ; dot by step.7
+  = del * inv * e ; dot by simp(+nodefs, copy_del_r)
+  = del * inv by step.4
+
+# dot(inv(x), inv(y)) = inv(dot(y, x))
+rewrite step.9 : inv * inv ; dot
+  = copy * inv ; inv * del * id ; dot by simp(+nodefs, copy_del_r)
+  = copy * id ; inv * copy * id ; id * id * sw ; id * id * dot ; id * id * inv ; id * dot ; dot by -step.8
+  = copy * id ; id * sw ; copy * dot ; inv * id * inv ; id * dot ; dot by simp(+nodefs, copy_assoc)
+  = copy * id ; id * sw ; del * dot ; inv by step.1
+  = sw ; dot ; inv by simp(+nodefs, copy_del_l)
+
+# ------------------------------------------------------------ theorems
+# dot(x, e) = x
+rewrite right_unit : id * e ; dot
+  = id by step.4
+
+# dot(x, inv(x)) = e
+rewrite right_inverse : copy ; id * inv ; dot
+  = e * del by step.5
+
+# inv(inv(x)) = x
+rewrite inverse_twice : inv ; inv
+  = id by step.6
+
+# inv(dot(x, y)) = dot(inv(y), inv(x))
+rewrite inverse_product : dot ; inv
+  = sw ; inv * inv ; dot by -step.9

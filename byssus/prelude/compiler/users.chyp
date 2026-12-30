@@ -1,0 +1,195 @@
+# Who frees a value in memory, and when. A value that more than one place needs is counted.
+#
+#     users.reached : names to start with, list of (name . names it leads to) -> all names that can be reached
+#     users.outlast : names, list of (name . last step that needs it), list of (name . names it was found in)
+#                     -> the last step for each name, or -1. What another name was found in is needed as long as that one
+#     users.hand    : step, held, names that are handed on, names that stay
+#                     -> (for each that is handed on, 1 if it has to be kept first . (what is gone then . what to drop))
+#     users.several : how many, registers in use, all registers -> the first so many that are not in use
+#     users.origins : list of (names it makes . (names it uses . 1 if what it makes is new)) for the steps, names that are given
+#                     -> (name . the names that it may be a place in) for each: itself, and those of what it is made from
+#     users.counts  : names, list of the names that are used, each as often as it is used -> how often, for each
+#     users.alive   : list of (names it makes . (names it uses . 1 if it stays anyway)) for the steps, what is used at the end
+#                     -> for each step, 1 if it stays or something later needs what it makes
+#     users.waiting : list of (names it makes . (names it uses . kind)) for the steps, where kind is 1 for a check and 2
+#                     for what writes -> how many of those that write need the answer of a check
+#
+# `held` is a list of (name . (owned . until)): owned is 1 if this piece has to free it, and `until` is the last step
+# that needs it. Handing on what is not needed any more gives it away, once. Everything else is kept first.
+import lib.run
+import lib.bits
+import lib.compiler.plan
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
+
+# used before they are defined
+gen users.walk : 1 -> 1
+gen users.into : 1 -> 1
+gen users.settled : 1 -> 1
+gen users.hands : 1 -> 1
+gen users.drop : 1 -> 1
+gen users.several.walk : 1 -> 1
+gen users.origins.walk : 1 -> 1
+gen quote.users.skip : 0 -> 1
+gen quote.users.visit : 0 -> 1
+gen quote.users.look : 0 -> 1
+gen quote.users.found : 0 -> 1
+gen quote.users.raise : 0 -> 1
+gen quote.users.enough : 0 -> 1
+gen quote.users.into.more : 0 -> 1
+gen quote.users.into.end : 0 -> 1
+gen quote.users.again : 0 -> 1
+gen quote.users.table : 0 -> 1
+gen quote.users.nothing : 0 -> 1
+gen quote.users.count.one : 0 -> 1
+gen quote.users.count.of : 0 -> 1
+gen quote.users.any.one : 0 -> 1
+gen quote.users.alive.yes : 0 -> 1
+gen quote.users.alive.no : 0 -> 1
+gen quote.users.alive.one : 0 -> 1
+gen quote.users.waiting.yes : 0 -> 1
+gen quote.users.waiting.no : 0 -> 1
+gen quote.users.waiting.one : 0 -> 1
+gen quote.users.hand.give : 0 -> 1
+gen quote.users.hand.keep : 0 -> 1
+gen quote.users.hand.mine : 0 -> 1
+gen quote.users.hand.not : 0 -> 1
+gen quote.users.hand.look : 0 -> 1
+gen quote.users.hand.end : 0 -> 1
+gen quote.users.drop.this : 0 -> 1
+gen quote.users.drop.next : 0 -> 1
+gen quote.users.drop.look : 0 -> 1
+gen quote.users.several.skip : 0 -> 1
+gen quote.users.several.take : 0 -> 1
+gen quote.users.several.look : 0 -> 1
+gen quote.users.none : 0 -> 1
+gen quote.users.old : 0 -> 1
+gen quote.users.origins.more : 0 -> 1
+gen quote.users.origins.end : 0 -> 1
+gen quote.users.enter.one : 0 -> 1
+gen quote.users.of.one : 0 -> 1
+gen quote.users.round.one : 0 -> 1
+gen quote.users.steps.one : 0 -> 1
+gen quote.users.told.one : 0 -> 1
+
+# ------------------------------------------------------------ what can be reached
+# On (left . (seen . (leads . found))), and `found` has the last one first
+let users.item = fst ; fst
+let users.next = fst ; snd
+let users.more = fst ; pairp
+let users.b = snd ; fst
+let users.c = snd ; snd ; fst
+let users.d = snd ; snd ; snd
+def users.nothing = del ; n.0
+def users.skip = copy ; users.next * snd ; cons ; users.walk
+let users.leads = copy ; users.item * users.c ; table.get
+def users.visit = copy ; (copy ; users.leads * users.next ; list.join) * (copy ; (copy ; (users.item ; id * n.1 ; cons) * users.b ; table.put) * (copy ; users.c * (copy ; users.item * users.d ; cons) ; cons) ; cons) ; cons ; users.walk
+def users.look = copy ; ((copy ; users.item * users.b ; table.get) * quote.users.skip * quote.users.visit ; ite) * id ; run
+def users.found = users.d ; list.turn
+def users.walk = copy ; (users.more * quote.users.look * quote.users.found ; ite) * id ; run
+def users.reached = id * (id * n.0 ; table.fill) ; id * (n.0 * (id * n.0 ; cons) ; cons) ; cons ; users.walk
+
+# ------------------------------------------------------------ how long something is needed
+# The table has the last step plus 1. A round goes through all (name . found in), and says if it changed something
+# --- (steps . table)
+def users.steps.one = unpair ; sw ; (unpair ; id * (id * n.1 ; add) ; cons) * id ; table.put
+def users.steps = unpair ; sw ; quote.users.steps.one * id * id ; list.fold
+# --- (names it was found in . (its step . (table . changed)))
+def users.raise = copy ; users.next * (copy ; users.b * (copy ; (copy ; users.item * users.b ; cons) * users.c ; table.put ; id * n.1 ; cons) ; cons) ; cons ; users.into
+def users.enough = copy ; users.next * snd ; cons ; users.into
+let users.shorter = copy ; (copy ; users.item * users.c ; table.get) * users.b ; lt
+def users.into.more = copy ; (users.shorter * quote.users.raise * quote.users.enough ; ite) * id ; run
+def users.into.end = snd ; snd
+def users.into = copy ; (users.more * quote.users.into.more * quote.users.into.end ; ite) * id ; run
+# --- (left . (table . changed))
+let users.its = copy ; (snd ; fst) * (fst ; fst) ; table.get
+def users.round.one = copy ; (snd ; snd) * (copy ; users.its * fst ; cons) ; cons ; users.into               # ((table . changed) . (name . found in))
+def users.round = unpair ; sw ; quote.users.round.one * id * id ; list.fold
+# --- (all . table)
+def users.again = unpair ; id * fst ; cons ; users.settled
+def users.table = snd ; fst
+def users.settled = copy ; fst * (unpair ; id * (id * n.0 ; cons) ; cons ; users.round) ; cons ; copy ; ((snd ; snd) * quote.users.again * quote.users.table ; ite) * id ; run
+# --- (names . table)
+def users.told.one = unpair ; sw ; table.get ; id * n.1 ; sub                          # (table . name)
+def users.told = unpair ; sw ; (quote.users.told.one * id ; pev) * id ; list.map
+def users.outlast = id * (id * n.0 ; cons ; users.steps) * id ; id * (sw ; cons ; users.settled) ; cons ; users.told
+
+# ------------------------------------------------------------ handing on
+# On (left . (gone . (stay . (step . held))))
+let users.stay = snd ; snd ; fst
+let users.step = snd ; snd ; snd ; fst
+let users.held = snd ; snd ; snd ; snd
+let users.entry = copy ; users.item * users.held ; assoc
+let users.last  = copy ; (users.entry ; unpair) * users.step ; id * eq ; band                  # it is owned, and this is the last step
+let users.stays = copy ; (copy ; users.item * users.b ; cons ; plan.in) * (copy ; users.item * users.stay ; cons ; plan.in) ; bor
+let users.goes  = copy ; users.last * (users.stays ; plan.not) ; band
+# --- these give (1 if kept, for each . gone)
+def users.hand.on   = copy ; users.next * snd ; cons ; users.hands
+def users.hand.keep = users.hand.on ; unpair ; (n.1 * id ; cons) * id ; cons
+def users.hand.not  = users.hand.on ; unpair ; (n.0 * id ; cons) * id ; cons
+def users.hand.give = copy ; users.next * (copy ; (copy ; users.item * users.b ; cons) * (snd ; snd) ; cons) ; cons ; users.hands ; unpair ; (n.0 * id ; cons) * id ; cons
+def users.hand.mine = copy ; (users.goes * quote.users.hand.give * quote.users.hand.keep ; ite) * id ; run
+def users.hand.look = copy ; ((users.entry ; pairp) * quote.users.hand.mine * quote.users.hand.not ; ite) * id ; run
+def users.hand.end  = n.0 * users.b ; cons
+def users.hands = copy ; (users.more * quote.users.hand.look * quote.users.hand.end ; ite) * id ; run
+# --- (held . (gone . step)) -> the names to drop
+let users.name = users.item ; fst
+let users.over = copy ; (users.item ; snd ; unpair) * (snd ; snd) ; id * eq ; band
+let users.drops = copy ; users.over * (copy ; users.name * users.b ; cons ; plan.in ; plan.not) ; band
+def users.drop.this = copy ; users.name * (copy ; users.next * snd ; cons ; users.drop) ; cons
+def users.drop.next = copy ; users.next * snd ; cons ; users.drop
+def users.drop.look = copy ; (users.drops * quote.users.drop.this * quote.users.drop.next ; ite) * id ; run
+def users.drop = copy ; (users.more * quote.users.drop.look * quote.users.nothing ; ite) * id ; run
+# --- ((step . held) . (kept . gone)) -> the answer
+def users.answer = copy ; (snd ; fst) * (copy ; (snd ; snd) * (copy ; (fst ; snd) * (copy ; (snd ; snd) * (fst ; fst) ; cons) ; cons ; users.drop) ; cons) ; cons
+def users.hand = cons * id * id ; copy * id * id ; id * (sw * id ; id * (sw ; n.0 * cons ; cons) ; cons ; users.hands) ; cons ; users.answer
+
+# ------------------------------------------------------------ registers
+# On (how many . (in use . all))
+let users.all   = snd ; snd
+let users.this  = users.all ; fst
+let users.others = copy ; users.b * (users.all ; snd) ; cons
+def users.several.take = copy ; users.this * (copy ; (fst ; id * n.1 ; sub) * users.others ; cons ; users.several.walk) ; cons
+def users.several.skip = copy ; fst * users.others ; cons ; users.several.walk
+def users.several.look = copy ; ((copy ; users.this * users.b ; cons ; plan.in) * quote.users.several.skip * quote.users.several.take ; ite) * id ; run
+def users.several.walk = copy ; ((copy ; (n.0 * fst ; lt) * (users.all ; pairp) ; band) * quote.users.several.look * quote.users.nothing ; ite) * id ; run
+def users.several = pair3 ; users.several.walk
+
+# ------------------------------------------------------------ what a number may be a place in
+# --- (names . (table . set)) -> the set with all that is known of these names
+def users.of.one = copy ; (fst ; fst) * (copy ; (copy ; snd * (fst ; fst) ; table.get) * (fst ; snd) ; cons ; plan.with) ; cons       # ((table . set) . name)
+def users.of = unpair ; sw ; quote.users.of.one * id * id ; list.fold ; snd
+# --- (names . (set . (table . found))): each of them gets the set and itself
+let users.entry.new = copy ; snd * (copy ; snd * (fst ; fst) ; cons ; plan.set) ; cons
+def users.enter.one = copy ; (fst ; fst) * (copy ; (copy ; users.entry.new * (fst ; snd ; fst) ; table.put) * (copy ; users.entry.new * (fst ; snd ; snd) ; cons) ; cons) ; cons       # ((set . (table . found)) . name)
+def users.enter = unpair ; sw ; quote.users.enter.one * id * id ; list.fold ; snd
+# --- (steps . (table . found))
+def users.old = copy ; (users.item ; snd ; fst) * (users.b ; id * n.0 ; cons) ; cons ; users.of
+def users.none = users.nothing
+let users.from = copy ; ((users.item ; snd ; snd) * quote.users.none * quote.users.old ; ite) * id ; run
+def users.origins.more = copy ; users.next * (copy ; (users.item ; fst) * (copy ; users.from * snd ; cons) ; cons ; users.enter) ; cons ; users.origins.walk
+def users.origins.end = snd ; snd ; list.turn
+def users.origins.walk = copy ; (users.more * quote.users.origins.more * quote.users.origins.end ; ite) * id ; run
+def users.origins = id * (id * (n.0 * (n.0 * n.0 ; cons) ; cons) ; cons ; users.enter) ; cons ; users.origins.walk
+
+# ------------------------------------------------------------ how often a value is used, and which steps are needed
+def users.count.one = copy ; (copy ; snd * (copy ; snd * fst ; table.get ; id * n.1 ; add) ; cons) * fst ; table.put      # (table . name)
+def users.count.of  = unpair ; sw ; table.get
+def users.counts = id * (quote.users.count.one * n.0 * id ; list.fold) ; sw ; (quote.users.count.of * id ; pev) * id ; list.map
+# --- table, names -> 1 if one of them is in the table. A step takes (table . (the answer so far . name))
+def users.any.one = unpair3 ; sw * id ; id * (sw ; table.get) ; bor
+def users.any = (quote.users.any.one * id ; pev) * (n.0 * id) ; list.fold
+# --- ((what is needed . answers) . (makes . (uses . stays))), the last step first
+def users.alive.yes = copy ; (copy ; (snd ; snd ; fst) * (fst ; fst) ; table.mark) * (fst ; snd ; n.1 * id ; cons) ; cons
+def users.alive.no  = copy ; (fst ; fst) * (fst ; snd ; n.0 * id ; cons) ; cons
+def users.alive.one = copy ; ((copy ; (unpair ; fst * fst ; users.any) * (snd ; snd ; snd) ; bor) * quote.users.alive.yes * quote.users.alive.no ; ite) * id ; run
+def users.alive = list.turn * (id * n.0 ; table.mark ; id * n.0 ; cons) ; sw ; quote.users.alive.one * id * id ; list.fold ; snd
+# --- ((what comes after a check . how many) . (makes . (uses . kind)))
+let users.kind = snd ; snd ; snd
+let users.waits = copy ; (users.kind ; id * n.1 ; eq) * (unpair ; fst * (snd ; fst) ; users.any) ; bor
+def users.waiting.yes = copy ; (copy ; (snd ; fst) * (fst ; fst) ; table.mark) * (copy ; (fst ; snd) * (users.kind ; id * n.2 ; eq) ; add) ; cons
+def users.waiting.no  = fst
+def users.waiting.one = copy ; (users.waits * quote.users.waiting.yes * quote.users.waiting.no ; ite) * id ; run
+def users.waiting = quote.users.waiting.one * (n.0 * n.0 ; cons) * id ; list.fold ; snd

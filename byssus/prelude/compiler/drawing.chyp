@@ -1,0 +1,55 @@
+# The order in which the boxes of a diagram are drawn: every box after those that make its inputs.
+#
+#     drawing.order : list of boxes, list of the wires that come in -> list of names, or 0 if there is a cycle
+#
+# A box is (name . (inputs . outputs)), with numbers for the wires. It goes in rounds: all boxes
+# that have their inputs are drawn, in the order they are listed, and then their outputs are there.
+import lib.run
+import lib.compiler.table
+
+gen n.0 : 0 -> 1
+
+# used before they are defined
+gen drawing.round : 1 -> 1
+gen drawing.rounds : 1 -> 1
+gen quote.drawing.take : 0 -> 1
+gen quote.drawing.keep : 0 -> 1
+gen quote.drawing.look : 0 -> 1
+gen quote.drawing.same : 0 -> 1
+gen quote.drawing.again : 0 -> 1
+gen quote.drawing.cycle : 0 -> 1
+gen quote.drawing.stuck : 0 -> 1
+gen quote.drawing.done : 0 -> 1
+gen quote.drawing.mark.one : 0 -> 1
+
+# --- one round, on (left . (there . (made . (wait . drawn)))): the boxes left to look at, the wires that are
+# there, the outputs of this round, the boxes that wait for the next one, and the names so far. Both lists are backwards
+let drawing.box   = fst ; fst
+let drawing.there = snd ; fst
+let drawing.made  = snd ; snd ; fst
+let drawing.wait  = snd ; snd ; snd ; fst
+let drawing.drawn = snd ; snd ; snd ; snd
+let drawing.next  = (fst ; snd)
+let drawing.ready = copy ; (drawing.box ; snd ; fst) * drawing.there ; table.all
+let drawing.marks = copy ; (drawing.box ; snd ; snd) * drawing.made ; cons            # a list of lists of wires
+let drawing.name  = copy ; (drawing.box ; fst) * drawing.drawn ; cons
+let drawing.later = copy ; drawing.box * drawing.wait ; cons
+def drawing.take = copy ; drawing.next * (copy ; drawing.there * (copy ; drawing.marks * (copy ; drawing.wait * drawing.name ; cons) ; cons) ; cons) ; cons ; drawing.round
+def drawing.keep = copy ; drawing.next * (copy ; drawing.there * (copy ; drawing.made * (copy ; drawing.later * drawing.drawn ; cons) ; cons) ; cons) ; cons ; drawing.round
+def drawing.look = copy ; (drawing.ready * quote.drawing.take * quote.drawing.keep ; ite) * id ; run
+def drawing.same = id
+def drawing.round = copy ; ((fst ; pairp) * quote.drawing.look * quote.drawing.same ; ite) * id ; run
+
+# --- after a round: nothing waits, or nothing was drawn (a cycle), or once more
+def drawing.cycle = del ; n.0
+# --- (lists of wires . table) -> table
+def drawing.mark.one = unpair ; sw ; table.mark
+def drawing.mark = unpair ; sw ; quote.drawing.mark.one * id * id ; list.fold
+let drawing.begin = id * (id * (n.0 * id ; cons) ; cons) ; cons                         # left, there, (wait . drawn)
+def drawing.again = copy ; (drawing.wait ; list.turn) * (copy ; (copy ; drawing.made * drawing.there ; cons ; drawing.mark) * (drawing.drawn ; n.0 * id ; cons)) ; drawing.begin ; drawing.rounds
+def drawing.stuck = copy ; (drawing.made * quote.drawing.again * quote.drawing.cycle ; ite) * id ; run
+def drawing.done = drawing.drawn ; list.turn
+let drawing.waits = drawing.wait ; pairp
+def drawing.after = copy ; (drawing.waits * quote.drawing.stuck * quote.drawing.done ; ite) * id ; run
+def drawing.rounds = drawing.round ; drawing.after
+def drawing.order = id * (id * n.0 ; table.mark) * (n.0 * n.0 ; cons) ; drawing.begin ; drawing.rounds

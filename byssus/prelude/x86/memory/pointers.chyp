@@ -1,0 +1,29 @@
+# Addresses that the caller gives. `x86_apart` stands for what every compiler
+# takes for granted: such a pointer leads away from the function's own stack,
+# which lies just below address 0. It is the pointer itself when that is so.
+import lib.x86.registers.width
+gen n.4611686018427387904 : 0 -> 1
+
+def x86_apart = x86_low64 ; copy ; (id * n.4611686018427387904 ; x86_below) * id ; mul
+
+rewrite low_apart : x86_low64 ; x86_apart
+  = x86_low64 * n.4611686018427387904 ; x86_low64 * id ; copy * id ; id * sw ; x86_below * id ; mul by x86_apart_def
+  = copy * n.4611686018427387904 ; id * sw ; x86_low64 * id * x86_low64 ; x86_low64 * id * x86_low64 ; x86_below * id ; mul by simp(+nodefs, dup_x86_low64)
+  = copy * n.4611686018427387904 ; sw * id ; x86_low64 * x86_low64 * id ; x86_low64 * x86_low64 * id ; id * x86_below ; mul by turn_mul
+  = copy * n.4611686018427387904 ; x86_low64 * x86_low64 * id ; x86_low64 * x86_low64 * id ; id * x86_below ; mul by copy_comm
+  = n.4611686018427387904 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * id * x86_low64 ; id * sw ; id * x86_below ; mul by low_low
+  = n.4611686018427387904 * copy ; sw * id ; x86_low64 * id * x86_low64 ; id * sw ; id * x86_below ; mul by low_low
+  = copy * n.4611686018427387904 ; sw * id ; x86_low64 * x86_low64 * id ; id * x86_below ; mul by copy_comm
+  = n.4611686018427387904 * copy ; sw * id ; x86_low64 * id * x86_low64 ; x86_below * id ; mul by -turn_mul
+  = x86_low64 * n.4611686018427387904 ; copy * id ; id * sw ; x86_below * id ; mul by simp(+nodefs, dup_x86_low64)
+  = x86_apart by -x86_apart_def
+rule apart_low  : x86_apart ; x86_low64 = x86_apart
+rule apart_apart : x86_apart ; x86_apart = x86_apart
+
+# --- every use of an address gets its own copy of the sum, so that offsets can meet
+rule copy_apart : x86_apart ; copy = copy ; x86_apart * x86_apart
+rewrite add_assoc : (x86_apart * id ; x86_add64) * id ; x86_add64
+  = x86_apart * x86_add64 ; x86_add64 by sum64_assoc
+rule copy_add_apart :
+  x86_apart * id ; x86_add64 ; copy
+  = copy * copy ; id * sw * id ; (x86_apart * id ; x86_add64) * (x86_apart * id ; x86_add64)

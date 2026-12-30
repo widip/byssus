@@ -1,0 +1,91 @@
+# The x86-64 instructions that talk to devices, and the devices that they find in the machine that
+# QEMU makes. Linux keeps these instructions for itself, so only a program that runs without it uses them.
+#
+# A device is behind a number, its port. `out` sends a byte, or two, to a port, and `in` asks a port for
+# a byte. What the devices do is not computed by the processor: these defs are what we assume about them.
+#
+# The state of the devices is one wire, (line . (rest . printed)):
+#     line      the text behind `-append`, as a list of bytes
+#     rest      what is still to be read of it
+#     printed   what went out, as on Linux: (before . (file . bytes)). File 1 is the first
+#               serial port, and file 2 the second. What is still to come in is there too, as
+#               system.chyp says: file 0 for the third serial port, and file 3 for the keyboard
+import lib.x86
+import lib.system
+
+gen n.2 : 0 -> 1
+gen n.21 : 0 -> 1
+gen n.96 : 0 -> 1
+gen n.255 : 0 -> 1
+gen n.760 : 0 -> 1
+gen n.765 : 0 -> 1
+gen n.1016 : 0 -> 1
+gen n.1021 : 0 -> 1
+gen n.1296 : 0 -> 1
+gen n.1297 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.97 : 0 -> 1
+gen n.100 : 0 -> 1
+gen n.1000 : 0 -> 1
+gen n.1005 : 0 -> 1
+
+# ------------------------------------------------------------ the ports
+let io.port.output = n.1016           # the first serial port: a byte that is sent there goes out
+let io.port.errors = n.760            # the second one
+let io.port.output.state = n.1021     # says with the number 32 whether the first can take a byte
+let io.port.errors.state = n.765
+let io.port.input = n.1000            # the third one: a byte that comes in
+let io.port.input.state = n.1005      # says with the number 1 whether there is a byte
+let io.port.key = n.96                # the keyboard: which key went down, or up (then 128 more)
+let io.port.key.state = n.100         # says with the number 1 whether there is one
+let io.port.pick = n.1296             # QEMU has some texts. This port picks one of them,
+let io.port.read = n.1297             # and this one gives its bytes, one after the other
+let io.text.append = n.21             # the number of the text behind `-append`
+
+# ------------------------------------------------------------ parts of (value . (port . state))
+let io.value = fst
+let io.port = snd ; fst
+let io.line = snd ; snd ; fst
+let io.rest = snd ; snd ; snd ; fst
+let io.printed = snd ; snd ; snd ; snd
+let io.three = copy3
+
+# ------------------------------------------------------------ out: value, port, state -> state
+def io.is.serial = copy ; (id * io.port.output ; eq) * (id * io.port.errors ; eq) ; bor
+def io.file = (id * io.port.output ; eq) * n.1 * n.2 ; ite                           # port -> file
+def io.sent = copy ; (io.port ; io.file) * (io.value ; id * n.0 ; cons) ; cons    # -> (file . (byte . 0))
+def io.print = copy ; io.printed * io.sent ; cons
+def io.new.printed = io.three ; (io.port ; io.is.serial) * io.print * io.printed ; ite
+# --- only the last 8 bits are sent. What goes to another port does not change this state
+def x86.outb = (id * n.256 ; mod) * cons ; cons ; io.three ; io.line * io.rest * io.new.printed ; pair3
+
+def io.picks = copy ; (io.value ; id * io.text.append ; eq) * (io.port ; id * io.port.pick ; eq) ; band
+def io.new.rest = io.three ; io.picks * io.line * io.rest ; ite
+# --- the last 16 bits
+def x86.outw = (id * n.65536 ; mod) * cons ; cons ; io.three ; io.line * io.new.rest * io.printed ; pair3
+
+# ------------------------------------------------------------ in: register, port, state -> register, state
+# A byte comes in, and the rest of the register is kept. Behind the end of a text there are zeros.
+def io.is.read = id * io.port.read ; eq
+def io.is.state = copy ; (id * io.port.output.state ; eq) * (id * io.port.errors.state ; eq) ; bor
+def io.is.input = copy ; (id * io.port.input ; eq) * (id * io.port.key ; eq) ; bor
+def io.input.file = (id * io.port.input ; eq) * n.0 * n.3 ; ite
+# --- (value . (port . state)) -> what comes in there, and what is left: (byte . printed), or (-1 . printed)
+def io.take = copy ; (io.port ; io.input.file) * io.printed ; cons ; input.take
+# --- file, state -> 1 if something is still to come in there
+def io.waits = id * (snd ; snd) ; cons ; input.take ; fst ; n.m1 * id ; lt
+def io.of.input = copy ; (io.port ; id * io.port.input.state ; eq) * (n.0 * (snd ; snd) ; io.waits ; id * n.96 ; add) ; id * id * n.0 ; ite
+def io.of.key = copy ; (io.port ; id * io.port.key.state ; eq) * (n.3 * (snd ; snd) ; io.waits) ; id * id * n.0 ; ite
+def io.is.other = io.three ; (io.port ; io.is.state) * (io.port ; id * io.port.input.state ; eq) * (io.port ; id * io.port.key.state ; eq) ; bor * id ; bor
+# --- a serial port that can take a byte says 96, and one more if a byte came in. 255: nothing is there
+def io.state = io.three ; ((io.port ; io.is.state) * n.96 ; mul) * io.of.input * io.of.key ; add * id ; add
+def io.other = io.three ; io.is.other * io.state * (del ; n.255) ; ite
+def io.no.text = io.three ; (io.port ; io.is.input) * (io.take ; fst) * io.other ; ite
+def io.gives = io.three ; (io.port ; io.is.read) * (io.rest ; fst) * io.no.text ; ite
+def io.not.yet = io.three ; (io.port ; io.is.input) * (io.take ; snd) * io.printed ; ite     # -> printed, without what came in
+def io.left = io.three ; (io.port ; io.is.read) * (io.rest ; snd) * io.rest ; ite
+def x86.inb = copy * cons ; id * cons ; id * io.three ; id * io.gives * io.line * (copy ; io.left * io.not.yet ; cons) ; x86_put8 * cons
+
+# ------------------------------------------------------------ the processor itself: state -> state
+def x86.cli = id        # from now on no device interrupts the program
+def x86.hlt = id        # wait for an interrupt. After x86.cli none comes, so this is the end

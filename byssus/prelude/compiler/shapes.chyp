@@ -1,0 +1,256 @@
+# What the compiler knows about a value, without its numbers.
+#
+# A shape is
+#     number                      a number that is only known when the program runs
+#     (pair . (a . (b . 0)))      a pair of two shapes
+#     (quote . (name . 0))        the program that a definition is; pev, comp and ite are built from programs
+#     (cell . (number . 0))       a pair in memory; its number is the address
+#     (any . (number . (number . 0)))      anything: its kind, and its word
+#     (array . (size . (program . 0)))     an array. The program (row . (number . 0)) is an address in memory
+# and an array of a few numbers whose size n is known, (array . ((size . (n . 0)) . ((table . (number . ...)) . 0))),
+# and some more that this file does not look into. A list is (first . rest) and ends in 0.
+import lib.run
+import lib.list
+import lib.bits
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
+gen s.any : 0 -> 1
+gen s.array : 0 -> 1
+gen s.cell : 0 -> 1
+gen s.comp : 0 -> 1
+gen s.entry : 0 -> 1
+gen s.ite : 0 -> 1
+gen s.none : 0 -> 1
+gen s.number : 0 -> 1
+gen s.pair : 0 -> 1
+gen s.pev : 0 -> 1
+gen s.quote : 0 -> 1
+gen s.row : 0 -> 1
+gen s.size : 0 -> 1
+gen s.sym : 0 -> 1
+gen s.table : 0 -> 1
+
+# used before they are defined
+gen shapes.kinds.each : 1 -> 1
+gen shapes.rows.each : 1 -> 1
+gen shapes.programs.each : 1 -> 1
+gen shapes.places.each : 1 -> 1
+gen shapes.size.each : 1 -> 1
+gen shapes.arrays.each : 1 -> 1
+gen shapes.plain.each : 1 -> 1
+gen shapes.smaller.each : 1 -> 1
+gen shapes.small : 2 -> 1
+gen shapes.table.numbers : 1 -> 1
+gen shapes.join.each : 2 -> 1
+gen quote.shapes.rest : 0 -> 1
+gen quote.shapes.kinds.parts : 0 -> 1
+gen quote.shapes.kinds.tree : 0 -> 1
+gen quote.shapes.same : 0 -> 1
+gen quote.shapes.kinds.more : 0 -> 1
+gen quote.shapes.rows.parts : 0 -> 1
+gen quote.shapes.rows.is : 0 -> 1
+gen quote.shapes.rows.other : 0 -> 1
+gen quote.shapes.rows.tree : 0 -> 1
+gen quote.shapes.rows.not : 0 -> 1
+gen quote.shapes.rows.more : 0 -> 1
+gen quote.shapes.programs.parts : 0 -> 1
+gen quote.shapes.programs.name : 0 -> 1
+gen quote.shapes.programs.other : 0 -> 1
+gen quote.shapes.programs.more : 0 -> 1
+gen quote.shapes.places.parts : 0 -> 1
+gen quote.shapes.places.any : 0 -> 1
+gen quote.shapes.places.other : 0 -> 1
+gen quote.shapes.places.cell : 0 -> 1
+gen quote.shapes.places.big : 0 -> 1
+gen quote.shapes.places.tree : 0 -> 1
+gen quote.shapes.places.leaf : 0 -> 1
+gen quote.shapes.one : 0 -> 1
+gen quote.shapes.size.tree : 0 -> 1
+gen quote.shapes.size.pair : 0 -> 1
+gen quote.shapes.size.more : 0 -> 1
+gen quote.shapes.end : 0 -> 1
+gen quote.shapes.arrays.parts : 0 -> 1
+gen quote.shapes.arrays.other : 0 -> 1
+gen quote.shapes.plain.parts : 0 -> 1
+gen quote.shapes.plain.other : 0 -> 1
+gen quote.shapes.plain.tree : 0 -> 1
+gen quote.shapes.smaller.row : 0 -> 1
+gen quote.shapes.smaller.cell : 0 -> 1
+gen quote.shapes.smaller.array : 0 -> 1
+gen quote.shapes.smaller.parts : 0 -> 1
+gen quote.shapes.smaller.other : 0 -> 1
+gen quote.shapes.small.done : 0 -> 1
+gen quote.shapes.small.again : 0 -> 1
+gen quote.shapes.small.try : 0 -> 1
+gen quote.shapes.small.fits : 0 -> 1
+gen quote.shapes.table.more : 0 -> 1
+gen quote.shapes.join.cell : 0 -> 1
+gen quote.shapes.join.any : 0 -> 1
+gen quote.shapes.join.memory : 0 -> 1
+gen quote.shapes.join.parts : 0 -> 1
+gen quote.shapes.join.apart : 0 -> 1
+gen quote.shapes.join.table : 0 -> 1
+gen quote.shapes.join.row : 0 -> 1
+gen quote.shapes.join.rows : 0 -> 1
+gen quote.shapes.join.trees : 0 -> 1
+gen quote.shapes.join.sorts : 0 -> 1
+gen quote.shapes.join.first : 0 -> 1
+gen quote.shapes.join.other : 0 -> 1
+gen quote.shapes.list1 : 0 -> 1
+gen quote.shapes.join.more : 0 -> 1
+gen quote.shapes.join.last : 0 -> 1
+gen quote.shapes.arrays.one : 0 -> 1
+gen quote.shapes.places.one : 0 -> 1
+gen quote.shapes.plain.one : 0 -> 1
+gen quote.shapes.smaller : 0 -> 1
+
+let shapes.eq = unpair ; eq
+
+# --- shape -> 1 if it is of that sort
+let shapes.is.array = fst ; id * s.array ; eq
+let shapes.is.pair  = fst ; id * s.pair ; eq
+let shapes.is.quote = fst ; id * s.quote ; eq
+let shapes.is.row   = fst ; id * s.row ; eq
+let shapes.is.sym   = fst ; id * s.sym ; eq
+let shapes.is.entry = fst ; id * s.entry ; eq
+let shapes.is.built = copy ; (fst ; id * s.pev ; eq) * (copy ; (fst ; id * s.comp ; eq) * (fst ; id * s.ite ; eq) ; bor) ; bor
+let shapes.is.size  = fst ; id * s.size ; eq
+let shapes.is.word  = copy ; (fst ; id * s.cell ; eq) * (fst ; id * s.any ; eq) ; bor
+let shapes.is.atom  = copy ; shapes.is.quote * (copy ; shapes.is.sym * (copy ; shapes.is.entry * shapes.is.size ; bor) ; bor) ; bor
+let shapes.is.short = copy ; shapes.is.word * (copy ; shapes.is.quote * shapes.is.sym ; bor) ; bor
+let shapes.is.plain = copy ; shapes.is.short * shapes.is.size ; bor
+
+# --- shapes that values get when they go to memory
+def shapes.list1 = id * n.0 ; cons
+let shapes.list2 = id * shapes.list1 ; cons
+let shapes.cell  = s.cell * (s.number ; shapes.list1) ; cons
+let shapes.any   = s.any * (s.number * s.number ; shapes.list2) ; cons
+let shapes.row   = s.array * (s.number * (s.row * (s.number ; shapes.list1) ; cons) ; shapes.list2) ; cons
+
+def shapes.same = id
+def shapes.end = del ; n.0
+def shapes.one = del ; n.1
+def shapes.rest = snd                              # of (what . rest): it adds nothing to the rest
+
+# ------------------------------------------------------------ shape -> the kinds of its numbers, from left to right
+# --- these take (shape . rest) and put them before the rest
+def shapes.kinds.parts = unpair ; (snd * id ; cons) ; shapes.kinds.each
+def shapes.kinds.tree  = copy ; ((fst ; shapes.is.atom) * quote.shapes.rest * quote.shapes.kinds.parts ; ite) * id ; run
+def shapes.kinds.onto  = copy ; ((fst ; pairp) * quote.shapes.kinds.tree * quote.shapes.same ; ite) * id ; run
+# --- (list of shapes . rest)
+def shapes.kinds.more  = unpair ; unpair * id ; id * (cons ; shapes.kinds.each) ; cons ; shapes.kinds.onto
+def shapes.kinds.each  = copy ; ((fst ; pairp) * quote.shapes.kinds.more * quote.shapes.rest ; ite) * id ; run
+def shapes.kinds       = shapes.list1 ; shapes.kinds.onto
+
+# ------------------------------------------------------------ shape -> for each of its kinds, 1 if it is the address of a row
+# --- as above
+def shapes.rows.is    = snd ; n.1 * id ; cons
+def shapes.rows.not   = snd ; n.0 * id ; cons
+def shapes.rows.parts = unpair ; (snd * id ; cons) ; shapes.rows.each
+def shapes.rows.other = copy ; ((fst ; shapes.is.atom) * quote.shapes.rest * quote.shapes.rows.parts ; ite) * id ; run
+def shapes.rows.tree  = copy ; ((fst ; shapes.is.row) * quote.shapes.rows.is * quote.shapes.rows.other ; ite) * id ; run
+def shapes.rows.onto  = copy ; ((fst ; pairp) * quote.shapes.rows.tree * quote.shapes.rows.not ; ite) * id ; run
+def shapes.rows.more  = unpair ; unpair * id ; id * (cons ; shapes.rows.each) ; cons ; shapes.rows.onto
+def shapes.rows.each  = copy ; ((fst ; pairp) * quote.shapes.rows.more * quote.shapes.rest ; ite) * id ; run
+def shapes.rows       = shapes.list1 ; shapes.rows.onto
+
+# ------------------------------------------------------------ shape -> the definitions that a program is made from
+# --- as above
+def shapes.programs.name  = unpair ; (snd ; fst) * id ; cons
+def shapes.programs.parts = unpair ; (snd * id ; cons) ; shapes.programs.each
+def shapes.programs.other = copy ; ((fst ; shapes.is.built) * quote.shapes.programs.parts * quote.shapes.rest ; ite) * id ; run
+def shapes.programs.onto  = copy ; ((fst ; shapes.is.quote) * quote.shapes.programs.name * quote.shapes.programs.other ; ite) * id ; run
+def shapes.programs.more  = unpair ; unpair * id ; id * (cons ; shapes.programs.each) ; cons ; shapes.programs.onto
+def shapes.programs.each  = copy ; ((fst ; pairp) * quote.shapes.programs.more * quote.shapes.rest ; ite) * id ; run
+def shapes.programs       = shapes.list1 ; shapes.programs.onto
+
+# ------------------------------------------------------------ shape -> where in its kinds there may be a pair in memory
+# A list of (where its kind is . where its word is), the last one first. The kind of a `cell` is known: (none . word)
+# --- these take (shape . (how many kinds came before . found)) and give (how many came by now . found)
+def shapes.places.leaf  = snd ; unpair ; (id * n.1 ; add) * id ; cons
+def shapes.places.cell  = snd ; unpair ; copy * id ; (id * n.1 ; add) * (s.none * id ; cons) * id ; pair3
+def shapes.places.any   = snd ; unpair ; copy * id ; (id * n.2 ; add) * (copy ; id * (id * n.1 ; add) ; cons) * id ; pair3
+def shapes.places.parts = unpair ; (snd * id ; cons) ; shapes.places.each
+def shapes.places.other = copy ; ((fst ; shapes.is.atom) * quote.shapes.rest * quote.shapes.places.parts ; ite) * id ; run
+def shapes.places.big   = copy ; ((fst ; id * shapes.any ; eq) * quote.shapes.places.any * quote.shapes.places.other ; ite) * id ; run
+def shapes.places.tree  = copy ; ((fst ; id * shapes.cell ; eq) * quote.shapes.places.cell * quote.shapes.places.big ; ite) * id ; run
+def shapes.places.look  = copy ; ((fst ; pairp) * quote.shapes.places.tree * quote.shapes.places.leaf ; ite) * id ; run
+def shapes.places.one = unpair ; sw ; cons ; shapes.places.look
+def shapes.places.each = unpair ; sw ; quote.shapes.places.one * id * id ; list.fold
+def shapes.places       = id * (n.0 * n.0 ; cons) ; cons ; shapes.places.look ; snd
+
+# ------------------------------------------------------------ shape -> how many parts it has
+def shapes.size.tree  = snd ; shapes.size.each ; n.1 * id ; add
+def shapes.size.pair  = copy ; (shapes.is.plain * quote.shapes.one * quote.shapes.size.tree ; ite) * id ; run
+def shapes.size       = copy ; (pairp * quote.shapes.size.pair * quote.shapes.one ; ite) * id ; run
+def shapes.size.more  = unpair ; shapes.size * shapes.size.each ; add
+def shapes.size.each  = copy ; (pairp * quote.shapes.size.more * quote.shapes.end ; ite) * id ; run
+
+# ------------------------------------------------------------ shape -> 1 if there is an array in it
+def shapes.arrays.parts = snd ; shapes.arrays.each
+def shapes.arrays.other = copy ; ((copy ; (pairp ; id * n.0 ; eq) * shapes.is.atom ; bor) * quote.shapes.end * quote.shapes.arrays.parts ; ite) * id ; run
+def shapes.arrays       = copy ; (shapes.is.array * quote.shapes.one * quote.shapes.arrays.other ; ite) * id ; run
+def shapes.arrays.one = unpair ; id * shapes.arrays ; bor
+def shapes.arrays.each = quote.shapes.arrays.one * n.0 * id ; list.fold
+
+# ------------------------------------------------------------ shape -> 1 if something of this shape can be put in memory
+def shapes.plain.parts = snd ; shapes.plain.each
+def shapes.plain.other = copy ; ((copy ; shapes.is.pair * shapes.is.built ; bor) * quote.shapes.plain.parts * quote.shapes.end ; ite) * id ; run
+def shapes.plain.tree  = copy ; ((copy ; shapes.is.short * shapes.is.array ; bor) * quote.shapes.one * quote.shapes.plain.other ; ite) * id ; run
+def shapes.plain       = copy ; ((id * s.number ; eq) * quote.shapes.one * quote.shapes.plain.tree ; ite) * id ; run
+def shapes.plain.one = unpair ; id * shapes.plain ; band
+def shapes.plain.each = quote.shapes.plain.one * n.1 * id ; list.fold
+
+# ------------------------------------------------------------ shape -> the same with its pairs in memory, for when there are not enough registers
+def shapes.smaller.row   = del ; shapes.row
+def shapes.smaller.array = copy ; ((snd ; snd ; fst ; shapes.is.row) * quote.shapes.same * quote.shapes.smaller.row ; ite) * id ; run
+# --- (shape . the same with smaller parts): a pair goes to memory, but the arrays in it go first
+def shapes.smaller.cell  = del ; shapes.cell
+let shapes.smaller.now   = copy ; shapes.eq * (fst ; shapes.arrays ; id * n.0 ; eq) ; bor
+let shapes.smaller.can   = copy ; (fst ; copy ; shapes.is.pair * shapes.plain ; band) * shapes.smaller.now ; band
+def shapes.smaller.whole = copy ; (shapes.smaller.can * quote.shapes.smaller.cell * quote.shapes.rest ; ite) * id ; run
+def shapes.smaller.parts = copy ; id * (unpair ; id * shapes.smaller.each ; cons) ; cons ; shapes.smaller.whole
+def shapes.smaller.other = copy ; (shapes.is.array * quote.shapes.smaller.array * quote.shapes.smaller.parts ; ite) * id ; run
+def shapes.smaller       = copy ; ((copy ; (pairp ; id * n.0 ; eq) * shapes.is.plain ; bor) * quote.shapes.same * quote.shapes.smaller.other ; ite) * id ; run
+def shapes.smaller.each = quote.shapes.smaller * id ; list.map
+
+# ------------------------------------------------------------ shape, limit -> the same with not more than this many numbers, if that can be
+# --- ((shape . limit) . the shape made smaller): go on if that changed it
+def shapes.small.again = unpair ; snd * id ; sw ; shapes.small
+def shapes.small.done  = snd
+def shapes.small.try   = copy ; (fst ; shapes.smaller) * id ; sw ; cons ; copy ; ((unpair ; fst * id ; eq) * quote.shapes.small.done * quote.shapes.small.again ; ite) * id ; run
+def shapes.small.fits  = fst
+def shapes.small       = cons ; copy ; ((unpair ; (shapes.kinds ; list.size) * id ; sw ; lt) * quote.shapes.small.try * quote.shapes.small.fits ; ite) * id ; run
+
+# ------------------------------------------------------------ (size . (n . 0)) -> an array of n numbers that are not in memory
+def shapes.table.more    = id * n.1 ; sub ; shapes.table.numbers ; s.number * id ; cons
+def shapes.table.numbers = copy ; ((n.0 * id ; lt) * quote.shapes.table.more * quote.shapes.end ; ite) * id ; run
+def shapes.table = copy ; id * (snd ; fst ; shapes.table.numbers ; s.table * id ; cons) ; shapes.list2 ; s.array * id ; cons
+
+# ------------------------------------------------------------ shape, shape -> the most that is known about a value that has one of the two, or 0
+# --- these take (shape . shape)
+def shapes.join.cell  = del ; shapes.cell
+def shapes.join.any   = del ; shapes.any
+let shapes.join.paired = copy ; shapes.is.pair * (copy ; (fst ; id * s.cell ; eq) * (copy ; shapes.is.quote * shapes.is.built ; bor) ; bor) ; bor
+def shapes.join.memory = copy ; ((unpair ; shapes.join.paired * shapes.join.paired ; band) * quote.shapes.join.cell * quote.shapes.join.any ; ite) * id ; run
+def shapes.join.apart = copy ; ((unpair ; shapes.plain * shapes.plain ; band) * quote.shapes.join.memory * quote.shapes.end ; ite) * id ; run
+# --- (sort . the joined parts, or 0 if some have nothing in common)
+def shapes.join.whole = copy ; (snd * quote.shapes.same * quote.shapes.end ; ite) * id ; run
+def shapes.join.parts = unpair ; unpair * snd ; id * shapes.join.each ; cons ; shapes.join.whole
+let shapes.join.sort  = unpair ; fst * fst ; eq
+def shapes.join.trees = copy ; ((copy ; shapes.join.sort * (fst ; copy ; shapes.is.pair * shapes.is.built ; bor) ; band) * quote.shapes.join.parts * quote.shapes.join.apart ; ite) * id ; run
+def shapes.join.row   = del ; shapes.row
+def shapes.join.table = fst ; snd ; fst ; shapes.table
+let shapes.join.known = copy ; (unpair ; (snd ; fst) * (snd ; fst) ; eq) * (fst ; snd ; fst ; shapes.is.size) ; band              # the same known size
+def shapes.join.rows  = copy ; (shapes.join.known * quote.shapes.join.table * quote.shapes.join.row ; ite) * id ; run
+def shapes.join.sorts = copy ; ((unpair ; shapes.is.array * shapes.is.array ; band) * quote.shapes.join.rows * quote.shapes.join.trees ; ite) * id ; run
+def shapes.join.other = copy ; ((unpair ; pairp * pairp ; bor) * quote.shapes.join.sorts * quote.shapes.end ; ite) * id ; run
+def shapes.join.first = fst
+def shapes.join       = cons ; copy ; (shapes.eq * quote.shapes.join.first * quote.shapes.join.other ; ite) * id ; run
+# --- list, list -> what the shapes in them have in common one by one, or 0 as soon as there is nothing. They are never empty
+def shapes.join.last  = unpair ; fst * fst ; shapes.join ; copy ; (id * quote.shapes.list1 * quote.shapes.end ; ite) * id ; run
+def shapes.join.both  = copy ; ((unpair ; id * pairp * n.0 ; ite) * quote.shapes.same * quote.shapes.end ; ite) * id ; run
+def shapes.join.more  = unpair ; unpair * unpair ; id * sw * id ; shapes.join * shapes.join.each ; cons ; shapes.join.both
+def shapes.join.each  = cons ; copy ; ((fst ; snd ; pairp) * quote.shapes.join.more * quote.shapes.join.last ; ite) * id ; run

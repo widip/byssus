@@ -1,0 +1,114 @@
+# Places in memory. A place is (pointer . distance): pointers lead to memory that has nothing in common, and an
+# address that is a number has pointer 0.
+#
+#     places.apart  : (place . how many bytes), (place . how many bytes) -> 1 if they have no byte in common
+#     places.before : (place . how many bytes), place -> 1 if the bytes end before that place, where a lower pointer is before
+#     places.said   : what is said, pointer, pointer -> how many bytes at each of them have none in common, or 0
+#     places.surely : bytes, bytes, what is said -> 1 if it is known that they have none in common
+#     places.up     : bytes, bytes -> 1 if the second one of two stores belongs on top
+#     places.hidden : bytes, list of bytes below, what is said -> which one below is useless, or -1
+#     places.firsts : list of steps, what is said -> for each step the list of those that have to come before
+# where `bytes` is (place . how many bytes), and what is said is a list of (pointers . how many bytes)
+import lib.run
+import lib.list
+import lib.bits
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.m1 : 0 -> 1
+gen n.1152921504606846976 : 0 -> 1
+gen n.m1152921504606846976 : 0 -> 1
+gen n.4611686018427387904 : 0 -> 1
+gen n.m4611686018427387904 : 0 -> 1
+
+# used before they are defined
+gen places.hidden.from : 1 -> 1
+gen quote.places.equal : 0 -> 1
+gen quote.places.firsts.add : 0 -> 1
+gen quote.places.firsts.not : 0 -> 1
+gen quote.places.firsts.of : 0 -> 1
+gen quote.places.firsts.one : 0 -> 1
+gen quote.places.hidden.here : 0 -> 1
+gen quote.places.hidden.look : 0 -> 1
+gen quote.places.hidden.none : 0 -> 1
+gen quote.places.hidden.on : 0 -> 1
+gen quote.places.hidden.past : 0 -> 1
+gen quote.places.said.one : 0 -> 1
+gen quote.places.sure.left : 0 -> 1
+gen quote.places.sure.other : 0 -> 1
+gen quote.places.sure.right : 0 -> 1
+gen quote.places.sure.said : 0 -> 1
+gen quote.places.sure.same : 0 -> 1
+gen quote.places.sure.stack : 0 -> 1
+
+let places.not = id * n.0 ; eq
+let places.pointer = fst ; fst
+let places.start = fst ; snd
+let places.end   = copy ; places.start * snd ; add
+def places.other = places.pointer * places.pointer ; eq ; places.not
+def places.ends  = places.end * places.start ; sw ; lt ; places.not                     # the end of one <= the start of the other
+def places.apart = copy * copy ; id * sw * id ; places.other * (copy * copy ; id * sw * id ; places.ends * (sw ; places.ends) ; bor) ; bor
+def places.before = copy * copy ; id * sw * id ; (places.pointer * fst ; lt) * (copy * copy ; id * sw * id ; (places.pointer * fst ; eq) * (places.end * snd ; sw ; lt ; places.not) ; band) ; bor
+
+# ------------------------------------------------------------ what a caller says: (pointers . how many bytes)
+def places.equal = unpair ; eq
+let places.has = (quote.places.equal * id ; pev) * id ; list.keep ; pairp            # pointer, list -> 1 if it is in there
+# --- ((p . q) . (so far . (pointers . bytes))) -> the larger number, if both are in there
+let places.both = copy ; ((copy ; (fst ; fst) * (snd ; snd ; fst)) ; places.has) * ((copy ; (fst ; snd) * (snd ; snd ; fst)) ; places.has) ; band
+let places.more = copy ; (snd ; fst) * (snd ; snd ; snd) ; lt
+def places.said.one = copy ; (copy ; places.both * places.more ; band) * (copy ; (snd ; snd ; snd) * (snd ; fst)) ; ite
+def places.said = id * cons ; sw ; (quote.places.said.one * id ; pev) * (n.0 * id) ; list.fold
+
+# ------------------------------------------------------------ on (bytes . (bytes . what is said)): is it known that they are apart?
+let places.two   = unpair3 ; id * id * del                                         # the two of them
+let places.first = fst
+let places.other.one = snd ; fst
+let places.near  = places.start ; copy ; (n.m1152921504606846976 * id ; lt) * (id * n.1152921504606846976 ; lt) ; band
+def places.sure.same = copy ; (places.two ; places.apart) * (copy ; (places.first ; places.pointer ; places.not) * (copy ; (places.first ; places.near) * (places.other.one ; places.near) ; band) ; bor) ; band
+let places.size  = copy ; (snd ; snd) * (copy ; (places.first ; places.pointer) * (places.other.one ; places.pointer)) ; places.said
+let places.fits  = copy * id ; (places.start ; id * n.0 ; lt ; places.not) * (sw ; id * places.end ; lt ; places.not) ; band                # bytes, size
+def places.sure.said = copy ; places.size * places.two ; copy * id * id ; sw[0, 2, 1, 3] ; (sw ; places.fits) * (sw ; places.fits) ; band
+# --- (bytes in the stack), (bytes at a pointer)
+let places.in.stack = copy ; places.start * (places.end ; n.0 * id ; lt ; places.not) ; (copy ; (id * n.m4611686018427387904 ; lt ; places.not) * (id * n.0 ; lt) ; band) * id ; band
+let places.away  = places.start ; copy ; (id * n.0 ; lt ; places.not) * (id * n.4611686018427387904 ; lt) ; band
+def places.sure.left  = places.two ; places.away * places.in.stack ; band
+def places.sure.right = places.two ; places.in.stack * places.away ; band
+def places.sure.stack = copy ; ((places.first ; places.pointer) * quote.places.sure.left * quote.places.sure.right ; ite) * id ; run
+let places.pointers = copy ; (places.first ; places.pointer ; places.not) * (places.other.one ; places.pointer ; places.not) ; bor ; places.not
+def places.sure.other = copy ; (places.pointers * quote.places.sure.said * quote.places.sure.stack ; ite) * id ; run
+def places.sure = copy ; ((places.two ; places.other) * quote.places.sure.other * quote.places.sure.same ; ite) * id ; run
+def places.surely = pair3 ; places.sure
+
+# ------------------------------------------------------------ the order of two stores, the one on top first
+let places.kinds = places.pointer * places.pointer ; places.not * places.not ; eq
+def places.up = copy * copy ; id * sw * id ; places.kinds * (copy * copy ; id * sw * id ; (id * fst ; places.before) * (del * (places.pointer ; places.not))) ; ite
+
+# ------------------------------------------------------------ (the stores below . (which one is next . (the store on top . what is said)))
+let places.top = snd ; snd ; fst
+let places.next.one = fst ; fst
+def places.hidden.none = del ; n.m1
+def places.hidden.here = snd ; fst
+def places.hidden.on   = unpair3 ; snd * (id * n.1 ; add) * id ; pair3 ; places.hidden.from
+def places.hidden.past = copy ; ((copy ; places.top * (copy ; places.next.one * (snd ; snd ; snd)) ; places.surely) * quote.places.hidden.on * quote.places.hidden.none ; ite) * id ; run
+def places.hidden.look = copy ; ((copy ; places.next.one * places.top ; eq) * quote.places.hidden.here * quote.places.hidden.past ; ite) * id ; run
+def places.hidden.from = copy ; ((fst ; pairp) * quote.places.hidden.look * quote.places.hidden.none ; ite) * id ; run
+def places.hidden = sw * id ; id * cons ; id * (n.0 * id ; cons) ; cons ; places.hidden.from
+
+# ------------------------------------------------------------ what comes before a load or a store
+# a step is (bytes . (when . 1 for a store)). On ((the step . what is said) . ((which one . those before) . another step))
+let places.step.this  = fst ; fst
+let places.step.other = snd ; snd
+let places.step.when  = snd ; fst
+let places.step.puts  = snd ; snd
+let places.sooner  = copy ; (places.step.other ; places.step.when) * (places.step.this ; places.step.when) ; lt
+let places.changes = copy ; (places.step.other ; places.step.puts) * (places.step.this ; places.step.puts) ; bor
+let places.touches = copy ; (places.step.other ; fst) * (copy ; (places.step.this ; fst) * (fst ; snd)) ; places.surely ; places.not
+let places.waits   = copy ; (copy ; places.sooner * places.changes ; band) * places.touches ; band
+let places.count   = snd ; fst ; fst
+let places.so.far  = snd ; fst ; snd
+def places.firsts.add = copy ; (places.count ; id * n.1 ; add) * (copy ; places.so.far * places.count ; list.add) ; cons
+def places.firsts.not = copy ; (places.count ; id * n.1 ; add) * places.so.far ; cons
+def places.firsts.one = copy ; (places.waits * quote.places.firsts.add * quote.places.firsts.not ; ite) * id ; run
+# --- ((all steps . what is said) . a step) -> those before it
+def places.firsts.of = copy ; (quote.places.firsts.one * (copy ; snd * (fst ; snd) ; cons) ; pev) * (fst ; fst) ; id * (n.0 * n.0 ; cons) * id ; list.fold ; snd
+def places.firsts = copy * id ; id * cons ; sw ; (quote.places.firsts.of * id ; pev) * id ; list.map

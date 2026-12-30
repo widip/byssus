@@ -1,0 +1,63 @@
+# "Programs as Diagrams", the shape that induction, recursion, search and loops share.
+#
+# again takes three programs: test, and what to do after yes and after no. It gives a program P. On an input y, P first runs
+# test, and then goes on as one of the other two. Both get (P . y), so that they can run P again.
+# Only the program that is chosen runs: this is the lazy IFTE of section 4.2.4.
+import lib.pure.numbers
+
+let pure.open3 = unpair3                                   # (a . (b . c)) -> a, b, c
+
+# ((test . (yes . no)) . (P . y)) -> run(ite(run(test, y), yes, no), (P . y))
+def pure.again.step = unpair ; pure.open3 * unpair ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run
+gen quote.pure.again.step : 0 -> 1
+rule pure.run_again_step  : quote.pure.again.step * id ; run = pure.again.step
+rule pure.copy_again_step : quote.pure.again.step ; copy = quote.pure.again.step * quote.pure.again.step
+rule pure.del_again_step  : quote.pure.again.step ; del = id0
+
+def pure.again.of = quote.pure.again.step * id ; pev ; fixpoint            # the three programs in one value
+def pure.again = pair3 ; pure.again.of
+
+rewrite pure.run_again_of :
+  pure.again.of * id ; run
+  = quote.pure.again.step * id * id ; pev * id ; fixpoint * id ; run by pure.again.of_def
+  = quote.pure.again.step * id * id ; pev * id ; copy * id ; id * fixpoint * id ; id * cons ; run by kleene
+  = quote.pure.again.step * id * id ; copy * copy * id ; id * sw * id * id ; pev * pev * id ; id * fixpoint * id ; id * cons ; run by copy_pev
+  = quote.pure.again.step * quote.pure.again.step * copy * id ; id * sw * id * id ; pev * pev * id ; id * fixpoint * id ; id * cons ; run by pure.copy_again_step
+  = copy * id ; id * (quote.pure.again.step * id ; pev ; fixpoint) * id ; quote.pure.again.step * id * cons ; id * cons ; run by run_pev
+  = copy * id ; id * pure.again.of * id ; quote.pure.again.step * id * cons ; id * cons ; run by -pure.again.of_def
+  = copy * id ; id * pure.again.of * id ; id * cons ; cons ; pure.again.step by pure.run_again_step
+
+# --- run(P, y) = run(ite(run(test, y), yes, no), (P . y))
+rewrite pure.run_again :
+  pure.again * id ; run
+  = id * cons * id ; cons * id ; pure.again.of * id ; run by pure.again_def
+  = id * cons * id ; cons * id ; copy * id ; id * pure.again.of * id ; id * cons ; cons ; pure.again.step by pure.run_again_of
+  = id * cons * id ; cons * id ; copy * id ; id * pure.again.of * id ; id * cons ; cons ; unpair ; pure.open3 * unpair ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by pure.again.step_def
+  = id * cons * id ; cons * id ; copy * id ; id * pure.again.of * id ; id * cons ; pure.open3 * unpair ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by unpair_cons
+  = id * cons * id ; cons * id ; copy * id ; id * pure.again.of * id ; pure.open3 * id * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by unpair_cons
+  = id * cons * id ; copy * copy * id ; id * sw * id * id ; cons * cons * id ; id * pure.again.of * id ; pure.open3 * id * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by copy_cons
+  = id * cons * id ; copy * copy * id ; id * sw * id * id ; id * unpair * cons * id ; id * id * id * pure.again.of * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by unpair_cons
+  = copy * copy * copy * id ; id * sw * sw * id * id ; id * id * sw * id * id * id ; id * cons * id * cons * id ; id * unpair * cons * id ; id * id * id * pure.again.of * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by copy_cons
+  = copy * copy * copy * id ; id * sw * sw * id * id ; id * id * sw * id * id * id ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * id * pure.again.of * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by unpair_cons
+  = copy * copy * copy * id ; id * sw * sw * id * id ; id * id * sw * id * id * id ; id * id * id * pure.again * id ; id * id * id * id * copy ; sw[0, 4, 1, 2, 3, 5] ; run * id * id * cons ; pure.ite * id ; run by -pure.again_def
+
+rewrite pure.copy_again_of :
+  pure.again.of ; copy
+  = quote.pure.again.step * id ; pev ; fixpoint ; copy by pure.again.of_def
+  = quote.pure.again.step * id ; pev ; copy ; fixpoint * fixpoint by copy_fixpoint
+  = quote.pure.again.step * id ; copy * copy ; id * sw * id ; pev * pev ; fixpoint * fixpoint by copy_pev
+  = copy ; quote.pure.again.step * id * quote.pure.again.step * id ; pev * pev ; fixpoint * fixpoint by pure.copy_again_step
+  = copy ; pure.again.of * (quote.pure.again.step * id ; pev ; fixpoint) by -pure.again.of_def
+  = copy ; pure.again.of * pure.again.of by -pure.again.of_def
+rewrite pure.del_again_of :
+  pure.again.of ; del
+  = quote.pure.again.step * id ; pev ; fixpoint ; del by pure.again.of_def
+  = quote.pure.again.step * id ; pev ; del by del_fixpoint
+  = quote.pure.again.step * id ; del * del by del_pev
+  = del by pure.del_again_step
+rewrite pure.del_again :
+  pure.again ; del
+  = id * cons ; cons ; pure.again.of ; del by pure.again_def
+  = id * cons ; cons ; del by pure.del_again_of
+  = id * cons ; del * del by del_cons
+  = del * del * del by del_cons

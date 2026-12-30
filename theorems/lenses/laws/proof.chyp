@@ -1,0 +1,82 @@
+import lenses.laws.given
+
+rewrite copy_swap : copy ; id * copy ; sw * id
+  = copy ; copy * id ; sw * id by -copy_assoc
+  = copy ; copy * id by copy_comm
+  = copy ; id * copy by copy_assoc
+rewrite dup.clean : clean ; copy
+  = copy * copy ; id * copy * id * copy ; id * id * sw * id * id ; id * id * id * copy * id * copy ; id * sw[2, 1, 0] * sw[2, 0, 1] * id ; id * get * id * id * get * id ; id * id * sw * id * id ; put * put by simp(+nodefs, clean_def, dup.put, dup.get, copy_assoc)
+  = copy * copy ; id * copy * id * copy ; id * id * sw * sw ; id * get * copy * copy * id ; id * id * sw[2, 0, 1] * sw ; put * id * get * id ; id * put by copy_swap
+  = copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * get * id * copy * copy ; put * id * get * id ; id * put by copy_swap
+  = copy * copy ; id * sw * id ; clean * clean by simp(+nodefs, clean_def, copy_assoc)
+rewrite drop.clean : clean ; del
+  = del * del by simp(+nodefs, clean_def, drop.put, drop.get, copy_del_l)
+rewrite dup.cut : cut ; copy
+  = copy * copy * copy ; id * sw * sw * id ; id * id * copy * id * id * id ; id * id * sw * id * id * id ; id * id * copy * id * id * id * id ; id * sw * sw[2, 1, 0] * id * id ; id * put * id * put ; get * get by simp(+nodefs, cut_def, dup.get, dup.put, copy_assoc)
+  = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * put * copy * id * id ; get * id * put ; id * get by copy_swap
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; cut * cut by simp(+nodefs, cut_def, copy_assoc)
+rewrite drop.cut : cut ; del
+  = del * del * del by simp(+nodefs, cut_def, drop.get, drop.put, copy_del_l)
+# put(x, cut(x, y, z), z) = put(x, y, z)
+rewrite put_cut : copy * id * copy ; id * cut * id ; put
+  = copy * id * copy ; id * copy * id * id * id ; id * id * put * id ; id * get * id ; put by cut_def
+  = copy * copy * copy ; id * sw[2, 0, 1] * id * id ; id * del * copy * id * id * id ; id * id * put * id ; id * get * id ; put by simp(+nodefs, copy_del_r)
+  = copy * copy * copy ; sw * id * sw * id ; copy * copy * id * id * id * id ; sw[2, 0, 1] * sw[1, 2, 0] * id * id ; id * id * put * put ; id * get * id ; put by -put_last
+  = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * sw[1, 2, 3, 0] * id * id ; id * copy * id * id * put ; id * id * put * id ; id * get * id ; put by simp(+nodefs, copy_assoc)
+  = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * sw[1, 2, 3, 0] * id * id ; id * id * put * put ; id * get * id ; put by copy_swap
+  = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * put * put ; id * get * id ; put by copy_comm
+  = put by put_is_clean
+# cut(x, cut(x, y, z), z) = cut(x, y, z)
+rewrite cut_cut : copy * id * copy ; id * cut * id ; cut
+  = copy * id * copy ; copy * cut * id ; id * put ; get by cut_def
+  = copy * id * copy ; id * copy * id * id * id ; id * id * cut * id ; id * put ; get by simp(+nodefs, copy_assoc)
+  = copy * id * id ; id * put ; get by put_cut
+  = cut by -cut_def
+# cut(x, get(x, y), y) = get(x, y)
+rewrite cut_get : copy * copy ; id * get * id ; cut
+  = copy * copy ; copy * get * id ; id * put ; get by cut_def
+  = copy * copy ; id * copy * id * id ; id * id * get * id ; id * put ; get by simp(+nodefs, copy_assoc)
+  = get by clean_reads
+# cut(x, y, put(x, z, w)) = cut(x, y, w)
+rewrite cut_put : copy * id * id * id ; id * sw * id * id ; id * id * put ; cut
+  = copy * id * id * id ; id * sw * id * id ; copy * id * put ; id * put ; get by cut_def
+  = copy * id * id * id ; id * copy * id * id * id ; id * id * sw * id * id ; id * id * id * put ; id * put ; get by simp(+nodefs, copy_assoc)
+  = id * sw * id ; copy * del * id * id ; id * put ; get by put_last
+  = id * id * sw ; cut * del by -cut_def
+# clean(x, put(x, y, z)) = put(x, y, z)
+rewrite clean_put : copy * id * id ; id * put ; clean
+  = copy * id * id ; copy * put ; id * id * copy ; id * get * id ; put by clean_def
+  = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * put * put ; id * get * id ; put by simp(+nodefs, dup.put, copy_assoc)
+  = put by put_is_clean
+# get(x, clean(x, y)) = get(x, y)
+rewrite get_clean : copy * id ; id * clean ; get
+  = copy * copy ; id * copy * id * id ; id * id * get * id ; id * put ; get by clean_def
+  = copy * copy ; copy * get * id ; id * put ; get by simp(+nodefs, copy_assoc)
+  = copy * copy ; id * get * id ; cut by -cut_def
+  = get by cut_get
+# clean(x, clean(x, y)) = clean(x, y)
+rewrite clean_clean : copy * id ; id * clean ; clean
+  = copy * copy ; id * copy * id * id ; id * id * get * id ; id * put ; clean by clean_def
+  = copy * copy ; copy * get * id ; id * put ; clean by simp(+nodefs, copy_assoc)
+  = copy * copy ; id * get * id ; put by clean_put
+  = clean by -clean_def
+# put(x, y, clean(x, z)) = put(x, y, z)
+rewrite put_clean : copy * id * id ; id * sw * id ; id * id * clean ; put
+  = copy * id * copy ; id * sw * id * id ; id * id * copy * id * id ; id * id * id * get * id ; id * id * put ; put by clean_def
+  = copy * id * copy ; id * sw * id * id ; copy * id * get * id ; id * sw * id * id ; id * id * put ; put by simp(+nodefs, copy_assoc)
+  = copy * id * copy ; sw[1, 3, 0, 2] * id ; get * put ; del * id by put_last
+  = put by simp(+nodefs, drop.get, copy_del_l, copy_del_r)
+# put(x, nothing, put(x, y, z)) = put(x, nothing, z)
+rewrite rest_put : nothing * copy * id * id ; sw * id * id * id ; id * id * put ; put
+  = id * del * nothing * id ; put by put_last
+# put(x, y, put(x, nothing, z)) = put(x, y, z)
+rewrite put_rest : copy * id * nothing * id ; id * sw * id * id ; id * id * put ; put
+  = nothing * put ; del * id by put_last
+  = put by simp(+nodefs, drop.nothing)
+# put(x, get(x, y), put(x, nothing, y)) = clean(x, y)
+rewrite part_and_rest : copy * nothing * copy ; id * id * sw * id ; id * copy * id * id * id ; id * id * sw * id * id ; id * get * put ; put
+  = copy * nothing * copy ; id * id * sw * id ; id * copy * id * id * id ; id * sw[1, 2, 0] * id * id ; id * get * put ; put by copy_comm
+  = copy * nothing * copy ; id * id * sw * id ; copy * get * id * id ; id * sw * id * id ; id * id * put ; put by simp(+nodefs, copy_assoc)
+  = nothing * copy * copy ; del * id * get * id ; put by put_last
+  = copy * copy ; id * get * id ; put by simp(+nodefs, drop.nothing)
+  = clean by -clean_def

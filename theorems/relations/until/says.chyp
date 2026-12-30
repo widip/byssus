@@ -1,0 +1,55 @@
+import relations.until.given
+
+# until(x, y) = or(out(x, y), then(only(x), until(x, y)))
+rule until_open : until
+  = copy * copy ; id * sw * id ; out * copy * id ; id * only * until ; id * then ; or
+
+# then(turn(only(x)), out(x, y)) = not(all)
+rule out_gap : copy * id ; only * out ; turn * id ; then
+  = all * del * del ; not
+
+# then(turn(out(x, y)), only(x)) = not(all)
+rule out_gap_turn : copy * id ; id * sw ; out * only ; turn * id ; then
+  = all * del * del ; not
+
+# or(then(turn(only(x)), until(x, y)), until(x, y)) = until(x, y)
+rule until_back : copy * copy ; only * copy * id * id ; id * id * sw * id ; turn * until * until ; then * id ; or
+  = until
+
+# or(then(turn(until(x, y)), only(x)), turn(until(x, y))) = turn(until(x, y))
+rule until_turned : copy * copy ; id * sw * id ; until * copy * id ; turn * only * until ; then * turn ; or
+  = until ; turn
+
+# or(then(turn(until(x, y)), star(only(x))), turn(until(x, y))) = turn(until(x, y))
+rule until_rounds : copy * copy ; id * sw * id ; until * copy * id ; turn * only * until ; id * star * turn ; then * id ; or
+  = until ; turn
+
+# or(then(turn(until(x, y)), until(x, y)), then(turn(until(x, y)), out(x, y))) = then(turn(until(x, y)), out(x, y))
+rule until_end : copy * copy ; id * sw * id ; until * copy * copy ; id * id * sw * id ; turn * until * copy * copy ; id * id * id * sw * id ; then * until * out ; id * turn * id ; id * then ; or
+  = copy * copy ; id * sw * id ; until * out ; turn * id ; then
+
+# or(then(turn(out(x, y)), out(x, y)), same) = same
+rule out_one : copy * same * copy ; id * sw[2, 1, 0] * id ; out * id * out ; turn * id * id ; id * sw ; then * id ; or
+  = del * same * del
+
+# then(turn(out(x, y)), until(x, y)) = then(turn(out(x, y)), out(x, y))
+rule until_out : copy * copy ; id * sw * id ; out * until ; turn * id ; then
+  = copy * copy ; id * sw * id ; out * out ; turn * id ; then
+
+# then(turn(until(x, y)), out(x, y)) = turn(then(turn(out(x, y)), out(x, y)))
+rule until_out_turned : copy * copy ; id * sw * id ; until * out ; turn * id ; then
+  = copy * copy ; id * sw * id ; out * out ; turn * id ; then ; turn
+
+# or(then(turn(until(x, y)), out(x, y)), same) = same
+rule until_out_one : copy * same * copy ; id * sw[2, 1, 0] * id ; until * id * out ; turn * id * id ; id * sw ; then * id ; or
+  = same * del * del
+
+# or(then(turn(until(x, y)), until(x, y)), same) = same
+rule until_one : copy * same * copy ; id * sw[2, 1, 0] * id ; until * id * until ; turn * id * id ; id * sw ; then * id ; or
+  = same * del * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.out : out ; copy = copy * copy ; sw[0, 2, 1, 3] ; out * out
+rule drop.out : out ; del = del * del
+rule dup.until : until ; copy = copy * copy ; sw[0, 2, 1, 3] ; until * until
+rule drop.until : until ; del = del * del

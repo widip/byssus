@@ -1,0 +1,69 @@
+# Optimizing single bits: x | 1 << k sets bit k of x, x & ~(1 << k) clears it, and x ^ 1 << k turns it around.
+#
+# gcc and clang -O3 do this too, with btsq, btrq and btcq. `byssus optimize` tries these rules late, so that
+# a known k has become a number by then.
+import lib.x86.bmi.optimize
+
+gen n.m1 : 0 -> 1
+
+rewrite set_bit_r : id * (n.1 * id ; x86_shl64) ; x86_or
+  = id * n.1 * id ; id * x86_shl64 ; bor by x86_or_def
+  = id * x86_bit64 ; bor by -x86_bit64_def
+  = id * x86_bit64 ; x86_or by -x86_or_def
+  = x86_bts64 by -x86_bts64_def
+rewrite set_bit_l : (n.1 * id ; x86_shl64) * id ; x86_or
+  = sw ; id * n.1 * id ; id * x86_shl64 ; x86_or by -or_comm
+  = sw ; id * n.1 * id ; id * x86_shl64 ; bor by x86_or_def
+  = sw ; id * x86_bit64 ; bor by -x86_bit64_def
+  = sw ; id * x86_bit64 ; x86_or by -x86_or_def
+  = sw ; x86_bts64 by -x86_bts64_def
+rewrite clear_bit_r : id * ((n.1 * id ; x86_shl64) * n.m1 ; x86_xor) ; x86_and
+  = id * n.1 * n.m1 * id ; id * id * sw ; id * x86_shl64 * id ; id * x86_xor ; band by x86_and_def
+  = id * n.m1 * n.1 * id ; id * id * x86_shl64 ; id * x86_xor ; band by -xor_comm
+  = id * n.m1 * n.1 * id ; id * id * x86_shl64 ; id * bxor ; band by x86_xor_def
+  = id * n.m1 * x86_bit64 ; id * bxor ; band by -x86_bit64_def
+  = id * n.m1 * x86_bit64 ; id * x86_xor ; band by -x86_xor_def
+  = id * x86_bit64 * n.m1 ; id * x86_xor ; band by -xor_comm
+  = id * x86_bit64 * n.m1 ; id * x86_xor ; x86_and by -x86_and_def
+  = x86_btr64 by -x86_btr64_def
+rewrite clear_bit_l : ((n.1 * id ; x86_shl64) * n.m1 ; x86_xor) * id ; x86_and
+  = n.1 * id * id ; x86_shl64 * id ; x86_andn by -x86_andn_def
+  = x86_bit64 * id ; x86_andn by -x86_bit64_def
+  = sw ; id * x86_bit64 * n.m1 ; id * x86_xor ; x86_and by -andn_r
+  = sw ; x86_btr64 by -x86_btr64_def
+rewrite turn_bit_r : id * (n.1 * id ; x86_shl64) ; x86_xor
+  = id * n.1 * id ; id * x86_shl64 ; bxor by x86_xor_def
+  = id * x86_bit64 ; bxor by -x86_bit64_def
+  = id * x86_bit64 ; x86_xor by -x86_xor_def
+  = x86_btc64 by -x86_btc64_def
+rewrite turn_bit_l : (n.1 * id ; x86_shl64) * id ; x86_xor
+  = sw ; id * n.1 * id ; id * x86_shl64 ; x86_xor by -xor_comm
+  = sw ; id * n.1 * id ; id * x86_shl64 ; bxor by x86_xor_def
+  = sw ; id * x86_bit64 ; bxor by -x86_bit64_def
+  = sw ; id * x86_bit64 ; x86_xor by -x86_xor_def
+  = sw ; x86_btc64 by -x86_btc64_def
+
+# --- -1 with a bit turned around is all ones but that bit
+rewrite clear_turned_r : id * (n.m1 * id ; x86_btc64) ; x86_and
+  = id * n.m1 * id ; id * x86_btc64 ; band by x86_and_def
+  = id * n.1 * n.m1 * id ; id * id * sw ; id * x86_shl64 * id ; id * x86_xor ; band by -turn_bit_l
+  = id * n.1 * n.m1 * id ; id * id * sw ; id * x86_shl64 * id ; id * bxor ; band by x86_xor_def
+  = id * x86_bit64 * n.m1 ; id * bxor ; band by -x86_bit64_def
+  = id * x86_bit64 * n.m1 ; id * x86_xor ; band by -x86_xor_def
+  = id * x86_bit64 * n.m1 ; id * x86_xor ; x86_and by -x86_and_def
+  = x86_btr64 by -x86_btr64_def
+rewrite clear_turned_l : (n.m1 * id ; x86_btc64) * id ; x86_and
+  = n.m1 * id * id ; x86_btc64 * id ; band by x86_and_def
+  = n.1 * id * n.m1 * id ; x86_shl64 * id * id ; x86_xor * id ; band by -turn_bit_l
+  = n.1 * id * n.m1 * id ; x86_shl64 * id * id ; x86_xor * id ; x86_and by -x86_and_def
+  = sw ; x86_btr64 by clear_bit_l
+
+# --- only the last 6 bits of k count
+rule bts_far : id * x86_low8 ; x86_bts64 = x86_bts64
+rule btr_far : id * x86_low8 ; x86_btr64 = x86_btr64
+rule btc_far : id * x86_low8 ; x86_btc64 = x86_btc64
+
+# --- x >> k & 1 is bit k, for a k that is only known when the program runs
+rule test_bit_r : id * x86_low8 ; x86_shr64 ; id * n.1 ; x86_and = x86_bt64
+rule test_bit_l : id * x86_low8 ; x86_shr64 ; n.1 * id ; x86_and = x86_bt64
+rule zero8_bt : x86_bt64 ; x86_zero8 = x86_bt64

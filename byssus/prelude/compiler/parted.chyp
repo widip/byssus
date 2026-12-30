@@ -1,0 +1,68 @@
+# Where two ways to build a loop's input differ.
+#
+# A tree is ? for a value that is left open, or (box . the trees for its inputs).
+#
+#     parted.stores : memory -> the list of its stores, the last one first, as (box . (address . 0)), or 0 where the
+#                     address is not known
+#     parted.where  : tree, tree -> (what to do . the way to the first place where they differ), or 0 if they are the same.
+#                     open: leave that value open. stores: there are other stores. grows: nothing helps
+import lib.run
+import lib.list
+import lib.bits
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen s.grows : 0 -> 1
+gen s.open : 0 -> 1
+gen s.stores : 0 -> 1
+gen s.x86_store8 : 0 -> 1
+gen s.x86_store16 : 0 -> 1
+gen s.x86_store32 : 0 -> 1
+gen s.x86_store64 : 0 -> 1
+
+# used before they are defined
+gen parted.stores : 1 -> 1
+gen parted.from : 1 -> 1
+gen parted.each : 1 -> 1
+gen quote.parted.none : 0 -> 1
+gen quote.parted.store.at : 0 -> 1
+gen quote.parted.stores.more : 0 -> 1
+gen quote.parted.here : 0 -> 1
+gen quote.parted.next : 0 -> 1
+gen quote.parted.each.look : 0 -> 1
+gen quote.parted.inputs : 0 -> 1
+gen quote.parted.other : 0 -> 1
+gen quote.parted.stored : 0 -> 1
+gen quote.parted.box : 0 -> 1
+gen quote.parted.trees : 0 -> 1
+gen quote.parted.open : 0 -> 1
+gen quote.parted.differ : 0 -> 1
+
+def parted.none = del ; n.0
+let parted.either = copy ; (fst ; pairp) * (snd ; pairp)
+
+# ------------------------------------------------------------ a store is (box . (value . (address . (memory . 0))))
+let parted.at = snd ; snd ; fst
+let parted.before = snd ; snd ; snd ; fst
+let parted.is.store = fst ; copy ; (copy ; (id * s.x86_store8 ; eq) * (id * s.x86_store16 ; eq) ; bor) * (copy ; (id * s.x86_store32 ; eq) * (id * s.x86_store64 ; eq) ; bor) ; bor
+def parted.store.at = copy ; fst * (parted.at ; fst ; id * n.0 ; cons) ; cons
+let parted.store = copy ; ((parted.at ; pairp) * quote.parted.store.at * quote.parted.none ; ite) * id ; run
+def parted.stores.more = copy ; parted.store * (parted.before ; parted.stores) ; cons
+def parted.stores = copy ; (parted.is.store * quote.parted.stores.more * quote.parted.none ; ite) * id ; run
+
+# ------------------------------------------------------------ (tree . tree)
+def parted.open   = del ; s.open * n.0 ; cons
+def parted.stored = del ; s.stores * n.0 ; cons
+# --- the same box: the first input that differs. (what was found there, or 0 . (which input . (inputs . inputs)))
+def parted.here = copy ; (fst ; fst) * (copy ; (snd ; fst) * (fst ; snd) ; cons) ; cons
+def parted.next = snd ; copy ; (fst ; id * n.1 ; add) * (snd ; copy ; (fst ; snd) * (snd ; snd) ; cons) ; cons ; parted.each
+def parted.each.look = copy ; (snd ; copy ; (fst ; fst) * (snd ; fst) ; cons ; parted.from) * id ; cons ; copy ; (fst * quote.parted.here * quote.parted.next ; ite) * id ; run
+def parted.each = copy ; ((snd ; parted.either ; band) * quote.parted.each.look * quote.parted.none ; ite) * id ; run
+def parted.inputs = copy ; (fst ; snd) * (snd ; snd) ; cons ; n.0 * id ; cons ; parted.each
+# --- another box: a constant can be left open, but not something that is made
+def parted.other = copy ; (fst ; snd ; pairp) * (snd ; snd ; pairp) ; bor ; (id * s.grows * s.open ; ite) * n.0 ; cons
+def parted.box   = copy ; ((copy ; (fst ; fst) * (snd ; fst) ; eq) * quote.parted.inputs * quote.parted.other ; ite) * id ; run
+def parted.trees = copy ; ((copy ; (fst ; parted.stores) * (snd ; parted.stores) ; eq) * quote.parted.box * quote.parted.stored ; ite) * id ; run
+def parted.differ = copy ; ((parted.either ; band) * quote.parted.trees * quote.parted.open ; ite) * id ; run
+def parted.from  = copy ; ((unpair ; eq) * quote.parted.none * quote.parted.differ ; ite) * id ; run
+def parted.where = cons ; parted.from

@@ -1,0 +1,108 @@
+# Memory, registers and arrays, as byssus has them for x86-64, are lenses.
+#
+# place(A, N) is the lens of N bytes at address A, low_8 and low_16 are the low bits of a register, and entry(I) is a place of an array.
+# What is said here of these lenses is not proved: the test in tests/test_lenses.py compares both sides on random values. The rules below, which byssus
+# takes on trust one by one, follow.
+import lenses.laws.given
+import numbers.cuts.given
+
+gen peek : 2 -> 1
+gen cons : 2 -> 1
+gen place : 2 -> 1
+gen poke : 2 -> 1
+gen n_2 : 0 -> 1
+gen n_4 : 0 -> 1
+gen tidied : 1 -> 1
+gen low_8 : 0 -> 1
+gen low_16 : 0 -> 1
+gen array_at : 2 -> 1
+gen entry : 1 -> 1
+gen array_put : 3 -> 1
+
+# ------------------------------------------------------------ definitions
+# x86_load64(x, y) = peek(cons(x, n_8), y)
+def x86_load64 = id * n_8 * id ; cons * id ; peek
+# x86_store64(x, y, z) = poke(cons(cons(y, n_8), x), z)
+def x86_store64 = sw * id ; id * n_8 * id * id ; cons * id * id ; cons * id ; poke
+# x86_load8(x, y) = peek(cons(x, n_1), y)
+def x86_load8 = id * n_1 * id ; cons * id ; peek
+# x86_load16(x, y) = peek(cons(x, n_2), y)
+def x86_load16 = id * n_2 * id ; cons * id ; peek
+# x86_load32(x, y) = peek(cons(x, n_4), y)
+def x86_load32 = id * n_4 * id ; cons * id ; peek
+# x86_store8(x, y, z) = poke(cons(cons(y, n_1), x), z)
+def x86_store8 = sw * id ; id * n_1 * id * id ; cons * id * id ; cons * id ; poke
+# x86_store16(x, y, z) = poke(cons(cons(y, n_2), x), z)
+def x86_store16 = sw * id ; id * n_2 * id * id ; cons * id * id ; cons * id ; poke
+# x86_store32(x, y, z) = poke(cons(cons(y, n_4), x), z)
+def x86_store32 = sw * id ; id * n_4 * id * id ; cons * id * id ; cons * id ; poke
+# x86_memory(x) = x86_store64(x86_load64(n_0, x), n_0, x)
+def x86_memory = n_0 * n_0 * copy ; id * sw * id ; x86_load64 * id * id ; x86_store64
+
+# ------------------------------------------------------------ axioms
+# peek(cons(x, y), z) = get(place(x, y), z)
+rule peek_is : cons * id ; peek = place * id ; get
+# poke(cons(cons(x, y), z), w) = put(place(x, y), z, w)
+rule poke_is : cons * id * id ; cons * id ; poke = place * id * id ; put
+# get(place(x, n_1), put(place(x, n_1), y, z)) = wrap(n_8, y)
+rule read_1 : n_1 * copy * n_1 * id * id ; sw * id * id * id * id ; place * place * id * id ; id * put ; get = id * sw ; n_8 * del * del * id ; wrap
+# get(place(x, n_2), put(place(x, n_2), y, z)) = wrap(n_16, y)
+rule read_2 : n_2 * copy * n_2 * id * id ; sw * id * id * id * id ; place * place * id * id ; id * put ; get = id * sw ; n_16 * del * del * id ; wrap
+# get(place(x, n_4), put(place(x, n_4), y, z)) = wrap(n_32, y)
+rule read_4 : n_4 * copy * n_4 * id * id ; sw * id * id * id * id ; place * place * id * id ; id * put ; get = id * sw ; n_32 * del * del * id ; wrap
+# get(place(x, n_8), put(place(x, n_8), y, z)) = wrap(n_64, y)
+rule read_8 : n_8 * copy * n_8 * id * id ; sw * id * id * id * id ; place * place * id * id ; id * put ; get = id * sw ; n_64 * del * del * id ; wrap
+# put(place(x, n_1), get(place(x, n_1), y), y) = tidied(y)
+rule tidy_1 : n_1 * copy * n_1 * copy ; sw * id * id * id * id ; place * place * id * id ; id * get * id ; put = del * tidied
+# put(place(x, n_2), get(place(x, n_2), y), y) = tidied(y)
+rule tidy_2 : n_2 * copy * n_2 * copy ; sw * id * id * id * id ; place * place * id * id ; id * get * id ; put = del * tidied
+# put(place(x, n_4), get(place(x, n_4), y), y) = tidied(y)
+rule tidy_4 : n_4 * copy * n_4 * copy ; sw * id * id * id * id ; place * place * id * id ; id * get * id ; put = del * tidied
+# put(place(x, n_8), get(place(x, n_8), y), y) = tidied(y)
+rule tidy_8 : n_8 * copy * n_8 * copy ; sw * id * id * id * id ; place * place * id * id ; id * get * id ; put = del * tidied
+# mod(x, n_256) = get(low_8, x)
+rule low_8_is : id * n_256 ; mod = low_8 * id ; get
+# mod(x, n_65536) = get(low_16, x)
+rule low_16_is : id * n_65536 ; mod = low_16 * id ; get
+# x86_put8(x, y) = put(low_8, y, x)
+rule put_8_is : x86_put8 = sw ; low_8 * id * id ; put
+# x86_put16(x, y) = put(low_16, y, x)
+rule put_16_is : x86_put16 = sw ; low_16 * id * id ; put
+# get(low_8, put(low_8, x, y)) = mod(x, n_256)
+rule read_low_8 : low_8 * low_8 * id * id ; id * put ; get = id * del * n_256 ; mod
+# get(low_16, put(low_16, x, y)) = mod(x, n_65536)
+rule read_low_16 : low_16 * low_16 * id * id ; id * put ; get = id * del * n_65536 ; mod
+# put(low_8, x, n_0) = mod(x, n_256)
+rule empty_8 : low_8 * id * n_0 ; put = id * n_256 ; mod
+# put(low_16, x, n_0) = mod(x, n_65536)
+rule empty_16 : low_16 * id * n_0 ; put = id * n_65536 ; mod
+# array_at(x, y) = get(entry(y), x)
+rule at_is : array_at = sw ; entry * id ; get
+# array_put(x, y, z) = put(entry(y), z, x)
+rule array_put_is : array_put = sw * id ; entry * id * id ; id * sw ; put
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.peek : peek ; copy = copy * copy ; sw[0, 2, 1, 3] ; peek * peek
+rule drop.peek : peek ; del = del * del
+rule dup.cons : cons ; copy = copy * copy ; sw[0, 2, 1, 3] ; cons * cons
+rule drop.cons : cons ; del = del * del
+rule dup.place : place ; copy = copy * copy ; sw[0, 2, 1, 3] ; place * place
+rule drop.place : place ; del = del * del
+rule dup.poke : poke ; copy = copy * copy ; sw[0, 2, 1, 3] ; poke * poke
+rule drop.poke : poke ; del = del * del
+rule dup.n_2 : n_2 ; copy = n_2 * n_2
+rule drop.n_2 : n_2 ; del = id0
+rule dup.n_4 : n_4 ; copy = n_4 * n_4
+rule drop.n_4 : n_4 ; del = id0
+rule dup.tidied : tidied ; copy = copy ; tidied * tidied
+rule drop.tidied : tidied ; del = del
+rule dup.low_8 : low_8 ; copy = low_8 * low_8
+rule drop.low_8 : low_8 ; del = id0
+rule dup.low_16 : low_16 ; copy = low_16 * low_16
+rule drop.low_16 : low_16 ; del = id0
+rule dup.array_at : array_at ; copy = copy * copy ; sw[0, 2, 1, 3] ; array_at * array_at
+rule drop.array_at : array_at ; del = del * del
+rule dup.entry : entry ; copy = copy ; entry * entry
+rule drop.entry : entry ; del = del
+rule dup.array_put : array_put ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; array_put * array_put
+rule drop.array_put : array_put ; del = del * del * del

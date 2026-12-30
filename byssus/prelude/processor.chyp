@@ -1,0 +1,46 @@
+# A processor whose state has the program counter in it, as any other register.
+#
+# The state is a pair (counter . rest). The code is a list of pairs (address . instruction), and an instruction is a program
+#
+#     (counter . rest) -> (next counter . rest)
+#
+# that gets its own address as the counter. Most of them add their size to it, a jump gives another address, and it makes no
+# difference if that address was written in the program or worked out. Counter 0 means that the program has stopped, and the
+# rest is then its answer. Nothing here is about x86-64: that is in x86/system/counter.chyp, and `byssus execute --counter` makes
+# the code from an assembly file. What is proved about these boxes is in processor_laws.chyp.
+import lib.stateful
+
+gen n.m1 : 0 -> 1
+gen quote.pc.nowhere : 0 -> 1
+gen quote.pc.more : 0 -> 1
+gen quote.pc.stopped : 0 -> 1
+gen quote.pc.process : 0 -> 1
+gen pc.run : 2 -> 1
+gen n.4 : 0 -> 1
+
+let pc.unpair = copy ; fst * snd
+
+# ------------------------------------------------------------ one step
+# where there is no code, the program stops and answers -1
+def pc.nowhere = del ; n.0 * n.m1 ; cons
+# a conditional jump that does not jump: the counter is right already
+def pc.on = id
+# --- counter, code -> the instruction there
+def pc.fetch = assoc ; copy * quote.pc.nowhere ; ite
+# --- state, code -> next state
+def pc.step = copy * id ; sw * id ; id * sw ; (fst * id ; pc.fetch) * id ; run
+
+# an instruction of 4 bytes that does nothing
+def pc.skip.one = pc.unpair ; (id * n.4 ; add) * id ; cons
+
+# ------------------------------------------------------------ the same, as a process of chapter 7
+# The state of the processor is its state, the code is its input, and its output is the next counter, which says what to give
+# it next. The code comes in at every step, so it may be another one each time.
+# (state . code) -> (next state . next counter)
+def pc.process = pc.unpair ; pc.step ; copy ; id * fst ; cons
+
+# ------------------------------------------------------------ until it stops
+# --- state, code -> answer. If the program never stops, neither does this
+def pc.stopped = fst ; snd
+def pc.more = pc.unpair ; id * copy ; pc.step * id ; pc.run
+def pc.run = cons ; copy ; ((fst ; fst) * quote.pc.more * quote.pc.stopped ; ite) * id ; run

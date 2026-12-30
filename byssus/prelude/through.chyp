@@ -1,0 +1,31 @@
+# A process inside a larger state.
+#
+# A part says where a small state is inside a larger one. It is a lens, written as a value: the pair (get . put) of two programs
+#
+#     get : whole -> part
+#     put : (part . whole) -> the whole with this part
+#
+# state.through makes a process on the whole of a process on the part: it gets the part, does one step, and puts the next
+# state back. So the process can be written without knowing where its state is kept.
+# What is proved about these boxes is in through_laws.chyp.
+import lib.stateful
+import lib.category.lens.pair
+
+gen quote.state.through.step : 0 -> 1
+gen quote.part.first.get : 0 -> 1
+gen quote.part.first.put : 0 -> 1
+gen quote.part.second.get : 0 -> 1
+gen quote.part.second.put : 0 -> 1
+
+# ((part . process) . (whole . input)) -> (next whole . output)
+def state.through.step = unpair ; unpair * unpair ; unpair * id * copy * id ; sw[1, 2, 0, 3, 5, 4] ; id * id * run * id * id ; id * state.step.of * id ; id * id * sw ; id * cons * id ; run * id ; cons
+# --- part, process on the part -> process on the whole
+def state.through = quote.state.through.step * cons ; pev
+
+# --- the two halves of a pair, which are lenses: lib/category/lens/pair.chyp proves the three laws. For a place of an array see array_part.chyp, and for a word of memory memory_part.chyp
+def part.first.get = first.get
+def part.first.put = unpair ; first.put
+def part.first = quote.part.first.get * quote.part.first.put ; cons
+def part.second.get = second.get
+def part.second.put = unpair ; second.put
+def part.second = quote.part.second.get * quote.part.second.put ; cons

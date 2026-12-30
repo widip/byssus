@@ -1,0 +1,43 @@
+import relations.single.given
+
+# or(only(x), x) = x
+rule only_part : copy ; only * id ; or
+  = id
+
+# or(only(x), inside(turn(only(x)), same)) = inside(turn(only(x)), same)
+rule only_apart : same * copy ; sw * id ; only * id * only ; id * id * turn ; id * sw ; id * inside ; or
+  = only * same ; turn * id ; inside
+
+# or(then(turn(only(x)), only(x)), same) = same
+rule only_one : same * copy ; sw * id ; only * id * only ; turn * id * id ; id * sw ; then * id ; or
+  = same * del
+
+# or(then(turn(x), only(x)), same) = same
+rule only_match : same * copy ; sw * id ; turn * id * only ; id * sw ; then * id ; or
+  = same * del
+
+# then(turn(x), and(y, not(then(x, all)))) = not(all)
+rule gap : copy * id * all ; id * sw * id ; turn * id * then ; id * id * not ; id * and ; then
+  = all * del * del ; not
+
+# then(turn(and(x, not(then(y, all)))), y) = not(all)
+rule gap_turn : id * all * copy ; id * sw * id ; id * then * id ; id * not * id ; and * id ; turn * id ; then
+  = all * del * del ; not
+
+# or(then(turn(x), x), then(turn(or(x, y)), or(x, y))) = then(turn(or(x, y)), or(x, y))
+rule both_less : copy * copy ; turn * copy * id * id ; then * copy * id * id ; id * id * sw * id ; id * or * or ; id * turn * id ; id * then ; or
+  = copy * copy ; id * sw * id ; or * or ; turn * id ; then
+
+# or(then(turn(and(only(x), y)), and(only(x), y)), same) = same
+rule only_less : copy * same * copy ; id * id * sw * id ; only * only * id * id * id ; id * sw * sw ; and * and * id ; turn * id * id ; then * id ; or
+  = same * del * del
+
+# or(then(turn(other(only(x), only(y))), other(only(x), only(y))), same) = same
+rule other_one : same * copy * copy ; sw * sw * id ; only * id * only * only * only ; id * sw * id * id ; other * id * other ; turn * id * id ; id * sw ; then * id ; or
+  = same * del * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.only : only ; copy = copy ; only * only
+rule drop.only : only ; del = del
+rule dup.other : other ; copy = copy * copy ; sw[0, 2, 1, 3] ; other * other
+rule drop.other : other ; del = del * del

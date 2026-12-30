@@ -1,0 +1,51 @@
+# Why the steps of a supercompiler after Turchin (turchin.chyp, and the growing calls in supercompiler.chyp) are allowed,
+# as laws about composition. A configuration is a diagram: values for the variables, a shape, a call, and what waits.
+import lib.laws
+
+gen values : 1 -> 2       # what the variables are
+gen shape : 2 -> 1        # the shape of an input with two variables
+gen general : 3 -> 1      # a more general shape
+gen rest : 2 -> 3         # how the first is an instance of the second
+gen call : 1 -> 1
+gen waits : 1 -> 1
+
+# Turning a configuration into a function of its variables is only putting brackets around it.
+theorem fold : (values ; shape) ; call = values ; (shape ; call)
+proof
+  apply refl
+qed
+# Generalizing: if the shape is an instance of a general one, the function made for the general one will do. So comparing
+# calls and choosing what to forget (sc.grow, sc.meet) can make the result larger or slower, but never wrong.
+rule instance : shape = rest ; general
+rewrite generalize :
+  values ; shape ; call
+  = (values ; rest) ; (general ; call) by instance
+# Cutting: a call and what waits for it can be one function, or two.
+theorem cut : values ; (shape ; call ; waits) = (values ; (shape ; call)) ; waits
+proof
+  apply refl
+qed
+
+# What waits for a test can go into both of its branches. The law is ite_comp.
+gen quote.waits : 0 -> 1
+rule run_waits : quote.waits * id ; run = waits
+rewrite into_branches :
+  ite * id ; run ; waits
+  = ite * id ; quote.waits * run ; run by -run_waits
+  = ite * quote.waits * id ; comp * id ; run by -run_comp
+  = id * id * id * (quote.waits ; copy) * id ; id * id * sw * id * id ; id * comp * comp * id ; ite * id ; run by ite_comp
+
+# What a test has shown: where x = v, v will do for x.
+# test, x, v, other: x if they are equal, and otherwise the other
+rule learn_eq :
+  copy * copy * id ; id * sw * id * id ; eq * id * del * id ; ite
+  = copy * copy * id ; id * sw * id * id ; eq * del * id * id ; ite
+
+# And a test that said no: a choice is 0 in its second branch, so the same test there gives 0.
+# choice, x: x, or the choice itself when it is 0
+rule ite_zero : copy * id ; id * sw ; ite = id * id * n.0 ; ite
+# x, v, y: y if they are equal, and otherwise whether they are equal
+rewrite learn_not :
+  copy * copy * id ; id * sw * id * id ; eq * eq * id ; id * sw ; ite
+  = eq * id ; copy * id ; id * sw ; ite by -copy_eq
+  = eq * id * n.0 ; ite by ite_zero

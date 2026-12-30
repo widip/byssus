@@ -1,0 +1,19 @@
+# The low 8 or 16 bits of a register are a lens (see pair.chyp): reading them fills up with zeros, and writing them keeps
+# the other bits, as `movb` and `movw` do.
+#
+#     get = x86_zero8        put = x86_put8         old register, new bits -> register
+#
+# Reading what was just put gives the low bits of it, because the new value may have more. The first law is one of the optimizer's
+# rules. The other two are not proved: `byssus check` runs both sides, and z3 finds that they hold for all numbers of 64 and of 100 bits.
+# The third holds for a number, so it is stated for a register: a pair has no bits to put back.
+import lib.x86.registers.width
+
+rewrite byte_put_get : x86_put8 ; x86_zero8
+  = del * x86_zero8 by zero8_put8
+rule byte_put_put : x86_put8 * id ; x86_put8 = id * del * id ; x86_put8
+rule byte_get_put : x86_low64 ; copy ; id * x86_zero8 ; x86_put8 = x86_low64
+
+rewrite short_put_get : x86_put16 ; x86_zero16
+  = del * x86_zero16 by zero16_put16
+rule short_put_put : x86_put16 * id ; x86_put16 = id * del * id ; x86_put16
+rule short_get_put : x86_low64 ; copy ; id * x86_zero16 ; x86_put16 = x86_low64
