@@ -60,6 +60,17 @@ def half = copy ; ((fst ; n.1 * id ; lt) * quote.half.more * quote.half.end ; it
 def main = del * copy * id ; id * (id * n.2 * id ; argument) ; sw * id ; id * ((id * n.8 ; add) * id ; read.word ; file.map ; id * del * id) ; id * id * copy ; id * id * fst * id ; half.pack * id ; half * id ; print
 '''
 
+# every call that ends gives a pair, and + takes it for 0: with depth 8 these are the answers of the parts
+ENDS = '''import lib.process
+gen f : 1 -> 1
+gen quote.f.more : 0 -> 1
+gen quote.f.end : 0 -> 1
+def f.end = snd ; id * n.3 ; cons
+def f.more = copy ; (copy ; (fst ; id * n.1 ; sub) * (snd ; id * n.2 ; mul) ; cons ; f) * (copy ; (fst ; id * n.1 ; sub) * (snd ; id * n.2 ; mul ; id * n.1 ; add) ; cons ; f) ; copy * copy ; id * sw * id ; (fst * snd ; add) * add ; add
+def f = copy ; ((fst ; n.0 * id ; lt) * quote.f.more * quote.f.end ; ite) * id ; run
+def main = one.argument ; (id * n.1 ; cons ; f) * id ; print
+'''
+
 
 def built(folder, capsys, text, *options, shared=True):
     folder.mkdir(exist_ok=True)
@@ -99,6 +110,12 @@ def test_grouping_stays(tmp_path, capsys):
 def test_pairs(tmp_path, capsys):
     p = built(tmp_path, capsys, LEAVES)
     assert [answer(p, str(n)) for n in (0, 3, 20)] == [str(2 ** n - 1) for n in (0, 3, 20)]
+
+
+def test_a_part_that_ends_with_a_pair(tmp_path, capsys):
+    """fst and = can tell a pair from the number 0, so the pair can't be kept as a number."""
+    p = built(tmp_path, capsys, ENDS, '--threads', '4')
+    assert [answer(p, str(n)) for n in (1, 2, 7, 8, 9)] == ['5', '16', '12416', '49408', '197120']
 
 
 def test_memory(tmp_path, capsys):
