@@ -349,13 +349,13 @@ def try_rule(prog: Loaded, rt: Runtime, rule: Rule, runs: int = RUNS, close: int
             wait = SECONDS if not slow else SECONDS / 20         # most rules on large numbers count up to them, so don't wait each time
             left = answer(rt, sides[0], x, wait)
             right = answer(rt, sides[1], x, wait) if left is not NoAnswer or not slow else left
+            if not slow and (left is NoAnswer) != (right is NoAnswer):
+                if left is NoAnswer:
+                    left = answer(rt, sides[0], x, AGAIN)
+                else:
+                    right = answer(rt, sides[1], x, AGAIN)
         except RunError:
             continue
-        if not slow and (left is NoAnswer) != (right is NoAnswer):
-            if left is NoAnswer:
-                left = answer(rt, sides[0], x, AGAIN)
-            else:
-                right = answer(rt, sides[1], x, AGAIN)
         given = show_inputs(args, 80) or 'no input'
         if left is NoAnswer or right is NoAnswer:
             slow += 1

@@ -9,7 +9,7 @@ import pytest
 from byssus import check
 from byssus.check import check_file, one_sided, quick, try_rule
 from byssus.loader import load
-from byssus.runtime import Runtime
+from byssus.runtime import RunError, Runtime
 from byssus.specialize import PRELUDE
 
 HERE = Path(__file__).parent
@@ -125,7 +125,8 @@ rewrite here :
     assert 'one_side only holds' in said[1]
 
 
-def test_a_pause_of_the_machine(tmp_path, monkeypatch):
+@pytest.mark.parametrize('then', ['an answer', 'an error'])
+def test_a_pause_of_the_machine(tmp_path, monkeypatch, then):
     """A busy machine can stop for longer than one input may take. That says nothing about the rule."""
     shutil.copytree(PRELUDE, tmp_path / 'lib')
     prog = load(str(tmp_path / 'lib/x86/arithmetic/pick_checked.chyp'))
@@ -135,6 +136,8 @@ def test_a_pause_of_the_machine(tmp_path, monkeypatch):
         calls.append(1)
         if len(calls) == 5:
             time.sleep(1.5 * check.SECONDS)
+        if len(calls) == 7 and then == 'an error':       # the one that got more time
+            raise RunError('nobody has no definition')
         return real(*given)
     monkeypatch.setattr(check, 'outcome', paused)
     assert try_rule(prog, Runtime(prog), prog.state.rules['pick_add']) == ('held', '')
