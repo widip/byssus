@@ -1037,7 +1037,8 @@ the errors, and the status is 0 if the last line went well. `byssus run FILE.chy
 same as the part in Python does. But numbers have 64 bits: when one doesn't fit, it says so and stops, where Python goes on.
 
 There is one interpreter: `lib/interpreter.chyp`, which native programs also have inside for programs that they make while they run. The shell turns every
-definition that it reads into a program for it, see `machine.chyp`.
+definition that it reads into a program for it, see `machine.chyp`. The boxes that this interpreter does not have, `wrap`, `shl`, `shr`, `peek`, `poke` and
+`checked`, are definitions there and in `memory.chyp`. So the memory of a program is a list here, as in Python, and not the memory of the process.
 
 The program needs Linux on x86-64, and nothing else: no libraries, and no instruction that a processor of that kind may lack. It reserves 1.3 GB of
 addresses, but uses memory only as answers need it. `python examples/shell/release.py FOLDER` makes the file for a release, and
@@ -1046,8 +1047,9 @@ addresses, but uses memory only as answers need it. `python examples/shell/relea
 The program made that way carries the whole prelude: a file with `import lib.app` works in an empty folder. A `lib/` next to the file goes first. Compiled
 by hand, as above, it carries nothing, unless you write the prelude into the source before: `python prelude.py .`. For `:check`, the proofs still need `lib/`.
 
-What it does not do: it does not check proofs itself, numbers have 64 bits, types are numbers or names with `*` between, and there are no boxes for files and
-memory. It is tested against `byssus run`, and nothing about it is proved.
+What it does not do: it does not check proofs itself, numbers have 64 bits, types are numbers or names with `*` between, and there are no boxes for files,
+which `byssus run` doesn't have either. A sum that is cut to 64 bits with `wrap` has to fit in 64 bits before. It is tested against `byssus run`, and
+nothing about it is proved.
 
 ## How it follows Programs as Diagrams
 

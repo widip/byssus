@@ -94,7 +94,7 @@ writes a page with one diagram for each step.
 
 `check`, `compile` and the other commands need the Python part, which is what the line at the top installs. The native program starts it when it is there.
 It is tested, not proved, and tried on Linux 6.18 only. Numbers in it have 64 bits. The Python part goes on with larger ones, and is what the tests compare the interpreter with.
-The native program also lacks the boxes `wrap`, `shl`, `shr`, `peek` and `poke`, so a definition that needs them stops there with a message. `byssus run` of the Python part then runs it itself.
+A sum that `wrap` cuts to 64 bits has to fit in 64 bits before, or the native program stops with a message.
 A program that looks inside another one, with `body` or `fst`, may see it written in another way there than in Python. The supercompiler does look, so the programs that it makes there can be larger; they give the same answers.
 
 ## Make the same files again

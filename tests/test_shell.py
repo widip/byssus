@@ -400,3 +400,72 @@ def test_the_parts_of_what_is_no_pair(ask, tmp_path):
         for x, value in (('n.7', 7), ('n.0', 0), ('n.7 * n.0 ; cons', (7, 0)), ('n.0 * (n.7 * n.0 ; cons) ; cons', (0, (7, 0)))):
             assert ask('run', 'parts.chyp', name, x) == (0, show_value(rt.call(name, [value]), 10 ** 9) + '\n', '')
         assert ask('run', 'parts.chyp', name, 's.red')[1] == ask('run', 'parts.chyp', name, 'n.7')[1]
+
+
+BITS = """gen wrap : 2 -> 1
+gen shl : 2 -> 1
+gen shr : 2 -> 1
+gen peek : 2 -> 1
+gen poke : 2 -> 1
+gen stop : 1 -> 1
+gen checked : 3 -> 1
+gen copy : 1 -> 2
+gen fst : 1 -> 1
+gen snd : 1 -> 1
+gen pairp : 1 -> 1
+gen cons : 2 -> 1
+gen ite : 3 -> 1
+gen run : 2 -> 1
+gen quote.halt : 0 -> 1
+gen quote.go : 0 -> 1
+gen quote.risky : 0 -> 1
+gen quote.twice : 0 -> 1
+def bits.wrap = wrap
+def bits.shl = shl
+def bits.shr = shr
+def bits.peek = peek
+def bits.poke = poke
+def halt = stop
+def go = snd
+def risky = copy ; (fst ; copy ; (pairp * quote.go * quote.halt ; ite) * id ; run) * snd ; cons
+def twice = quote.risky * (copy ; fst * snd) ; checked
+def once.checked = quote.risky * id * id ; checked
+def twice.checked = quote.twice * id * id ; checked
+"""
+
+
+def test_bits_and_memory_and_checked(ask, tmp_path):
+    """The boxes that the interpreter of the library does not have. They are definitions in examples/shell/memory.chyp and machine.chyp."""
+    (tmp_path / 'bits.chyp').write_text(BITS)
+    rt = Runtime(load(str(tmp_path / 'bits.chyp')))
+    pick = random.Random(5)
+
+    def number():
+        return pick.choice([0, 1, -1, 255, pick.randrange(-300, 300), pick.randrange(-2 ** 63, 2 ** 63), -2 ** pick.randrange(64)])
+
+    def place():
+        return pick.choice([(pick.randrange(-9, 30), pick.randrange(-1, 10)), (8 * pick.randrange(-1, 4), 8), 0])
+
+    def memory():
+        m = 0
+        for _ in range(pick.randrange(6)):
+            m = ((place(), number()), m)
+        return m
+    inputs = {'bits.wrap': lambda: (pick.choice([pick.randrange(-2, 70), 63, 64, 65536, 65537]), number()), 'bits.shl': lambda: (number(), pick.randrange(-3, 70)),
+              'bits.shr': lambda: (number(), pick.randrange(-3, 70)), 'bits.peek': lambda: (place(), memory()), 'bits.poke': lambda: ((place(), number()), memory()),
+              'once.checked': lambda: (pick.choice([number() // 4, (3, 4)]), (1, 2)), 'twice.checked': lambda: (pick.choice([number() // 4, (3, 4)]), 5)}
+    for name, given in inputs.items():
+        for _ in range(40):
+            xs = given()
+            want = rt.call(name, list(xs))
+            code, out, err = ask('run', 'bits.chyp', name, *(show_value(x, 10 ** 9) for x in xs))
+            if type(want) is int and not -2 ** 63 <= want < 2 ** 63:
+                assert (code, err) == (1, 'a number does not fit in 64 bits\n')
+            else:
+                assert (code, out) == (0, show_value(want, 10 ** 9) + '\n'), (name, xs)
+
+
+def test_checked_catches_only_stop(ask, tmp_path):
+    (tmp_path / 'bits.chyp').write_text(BITS + 'gen mul : 2 -> 1\ngen quote.large : 0 -> 1\ndef large = copy ; fst * fst ; mul\n')
+    assert ask('bits.chyp', '-c', 'quote.large * n.4294967296 * n.0 ; checked') == (1, '', 'a number does not fit in 64 bits\n')
+    assert ask('bits.chyp', '-c', 'n.m123456789 ; halt') == (1, '', 'the program stopped with n.m123456789\n')
