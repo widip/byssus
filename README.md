@@ -116,14 +116,16 @@ and the searcher again and compares. It leaves out two files: the long proofs, w
 | `compile` | make a Linux program, without libc. `--release` runs the strongest supercompiler first. Calls that stand side by side are shared over the cores; `--threads 1` turns that off |
 | `specialize` | fix the first inputs, with a supercompiler that is itself a chyp program |
 | `mutate` | break a program on purpose, to see whether its tests notice |
-| `optimize` | rewrite x86-64 assembly from a C compiler |
+| `optimize` | rewrite x86-64 assembly, from any compiler or by hand |
 | `equal` | prove two assembly functions equal, such as gcc's and clang's |
 
 `loop`, `execute`, `discover` and `asm` are in the [manual](docs/manual.md), with all details and limits.
 
-## byssus also optimizes what gcc wrote
+## byssus also optimizes arbitrary assembly
 
-`power(n, x)` from `gcc -O0`, 27 instructions with a loop, for `n = 5`:
+The function can come from any compiler, or from you. byssus refuses what it can't read, such as an instruction it doesn't know.
+
+Here is `power(n, x)` from `gcc -O0`, 27 instructions with a loop, for `n = 5`:
 
     $ byssus optimize examples/assembly/power.s power 5 --as power5
     wrote examples/assembly/power5.chyp: 6 boxes, after 915 rewrites
@@ -142,7 +144,7 @@ ret
 
 `gcc -O3` finds these instructions too, when it knows that n is 5. gcc doesn't give you the proof.
 
-The function can come from any compiler, or from you. `equal` compares two of them, `asm` draws one, and `execute` runs a whole program with a `_start`, one step per
+`equal` compares two functions, `asm` draws one, and `execute` runs a whole program with a `_start`, one step per
 line. [What byssus reads](docs/manual.md#what-there-is-of-x86-64) is a part of x86-64: no floating point, few vector instructions. For an idea of how large a part:
 of the 130 functions of zlib 1.3.1, compiled by `gcc -O2`, byssus reads 37. 58 call a function of another file, 14 jump to a
 computed address, 14 are too large or carry large tables, and 7 have an instruction that byssus doesn't know.
