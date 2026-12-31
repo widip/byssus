@@ -99,9 +99,6 @@ gen quote.spans.box : 0 -> 1
 gen quote.spans.leaf : 0 -> 1
 gen quote.spans.of : 0 -> 1
 
-let spans.no    = id * n.0 ; eq                    # 1 for 0
-let spans.min   = copy * copy ; id * sw * id ; lt * id * id ; ite
-let spans.max   = copy * copy ; id * sw * id ; lt * sw ; ite
 let spans.both  = unpair ; pairp * (fst ; pairp) ; band                      # if both inputs have a span
 let spans.ends  = unpair ; unpair * (fst ; unpair)                               # their ends a, b, c, d
 let spans.cross = id * sw * id                     # a, b, c, d -> a, c, b, d
@@ -122,13 +119,13 @@ def spans.whole = fst ; copy ; pairp * id * spans.full ; ite
 # --- both spans are needed
 def spans.add = copy ; spans.both * (spans.ends ; spans.cross ; add * add ; cons) * n.0 ; ite
 def spans.sub = copy ; spans.both * (spans.ends ; id * id * sw ; spans.cross ; sub * sub ; cons) * n.0 ; ite
-def spans.min64 = copy ; spans.both * (spans.ends ; spans.cross ; spans.min * spans.min ; cons) * n.0 ; ite
-def spans.max64 = copy ; spans.both * (spans.ends ; spans.cross ; spans.max * spans.max ; cons) * n.0 ; ite
+def spans.min64 = copy ; spans.both * (spans.ends ; spans.cross ; smaller.of.two * smaller.of.two ; cons) * n.0 ; ite
+def spans.max64 = copy ; spans.both * (spans.ends ; spans.cross ; larger.of.two * larger.of.two ; cons) * n.0 ; ite
 # --- only for numbers that are not negative
-let spans.positive = spans.ends ; id * del * id * del ; (id * n.0 ; lt) * (id * n.0 ; lt) ; bor ; spans.no
+let spans.positive = spans.ends ; id * del * id * del ; (id * n.0 ; lt) * (id * n.0 ; lt) ; bor ; is.zero
 def spans.mul = copy ; (copy ; spans.both * spans.positive ; band) * (spans.ends ; spans.cross ; mul * mul ; cons) * n.0 ; ite
 # --- one of the last two inputs: from the smallest to the largest
-def spans.choose = snd ; copy ; spans.both * (spans.ends ; spans.cross ; spans.min * spans.max ; cons) * n.0 ; ite
+def spans.choose = snd ; copy ; spans.both * (spans.ends ; spans.cross ; smaller.of.two * larger.of.two ; cons) * n.0 ; ite
 
 # ------------------------------------------------------------ the second input is a number k, the first is from a to b, or any number
 let spans.known = snd ; fst ; copy ; pairp * (unpair ; eq) ; band                 # if it is one number
@@ -137,52 +134,52 @@ let spans.a     = spans.whole ; fst
 let spans.b     = spans.whole ; snd
 let spans.has   = fst ; pairp
 let spans.above = copy ; spans.known * (n.0 * spans.k ; lt) ; band                                  # 0 < k
-let spans.shift = copy ; spans.known * (copy ; (n.m1 * spans.k ; lt) * (spans.k * n.64 ; lt) ; band) ; band      # 0 <= k < 64
+let spans.shift = copy3 ; spans.known * ((n.m1 * spans.k ; lt) * (spans.k * n.64 ; lt) ; band) ; band      # 0 <= k < 64
 let spans.minus = spans.a ; id * n.0 ; lt                                       # if a is negative
 let spans.below = n.0 * (spans.k ; id * n.1 ; sub) ; cons                       # from 0 to k - 1
-let spans.moved = copy ; (copy ; spans.a * spans.k ; shr) * (copy ; spans.b * spans.k ; shr) ; cons
+let spans.moved = copy4 ; (spans.a * spans.k ; shr) * (spans.b * spans.k ; shr) ; cons
 
 def spans.when.below = copy ; (copy ; spans.has * spans.above ; band) * spans.below * n.0 ; ite
 let spans.when.can   = copy ; spans.has * spans.known ; band
-let spans.when.one   = copy ; spans.when.can * (spans.k ; id * n.m9223372036854775808 ; eq ; spans.no) ; band
+let spans.when.one   = copy ; spans.when.can * (spans.k ; id * n.m9223372036854775808 ; eq ; is.zero) ; band
 let spans.up.to      = copy ; id * (spans.k ; id * n.1 ; sub)
-def spans.when.less  = copy ; spans.when.one * (copy ; (spans.up.to ; spans.a * id ; spans.min) * (spans.up.to ; spans.b * id ; spans.min) ; cons) * n.0 ; ite
-def spans.when.not.less = copy ; spans.when.can * (copy ; (copy ; spans.a * spans.k ; spans.max) * (copy ; spans.b * spans.k ; spans.max) ; cons) * n.0 ; ite
+def spans.when.less  = copy ; spans.when.one * (copy ; (spans.up.to ; spans.a * id ; smaller.of.two) * (spans.up.to ; spans.b * id ; smaller.of.two) ; cons) * n.0 ; ite
+def spans.when.not.less = copy ; spans.when.can * (copy4 ; (spans.a * spans.k ; larger.of.two) * (spans.b * spans.k ; larger.of.two) ; cons) * n.0 ; ite
 def spans.and  = copy ; (copy ; spans.known * (n.m1 * spans.k ; lt) ; band) * (n.0 * spans.k ; cons) * n.0 ; ite
 def spans.sar  = copy ; spans.shift * spans.moved * n.0 ; ite
 let spans.shr.minus = n.0 * (n.18446744073709551615 * spans.k ; shr) ; cons
-def spans.shr  = copy ; (copy ; spans.shift * (n.0 * spans.k ; lt) ; band) * (copy ; spans.minus * (copy ; spans.shr.minus * spans.moved) ; ite) * n.0 ; ite
-let spans.shl.can = copy ; (copy ; spans.shift * (spans.k * n.63 ; lt) ; band) * (spans.minus ; spans.no) ; band
+def spans.shr  = copy ; (copy ; spans.shift * (n.0 * spans.k ; lt) ; band) * (copy3 ; spans.minus * spans.shr.minus * spans.moved ; ite) * n.0 ; ite
+let spans.shl.can = copy ; (copy ; spans.shift * (spans.k * n.63 ; lt) ; band) * (spans.minus ; is.zero) ; band
 def spans.shl  = copy ; spans.shl.can * (n.0 * (copy ; spans.b * spans.k ; shl) ; cons) * n.0 ; ite
 def spans.urem = copy ; spans.above * spans.below * n.0 ; ite
 let spans.rem.minus = spans.k ; copy ; (n.1 * id ; sub) * (id * n.1 ; sub) ; cons
-def spans.rem  = copy ; spans.above * (copy ; spans.minus * (copy ; spans.rem.minus * spans.below) ; ite) * n.0 ; ite
-def spans.udiv = copy ; (copy ; spans.above * (spans.minus ; spans.no) ; band) * (copy ; (copy ; spans.a * spans.k ; div) * (copy ; spans.b * spans.k ; div) ; cons) * n.0 ; ite
-def spans.div  = copy ; spans.above * (copy ; (copy ; spans.a * spans.k ; numbers.divide) * (copy ; spans.b * spans.k ; numbers.divide) ; cons) * n.0 ; ite
+def spans.rem  = copy ; spans.above * (copy3 ; spans.minus * spans.rem.minus * spans.below ; ite) * n.0 ; ite
+def spans.udiv = copy ; (copy ; spans.above * (spans.minus ; is.zero) ; band) * (copy4 ; (spans.a * spans.k ; div) * (spans.b * spans.k ; div) ; cons) * n.0 ; ite
+def spans.div  = copy ; spans.above * (copy4 ; (spans.a * spans.k ; numbers.divide) * (spans.b * spans.k ; numbers.divide) ; cons) * n.0 ; ite
 
 # ------------------------------------------------------------ which definition is for which box: a list of (box . program)
-def spans.table.10 = (s.x86_div * quote.spans.div ; cons) * ((s.x86_and * quote.spans.and ; cons) * n.0 ; cons) ; cons
-def spans.table.9 = (s.x86_shl64 * quote.spans.shl ; cons) * ((s.x86_urem64 * quote.spans.urem ; cons) * ((s.x86_rem * quote.spans.rem ; cons) * ((s.x86_udiv64 * quote.spans.udiv ; cons) * spans.table.10 ; cons) ; cons) ; cons) ; cons
-def spans.table.8 = (s.x86_when_less * quote.spans.when.less ; cons) * ((s.x86_when_not_less * quote.spans.when.not.less ; cons) * ((s.x86_sar64 * quote.spans.sar ; cons) * ((s.x86_shr64 * quote.spans.shr ; cons) * spans.table.9 ; cons) ; cons) ; cons) ; cons
-def spans.table.7 = (s.x86_min64 * quote.spans.min64 ; cons) * ((s.x86_max64 * quote.spans.max64 ; cons) * ((s.x86_choose * quote.spans.choose ; cons) * ((s.x86_when_below * quote.spans.when.below ; cons) * spans.table.8 ; cons) ; cons) ; cons) ; cons
-def spans.table.6 = (s.x86_load64 * quote.spans.whole ; cons) * ((s.x86_add64 * quote.spans.add ; cons) * ((s.x86_sub64 * quote.spans.sub ; cons) * ((s.x86_mul64 * quote.spans.mul ; cons) * spans.table.7 ; cons) ; cons) ; cons) ; cons
-def spans.table.5 = (s.x86_less32 * quote.spans.bit ; cons) * ((s.x86_below32 * quote.spans.bit ; cons) * ((s.x86_not * quote.spans.bit ; cons) * ((s.x86_low64 * quote.spans.whole ; cons) * spans.table.6 ; cons) ; cons) ; cons) ; cons
-def spans.table.4 = (s.x86_equal * quote.spans.bit ; cons) * ((s.x86_less * quote.spans.bit ; cons) * ((s.x86_below * quote.spans.bit ; cons) * ((s.x86_equal32 * quote.spans.bit ; cons) * spans.table.5 ; cons) ; cons) ; cons) ; cons
-def spans.table.3 = (s.x86_load32 * quote.spans.low32 ; cons) * ((s.x86_add32 * quote.spans.low32 ; cons) * ((s.x86_sub32 * quote.spans.low32 ; cons) * ((s.x86_mul32 * quote.spans.low32 ; cons) * spans.table.4 ; cons) ; cons) ; cons) ; cons
-def spans.table.2 = (s.x86_low16 * quote.spans.low16 ; cons) * ((s.x86_load16 * quote.spans.low16 ; cons) * ((s.x86_zero32 * quote.spans.zero32 ; cons) * ((s.x86_low32 * quote.spans.low32 ; cons) * spans.table.3 ; cons) ; cons) ; cons) ; cons
-def spans.table = (s.x86_zero8 * quote.spans.zero8 ; cons) * ((s.x86_low8 * quote.spans.low8 ; cons) * ((s.x86_load8 * quote.spans.low8 ; cons) * ((s.x86_zero16 * quote.spans.zero16 ; cons) * spans.table.2 ; cons) ; cons) ; cons) ; cons
+def spans.table.10 = (s.x86_div * quote.spans.div ; cons) * (s.x86_and * quote.spans.and ; cons) * n.0 ; pair3
+def spans.table.9 = (s.x86_shl64 * quote.spans.shl ; cons) * (s.x86_urem64 * quote.spans.urem ; cons) * (s.x86_rem * quote.spans.rem ; cons) * (s.x86_udiv64 * quote.spans.udiv ; cons) * spans.table.10 ; pair5
+def spans.table.8 = (s.x86_when_less * quote.spans.when.less ; cons) * (s.x86_when_not_less * quote.spans.when.not.less ; cons) * (s.x86_sar64 * quote.spans.sar ; cons) * (s.x86_shr64 * quote.spans.shr ; cons) * spans.table.9 ; pair5
+def spans.table.7 = (s.x86_min64 * quote.spans.min64 ; cons) * (s.x86_max64 * quote.spans.max64 ; cons) * (s.x86_choose * quote.spans.choose ; cons) * (s.x86_when_below * quote.spans.when.below ; cons) * spans.table.8 ; pair5
+def spans.table.6 = (s.x86_load64 * quote.spans.whole ; cons) * (s.x86_add64 * quote.spans.add ; cons) * (s.x86_sub64 * quote.spans.sub ; cons) * (s.x86_mul64 * quote.spans.mul ; cons) * spans.table.7 ; pair5
+def spans.table.5 = (s.x86_less32 * quote.spans.bit ; cons) * (s.x86_below32 * quote.spans.bit ; cons) * (s.x86_not * quote.spans.bit ; cons) * (s.x86_low64 * quote.spans.whole ; cons) * spans.table.6 ; pair5
+def spans.table.4 = (s.x86_equal * quote.spans.bit ; cons) * (s.x86_less * quote.spans.bit ; cons) * (s.x86_below * quote.spans.bit ; cons) * (s.x86_equal32 * quote.spans.bit ; cons) * spans.table.5 ; pair5
+def spans.table.3 = (s.x86_load32 * quote.spans.low32 ; cons) * (s.x86_add32 * quote.spans.low32 ; cons) * (s.x86_sub32 * quote.spans.low32 ; cons) * (s.x86_mul32 * quote.spans.low32 ; cons) * spans.table.4 ; pair5
+def spans.table.2 = (s.x86_low16 * quote.spans.low16 ; cons) * (s.x86_load16 * quote.spans.low16 ; cons) * (s.x86_zero32 * quote.spans.zero32 ; cons) * (s.x86_low32 * quote.spans.low32 ; cons) * spans.table.3 ; pair5
+def spans.table = (s.x86_zero8 * quote.spans.zero8 ; cons) * (s.x86_low8 * quote.spans.low8 ; cons) * (s.x86_load8 * quote.spans.low8 ; cons) * (s.x86_zero16 * quote.spans.zero16 ; cons) * spans.table.2 ; pair5
 # --- the boxes that give any number of 64 bits
-def spans.wholes.2 = (s.x86_mul64 * n.1 ; cons) * ((s.x86_shl64 * n.1 ; cons) * n.0 ; cons) ; cons
-def spans.wholes = (s.x86_low64 * n.1 ; cons) * ((s.x86_load64 * n.1 ; cons) * ((s.x86_add64 * n.1 ; cons) * ((s.x86_sub64 * n.1 ; cons) * spans.wholes.2 ; cons) ; cons) ; cons) ; cons
+def spans.wholes.2 = (s.x86_mul64 * n.1 ; cons) * (s.x86_shl64 * n.1 ; cons) * n.0 ; pair3
+def spans.wholes = (s.x86_low64 * n.1 ; cons) * (s.x86_load64 * n.1 ; cons) * (s.x86_add64 * n.1 ; cons) * (s.x86_sub64 * n.1 ; cons) * spans.wholes.2 ; pair5
 
 # ------------------------------------------------------------ value -> its span, or 0 when that is not known
 def spans.end    = del ; n.0
 def spans.itself = copy ; cons
-def spans.leaf   = copy ; ((id * s.open ; eq) * quote.spans.end * quote.spans.itself ; ite) * id ; run
+def spans.leaf   = copy ; (id * s.open ; eq) * quote.spans.end * quote.spans.itself * id ; branch
 # --- (box . span): what does not fit in 64 bits is any number of 64 bits, for the boxes that give one
 let spans.is.whole = fst ; id * spans.wholes ; assoc
-let spans.fits = snd ; copy ; pairp * (unpair ; copy * copy ; (id * n.m9223372036854775808 ; lt ; spans.no) * (sw ; lt ; spans.no) * (id * n.9223372036854775808 ; lt) ; band * id ; band) ; band
-def spans.cut    = copy ; spans.fits * (copy ; snd * (spans.is.whole * spans.full * n.0 ; ite)) ; ite
+let spans.fits = snd ; copy ; pairp * (unpair ; copy * copy ; (id * n.m9223372036854775808 ; lt ; is.zero) * (sw ; lt ; is.zero) * (id * n.9223372036854775808 ; lt) ; band * id ; band) ; band
+def spans.cut    = copy3 ; spans.fits * snd * (spans.is.whole * spans.full * n.0 ; ite) ; ite
 def spans.box    = copy ; fst * (unpair ; (id * spans.table ; assoc) * spans.each ; run) ; cons ; spans.cut
-def spans.of     = copy ; (pairp * quote.spans.box * quote.spans.leaf ; ite) * id ; run
+def spans.of     = copy ; pairp * quote.spans.box * quote.spans.leaf * id ; branch
 def spans.each = quote.spans.of * id ; list.map

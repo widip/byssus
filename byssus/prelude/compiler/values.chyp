@@ -60,36 +60,36 @@ def values.none = del ; n.0
 def values.shape.number = del ; s.number
 def values.shape.world  = fst
 def values.shape.parts  = unpair ; id * values.shape.each ; cons
-def values.shape.tree = copy ; (shapes.is.atom * quote.values.same * quote.values.shape.parts ; ite) * id ; run
-def values.shape.open = copy ; (values.is.world * quote.values.shape.world * quote.values.shape.tree ; ite) * id ; run
-def values.shape      = copy ; (values.is.number * quote.values.shape.number * quote.values.shape.open ; ite) * id ; run
+def values.shape.tree = copy ; shapes.is.atom * quote.values.same * quote.values.shape.parts * id ; branch
+def values.shape.open = copy ; values.is.world * quote.values.shape.world * quote.values.shape.tree * id ; branch
+def values.shape      = copy ; values.is.number * quote.values.shape.number * quote.values.shape.open * id ; branch
 def values.shape.more = unpair ; values.shape * values.shape.each ; cons
-def values.shape.each = copy ; (pairp * quote.values.shape.more * quote.values.none ; ite) * id ; run
+def values.shape.each = copy ; pairp * quote.values.shape.more * quote.values.none * id ; branch
 
 # --- (value . rest) -> its leaves, then the rest
 def values.leaves.parts = unpair ; (snd * id ; cons) ; values.leaves.each
-def values.leaves.tree  = copy ; ((fst ; shapes.is.atom) * quote.values.rest * quote.values.leaves.parts ; ite) * id ; run
-def values.leaves.onto  = copy ; ((fst ; values.is.leaf) * quote.values.same * quote.values.leaves.tree ; ite) * id ; run
+def values.leaves.tree  = copy ; (fst ; shapes.is.atom) * quote.values.rest * quote.values.leaves.parts * id ; branch
+def values.leaves.onto  = copy ; (fst ; values.is.leaf) * quote.values.same * quote.values.leaves.tree * id ; branch
 def values.leaves.more  = unpair ; unpair * id ; id * (cons ; values.leaves.each) ; cons ; values.leaves.onto
-def values.leaves.each  = copy ; (values.more * quote.values.leaves.more * quote.values.rest ; ite) * id ; run
-def values.leaves       = id * n.0 ; cons ; values.leaves.onto
+def values.leaves.each  = copy ; values.more * quote.values.leaves.more * quote.values.rest * id ; branch
+def values.leaves       = list1 ; values.leaves.onto
 
 # --- (shape . leaves) -> (value . leaves that are left). An open number takes the first leaf: that is the pair as it is
 def values.fill.open  = snd
 def values.fill.parts = unpair ; unpair * id ; id * (cons ; values.fill.each ; unpair) ; cons * id ; cons
-def values.fill.tree  = copy ; ((fst ; shapes.is.atom) * quote.values.same * quote.values.fill.parts ; ite) * id ; run
-def values.fill.look  = copy ; (values.more * quote.values.fill.tree * quote.values.fill.open ; ite) * id ; run
+def values.fill.tree  = copy ; (fst ; shapes.is.atom) * quote.values.same * quote.values.fill.parts * id ; branch
+def values.fill.look  = copy ; values.more * quote.values.fill.tree * quote.values.fill.open * id ; branch
 def values.fill.more  = unpair ; unpair * id ; sw * id ; id * (cons ; values.fill.look ; unpair) ; sw * id ; id * (cons ; values.fill.each ; unpair) ; cons * id ; cons
-def values.fill.each  = copy ; (values.more * quote.values.fill.more * quote.values.same ; ite) * id ; run
+def values.fill.each  = copy ; values.more * quote.values.fill.more * quote.values.same * id ; branch
 def values.fill       = cons ; values.fill.look
 
 # --- lists of values
 def values.pack.last = fst
-def values.pack.pair = unpair ; s.pair * id * (values.pack ; id * n.0 ; cons) ; pair3
-def values.pack = copy ; ((snd ; pairp) * quote.values.pack.pair * quote.values.pack.last ; ite) * id ; run
+def values.pack.pair = unpair ; s.pair * id * (values.pack ; list1) ; pair3
+def values.pack = copy ; (snd ; pairp) * quote.values.pack.pair * quote.values.pack.last * id ; branch
 # --- (value . n)
 let values.first  = fst ; snd ; fst
 let values.second = fst ; snd ; snd ; fst
-def values.unpack.one  = fst ; id * n.0 ; cons
-def values.unpack.more = copy ; values.first * (copy ; values.second * (snd ; id * n.1 ; sub) ; values.unpack) ; cons
-def values.unpack = cons ; copy ; ((snd ; n.1 * id ; lt) * quote.values.unpack.more * quote.values.unpack.one ; ite) * id ; run
+def values.unpack.one  = fst ; list1
+def values.unpack.more = copy3 ; values.first * (values.second * (snd ; id * n.1 ; sub) ; values.unpack) ; cons
+def values.unpack = cons ; copy ; (snd ; n.1 * id ; lt) * quote.values.unpack.more * quote.values.unpack.one * id ; branch

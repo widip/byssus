@@ -43,7 +43,7 @@ def write = id * id * id * (unpair ; copy * id) ; sw[4, 5, 0, 1, 2, 3] ; id * id
 # --- file, text, world -> world      s.not_a_number is written as "not a number", and ends the line
 def write.text = id * id * unpair ; sw[2, 3, 0, 1] ; pair4
 # --- file, symbol or name, world -> world      only its text. For anything else, nothing is written
-def write.symbol = id * (id * n.0 ; cons) * unpair ; sw[2, 3, 0, 1] ; pair4
+def write.symbol = id * list1 * unpair ; sw[2, 3, 0, 1] ; pair4
 # --- what `write` is on Linux, where one system call may write less than all, or nothing: then the trouble is 8, and process.chyp
 # has the message for it. What goes to file 2 is not checked, since there is no other place to say so.
 # file, address, how many bytes, world -> how many were written, or less than 0 for an error, world.  Here that is always all
@@ -55,8 +55,8 @@ def linux.further = n.64 * add ; wrap
 def write.rest.end  = snd ; snd ; snd
 def write.rest.bad  = del ; n.8 ; stop
 def write.rest.on   = unpair ; copy * unpair3 ; sw[2, 0, 3, 1, 4] ; linux.less * linux.further * id ; pair3 ; write.rest
-def write.rest.more = unpair4 ; copy * copy * copy * id ; sw[0, 2, 4, 5, 3, 1, 6] ; id * id * id * write.some ; sw[3, 0, 1, 2, 4] ; copy * id * id * id * id ; ((n.0 * id ; lt) * quote.write.rest.on * quote.write.rest.bad ; ite) * (id * pair4 ; cons) ; run
-def write.rest = copy ; ((fst ; n.0 * id ; lt) * quote.write.rest.more * quote.write.rest.end ; ite) * id ; run
+def write.rest.more = unpair4 ; copy * copy * copy * id ; sw[0, 2, 4, 5, 3, 1, 6] ; id * id * id * write.some ; sw[3, 0, 1, 2, 4] ; copy * id * id * id * id ; (n.0 * id ; lt) * quote.write.rest.on * quote.write.rest.bad * pair5 ; branch
+def write.rest = copy ; (fst ; n.0 * id ; lt) * quote.write.rest.more * quote.write.rest.end * id ; branch
 def write.linux = sw[2, 1, 0, 3] ; pair4 ; write.rest
 
 # --- status, world -> (status . what was printed), and nothing after that
@@ -75,11 +75,11 @@ def enter = unpair ; unpair * id ; id * copy * id ; id * (id * n.8 ; add) * read
 let input.take.file = fst
 let input.take.bytes = snd ; snd ; snd
 def input.take.none = snd ; n.m1 * id ; cons
-def input.take.first = copy ; (input.take.bytes ; fst) * (copy ; (snd ; fst) * (copy ; input.take.file * (input.take.bytes ; snd) ; cons) ; cons) ; cons
-def input.take.here = copy ; ((input.take.bytes ; pairp) * quote.input.take.first * quote.input.take.none ; ite) * id ; run
+def input.take.first = copy ; (input.take.bytes ; fst) * (copy3 ; (snd ; fst) * input.take.file * (input.take.bytes ; snd)) ; pair4
+def input.take.here = copy ; (input.take.bytes ; pairp) * quote.input.take.first * quote.input.take.none * id ; branch
 def input.take.deeper = copy ; (copy ; input.take.file * (snd ; fst) ; cons ; input.take ; unpair) * (snd ; snd) ; pair3
-def input.take.some = copy ; ((copy ; input.take.file * (snd ; snd ; fst) ; eq) * quote.input.take.here * quote.input.take.deeper ; ite) * id ; run
-def input.take = copy ; ((snd ; pairp) * quote.input.take.some * quote.input.take.none ; ite) * id ; run
+def input.take.some = copy ; (copy ; input.take.file * (snd ; snd ; fst) ; eq) * quote.input.take.here * quote.input.take.deeper * id ; branch
+def input.take = copy ; (snd ; pairp) * quote.input.take.some * quote.input.take.none * id ; branch
 
 # --- address, world -> 1, world      and the next byte that came in is at the address now
 #                    or 0, world      at the end of what comes in
@@ -89,4 +89,4 @@ gen quote.read.one : 0 -> 1
 gen quote.read.end : 0 -> 1
 def read.end = snd ; snd ; n.0 * id ; cons
 def read.one = unpair3 ; sw * id ; write.byte ; n.1 * id ; cons
-def read = id * unpair ; id * id * (n.0 * id ; cons ; input.take ; unpair) ; id * sw * id ; id * copy * cons ; sw[1, 0, 2, 3] ; ((id * n.0 ; lt) * quote.read.end * quote.read.one ; ite) * pair3 ; run ; unpair
+def read = id * unpair ; id * id * (n.0 * id ; cons ; input.take ; unpair) ; id * sw * id ; id * copy * cons ; sw[1, 0, 2, 3] ; (id * n.0 ; lt) * quote.read.end * quote.read.one * pair3 ; branch ; unpair

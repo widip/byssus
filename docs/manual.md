@@ -147,7 +147,7 @@ what `byssus check` is for.
 The other kinds in the survey don't describe these programs: wires that turn back (section 4) and drawings that can be
 mirrored (section 7) would need programs that run backwards.
 
-`import lib.laws` brings `products/` and the laws of the next section with it. `unpair`, which is `copy ; fst * snd`, opens a pair; `unpair_cons` in `pair.chyp` says that this undoes `cons`.
+`import lib.laws` brings `products/` and the laws of the next section with it. `unpair`, which is `copy ; fst * snd`, opens a pair; `unpair_cons` in `pair.chyp` says that this undoes `cons`. Other diagrams that many files need are in `lib/machine/common.chyp`: `branch`, which is `ite * id ; run`, chooses one of two programs and runs it, and its laws are in `lib/machine/common_laws.chyp`.
 
 ## Pure and machine
 

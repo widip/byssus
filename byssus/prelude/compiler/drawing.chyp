@@ -34,22 +34,22 @@ let drawing.ready = copy ; (drawing.box ; snd ; fst) * drawing.there ; table.all
 let drawing.marks = copy ; (drawing.box ; snd ; snd) * drawing.made ; cons            # a list of lists of wires
 let drawing.name  = copy ; (drawing.box ; fst) * drawing.drawn ; cons
 let drawing.later = copy ; drawing.box * drawing.wait ; cons
-def drawing.take = copy ; drawing.next * (copy ; drawing.there * (copy ; drawing.marks * (copy ; drawing.wait * drawing.name ; cons) ; cons) ; cons) ; cons ; drawing.round
-def drawing.keep = copy ; drawing.next * (copy ; drawing.there * (copy ; drawing.made * (copy ; drawing.later * drawing.drawn ; cons) ; cons) ; cons) ; cons ; drawing.round
-def drawing.look = copy ; (drawing.ready * quote.drawing.take * quote.drawing.keep ; ite) * id ; run
+def drawing.take = copy3 ; drawing.next * drawing.there * (copy3 ; drawing.marks * drawing.wait * drawing.name) ; pair5 ; drawing.round
+def drawing.keep = copy3 ; drawing.next * drawing.there * (copy3 ; drawing.made * drawing.later * drawing.drawn) ; pair5 ; drawing.round
+def drawing.look = copy ; drawing.ready * quote.drawing.take * quote.drawing.keep * id ; branch
 def drawing.same = id
-def drawing.round = copy ; ((fst ; pairp) * quote.drawing.look * quote.drawing.same ; ite) * id ; run
+def drawing.round = copy ; (fst ; pairp) * quote.drawing.look * quote.drawing.same * id ; branch
 
 # --- after a round: nothing waits, or nothing was drawn (a cycle), or once more
 def drawing.cycle = del ; n.0
 # --- (lists of wires . table) -> table
 def drawing.mark.one = unpair ; sw ; table.mark
 def drawing.mark = unpair ; sw ; quote.drawing.mark.one * id * id ; list.fold
-let drawing.begin = id * (id * (n.0 * id ; cons) ; cons) ; cons                         # left, there, (wait . drawn)
-def drawing.again = copy ; (drawing.wait ; list.turn) * (copy ; (copy ; drawing.made * drawing.there ; cons ; drawing.mark) * (drawing.drawn ; n.0 * id ; cons)) ; drawing.begin ; drawing.rounds
-def drawing.stuck = copy ; (drawing.made * quote.drawing.again * quote.drawing.cycle ; ite) * id ; run
+let drawing.begin = id * id * n.0 * id ; pair4                         # left, there, (wait . drawn)
+def drawing.again = copy3 ; (drawing.wait ; list.turn) * (copy ; drawing.made * drawing.there ; cons ; drawing.mark) * (drawing.drawn ; n.0 * id ; cons) ; drawing.begin ; drawing.rounds
+def drawing.stuck = copy ; drawing.made * quote.drawing.again * quote.drawing.cycle * id ; branch
 def drawing.done = drawing.drawn ; list.turn
 let drawing.waits = drawing.wait ; pairp
-def drawing.after = copy ; (drawing.waits * quote.drawing.stuck * quote.drawing.done ; ite) * id ; run
+def drawing.after = copy ; drawing.waits * quote.drawing.stuck * quote.drawing.done * id ; branch
 def drawing.rounds = drawing.round ; drawing.after
 def drawing.order = id * (id * n.0 ; table.mark) * (n.0 * n.0 ; cons) ; drawing.begin ; drawing.rounds

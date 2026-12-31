@@ -44,8 +44,8 @@ let pc.first = s.op * s.fst ; cons
 let pc.second = s.op * s.snd ; cons
 let pc.pair.of = cons ; s.seq * id ; cons
 let pc.keep = pc.second * id ; pc.pair.of ; pc.first * id ; cons ; s.fork * id ; cons
-def pc.then.seq = snd ; pc.unpair ; pc.keep * pc.then ; pc.pair.of
-def pc.then.if = snd ; pc.unpair ; (pc.second * id ; pc.pair.of) * (pc.unpair ; pc.then * pc.then ; cons) ; cons ; s.if * id ; cons
+def pc.then.seq = snd ; unpair ; pc.keep * pc.then ; pc.pair.of
+def pc.then.if = snd ; unpair ; (pc.second * id ; pc.pair.of) * (unpair ; pc.then * pc.then) ; pair3 ; s.if * id ; cons
 def pc.then.call = snd ; body ; pc.then
 def pc.then.last = pc.keep * quote.pc.go.pair ; pc.pair.of
 def pc.then.4 = copy ; ((fst * s.mcall ; eq) * quote.pc.then.call * quote.pc.then.last ; ite) * id ; run
@@ -54,7 +54,7 @@ def pc.then.2 = copy ; ((fst * s.if ; eq) * quote.pc.then.if * quote.pc.then.3 ;
 def pc.then = copy ; ((fst * s.seq ; eq) * quote.pc.then.seq * quote.pc.then.2 ; ite) * id ; run
 # --- code -> the same list, with every instruction so
 def pc.ready.none = del ; n.0
-def pc.ready.more = pc.unpair ; (pc.unpair ; id * pc.then ; cons) * pc.ready ; cons
+def pc.ready.more = unpair ; (unpair ; id * pc.then ; cons) * pc.ready ; cons
 def pc.ready = copy ; (pairp * quote.pc.ready.more * quote.pc.ready.none ; ite) * id ; run
 
 # ------------------------------------------------------------ the loop. The code is what pc.ready gives
@@ -64,9 +64,9 @@ def pc.go.on = copy ; fst * id ; cons ; pc.find
 def pc.go.pair = copy ; ((snd ; fst) * quote.pc.go.on * quote.pc.go.stopped ; ite) * id ; run
 # (what is left of the code . (code . (counter . rest))) -> answer. dyn: do not specialize to what is known about the registers
 def pc.find.none = del ; n.m1
-def pc.find.here = copy ; (fst ; fst ; pc.unpair) * (snd ; pc.unpair ; id * (snd ; dyn)) ; sw * id * id ; id * sw * id ; id * id * cons ; id * cons ; run
-def pc.find.next = copy ; (fst ; snd) * snd ; cons ; pc.find
-def pc.find.look = copy ; ((copy ; (fst ; fst ; fst) * (snd ; snd ; fst) ; eq) * quote.pc.find.here * quote.pc.find.next ; ite) * id ; run
+def pc.find.here = unpair ; (fst ; unpair) * (unpair ; id * (snd ; dyn)) ; sw * id * id ; id * sw * id ; id * pair3 ; run
+def pc.find.next = unpair ; snd * id ; cons ; pc.find
+def pc.find.look = copy ; ((unpair ; (fst ; fst) * (snd ; fst) ; eq) * quote.pc.find.here * quote.pc.find.next ; ite) * id ; run
 def pc.find = copy ; ((fst ; pairp) * quote.pc.find.look * quote.pc.find.none ; ite) * id ; run
 # --- ready code, counter, rest -> answer. The same as pc.run, which is tested
-def pc.go = id * cons ; cons ; pc.go.pair
+def pc.go = pair3 ; pc.go.pair

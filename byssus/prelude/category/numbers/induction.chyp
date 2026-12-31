@@ -15,7 +15,7 @@
 # An example is examples/basics/sum_proof.chyp.
 #
 # They need programs that end, and `byssus check` looks for that: name h, k and g in the proof, as quote.something.
-import lib.pure.wires
+import lib.machine.common
 import lib.laws
 import lib.category.numbers.whole
 
@@ -53,11 +53,11 @@ def nat.step = copy * id * copy ; id * sw[2, 1, 0] * id ; id * succ * id * id * 
 def nat.steps = id * id * copy * copy ; id * sw[1, 3, 0, 2] * id ; nat.step * nat.step ; mul
 # (h . (k . (g . (m . n)))) -> the first m, from this one and below n, where one of them does not. If there is none, 0
 def nat.where.stop = snd ; snd ; snd ; fst
-def nat.where.next = unpair4 ; id * id * id * unpair ; id * id * id * succ * id ; id * id * id * cons ; pair4 ; nat.where.from
-def nat.where.look = copy * quote.nat.where.next * quote.nat.where.stop ; fst * copy * id * id ; id * id * sw * id ; id * snd * id * id * id ; id * copy * id * id * id ; id * fst * snd * id * id * id ; id * id * copy * id * id * id ; id * id * fst * snd * id * id * id ; id * id * id * fst * id * id * id ; id * id * id * id * id * sw ; nat.steps * id * id * id ; ite * id ; run
+def nat.where.next = unpair5 ; id * id * id * succ * id ; pair5 ; nat.where.from
+def nat.where.look = copy3 ; (fst * (snd ; unpair3 ; id * id * fst) ; nat.steps) * quote.nat.where.next * quote.nat.where.stop * id ; branch
 def nat.where.none = del * n.0
-def nat.where.from = copy * quote.nat.where.look * quote.nat.where.none ; id * sw * id ; snd * id * id * id ; snd * id * id * id ; snd * id * id * id ; copy * id * id * id ; fst * snd * id * id * id ; id * id * id * sw ; lt * id * id * id ; ite * id ; run
-def nat.where = id * id * n.0 * id * id ; id * id * sw * id ; id * id * id * cons ; pair4 ; nat.where.from
+def nat.where.from = copy ; (snd ; snd ; snd ; unpair ; lt) * quote.nat.where.look * quote.nat.where.none * id ; branch
+def nat.where = id * id * n.0 * id * id ; id * id * sw * id ; pair5 ; nat.where.from
 # h, k, g, m -> 1 if h(0) = k(0) and both satisfy the recursion at m
 def nat.holds = n.0 * copy * n.0 * copy * id * id ; sw * sw[2, 1, 0] * id * id * id ; run * run * nat.steps ; eq * id ; mul
 # h, k, g, n
@@ -68,17 +68,17 @@ rule induction_nat : id * del * del * nat ; run
 def list.end.on = snd ; list.end
 def list.end.here = id
 # what is at the end of a list, usually 0. It is not a pair
-def list.end = copy * quote.list.end.on * quote.list.end.here ; id * sw * id ; pairp * id * id * id ; id * id * sw ; ite * id ; run
+def list.end = copy * quote.list.end.on * quote.list.end.here ; id * sw * id ; pairp * id * id * id ; id * id * sw ; branch
 # h, g, a, rest -> 1 if h(a . rest) = g(a . (rest . h(rest)))
-def list.step = sw * id * id ; id * copy * copy * copy ; sw * sw[1, 3, 0, 2] * id ; id * id * cons * id * id * copy ; id * sw * sw * id * id ; run * id * id * run * id ; id * id * id * sw ; id * id * id * cons ; id * id * cons ; id * run ; eq
+def list.step = sw * id * id ; id * copy * copy * copy ; sw * sw[1, 3, 0, 2] * id ; id * id * cons * id * id * copy ; id * sw * sw * id * id ; run * id * id * run * id ; id * id * id * sw ; id * id * pair3 ; id * run ; eq
 # h, k, g, a, rest -> 1 if both do
 def list.steps = id * sw * id * id ; id * copy * id * copy * copy ; id * id * sw[2, 4, 1, 0, 3] * id ; list.step * list.step ; mul
 # (h . (k . (g . x))) -> the first pair along x where one of them does not. If there is none, 0
 def list.where.stop = snd ; snd ; snd
 def list.where.next = unpair4 ; id * id * id * snd ; pair4 ; list.where.from
-def list.where.look = copy * quote.list.where.next * quote.list.where.stop ; fst * copy * id * id ; id * id * sw * id ; id * snd * id * id * id ; id * copy * id * id * id ; id * fst * snd * id * id * id ; id * id * copy * id * id * id ; id * id * fst * snd * id * id * id ; id * id * id * copy * id * id * id ; id * id * id * fst * snd * id * id * id ; id * id * id * id * id * id * sw ; list.steps * id * id * id ; ite * id ; run
+def list.where.look = copy3 ; (fst * (snd ; unpair4) ; list.steps) * quote.list.where.next * quote.list.where.stop * id ; branch
 def list.where.none = del * n.0
-def list.where.from = copy * quote.list.where.look * quote.list.where.none ; id * sw * id ; snd * id * id * id ; snd * id * id * id ; snd * id * id * id ; pairp * id * id * id ; id * id * sw ; ite * id ; run
+def list.where.from = copy ; (snd ; snd ; snd ; pairp) * quote.list.where.look * quote.list.where.none * id ; branch
 def list.where = pair4 ; list.where.from
 # h, k, g, end, a, rest -> 1 if h(end) = k(end) and both satisfy the recursion at (a . rest)
 def list.holds = id * id * sw * id * id ; copy * copy * copy * id * id * id ; id * sw[3, 1, 4, 0, 2] * id * id * id ; run * run * list.steps ; eq * id ; mul

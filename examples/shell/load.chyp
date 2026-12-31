@@ -122,10 +122,10 @@ let known.names = snd ; snd ; fst
 let known.files = snd ; snd ; snd
 # place: (file . (namespace . whether this was typed in the shell))
 # (line . message), place, what is known -> what is known
-def known.mistake = (sw ; fst * id ; cons) * unpair ; sw * id ; id * (id * unpair ; cons * id ; cons) ; cons
+def known.mistake = (sw ; fst * id ; cons) * unpair ; sw * id ; id * (id * unpair ; cons * id) ; pair3
 # name, entry, what is known -> what is known. The first also puts the name in the list of names
 def known.replace = id * id * unpair ; dict.put * id ; cons
-def known.put = copy * id * id ; id * known.replace ; id * unpair3 ; sw[1, 2, 0, 3] ; id * id * (id * unpair ; cons * id) ; id * id * cons ; pair3
+def known.put = copy * id * id ; id * known.replace ; id * unpair3 ; sw[1, 2, 0, 3] ; id * id * (id * unpair ; cons * id) ; pair4
 let place.scope = (snd * known.table ; sw ; cons)                            # place, known -> scope of read.chyp
 let place.name = snd ; fst
 let place.typed = snd ; snd
@@ -139,9 +139,9 @@ let wires.of = unpair ; id * fst ; cons                               # typed ->
 
 # --- def NAME = term, let NAME = term
 # These take (s.def or s.let . (typed . (name . (line . (words . (place . known))))))
-let define.open = unpair4 ; id * id * id * unpair4
+let define.open = unpair7
 def define.bad = define.open ; del * snd * del * del * id * id * id ; not.well
-let with.program = unpair3 ; copy * id * copy ; sw[0, 2, 3, 1, 4] ; id * id * (id * program.of ; cons) ; pair3      # typed -> the same with (node . its program)
+let with.program = unpair3 ; copy * id * copy ; sw[0, 2, 3, 1, 4] ; id * id * id * program.of ; pair4      # typed -> the same with (node . its program)
 def define.good = define.open ; (id * with.program ; cons) * id * del * id * del * id ; sw[2, 1, 0, 3] ; id * known.put ; done.well
 def define.twice = define.open ; del * del * sw * id * id * id ; (id * (id * (s.is_there_already_or_has_other_wires ; words.of) ; text.pair) ; cons) * id * id * id ; not.well
 # --- what the table says about the name now, and all of these. The name may be used if
@@ -151,13 +151,13 @@ let define.free = fst ; copy ; (pairp ; n.1 * id ; sub) * (fst ; id * s.free ; e
 let define.same = unpair ; (snd ; wires.of) * (snd ; fst ; wires.of) ; eq
 let define.typed = snd ; snd ; snd ; snd ; snd ; snd ; fst ; place.typed
 let define.first = copy ; (snd ; fst ; id * s.def ; eq) * (fst ; fst ; copy ; (id * s.gen ; eq) * (id * s.basic ; eq) ; add) ; mul
-let define.may = copy ; define.free * (copy ; (copy ; define.same * (fst ; fst ; id * s.let ; eq) ; add) * define.typed ; mul) ; add
-let define.may.first = copy ; define.may * (copy ; define.same * define.first ; mul) ; add
-def define.checked = define.old ; copy ; (define.may.first * quote.define.good * quote.define.twice ; ite) * snd ; run
-def define.read = unpair4 ; id * (copy ; id * copy) * (copy ; id * copy) * copy ; sw[0, 4, 7, 1, 5, 2, 3, 6, 8] ; id * (place.scope * (snd ; snd) ; cons ; quote.parse.term * id ; by.value ; unpair) * (place.name * word.text ; in.namespace) * word.line * id * id ; sw[0, 1, 3, 4, 2, 5, 6] ; id * id * id * pair4 ; pair4 ; copy ; ((snd ; fst ; typed.is.bad) * quote.define.bad * quote.define.checked ; ite) * id ; run
+let define.may = copy3 ; define.free * ((copy ; define.same * (fst ; fst ; id * s.let ; eq) ; add) * define.typed ; mul) ; add
+let define.may.first = copy3 ; define.may * (define.same * define.first ; mul) ; add
+def define.checked = define.old ; copy ; define.may.first * quote.define.good * quote.define.twice * snd ; branch
+def define.read = unpair4 ; id * copy3 * copy3 * copy ; sw[0, 4, 7, 1, 5, 2, 3, 6, 8] ; id * (place.scope * (snd ; snd) ; cons ; quote.parse.term * id ; by.value ; unpair) * (place.name * word.text ; in.namespace) * word.line * id * id ; sw[0, 1, 3, 4, 2, 5, 6] ; pair7 ; copy ; (snd ; fst ; typed.is.bad) * quote.define.bad * quote.define.checked * id ; branch
 def define.no.name = unpair4 ; del * copy * id * id ; (word.line * (s.a_name_and_then_an_equals_sign_should_be_here ; words.of) ; cons) * id * id * id ; not.well
 let begins = copy ; (word.char ; char.first) * (snd ; word.char)             # words -> whether there is a name, and the character after it
-def define = copy ; ((snd ; fst ; begins ; id * (id * n.61 ; eq) ; mul) * quote.define.read * quote.define.no.name ; ite) * id ; run
+def define = copy ; (snd ; fst ; begins ; id * (id * n.61 ; eq) ; mul) * quote.define.read * quote.define.no.name * id ; branch
 def state.def = s.def * id ; cons ; define
 def state.let = s.let * id ; cons ; define
 
@@ -165,55 +165,55 @@ def state.let = s.let * id ; cons ; define
 def type.number = copy ; (word.text ; string.number ; snd) * snd ; cons      # words -> (how many wires . words)
 def type.more = unpair ; (id * n.1 ; add) * (snd ; snd) ; cons ; type.count
 def type.names = n.1 * id ; cons ; type.count
-def type.count = copy ; ((snd ; snd ; id * n.42 ; word.is) * quote.type.more * quote.type.last ; ite) * id ; run      # (so far . words from a name on)
+def type.count = copy ; (snd ; snd ; id * n.42 ; word.is) * quote.type.more * quote.type.last * id ; branch      # (so far . words from a name on)
 def type.last = unpair ; id * snd ; cons
 def type.none = n.m1 * id ; cons
-def type = copy ; (word.char ; copy ; char.digit * quote.type.number * (char.first ; id * quote.type.names * quote.type.none ; ite) ; ite) * id ; run
+def type = copy ; (word.char ; copy ; char.digit * quote.type.number * (char.first ; id * quote.type.names * quote.type.none ; ite)) * id ; branch
 let last.part = id * (n.46 ; string.one) ; string.split ; list.turn ; fst
 # (name . (wires . table)) -> what the table is to say about it. wires: (how many inputs . how many outputs)
-def gen.constant = copy ; (fst ; snd) * (snd ; snd ; snd) ; value.stored ; typed.box ; with.program ; s.let * id ; cons
+def gen.constant = unpair ; snd * (snd ; snd) ; value.stored ; typed.box ; with.program ; s.let * id ; cons
 # the box is only fixed if this is its own name. Another one, such as list.run, may get a def later
-def gen.basic = copy ; (snd ; fst ; copy ; id * last.part ; eq) * (fst ; snd ; unpair3 ; id * id * unpair) ; sw[1, 2, 0, 3, 4] ; id * id * ((id * id * n.0 ; ite) * id ; cons) ; s.basic * id * id * id ; pair4
+def gen.basic = copy ; (snd ; fst ; copy ; id * last.part ; eq) * (fst ; snd ; unpair4) ; sw[1, 2, 0, 3, 4] ; id * id * ((id * id * n.0 ; ite) * id ; cons) ; s.basic * id * id * id ; pair4
 let missing.from = n.1000                                                    # the number says which box it was
-def gen.unknown = snd ; unpair3 ; named * unpair * del ; sw[1, 2, 0] ; id * id * (n.0 * (fst ; missing.from * id ; add ; make.missing) ; cons) ; s.gen * id * id * id ; pair4
+def gen.unknown = s.gen * (snd ; unpair3 ; sw * id ; unpair * n.0 * (missing.from * (named ; fst) ; add ; make.missing) * del) ; pair5
 let gen.old.wires = unpair ; (snd ; wires.of) * (snd ; fst) ; eq
-def gen.box = snd ; copy ; (unpair ; last.part * snd ; dict.get) * id ; cons ; copy ; ((copy ; (fst ; entry.basic ; pairp) * gen.old.wires ; mul) * quote.gen.basic * quote.gen.unknown ; ite) * id ; run
-def gen.entry = copy ; (fst ; constant) * id ; cons ; copy ; ((unpair ; pairp * (snd ; fst ; id * (n.0 * n.1 ; cons) ; eq) ; mul) * quote.gen.constant * quote.gen.box ; ite) * id ; run
+def gen.box = snd ; copy ; (unpair ; last.part * snd ; dict.get) * id ; cons ; copy ; (copy ; (fst ; entry.basic ; pairp) * gen.old.wires ; mul) * quote.gen.basic * quote.gen.unknown * id ; branch
+def gen.entry = copy ; (fst ; constant) * id ; cons ; copy ; (unpair ; pairp * (snd ; fst ; id * (n.0 * n.1 ; cons) ; eq) ; mul) * quote.gen.constant * quote.gen.box * id ; branch
 # (what the table says now . (name . (wires . (words . (line . (place . known))))))
-let gen.open = snd ; unpair3 ; id * id * unpair4
+let gen.open = snd ; unpair6
 # --- the name that a `quote` has gets its text in the table here, since its def may come later. See dict.name
 def known.quote.put = unpair ; id * n.0 * id ; known.replace
 def known.quote.not = snd
-let known.quote.may = id * known.table ; copy * id ; pairp * (dict.get ; id * n.0 ; eq) ; mul
-def known.quote = (constant ; snd ; quoted.text) * id ; copy * copy ; sw[0, 2, 1, 3] ; (known.quote.may * quote.known.quote.put * quote.known.quote.not ; ite) * cons ; run      # name, known -> known
+let known.quote.may = id * known.table ; copy * id ; pairp * (dict.get ; is.zero) ; mul
+def known.quote = (constant ; snd ; quoted.text) * id ; copy * copy ; sw[0, 2, 1, 3] ; known.quote.may * quote.known.quote.put * quote.known.quote.not * cons ; branch      # name, known -> known
 def gen.new = gen.open ; copy * id * id * id * id * id ; sw[0, 2, 3, 4, 5, 1, 6] ; id * id * id * id * id * known.quote ; copy * id * id * del * del * copy ; sw[3, 0, 1, 2, 4, 5] ; id * id * (id * id * known.table ; pair3 ; gen.entry) * id ; id * known.replace ; done.well
 def gen.again = gen.open ; del * del * id * del * del * id ; done.well
 def gen.other = gen.open ; id * del * id * id * id * id ; sw[2, 0, 1, 3, 4] ; (id * (id * (s.has_another_number_of_wires_already ; words.of) ; text.pair) ; cons) * id * id * id ; not.well
 let gen.old = copy ; (unpair ; id * (snd ; snd ; snd ; snd ; known.table) ; dict.get) * id ; cons
-let gen.parts = unpair ; unpair3 * unpair3 ; del * id * id * copy * copy * id ; sw[4, 2, 0, 1, 3, 5, 6] ; (place.name * word.text ; in.namespace) * id * id * word.line * id * id ; id * id * pair4 ; pair3
-def gen.known = gen.parts ; gen.old ; copy ; (copy ; define.free * (gen.old.wires ; id * quote.gen.again * quote.gen.other ; ite) ; id * quote.gen.new * id ; ite) * id ; run
+let gen.parts = unpair ; unpair3 * unpair3 ; del * id * id * copy * copy * id ; sw[4, 2, 0, 1, 3, 5, 6] ; (place.name * word.text ; in.namespace) * id * id * word.line * id * id ; pair6
+def gen.known = gen.parts ; gen.old ; copy ; (copy ; define.free * (gen.old.wires ; id * quote.gen.again * quote.gen.other ; ite) ; id * quote.gen.new * id) * id ; branch
 # words -> (whether it is a type, an arrow and a type . ((inputs . outputs) . the words after it))
 let type.arrow = type ; unpair ; id * (copy ; (copy ; (id * n.45 ; word.is) * (snd ; id * n.62 ; word.is) ; mul) * (snd ; snd ; type ; unpair))
 def type.both = type.arrow ; copy * id * copy * id ; sw[0, 2, 3, 1, 4, 5] ; ((n.m1 * id ; lt) * id * (n.m1 * id ; lt) ; id * mul ; mul) * cons * id ; pair3      # from a, ok, b, words
 def gen.no.type = snd ; unpair3 ; copy * id * id ; (word.line * (s.gen_needs_a_name_then_a_colon_and_two_types_with_an_arrow ; words.of) ; cons) * id * id * id ; not.well
 let gen.start = copy ; (fst ; copy ; (begins ; id * (id * n.58 ; eq) ; mul) * (snd ; snd ; type.both ; unpair) ; mul * id ; cons) * id ; cons
-def state.gen = gen.start ; copy ; ((fst ; fst) * quote.gen.known * quote.gen.no.type ; ite) * id ; run
+def state.gen = gen.start ; copy ; (fst ; fst) * quote.gen.known * quote.gen.no.type * id ; branch
 
 # --- rule NAME : term = term
 def skip.signs.next = snd ; skip.signs
 let char.sign = copy ; (n.59 * id ; lt) * (id * n.63 ; lt) ; mul             # < = >
-def skip.signs = copy ; ((word.char ; copy ; char.sign * (id * n.126 ; eq) ; add) * quote.skip.signs.next * quote.words.same ; ite) * id ; run
+def skip.signs = copy ; (word.char ; copy ; char.sign * (id * n.126 ; eq) ; add) * quote.skip.signs.next * quote.words.same * id ; branch
 # (left . (right . line)) -> a mistake, or 0
 def rule.left = fst ; snd
 def rule.right = snd ; fst ; snd
 def rule.other = snd ; snd ; id * (s.the_two_sides_have_different_numbers_of_wires ; words.of) ; cons
-def rule.sides = copy ; ((unpair ; wires.of * (fst ; wires.of) ; eq) * quote.constant.none * quote.rule.other ; ite) * id ; run
-def rule.mistake = copy ; (unpair ; typed.is.bad * (fst ; typed.is.bad ; id * quote.rule.right * quote.rule.sides ; ite) ; id * quote.rule.left * id ; ite) * id ; run
+def rule.sides = copy ; (unpair ; wires.of * (fst ; wires.of) ; eq) * quote.constant.none * quote.rule.other * id ; branch
+def rule.mistake = copy ; (unpair ; typed.is.bad * (fst ; typed.is.bad ; id * quote.rule.right * quote.rule.sides ; ite) ; id * quote.rule.left * id) * id ; branch
 def rule.bad = unpair4 ; not.well
 def rule.good = unpair4 ; del * id * del * id ; done.well
-def rule.read = unpair3 ; copy * (copy ; id * copy) * (copy ; id * copy) ; sw[2, 5, 0, 3, 6, 1, 4, 7] ; (place.scope * (snd ; snd) ; cons ; quote.parse.term * id ; by.value ; unpair) * place.scope * id * id * id ; sw[0, 2, 1, 3, 4, 5] ; id * (id * skip.signs ; cons ; quote.parse.term * id ; by.value ; unpair) * word.line * id * id ; sw[0, 1, 3, 2, 4, 5] ; (pair3 ; rule.mistake) * id * id * id ; pair4 ; copy ; (fst * quote.rule.bad * quote.rule.good ; ite) * id ; run
+def rule.read = unpair3 ; copy * copy3 * copy3 ; sw[2, 5, 0, 3, 6, 1, 4, 7] ; (place.scope * (snd ; snd) ; cons ; quote.parse.term * id ; by.value ; unpair) * place.scope * id * id * id ; sw[0, 2, 1, 3, 4, 5] ; id * (id * skip.signs ; cons ; quote.parse.term * id ; by.value ; unpair) * word.line * id * id ; sw[0, 1, 3, 2, 4, 5] ; (pair3 ; rule.mistake) * id * id * id ; pair4 ; copy ; fst * quote.rule.bad * quote.rule.good * id ; branch
 def rule.no.name = unpair3 ; copy * id * id ; (word.line * (s.rule_needs_a_name_and_then_a_colon ; words.of) ; cons) * id * id * id ; not.well
-def state.rule = copy ; ((fst ; begins ; id * (id * n.58 ; eq) ; mul) * quote.rule.read * quote.rule.no.name ; ite) * id ; run
+def state.rule = copy ; (fst ; begins ; id * (id * n.58 ; eq) ; mul) * quote.rule.read * quote.rule.no.name * id ; branch
 
 # --- theorems, proofs and rewrites: nothing is done with them
 def state.skip = unpair3 ; id * del * id ; done.badly
@@ -224,19 +224,19 @@ let keyword = (n.35 * id ; cons) * id ; dict.get                             # t
 let keyword.put = (n.35 * string.of ; cons) * (s.statement * id ; cons) * id ; dict.put
 def table.words = table.start ; s.def * quote.state.def * id ; keyword.put ; s.let * quote.state.let * id ; keyword.put ; s.gen * quote.state.gen * id ; keyword.put ; s.rule * quote.state.rule * id ; keyword.put
 def table.skip.one = unpair ; sw ; id * quote.state.skip * id ; keyword.put
-def table.full = quote.table.skip.one * table.words * (s.import * s.rewrite * s.theorem * s.lemma * s.proposition * s.proof * s.show * (s.qed * n.0 ; cons) ; id * id * id * id * pair4 ; id * pair4 ; cons) ; list.fold
+def table.full = quote.table.skip.one * table.words * (s.import * s.rewrite * s.theorem * s.lemma * s.proposition * s.proof * s.show * (s.qed ; list1) ; id * pair7 ; cons) ; list.fold
 
 # (words . table) -> the words from the next statement on
 let word.by = word.text ; id * (s.by ; letters.of) ; eq                      # `by rule(x)` is a part of a proof, and no rule
 def sync.next = unpair ; (copy ; word.by * (snd ; copy ; snd * id) ; ite) * id ; cons ; sync.from
 let sync.here = copy ; (fst ; word.char ; char.first) * (unpair ; word.text * id ; keyword ; pairp) ; mul
-def sync.from = copy ; ((copy ; (fst ; word.char ; id * n.0 ; eq) * sync.here ; add) * quote.rule.first * quote.sync.next ; ite) * id ; run
+def sync.from = copy ; (copy ; (fst ; word.char ; is.zero) * sync.here ; add) * quote.rule.first * quote.sync.next * id ; branch
 def rule.first = fst
 # (whether the statement went well . (words . (place . known))) -> the same without the first. What is left of it is a mistake
-let sync.end = snd ; unpair3 ; (copy ; word.char * word.char ; (id * n.0 ; eq) * (id * n.34 ; eq) ; add) * del * del
-let sync.fine = copy ; (fst ; n.1 * id ; sub) * (copy ; sync.end * (snd ; unpair ; id * (snd ; known.table) ; cons ; sync.here) ; add) ; add
+let sync.end = snd ; unpair3 ; (copy ; word.char * word.char ; is.zero * (id * n.34 ; eq) ; add) * del * del
+let sync.fine = copy3 ; (fst ; n.1 * id ; sub) * (sync.end * (snd ; unpair ; id * (snd ; known.table) ; cons ; sync.here) ; add) ; add
 def sync.bad = snd ; unpair3 ; copy * copy * id ; (copy ; word.line * (word.text ; id * (s.is_where_a_new_statement_should_be ; words.of) ; text.pair) ; cons) * id * id * id * id ; sw[1, 2, 0, 3, 4] ; id * id * known.mistake ; pair3
-def sync = copy ; (sync.fine * quote.list.done * quote.sync.bad ; ite) * id ; run ; unpair3 ; id * id * copy ; sw[0, 2, 1, 3] ; (id * known.table ; cons ; sync.from) * id * id ; pair3
+def sync = copy ; sync.fine * quote.list.done * quote.sync.bad * id ; branch ; unpair3 ; id * id * copy ; sw[0, 2, 1, 3] ; (id * known.table ; cons ; sync.from) * id * id ; pair3
 
 # ------------------------------------------------------------ files
 # Files are read as ((words . (place . known)) . (folder . world)), and give (known . world)
@@ -253,31 +253,29 @@ let import.as = snd ; snd ; word.text ; id * (s.as ; letters.of) ; eq
 # As in Chyp, the names of `import x as r` start with a dot, .r.add, so no file can write them: only what x itself uses is found
 def import.space.as = unpair ; id * (snd ; snd ; snd ; word.text) ; cons ; in.namespace.some
 let name.inside = n.46 * string.of ; cons                              # r.add -> the name of add after `import x as r`, for this program itself, see special.chyp
-def import.space = copy ; ((snd ; import.as) * quote.import.space.as * quote.rule.first ; ite) * id ; run      # (namespace . words) -> namespace of the file
-let import.after = copy ; id * copy ; import.as * (snd ; snd ; snd ; snd) * (snd ; snd) ; ite
+def import.space = copy ; (snd ; import.as) * quote.import.space.as * quote.rule.first * id ; branch      # (namespace . words) -> namespace of the file
+let import.after = copy3 ; import.as * (snd ; snd ; snd ; snd) * (snd ; snd) ; ite
 let load.seen = unpair ; fst * (snd ; snd ; fst ; known.files) ; assoc
-def load.import = unpair ; unpair3 * unpair ; (copy ; id * (copy ; id * copy)) * copy * id * copy * id ; sw[7, 0, 4, 1, 2, 3, 5, 6, 8, 9] ; (id * (snd ; word.text) ; load.path) * (place.name * id ; cons ; import.space) * word.line * import.after * id * id * id * id ; (cons * id ; cons) * id * id * id * id * id ; id * id * pair4 ; pair3 ; copy ; (load.seen * quote.load.on * quote.load.new ; ite) * id ; run
+def load.import = unpair ; unpair3 * unpair ; (copy ; id * copy3) * copy * id * copy * id ; sw[7, 0, 4, 1, 2, 3, 5, 6, 8, 9] ; (id * (snd ; word.text) ; load.path) * (place.name * id ; cons ; import.space) * word.line * import.after * id * id * id * id ; (cons * id ; cons) * id * id * id * id * id ; pair6 ; copy ; load.seen * quote.load.on * quote.load.new * id ; branch
 # These take ((path . namespace) . line), and then the other words, place, known, folder and world
-let load.open = unpair4 ; id * id * id * unpair3
 let load.go.on = (n.1 * id * id * id ; pair4 ; sync) * cons ; cons ; load.from          # words, place, known, folder, world -> (known . world)
-def load.on = load.open ; del * id * id * id * id * id ; load.go.on
-let seven = id * id * id * pair4 ; pair4
-def load.new = load.open ; copy * id * id * id * copy * id ; sw[1, 2, 3, 4, 5, 6, 0, 7] ; id * id * id * id * id * (id * (fst ; fst) * id ; library.read) ; sw[5, 0, 1, 2, 3, 4, 6, 7] ; ((id * n.0 ; lt) * quote.load.missing * quote.load.read ; ite) * seven ; run
+def load.on = unpair6 ; del * id * id * id * id * id ; load.go.on
+def load.new = unpair6 ; copy * id * id * id * copy * id ; sw[1, 2, 3, 4, 5, 6, 0, 7] ; id * id * id * id * id * (id * (fst ; fst) * id ; library.read) ; sw[5, 0, 1, 2, 3, 4, 6, 7] ; (id * n.0 ; lt) * quote.load.missing * quote.load.read * pair7 ; branch
 let load.fails = unpair ; sw ; id * (fst ; id * (s.cannot_be_read ; words.of) ; text.pair) ; cons         # ((path . namespace) . line) -> mistake
-let known.file = unpair4 * (fst ; id * n.1 ; cons) ; id * id * id * sw ; id * id * id * cons ; pair4      # known, ((path . namespace) . line) -> known
+let known.file = unpair4 * (fst ; id * n.1 ; cons) ; id * id * id * sw ; pair5      # known, ((path . namespace) . line) -> known
 def load.missing = define.open ; copy * id * copy * id * id * del * id ; load.fails * id * id * id * id * id * id * id ; sw[2, 3, 0, 4, 5, 1, 6, 7] ; id * id * (known.mistake * id ; known.file) * id * id ; load.go.on
-let place.of = fst ; unpair ; id * (id * n.0 ; cons) ; cons               # ((path . namespace) . line) -> place
+let place.of = fst ; unpair ; list2               # ((path . namespace) . line) -> place
 def load.read = define.open ; copy * id * id * id * copy * id * id ; sw[2, 3, 5, 7, 0, 4, 1, 6, 8] ; id * id * id * (words * place.of * known.file ; pair3) * cons ; id * id * id * (cons ; load.from ; unpair) ; sw[0, 1, 3, 2, 4] ; load.go.on
-def load.step = copy ; ((fst ; fst ; word.text ; id * (s.import ; letters.of) ; eq) * quote.load.import * quote.load.other ; ite) * id ; run
-def load.from = copy ; ((fst ; fst ; word.char) * quote.load.step * quote.load.end ; ite) * id ; run
+def load.step = copy ; (fst ; fst ; word.text ; id * (s.import ; letters.of) ; eq) * quote.load.import * quote.load.other * id ; branch
+def load.from = copy ; (fst ; fst ; word.char) * quote.load.step * quote.load.end * id ; branch
 
 # --- the folder that a file is in, with the / at the end
 gen folder.from : 1 -> 1
 def folder.up = snd ; folder.from
-def folder.from = copy ; ((copy ; pairp * (fst ; id * n.47 ; eq ; n.1 * id ; sub) * n.0 ; ite) * quote.folder.up * quote.words.same ; ite) * id ; run
+def folder.from = copy ; (copy ; pairp * (fst ; id * n.47 ; eq ; n.1 * id ; sub) * n.0 ; ite) * quote.folder.up * quote.words.same * id ; branch
 let folder.of = list.turn ; folder.from ; list.turn
 
 # path, table, world -> what is known after that file, world
-let words.none = ((n.0 * n.1 ; cons) * n.0 ; cons)
-let known.none = id * (n.0 * n.0 * n.0 ; pair3) ; cons                 # table -> nothing but the table
-def load = copy * known.none * id ; ((id * n.0 ; cons) * n.0 ; cons) * folder.of * id * id ; sw[0, 2, 1, 3] ; id * (words.none * (n.0 * n.0 * n.0 ; pair3) * id) * id * id ; id * id * id * id * id * id ; id * id * pair4 ; pair3 ; load.new ; unpair
+let words.none = ((n.0 * n.1 ; cons) ; list1)
+let known.none = id * n.0 * n.0 * n.0 ; pair4                 # table -> nothing but the table
+def load = words.none * (copy ; (list1 ; list1) * folder.of) * (n.0 * n.0 ; list2) * known.none * id ; sw * sw[1, 2, 0] * id ; pair6 ; load.new ; unpair

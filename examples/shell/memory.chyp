@@ -45,16 +45,14 @@ gen quote.wrap.some : 0 -> 1
 # ------------------------------------------------------------ end of constants
 
 let bytes.number = id * n.0 ; add                                            # any value -> the number, and 0 for a pair or a symbol
-let bytes.min = copy * copy ; sw[0, 2, 1, 3] ; lt * id * id ; ite
-let bytes.max = copy * copy ; sw[0, 2, 3, 1] ; lt * id * id ; ite
 let power.of.2 = n.1 * id ; shl                                              # up to 62
 
 # ------------------------------------------------------------ the lowest bits of a number, with a sign
 # (how many . number) -> number. The highest of these bits counts as minus what it would be
 def wrap.none = del ; n.0
 def wrap.all = snd ; bytes.number
-def wrap.some = unpair ; (id * n.1 ; sub) * id ; (copy ; id * copy) * copy ; sw[3, 0, 4, 1, 2] ; (id * power.of.2 ; mod) * ((shr ; id * n.2 ; mod) * power.of.2 ; mul) ; sub
-let wrap.kind = (copy ; id * copy) ; ((n.0 * id ; lt) * (id * n.65537 ; lt) ; mul) * (id * n.64 ; lt) ; id * (id * quote.wrap.some * quote.wrap.all ; ite) * quote.wrap.none ; ite
+def wrap.some = unpair ; (id * n.1 ; sub) * id ; copy3 * copy ; sw[3, 0, 4, 1, 2] ; (id * power.of.2 ; mod) * ((shr ; id * n.2 ; mod) * power.of.2 ; mul) ; sub
+let wrap.kind = copy3 ; ((n.0 * id ; lt) * (id * n.65537 ; lt) ; mul) * (id * n.64 ; lt) ; id * (id * quote.wrap.some * quote.wrap.all ; ite) * quote.wrap.none ; ite
 def wrapped = bytes.number * id ; cons ; copy ; (fst ; wrap.kind) * id ; run
 
 # ------------------------------------------------------------ bytes of a number
@@ -64,9 +62,9 @@ let bytes.left = id * copy ; sw[1, 0, 2] ; (n.8 * id ; sub ; n.8 * id ; mul) * i
 let bytes.right = id * (n.8 * id ; mul) ; shr
 def mask.some = bytes.power ; id * n.1 ; sub
 def mask.all = del ; n.m1
-def bytes.mask = copy ; ((id * n.8 ; lt) * quote.mask.some * quote.mask.all ; ite) * id ; run        # how many bytes -> ones in all their bits
+def bytes.mask = copy ; (id * n.8 ; lt) * quote.mask.some * quote.mask.all * id ; branch        # how many bytes -> ones in all their bits
 # (address . size) -> address, size. The size is from 0 to 8
-let place.range = copy ; (fst ; bytes.number) * (snd ; bytes.number ; n.0 * id ; bytes.max ; id * n.8 ; bytes.min)
+let place.range = unpair ; bytes.number * (bytes.number ; n.0 * id ; larger.of.two ; id * n.8 ; smaller.of.two)
 
 # ------------------------------------------------------------ peek
 # (list . (place . the bits so far)). An entry for just this place is the answer
@@ -75,41 +73,41 @@ def look.here = fst ; fst ; snd ; bytes.number
 # address, size and value of an entry, address and size that are asked for -> those bytes, where they belong
 def part.none = del ; n.0
 def part.some = unpair4 ; sw[1, 2, 0, 3] ; (bytes.right * bytes.mask ; band) * id ; bytes.left
-let part.ends = (copy ; id * copy) * id * id * (copy ; id * copy) * id ; sw[0, 5, 1, 3, 6, 8, 4, 2, 7] ; bytes.max * (add * add ; bytes.min) * id * id * id      # -> first, last, v, a, at
-def part = part.ends ; (copy ; id * copy) * id * id * id * id ; sw[3, 0, 4, 1, 5, 2, 6] ; sub * id * sub * sub ; pair4 ; copy ; ((fst ; n.0 * id ; lt) * quote.part.some * quote.part.none ; ite) * id ; run
+let part.ends = copy3 * id * id * copy3 * id ; sw[0, 5, 1, 3, 6, 8, 4, 2, 7] ; larger.of.two * (add * add ; smaller.of.two) * id * id * id      # -> first, last, v, a, at
+def part = part.ends ; copy3 * id * id * id * id ; sw[3, 0, 4, 1, 5, 2, 6] ; sub * id * sub * sub ; pair4 ; copy ; (fst ; n.0 * id ; lt) * quote.part.some * quote.part.none * id ; branch
 def look.next = unpair3 ; copy * copy * id ; sw[0, 2, 1, 3, 4] ; snd * id * (fst ; unpair ; place.range * id) * unpair * id ; id * id * part * id ; id * id * bor ; pair3 ; look.from
-def look.more = copy ; ((copy ; (fst ; fst ; fst) * (snd ; fst) ; eq) * quote.look.here * quote.look.next ; ite) * id ; run
-def look.from = copy ; ((fst ; pairp) * quote.look.more * quote.look.done ; ite) * id ; run
-def memory.peek = sw ; id * ((place.range ; cons) * n.0 ; cons) ; cons ; look.from
+def look.more = copy ; (unpair ; (fst ; fst) * fst ; eq) * quote.look.here * quote.look.next * id ; branch
+def look.from = copy ; (fst ; pairp) * quote.look.more * quote.look.done * id ; branch
+def memory.peek = sw ; id * (place.range ; cons) * n.0 ; pair3 ; look.from
 
 # ------------------------------------------------------------ one word in a tidy list
 # (list . (address . (word . the entries before, turned round)))
-def put.skip = unpair4 ; unpair * id * id * id ; sw[1, 2, 3, 0, 4] ; id * id * id * cons ; pair4 ; put.from
-let put.rest = (copy ; id * copy) * id ; sw[0, 3, 1, 2] ; ((fst ; fst ; fst) * id ; eq) * snd * id ; ite        # list, address -> the list without a first entry for it
+def put.skip = unpair4 ; unpair * id * id * id ; sw[1, 2, 3, 0, 4] ; pair5 ; put.from
+let put.rest = copy3 * id ; sw[0, 3, 1, 2] ; ((fst ; fst ; fst) * id ; eq) * snd * id ; ite        # list, address -> the list without a first entry for it
 def put.end = unpair4 ; id * copy * copy * id ; sw[5, 3, 1, 4, 0, 2] ; id * id * ((id * n.8 ; cons) * id ; cons) * put.rest ; id * id * id * copy ; id * (id * cons * id ; ite) ; cons ; list.turn.onto
-def put.from = copy ; ((copy ; (fst ; pairp) * (copy ; (fst ; fst ; fst ; fst) * (snd ; fst) ; lt) ; mul) * quote.put.skip * quote.put.end ; ite) * id ; run
-let put.word = id * id * (id * n.0 ; cons) ; pair3 ; put.from                # list, address, word -> list
+def put.from = copy ; (copy ; (fst ; pairp) * (unpair ; (fst ; fst ; fst) * fst ; lt) ; mul) * quote.put.skip * quote.put.end * id ; branch
+let put.word = id * id * list1 ; pair3 ; put.from                # list, address, word -> list
 # list, address of a word, the first byte in it, how many, value -> list
 def put.part = copy * copy * copy * copy * id ; sw[0, 2, 3, 1, 6, 4, 8, 7, 5] ; id * id * ((id * n.8 ; cons) * id ; memory.peek) * (bytes.mask * id ; bytes.left ; id * n.m1 ; bxor) * ((id * bytes.mask ; band) * id ; bytes.left) ; id * id * (band * id ; bor) ; put.word
 # (list . (place . value)) -> list. The bytes may be in two words
 def put.one.word = fst
 def put.next.word = unpair4 ; id * id * (n.0 * id) * id ; put.part
-def put = unpair ; id * (unpair ; place.range * bytes.number) ; id * copy * id * id ; id * id * (id * n.8 ; mod) * id * id ; id * id * (copy ; id * copy) * copy * id ; sw[0, 1, 2, 3, 5, 4, 6, 7] ; id * sub * id * (id * (n.8 * id ; sub) ; bytes.min) * id * id ; id * copy * id * (copy ; id * copy) * id * copy ; sw[0, 1, 3, 4, 8, 2, 7, 5, 9, 6] ; put.part * (id * n.8 ; add) * sub * bytes.right ; pair4 ; copy ; ((snd ; snd ; fst ; n.0 * id ; lt) * quote.put.next.word * quote.put.one.word ; ite) * id ; run
+def put = unpair3 ; id * place.range * bytes.number ; id * copy * id * id ; id * id * (id * n.8 ; mod) * id * id ; id * id * copy3 * copy * id ; sw[0, 1, 2, 3, 5, 4, 6, 7] ; id * sub * id * (id * (n.8 * id ; sub) ; smaller.of.two) * id * id ; id * copy * id * copy3 * id * copy ; sw[0, 1, 3, 4, 8, 2, 7, 5, 9, 6] ; put.part * (id * n.8 ; add) * sub * bytes.right ; pair4 ; copy ; (snd ; snd ; fst ; n.0 * id ; lt) * quote.put.next.word * quote.put.one.word * id ; branch
 
 # ------------------------------------------------------------ poke
 # (list . the address before) -> 1 if the list is as `poke` keeps it
 let is.whole = copy ; id * bytes.number ; eq
-let tidy.address = copy ; is.whole * (id * n.8 ; mod ; id * n.0 ; eq) ; mul
-let tidy.word = copy ; is.whole * (id * n.0 ; eq ; n.1 * id ; sub) ; mul
-let tidy.entry = copy ; (fst ; copy ; (snd ; id * n.8 ; eq) * (fst ; tidy.address) ; mul) * (snd ; tidy.word) ; mul
+let tidy.address = copy ; is.whole * (id * n.8 ; mod ; is.zero) ; mul
+let tidy.word = copy ; is.whole * (is.zero ; n.1 * id ; sub) ; mul
+let tidy.entry = unpair ; (copy ; (snd ; id * n.8 ; eq) * (fst ; tidy.address) ; mul) * tidy.word ; mul
 def tidy.no = del ; n.0
-def tidy.end = fst ; id * n.0 ; eq
+def tidy.end = fst ; is.zero
 def tidy.next = fst ; copy ; snd * (fst ; fst ; fst) ; cons ; tidy.from
-def tidy.more = copy ; ((copy ; (fst ; fst ; tidy.entry) * (copy ; snd * (fst ; fst ; fst ; fst) ; lt) ; mul) * quote.tidy.next * quote.tidy.no ; ite) * id ; run
-def tidy.from = copy ; ((fst ; pairp) * quote.tidy.more * quote.tidy.end ; ite) * id ; run
+def tidy.more = copy ; (copy3 ; (fst ; fst ; tidy.entry) * (snd * (fst ; fst ; fst ; fst) ; lt) ; mul) * quote.tidy.next * quote.tidy.no * id ; branch
+def tidy.from = copy ; (fst ; pairp) * quote.tidy.more * quote.tidy.end * id ; branch
 def tidy.same = id
 def tidy.again = list.turn ; quote.put * n.0 * id ; list.fold
-def tidy = copy ; ((id * n.m4611686018427387904 ; cons ; tidy.from) * quote.tidy.same * quote.tidy.again ; ite) * id ; run
+def tidy = copy ; (id * n.m4611686018427387904 ; cons ; tidy.from) * quote.tidy.same * quote.tidy.again * id ; branch
 def poke.none = snd
 def poke.some = unpair ; sw ; tidy * id ; cons ; put
-def memory.poke = cons ; copy ; ((fst ; fst ; place.range ; del * id) * quote.poke.some * quote.poke.none ; ite) * id ; run      # (place . value), list -> list
+def memory.poke = cons ; copy ; (fst ; fst ; place.range ; del * id) * quote.poke.some * quote.poke.none * id ; branch      # (place . value), list -> list

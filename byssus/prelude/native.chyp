@@ -1,7 +1,7 @@
 # What a native program does for whole numbers. Chyp's numbers have no size limit and
 # registers have 64 bits, so a native program stops where a number does not fit.
 # `byssus compile` replaces every add, sub, mul, div, mod, shl and shr by native_add, native_sub, ...
-import lib.pure.wires
+import lib.machine.common
 import lib.run
 import lib.x86
 
@@ -17,7 +17,7 @@ def same = id
 def too.big = del ; n.3 ; stop
 
 # --- a number cut to 64 bits, the number itself -> the number, if they are the same
-def agree = copy * id ; id * eq ; sw ; (id * quote.same * quote.too.big ; ite) * id ; run
+def agree = copy * id ; id * eq ; sw ; id * quote.same * quote.too.big * id ; branch
 def fits = copy ; (n.64 * id ; wrap) * id ; agree
 
 def native_add = add ; fits
@@ -28,10 +28,10 @@ def native_mul = mul ; fits
 gen n.7 : 0 -> 1
 gen quote.not.equal : 0 -> 1
 def not.equal = del ; n.7 ; stop
-def must.equal = copy * id ; id * eq ; sw ; (id * quote.same * quote.not.equal ; ite) * id ; run
+def must.equal = copy * id ; id * eq ; sw ; id * quote.same * quote.not.equal * id ; branch
 
 # --- 1 for everything but 0
-def truth = id * n.0 ; eq ; id * n.0 ; eq
+def truth = is.zero ; is.zero
 
 # ------------------------------------------------------------ division
 # idivq rounds towards 0 and Chyp's div rounds down. It also ends the whole process
@@ -53,12 +53,12 @@ def div.by.minus.one = fst ; n.0 * id ; native_sub
 def rounded.up = sw ; (id * n.0 ; lt) * (copy ; (n.0 * id ; lt) * (id * n.0 ; lt)) ; ite
 
 def div.down = unpair ; id * copy ; divide * id ; id * rounded.up ; sub
-def div.rest = copy ; ((snd ; id * n.m1 ; eq) * quote.div.by.minus.one * quote.div.down ; ite) * id ; run
-def native_div = cons ; copy ; (snd * quote.div.rest * quote.div.by.zero ; ite) * id ; run
+def div.rest = copy ; (snd ; id * n.m1 ; eq) * quote.div.by.minus.one * quote.div.down * id ; branch
+def native_div = cons ; copy ; snd * quote.div.rest * quote.div.by.zero * id ; branch
 
 def mod.down = unpair ; id * copy ; divide * id ; del * copy * copy ; id * (rounded.up * id * n.0 ; ite) ; add
-def mod.rest = copy ; ((snd ; id * n.m1 ; eq) * quote.div.by.zero * quote.mod.down ; ite) * id ; run
-def native_mod = cons ; copy ; (snd * quote.mod.rest * quote.div.by.zero ; ite) * id ; run
+def mod.rest = copy ; (snd ; id * n.m1 ; eq) * quote.div.by.zero * quote.mod.down * id ; branch
+def native_mod = cons ; copy ; snd * quote.mod.rest * quote.div.by.zero * id ; branch
 
 # ------------------------------------------------------------ shifts
 # a shl b is a times 2 to the b, and a shr b is that division, rounded down. With a number that is known while
@@ -89,12 +89,12 @@ def two.to = copy ; two.low * two.high ; mul
 def shl.none = del ; n.0
 def shl.near = unpair ; id * two.to ; mul
 def shl.last = fst ; id * n.4294967296 ; mul ; id * n.65536 ; mul ; id * n.256 ; mul ; id * n.16 ; mul ; id * n.8 ; mul
-def shl.beyond = fst ; copy ; (id * quote.too.big * quote.same ; ite) * id ; run
-def shl.far = copy ; ((snd ; id * n.64 ; lt) * quote.shl.last * quote.shl.beyond ; ite) * id ; run
+def shl.beyond = fst ; copy ; id * quote.too.big * quote.same * id ; branch
+def shl.far = copy ; (snd ; id * n.64 ; lt) * quote.shl.last * quote.shl.beyond * id ; branch
 gen quote.shl.up : 0 -> 1
-def shl.up = copy ; ((snd ; n.62 * id ; lt) * quote.shl.far * quote.shl.near ; ite) * id ; run
-def native_shl = cons ; copy ; ((snd ; copy ; (n.m1 * id ; lt) * (id * n.65537 ; lt) ; band) * quote.shl.up * quote.shl.none ; ite) * id ; run
+def shl.up = copy ; (snd ; n.62 * id ; lt) * quote.shl.far * quote.shl.near * id ; branch
+def native_shl = cons ; copy ; (snd ; copy ; (n.m1 * id ; lt) * (id * n.65537 ; lt) ; band) * quote.shl.up * quote.shl.none * id ; branch
 
 def shr.near = unpair ; id * (copy ; (n.0 * id ; lt) * id * n.0 ; ite ; two.to) ; div
 def shr.far  = fst ; (id * n.0 ; lt) * n.m1 * n.0 ; ite
-def native_shr = cons ; copy ; ((snd ; n.62 * id ; lt) * quote.shr.far * quote.shr.near ; ite) * id ; run
+def native_shr = cons ; copy ; (snd ; n.62 * id ; lt) * quote.shr.far * quote.shr.near * id ; branch

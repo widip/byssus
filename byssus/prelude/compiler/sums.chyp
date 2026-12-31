@@ -72,7 +72,7 @@ gen quote.sums.turn : 0 -> 1
 let sums.box = fst
 let sums.a = snd ; fst
 let sums.b = snd ; snd ; fst
-let sums.is.number = pairp ; id * n.0 ; eq
+let sums.is.number = pairp ; is.zero
 let sums.is.add = id * s.x86_add64 ; eq                         # of the name of a box
 let sums.is.mul = id * s.x86_mul64 ; eq
 let sums.is.or  = id * s.x86_or ; eq
@@ -80,39 +80,39 @@ let sums.is.sum = copy ; sums.is.add * (id * s.x86_sub64 ; eq) ; bor
 let sums.times  = copy ; (sums.box ; sums.is.mul) * (sums.b ; sums.is.number) ; band          # tree -> 1 if it is x * a number
 def sums.none = del ; n.0
 def sums.same = id
-def sums.disjoint = copy * id ; id * (n.0 * id ; sub) * id ; bor * id ; (id * n.m9223372036854775808 ; bor) * id ; band ; id * n.0 ; eq
+def sums.disjoint = copy * id ; id * (n.0 * id ; sub) * id ; bor * id ; (id * n.m9223372036854775808 ; bor) * id ; band ; is.zero
 
 # ------------------------------------------------------------ places: the top, its first input, and the first input of that
 let sums.top = n.0 * n.0 ; cons
 let sums.at.one   = id * sums.top ; cons                        # rule -> (rule . places)
-let sums.at.two   = id * (n.0 * (sums.top * n.0 ; cons) ; cons) ; cons
-let sums.at.three = id * (n.0 * (sums.top * ((n.0 * sums.top ; cons) * n.0 ; cons) ; cons) ; cons) ; cons
+let sums.at.two   = id * n.0 * sums.top * n.0 ; pair4
+let sums.at.three = id * n.0 * sums.top * (n.0 * sums.top ; cons) * n.0 ; pair5
 
 # ------------------------------------------------------------ the rule for a known number
 # --- (factor . (the other number . 1 if an `or` may be a sum)) -> 1 if this `or` adds
-def sums.adds = copy ; (snd ; copy ; snd * (fst ; sums.is.number) ; band) * (copy ; fst * (snd ; fst) ; sums.disjoint) ; band
+def sums.adds = copy ; (snd ; copy ; snd * (fst ; sums.is.number) ; band) * (unpair ; id * fst ; sums.disjoint) ; band
 # --- (tree . (the box that uses it . (its second input . 1 if an `or` may be a sum)))
 let sums.user = snd ; fst
-let sums.or.of = copy ; (fst ; sums.a ; sums.b) * (copy ; (fst ; sums.b) * (snd ; snd ; snd) ; cons) ; cons
+let sums.or.of = copy ; (fst ; sums.a ; sums.b) * (unpair ; sums.b * (snd ; snd)) ; pair3
 def sums.or.yes = del ; s.or_as_sum ; sums.at.two
-def sums.or     = copy ; ((copy ; (fst ; sums.a ; sums.times) * (sums.or.of ; sums.adds) ; band) * quote.sums.or.yes * quote.sums.none ; ite) * id ; run
+def sums.or     = copy ; (copy ; (fst ; sums.a ; sums.times) * (sums.or.of ; sums.adds) ; band) * quote.sums.or.yes * quote.sums.none * id ; branch
 def sums.turn   = fst ; sums.box ; sums.is.mul ; id * s.mul_comm * s.sum64_comm ; ite ; sums.at.one
 let sums.turns  = fst ; copy ; (sums.a ; sums.is.number) * (sums.box ; copy ; sums.is.mul * sums.is.add ; bor) ; band
 
 # --- (tree . the box that uses it), where the second input is a number
 def sums.minus.yes = del ; s.known_minus ; sums.at.one
-def sums.minus  = copy ; ((copy ; (fst ; sums.a ; copy ; (sums.box ; sums.is.sum) * (sums.b ; sums.is.number) ; band) * (snd ; sums.is.sum) ; bor) * quote.sums.minus.yes * quote.sums.none ; ite) * id ; run
+def sums.minus  = copy ; (unpair ; (sums.a ; copy ; (sums.box ; sums.is.sum) * (sums.b ; sums.is.number) ; band) * sums.is.sum ; bor) * quote.sums.minus.yes * quote.sums.none * id ; branch
 let sums.in.sum = snd ; copy ; sums.is.sum * sums.is.mul ; bor
 def sums.shift.yes = del ; s.known_shift ; sums.at.one
-def sums.shift  = copy ; ((copy ; (fst ; sums.a ; sums.times) * sums.in.sum ; bor) * quote.sums.shift.yes * quote.sums.none ; ite) * id ; run
+def sums.shift  = copy ; (copy ; (fst ; sums.a ; sums.times) * sums.in.sum ; bor) * quote.sums.shift.yes * quote.sums.none * id ; branch
 def sums.times.times = del ; s.known_times_times ; sums.at.two
 def sums.plus.times  = del ; s.known_plus_times ; sums.at.three
 def sums.power.yes = del ; s.shift ; sums.at.one
-def sums.power  = copy ; ((copy ; (sums.in.sum ; id * n.0 ; eq) * (fst ; sums.b ; numbers.power ; n.0 * id ; lt) ; band) * quote.sums.power.yes * quote.sums.none ; ite) * id ; run
-let sums.is.plus = fst ; sums.a ; copy ; (sums.box ; sums.is.add) * (copy ; (sums.b ; sums.is.number) * (sums.a ; sums.times) ; band) ; band
-def sums.mul.more = copy ; (sums.is.plus * quote.sums.plus.times * quote.sums.power ; ite) * id ; run
-def sums.mul    = copy ; ((fst ; sums.a ; sums.times) * quote.sums.times.times * quote.sums.mul.more ; ite) * id ; run
-def sums.boxes  = (s.x86_mul64 * quote.sums.mul ; cons) * ((s.x86_sub64 * quote.sums.minus ; cons) * ((s.x86_shl64 * quote.sums.shift ; cons) * ((s.x86_add64 * quote.sums.none ; cons) * n.0 ; cons) ; cons) ; cons) ; cons
+def sums.power  = copy ; (copy ; (sums.in.sum ; is.zero) * (fst ; sums.b ; numbers.power ; n.0 * id ; lt) ; band) * quote.sums.power.yes * quote.sums.none * id ; branch
+let sums.is.plus = fst ; sums.a ; copy3 ; (sums.box ; sums.is.add) * ((sums.b ; sums.is.number) * (sums.a ; sums.times) ; band) ; band
+def sums.mul.more = copy ; sums.is.plus * quote.sums.plus.times * quote.sums.power * id ; branch
+def sums.mul    = copy ; (fst ; sums.a ; sums.times) * quote.sums.times.times * quote.sums.mul.more * id ; branch
+def sums.boxes  = (s.x86_mul64 * quote.sums.mul ; cons) * (s.x86_sub64 * quote.sums.minus ; cons) * (s.x86_shl64 * quote.sums.shift ; cons) * (s.x86_add64 * quote.sums.none ; cons) * n.0 ; pair5
 def sums.rule   = copy ; (fst ; sums.box ; id * sums.boxes ; assoc) * id ; run
 
 # --- an `or` that uses a product and is about to be a sum
@@ -121,44 +121,44 @@ let sums.or.next = copy ; sums.scale * (snd ; snd) ; cons
 let sums.scales = fst ; sums.box ; copy ; sums.is.mul * (id * s.x86_shl64 ; eq) ; bor
 let sums.after  = copy ; (copy ; (copy ; sums.scales * (sums.user ; sums.is.or) ; band) * (sums.or.next ; sums.adds) ; band) * sums.user ; id * s.x86_add64 * id ; ite
 def sums.number = copy ; fst * sums.after ; cons ; sums.rule
-def sums.second = copy ; ((fst ; sums.b ; sums.is.number) * quote.sums.number * quote.sums.none ; ite) * id ; run
-def sums.other  = copy ; (sums.turns * quote.sums.turn * quote.sums.second ; ite) * id ; run
-def sums.known  = id * (unpair ; id * fst) * id ; pair4 ; copy ; ((fst ; sums.box ; sums.is.or) * quote.sums.or * quote.sums.other ; ite) * id ; run
+def sums.second = copy ; (fst ; sums.b ; sums.is.number) * quote.sums.number * quote.sums.none * id ; branch
+def sums.other  = copy ; sums.turns * quote.sums.turn * quote.sums.second * id ; branch
+def sums.known  = id * (unpair ; id * fst) * id ; pair4 ; copy ; (fst ; sums.box ; sums.is.or) * quote.sums.or * quote.sums.other * id ; branch
 
 # ------------------------------------------------------------ a whole sum -> (its boxes . its terms)
 # --- (which input . (1 if a sum there is part of this one . the tree there))
 let sums.under    = sw ; (quote.sums.same * id ; pev) * id ; list.map              # places, which input -> the places from here
 def sums.part.sum = copy ; (snd ; snd ; sums.parts) * (fst ; copy) ; unpair * id * id ; sw[0, 2, 1, 3] ; sums.under * sums.under ; cons
-def sums.part.one = fst ; id * n.0 ; cons ; id * n.0 ; cons ; n.0 * id ; cons
-def sums.part     = copy ; ((snd ; copy ; fst * (snd ; sums.box ; sums.is.sum) ; band) * quote.sums.part.sum * quote.sums.part.one ; ite) * id ; run
+def sums.part.one = fst ; list1 ; list1 ; n.0 * id ; cons
+def sums.part     = copy ; (snd ; unpair ; id * (sums.box ; sums.is.sum) ; band) * quote.sums.part.sum * quote.sums.part.one * id ; branch
 let sums.first    = sums.a ; n.1 * id ; cons ; n.0 * id ; cons ; sums.part
 let sums.rest     = copy ; (sums.box ; sums.is.add) * sums.b ; cons ; n.1 * id ; cons ; sums.part
 def sums.parts    = copy ; sums.first * sums.rest ; unpair * unpair ; sw[0, 2, 1, 3] ; (list.join ; n.0 * id ; cons) * list.join ; cons
 
 # ------------------------------------------------------------ nothing to join
-def sums.down   = copy ; snd * (copy ; (fst ; sums.b) * (fst ; sums.a)) ; ite               # (tree . which input) -> the tree there
+def sums.down   = copy3 ; snd * (fst ; sums.b) * (fst ; sums.a) ; ite               # (tree . which input) -> the tree there
 let sums.look   = unpair ; quote.sums.down * id * id ; list.fold                       # (tree . place) -> the tree there
 let sums.is.minus = copy ; (sums.box ; sums.is.add) * (sums.b ; copy ; sums.times * (sums.b ; id * n.m1 ; eq) ; band) ; band
 # --- ((tree . what was found) . place) -> (tree . what was found)
-def sums.minus.here = copy ; (fst ; fst) * (snd ; copy ; id * ((id * (n.1 * n.0 ; cons) ; list.join) * n.0 ; cons) ; cons ; s.minus * id ; cons) ; cons
-def sums.minus.look = copy ; ((copy ; (fst ; fst) * snd ; cons ; sums.look ; sums.is.minus) * quote.sums.minus.here * quote.sums.passed ; ite) * id ; run
+def sums.minus.here = unpair ; fst * (copy ; id * (id * (n.1 ; list1) ; list.join) * n.0 ; pair3 ; s.minus * id) ; pair3
+def sums.minus.look = copy ; (unpair ; fst * id ; cons ; sums.look ; sums.is.minus) * quote.sums.minus.here * quote.sums.passed * id ; branch
 def sums.passed   = fst
-def sums.minus.one = copy ; ((fst ; snd) * quote.sums.passed * quote.sums.minus.look ; ite) * id ; run
+def sums.minus.one = copy ; (fst ; snd) * quote.sums.passed * quote.sums.minus.look * id ; branch
 let sums.same.factor = copy ; (sums.a ; sums.b) * (sums.b ; sums.b) ; eq
-let sums.is.factor = copy ; (sums.box ; sums.is.add) * (copy ; (copy ; (sums.a ; sums.times) * (sums.b ; sums.times) ; band) * sums.same.factor ; band) ; band
-def sums.factor.yes = del ; s.factor * (n.0 * (sums.top * ((n.1 * n.0 ; cons) * n.0 ; cons) ; cons) ; cons) ; cons
-def sums.factor   = fst ; copy ; (sums.is.factor * quote.sums.factor.yes * quote.sums.none ; ite) * id ; run
+let sums.is.factor = copy3 ; (sums.box ; sums.is.add) * ((copy ; (sums.a ; sums.times) * (sums.b ; sums.times) ; band) * sums.same.factor ; band) ; band
+def sums.factor.yes = del ; s.factor * n.0 * sums.top * (n.1 ; list1) * n.0 ; pair5
+def sums.factor   = fst ; copy ; sums.is.factor * quote.sums.factor.yes * quote.sums.none * id ; branch
 def sums.found    = snd
-def sums.last     = copy ; quote.sums.minus.one * (id * n.0 ; cons) * (sums.parts ; fst) ; list.fold ; copy ; (snd * quote.sums.found * quote.sums.factor ; ite) * id ; run
+def sums.last     = copy ; quote.sums.minus.one * list1 * (sums.parts ; fst) ; list.fold ; copy ; snd * quote.sums.found * quote.sums.factor * id ; branch
 
 # ------------------------------------------------------------ two shifts that fill a word
-def sums.pairs = ((s.x86_shl64 * s.x86_shr64 ; cons) * (n.64 * n.0 ; cons) ; cons) * (((s.x86_shr64 * s.x86_shl64 ; cons) * (n.64 * n.1 ; cons) ; cons) * (((s.x86_shl32 * s.x86_shr32 ; cons) * (n.32 * n.0 ; cons) ; cons) * (((s.x86_shr32 * s.x86_shl32 ; cons) * (n.32 * n.1 ; cons) ; cons) * n.0 ; cons) ; cons) ; cons) ; cons
+def sums.pairs = ((s.x86_shl64 * s.x86_shr64 ; cons) * n.64 * n.0 ; pair3) * ((s.x86_shr64 * s.x86_shl64 ; cons) * n.64 * n.1 ; pair3) * ((s.x86_shl32 * s.x86_shr32 ; cons) * n.32 * n.0 ; pair3) * ((s.x86_shr32 * s.x86_shl32 ; cons) * n.32 * n.1 ; pair3) * n.0 ; pair5
 let sums.j = snd ; sums.a ; sums.b                              # of ((bits . turned) . tree)
 let sums.k = snd ; sums.b ; sums.b
 let sums.bits = fst ; fst
 let sums.far = copy ; sums.is.number * (n.0 * id ; lt) ; band
 let sums.fill = copy ; (copy ; sums.j * sums.k ; add) * sums.bits ; eq
-let sums.wide = copy ; (sums.bits ; id * n.64 ; eq) * (snd ; sums.box ; sums.is.add ; id * n.0 ; eq) ; bor
-let sums.filled = copy ; (copy ; (fst ; pairp) * sums.wide ; band) * (copy ; (copy ; (sums.j ; sums.far) * (sums.k ; sums.far) ; band) * sums.fill ; band) ; band
-def sums.shifts.yes = copy ; sums.bits * (copy ; (copy ; sums.j * (sums.k ; id * n.0 ; cons) ; cons) * (fst ; snd) ; cons) ; cons
-def sums.shifts = copy ; (copy ; (sums.a ; sums.box) * (sums.b ; sums.box) ; cons ; id * sums.pairs ; assoc) * id ; cons ; copy ; (sums.filled * quote.sums.shifts.yes * quote.sums.none ; ite) * id ; run
+let sums.wide = copy ; (sums.bits ; id * n.64 ; eq) * (snd ; sums.box ; sums.is.add ; is.zero) ; bor
+let sums.filled = copy4 ; ((fst ; pairp) * sums.wide ; band) * ((copy ; (sums.j ; sums.far) * (sums.k ; sums.far) ; band) * sums.fill ; band) ; band
+def sums.shifts.yes = copy3 ; sums.bits * (copy ; sums.j * (sums.k ; id * n.0) ; pair3) * (fst ; snd) ; pair3
+def sums.shifts = copy ; (copy ; (sums.a ; sums.box) * (sums.b ; sums.box) ; cons ; id * sums.pairs ; assoc) * id ; cons ; copy ; sums.filled * quote.sums.shifts.yes * quote.sums.none * id ; branch

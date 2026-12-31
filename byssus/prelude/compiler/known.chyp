@@ -68,30 +68,30 @@ let known.digits = s.k * shapes.list1 ; cons                    # number -> (k .
 let known.is.program = copy ; shapes.is.quote * shapes.is.built ; bor
 let known.is.cell = fst ; id * s.cell ; eq
 let known.is.pairs = copy ; (copy ; shapes.is.pair * known.is.cell ; bor) * known.is.program ; bor
-let known.is.other = copy ; known.is.pairs * (copy ; shapes.is.sym * shapes.is.array ; bor) ; bor
+let known.is.other = copy3 ; known.is.pairs * (shapes.is.sym * shapes.is.array ; bor) ; bor
 def known.same = id
 def known.none = del ; n.0
 
 # ------------------------------------------------------------ sizes, numbers, pairs
 def known.extent.known = known.a ; known.a ; known.digits
 def known.extent.open  = known.a
-def known.extent = copy ; ((known.a ; shapes.is.size) * quote.known.extent.known * quote.known.extent.open ; ite) * id ; run
+def known.extent = copy ; (known.a ; shapes.is.size) * quote.known.extent.known * quote.known.extent.open * id ; branch
 def known.zero   = del ; n.0 ; known.digits
-def known.number = copy ; (known.is.other * quote.known.zero * quote.known.same ; ite) * id ; run
+def known.number = copy ; known.is.other * quote.known.zero * quote.known.same * id ; branch
 def known.pairp  = known.is.pairs
 
 # ------------------------------------------------------------ (kind of a pair . value) -> value
-let known.stays = copy ; values.is.leaf * (copy ; shapes.is.atom * known.is.cell ; bor) ; bor
+let known.stays = copy3 ; values.is.leaf * (shapes.is.atom * known.is.cell ; bor) ; bor
 def known.as.same = snd
 def known.as.cell = snd ; known.b ; s.cell * shapes.list1 ; cons
-def known.as.any  = copy ; ((copy ; fst * (snd ; known.a) ; eq) * quote.known.as.cell * quote.known.as.same ; ite) * id ; run
-def known.as.parts = copy ; (snd ; fst) * (copy ; (quote.known.as.from * fst ; pev) * (snd ; snd) ; list.map) ; cons
-def known.as.tree = copy ; ((snd ; fst ; id * s.any ; eq) * quote.known.as.any * quote.known.as.parts ; ite) * id ; run
-def known.as.from = copy ; ((snd ; known.stays) * quote.known.as.same * quote.known.as.tree ; ite) * id ; run
+def known.as.any  = copy ; (unpair ; id * known.a ; eq) * quote.known.as.cell * quote.known.as.same * id ; branch
+def known.as.parts = copy3 ; (snd ; fst) * ((quote.known.as.from * fst ; pev) * (snd ; snd) ; list.map) ; cons
+def known.as.tree = copy ; (snd ; fst ; id * s.any ; eq) * quote.known.as.any * quote.known.as.parts * id ; branch
+def known.as.from = copy ; (snd ; known.stays) * quote.known.as.same * quote.known.as.tree * id ; branch
 def known.as = sw ; cons ; known.as.from
 
 # ------------------------------------------------------------ programs of arrays, (pev . ((quote . (name . 0)) . ((pair . ...) . 0)))
-let known.is.call = copy ; (fst ; id * s.pev ; eq) * (copy ; (known.a ; shapes.is.quote) * (known.b ; shapes.is.pair) ; band) ; band
+let known.is.call = copy3 ; (fst ; id * s.pev ; eq) * ((known.a ; shapes.is.quote) * (known.b ; shapes.is.pair) ; band) ; band
 let known.name = known.a ; known.a
 let known.given.a = known.b ; known.a
 let known.given.b = known.b ; known.b
@@ -99,41 +99,41 @@ let known.give = (copy ; fst * known.a) * known.pair ; id * shapes.list2 ; cons 
 # --- a value without the sizes of the arrays in memory
 def known.light.pair = copy ; (known.a ; known.light) * (known.b ; known.light) ; known.pair
 def known.light.row  = known.b ; s.array * (s.sym * (s.size ; shapes.list1) ; cons) * id ; id * shapes.list2 ; cons
-def known.light.leaf = copy ; ((copy ; shapes.is.array * (known.b ; shapes.is.row) ; band) * quote.known.light.row * quote.known.same ; ite) * id ; run
-def known.light = copy ; (shapes.is.pair * quote.known.light.pair * quote.known.light.leaf ; ite) * id ; run
+def known.light.leaf = copy ; (copy ; shapes.is.array * (known.b ; shapes.is.row) ; band) * quote.known.light.row * quote.known.same * id ; branch
+def known.light = copy ; shapes.is.pair * quote.known.light.pair * quote.known.light.leaf * id ; branch
 # --- the array is the first thing given, or in the second
-def known.lighter.first  = copy ; id * (copy ; (known.given.a ; known.light) * known.given.b) ; known.give
-def known.lighter.second = copy ; id * (copy ; known.given.a * (known.given.b ; known.light)) ; known.give
-let known.reads.inside = known.name ; copy ; (copy ; (id * s.array.zip.at ; eq) * (id * s.array.map.at ; eq) ; bor) * (copy ; (id * s.array.reverse.at ; eq) * (id * s.array.drop.at ; eq) ; bor) ; bor
-def known.lighter.other = copy ; (known.reads.inside * quote.known.lighter.second * quote.known.same ; ite) * id ; run
-def known.lighter.call  = copy ; ((known.name ; id * s.array.put.at ; eq) * quote.known.lighter.first * quote.known.lighter.other ; ite) * id ; run
-def known.lighter = copy ; (known.is.call * quote.known.lighter.call * quote.known.same ; ite) * id ; run
+def known.lighter.first  = copy3 ; id * (known.given.a ; known.light) * known.given.b ; known.give
+def known.lighter.second = copy3 ; id * known.given.a * (known.given.b ; known.light) ; known.give
+let known.reads.inside = known.name ; copy4 ; ((id * s.array.zip.at ; eq) * (id * s.array.map.at ; eq) ; bor) * ((id * s.array.reverse.at ; eq) * (id * s.array.drop.at ; eq) ; bor) ; bor
+def known.lighter.other = copy ; known.reads.inside * quote.known.lighter.second * quote.known.same * id ; branch
+def known.lighter.call  = copy ; (known.name ; id * s.array.put.at ; eq) * quote.known.lighter.first * quote.known.lighter.other * id ; branch
+def known.lighter = copy ; known.is.call * quote.known.lighter.call * quote.known.same * id ; branch
 
 # --- the rows it reads. (so far . a row) -> so far
 def known.equal = unpair ; eq
 let known.has = sw ; (quote.known.equal * id ; pev) * id ; list.keep ; pairp            # list, item -> 1 if it is in there
 def known.rows.had = fst
 def known.rows.new = unpair ; list.add
-def known.rows.add = copy ; ((unpair ; known.has) * quote.known.rows.had * quote.known.rows.new ; ite) * id ; run
+def known.rows.add = copy ; (unpair ; known.has) * quote.known.rows.had * quote.known.rows.new * id ; branch
 # --- a value that is read -> rows
 def known.rows.row     = known.b ; known.a ; shapes.list1
 def known.rows.program = known.b ; known.rows
-def known.rows.array   = copy ; ((known.b ; shapes.is.row) * quote.known.rows.row * quote.known.rows.program ; ite) * id ; run
-let known.rows.in      = copy ; (shapes.is.array * quote.known.rows.array * quote.known.none ; ite) * id ; run
-def known.rows.one     = copy ; fst * (snd ; known.rows.in) ; quote.known.rows.add * id * id ; list.fold
+def known.rows.array   = copy ; (known.b ; shapes.is.row) * quote.known.rows.row * quote.known.rows.program * id ; branch
+let known.rows.in      = copy ; shapes.is.array * quote.known.rows.array * quote.known.none * id ; branch
+def known.rows.one     = unpair ; id * known.rows.in ; quote.known.rows.add * id * id ; list.fold
 # --- the program -> the values that it reads
 def known.rows.both = known.given.b ; copy ; known.a * known.b ; shapes.list2
-def known.rows.zip  = copy ; ((known.given.b ; shapes.is.pair) * quote.known.rows.both * quote.known.none ; ite) * id ; run
+def known.rows.zip  = copy ; (known.given.b ; shapes.is.pair) * quote.known.rows.both * quote.known.none * id ; branch
 def known.rows.map  = known.given.b ; shapes.list1
 def known.rows.put  = known.given.a ; shapes.list1
-def known.rows.not.map = copy ; ((known.name ; id * s.array.put.at ; eq) * quote.known.rows.put * quote.known.none ; ite) * id ; run
-def known.rows.not.zip = copy ; ((known.name ; id * s.array.map.at ; eq) * quote.known.rows.map * quote.known.rows.not.map ; ite) * id ; run
-def known.rows.call = copy ; ((known.name ; id * s.array.zip.at ; eq) * quote.known.rows.zip * quote.known.rows.not.zip ; ite) * id ; run
-def known.rows = copy ; (known.is.call * quote.known.rows.call * quote.known.none ; ite) * id ; run ; quote.known.rows.one * n.0 * id ; list.fold
+def known.rows.not.map = copy ; (known.name ; id * s.array.put.at ; eq) * quote.known.rows.put * quote.known.none * id ; branch
+def known.rows.not.zip = copy ; (known.name ; id * s.array.map.at ; eq) * quote.known.rows.map * quote.known.rows.not.map * id ; branch
+def known.rows.call = copy ; (known.name ; id * s.array.zip.at ; eq) * quote.known.rows.zip * quote.known.rows.not.zip * id ; branch
+def known.rows = copy ; known.is.call * quote.known.rows.call * quote.known.none * id ; branch ; quote.known.rows.one * n.0 * id ; list.fold
 
 # ------------------------------------------------------------ pev(f, x) is seq(fork(const x, id), f), and comp(f, g) is seq(f, g)
 let known.two = (s.sym * shapes.list1 ; cons) * id ; known.pair                     # name, value -> ((sym name), value)
 def known.pairs.pev   = copy ; (known.b ; s.const * id ; known.two ; id * (s.id * (n.0 ; known.digits) ; known.two) ; known.pair ; s.fork * id ; known.two) * known.a ; known.pair ; s.seq * id ; known.two
 def known.pairs.comp  = copy ; known.a * known.b ; known.pair ; s.seq * id ; known.two
-def known.pairs.other = copy ; ((fst ; id * s.comp ; eq) * quote.known.pairs.comp * quote.known.none ; ite) * id ; run
-def known.pairs = copy ; ((fst ; id * s.pev ; eq) * quote.known.pairs.pev * quote.known.pairs.other ; ite) * id ; run
+def known.pairs.other = copy ; (fst ; id * s.comp ; eq) * quote.known.pairs.comp * quote.known.none * id ; branch
+def known.pairs = copy ; (fst ; id * s.pev ; eq) * quote.known.pairs.pev * quote.known.pairs.other * id ; branch

@@ -25,8 +25,7 @@ import lib.list
 
 gen n.m1 : 0 -> 1
 gen s.no : 0 -> 1
-let term.open = copy ; fst * snd                       # (a . b) -> a, b
-let term.halves = copy ; (copy ; fst * (snd ; fst) ; cons) * (copy ; fst * (snd ; snd) ; cons)     # (a . (b . c)) -> (a . b), (a . c)
+let term.halves = copy ; (unpair ; id * fst ; cons) * (unpair ; id * snd ; cons)     # (a . (b . c)) -> (a . b), (a . c)
 let is.variable = id * n.0 ; lt
 
 # ------------------------------------------------------------ filling in
@@ -42,13 +41,13 @@ gen quote.term.apply.leaf : 0 -> 1
 # (substitution . variable) -> its value, or the variable itself
 def term.look.none = snd
 def term.look.found = fst ; fst ; snd
-def term.look.next = copy ; (fst ; snd) * snd ; cons ; term.look
-def term.look.here = copy ; ((copy ; (fst ; fst ; fst) * snd ; eq) * quote.term.look.found * quote.term.look.next ; ite) * id ; run
-def term.look = copy ; ((fst ; pairp) * quote.term.look.here * quote.term.look.none ; ite) * id ; run
+def term.look.next = unpair ; snd * id ; cons ; term.look
+def term.look.here = copy ; (unpair ; (fst ; fst) * id ; eq) * quote.term.look.found * quote.term.look.next * id ; branch
+def term.look = copy ; (fst ; pairp) * quote.term.look.here * quote.term.look.none * id ; branch
 # (substitution . term)
-def term.apply.leaf = copy ; ((snd ; is.variable) * quote.term.look * quote.term.look.none ; ite) * id ; run
+def term.apply.leaf = copy ; (snd ; is.variable) * quote.term.look * quote.term.look.none * id ; branch
 def term.apply.pair = term.halves ; term.apply.from * term.apply.from ; cons
-def term.apply.from = copy ; ((snd ; pairp) * quote.term.apply.pair * quote.term.apply.leaf ; ite) * id ; run
+def term.apply.from = copy ; (snd ; pairp) * quote.term.apply.pair * quote.term.apply.leaf * id ; branch
 def term.apply = cons ; term.apply.from
 
 # ------------------------------------------------------------ is this variable in there?
@@ -58,10 +57,10 @@ gen quote.term.occurs.leaf : 0 -> 1
 gen quote.term.occurs.rest : 0 -> 1
 gen quote.term.yes : 0 -> 1
 def term.yes = del ; n.1
-def term.occurs.leaf = term.open ; eq
-def term.occurs.rest = copy ; fst * (snd ; snd) ; cons ; term.occurs.from
-def term.occurs.pair = copy ; ((copy ; fst * (snd ; fst) ; cons ; term.occurs.from) * quote.term.yes * quote.term.occurs.rest ; ite) * id ; run
-def term.occurs.from = copy ; ((snd ; pairp) * quote.term.occurs.pair * quote.term.occurs.leaf ; ite) * id ; run
+def term.occurs.leaf = unpair ; eq
+def term.occurs.rest = unpair ; id * snd ; cons ; term.occurs.from
+def term.occurs.pair = copy ; (unpair ; id * fst ; cons ; term.occurs.from) * quote.term.yes * quote.term.occurs.rest * id ; branch
+def term.occurs.from = copy ; (snd ; pairp) * quote.term.occurs.pair * quote.term.occurs.leaf * id ; branch
 def term.occurs = cons ; term.occurs.from
 
 # ------------------------------------------------------------ the first difference
@@ -74,15 +73,15 @@ gen quote.term.none : 0 -> 1
 gen quote.unify.same : 0 -> 1
 def unify.same = id
 def term.none = del ; n.0
-let term.firsts = copy ; (fst ; fst) * (snd ; fst) ; cons         # ((a . b) . (c . d)) -> (a . c)
-let term.seconds = copy ; (fst ; snd) * (snd ; snd) ; cons        #                    -> (b . d)
-def term.differ.leaf = copy ; ((term.open ; eq) * quote.term.none * quote.unify.same ; ite) * id ; run
+let term.firsts = unpair ; fst * fst ; cons         # ((a . b) . (c . d)) -> (a . c)
+let term.seconds = unpair ; snd * snd ; cons        #                    -> (b . d)
+def term.differ.leaf = copy ; (unpair ; eq) * quote.term.none * quote.unify.same * id ; branch
 # (what the first halves give . the second halves)
 def term.first = fst
 def term.differ.second = snd ; term.differ.from
-def term.differ.rest = copy ; ((fst ; pairp) * quote.term.first * quote.term.differ.second ; ite) * id ; run
+def term.differ.rest = copy ; (fst ; pairp) * quote.term.first * quote.term.differ.second * id ; branch
 def term.differ.pair = copy ; (term.firsts ; term.differ.from) * term.seconds ; cons ; term.differ.rest
-def term.differ.from = copy ; ((copy ; (fst ; pairp) * (snd ; pairp) ; mul) * quote.term.differ.pair * quote.term.differ.leaf ; ite) * id ; run
+def term.differ.from = copy ; (unpair ; pairp * pairp ; mul) * quote.term.differ.pair * quote.term.differ.leaf * id ; branch
 def term.differ = cons ; term.differ.from
 
 # ------------------------------------------------------------ do these equations hold?
@@ -90,10 +89,10 @@ gen equations : 1 -> 1
 gen quote.equations.more : 0 -> 1
 gen quote.equations.end : 0 -> 1
 gen quote.equations.next : 0 -> 1
-def equations.end = id * n.0 ; eq
+def equations.end = is.zero
 def equations.next = snd ; equations
-def equations.more = copy ; ((fst ; term.open ; eq) * quote.equations.next * quote.term.none ; ite) * id ; run
-def equations = copy ; (pairp * quote.equations.more * quote.equations.end ; ite) * id ; run
+def equations.more = copy ; (fst ; unpair ; eq) * quote.equations.next * quote.term.none * id ; branch
+def equations = copy ; pairp * quote.equations.more * quote.equations.end * id ; branch
 
 # ------------------------------------------------------------ the variables of a term
 gen term.count : 1 -> 1
@@ -106,17 +105,16 @@ gen quote.term.least.leaf : 0 -> 1
 gen quote.term.lower.pair : 0 -> 1
 gen quote.term.lower.leaf : 0 -> 1
 # at how many places there is a variable
-def term.count.pair = term.open ; term.count * term.count ; add
+def term.count.pair = unpair ; term.count * term.count ; add
 def term.count.leaf = is.variable
-def term.count = copy ; (pairp * quote.term.count.pair * quote.term.count.leaf ; ite) * id ; run
-let term.smaller = copy * copy ; id * sw * id ; lt * id * id ; ite
-def term.least.pair = term.open ; term.least * term.least ; term.smaller
+def term.count = copy ; pairp * quote.term.count.pair * quote.term.count.leaf * id ; branch
+def term.least.pair = unpair ; term.least * term.least ; smaller.of.two
 def term.least.leaf = copy ; is.variable * id * n.0 ; ite
-def term.least = copy ; (pairp * quote.term.least.pair * quote.term.least.leaf ; ite) * id ; run
+def term.least = copy ; pairp * quote.term.least.pair * quote.term.least.leaf * id ; branch
 # (how much lower, as a number below 0 . term)
-def term.lower.leaf = copy ; (snd ; is.variable) * (copy ; (term.open ; add) * snd) ; ite
+def term.lower.leaf = copy3 ; (snd ; is.variable) * (unpair ; add) * snd ; ite
 def term.lower.pair = term.halves ; term.lower.from * term.lower.from ; cons
-def term.lower.from = copy ; ((snd ; pairp) * quote.term.lower.pair * quote.term.lower.leaf ; ite) * id ; run
+def term.lower.from = copy ; (snd ; pairp) * quote.term.lower.pair * quote.term.lower.leaf * id ; branch
 def term.fresh = term.least * id ; cons ; term.lower.from
 
 # ------------------------------------------------------------ unification
@@ -135,20 +133,20 @@ gen quote.unify.step : 0 -> 1
 # These take (difference . (rounds left . ((a . b) . substitution so far))). The difference is (variable . value), or the other way round
 def unify.clash = del ; s.no
 def unify.done = snd ; snd ; snd
-def unify.fill = copy ; id * (copy ; (fst ; id * n.0 ; cons) * (snd ; snd) ; cons ; term.apply.from ; term.open)
-               ; copy * id * id ; (snd ; fst ; id * n.1 ; sub) * sw * id ; id * id * (fst * id ; cons) ; id * cons ; cons ; unify.loop
-def unify.bind = copy ; ((fst ; term.occurs.from) * quote.unify.clash * quote.unify.fill ; ite) * id ; run
-def unify.turned = copy ; (fst ; term.open ; sw ; cons) * snd ; cons ; unify.bind
-def unify.right = copy ; ((fst ; snd ; is.variable) * quote.unify.turned * quote.unify.clash ; ite) * id ; run
-def unify.apart = copy ; ((fst ; fst ; is.variable) * quote.unify.bind * quote.unify.right ; ite) * id ; run
+def unify.fill = copy ; id * (unpair ; list1 * snd ; cons ; term.apply.from ; unpair)
+               ; copy * id * id ; (snd ; fst ; id * n.1 ; sub) * sw * id ; id * id * fst * id ; pair4 ; unify.loop
+def unify.bind = copy ; (fst ; term.occurs.from) * quote.unify.clash * quote.unify.fill * id ; branch
+def unify.turned = unpair ; (unpair ; sw ; cons) * id ; cons ; unify.bind
+def unify.right = copy ; (fst ; snd ; is.variable) * quote.unify.turned * quote.unify.clash * id ; branch
+def unify.apart = copy ; (fst ; fst ; is.variable) * quote.unify.bind * quote.unify.right * id ; branch
 # (rounds left . ((a . b) . substitution so far)). No round left never happens (proved, from unify): all of it would stay as equations to solve
 def unify.spent = snd
-def unify.round = copy ; (snd ; fst ; term.differ.from) * id ; cons ; copy ; ((fst ; pairp) * quote.unify.apart * quote.unify.done ; ite) * id ; run
-def unify.loop = copy ; ((fst ; n.0 * id ; lt) * quote.unify.round * quote.unify.spent ; ite) * id ; run
+def unify.round = copy ; (snd ; fst ; term.differ.from) * id ; cons ; copy ; (fst ; pairp) * quote.unify.apart * quote.unify.done * id ; branch
+def unify.loop = copy ; (fst ; n.0 * id ; lt) * quote.unify.round * quote.unify.spent * id ; branch
 
 # (substitution . (a . b))
 def unify.start = copy ; term.apply.from * fst ; copy * id ; (term.count ; id * n.1 ; add) * cons ; cons ; unify.loop
-def unify.step = copy ; ((fst ; id * s.no ; eq) * quote.unify.clash * quote.unify.start ; ite) * id ; run
-def unify.with = id * cons ; cons ; unify.step
+def unify.step = copy ; (fst ; id * s.no ; eq) * quote.unify.clash * quote.unify.start * id ; branch
+def unify.with = pair3 ; unify.step
 def unify = n.0 * id * id ; unify.with
 def unify.all = quote.unify.step * n.0 * id ; list.fold

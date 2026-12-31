@@ -18,7 +18,7 @@
 # mcall marks the calls that can recur; those are the ones to specialize to a
 # new residual function once the drive is under an unknown test.
 
-import lib.pure.wires
+import lib.machine.common
 import lib.run
 
 gen fresh : 1 -> 1
@@ -124,7 +124,7 @@ let m.memo = snd ; snd ; snd ; fst
 let m.defs = snd ; snd ; snd ; snd
 # dyn, because the state only grows: a supercompiler that is itself being
 # supercompiled must not try to specialize to its contents.
-let mk.m = id * id * id * cons ; pair4 ; dyn
+let mk.m = pair5 ; dyn
 
 let is.S = fst * s.S ; eq
 let is.D = fst * s.D ; eq
@@ -132,8 +132,8 @@ let is.P = fst * s.P ; eq
 
 # (rhs . m) -> ((D . k) . m'), adding "k = rhs" to the current block
 def emit =
-  copy ; (snd ; m.n ; s.D * id ; cons) *
-         (copy ; (copy4 ; (snd ; m.n ; id * n.1 ; add)
+  copy3 ; (snd ; m.n ; s.D * id ; cons) *
+         ((copy4 ; (snd ; m.n ; id * n.1 ; add)
                         * (snd ; m.count)
                         * (copy3 ; (snd ; m.n) * fst * (snd ; m.b) ; cons * id ; cons)
                         * (copy ; (snd ; m.memo) * (snd ; m.defs) ; cons)) * del
@@ -148,23 +148,23 @@ let set.block = copy4 ; (snd ; m.n) * (snd ; m.count) * fst * (snd ; snd ; snd ;
 def pair.known = unpair ; snd * snd ; cons ; s.S * id ; cons
 def pair.mixed = s.P * id ; cons
 def mk.pair =
-  copy ; ((copy ; (fst ; is.S) * (snd ; is.S) ; mul) * quote.pair.known * quote.pair.mixed ; ite) * id ; run
+  copy ; (unpair ; is.S * is.S ; mul) * quote.pair.known * quote.pair.mixed * id ; branch
 
 # ---------------------------------------------------------------- dispatch
 
-def spec8 = copy ; ((x.c ; fst * s.rec   ; eq) * quote.sp.rec   * quote.sp.none ; ite) * id ; run
-def spec7 = copy ; ((x.c ; fst * s.id    ; eq) * quote.sp.id    * quote.spec8 ; ite) * id ; run
-def spec5 = copy ; ((x.c ; fst * s.mcall ; eq) * quote.sp.mcall * quote.spec7 ; ite) * id ; run
-def spec4 = copy ; ((x.c ; fst * s.call  ; eq) * quote.sp.call  * quote.spec5 ; ite) * id ; run
-def spec3 = copy ; ((x.c ; fst * s.const ; eq) * quote.sp.const * quote.spec4 ; ite) * id ; run
-def spec2 = copy ; ((x.c ; fst * s.op    ; eq) * quote.sp.op    * quote.spec3 ; ite) * id ; run
-def spec1 = copy ; ((x.c ; fst * s.if    ; eq) * quote.sp.if    * quote.spec2 ; ite) * id ; run
-def spec6 = copy ; ((x.c ; fst * s.fork  ; eq) * quote.sp.fork  * quote.spec1 ; ite) * id ; run
-def spec  = copy ; ((x.c ; fst * s.seq   ; eq) * quote.sp.seq   * quote.spec6 ; ite) * id ; run
+def spec8 = copy ; (x.c ; fst * s.rec   ; eq) * quote.sp.rec   * quote.sp.none * id ; branch
+def spec7 = copy ; (x.c ; fst * s.id    ; eq) * quote.sp.id    * quote.spec8 * id ; branch
+def spec5 = copy ; (x.c ; fst * s.mcall ; eq) * quote.sp.mcall * quote.spec7 * id ; branch
+def spec4 = copy ; (x.c ; fst * s.call  ; eq) * quote.sp.call  * quote.spec5 * id ; branch
+def spec3 = copy ; (x.c ; fst * s.const ; eq) * quote.sp.const * quote.spec4 * id ; branch
+def spec2 = copy ; (x.c ; fst * s.op    ; eq) * quote.sp.op    * quote.spec3 * id ; branch
+def spec1 = copy ; (x.c ; fst * s.if    ; eq) * quote.sp.if    * quote.spec2 * id ; branch
+def spec6 = copy ; (x.c ; fst * s.fork  ; eq) * quote.sp.fork  * quote.spec1 * id ; branch
+def spec  = copy ; (x.c ; fst * s.seq   ; eq) * quote.sp.seq   * quote.spec6 * id ; branch
 
 def sp.id = copy ; x.s * x.m ; cons
 # what is not a program gives 0, as in the runtime
-def sp.none = x.m ; (s.S * n.0 ; cons) * id ; cons
+def sp.none = x.m ; (s.S ; list1) * id ; cons
 def sp.const = copy ; (x.c ; snd ; s.S * id ; cons) * x.m ; cons
 
 # drive the first of two parts, keeping x: (result . x)
@@ -178,7 +178,7 @@ def sp.fork2 =
   copy ; (fst ; fst) * (copy4 ; (snd ; x.c ; snd ; snd) * (snd ; x.s) * (snd ; x.u) * (fst ; snd) ; pair4 ; spec)
   ; cons ; sp.fork3
 def sp.both = first ; sp.fork2
-def sp.fork = copy ; ((x.c ; snd ; pairp) * quote.sp.both * quote.sp.none ; ite) * id ; run
+def sp.fork = copy ; (x.c ; snd ; pairp) * quote.sp.both * quote.sp.none * id ; branch
 
 # ---------------------------------------------------------------- tests
 # y = (result of the test . x)
@@ -186,20 +186,19 @@ let if.f = x.c ; snd ; snd ; fst
 let if.g = x.c ; snd ; snd ; snd
 def if.true  = copy4 ; (snd ; if.f) * (snd ; x.s) * (snd ; x.u) * (fst ; snd) ; pair4 ; spec
 def if.false = copy4 ; (snd ; if.g) * (snd ; x.s) * (snd ; x.u) * (fst ; snd) ; pair4 ; spec
-def if.known = copy ; ((fst ; fst ; snd) * quote.if.true * quote.if.false ; ite) * id ; run
-def if.pair  = copy ; ((fst ; fst ; is.P) * quote.if.true * quote.if.known ; ite) * id ; run
+def if.known = copy ; (fst ; fst ; snd) * quote.if.true * quote.if.false * id ; branch
+def if.pair  = copy ; (fst ; fst ; is.P) * quote.if.true * quote.if.known * id ; branch
 
 # Unknown test: drive both branches in blocks of their own, then emit the choice.
 # The branches' code and shape are kept with it, for the proof generator.
 # z = (result of g . (result of f . y))
 let blk = copy ; (snd ; m.b) * fst ; cons
 def if.join =
-  copy ; (copy4 ; (snd ; snd ; fst ; fst)
+  copy3 ; (copy4 ; (snd ; snd ; fst ; fst)
                 * (snd ; fst ; blk)
                 * (fst ; blk)
-                * (snd ; snd ; snd ; copy ; (x.c ; snd ; snd) * x.s ; cons)
-          ; pair4 ; s.if * id ; cons)
-       * (copy ; (snd ; snd ; fst ; snd ; m.b) * (fst ; snd) ; cons ; set.block)
+                * (snd ; snd ; snd ; copy ; (x.c ; snd ; snd) * x.s)
+          ; pair5 ; s.if * id ; cons) * ((snd ; snd ; fst ; snd ; m.b) * (fst ; snd) ; cons ; set.block)
   ; cons ; emit
 def if.second =
   copy ; (copy4 ; (snd ; snd ; if.g) * (snd ; snd ; x.s) * (del ; n.1) * (fst ; snd ; new.block) ; pair4 ; spec) * id
@@ -208,7 +207,7 @@ def if.unknown =
   copy ; (copy4 ; (snd ; if.f) * (snd ; x.s) * (del ; n.1) * (fst ; snd ; new.block) ; pair4 ; spec) * id
   ; cons ; if.second
 
-def sp.if2 = copy ; ((fst ; fst ; is.D) * quote.if.unknown * quote.if.pair ; ite) * id ; run
+def sp.if2 = copy ; (fst ; fst ; is.D) * quote.if.unknown * quote.if.pair * id ; branch
 def sp.if = first ; sp.if2
 
 # ---------------------------------------------------------------- operations
@@ -219,16 +218,16 @@ def op.known = copy ; (copy ; x.c * (x.s ; snd) ; run ; s.S * id ; cons) * x.m ;
 def op.fst = copy ; (x.s ; snd ; fst) * x.m ; cons
 def op.snd = copy ; (x.s ; snd ; snd) * x.m ; cons
 def op.pairp = x.m ; (s.S * n.1 ; cons) * id ; cons
-def op.pair3 = copy ; ((op.is ; id * s.pairp ; eq) * quote.op.pairp * quote.op.emit ; ite) * id ; run
-def op.pair2 = copy ; ((op.is ; id * s.snd ; eq) * quote.op.snd * quote.op.pair3 ; ite) * id ; run
-def op.pair  = copy ; ((op.is ; id * s.fst ; eq) * quote.op.fst * quote.op.pair2 ; ite) * id ; run
-def op.plain3 = copy ; ((x.s ; is.P) * quote.op.pair * quote.op.emit ; ite) * id ; run
-def op.plain2 = copy ; ((x.s ; is.S) * quote.op.known * quote.op.plain3 ; ite) * id ; run
-def op.dyn = copy ; ((x.s ; is.D) * quote.sp.id * quote.op.emit ; ite) * id ; run
+def op.pair3 = copy ; (op.is ; id * s.pairp ; eq) * quote.op.pairp * quote.op.emit * id ; branch
+def op.pair2 = copy ; (op.is ; id * s.snd ; eq) * quote.op.snd * quote.op.pair3 * id ; branch
+def op.pair  = copy ; (op.is ; id * s.fst ; eq) * quote.op.fst * quote.op.pair2 * id ; branch
+def op.plain3 = copy ; (x.s ; is.P) * quote.op.pair * quote.op.emit * id ; branch
+def op.plain2 = copy ; (x.s ; is.S) * quote.op.known * quote.op.plain3 * id ; branch
+def op.dyn = copy ; (x.s ; is.D) * quote.sp.id * quote.op.emit * id ; branch
 # stop, too, waits until the program runs: it may be in a branch that is never taken
-def op.plain4 = copy ; ((op.is ; id * s.stop ; eq) * quote.op.emit * quote.op.plain2 ; ite) * id ; run
-def op.plain = copy ; ((op.is ; id * s.dyn ; eq) * quote.op.dyn * quote.op.plain4 ; ite) * id ; run
-def sp.op = copy ; ((op.is ; id * s.run ; eq) * quote.op.run * quote.op.plain ; ite) * id ; run
+def op.plain4 = copy ; (op.is ; id * s.stop ; eq) * quote.op.emit * quote.op.plain2 * id ; branch
+def op.plain = copy ; (op.is ; id * s.dyn ; eq) * quote.op.dyn * quote.op.plain4 * id ; branch
+def sp.op = copy ; (op.is ; id * s.run ; eq) * quote.op.run * quote.op.plain * id ; branch
 
 # a program that smix made (rec . ...) is not driven again, but run as it is
 def sp.rec =
@@ -242,31 +241,31 @@ def run.unfold = copy4 ; (fst ; fst) * (fst ; snd) * (snd ; x.u) * (snd ; x.m) ;
 # a program that calls a definition may recur through its own code, so it is
 # driven as a recurring call
 def run.call = copy4 ; (fst ; fst ; snd ; s.mcall * id ; cons) * (fst ; snd) * (snd ; x.u) * (snd ; x.m) ; pair4 ; spec
-def run.code = copy ; ((fst ; fst ; fst * s.call ; eq) * quote.run.call * quote.run.unfold ; ite) * id ; run
-def run.start = copy ; ((fst ; fst ; fst * s.rec ; eq) * quote.run.keep * quote.run.code ; ite) * id ; run
-def run.known = copy ; (x.s ; snd ; unpair ; id * (s.S * id ; cons) ; cons) * id ; cons ; run.start
+def run.code = copy ; (fst ; fst ; fst * s.call ; eq) * quote.run.call * quote.run.unfold * id ; branch
+def run.start = copy ; (fst ; fst ; fst * s.rec ; eq) * quote.run.keep * quote.run.code * id ; branch
+def run.known = copy ; (x.s ; snd ; unpair ; id * s.S * id ; pair3) * id ; cons ; run.start
 def run.pair2 = copy ; (x.s ; snd ; unpair ; snd * id ; cons) * id ; cons ; run.start
-def run.pair = copy ; ((x.s ; copy ; is.P * (snd ; fst ; is.S) ; mul) * quote.run.pair2 * quote.op.emit ; ite) * id ; run
-def op.run = copy ; ((x.s ; is.S) * quote.run.known * quote.run.pair ; ite) * id ; run
+def run.pair = copy ; (x.s ; copy ; is.P * (snd ; fst ; is.S) ; mul) * quote.run.pair2 * quote.op.emit * id ; branch
+def op.run = copy ; (x.s ; is.S) * quote.run.known * quote.run.pair * id ; branch
 
 # ---------------------------------------------------------------- calls
 def sp.call = copy4 ; (x.c ; snd ; body) * x.s * x.u * x.m ; pair4 ; spec
 
 # shape with its variables forgotten: the memo key
 def skel.S = id
-def skel.D = del ; s.D * n.0 ; cons
+def skel.D = del ; s.D ; list1
 def skel.P = snd ; unpair ; skel * skel ; cons ; s.P * id ; cons
-def skel.2 = copy ; (is.P * quote.skel.P * quote.skel.D ; ite) * id ; run
-def skel = copy ; (is.S * quote.skel.S * quote.skel.2 ; ite) * id ; run
+def skel.2 = copy ; is.P * quote.skel.P * quote.skel.D * id ; branch
+def skel = copy ; is.S * quote.skel.S * quote.skel.2 * id ; branch
 
 # (shape . n) -> (shape with fresh variables from n on . next n)
 def fresh.S = id
 def fresh.D = snd ; copy ; (s.D * id ; cons) * (id * n.1 ; add) ; cons
 def fresh.P3 = copy ; (unpair ; id * fst ; cons ; s.P * id ; cons) * (snd ; snd) ; cons
-def fresh.P2 = copy ; (fst ; fst) * (copy ; (snd ; fst ; snd ; snd) * (fst ; snd) ; cons ; fresh) ; cons ; fresh.P3
+def fresh.P2 = copy3 ; (fst ; fst) * ((snd ; fst ; snd ; snd) * (fst ; snd) ; cons ; fresh) ; cons ; fresh.P3
 def fresh.P = copy ; (unpair ; (snd ; fst) * id ; cons ; fresh) * id ; cons ; fresh.P2
-def fresh.2 = copy ; ((fst ; is.P) * quote.fresh.P * quote.fresh.D ; ite) * id ; run
-def fresh = copy ; ((fst ; is.S) * quote.fresh.S * quote.fresh.2 ; ite) * id ; run
+def fresh.2 = copy ; (fst ; is.P) * quote.fresh.P * quote.fresh.D * id ; branch
+def fresh = copy ; (fst ; is.S) * quote.fresh.S * quote.fresh.2 * id ; branch
 
 # --- calls that can recur: unfold them when they are sure to be reached,
 # otherwise point them at a residual function, made once per key.
@@ -282,12 +281,12 @@ def memo.old = copy ; (unpair ; id * x.s ; cons ; s.call * id ; cons) * (snd ; x
 let w.r = fst ; snd
 let w.x = snd ; snd
 def memo.state =
-  copy ; (copy4 ; (w.r ; m.n) * (w.r ; m.count) * (w.x ; x.m ; m.b) * (w.r ; m.memo))
-       * (copy ; (copy3 ; (w.x ; memo.name) * (snd ; fst) * (fst ; blk.res) ; pair3) * (w.r ; m.defs) ; cons)
+  copy3 ; (copy4 ; (w.r ; m.n) * (w.r ; m.count) * (w.x ; x.m ; m.b) * (w.r ; m.memo))
+       * ((copy3 ; (w.x ; memo.name) * (snd ; fst) * (fst ; blk.res) ; pair3) * (w.r ; m.defs) ; cons)
   ; mk.m
 def memo.done =
-  copy ; (w.x ; memo.name) * (copy4 ; (w.x ; x.c) * (w.x ; x.s) * (w.x ; x.u) * memo.state ; pair4)
-  ; cons ; memo.old
+  copy ; (w.x ; memo.name) * (copy4 ; (w.x ; x.c) * (w.x ; x.s) * (w.x ; x.u) * memo.state)
+  ; pair5 ; memo.old
 
 # q = (key . x): make a function for the shape `key`, which x.s is an instance of.
 # v = ((parameters . next variable) . q): drive the body on its parameters
@@ -295,18 +294,18 @@ let sc.v.q = snd
 let sc.v.x = snd ; snd
 let sc.v.key = snd ; copy ; (snd ; x.c ; snd) * fst ; cons
 def memo.enter =
-  copy ; (copy4 ; (fst ; snd) * (sc.v.x ; x.m ; m.count ; copy ; (fst ; id * n.1 ; add) * snd ; cons) * (del ; n.0)
+  copy ; (copy4 ; (fst ; snd) * (sc.v.x ; x.m ; m.count ; unpair ; (id * n.1 ; add) * id ; cons) * (del ; n.0)
                 * (copy ; (copy ; sc.v.key * (sc.v.x ; memo.name) ; cons) * (sc.v.x ; x.m ; m.memo) ; cons))
        * (sc.v.x ; x.m ; m.defs)
   ; mk.m
 let sc.v.under = del ; n.0
 def memo.drive =
-  copy ; (copy4 ; (sc.v.x ; x.c ; snd ; body) * (fst ; fst) * sc.v.under * memo.enter ; pair4 ; spec)
-       * (copy ; (fst ; fst) * sc.v.x ; cons)
-  ; cons ; memo.done
+  copy3 ; (copy4 ; (sc.v.x ; x.c ; snd ; body) * (fst ; fst) * sc.v.under * memo.enter ; pair4 ; spec)
+       * (fst ; fst) * sc.v.x
+  ; pair3 ; memo.done
 def memo.new = copy ; (unpair ; id * (x.m ; m.n) ; cons ; fresh) * id ; cons ; memo.drive
 def memo.plain = snd ; copy ; (x.s ; skel) * id ; cons ; memo.new
-def memo.pick = copy ; (fst * quote.memo.old * quote.memo.plain ; ite) * id ; run
+def memo.pick = copy ; fst * quote.memo.old * quote.memo.plain * id ; branch
 def memo = copy ; (copy ; memo.key * (x.m ; m.memo) ; assoc) * id ; cons ; memo.pick
 
 # Too many functions already: forget what is known about the input, so that
@@ -315,12 +314,12 @@ def memo.wide =
   copy ; (copy ; (x.s ; s.dyn * id ; cons ; s.op * id ; cons) * x.m ; cons ; emit) * id ; cons
   ; copy4 ; (snd ; x.c) * (fst ; fst) * (snd ; x.u) * (fst ; snd) ; pair4 ; memo
 
-def memo.known = copy ; ((x.m ; m.cnt ; id * n.4000 ; lt) * quote.memo * quote.memo.wide ; ite) * id ; run
-def sp.mcall = copy ; (x.u * quote.memo.known * quote.sp.call ; ite) * id ; run
+def memo.known = copy ; (x.m ; m.cnt ; id * n.4000 ; lt) * quote.memo * quote.memo.wide * id ; branch
+def sp.mcall = copy ; x.u * quote.memo.known * quote.sp.call * id ; branch
 
 # ---------------------------------------------------------------- entry
-let sc.input = (s.S * id ; cons) * (s.D * n.0 ; cons) ; cons ; s.P * id ; cons      # the first input is known
-let smix.made = copy ; (snd ; m.defs) * (blk.res ; (s.D * n.0 ; cons) * id ; cons) ; cons ; s.rec * id ; cons
+let sc.input = (s.S * id ; cons) * s.D * n.0 ; pair3 ; s.P * id ; cons      # the first input is known
+let smix.made = copy ; (snd ; m.defs) * (blk.res ; (s.D ; list1) * id) ; pair3 ; s.rec * id ; cons
 let mix.state = n.1 * (n.0 * n.0 ; cons) * n.0 * n.0 * n.0 ; mk.m
 # The n.1 says that what is made may never run, so a call that can recur becomes a function
 def smix.plain = id * sc.input * n.1 * mix.state ; pair4 ; spec ; smix.made

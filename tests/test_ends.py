@@ -225,7 +225,9 @@ def test_two_inputs_take_turns(write):
     text = (EXAMPLES / 'ackermann.chyp').read_text()
     assert 'ack' in not_known_to_end(load(write('ack.chyp', text)).codes)
     for part in ('fst', 'snd'):
-        text = text.replace(f'copy ; ({part} * quote', f'copy ; (({part} ; n.0 * id ; lt) * quote')
+        old = f'copy ; {part} * quote'
+        assert text.count(old) == 1
+        text = text.replace(old, f'copy ; ({part} ; n.0 * id ; lt) * quote')
     assert not_known_to_end(load(write('ack.chyp', text)).codes) == {}
 
 

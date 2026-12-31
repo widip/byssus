@@ -497,7 +497,7 @@ def test_specialize_keeps_files_it_did_not_make(work, capsys):
 def test_loop(tmp_path, capsys):
     """A recursion with a pending * or + becomes a loop, with a proof."""
     shutil.copy(f'{EXAMPLES}/basics/power.chyp', tmp_path)
-    add_prelude(str(tmp_path), 'run', 'pure.wires')
+    add_prelude(str(tmp_path), 'run', 'pure.wires', 'machine.common')
     (tmp_path / 'rec.chyp').write_text('''import lib.run
 gen fact : 1 -> 1
 gen quote.fact.zero : 0 -> 1

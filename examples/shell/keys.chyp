@@ -90,7 +90,6 @@ let terminal.usual = n.21506 * id * id ; terminal.do ; del * id                 
 def terminal.start = copy * id ; id * ((id * n.128 ; add) * id ; n.4294967296 * id * id ; app.write.word) ; copy * id ; id * ((id * n.64 ; add) * id ; n.21505 * id * id ; terminal.do ; del * id) ; copy * id ; id * ((id * n.64 ; add) * n.m1281 * id ; half.mask) ; copy * id ; id * ((id * n.76 ; add) * n.m32780 * id ; half.mask) ; n.21505 * id * id ; terminal.do ; (id * n.0 ; eq) * id
 # place, world -> 0 if nothing came for a third of a second, world
 def terminal.wait = (id * n.128 ; add) * unpair ; (id * n.1 * n.300 * id ; linux.poll) * id ; id * cons
-let not.below.0 = copy ; (n.0 * id ; lt) * id * n.0 ; ite
 # place, world -> the keys that came, world. None at the end of what comes in
 def terminal.keys = (id * n.256 ; add ; copy) * id ; sw * id ; id * (n.0 * id * n.2048 * id ; file.fetch) ; sw * id ; not.below.0 * id * (n.0 * id ; cons) ; pair3 ; app.get.from ; unpair ; list.turn * id
 
@@ -101,23 +100,23 @@ def line.same = id
 def line.back = unpair ; snd * id ; cons
 def line.delete = unpair3 ; id * snd * id ; pair3
 def line.start = copy ; line.text * (snd ; snd) ; n.0 * id * id ; pair3
-def line.end = unpair3 ; (sw ; cons ; list.turn.onto) * id ; id * (n.0 * id ; cons) ; cons
+def line.end = unpair3 ; (sw ; cons ; list.turn.onto) * id ; id * n.0 * id ; pair3
 def line.none = snd ; snd ; n.0 * n.0 * id ; pair3
 def line.cut.start = snd ; n.0 * id ; cons
-def line.cut.end = unpair3 ; id * del * id ; id * (n.0 * id ; cons) ; cons
+def line.cut.end = unpair3 ; id * del * id ; id * n.0 * id ; pair3
 def line.go.left = unpair3 ; unpair * id * id ; sw * id * id ; id * cons * id ; pair3
 def line.go.right = unpair3 ; id * unpair * id ; sw * id * id ; cons * id * id ; pair3
-let line.left = copy ; ((fst ; pairp) * quote.line.go.left * quote.line.same ; ite) * id ; run
-let line.right = copy ; ((snd ; fst ; pairp) * quote.line.go.right * quote.line.same ; ite) * id ; run
+let line.left = copy ; (fst ; pairp) * quote.line.go.left * quote.line.same * id ; branch
+let line.right = copy ; (snd ; fst ; pairp) * quote.line.go.right * quote.line.same * id ; branch
 def drop.blank = snd ; drop.blanks
 def drop.one = snd ; drop.word
-def drop.blanks = copy ; ((fst ; id * n.32 ; eq) * quote.drop.blank * quote.line.same ; ite) * id ; run
-def drop.word = copy ; ((copy ; pairp * (fst ; id * n.32 ; eq ; is.not) * n.0 ; ite) * quote.drop.one * quote.line.same ; ite) * id ; run
+def drop.blanks = copy ; (fst ; id * n.32 ; eq) * quote.drop.blank * quote.line.same * id ; branch
+def drop.word = copy ; (copy ; pairp * (fst ; id * n.32 ; eq ; is.not) * n.0 ; ite) * quote.drop.one * quote.line.same * id ; branch
 def line.cut.word = unpair ; (drop.blanks ; drop.word) * id ; cons
-def line.go.up = copy ; line.text * (snd ; snd ; unpair ; unpair * id) ; sw[1, 2, 0, 3] ; list.turn * n.0 * id * cons ; id * id * cons ; pair3
-def line.go.down = copy ; line.text * (snd ; snd ; unpair ; id * unpair) ; sw[2, 0, 1, 3] ; list.turn * n.0 * cons * id ; id * id * cons ; pair3
-let line.up = copy ; ((snd ; snd ; fst ; pairp) * quote.line.go.up * quote.line.same ; ite) * id ; run
-let line.down = copy ; ((snd ; snd ; snd ; pairp) * quote.line.go.down * quote.line.same ; ite) * id ; run
+def line.go.up = copy ; line.text * (snd ; snd ; unpair ; unpair * id) ; sw[1, 2, 0, 3] ; list.turn * n.0 * pair3 ; pair3
+def line.go.down = copy ; line.text * (snd ; snd ; unpair3) ; sw[2, 0, 1, 3] ; list.turn * n.0 * cons * id ; id * id * cons ; pair3
+let line.up = copy ; (snd ; snd ; fst ; pairp) * quote.line.go.up * quote.line.same * id ; branch
+let line.down = copy ; (snd ; snd ; snd ; pairp) * quote.line.go.down * quote.line.same * id ; branch
 
 # ------------------------------------------------------------ one key: (keys . line) -> (what to do now . (the other keys . line))
 # what: 0 nothing more, 1 the line is finished, 2 the end, 3 clear the screen, 4 complete the name before the cursor
@@ -129,20 +128,20 @@ def key.screen = key.open ; del * id * id ; n.3 * id * id ; pair3
 def key.complete = key.open ; del * id * id ; n.4 * id * id ; pair3
 def key.stop = key.open ; del * id * (copy ; line.text * line.delete) ; sw * id ; (pairp ; id * n.0 * n.2 ; ite) * id * id ; pair3       # Ctrl-D
 # --- keys that only change the line, by their numbers
-def key.lines = (n.8 * quote.line.back ; cons) * (n.127 * quote.line.back ; cons) * (n.1 * quote.line.start ; cons) * (n.5 * quote.line.end ; cons) * (n.21 * quote.line.cut.start ; cons) * (n.11 * quote.line.cut.end ; cons) * (n.23 * quote.line.cut.word ; cons) * ((n.3 * quote.line.none ; cons) * n.0 ; cons) ; id * id * id * id * pair4 ; id * pair4 ; cons
+def key.lines = (n.8 * quote.line.back ; cons) * (n.127 * quote.line.back ; cons) * (n.1 * quote.line.start ; cons) * (n.5 * quote.line.end ; cons) * (n.21 * quote.line.cut.start ; cons) * (n.11 * quote.line.cut.end ; cons) * (n.23 * quote.line.cut.word ; cons) * ((n.3 * quote.line.none ; cons) ; list1) ; id * pair7 ; cons
 def key.line = copy ; (fst ; fst ; id * key.lines ; assoc) * key.open ; id * del * id * id ; sw * id ; id * run ; n.0 * id * id ; pair3
 # --- the arrows and others send Esc, [ or O, perhaps numbers, and a character that says which
 def line.up.key = line.up
 def line.down.key = line.down
 def line.left.key = line.left
 def line.right.key = line.right
-def escape.lines = (n.65 * quote.line.up.key ; cons) * (n.66 * quote.line.down.key ; cons) * (n.67 * quote.line.right.key ; cons) * (n.68 * quote.line.left.key ; cons) * (n.72 * quote.line.start ; cons) * (n.70 * quote.line.end ; cons) * ((n.126 * quote.line.delete ; cons) * n.0 ; cons) ; id * id * id * pair4 ; pair4
+def escape.lines = (n.65 * quote.line.up.key ; cons) * (n.66 * quote.line.down.key ; cons) * (n.67 * quote.line.right.key ; cons) * (n.68 * quote.line.left.key ; cons) * (n.72 * quote.line.start ; cons) * (n.70 * quote.line.end ; cons) * ((n.126 * quote.line.delete ; cons) ; list1) ; pair7
 # (keys . line)
 def escape.more = unpair ; snd * id ; cons ; escape.from
 def escape.end = key.open ; (id * escape.lines ; assoc ; copy ; id * id * quote.line.same ; ite) * id * id ; sw * id ; id * run ; n.0 * id * id ; pair3
-def escape.from = copy ; ((fst ; copy ; pairp * (fst ; id * n.64 ; lt) * n.0 ; ite) * quote.escape.more * quote.escape.end ; ite) * id ; run
+def escape.from = copy ; (fst ; copy ; pairp * (fst ; id * n.64 ; lt) * n.0 ; ite) * quote.escape.more * quote.escape.end * id ; branch
 def key.escape = key.open ; del * snd * id ; cons ; escape.from
-def key.specials = (n.13 * quote.key.enter ; cons) * (n.10 * quote.key.enter ; cons) * (n.27 * quote.key.escape ; cons) * (n.4 * quote.key.stop ; cons) * (n.12 * quote.key.screen ; cons) * ((n.9 * quote.key.complete ; cons) * n.0 ; cons) ; id * id * pair4 ; pair3
+def key.specials = (n.13 * quote.key.enter ; cons) * (n.10 * quote.key.enter ; cons) * (n.27 * quote.key.escape ; cons) * (n.4 * quote.key.stop ; cons) * (n.12 * quote.key.screen ; cons) * ((n.9 * quote.key.complete ; cons) ; list1) ; pair6
 let key.other = copy ; (fst ; fst ; copy ; (id * n.127 ; eq) * (id * n.32 ; lt) ; add) * (fst ; fst ; id * key.lines ; assoc ; pairp ; id * quote.key.line * quote.key.nothing ; ite) ; id * id * quote.key.letter ; ite
 def key.which = copy ; (fst ; fst ; id * key.specials ; assoc) * key.other ; copy * id ; ite
 def key.do = copy ; key.which * id ; run

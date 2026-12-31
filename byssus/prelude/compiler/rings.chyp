@@ -50,49 +50,49 @@ def rings.yes = del ; n.1
 
 
 # --- (calls . table) -> for every name, what calls it. In `each`: (names called . (caller . table)). A step takes ((caller . table) . name)
-def rings.each.one = copy ; (fst ; fst) * (copy ; (copy ; snd * (copy ; (fst ; fst) * (copy ; snd * (fst ; snd) ; table.get) ; cons) ; cons) * (fst ; snd) ; table.put) ; cons
+def rings.each.one = copy3 ; (fst ; fst) * ((copy ; snd * (copy3 ; (fst ; fst) * (snd * (fst ; snd) ; table.get)) ; pair3) * (fst ; snd) ; table.put) ; cons
 def rings.each = unpair ; sw ; quote.rings.each.one * id * id ; list.fold ; snd
-def rings.callers.one = copy ; (snd ; snd) * (copy ; (snd ; fst) * fst ; cons) ; cons ; rings.each
+def rings.callers.one = copy3 ; (snd ; snd) * (snd ; fst) * fst ; pair3 ; rings.each
 def rings.callers = unpair ; sw ; quote.rings.callers.one * id * id ; list.fold
 
 # --- the first walk, on (left . (seen . (calls . done))). In `left`, n is a name to enter, and (n . 0) one to write down
-def rings.leave = copy ; rings.next * (copy ; rings.b * (copy ; rings.c * (copy ; (rings.item ; fst) * rings.d ; cons) ; cons) ; cons) ; cons ; rings.walk
+def rings.leave = copy3 ; rings.next * rings.b * (copy3 ; rings.c * (rings.item ; fst) * rings.d) ; pair5 ; rings.walk
 def rings.skip  = copy ; rings.next * snd ; cons ; rings.walk
 let rings.called = copy ; rings.item * rings.c ; table.get
-let rings.after  = copy ; (rings.item ; id * n.0 ; cons) * rings.next ; cons
+let rings.after  = copy ; (rings.item ; list1) * rings.next ; cons
 let rings.see    = copy ; (rings.item ; id * n.1 ; cons) * rings.b ; table.put
-def rings.enter = copy ; (copy ; rings.called * rings.after ; cons ; list.turn.onto) * (copy ; rings.see * (snd ; snd) ; cons) ; cons ; rings.walk
+def rings.enter = copy4 ; (rings.called * rings.after ; cons ; list.turn.onto) * rings.see * (snd ; snd) ; pair3 ; rings.walk
 let rings.seen = copy ; rings.item * rings.b ; table.get
-def rings.name = copy ; (rings.seen * quote.rings.skip * quote.rings.enter ; ite) * id ; run
-def rings.look = copy ; ((rings.item ; pairp) * quote.rings.leave * quote.rings.name ; ite) * id ; run
+def rings.name = copy ; rings.seen * quote.rings.skip * quote.rings.enter * id ; branch
+def rings.look = copy ; (rings.item ; pairp) * quote.rings.leave * quote.rings.name * id ; branch
 def rings.done = rings.d
-def rings.walk = copy ; (rings.more * quote.rings.look * quote.rings.done ; ite) * id ; run
+def rings.walk = copy ; rings.more * quote.rings.look * quote.rings.done * id ; branch
 
 # --- the second walk, on (left . (rings . callers)). In `left`, (n . r) is the name n, reached from r
-def rings.from.one = copy ; (fst ; fst) * (copy ; (copy ; snd * (fst ; fst) ; cons) * (fst ; snd) ; cons) ; cons
+def rings.from.one = copy3 ; (fst ; fst) * (copy ; snd * (fst ; fst) ; cons) * (fst ; snd) ; pair3
 def rings.from = unpair ; sw ; quote.rings.from.one * id * id ; list.fold ; snd        # (names . (r . rest)) -> (name . r) for each, then the rest
 def rings.own.one = unpair ; sw ; (copy ; cons) * id ; cons
 def rings.own = unpair ; sw ; quote.rings.own.one * id * id ; list.fold               # (names . rest) -> (n . n) for each, then the rest
 def rings.pass = copy ; rings.next * snd ; cons ; rings.paint
 let rings.calling = copy ; (rings.item ; fst) * (snd ; snd) ; table.get
 let rings.ring    = copy ; (copy ; (rings.item ; fst) * (rings.item ; snd ; id * n.1 ; add) ; cons) * rings.b ; table.put
-def rings.join = copy ; (copy ; rings.calling * (copy ; (rings.item ; snd) * rings.next ; cons) ; cons ; rings.from) * (copy ; rings.ring * (snd ; snd) ; cons) ; cons ; rings.paint
+def rings.join = copy3 ; (copy3 ; rings.calling * (rings.item ; snd) * rings.next ; pair3 ; rings.from) * rings.ring * (snd ; snd) ; pair3 ; rings.paint
 let rings.has  = copy ; (rings.item ; fst) * rings.b ; table.get
-def rings.which = copy ; (rings.has * quote.rings.pass * quote.rings.join ; ite) * id ; run
+def rings.which = copy ; rings.has * quote.rings.pass * quote.rings.join * id ; branch
 def rings.painted = rings.b
-def rings.paint = copy ; (rings.more * quote.rings.which * quote.rings.painted ; ite) * id ; run
+def rings.paint = copy ; rings.more * quote.rings.which * quote.rings.painted * id ; branch
 
 # --- the answer. (names . (ring . rings)) -> 1 if one of the names is in the ring
 def rings.back.next = copy ; rings.next * snd ; cons ; rings.back
-def rings.back.look = copy ; ((copy ; (copy ; rings.item * (snd ; snd) ; table.get) * rings.b ; eq) * quote.rings.yes * quote.rings.back.next ; ite) * id ; run
-def rings.back = copy ; (rings.more * quote.rings.back.look * quote.rings.no ; ite) * id ; run
+def rings.back.look = copy ; (copy ; (copy ; rings.item * (snd ; snd) ; table.get) * rings.b ; eq) * quote.rings.yes * quote.rings.back.next * id ; branch
+def rings.back = copy ; rings.more * quote.rings.back.look * quote.rings.no * id ; branch
 # on (calls . (rings . answers)), backwards. A step takes ((rings . answers) . call)
 let rings.its = copy ; (snd ; fst) * (fst ; fst) ; table.get
-let rings.answer = copy ; rings.its * (copy ; (snd ; snd) * (copy ; rings.its * (fst ; fst) ; cons) ; cons ; rings.back) ; cons
-def rings.tell.one = copy ; (fst ; fst) * (copy ; rings.answer * (fst ; snd) ; cons) ; cons
+let rings.answer = copy ; rings.its * (copy3 ; (snd ; snd) * rings.its * (fst ; fst) ; pair3 ; rings.back) ; cons
+def rings.tell.one = copy3 ; (fst ; fst) * rings.answer * (fst ; snd) ; pair3
 def rings.tell = unpair ; sw ; quote.rings.tell.one * id * id ; list.fold ; snd
 def rings.names.one = copy ; (snd ; fst) * fst ; cons
 def rings.names = unpair ; sw ; quote.rings.names.one * id * id ; list.fold           # (calls . rest) -> the names backwards, then the rest
-let rings.first  = copy ; (id * n.0 ; cons ; rings.names ; list.turn) * (n.0 * (id * n.0 ; table.fill ; id * n.0 ; cons) ; cons) ; cons ; rings.walk
-let rings.second = (list.turn ; id * n.0 ; cons ; rings.own) * (n.0 * (id * n.0 ; cons ; rings.callers) ; cons) ; cons ; rings.paint
-def rings.all = copy ; id * (copy ; rings.first * id ; rings.second ; id * n.0 ; cons) ; cons ; rings.tell ; list.turn
+let rings.first  = copy ; (list1 ; rings.names ; list.turn) * n.0 * (id * n.0 ; table.fill ; id * n.0) ; pair4 ; rings.walk
+let rings.second = (list.turn ; list1 ; rings.own) * n.0 * (list1 ; rings.callers) ; pair3 ; rings.paint
+def rings.all = copy3 ; id * (rings.first * id ; rings.second ; id * n.0) ; pair3 ; rings.tell ; list.turn

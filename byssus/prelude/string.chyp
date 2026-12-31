@@ -79,12 +79,12 @@ gen quote.string.trim.more : 0 -> 1
 gen quote.string.upper.one : 0 -> 1
 
 # ------------------------------------------------------------ making strings
-def string.one = id * n.0 ; cons                               # character -> a string of only that
+def string.one = list1                               # character -> a string of only that
 # (how many are left . (symbol . done)): the last one is made first
 def string.of.end = snd ; snd
 def string.of.more = unpair3 ; (id * n.1 ; sub ; copy) * copy * id ; sw[0, 2, 3, 1, 4] ; id * id * symbyte * id ; pair4 ; string.of.from
-def string.of.from = copy ; (fst * quote.string.of.more * quote.string.of.end ; ite) * id ; run
-def string.of = copy ; symsize * (id * n.0 ; cons) ; cons ; string.of.from
+def string.of.from = copy ; fst * quote.string.of.more * quote.string.of.end * id ; branch
+def string.of = copy ; symsize * id * n.0 ; pair3 ; string.of.from
 def string.space = copy ; (id * n.95 ; eq) * n.32 * id ; ite
 def string.text = string.of ; quote.string.space * id ; list.map
 
@@ -93,8 +93,8 @@ def string.text = string.of ; quote.string.space * id ; list.map
 def string.before.end = snd ; pairp
 def string.before.same = unpair ; snd * snd ; cons ; string.before.from
 def string.before.other = unpair ; fst * fst ; lt
-def string.before.more = copy ; ((unpair ; fst * fst ; eq) * quote.string.before.same * quote.string.before.other ; ite) * id ; run
-def string.before.from = copy ; ((copy ; (fst ; pairp) * (snd ; pairp) * n.0 ; ite) * quote.string.before.more * quote.string.before.end ; ite) * id ; run
+def string.before.more = copy ; (unpair ; fst * fst ; eq) * quote.string.before.same * quote.string.before.other * id ; branch
+def string.before.from = copy ; (copy ; (fst ; pairp) * (snd ; pairp) * n.0 ; ite) * quote.string.before.more * quote.string.before.end * id ; branch
 def string.before = cons ; string.before.from                  # a, b -> 1 or 0
 def string.sort = quote.string.before.from * id ; list.sort    # a list of strings -> the same in order
 
@@ -103,8 +103,8 @@ def string.sort = quote.string.before.from * id ; list.sort    # a list of strin
 def string.no = del ; n.0
 def string.after.done = fst ; n.1 * id ; cons
 def string.after.same = unpair ; snd * snd ; cons ; string.after.from
-def string.after.more = copy ; ((copy ; (fst ; pairp) * (unpair ; fst * fst ; eq) * n.0 ; ite) * quote.string.after.same * quote.string.no ; ite) * id ; run
-def string.after.from = copy ; ((snd ; pairp) * quote.string.after.more * quote.string.after.done ; ite) * id ; run
+def string.after.more = copy ; (copy ; (fst ; pairp) * (unpair ; fst * fst ; eq) * n.0 ; ite) * quote.string.after.same * quote.string.no * id ; branch
+def string.after.from = copy ; (snd ; pairp) * quote.string.after.more * quote.string.after.done * id ; branch
 def string.after = cons ; string.after.from
 def string.starts = string.after ; pairp                       # string, start -> 1 or 0
 def string.ends = list.turn * list.turn ; string.starts        # string, end -> 1 or 0
@@ -112,29 +112,27 @@ def string.ends = list.turn * list.turn ; string.starts        # string, end -> 
 def string.find.here = snd ; snd
 def string.find.none = del ; n.m1
 def string.find.next = unpair3 ; snd * id * (id * n.1 ; add) ; pair3 ; string.find.from
-def string.find.on = copy ; ((fst ; pairp) * quote.string.find.next * quote.string.find.none ; ite) * id ; run
-def string.find.from = copy ; ((unpair3 ; id * id * del ; string.starts) * quote.string.find.here * quote.string.find.on ; ite) * id ; run
-def string.find = id * (id * n.0 ; cons) ; cons ; string.find.from       # string, what -> where it is for the first time, or -1
+def string.find.on = copy ; (fst ; pairp) * quote.string.find.next * quote.string.find.none * id ; branch
+def string.find.from = copy ; (unpair3 ; id * id * del ; string.starts) * quote.string.find.here * quote.string.find.on * id ; branch
+def string.find = id * id * n.0 ; pair3 ; string.find.from       # string, what -> where it is for the first time, or -1
 def string.has = string.find ; n.m1 * id ; lt                  # string, what -> 1 or 0
 def string.part = list.skip * id ; list.take                   # string, from where, how many -> those characters
 
 # ------------------------------------------------------------ into pieces, and back
 # (string . (between . (skip . (this piece, turned round . pieces, turned round)))). It goes on by one character each time. When
 # what is between starts here, it cuts, and skips the rest of it: `skip` has as many characters as there are to skip
-let string.split.open = unpair4 ; id * id * id * unpair
-let string.split.close = id * id * id * cons ; pair4
 def string.split.end = snd ; snd ; snd ; unpair ; list.turn * id ; cons ; list.turn
-def string.split.pass = string.split.open ; snd * id * snd * id * id ; string.split.close ; string.split.from
-def string.split.cut = string.split.open ; snd * copy * del * list.turn * id ; id * id * snd * n.0 * cons ; string.split.close ; string.split.from
-def string.split.on = string.split.open ; unpair * id * id * id * id ; sw[1, 2, 3, 0, 4, 5] ; id * id * id * cons * id ; string.split.close ; string.split.from
-def string.split.seek = copy ; ((unpair3 ; id * id * del ; string.after ; pairp) * quote.string.split.cut * quote.string.split.on ; ite) * id ; run
-def string.split.look = copy ; ((snd ; snd ; fst ; pairp) * quote.string.split.pass * quote.string.split.seek ; ite) * id ; run
-def string.split.from = copy ; ((fst ; pairp) * quote.string.split.look * quote.string.split.end ; ite) * id ; run
-def string.split.some = unpair ; id * (id * (n.0 * (n.0 * n.0 ; cons) ; cons) ; cons) ; cons ; string.split.from
-def string.split.all = fst ; id * n.0 ; cons
+def string.split.pass = unpair5 ; snd * id * snd * id * id ; pair5 ; string.split.from
+def string.split.cut = unpair5 ; snd * copy * del * list.turn * id ; id * id * snd * n.0 * cons ; pair5 ; string.split.from
+def string.split.on = unpair5 ; unpair * id * id * id * id ; sw[1, 2, 3, 0, 4, 5] ; id * id * id * cons * id ; pair5 ; string.split.from
+def string.split.seek = copy ; (unpair3 ; id * id * del ; string.after ; pairp) * quote.string.split.cut * quote.string.split.on * id ; branch
+def string.split.look = copy ; (snd ; snd ; fst ; pairp) * quote.string.split.pass * quote.string.split.seek * id ; branch
+def string.split.from = copy ; (fst ; pairp) * quote.string.split.look * quote.string.split.end * id ; branch
+def string.split.some = unpair ; id * id * n.0 * n.0 * n.0 ; pair5 ; string.split.from
+def string.split.all = fst ; list1
 # string, what is between -> the pieces. "a,,b" at "," is "a", "", "b". With nothing between, the whole string is one piece
-def string.split = cons ; copy ; ((snd ; pairp) * quote.string.split.some * quote.string.split.all ; ite) * id ; run
-let string.no.last = list.turn ; copy ; fst * (copy ; id * snd) ; ite ; list.turn        # without an empty last piece
+def string.split = cons ; copy ; (snd ; pairp) * quote.string.split.some * quote.string.split.all * id ; branch
+let string.no.last = list.turn ; copy3 ; fst * id * snd ; ite ; list.turn        # without an empty last piece
 def string.lines = id * (n.10 ; string.one) ; string.split ; string.no.last
 def string.blank = copy ; (id * n.33 ; lt) * n.32 * id ; ite
 def string.words = quote.string.blank * id ; list.map ; id * (n.32 ; string.one) ; string.split ; quote.string.some * id ; list.keep
@@ -142,14 +140,14 @@ def string.some = pairp
 # (the strings turned round . (between . done))
 def string.merge.end = snd ; snd
 def string.merge.more = list.next ; sw[1, 2, 0, 3, 4] ; id * id * (id * list.join ; list.join) ; pair3 ; string.merge.from
-def string.merge.from = copy ; ((fst ; pairp) * quote.string.merge.more * quote.string.merge.end ; ite) * id ; run
+def string.merge.from = copy ; (fst ; pairp) * quote.string.merge.more * quote.string.merge.end * id ; branch
 def string.merge = (list.turn ; unpair) * id ; sw[1, 2, 0] ; pair3 ; string.merge.from              # strings, what goes between -> one string
 def string.replace = string.split * id ; string.merge          # string, old, new -> with new for every old
 
 # ------------------------------------------------------------ changing the characters
 def string.same = id
 def string.trim.more = snd ; string.trim.start
-def string.trim.start = copy ; ((copy ; pairp * (fst ; id * n.33 ; lt) * n.0 ; ite) * quote.string.trim.more * quote.string.same ; ite) * id ; run
+def string.trim.start = copy ; (copy ; pairp * (fst ; id * n.33 ; lt) * n.0 ; ite) * quote.string.trim.more * quote.string.same * id ; branch
 def string.trim = string.trim.start ; list.turn ; string.trim.start ; list.turn        # without spaces and ends of lines at both sides
 def string.upper.one = copy ; ((copy ; (n.96 * id ; lt) * (id * n.123 ; lt) * n.0 ; ite) * n.32 * n.0 ; ite) * id ; sw ; sub
 def string.lower.one = copy ; ((copy ; (n.64 * id ; lt) * (id * n.91 ; lt) * n.0 ; ite) * n.32 * n.0 ; ite) * id ; add
@@ -160,17 +158,17 @@ def string.lower = quote.string.lower.one * id ; list.map
 # The number is kept below 0, because there is one more number there than above.
 # (what is left, not above 0 . digits)
 def string.show.end = snd
-def string.show.from = unpair ; (copy ; (id * n.9 ; add ; id * n.10 ; div ; copy) * id) * id ; id * ((id * n.10 ; mul) * id ; sub ; id * n.48 ; add) * id ; id * cons ; copy * id ; (id * quote.string.show.from * quote.string.show.end ; ite) * cons ; run
+def string.show.from = unpair ; (copy ; (id * n.9 ; add ; id * n.10 ; div ; copy) * id) * id ; id * ((id * n.10 ; mul) * id ; sub ; id * n.48 ; add) * id ; id * cons ; copy * id ; id * quote.string.show.from * quote.string.show.end * cons ; branch
 let string.below = copy ; ((id * n.0 ; lt) * n.1 * n.m1 ; ite) * id ; mul
-def string.show = copy ; (id * n.0 ; lt) * (string.below ; id * n.0 ; cons ; string.show.from) ; id * (copy ; (n.45 * id ; cons) * id) ; ite     # number -> string
+def string.show = copy ; (id * n.0 ; lt) * (string.below ; list1 ; string.show.from) ; id * (copy ; (n.45 * id ; cons) * id) ; ite     # number -> string
 # (string . number so far)
 def string.digits.end = snd ; n.1 * id ; cons
 def string.digits.next = unpair ; unpair * id ; sw[1, 2, 0] ; id * ((id * n.10 ; mul) * (id * n.48 ; sub) ; sub) ; cons ; string.digits.from
-def string.digits.more = copy ; ((fst ; fst ; copy ; (n.47 * id ; lt) * (id * n.58 ; lt) * n.0 ; ite) * quote.string.digits.next * quote.string.no ; ite) * id ; run
-def string.digits.from = copy ; ((fst ; pairp) * quote.string.digits.more * quote.string.digits.end ; ite) * id ; run
-def string.digits.start = id * n.0 ; cons ; string.digits.from
-let string.digits = copy ; (pairp * quote.string.digits.start * quote.string.no ; ite) * id ; run
+def string.digits.more = copy ; (fst ; fst ; copy ; (n.47 * id ; lt) * (id * n.58 ; lt) * n.0 ; ite) * quote.string.digits.next * quote.string.no * id ; branch
+def string.digits.from = copy ; (fst ; pairp) * quote.string.digits.more * quote.string.digits.end * id ; branch
+def string.digits.start = list1 ; string.digits.from
+let string.digits = copy ; pairp * quote.string.digits.start * quote.string.no * id ; branch
 def string.number.above = snd ; n.0 * id ; sub ; n.1 * id ; cons
 def string.number.minus = snd ; string.digits
-def string.number.plus = string.digits ; copy ; (pairp * quote.string.number.above * quote.string.no ; ite) * id ; run
-def string.number = copy ; ((fst ; id * n.45 ; eq) * quote.string.number.minus * quote.string.number.plus ; ite) * id ; run      # string -> (1 . number), or 0 if it is not a whole number
+def string.number.plus = string.digits ; copy ; pairp * quote.string.number.above * quote.string.no * id ; branch
+def string.number = copy ; (fst ; id * n.45 ; eq) * quote.string.number.minus * quote.string.number.plus * id ; branch      # string -> (1 . number), or 0 if it is not a whole number

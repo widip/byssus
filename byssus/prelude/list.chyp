@@ -1,6 +1,6 @@
 # Lists of any values. A list is a pair of its first item and the rest, and ends in 0: (a . (b . 0)).
 # So 0 is the empty list. The numbers of an array, and the characters of a string, are lists like this too.
-import lib.pure.wires
+import lib.machine.common
 import lib.run
 
 gen list.turn.onto : 1 -> 1
@@ -38,60 +38,60 @@ def list.done = snd
 # ------------------------------------------------------------ one after the other
 # (list . done) -> the items of the list turned round, and then done
 def list.turn.more = unpair ; unpair * id ; sw * id ; pair3 ; list.turn.onto
-def list.turn.onto = copy ; ((fst ; pairp) * quote.list.turn.more * quote.list.done ; ite) * id ; run
-def list.turn = id * n.0 ; cons ; list.turn.onto               # list -> the last item first
+def list.turn.onto = copy ; (fst ; pairp) * quote.list.turn.more * quote.list.done * id ; branch
+def list.turn = list1 ; list.turn.onto               # list -> the last item first
 def list.join = list.turn * id ; cons ; list.turn.onto         # a, b -> the items of a, and then those of b
-def list.add  = id * (id * n.0 ; cons) ; list.join             # list, item -> the list with the item at the end
+def list.add  = id * list1 ; list.join             # list, item -> the list with the item at the end
 
 # (list . how many before) -> how many
 def list.size.more = unpair ; snd * (id * n.1 ; add) ; cons ; list.size.from
-def list.size.from = copy ; ((fst ; pairp) * quote.list.size.more * quote.list.done ; ite) * id ; run
-def list.size = id * n.0 ; cons ; list.size.from
+def list.size.from = copy ; (fst ; pairp) * quote.list.size.more * quote.list.done * id ; branch
+def list.size = list1 ; list.size.from
 
 # (how many . list) -> what is left
 def list.skip.end = snd
 def list.skip.more = unpair ; (id * n.1 ; sub) * snd ; cons ; list.skip.from
-def list.skip.from = copy ; ((copy ; (fst ; n.0 * id ; lt) * (snd ; pairp) * n.0 ; ite) * quote.list.skip.more * quote.list.skip.end ; ite) * id ; run
+def list.skip.from = copy ; (copy ; (fst ; n.0 * id ; lt) * (snd ; pairp) * n.0 ; ite) * quote.list.skip.more * quote.list.skip.end * id ; branch
 def list.skip = sw ; cons ; list.skip.from                     # list, how many -> the list without the first ones
 def list.at = list.skip ; fst                                  # list, which one -> the item. The first is number 0
 # (how many . (list . done)) -> the first items
 def list.take.end = snd ; snd ; list.turn
 def list.take.more = unpair3 ; (id * n.1 ; sub) * unpair * id ; id * sw * id ; pair4 ; list.take.from
-def list.take.from = copy ; ((copy ; (fst ; n.0 * id ; lt) * (snd ; fst ; pairp) * n.0 ; ite) * quote.list.take.more * quote.list.take.end ; ite) * id ; run
-def list.take = sw ; id * (id * n.0 ; cons) ; cons ; list.take.from          # list, how many -> the first items
+def list.take.from = copy ; (copy ; (fst ; n.0 * id ; lt) * (snd ; fst ; pairp) * n.0 ; ite) * quote.list.take.more * quote.list.take.end * id ; branch
+def list.take = sw ; id * id * n.0 ; pair3 ; list.take.from          # list, how many -> the first items
 
 # ------------------------------------------------------------ with a program
 # (list . (program . done)): its first item, the others, the program twice, done
 let list.next = unpair3 ; unpair * copy * id
 def list.map.end = snd ; snd ; list.turn
 def list.map.more = list.next ; sw[2, 0, 1, 3, 4] ; run * id * id * id ; sw[1, 2, 0, 3] ; pair4 ; list.map.from
-def list.map.from = copy ; ((fst ; pairp) * quote.list.map.more * quote.list.map.end ; ite) * id ; run
-def list.map = sw ; id * (id * n.0 ; cons) ; cons ; list.map.from            # program, list -> the list of program(item)
+def list.map.from = copy ; (fst ; pairp) * quote.list.map.more * quote.list.map.end * id ; branch
+def list.map = sw ; id * id * n.0 ; pair3 ; list.map.from            # program, list -> the list of program(item)
 
 def list.keep.more = list.next ; copy * id * id * id * copy ; sw[2, 3, 4, 0, 1, 5, 6] ; id * id * run * cons * id ; id * id * ite ; pair3 ; list.keep.from
-def list.keep.from = copy ; ((fst ; pairp) * quote.list.keep.more * quote.list.map.end ; ite) * id ; run
-def list.keep = sw ; id * (id * n.0 ; cons) ; cons ; list.keep.from          # program, list -> the items for which program(item) is not 0
+def list.keep.from = copy ; (fst ; pairp) * quote.list.keep.more * quote.list.map.end * id ; branch
+def list.keep = sw ; id * id * n.0 ; pair3 ; list.keep.from          # program, list -> the items for which program(item) is not 0
 
 def list.fold.end = snd ; snd
 def list.fold.more = list.next ; sw[1, 2, 3, 4, 0] ; id * id * (id * cons ; run) ; pair3 ; list.fold.from
-def list.fold.from = copy ; ((fst ; pairp) * quote.list.fold.more * quote.list.fold.end ; ite) * id ; run
+def list.fold.from = copy ; (fst ; pairp) * quote.list.fold.more * quote.list.fold.end * id ; branch
 def list.fold = sw[2, 0, 1] ; pair3 ; list.fold.from                         # program, start, list -> what program(so far . item) gives at the end
 
 # --- program, list, world -> world.  The program gets (item . world), one item after the other
 def list.each.more = list.next ; sw[1, 2, 3, 0, 4] ; id * id * (id * cons ; run) ; pair3 ; list.each.from
-def list.each.from = copy ; ((fst ; pairp) * quote.list.each.more * quote.list.fold.end ; ite) * id ; run
+def list.each.from = copy ; (fst ; pairp) * quote.list.each.more * quote.list.fold.end * id ; branch
 def list.each = sw * id ; pair3 ; list.each.from
 
 # ------------------------------------------------------------ in order
 # (one list . (another . (program . done, turned round))).  program(a . b) is 1 if a has to come before b
 def list.merge.last = unpair4 ; (copy ; pairp * id) * id * del * id ; ite * id ; sw ; cons ; list.turn.onto
-def list.merge.left = unpair4 ; unpair * id * id * id ; sw[1, 2, 3, 0, 4] ; id * id * id * cons ; pair4 ; list.merge
-def list.merge.right = unpair4 ; id * unpair * id * id ; sw[0, 2, 3, 1, 4] ; id * id * id * cons ; pair4 ; list.merge
+def list.merge.left = unpair4 ; unpair * id * id * id ; sw[1, 2, 3, 0, 4] ; pair5 ; list.merge
+def list.merge.right = unpair4 ; id * unpair * id * id ; sw[0, 2, 3, 1, 4] ; pair5 ; list.merge
 let list.merge.turn = unpair4 ; sw[2, 1, 0, 3] ; id * fst * fst * del ; id * cons ; run         # whether the other list is next
-def list.merge.both = copy ; (list.merge.turn * quote.list.merge.right * quote.list.merge.left ; ite) * id ; run
-def list.merge = copy ; ((copy ; (fst ; pairp) * (snd ; fst ; pairp) * n.0 ; ite) * quote.list.merge.both * quote.list.merge.last ; ite) * id ; run
-let list.halves = copy ; id * (copy ; id * (list.size ; id * n.2 ; div ; copy)) ; id * sw * id ; list.take * list.skip
+def list.merge.both = copy ; list.merge.turn * quote.list.merge.right * quote.list.merge.left * id ; branch
+def list.merge = copy ; (copy ; (fst ; pairp) * (snd ; fst ; pairp) * n.0 ; ite) * quote.list.merge.both * quote.list.merge.last * id ; branch
+let list.halves = copy3 ; id * id * (list.size ; id * n.2 ; div ; copy) ; id * sw * id ; list.take * list.skip
 # (program . list)
 def list.sort.one = snd
-def list.sort.two = unpair ; copy3 * list.halves ; sw[0, 1, 3, 2, 4] ; id * list.sort * list.sort ; sw[1, 2, 0] ; id * id * (id * n.0 ; cons) ; pair3 ; list.merge
-def list.sort = cons ; copy ; ((snd ; snd ; pairp) * quote.list.sort.two * quote.list.sort.one ; ite) * id ; run     # program, list -> the list in order
+def list.sort.two = unpair ; copy3 * list.halves ; sw[0, 1, 3, 2, 4] ; id * list.sort * list.sort ; sw[1, 2, 0] ; id * id * list1 ; pair3 ; list.merge
+def list.sort = cons ; copy ; (snd ; snd ; pairp) * quote.list.sort.two * quote.list.sort.one * id ; branch     # program, list -> the list in order

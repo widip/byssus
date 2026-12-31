@@ -23,15 +23,15 @@ gen n.4611686018427387904 : 0 -> 1
 let apart.square = copy ; mul
 let apart.number = copy ; x86_low64 * id ; eq                                                # a number of 64 bits
 let apart.three = mul * id ; mul
-let apart.address = copy ; id * copy ; apart.number * (n.m1 * id ; lt) * (id * n.4611686018427387904 ; lt) ; apart.three   # 0 <= p < 2^62
+let apart.address = copy3 ; apart.number * (n.m1 * id ; lt) * (id * n.4611686018427387904 ; lt) ; apart.three   # 0 <= p < 2^62
 
 # --- p, q, n -> 1 if n bytes at p and n bytes at q have none in common: n <= |p - q|
 let apart.far = sw[2, 0, 1] ; apart.square * (sub ; apart.square ; id * n.1 ; add) ; lt
 def x86_separate = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (apart.address * apart.address * apart.address ; apart.three) * apart.far ; mul
 # --- p, q, r, n -> the same for each two of three
-def x86_separate3 = copy * copy * copy * (copy ; id * copy) ; sw[0, 2, 6, 1, 4, 7, 3, 5, 8] ; x86_separate * x86_separate * x86_separate ; apart.three
+def x86_separate3 = copy * copy * copy * copy3 ; sw[0, 2, 6, 1, 4, 7, 3, 5, 8] ; x86_separate * x86_separate * x86_separate ; apart.three
 # --- n -> 1 if that is a number of bytes that fits: 0 <= n < 2^60
-def x86_sized = copy ; id * copy ; apart.number * (n.m1 * id ; lt) * (id * n.1152921504606846976 ; lt) ; apart.three
+def x86_sized = copy3 ; apart.number * (n.m1 * id ; lt) * (id * n.1152921504606846976 ; lt) ; apart.three
 # --- i, k, n -> 1 if k bytes at i are among the first n
 def x86_within = copy * copy * id ; id * sw * id * id ; (n.m1 * id ; lt) * (n.m1 * id ; lt) * (add * id ; mem.not.before) ; apart.three
 
@@ -42,8 +42,8 @@ def x86_places.2 = id * copy * copy ; sw[0, 1, 3, 2, 4] ; x86_separate * id * x8
 def x86_places = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86_places.1 * x86_places.2                    # p, q, n -> p, q
 def x86_places3.1 = copy * id * id * id ; id * sw[1, 2, 3, 0] ; x86_separate3 * id * n.0 ; ite              # p, q, r, n -> p
 def x86_places3.2 = id * copy * id * copy ; id * id * sw[1, 2, 0, 3] ; x86_separate3 * id * x86_apart ; ite
-def x86_places3.3 = id * id * copy * (copy ; id * copy) ; id * id * id * sw * id * id ; x86_separate3 * id * (x86_add64 ; x86_apart) ; ite
-def x86_places3 = (copy ; id * copy) * (copy ; id * copy) * (copy ; id * copy) * (copy ; id * copy)
+def x86_places3.3 = id * id * copy * copy3 ; id * id * id * sw * id * id ; x86_separate3 * id * (x86_add64 ; x86_apart) ; ite
+def x86_places3 = copy3 * copy3 * copy3 * copy3
   ; sw[0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11] ; x86_places3.1 * x86_places3.2 * x86_places3.3
 
 # --- they lead away from the function's own stack
@@ -53,8 +53,8 @@ rule places3_away.1 : x86_places3.1 ; x86_apart = x86_places3.1
 rule places3_away.2 : x86_places3.2 ; x86_apart = x86_places3.2
 rule places3_away.3 : x86_places3.3 ; x86_apart = x86_places3.3
 # --- and they are apart, for any number of bytes that makes sense
-let places.with = copy * copy * (copy ; id * copy ; id * id * copy) ; sw[0, 2, 4, 1, 3, 5, 6, 7]
-let places3.with = copy * copy * copy * (copy ; id * copy ; id * id * copy) ; sw[0, 2, 4, 6, 1, 3, 5, 7, 8, 9]
+let places.with = copy * copy * (copy3 ; id * id * copy) ; sw[0, 2, 4, 1, 3, 5, 6, 7]
+let places3.with = copy * copy * copy * (copy3 ; id * id * copy) ; sw[0, 2, 4, 6, 1, 3, 5, 7, 8, 9]
 rule places_separate :                                  # p, q, n -> 1
   places.with ; x86_places.1 * x86_places.2 * id * del ; x86_separate
   = places.with ; x86_places.1 * x86_places.2 * id * id ; x86_separate * x86_sized ; sw ; id * n.1 * id ; ite

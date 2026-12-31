@@ -60,8 +60,8 @@ gen interact.loop : 1 -> 1
 def to.print = s.print * id ; cons
 def to.write = s.write * id ; cons
 def to.ask = s.ask * id ; cons
-def to.read = s.read * n.0 ; cons
-def to.line = s.line * n.0 ; cons
+def to.read = s.read ; list1
+def to.line = s.line ; list1
 def to.text = s.text * id ; cons
 def to.exit = s.exit * id ; cons
 
@@ -75,21 +75,21 @@ def interact.ask = interact.open ; write.value ; write.space ; n.0 * id ; cons ;
 # (how many . (the characters after them . world)) -> (all characters . world). They are at read.room, which the next line uses again
 def interact.bytes.end = snd
 def interact.bytes.more = unpair ; (id * n.1 ; sub) * unpair ; copy * id * id ; id * (read.room * id ; add) * sw ; id * read.byte * id ; id * id * sw ; id * cons * id ; pair3 ; interact.bytes
-def interact.bytes = copy ; (fst * quote.interact.bytes.more * quote.interact.bytes.end ; ite) * id ; run
+def interact.bytes = copy ; fst * quote.interact.bytes.more * quote.interact.bytes.end * id ; branch
 def interact.line.none = snd ; s.end * id ; cons
-def interact.line.some = unpair ; id * (n.0 * id ; cons) ; cons ; interact.bytes
-def interact.line = snd ; read.line ; copy * id ; ((id * n.0 ; lt) * quote.interact.line.none * quote.interact.line.some ; ite) * cons ; run
+def interact.line.some = unpair ; id * n.0 * id ; pair3 ; interact.bytes
+def interact.line = snd ; read.line ; copy * id ; (id * n.0 ; lt) * quote.interact.line.none * quote.interact.line.some * cons ; branch
 # (characters . world)
 def interact.text.one = unpair ; write.char
 def interact.text.loop = unpair ; quote.interact.text.one * id * id ; list.each ; n.0 * id ; cons
 def interact.text = interact.open ; cons ; interact.text.loop
 def interact.nothing = snd ; n.0 * id ; cons
-def interact.is.text = copy ; ((fst ; fst ; id * s.text ; eq) * quote.interact.text * quote.interact.nothing ; ite) * id ; run
-def interact.is.line = copy ; ((fst ; fst ; id * s.line ; eq) * quote.interact.line * quote.interact.is.text ; ite) * id ; run
-def interact.is.read = copy ; ((fst ; fst ; id * s.read ; eq) * quote.interact.read * quote.interact.is.line ; ite) * id ; run
-def interact.is.ask = copy ; ((fst ; fst ; id * s.ask ; eq) * quote.interact.ask * quote.interact.is.read ; ite) * id ; run
-def interact.is.write = copy ; ((fst ; fst ; id * s.write ; eq) * quote.interact.write * quote.interact.is.ask ; ite) * id ; run
-def interact.world = copy ; ((fst ; fst ; id * s.print ; eq) * quote.interact.print * quote.interact.is.write ; ite) * id ; run
+def interact.is.text = copy ; (fst ; fst ; id * s.text ; eq) * quote.interact.text * quote.interact.nothing * id ; branch
+def interact.is.line = copy ; (fst ; fst ; id * s.line ; eq) * quote.interact.line * quote.interact.is.text * id ; branch
+def interact.is.read = copy ; (fst ; fst ; id * s.read ; eq) * quote.interact.read * quote.interact.is.line * id ; branch
+def interact.is.ask = copy ; (fst ; fst ; id * s.ask ; eq) * quote.interact.ask * quote.interact.is.read * id ; branch
+def interact.is.write = copy ; (fst ; fst ; id * s.write ; eq) * quote.interact.write * quote.interact.is.ask * id ; branch
+def interact.world = copy ; (fst ; fst ; id * s.print ; eq) * quote.interact.print * quote.interact.is.write * id ; branch
 # --- the same as a process of stateful.chyp: (world . request) -> (next world . answer)
 def world.process = quote.interact.world ; state.world
 
@@ -98,6 +98,6 @@ def world.process = quote.interact.world ; state.world
 def interact.end = snd ; unpair ; snd * id ; cons
 def interact.more = unpair ; id * interact.world ; cons ; interact.loop
 # (program . (answer . world)) -> (status . world)
-def interact.loop = unpair3 ; state.run * id ; id * copy * id ; id * (fst ; id * s.exit ; eq) * cons ; sw * id ; (id * quote.interact.end * quote.interact.more ; ite) * cons ; run
+def interact.loop = unpair3 ; state.run * id ; id * copy * id ; id * (fst ; id * s.exit ; eq) * cons ; sw * id ; id * quote.interact.end * quote.interact.more * cons ; branch
 # --- program, world -> (status . world). The first answer that the program gets is 0
-def interact = id * (n.0 * id ; cons) ; cons ; interact.loop
+def interact = id * n.0 * id ; pair3 ; interact.loop

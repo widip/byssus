@@ -59,59 +59,58 @@ def plan.none = del ; n.0
 # ------------------------------------------------------------ which box comes when
 # On (left . (state . (needs . done))). In `left`, n is a name to visit, and (n . 0) one whose needs are done.
 # The state of a name is 1 after it is visited, and 2 when it is done. Then it is in `done`, the last one first
-def plan.leave = copy ; plan.next * (copy ; (copy ; (plan.item ; fst ; id * n.2 ; cons) * plan.b ; table.put) * (copy ; plan.c * (copy ; (plan.item ; fst) * plan.d ; cons) ; cons) ; cons) ; cons ; plan.walk
+def plan.leave = copy3 ; plan.next * (copy ; (plan.item ; fst ; id * n.2 ; cons) * plan.b ; table.put) * (copy3 ; plan.c * (plan.item ; fst) * plan.d) ; pair5 ; plan.walk
 def plan.skip  = copy ; plan.next * snd ; cons ; plan.walk
 let plan.wants = copy ; plan.item * plan.c ; table.get
-let plan.left  = copy ; (plan.item ; id * n.0 ; cons) * plan.next ; cons
-def plan.visit = copy ; (copy ; plan.wants * plan.left ; list.join) * (copy ; (copy ; (plan.item ; id * n.1 ; cons) * plan.b ; table.put) * (snd ; snd) ; cons) ; cons ; plan.walk
+let plan.left  = copy ; (plan.item ; list1) * plan.next ; cons
+def plan.visit = copy4 ; (plan.wants * plan.left ; list.join) * (copy ; (plan.item ; id * n.1 ; cons) * plan.b ; table.put) * (snd ; snd) ; pair3 ; plan.walk
 let plan.state = copy ; plan.item * plan.b ; table.get
-def plan.met   = copy ; ((plan.state ; id * n.2 ; eq) * quote.plan.skip * quote.plan.none ; ite) * id ; run       # met on the way to itself: 0
-def plan.name  = copy ; (plan.state * quote.plan.met * quote.plan.visit ; ite) * id ; run
-def plan.look  = copy ; ((plan.item ; pairp) * quote.plan.leave * quote.plan.name ; ite) * id ; run
+def plan.met   = copy ; (plan.state ; id * n.2 ; eq) * quote.plan.skip * quote.plan.none * id ; branch       # met on the way to itself: 0
+def plan.name  = copy ; plan.state * quote.plan.met * quote.plan.visit * id ; branch
+def plan.look  = copy ; (plan.item ; pairp) * quote.plan.leave * quote.plan.name * id ; branch
 def plan.done  = plan.d ; list.turn
-def plan.walk  = copy ; (plan.more * quote.plan.look * quote.plan.done ; ite) * id ; run
-def plan.turn  = id * (id * n.0 ; table.fill) ; id * (n.0 * (id * n.0 ; cons) ; cons) ; cons ; plan.walk
+def plan.walk  = copy ; plan.more * quote.plan.look * quote.plan.done * id ; branch
+def plan.turn  = id * (id * n.0 ; table.fill) ; id * n.0 * id * n.0 ; pair4 ; plan.walk
 
 # ------------------------------------------------------------ what is needed
 # A set is a list of numbers, the smallest first. These take (x . set)
 def plan.set.first = id                                         # x comes before all others
 def plan.set.there = snd
 def plan.set.after = copy ; (snd ; fst) * (unpair ; id * snd ; cons ; plan.set) ; cons
-def plan.set.other = copy ; ((unpair ; id * fst ; eq) * quote.plan.set.there * quote.plan.set.after ; ite) * id ; run
-def plan.set.look  = copy ; ((unpair ; id * fst ; lt) * quote.plan.set.first * quote.plan.set.other ; ite) * id ; run
-def plan.set = copy ; ((snd ; pairp) * quote.plan.set.look * quote.plan.set.first ; ite) * id ; run                # with x
+def plan.set.other = copy ; (unpair ; id * fst ; eq) * quote.plan.set.there * quote.plan.set.after * id ; branch
+def plan.set.look  = copy ; (unpair ; id * fst ; lt) * quote.plan.set.first * quote.plan.set.other * id ; branch
+def plan.set = copy ; (snd ; pairp) * quote.plan.set.look * quote.plan.set.first * id ; branch                # with x
 def plan.cut.there = snd ; snd
 def plan.cut.after = copy ; (snd ; fst) * (unpair ; id * snd ; cons ; plan.cut) ; cons
-def plan.cut.look  = copy ; ((unpair ; id * fst ; eq) * quote.plan.cut.there * quote.plan.cut.after ; ite) * id ; run
-def plan.cut = copy ; ((snd ; pairp) * quote.plan.cut.look * quote.plan.none ; ite) * id ; run                     # without x
+def plan.cut.look  = copy ; (unpair ; id * fst ; eq) * quote.plan.cut.there * quote.plan.cut.after * id ; branch
+def plan.cut = copy ; (snd ; pairp) * quote.plan.cut.look * quote.plan.none * id ; branch                     # without x
 # --- (list . set) -> the set with all of these, and without them
 def plan.with.one = unpair ; sw ; cons ; plan.set
 def plan.with = unpair ; sw ; quote.plan.with.one * id * id ; list.fold
 def plan.without.one = unpair ; sw ; cons ; plan.cut
 def plan.without = unpair ; sw ; quote.plan.without.one * id * id ; list.fold
 # --- (steps, the last one first . (needed after the step . needed later on)). A step takes (what is needed . (made . used))
-def plan.needed.one = copy ; (copy ; (snd ; snd) * (copy ; (snd ; fst) * (fst ; fst) ; cons ; plan.without) ; cons ; plan.with) * fst ; cons
+def plan.needed.one = copy ; (copy3 ; (snd ; snd) * ((snd ; fst) * (fst ; fst) ; cons ; plan.without) ; cons ; plan.with) * fst ; cons
 def plan.needed.walk = unpair ; sw ; quote.plan.needed.one * id * id ; list.fold
-def plan.needed = list.turn * (id * n.0 ; cons ; plan.with ; id * n.0 ; cons) ; cons ; plan.needed.walk
+def plan.needed = list.turn * (list1 ; plan.with ; id * n.0) ; pair3 ; plan.needed.walk
 
 # ------------------------------------------------------------ how many registers
 # --- (x . list): put x in a list that has the largest first
 def plan.tall.here = id
 def plan.tall.after = copy ; (snd ; fst) * (unpair ; id * snd ; cons ; plan.tall) ; cons
-def plan.tall.look = copy ; ((copy ; (snd ; fst) * fst ; lt) * quote.plan.tall.here * quote.plan.tall.after ; ite) * id ; run
-def plan.tall = copy ; ((snd ; pairp) * quote.plan.tall.look * quote.plan.tall.here ; ite) * id ; run
+def plan.tall.look = copy ; (copy ; (snd ; fst) * fst ; lt) * quote.plan.tall.here * quote.plan.tall.after * id ; branch
+def plan.tall = copy ; (snd ; pairp) * quote.plan.tall.look * quote.plan.tall.here * id ; branch
 # --- (names . (table . list)) -> the heights of these names, the largest first. What is not in the table is there already: 1
-let plan.max = copy * copy ; id * sw * id ; lt * sw ; ite
-let plan.its = copy ; snd * (fst ; fst) ; table.get ; id * n.1 ; plan.max
-def plan.below.one = copy ; (fst ; fst) * (copy ; plan.its * (fst ; snd) ; cons ; plan.tall) ; cons            # ((table . heights) . name)
+let plan.its = copy ; snd * (fst ; fst) ; table.get ; id * n.1 ; larger.of.two
+def plan.below.one = copy3 ; (fst ; fst) * (plan.its * (fst ; snd) ; cons ; plan.tall) ; cons            # ((table . heights) . name)
 def plan.below = unpair ; sw ; quote.plan.below.one * id * id ; list.fold ; snd
 # --- (heights . (how many came before . the most so far))
-def plan.most.one = copy ; (fst ; fst ; id * n.1 ; add) * (copy ; (copy ; snd * (fst ; fst) ; add) * (fst ; snd) ; plan.max) ; cons     # ((before . the most) . height)
+def plan.most.one = copy3 ; (fst ; fst ; id * n.1 ; add) * ((copy ; snd * (fst ; fst) ; add) * (fst ; snd) ; larger.of.two) ; cons     # ((before . the most) . height)
 def plan.most = unpair ; sw ; quote.plan.most.one * id * id ; list.fold ; snd
-let plan.height = copy ; (plan.item ; snd) * (snd ; fst ; id * n.0 ; cons) ; cons ; plan.below ; id * (n.0 * n.1 ; cons) ; cons ; plan.most
+let plan.height = copy ; (plan.item ; snd) * (snd ; fst ; id * n.0) ; pair3 ; plan.below ; id * n.0 * n.1 ; pair3 ; plan.most
 # --- (left . (table . heights)), the heights backwards. Then (the new one . all of that)
-def plan.heights.add = copy ; (snd ; plan.next) * (copy ; (copy ; (copy ; (snd ; plan.item ; fst) * fst ; cons) * (snd ; plan.b) ; table.put) * (unpair ; id * (snd ; snd) ; cons) ; cons) ; cons ; plan.heights.walk
+def plan.heights.add = copy3 ; (snd ; plan.next) * (copy ; (copy ; (snd ; plan.item ; fst) * fst ; cons) * (snd ; plan.b) ; table.put) * (unpair ; id * (snd ; snd)) ; pair4 ; plan.heights.walk
 def plan.heights.more = copy ; plan.height * id ; cons ; plan.heights.add
 def plan.heights.end = snd ; snd ; list.turn
-def plan.heights.walk = copy ; (plan.more * quote.plan.heights.more * quote.plan.heights.end ; ite) * id ; run
-def plan.heights = id * (n.0 * n.0 ; cons) ; cons ; plan.heights.walk
+def plan.heights.walk = copy ; plan.more * quote.plan.heights.more * quote.plan.heights.end * id ; branch
+def plan.heights = id * n.0 * n.0 ; pair3 ; plan.heights.walk

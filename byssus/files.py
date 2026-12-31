@@ -27,6 +27,8 @@ def rejected(r: FileReport, what: str) -> str:
     if given:
         return '\n'.join([f'FAIL {what} rests on something that does not hold', *given[:5]])
     taken = [m[1] for _, _, msg in r.errors if (m := re.search("'(.+)' already defined", msg))]
+    name = os.path.basename(r.path).removesuffix('.chyp').removesuffix('_proof')          # the box that the proof is about may have the name of a box
+    taken += [name for i in imports(r.path) if os.path.exists(there := module_filename(i, os.path.join(PRELUDE, ''))) and name in load(there).state.graphs]
     if taken:
         return f'FAIL {what} needs the name {taken[0]}, which something that it imports has already; choose another name'
     return f'FAIL the chyp kernel rejects {what}; please report this'

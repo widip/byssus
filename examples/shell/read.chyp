@@ -129,26 +129,26 @@ gen quote.words.same : 0 -> 1
 let char.letter = id * n.32 ; bor ; copy ; (n.96 * id ; lt) * (id * n.123 ; lt) ; mul
 let char.digit  = copy ; (n.47 * id ; lt) * (id * n.58 ; lt) ; mul
 let char.first  = copy ; char.letter * (id * n.95 ; eq) ; add                                   # a letter or _
-def char.word   = copy ; char.first * (copy ; char.digit * (id * n.46 ; eq) ; add) ; add        # or a digit or a dot
+def char.word   = copy3 ; char.first * (char.digit * (id * n.46 ; eq) ; add) ; add        # or a digit or a dot
 # (characters . (line . words, turned round))
 let scan.char = fst ; fst
 let scan.next = unpair ; snd * id ; cons                                  # one character less
 def scan.blank = scan.next ; scan.from
 def scan.line = unpair3 ; snd * (id * n.1 ; add) * id ; pair3 ; scan.from
 def scan.on = scan.next ; scan.comment
-def scan.comment = copy ; ((scan.char ; copy ; (id * n.10 ; eq) * (id * n.0 ; eq) ; add) * quote.scan.from * quote.scan.on ; ite) * id ; run
+def scan.comment = copy ; (scan.char ; copy ; (id * n.10 ; eq) * is.zero ; add) * quote.scan.from * quote.scan.on * id ; branch
 # (characters . text, turned round) -> (the other characters . text)
-def take.more = unpair ; unpair * id ; sw * id ; id * cons ; cons ; take.word
+def take.more = unpair ; unpair * id ; sw * id ; pair3 ; take.word
 def take.done = unpair ; id * list.turn ; cons
-def take.word = copy ; ((scan.char ; char.word) * quote.take.more * quote.take.done ; ite) * id ; run
-def scan.word = unpair3 ; (id * n.0 ; cons ; take.word ; unpair) * copy * id ; sw[0, 2, 1, 3, 4] ; id * id * cons * id ; id * id * cons ; pair3 ; scan.from
-def scan.mark = unpair3 ; (unpair ; sw ; id * (id * n.0 ; cons)) * copy * id ; sw[0, 2, 1, 3, 4] ; id * id * cons * id ; id * id * cons ; pair3 ; scan.from
+def take.word = copy ; (scan.char ; char.word) * quote.take.more * quote.take.done * id ; branch
+def scan.word = unpair3 ; (list1 ; take.word ; unpair) * copy * id ; sw[0, 2, 1, 3, 4] ; id * id * cons * id ; pair4 ; scan.from
+def scan.mark = unpair3 ; (unpair ; sw ; id * list1) * copy * id ; sw[0, 2, 1, 3, 4] ; id * id * cons * id ; pair4 ; scan.from
 def scan.end = snd ; unpair ; (n.0 * id ; cons) * id ; cons ; list.turn        # the last word has no characters
 let scan.which.rest = copy ; char.word * quote.scan.word * (id * n.35 ; eq ; id * quote.scan.comment * quote.scan.mark ; ite) ; ite
 let scan.which = copy ; (id * n.10 ; eq) * quote.scan.line * (copy ; (id * n.33 ; lt) * quote.scan.blank * scan.which.rest ; ite) ; ite
 def scan.char.from = copy ; (scan.char ; scan.which) * id ; run
-def scan.from = copy ; ((fst ; pairp) * quote.scan.char.from * quote.scan.end ; ite) * id ; run
-def words = id * (n.1 * n.0 ; cons) ; cons ; scan.from                       # text -> list of words
+def scan.from = copy ; (fst ; pairp) * quote.scan.char.from * quote.scan.end * id ; branch
+def words = id * n.1 * n.0 ; pair3 ; scan.from                       # text -> list of words
 
 let word.char = fst ; fst ; fst                                              # words -> the first character of the first one. 0 at the end
 let word.text = fst ; fst
@@ -160,51 +160,50 @@ let typed.is.bad = fst ; id * n.0 ; lt
 let typed.bad = n.m1 * id * id ; pair3                                 # line, message -> typed
 # value -> the box that gives it.  (s.large . its text) is a number that is too large for byssus. Files may have those, but using one is a mistake
 let is.large = fst ; id * s.large ; eq
-def typed.box = copy ; is.large * (s.large * n.0 ; cons) * (s.const * id ; cons) ; ite ; n.0 * n.1 * id ; pair3
+def typed.box = copy ; is.large * (s.large ; list1) * (s.const * id ; cons) ; ite ; n.0 * n.1 * id ; pair3
 let typed.parts = unpair3 ; del * unpair3 * unpair3
 
 # --- (line of the ; . (left . right))
 let text.pair = id * (n.32 * id ; cons) ; list.join                          # two texts with a space between
 def typed.seq.fits = typed.parts ; sw[0, 4, 2, 5, 1, 3] ; id * id * (s.seq * cons ; cons) * del * del ; pair3
 # the left side of ; gives 3 and the right side takes 2
-def typed.seq.other = unpair ; id * (unpair ; (snd ; fst ; string.show) * (fst ; string.show) ; (s.the_left_side_of ; words.of) * (n.59 ; string.one) * (s.gives ; letters.of) * id * (s.and_the_right_side_takes ; words.of) * id ; id * id * id * id * text.pair ; id * id * id * text.pair ; id * id * text.pair ; id * text.pair ; text.pair) ; typed.bad
-def typed.seq.good = copy ; ((snd ; unpair ; (snd ; fst) * fst ; eq) * quote.typed.seq.fits * quote.typed.seq.other ; ite) * id ; run
+def typed.seq.other = unpair3 ; id * ((snd ; fst ; string.show) * (fst ; string.show) ; (s.the_left_side_of ; words.of) * (n.59 ; string.one) * (s.gives ; letters.of) * id * (s.and_the_right_side_takes ; words.of) * id ; id * id * id * id * text.pair ; id * id * id * text.pair ; id * id * text.pair ; id * text.pair ; text.pair) ; typed.bad
+def typed.seq.good = copy ; (snd ; unpair ; (snd ; fst) * fst ; eq) * quote.typed.seq.fits * quote.typed.seq.other * id ; branch
 def typed.right = snd ; snd
-def typed.seq = copy ; ((snd ; snd ; typed.is.bad) * quote.typed.right * quote.typed.seq.good ; ite) * id ; run
+def typed.seq = copy ; (snd ; snd ; typed.is.bad) * quote.typed.right * quote.typed.seq.good * id ; branch
 def typed.par.good = typed.parts ; copy * id * id * id * id * id ; sw[0, 4, 2, 5, 1, 3, 6] ; add * add * (s.par * pair3 ; cons) ; pair3
-def typed.par = copy ; ((snd ; snd ; typed.is.bad) * quote.typed.right * quote.typed.par.good ; ite) * id ; run
+def typed.par = copy ; (snd ; snd ; typed.is.bad) * quote.typed.right * quote.typed.par.good * id ; branch
 
 # ------------------------------------------------------------ the grammar. Each takes (scope . words) and gives (typed . the words after it)
 #     term : par ; term  |  par          par : atom * par  |  atom          atom : ( term )  |  sw[...]  |  id  |  id0  |  name
 # scope: (table . (namespace, as a text . whether constants and basic boxes need no `gen`))
 def parse.done = snd
-let parse.after = unpair                                           # (scope . words) -> scope, (scope . words)
 def parse.term.more = unpair3 ; id * id * (copy ; word.line * snd) ; sw[2, 1, 0, 3] ; id * id * (cons ; quote.parse.term * id ; by.value ; unpair) ; (pair3 ; typed.seq) * id ; cons
 def parse.par.more  = unpair3 ; id * id * (copy ; word.line * snd) ; sw[2, 1, 0, 3] ; id * id * (cons ; quote.parse.par * id ; by.value ; unpair) ; (pair3 ; typed.par) * id ; cons
 # (scope . (typed . words)), character -> 1 if this is no mistake and the next word is this character
 let parse.next = (copy ; (snd ; fst ; typed.is.bad ; n.1 * id ; sub) * (snd ; snd ; word.char)) * id ; id * eq ; mul
-def parse.term = copy ; fst * (quote.parse.par * id ; by.value) ; cons ; copy ; ((id * n.59 ; parse.next) * quote.parse.term.more * quote.parse.done ; ite) * id ; run
-def parse.par = copy ; fst * (quote.parse.atom * id ; by.value) ; cons ; copy ; ((id * n.42 ; parse.next) * quote.parse.par.more * quote.parse.done ; ite) * id ; run
+def parse.term = copy ; fst * (quote.parse.par * id ; by.value) ; cons ; copy ; (id * n.59 ; parse.next) * quote.parse.term.more * quote.parse.done * id ; branch
+def parse.par = copy ; fst * (quote.parse.atom * id ; by.value) ; cons ; copy ; (id * n.42 ; parse.next) * quote.parse.par.more * quote.parse.done * id ; branch
 
 # --- mistakes. These take the words, and a message
 let parse.bad = copy * id ; id * sw ; (word.line * id ; typed.bad) * id ; cons
 let shown.word = word.text ; copy ; id * id * (s.the_end ; words.of) ; ite
 def parse.unexpected = snd ; copy ; id * (shown.word * (s.is_where_a_box_should_be ; words.of) ; text.pair) ; parse.bad
-def parse.atom = copy ; ((snd ; word.char ; copy ; (id * n.40 ; eq) * quote.parse.nested * (char.first ; id * quote.parse.word * quote.parse.unexpected ; ite) ; ite) * id) ; run
+def parse.atom = copy ; (snd ; word.char ; copy ; (id * n.40 ; eq) * quote.parse.nested * (char.first ; id * quote.parse.word * quote.parse.unexpected ; ite)) * id ; branch
 
 # --- ( term )
 let after.term = n.0 * id ; cons                                             # parse.next looks at (anything . (typed . words))
 def parse.close = unpair ; id * snd ; cons
 let not.closed = (n.40 ; string.one) * (s.is_not_closed ; words.of) ; text.pair
-def parse.not.closed = copy ; id * copy ; (fst ; typed.is.bad) * id * (snd ; id * not.closed ; parse.bad) ; ite
-def parse.nested = unpair ; id * snd ; cons ; quote.parse.term * id ; by.value ; copy ; ((after.term * n.41 ; parse.next) * quote.parse.close * quote.parse.not.closed ; ite) * id ; run
+def parse.not.closed = copy3 ; (fst ; typed.is.bad) * id * (snd ; id * not.closed ; parse.bad) ; ite
+def parse.nested = unpair ; id * snd ; cons ; quote.parse.term * id ; by.value ; copy ; (after.term * n.41 ; parse.next) * quote.parse.close * quote.parse.not.closed * id ; branch
 
 # --- [ words with , between ]. Takes (words from the [ on . the texts so far) and gives (the texts . the words after it)
 let word.is = word.char * id ; eq
-def bracket.more = unpair ; (copy ; snd * word.text) * id ; id * cons ; cons ; bracket.from
+def bracket.more = unpair ; (copy ; snd * word.text) * id ; pair3 ; bracket.from
 def bracket.end = unpair ; sw ; list.turn * snd ; cons
-def bracket.from = copy ; ((fst ; copy ; (id * n.93 ; word.is) * (word.char ; id * n.0 ; eq) ; add) * quote.bracket.end * quote.bracket.more ; ite) * id ; run
-def bracket = snd ; id * n.0 ; cons ; bracket.from
+def bracket.from = copy ; (fst ; copy ; (id * n.93 ; word.is) * (word.char ; is.zero) ; add) * quote.bracket.end * quote.bracket.more * id ; branch
+def bracket = snd ; list1 ; bracket.from
 def bracket.skip = bracket ; snd
 
 # ------------------------------------------------------------ names that are values
@@ -213,75 +212,75 @@ def bracket.skip = bracket ; snd
 let or.else = copy * id ; ite                                                # x, y -> x, or y if x is 0
 let after.word = id * (string.of ; id * n.46 ; list.add) ; string.after ; snd       # text, symbol -> what is after `symbol.`, or 0
 let constant.some = copy ; pairp * id * n.0 ; ite
-let constant.minus = copy ; id * copy ; (fst ; id * n.109 ; eq) * (snd ; n.45 * id ; cons) * id ; ite
+let constant.minus = copy3 ; (fst ; id * n.109 ; eq) * (snd ; n.45 * id ; cons) * id ; ite
 # --- numbers go up to 9223372036854775807, and down to one more than that below 0
 def not.digit = char.digit ; n.1 * id ; sub
 let limit = s.x9223372036854775808 ; letters.of ; snd
-let digits.of = copy ; (fst ; id * n.45 ; eq) * (copy ; snd * id) ; ite        # without the -
-let digits.large = copy ; (list.size ; n.19 * id ; lt) * (copy ; (list.size ; id * n.19 ; eq) * (limit * id ; string.before) ; mul) ; add
+let digits.of = copy3 ; (fst ; id * n.45 ; eq) * snd * id ; ite        # without the -
+let digits.large = copy3 ; (list.size ; n.19 * id ; lt) * ((list.size ; id * n.19 ; eq) * (limit * id ; string.before) ; mul) ; add
 let number.is.large = copy ; (digits.of ; copy ; (quote.not.digit * id ; list.keep ; pairp ; n.1 * id ; sub) * digits.large ; mul) * (id * limit ; eq) ; add
 def number.large = s.large * id ; cons ; n.1 * id ; cons
-let constant.number = id * s.n ; after.word ; constant.minus ; copy ; (number.is.large * quote.number.large * quote.string.number ; ite) * id ; run
+let constant.number = id * s.n ; after.word ; constant.minus ; copy ; number.is.large * quote.number.large * quote.string.number * id ; branch
 let constant.symbol = id * s.s ; after.word ; copy ; pairp * (symbol ; n.1 * id ; cons) * n.0 ; ite
 let constant.quoted = id * s.quote * id ; after.word * list.turn ; copy * id ; pairp * (sw ; list.join ; quoted ; n.1 * id ; cons) * n.0 ; ite
-def constant.here = unpair ; (copy ; id * copy) * id ; constant.number * constant.symbol * constant.quoted ; id * or.else ; or.else
+def constant.here = unpair ; copy3 * id ; constant.number * constant.symbol * constant.quoted ; id * or.else ; or.else
 let constant.start = snd ; copy ; pairp * (fst ; id * n.46 ; eq) * n.1 ; ite                 # only at the start, and after a dot
 def constant.none = del ; n.0
-def constant.look = copy ; (constant.start * quote.constant.here * quote.constant.none ; ite) * id ; run
-def constant.next = snd ; unpair ; unpair * id ; sw * id ; id * cons ; cons ; constant.from
-def constant.try = copy ; constant.look * id ; cons ; copy ; (fst * quote.constant.found * quote.constant.next ; ite) * id ; run
+def constant.look = copy ; constant.start * quote.constant.here * quote.constant.none * id ; branch
+def constant.next = snd ; unpair ; unpair * id ; sw * id ; pair3 ; constant.from
+def constant.try = copy ; constant.look * id ; cons ; copy ; fst * quote.constant.found * quote.constant.next * id ; branch
 def constant.found = fst
-def constant.from = copy ; ((fst ; pairp) * quote.constant.try * quote.constant.none ; ite) * id ; run
-let constant = id * n.0 ; cons ; constant.from
+def constant.from = copy ; (fst ; pairp) * quote.constant.try * quote.constant.none * id ; branch
+let constant = list1 ; constant.from
 
 # --- a quoted program with its name as the table has it, see dict.name
 let is.quoted.value = unpair ; (copy ; (id * s.mcall ; eq) * (id * s.call ; eq) ; add) * is.name ; mul
 let quoted.text = copy ; is.quoted.value * (snd ; snd ; snd) * n.0 ; ite                # its text, or 0 for any other value
 def value.stored.name = unpair ; copy * id ; fst * ((snd ; snd ; snd) * id ; dict.name ; name) ; cons
-def value.stored = cons ; copy ; ((fst ; is.quoted.value) * quote.value.stored.name * quote.parse.plain.value ; ite) * id ; run      # value, table -> value
+def value.stored = cons ; copy ; (fst ; is.quoted.value) * quote.value.stored.name * quote.parse.plain.value * id ; branch      # value, table -> value
 def parse.plain.value = fst
 
 # ------------------------------------------------------------ names
 def in.namespace.some = unpair ; id * (n.46 * id ; cons) ; list.join
-def in.namespace = cons ; copy ; ((fst ; pairp) * quote.in.namespace.some * quote.list.done ; ite) * id ; run      # namespace, text -> name
+def in.namespace = cons ; copy ; (fst ; pairp) * quote.in.namespace.some * quote.list.done * id ; branch      # namespace, text -> name
 let parse.full = unpair ; (snd ; fst) * word.text ; in.namespace
 # --- id and id0 with, in Chyp, the type of the wire after it
 def words.same = id
-let skip.bracket = copy ; ((id * n.91 ; word.is) * quote.bracket.skip * quote.words.same ; ite) * id ; run
+let skip.bracket = copy ; (id * n.91 ; word.is) * quote.bracket.skip * quote.words.same * id ; branch
 let parse.plain = copy ; (snd ; word.text) * (fst ; fst) ; dict.get          # what the table says about the word itself
 def parse.id = copy ; (parse.plain ; snd ; unpair3 ; id * id * fst ; pair3) * (snd ; snd ; skip.bracket) ; cons
 # --- (what the table says . (name . (scope . words))) -> (typed . words)
 # --- what the table says, name -> typed. The program of a box is only fixed now if nobody can write a def with this name later
 let node.call = (unpair4 ; id * copy * copy * id ; sw[1, 3, 0, 5, 2, 4] ; id * id * ((copy ; (id * s.basic ; eq) * (id * s.free ; eq) ; add) * fst * n.0 ; ite) * id * id) * named ; sw[0, 1, 5, 3, 4, 2] ; id * id * (pair4 ; s.call * id ; cons) ; pair3
-def parse.known = unpair3 ; copy * id * (snd ; snd) ; unpair * id * id * id ; (id * s.let ; eq) * (unpair3 ; id * id * fst ; pair3) * node.call * id ; ite * id ; cons
+def parse.known = unpair3 ; copy * id * (snd ; snd) ; unpair4 * id * id * id ; (id * s.let ; eq) * (id * id * fst ; pair3) * node.call * id ; ite * id ; cons
 def parse.undefined = snd ; unpair ; sw ; snd * (id * (s.is_not_defined ; words.of) ; text.pair) ; parse.bad
 def parse.constant = unpair ; id * copy ; (snd * (snd ; snd ; fst ; fst) ; value.stored ; typed.box) * (snd ; snd ; snd ; snd) ; cons
 let parse.loose = snd ; snd ; fst ; snd ; snd
-def parse.unknown = copy ; (copy ; parse.loose * (snd ; fst ; constant) * n.0 ; ite) * id ; cons ; copy ; (fst * quote.parse.constant * quote.parse.undefined.name ; ite) * id ; run
+def parse.unknown = copy ; (copy ; parse.loose * (snd ; fst ; constant) * n.0 ; ite) * id ; cons ; copy ; fst * quote.parse.constant * quote.parse.undefined.name * id ; branch
 def parse.undefined.name = snd ; parse.undefined
 let parse.usable = copy ; (fst ; fst ; copy ; (id * s.free ; eq) * id) * parse.loose ; id * sw ; ite
-def parse.name = (copy ; id * copy) ; (parse.full * (fst ; fst) ; dict.name) * id ; copy * copy ; id * sw * id ; (id * (fst ; fst) ; dict.get) * cons ; cons ; copy ; (parse.usable * quote.parse.known * quote.parse.unknown ; ite) * id ; run
+def parse.name = copy3 ; (parse.full * (fst ; fst) ; dict.name) * id ; copy * copy ; id * sw * id ; (id * (fst ; fst) ; dict.get) * cons ; cons ; copy ; parse.usable * quote.parse.known * quote.parse.unknown * id ; branch
 let parse.word.kind = copy ; (id * s.perm ; eq) * quote.parse.perm * (copy ; (id * s.id ; eq) * quote.parse.id * (id * s.statement ; eq ; id * quote.parse.unexpected * quote.parse.name ; ite) ; ite) ; ite
 def parse.word = copy ; (parse.plain ; fst ; parse.word.kind) * id ; run
 
 # ------------------------------------------------------------ sw, sw[2, 0, 1], sw[types][2, 0, 1]: the wires that come out, by the numbers of those that go in
 def turns.before = unpair ; lt
 def turns.next = unpair ; (id * n.1 ; add) * snd ; cons ; turns.from
-def turns.look = copy ; ((unpair ; id * fst ; eq) * quote.turns.next * quote.constant.none ; ite) * id ; run
+def turns.look = copy ; (unpair ; id * fst ; eq) * quote.turns.next * quote.constant.none * id ; branch
 def turns.yes = del ; n.1
-def turns.from = copy ; ((snd ; pairp) * quote.turns.look * quote.turns.yes ; ite) * id ; run        # (k . numbers) -> 1 if they are k, k + 1, ...
+def turns.from = copy ; (snd ; pairp) * quote.turns.look * quote.turns.yes * id ; branch        # (k . numbers) -> 1 if they are k, k + 1, ...
 let turns.good = quote.turns.before * id ; list.sort ; n.0 * id ; cons ; turns.from
-let turns.box = copy ; (list.size ; copy) * (s.perm * id ; cons) ; pair3
+let turns.box = copy ; (list.size ; copy) * s.perm * id ; pair4
 def turns.not.comma = fst ; id * n.44 ; eq ; n.1 * id ; sub
 def turns.number = string.number ; copy ; fst * snd * n.m1 ; ite
 def parse.turns.bad = unpair ; del * id ; id * ((s.sw_needs_each_number_from_0_on_once ; words.of) ) ; parse.bad
 def parse.turns.good = unpair ; turns.box * id ; cons
-def parse.turns = unpair ; (quote.turns.not.comma * id ; list.keep ; quote.turns.number * id ; list.map) * id ; cons ; copy ; ((fst ; turns.good) * quote.parse.turns.good * quote.parse.turns.bad ; ite) * id ; run
+def parse.turns = unpair ; (quote.turns.not.comma * id ; list.keep ; quote.turns.number * id ; list.map) * id ; cons ; copy ; (fst ; turns.good) * quote.parse.turns.good * quote.parse.turns.bad * id ; branch
 def parse.turns.typed = snd ; bracket ; parse.turns
-def parse.swap = snd ; (n.1 * (n.0 * n.0 ; cons) ; cons) * id ; cons ; parse.turns.good
-def parse.turns.first = copy ; ((fst ; snd ; fst ; fst ; id * n.44 ; eq) * quote.parse.turns * quote.parse.swap ; ite) * id ; run
-def parse.turns.some = snd ; bracket ; copy ; ((snd ; id * n.91 ; word.is) * quote.parse.turns.typed * quote.parse.turns.first ; ite) * id ; run
-def parse.perm = snd ; copy ; ((snd ; id * n.91 ; word.is) * quote.parse.turns.some * quote.parse.swap ; ite) * id ; run
+def parse.swap = snd ; (n.1 * n.0 * n.0 ; pair3) * id ; cons ; parse.turns.good
+def parse.turns.first = copy ; (fst ; snd ; fst ; fst ; id * n.44 ; eq) * quote.parse.turns * quote.parse.swap * id ; branch
+def parse.turns.some = snd ; bracket ; copy ; (snd ; id * n.91 ; word.is) * quote.parse.turns.typed * quote.parse.turns.first * id ; branch
+def parse.perm = snd ; copy ; (snd ; id * n.91 ; word.is) * quote.parse.turns.some * quote.parse.swap * id ; branch
 
 # ------------------------------------------------------------ the table with the words of the language, and a whole line
 def table.start = basic.table ; (s.sw ; letters.of) * (s.perm * n.0 ; cons) * id ; dict.put ; (s.id ; letters.of) * (s.id * n.1 * n.1 * ((s.id * n.0 ; cons) * make.id ; cons) ; pair4) * id ; dict.put ; (s.id0 ; letters.of) * (s.id * n.0 * n.0 * ((s.id * n.0 ; cons) * (n.0 ; make.const) ; cons) ; pair4) * id ; dict.put

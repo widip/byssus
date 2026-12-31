@@ -40,28 +40,28 @@ let users.c = snd ; snd ; fst
 let users.d = snd ; snd ; snd
 def users.skip = copy ; users.next * snd ; cons ; users.walk
 let users.leads = copy ; users.item * users.c ; table.get
-def users.visit = copy ; (copy ; users.leads * users.next ; list.join) * (copy ; (copy ; (users.item ; id * n.1 ; cons) * users.b ; table.put) * (copy ; users.c * (copy ; users.item * users.d ; cons) ; cons) ; cons) ; cons ; users.walk
-def users.look = copy ; ((copy ; users.item * users.b ; table.get) * quote.users.skip * quote.users.visit ; ite) * id ; run
+def users.visit = copy4 ; (users.leads * users.next ; list.join) * (copy ; (users.item ; id * n.1 ; cons) * users.b ; table.put) * (copy3 ; users.c * users.item * users.d) ; pair5 ; users.walk
+def users.look = copy ; (copy ; users.item * users.b ; table.get) * quote.users.skip * quote.users.visit * id ; branch
 def users.found = users.d ; list.turn
-def users.walk = copy ; (users.more * quote.users.look * quote.users.found ; ite) * id ; run
-def users.reached = id * (id * n.0 ; table.fill) ; id * (n.0 * (id * n.0 ; cons) ; cons) ; cons ; users.walk
+def users.walk = copy ; users.more * quote.users.look * quote.users.found * id ; branch
+def users.reached = id * (id * n.0 ; table.fill) ; id * n.0 * id * n.0 ; pair4 ; users.walk
 
 # ------------------------------------------------------------ how often a value is used, and which steps are needed
-def users.count.one = copy ; (copy ; snd * (copy ; snd * fst ; table.get ; id * n.1 ; add) ; cons) * fst ; table.put      # (table . name)
+def users.count.one = copy ; (copy3 ; snd * (snd * fst ; table.get ; id * n.1 ; add) ; cons) * fst ; table.put      # (table . name)
 def users.count.of  = unpair ; sw ; table.get
 def users.counts = id * (quote.users.count.one * n.0 * id ; list.fold) ; sw ; (quote.users.count.of * id ; pev) * id ; list.map
 # --- table, names -> 1 if one of them is in the table. A step takes (table . (the answer so far . name))
 def users.any.one = unpair3 ; sw * id ; id * (sw ; table.get) ; bor
 def users.any = (quote.users.any.one * id ; pev) * (n.0 * id) ; list.fold
 # --- ((what is needed . answers) . (makes . (uses . stays))), the last step first
-def users.alive.yes = copy ; (copy ; (snd ; snd ; fst) * (fst ; fst) ; table.mark) * (fst ; snd ; n.1 * id ; cons) ; cons
-def users.alive.no  = copy ; (fst ; fst) * (fst ; snd ; n.0 * id ; cons) ; cons
-def users.alive.one = copy ; ((copy ; (unpair ; fst * fst ; users.any) * (snd ; snd ; snd) ; bor) * quote.users.alive.yes * quote.users.alive.no ; ite) * id ; run
-def users.alive = list.turn * (id * n.0 ; table.mark ; id * n.0 ; cons) ; sw ; quote.users.alive.one * id * id ; list.fold ; snd
+def users.alive.yes = copy ; (copy ; (snd ; snd ; fst) * (fst ; fst) ; table.mark) * (fst ; snd ; n.1 * id) ; pair3
+def users.alive.no  = copy ; (fst ; fst) * (fst ; snd ; n.0 * id) ; pair3
+def users.alive.one = copy ; (copy ; (unpair ; fst * fst ; users.any) * (snd ; snd ; snd) ; bor) * quote.users.alive.yes * quote.users.alive.no * id ; branch
+def users.alive = list.turn * (id * n.0 ; table.mark ; list1) ; sw ; quote.users.alive.one * id * id ; list.fold ; snd
 # --- ((what comes after a check . how many) . (makes . (uses . kind)))
 let users.kind = snd ; snd ; snd
 let users.waits = copy ; (users.kind ; id * n.1 ; eq) * (unpair ; fst * (snd ; fst) ; users.any) ; bor
-def users.waiting.yes = copy ; (copy ; (snd ; fst) * (fst ; fst) ; table.mark) * (copy ; (fst ; snd) * (users.kind ; id * n.2 ; eq) ; add) ; cons
+def users.waiting.yes = copy4 ; ((snd ; fst) * (fst ; fst) ; table.mark) * ((fst ; snd) * (users.kind ; id * n.2 ; eq) ; add) ; cons
 def users.waiting.no  = fst
-def users.waiting.one = copy ; (users.waits * quote.users.waiting.yes * quote.users.waiting.no ; ite) * id ; run
+def users.waiting.one = copy ; users.waits * quote.users.waiting.yes * quote.users.waiting.no * id ; branch
 def users.waiting = quote.users.waiting.one * (n.0 * n.0 ; cons) * id ; list.fold ; snd

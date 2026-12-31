@@ -4,7 +4,7 @@
 # The last one, out, is what was printed so far: 0 for nothing, or a pair of
 # what came before and (file . bytes). Everything else the outside world could
 # do is left out: `write` always succeeds, and there is no input.
-import lib.pure.wires
+import lib.machine.common
 import lib.x86
 
 gen n.m1 : 0 -> 1
@@ -19,15 +19,15 @@ gen quote.linux.bytes.more : 0 -> 1
 # --- address, how many, memory -> the list of bytes there
 let byte = x86_load8 ; id * n.256 ; mod
 def linux.bytes.none = del ; n.0
-def linux.bytes.more = unpair ; id * unpair ; (copy * id * copy ; id * id * sw * id ; id * sw * id * id) ; (byte * (id * n.1 ; add) * (id * n.1 ; sub) * id) ; id * linux.bytes ; cons
-def linux.bytes = id * copy * id ; sw * id * id ; (id * quote.linux.bytes.more * quote.linux.bytes.none ; ite) * pair3 ; run
+def linux.bytes.more = unpair3 ; (copy * id * copy ; id * id * sw * id ; id * sw * id * id) ; (byte * (id * n.1 ; add) * (id * n.1 ; sub) * id) ; id * linux.bytes ; cons
+def linux.bytes = id * copy * id ; sw * id * id ; id * quote.linux.bytes.more * quote.linux.bytes.none * pair3 ; branch
 
 # --- memory -> all wires: registers are 0, and the stack is empty
 def linux.start = n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.m16 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * n.0 * id * n.0
 
 # --- system call 1, write: rdi is the file, rsi the address, rdx how many bytes.
 # rax becomes how many were written; rcx and r11 are lost.
-def linux.write = id * id * id * sw[8, 3, 0, 4, 2, 1, 5, 6, 7] * id * id * id * id * id * id * id * sw * id ; del * id * x86_undefined * del * x86_undefined * del * id * copy * id * copy * copy * id * id * id * id * id * id * id * id * id * id * copy * id * id ; id * id * sw[3, 0, 8, 6, 1, 4, 9, 10, 11, 12, 5, 13, 14, 7, 2] * sw[4, 0, 1, 2, 3] * sw[1, 2, 0] ; id * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * linux.bytes * id * id * id * id * id * id * id ; sw[2, 0, 1] * id * sw[1, 2, 0] * id * id * id * id * id * id * sw[1, 2, 4, 0, 3] * id * id * id * sw * id ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * cons * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id * id * id * id * sw[1, 2, 3, 4, 0] * id * id ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * cons * id * id ; id * id * id * id * id * id * id * id * sw[1, 2, 3, 0] * id * id * id * id * id * id * id * sw[1, 2, 0]
+def linux.write = id * id * id * sw[3, 4, 5, 0, 1, 2] * sw[11, 12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] ; del * id * x86_undefined * del * id * id * id * (copy3 * copy * copy * copy * id ; sw[1, 2, 4, 6, 8, 0, 3, 5, 7] * id ; id * id * id * id * id * (sw[4, 2, 0, 1, 3] ; id * id * (sw * id ; linux.bytes) ; pair3)) * id * id * x86_undefined * del * id * id * id * id * id * id * id * id ; sw[5, 0, 1, 6, 7, 8, 2, 3, 4] * sw[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 1]
 
 # --- system call 60, exit: rdi is the status. Gives (status . out)
 def linux.exit = del * del * del * del * del * id * del * del * del * del * del * del * del * del * del * n.256 * del * del * del * del * del * del * id ; mod * id ; cons

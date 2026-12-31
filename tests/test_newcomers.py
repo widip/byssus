@@ -57,7 +57,7 @@ def test_check_leaves_out_an_unchanged_library(tmp_path, capsys):
 @pytest.fixture
 def small(tmp_path):
     """A directory with a small library, so that all of it is checked quickly."""
-    for name in 'run', 'list', 'pure/boxes', 'pure/wires', 'machine/boxes':
+    for name in 'run', 'list', 'pure/boxes', 'pure/wires', 'machine/boxes', 'machine/common':
         (tmp_path / 'lib' / f'{name}.chyp').parent.mkdir(parents=True, exist_ok=True)
         with open(os.path.join(PRELUDE, f'{name}.chyp')) as f:
             (tmp_path / 'lib' / f'{name}.chyp').write_text(f.read())

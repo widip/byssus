@@ -4,7 +4,7 @@
 #   (id . 0)  (const . value)  (op . box)  (call . name)  (seq . (f . g))  (fork . (f . g))  (if . (test . (f . g)))
 # Binary: straight lines with numbered values, (3 . (op . (add . what goes in))), and one block of them for each definition.
 # `run` runs both kinds, but a binary carries all its definitions with it: it needs no name from this file.
-import lib.pure.wires
+import lib.machine.common
 import lib.run
 
 gen s.id : 0 -> 1
@@ -43,39 +43,39 @@ let at.value = snd ; fst
 let at.state = snd ; snd
 
 # (what to do . (next . lines)) -> ((D . next) . (next + 1 . one more line))
-def emit = unpair ; id * unpair ; sw * id ; copy * id * id ; id * copy * id * id ; (s.D * id ; cons) * (id * n.1 ; add) * (cons * id ; cons) ; pair3
+def emit = unpair3 ; sw * id ; copy3 * id * id ; (s.D * id ; cons) * (id * n.1 ; add) * cons * id ; pair4
 
 def walk.id    = snd
 def walk.const = copy ; (at.code ; s.S * id ; cons) * at.state ; cons
 def walk.op    = copy ; (copy ; at.code * at.value ; cons ; s.op * id ; cons) * at.state ; cons ; emit
 def walk.call  = copy ; (copy ; at.code * at.value ; cons ; s.call * id ; cons) * at.state ; cons ; emit
-def walk.seq   = copy ; (at.code ; snd) * (copy ; (at.code ; fst) * snd ; cons ; walk) ; cons ; walk
+def walk.seq   = copy3 ; (at.code ; snd) * ((at.code ; fst) * snd ; cons ; walk) ; cons ; walk
 # x, (a . state) -> (a . (b . state)) -> ((P . (a . b)) . state)
-def walk.both  = unpair ; id * unpair ; cons * id ; (s.P * id ; cons) * id ; cons
-def walk.fork  = copy ; id * (copy ; (at.code ; fst) * snd ; cons ; walk ; unpair) ; (copy ; (at.code ; snd) * at.value) * id * id ; sw[2, 0, 1, 3] ; id * (pair3 ; walk) ; cons ; walk.both
+def walk.both  = unpair3 ; cons * id ; (s.P * id ; cons) * id ; cons
+def walk.fork  = copy3 ; id * ((at.code ; fst) * snd ; cons ; walk ; unpair) ; (copy ; (at.code ; snd) * at.value) * id * id ; sw[2, 0, 1, 3] ; id * (pair3 ; walk) ; cons ; walk.both
 
 # A branch is a block of its own: (x . next) -> ((lines . value) . next)
-def walk.block = unpair ; id * unpair ; id * id * (id * n.0 ; cons) ; pair3 ; walk ; unpair ; id * unpair ; sw[2, 0, 1] ; cons * id ; cons
+def walk.block = unpair3 ; id * id * list1 ; pair3 ; walk ; unpair3 ; sw[2, 0, 1] ; cons * id ; cons
 # x, test, next, lines
-def walk.if = copy ; id * (copy ; (at.code ; fst) * snd ; cons ; walk ; unpair ; id * unpair) ; (copy ; (copy ; (at.code ; snd ; fst) * at.value) * (copy ; (at.code ; snd ; snd) * at.value)) * id * id * id ; sw[4, 6, 2, 3, 0, 1, 5] ; id * id * id * id * (pair3 ; walk.block ; unpair) ; sw[0, 1, 4, 2, 3, 5] ; id * id * id * (pair3 ; walk.block ; unpair) ; sw[0, 2, 3, 4, 1] ; ((id * (id * (id * n.0 ; cons) ; cons) ; cons) ; s.if * id ; cons) * cons ; cons ; emit
+def walk.if = copy3 ; id * ((at.code ; fst) * snd ; cons ; walk ; unpair3) ; (copy4 ; (at.code ; snd ; fst) * at.value * (at.code ; snd ; snd) * at.value) * id * id * id ; sw[4, 6, 2, 3, 0, 1, 5] ; id * id * id * id * (pair3 ; walk.block ; unpair) ; sw[0, 1, 4, 2, 3, 5] ; id * id * id * (pair3 ; walk.block ; unpair) ; sw[0, 2, 3, 4, 1] ; ((id * id * id * n.0 ; pair4) ; s.if * id ; cons) * cons ; cons ; emit
 
 let is = id * (fst ; fst) ; eq
-def walk.6 = copy ; ((s.if * id ; is)    * quote.walk.if    * quote.walk.call ; ite) * id ; run
-def walk.5 = copy ; ((s.fork * id ; is)  * quote.walk.fork  * quote.walk.6 ; ite) * id ; run
-def walk.4 = copy ; ((s.seq * id ; is)   * quote.walk.seq   * quote.walk.5 ; ite) * id ; run
-def walk.3 = copy ; ((s.op * id ; is)    * quote.walk.op    * quote.walk.4 ; ite) * id ; run
-def walk.2 = copy ; ((s.const * id ; is) * quote.walk.const * quote.walk.3 ; ite) * id ; run
-def walk   = copy ; ((s.id * id ; is)    * quote.walk.id    * quote.walk.2 ; ite) * id ; run
+def walk.6 = copy ; (s.if * id ; is)    * quote.walk.if    * quote.walk.call * id ; branch
+def walk.5 = copy ; (s.fork * id ; is)  * quote.walk.fork  * quote.walk.6 * id ; branch
+def walk.4 = copy ; (s.seq * id ; is)   * quote.walk.seq   * quote.walk.5 * id ; branch
+def walk.3 = copy ; (s.op * id ; is)    * quote.walk.op    * quote.walk.4 * id ; branch
+def walk.2 = copy ; (s.const * id ; is) * quote.walk.const * quote.walk.3 * id ; branch
+def walk   = copy ; (s.id * id ; is)    * quote.walk.id    * quote.walk.2 * id ; branch
 
 # ------------------------------------------------------------ all definitions
-let input = s.D * n.0 ; cons
+let input = s.D ; list1
 # (name . diagram) -> (name . (input . (lines . value)))
-def compile.one  = unpair ; id * (id * (input * n.1 * n.0 ; pair3) ; cons ; walk ; unpair ; id * snd ; sw ; cons ; input * id ; cons) ; cons
+def compile.one  = unpair ; id * (id * input * n.1 * n.0 ; pair4 ; walk ; unpair ; id * snd ; sw ; cons ; input * id) ; pair3
 def compile.end  = del ; n.0
 def compile.more = unpair ; compile.one * compile.all ; cons
-def compile.all  = copy ; (pairp * quote.compile.more * quote.compile.end ; ite) * id ; run
+def compile.all  = copy ; pairp * quote.compile.more * quote.compile.end * id ; branch
 
 # (blocks . what the first one gets) -> the binary
-def link = unpair ; copy * id ; id * (fst ; fst) * id ; id * (cons ; s.call * id ; cons ; n.1 * id ; cons ; id * n.0 ; cons ; id * (s.D * n.1 ; cons) ; cons ; input * id ; cons) ; cons ; s.rec * id ; cons
+def link = s.rec * (unpair ; copy * id ; id * input * (n.1 * s.call * (fst ; fst) * id ; pair4 ; list1)) * s.D * n.1 ; pair6
 
 def compile = compile.all ; id * input ; cons ; link

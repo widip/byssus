@@ -126,3 +126,5 @@ def test_a_name_that_the_library_has(tmp_path, capsys):
     said = ''.join(capsys.readouterr())
     assert 'needs the name sub_zero, which something that it imports has already; choose another name' in said and 'report this' not in said
     assert main([*command, 'other']) == 0
+    assert main(['optimize', str(tmp_path / 'a.s'), 'f', '--as', 'add']) == 1
+    assert 'needs the name add, which' in ''.join(capsys.readouterr())

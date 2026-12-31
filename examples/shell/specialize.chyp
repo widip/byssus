@@ -138,18 +138,18 @@ let part.fst = s.fst ; make.op
 let part.snd = s.snd ; make.op
 # (how many are left . (the way to the next one . the parts so far, the last one first)) -> the parts
 def nest.last = snd ; unpair ; cons
-def nest.more = unpair3 ; id * copy * id ; (id * n.1 ; sub) * (id * part.snd ; make.seq) * ((id * part.fst ; make.seq) * id ; cons) ; pair3 ; nest.from
-def nest.from = copy ; ((fst ; id * n.1 ; eq) * quote.nest.last * quote.nest.more ; ite) * id ; run
+def nest.more = unpair3 ; id * copy * id ; (id * n.1 ; sub) * (id * part.snd ; make.seq) * (id * part.fst ; make.seq) * id ; pair4 ; nest.from
+def nest.from = copy ; (fst ; id * n.1 ; eq) * quote.nest.last * quote.nest.more * id ; branch
 def nest.fork = unpair ; sw ; s.fork * cons ; cons
 def nest.some = unpair ; (id * part.fst * n.0 ; pair3 ; nest.from) * id ; (quote.nest.fork * part.snd * id ; list.fold) * id ; make.seq
 def nest.one = snd
-def nest = cons ; copy ; ((fst ; id * n.1 ; eq) * quote.nest.one * quote.nest.some ; ite) * id ; run         # how many are known, program -> program
+def nest = cons ; copy ; (fst ; id * n.1 ; eq) * quote.nest.one * quote.nest.some * id ; branch         # how many are known, program -> program
 
 # ------------------------------------------------------------ the known inputs
 # The program that is quoted and the known inputs are a diagram without inputs, `quote.NAME * (INPUT) * (INPUT)`. It becomes a definition with
 # a name that nobody can write, so that what is quoted in it is the same as everywhere.
 let here.name = n.40 ; string.one
-let here.entry = unpair ; id * (unpair ; id * (copy ; id * (n.0 * id ; program.of))) ; s.def * id * id * cons ; id * pair3 ; cons      # typed -> entry
+let here.entry = unpair3 ; id * id * (copy ; id * (n.0 * id ; program.of)) ; s.def * id * id * cons ; pair4      # typed -> entry
 let here.names = here.name ; named ; id * n.0 ; cons
 def here.putting = here.name * here.entry * id ; dict.put                        # typed, table -> the table with this definition
 def here.table = here.names * id ; programs                                  # table -> the table where it and all that it needs have their programs
@@ -172,26 +172,26 @@ def told.quote = unpair ; id * name.text ; cons ; s.quote * id ; cons
 def told.symbol = tag.symbol * id ; cons
 def told.name = name.text ; s.bad * id ; cons
 def told.pair = unpair ; told.value * told.value ; cons ; s.pair * id ; cons
-def told.word = (copy ; id * copy) ; is.word * (tag.symbol * id ; cons) * id ; ite
-let told.which = (copy ; id * copy) ; is.symbol * quote.told.symbol * (is.name * quote.told.name * (is.quoted.value * quote.told.quote * quote.told.pair ; ite) ; ite) ; ite
-def told.value = (copy ; id * copy) ; pairp * told.which * quote.told.word * id ; ite * id ; run
+def told.word = copy3 ; is.word * (tag.symbol * id ; cons) * id ; ite
+let told.which = copy3 ; is.symbol * quote.told.symbol * (is.name * quote.told.name * (is.quoted.value * quote.told.quote * quote.told.pair ; ite) ; ite) ; ite
+def told.value = copy3 ; pairp * told.which * quote.told.word * id ; branch
 # --- shapes: (S . value), (D . number of a variable), (P . (shape . shape))
 def told.shape.value = snd ; told.value ; s.S * id ; cons
 def told.shape.pair = snd ; unpair ; told.shape * told.shape ; cons ; s.P * id ; cons
-def told.shape = (copy ; id * copy) ; (fst ; id * s.S ; eq) * quote.told.shape.value * ((fst ; id * s.P ; eq) * quote.told.shape.pair * quote.string.same ; ite) * id ; ite * id ; run
+def told.shape = copy3 ; (fst ; id * s.S ; eq) * quote.told.shape.value * ((fst ; id * s.P ; eq) * quote.told.shape.pair * quote.string.same ; ite) * id ; branch
 # --- programs that a branch is
 def told.code.calls = snd ; name.text ; s.calls * id ; cons
 def told.code.seq = snd ; unpair ; told.code * told.code ; cons ; s.seq * id ; cons
 def told.code.const = snd ; told.value ; s.const * id ; cons
-def told.code.other = del ; s.other * n.0 ; cons
+def told.code.other = del ; s.other ; list1
 let told.code.rest = copy ; ((fst ; id * s.id ; eq) * (fst ; id * s.op ; eq) ; add) * quote.string.same * quote.told.code.other ; ite
-def told.code = (copy ; id * (copy ; copy * copy)) ; is.quoted.value * quote.told.code.calls * (fst ; id * s.seq ; eq) * quote.told.code.seq * (fst ; id * s.const ; eq) * quote.told.code.const * told.code.rest * id ; id * id * id * id * ite * id ; id * id * ite * id ; ite * id ; run
+def told.code = (copy ; id * copy4) ; is.quoted.value * quote.told.code.calls * (fst ; id * s.seq ; eq) * quote.told.code.seq * (fst ; id * s.const ; eq) * quote.told.code.const * told.code.rest * id ; id * id * id * id * ite * id ; id * id * ite * id ; branch
 # --- blocks: (steps . shape of the result). A step is (variable . (what . the rest))
 let told.block.by = quote.told.block * id ; by.value
-def told.if = unpair ; id * (unpair ; id * (unpair ; id * (unpair ; unpair * id))) ; told.shape * told.block.by * told.block.by * told.code * told.code * told.shape ; id * id * id * cons * id ; id * id * id * cons ; pair4
+def told.if = unpair5 ; id * id * id * unpair * id ; told.shape * told.block.by * told.block.by * told.code * told.code * told.shape ; id * id * id * cons * id ; pair5
 def told.call = unpair ; (snd ; n.0 * id ; cons) * told.shape ; cons
 def told.op = unpair ; id * told.shape ; cons
-def told.step = unpair ; id * (unpair ; (copy ; id * copy) * id ; id * (id * s.if ; eq) * (id * s.call ; eq) * id ; id * id * id * id ; id * (id * quote.told.if * (id * quote.told.call * quote.told.op ; ite) ; ite) * id ; id * run ; cons) ; cons
+def told.step = unpair3 ; id * (copy3 * id ; id * (id * s.if ; eq) * (id * s.call ; eq) * id ; id * id * id * id ; id * id * quote.told.if * (id * quote.told.call * quote.told.op ; ite) * id ; id * branch) ; pair3
 def told.block = unpair ; (quote.told.step * id ; list.map) * told.shape ; cons
 # --- (rec . (functions . entry)) -> (functions . entry). A function is ((name . number) . (shape . block))
 def told.both = unpair ; told.shape * told.block ; cons
@@ -201,33 +201,33 @@ def told = snd ; unpair ; (quote.told.function * id ; list.map) * told.both ; co
 
 # --- (why it can't be written, or 0) -> text
 let why.one = id * words.of ; cons
-let why.texts = id * ((s.constant * s.a_program_is_kept_as_part_of_a_value__which_has_no_chyp_constant ; why.one) * (s.body * s.the_specialized_program_looks_up_definitions_while_it_runs ; why.one) * (s.checked * s.the_specialized_program_would_use_checked__which_is_for_the_start_of_a_program ; why.one) * ((s.triple * s.ite_on_an_unknown_triple ; why.one) * ((s.fit * s.a_call_does_not_fit_its_function__which_is_a_mistake_of_the_supercompiler ; why.one) * n.0 ; cons) ; cons) ; pair4)
+let why.texts = id * ((s.constant * s.a_program_is_kept_as_part_of_a_value__which_has_no_chyp_constant ; why.one) * (s.body * s.the_specialized_program_looks_up_definitions_while_it_runs ; why.one) * (s.checked * s.the_specialized_program_would_use_checked__which_is_for_the_start_of_a_program ; why.one) * ((s.triple * s.ite_on_an_unknown_triple ; why.one) * (s.fit * s.a_call_does_not_fit_its_function__which_is_a_mistake_of_the_supercompiler ; why.one) * n.0 ; pair3) ; pair4)
 # The program of what is left, the name of the new definition, whether what nobody reads may be left out -> (1 . text), or (0 . what is wrong)
 let program.named = name.inside ; named ; make.call                            # symbol -> the program with this name
 def written.why = fst ; fst ; why.texts ; assoc ; n.0 * id ; cons
 def written.good = unpair ; snd * unpair ; id * id * id ; (s.writer.written.text ; program.named) * cons * id ; run.in ; n.1 * id ; cons
 # The program of what is left, the name of the new definition, whether what nobody reads may be left out, table -> (1 . text), or (0 . what is wrong)
-def written = id * id * id * copy ; sw[0, 2, 3, 1, 4] ; ((s.writer.finish.definitions ; program.named) * (told * id ; cons) * id ; run.in) * cons ; cons ; copy ; ((fst ; fst) * quote.written.why * quote.written.good ; ite) * id ; run
+def written = id * id * id * copy ; sw[0, 2, 3, 1, 4] ; ((s.writer.finish.definitions ; program.named) * (told * id ; cons) * id ; run.in) * cons ; cons ; copy ; (fst ; fst) * quote.written.why * quote.written.good * id ; branch
 # --- a value is not shown whole if it takes more than 300 characters. Its text is made of the pieces (, names, " * ", " ; cons" and " ; cons)", and
 # it ends after the first piece that goes beyond 300
 def piece.name = id * (n.32 ; string.one) ; string.find
 def piece.cons = id * n.7 ; list.skip ; fst ; id * n.41 ; eq ; n.7 * id ; add
-def piece.blank = copy ; (snd ; fst ; id * n.42 ; eq) * id ; (id * quote.piece.star * quote.piece.cons ; ite) * id ; run
+def piece.blank = copy ; (snd ; fst ; id * n.42 ; eq) * id ; id * quote.piece.star * quote.piece.cons * id ; branch
 def piece.star = del ; n.3
 def piece.open = del ; n.1
-def piece = (copy ; id * copy) ; (fst ; id * n.40 ; eq) * quote.piece.open * (fst ; id * n.32 ; eq) * quote.piece.blank * quote.piece.name * id ; id * id * ite * id ; ite * id ; run      # text -> size of its first piece
+def piece = copy3 ; (fst ; id * n.40 ; eq) * quote.piece.open * (fst ; id * n.32 ; eq) * quote.piece.blank * quote.piece.name * id ; id * id * ite * id ; branch      # text -> size of its first piece
 def cut.end = snd
 def cut.more = unpair ; copy * id ; id * piece * id ; id * copy * id ; list.skip * add ; cons ; cut.from
-def cut.from = copy ; ((snd ; n.300 * id ; lt) * quote.cut.end * quote.cut.more ; ite) * id ; run      # (text . how many so far) -> how many to show
-let shown.short = copy ; id * (id * n.0 ; cons ; cut.from) ; list.take ; id * (n.32 * (n.46 * (n.46 * (n.46 ; string.one) ; cons) ; cons) ; cons) ; list.join
+def cut.from = copy ; (snd ; n.300 * id ; lt) * quote.cut.end * quote.cut.more * id ; branch      # (text . how many so far) -> how many to show
+let shown.short = copy ; id * (id * n.0 ; cons ; cut.from) ; list.take ; id * (n.32 * n.46 * n.46 * (n.46 ; string.one) ; pair4) ; list.join
 def shown.long = shown.short
-def shown.one = say ; copy ; ((list.size ; n.300 * id ; lt) * quote.shown.long * quote.string.same ; ite) * id ; run
-def shown.closed = shown.one ; (copy ; id * copy) ; (id * (n.32 ; string.one) ; string.has) * (n.40 * (id * (n.41 ; string.one) ; list.join) ; cons) * id ; ite
+def shown.one = say ; copy ; (list.size ; n.300 * id ; lt) * quote.shown.long * quote.string.same * id ; branch
+def shown.closed = shown.one ; copy3 ; (id * (n.32 ; string.one) ; string.has) * (n.40 * (id * (n.41 ; string.one) ; list.join) ; cons) * id ; ite
 # how many, their pair -> list of them
-def parts.last = snd ; id * n.0 ; cons
+def parts.last = snd ; list1
 def parts.more = unpair ; (id * n.1 ; sub) * unpair ; sw[1, 0, 2] ; id * parts ; cons
-def parts = cons ; copy ; ((fst ; id * n.1 ; eq) * quote.parts.last * quote.parts.more ; ite) * id ; run
-let shown.beside = n.32 * (n.42 * (n.32 ; string.one) ; cons) ; cons
+def parts = cons ; copy ; (fst ; id * n.1 ; eq) * quote.parts.last * quote.parts.more * id ; branch
+let shown.beside = n.32 * n.42 * (n.32 ; string.one) ; pair3
 def shown = copy * id ; id * parts ; id * copy ; (id * n.1 ; eq) * (fst ; shown.one) * ((quote.shown.closed * id ; list.map) * shown.beside ; string.merge) ; ite
 
 # ------------------------------------------------------------ the answer of the command
@@ -243,16 +243,16 @@ let how.folder = snd ; snd ; snd ; snd ; snd ; snd
 let smix.name = copy ; (id * n.2 ; eq) * (s.supercompiler.smix.whole ; name.inside) * (id * (s.supercompiler.smix.runs ; name.inside) * (s.supercompiler.smix ; name.inside) ; ite) ; ite
 let inputs.most = copy ; id * (id * n.1 ; eq) ; add ; id * n.1 ; sub           # how many inputs there are -> how many may be known
 # These take (how many are known . (how . table)), and give (status . text)
-def special.many = snd ; fst ; (copy ; id * copy) ; how.old * (how.inputs ; string.show) * (how.inputs ; inputs.most ; string.show) ; id * (s.takes ; string.of) * id * (s.inputs__give_from_1_to ; words.of) * id * (s.known_ones ; words.of) ; id * id * id * id * text.pair ; id * id * id * text.pair ; id * id * text.pair ; id * text.pair ; text.pair ; n.1 * id ; cons
+def special.many = snd ; fst ; copy3 ; how.old * (how.inputs ; string.show) * (how.inputs ; inputs.most ; string.show) ; id * (s.takes ; string.of) * id * (s.inputs__give_from_1_to ; words.of) * id * (s.known_ones ; words.of) ; id * id * id * id * text.pair ; id * id * id * text.pair ; id * id * text.pair ; id * text.pair ; text.pair ; n.1 * id ; cons
 # (1 . text) or (0 . mistake), what comes before the text -> (status . text)
-let special.text = unpair * id ; copy * copy * id ; sw[0, 1, 4, 2, 3] ; (id * n.0 ; eq) * (id * list.join * id ; ite) ; cons
+let special.text = unpair * id ; copy * copy * id ; sw[0, 1, 4, 2, 3] ; is.zero * (id * list.join * id ; ite) ; cons
 let special.known = here.value ; snd                                         # table -> the known inputs
-def special.good = unpair3 ; id * (copy ; id * copy) * id ; sw[1, 2, 3, 0, 4] ; (how.which ; smix.name ; named ; make.call) * (copy ; how.name * (how.which ; n.0 * id ; lt)) * how.start * id * here.table ; id * id * id * id * copy * (copy ; id * copy) ; sw[0, 4, 6, 1, 2, 7, 3, 5, 8] ; (pair3 ; specialized) * id * id * id * id * (id * special.known ; shown ; id * (n.10 ; string.one) ; list.join) ; written * list.join ; special.text
-let special.fits = unpair ; id * (fst ; how.inputs ; inputs.most) ; copy * id ; (n.0 * id ; lt) * (sw ; lt ; id * n.0 ; eq) ; mul
+def special.good = unpair3 ; id * copy3 * id ; sw[1, 2, 3, 0, 4] ; (how.which ; smix.name ; named ; make.call) * (copy ; how.name * (how.which ; n.0 * id ; lt)) * how.start * id * here.table ; id * id * id * id * copy * copy3 ; sw[0, 4, 6, 1, 2, 7, 3, 5, 8] ; (pair3 ; specialized) * id * id * id * id * (id * special.known ; shown ; id * (n.10 ; string.one) ; list.join) ; written * list.join ; special.text
+let special.fits = unpair ; id * (fst ; how.inputs ; inputs.most) ; copy * id ; (n.0 * id ; lt) * (sw ; lt ; is.zero) ; mul
 def special.lacks = snd ; snd ; here.lacks ; id * (s.has_no_definition ; words.of) ; text.pair ; n.1 * id ; cons
-def special.known.good = copy ; ((snd ; snd ; here.lacks) * quote.special.lacks * quote.special.good ; ite) * id ; run
+def special.known.good = copy ; (snd ; snd ; here.lacks) * quote.special.lacks * quote.special.good * id ; branch
 # (typed . (the words after it . (how . table)))
-def special = unpair ; id * (snd ; unpair) ; copy * id * id ; sw[0, 2, 1, 3] ; (snd ; fst ; id * n.1 ; sub) * id * here.putting ; pair3 ; copy ; (special.fits * quote.special.known.good * quote.special.many ; ite) * id ; run
+def special = unpair ; id * (snd ; unpair) ; copy * id * id ; sw[0, 2, 1, 3] ; (snd ; fst ; id * n.1 ; sub) * id * here.putting ; pair3 ; copy ; special.fits * quote.special.known.good * quote.special.many * id ; branch
 
 # ------------------------------------------------------------ the files of the library that the new file needs
 # They go to lib/ next to it, if they are not there, with those that they import. The others stay as they are. This is on
@@ -264,7 +264,6 @@ def line.import = id * ((s.import ; string.of) * (n.32 ; string.one) ; list.join
 def line.imported = string.words ; snd ; fst
 let text.imports = string.lines ; quote.line.import * id ; list.keep ; quote.line.imported * id ; list.map
 # (name . (the others . (looked at . (folder . world))))
-let lib.open = unpair3 ; id * id * unpair3
 let lib.path = sw ; load.path
 def lib.skip = snd ; lib.copy
 # --- the file is there, or it is made. Both take ((text that byssus has . (text that is there . path)) . ((name . folder) . world)) and give (text . world)
@@ -275,13 +274,13 @@ let lib.read = copy * id ; id * app.read ; sw[1, 2, 0, 3]      # path, world -> 
 def lib.not.ours = snd ; lib.skip
 # name, folder, text that byssus has, world -> text, world
 def lib.text = copy * copy * id * id ; sw[0, 2, 4, 1, 3, 5] ; lib.path * id * (cons ; plain) * id ; sw[1, 2, 0, 3] ; id * id * lib.read ; sw[2, 0, 3, 4, 1, 5] ; ((id * n.0 ; lt) * quote.lib.made * quote.lib.there ; ite) * (pair3 ; plain) * id * id ; id * pair3 ; run
-def lib.ours = unpair ; snd * lib.open ; id * copy * id * id * copy * id ; sw[1, 5, 0, 7, 2, 3, 4, 6] ; (lib.text ; unpair) * id * id * id * id ; sw[0, 3, 2, 4, 5, 1] ; (text.imports * id ; list.join) * ((id * n.1 ; cons) * id ; cons) * id * id ; pair4 ; lib.copy
-def lib.look = copy ; (lib.open ; id * del * del * copy * del ; lib.path * id ; library.find) * id ; cons ; copy ; ((fst ; pairp) * quote.lib.ours * quote.lib.not.ours ; ite) * id ; run
-let lib.seen = lib.open ; id * del * id * del * del ; assoc
-def lib.one = unpair ; unpair * id ; id * cons ; cons ; copy ; (lib.seen * quote.lib.skip * quote.lib.look ; ite) * id ; run
+def lib.ours = unpair ; snd * unpair5 ; id * copy * id * id * copy * id ; sw[1, 5, 0, 7, 2, 3, 4, 6] ; (lib.text ; unpair) * id * id * id * id ; sw[0, 3, 2, 4, 5, 1] ; (text.imports * id ; list.join) * ((id * n.1 ; cons) * id ; cons) * id * id ; pair4 ; lib.copy
+def lib.look = copy ; (unpair5 ; id * del * del * copy * del ; lib.path * id ; library.find) * id ; cons ; copy ; (fst ; pairp) * quote.lib.ours * quote.lib.not.ours * id ; branch
+let lib.seen = unpair5 ; id * del * id * del * del ; assoc
+def lib.one = unpair ; unpair * id ; pair3 ; copy ; lib.seen * quote.lib.skip * quote.lib.look * id ; branch
 def lib.end = snd ; snd ; snd
-def lib.copy = copy ; ((fst ; pairp) * quote.lib.one * quote.lib.end ; ite) * id ; run
-let lib.wanted = ((s.lib.bits ; string.of) * ((s.lib.laws ; string.of) * n.0 ; cons) ; cons)
+def lib.copy = copy ; (fst ; pairp) * quote.lib.one * quote.lib.end * id ; branch
+let lib.wanted = ((s.lib.bits ; string.of) * (s.lib.laws ; string.of) * n.0 ; pair3)
 
 # ------------------------------------------------------------ writing it. These take (how . (0 . (text . world))) or so, and give (status . (what to say . world))
 def line.def = id * ((s.def ; string.of) * (n.32 ; string.one) ; list.join) ; string.starts
@@ -290,7 +289,7 @@ let text.defs = string.lines ; quote.line.def * id ; list.keep ; list.size   # h
 let proof.gone = (copy ; id * (list.size ; id * n.5 ; sub) ; list.take ; id * ((s._proof ; string.of) * file.end ; list.join) ; list.join) * id ; app.remove ; del * id
 def save.fine = snd ; unpair3 ; copy * id * id ; sw[0, 2, 1, 3] ; id * id * proof.gone ; ((s.wrote ; string.of) * (id * (n.58 ; string.one) ; list.join) ; text.pair) * (text.defs ; string.show ; id * (s.definitions ; string.of) ; text.pair) * id ; text.pair * id ; n.0 * id * id ; pair3
 def save.wrong = snd ; unpair3 ; id * del * id ; (id * (s.cannot_be_written ; words.of) ; text.pair) * id ; n.1 * id * id ; pair3
-def save.now = unpair4 ; (copy ; copy * copy) * del * copy * id ; sw[0, 1, 4, 2, 5, 3, 6] ; how.file * how.file * id * how.file * id * (lib.wanted * n.0 * how.folder * id ; id * id * cons ; pair3 ; lib.copy) ; id * id * id * del * id * id ; sw[0, 2, 1, 3, 4] ; id * id * app.save ; sw[2, 0, 1, 3] ; ((id * n.0 ; lt) * quote.save.wrong * quote.save.fine ; ite) * pair3 ; id * id ; id * (n.0 * id ; cons) ; run
+def save.now = unpair4 ; copy4 * del * copy * id ; sw[0, 1, 4, 2, 5, 3, 6] ; how.file * how.file * id * how.file * id * (lib.wanted * n.0 * how.folder * id ; id * id * cons ; pair3 ; lib.copy) ; id * id * id * del * id * id ; sw[0, 2, 1, 3, 4] ; id * id * app.save ; sw[2, 0, 1, 3] ; ((id * n.0 ; lt) * quote.save.wrong * quote.save.fine ; ite) * pair3 ; id * id ; id * (n.0 * id ; cons) ; run
 def save.not = snd
 # what was asked, status, text, world -> status, what to say, world.  Only a program that `specialize` made is written to a file
-def save = pair4 ; copy ; ((unpair ; pairp * (fst ; id * n.0 ; eq) ; mul) * quote.save.now * quote.save.not ; ite) * id ; run ; unpair3
+def save = pair4 ; copy ; (unpair ; pairp * (fst ; is.zero) ; mul) * quote.save.now * quote.save.not * id ; branch ; unpair3

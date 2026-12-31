@@ -23,7 +23,7 @@ gen quote.pure.shape.list : 0 -> 1
 rule pure.run_shape_list  : quote.pure.shape.list * id ; run = pure.shape.list
 rule pure.copy_shape_list : quote.pure.shape.list ; copy = quote.pure.shape.list * quote.pure.shape.list
 rule pure.del_shape_list  : quote.pure.shape.list ; del = id0
-def pure.shape.tree = unpair ; copy * copy ; id * sw * id ; id * fst * id * snd ; run * id * copy ; id * id * fst * snd ; id * sw * id ; id * id * run ; pair3
+def pure.shape.tree = unpair ; copy * copy ; id * sw * id ; id * fst * id * snd ; run * id * unpair ; id * sw * id ; id * id * run ; pair3
 gen quote.pure.shape.tree : 0 -> 1
 rule pure.run_shape_tree  : quote.pure.shape.tree * id ; run = pure.shape.tree
 rule pure.copy_shape_tree : quote.pure.shape.tree ; copy = quote.pure.shape.tree * quote.pure.shape.tree
@@ -46,14 +46,14 @@ rule pure.run_fold_no  : quote.pure.fold.no * id ; run = pure.fold.no
 rule pure.copy_fold_no : quote.pure.fold.no ; copy = quote.pure.fold.no * quote.pure.fold.no
 rule pure.del_fold_no  : quote.pure.fold.no ; del = id0
 def pure.fold.program = quote.pure.fold.test * quote.pure.fold.yes * quote.pure.fold.no ; pure.again
-def pure.fold.of = pure.fold.program * id * cons ; id * cons ; pev
+def pure.fold.of = pure.fold.program * pair3 ; pev
 def pure.fold = pure.fold.of * id ; run          # shape, z, g, x
 def pure.foldr = quote.pure.shape.list * id * id * id ; pure.fold     # z, g, list. g gets (first item . the result for the rest)
 
 # ------------------------------------------------------------ primitive recursion, recr: g also sees the smaller values themselves
 def pure.recr.test = snd ; pure.is.zero
 def pure.recr.yes = snd ; fst ; snd ; fst
-def pure.recr.no = copy * text.same ; fst * snd * id ; id * copy * id ; id * id * sw ; id * fst * id * snd ; id * copy * id * pure.before ; sw * id * id * id ; fst * id * copy * id * id ; sw[2, 0, 1] * id * id * id ; snd * id * pev * id * id ; id * id * sw * id ; snd * id * text.fork * id ; id * id * cons ; id * run ; run
+def pure.recr.no = unpair3 ; id * copy3 * id ; sw[2, 0, 1] * id * id ; (snd ; snd) * (sw * id * id ; fst * ((text.same * pev ; text.fork) * pure.before ; cons) ; run) ; run
 gen quote.pure.recr.test : 0 -> 1
 rule pure.run_recr_test  : quote.pure.recr.test * id ; run = pure.recr.test
 rule pure.copy_recr_test : quote.pure.recr.test ; copy = quote.pure.recr.test * quote.pure.recr.test
@@ -67,7 +67,7 @@ rule pure.run_recr_no  : quote.pure.recr.no * id ; run = pure.recr.no
 rule pure.copy_recr_no : quote.pure.recr.no ; copy = quote.pure.recr.no * quote.pure.recr.no
 rule pure.del_recr_no  : quote.pure.recr.no ; del = id0
 def pure.recr.program = quote.pure.recr.test * quote.pure.recr.yes * quote.pure.recr.no ; pure.again
-def pure.recr.of = pure.recr.program * id * cons ; id * cons ; pev
+def pure.recr.of = pure.recr.program * pair3 ; pev
 def pure.recr = pure.recr.of * id ; run          # shape, z, g, x. For lists g gets (first item . (rest . the result for the rest))
 
 # --- the same from pure.fold: the result carries the value along, and `snd` takes it off at the end
@@ -76,7 +76,7 @@ gen quote.pure.first : 0 -> 1
 rule pure.run_first  : quote.pure.first * id ; run = pure.first
 rule pure.copy_first : quote.pure.first ; copy = quote.pure.first * quote.pure.first
 rule pure.del_first  : quote.pure.first ; del = id0
-def pure.paired = copy * quote.pure.first ; id * sw ; fst * id * snd ; copy * id * copy ; id * sw[1, 2, 0] * id ; fst * cons * snd * id ; run * run ; pure.next * id ; cons
+def pure.paired = unpair ; unpair * copy ; id * sw * id ; (id * (quote.pure.first * id ; cons) ; run ; pure.next) * run ; cons
 gen quote.pure.paired : 0 -> 1
 rule pure.run_paired  : quote.pure.paired * id ; run = pure.paired
 rule pure.copy_paired : quote.pure.paired ; copy = quote.pure.paired * quote.pure.paired
@@ -86,12 +86,12 @@ def pure.recr.fold = pure.paired.of * id ; run ; snd     # shape, z, g, x. schem
 
 # ------------------------------------------------------------ iterative recursion, foldl, from pure.fold: the fold makes a program, and runs it on s at the end
 # (g . (a . k)) -> the program "s -> k(g(s . a))"
-def pure.foldl.step = copy * text.same ; fst * snd * id ; id * copy * id ; sw * sw ; fst * id * id * snd ; id * sw * id ; text.const * id * id * id ; sw * id * id ; text.fork * id * id ; text.seq * id ; text.seq
+def pure.foldl.step = unpair3 ; (sw ; (text.same * text.const ; text.fork) * id ; text.seq) * id ; text.seq
 gen quote.pure.foldl.step : 0 -> 1
 rule pure.run_foldl_step  : quote.pure.foldl.step * id ; run = pure.foldl.step
 rule pure.copy_foldl_step : quote.pure.foldl.step ; copy = quote.pure.foldl.step * quote.pure.foldl.step
 rule pure.del_foldl_step  : quote.pure.foldl.step ; del = id0
-def pure.foldl = quote.pure.shape.list * text.same * quote.pure.foldl.step * id * id * id ; id * id * id * id * sw ; id * id * pev * id * id ; pure.fold.of * id * id ; run * id ; run     # g, s, list
+def pure.foldl = id * sw ; ((quote.pure.shape.list * text.same * (quote.pure.foldl.step * id ; pev) ; pure.fold.of) * id ; run) * id ; run     # g, s, list
 
 # ------------------------------------------------------------ proofs
 

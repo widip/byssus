@@ -31,7 +31,7 @@ def strict(folder):  # noqa: F811
     change('def heap.drop.free = snd ; unpair ; ', f"""gen n.1000 : 0 -> 1
 gen n.m1000 : 0 -> 1
 def heap.drop.free = snd ; unpair ; copy * id ; id * {both('1000')} ; copy * id ; id * ((id * n.4 ; add) * n.m1 * id ; heap.store.short) ; """)
-    change('def heap.again = ', f'def heap.again = heap.unpack ; copy * id * id * id * id * id ; sw[0, 2, 3, 4, 5, 1, 6] ; id * id * id * id * id * {both("m1000")} ; heap.pack ; ')
+    change('def heap.again = ', f'def heap.again = unpair6 ; copy * id * id * id * id * id ; sw[0, 2, 3, 4, 5, 1, 6] ; id * id * id * id * id * {both("m1000")} ; pair6 ; ')
     for name in ('keep', 'drop'):                # with a count below 0 the address becomes 0, and there is nothing
         change(f'def heap.{name}.pair = ', f'def heap.{name}.pair = unpair ; copy * copy ; sw[0, 2, 1, 3] ; (heap.count ; id * n.0 ; lt) * n.0 * id * id ; ite * id ; cons ; ')
     path.write_text(text)

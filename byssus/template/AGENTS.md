@@ -47,19 +47,22 @@ Constants need no `gen` there.
 **Wires are used exactly once.** Copy a wire to use it twice, `del` it to drop it.
 With several values around, pack them into a pair and take parts with `fst` and
 `snd`; it is easier to get right than a long `sw`. Diagrams that nearly every program
-needs have names in `lib/pure/wires.chyp`; `import lib.app`, `lib.list` or
-`lib.pure.wires` brings them:
+needs have names in `lib/pure/wires.chyp` and `lib/machine/common.chyp`;
+`import lib.app`, `lib.list` or `lib.machine.common` brings them, so don't define these names again:
 
 | name | what it stands for | wires |
 | --- | --- | --- |
 | `unpair` | `copy ; fst * snd` | `(a . b)` to a, b |
-| `unpair3`, `unpair4` | the same again on the last wire | `(a . (b . c))` to a, b, c |
-| `pair3`, `pair4` | `id * cons ; cons` | a, b, c to `(a . (b . c))` |
+| `unpair3` to `unpair7` | the same again on the last wire | `(a . (b . c))` to a, b, c |
+| `pair3` to `pair7` | `id * cons ; cons` | a, b, c to `(a . (b . c))` |
 | `copy3`, `copy4` | `copy ; id * copy` | a to a, a, a |
+| `branch` | `ite * id ; run` | question, f, g, x to what f gives for x, or g if the question gives 0 |
+| `is.zero` | `id * n.0 ; eq` | a to 1 if it is 0, else 0: also "not" |
+| `list1`, `list2` | `id * n.0 ; cons` | a to the list `(a . 0)`; a, b to `(a . (b . 0))` |
 
 **Branches are quoted programs.** Choose one, then run it on the input:
 
-    def abs = copy ; ((id * n.0 ; lt) * quote.neg * quote.same ; ite) * id ; run
+    def abs = copy ; (id * n.0 ; lt) * quote.neg * quote.same * id ; branch
 
 A quoted definition has one output. With two inputs it takes a pair apart by itself: `run`
 gives `def plus = add` the parts of `(a . b)`, and three inputs get `(a . (b . c))`. Branches chosen this way are only run when

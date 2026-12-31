@@ -26,25 +26,25 @@ let carried.last = id * (id * n.1 ; sub) ; symbyte
 let carried.half = id * n.65 ; sub                                           # a letter from A on -> 0, 1, ...
 let carried.wide = carried.last ; carried.half ; copy ; (n.m1 * id ; lt) * (id * n.16 ; lt) ; mul
 let carried.two = copy * copy ; sw[0, 2, 1, 3] ; (id * (id * n.1 ; sub) ; carried.last ; carried.half ; id * n.16 ; mul) * (carried.last ; carried.half) ; add
-let carried.char = (copy ; id * copy) * (copy ; id * copy) ; sw[0, 3, 1, 4, 2, 5] ; carried.wide * carried.two * carried.last ; ite
+let carried.char = copy3 * copy3 ; sw[0, 3, 1, 4, 2, 5] ; carried.wide * carried.two * carried.last ; ite
 let carried.next = id * copy ; sw[1, 0, 2] ; (id * n.1 ; sub) * carried.wide ; sub
-def carried.more = unpair4 ; (copy ; id * copy) * copy * id * id ; sw[0, 1, 3, 2, 4, 5, 6] ; id * carried.next * carried.char * id * id ; sw[0, 1, 3, 2, 4] ; id * id * id * cons ; pair4 ; carried.from
+def carried.more = unpair4 ; copy3 * copy * id * id ; sw[0, 1, 3, 2, 4, 5, 6] ; id * carried.next * carried.char * id * id ; sw[0, 1, 3, 2, 4] ; id * id * id * cons ; pair4 ; carried.from
 def carried.end = snd ; snd ; snd
-def carried.from = copy ; ((unpair3 ; del * id * fst ; sw ; lt) * quote.carried.more * quote.carried.end ; ite) * id ; run
-let carried = sw[0, 2, 1] ; id * id * (id * n.0 ; cons) ; pair3 ; carried.from      # symbol, start, end -> text
+def carried.from = copy ; (unpair3 ; del * id * fst ; sw ; lt) * quote.carried.more * quote.carried.end * id ; branch
+let carried = sw[0, 2, 1] ; id * id * list1 ; pair3 ; carried.from      # symbol, start, end -> text
 
 # (lines "name start end" . the name that is wanted, and a space) -> "start end", or 0
 def library.no = del ; n.0
 def library.here = unpair ; fst * id ; string.after ; snd
 def library.next = unpair ; snd * id ; cons ; library.from
-def library.look = copy ; ((unpair ; fst * id ; string.starts) * quote.library.here * quote.library.next ; ite) * id ; run
-def library.from = copy ; ((fst ; pairp) * quote.library.look * quote.library.no ; ite) * id ; run
+def library.look = copy ; (unpair ; fst * id ; string.starts) * quote.library.here * quote.library.next * id ; branch
+def library.from = copy ; (fst ; pairp) * quote.library.look * quote.library.no * id ; branch
 let library.names = prelude.names ; copy ; id * n.0 * symsize ; carried ; string.lines
 def library.cut = string.words ; unpair ; (string.number ; snd) * (fst ; string.number ; snd) ; prelude.text * id * id ; carried ; n.1 * id ; cons
-def library.find = string.after ; snd ; id * (n.32 ; string.one) ; list.join ; library.names * id ; cons ; library.from ; copy ; (pairp * quote.library.cut * quote.library.no ; ite) * id ; run      # path, folder -> (1 . text), or 0
+def library.find = string.after ; snd ; id * (n.32 ; string.one) ; list.join ; library.names * id ; cons ; library.from ; copy ; pairp * quote.library.cut * quote.library.no * id ; branch      # path, folder -> (1 . text), or 0
 
 # ((path . folder) . (trouble . text)) -> (trouble . text), with the text from here if it is here
 def library.carried = unpair ; (unpair ; library.find) * id ; copy * id ; pairp * (snd ; n.0 * id ; cons) * id ; ite
 def library.disk = snd
 # folder, path, world -> trouble, text, world. As app.read, but what is not on the disk may be here
-def library.read = id * copy * id ; sw[1, 0, 2, 3] ; cons * app.read ; id * cons * id ; id * copy * id ; sw[1, 0, 2, 3] ; ((fst ; id * n.0 ; lt) * quote.library.carried * quote.library.disk ; ite) * cons * id ; run * id ; unpair * id
+def library.read = id * copy * id ; sw[1, 0, 2, 3] ; cons * app.read ; id * cons * id ; id * copy * id ; sw[1, 0, 2, 3] ; (fst ; id * n.0 ; lt) * quote.library.carried * quote.library.disk * cons * id ; branch * id ; unpair * id

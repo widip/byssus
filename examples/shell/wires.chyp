@@ -106,8 +106,8 @@ gen quote.zip.more : 0 -> 1
 # Here a wire is (column . value). What is drawn so far is (whether there are values . (columns in use . (how many columns . rows))),
 # and a row is (columns that go in . (columns that come out . (other columns in use . text))). The last row is the first of the list.
 #     trace : (drawn . (level . (table . (node . wires)))) -> (drawn . wires)         level 1 opens definitions, 0 does not
-let trace.open = unpair4 ; id * id * id * unpair                       # drawn, level, table, node, wires
-let trace.close = id * id * id * cons ; pair4
+let trace.open = unpair5    # drawn, level, table, node, wires
+let trace.close = pair5
 def trace.seq = trace.open ; id * copy * copy * (snd ; unpair) * id ; sw[0, 1, 3, 5, 7, 2, 4, 6] ; (trace.close ; quote.trace * id ; by.value ; unpair) * id * id * id ; sw[0, 2, 3, 4, 1] ; trace.close ; quote.trace * id ; by.value
 def trace.par = trace.open ; id * copy * copy * (snd ; unpair3 ; copy * id * id) * copy ; sw[0, 1, 3, 7, 9, 5, 2, 4, 8, 10, 6] ; id * id * id * id * list.take * id * id * id * list.skip ; (trace.close ; quote.trace * id ; by.value ; unpair) * id * id * id * id ; sw[0, 2, 3, 4, 5, 1] ; (trace.close ; quote.trace * id ; by.value ; unpair) * id ; id * (sw ; list.join) ; cons
 # id and sw give the wires themselves
@@ -116,73 +116,73 @@ def trace.perm = trace.open ; id * del * del * snd * id ; id * (id * id * n.0 ; 
 # --- a box that is not opened: (drawn . (text . (how many come out . (table . (node . wires)))))
 def trace.const = trace.open ; id * del * id * copy * id ; sw[0, 2, 1, 3, 4] ; id * (snd ; say) * n.1 * id * id * id ; id * id * id * pair3 ; pair4 ; quote.box * id ; by.value
 let trace.named = trace.open ; id * del * id * copy * id ; sw[0, 2, 1, 3, 4]
-def trace.closed = trace.open ; id * del * copy * (copy ; id * copy) * id ; sw[0, 3, 1, 4, 2, 5, 6] ; id * (snd ; fst ; snd) * (del * (snd ; snd ; snd ; fst)) * id * id * id ; id * id * id * pair3 ; pair4 ; quote.box * id ; by.value
+def trace.closed = trace.open ; id * del * copy * copy3 * id ; sw[0, 3, 1, 4, 2, 5, 6] ; id * (snd ; fst ; snd) * (del * (snd ; snd ; snd ; fst)) * id * id * id ; id * id * id * pair3 ; pair4 ; quote.box * id ; by.value
 def trace.opened = trace.open ; id * del * copy * (snd ; fst) * id ; id * id * (sw ; dict.at ; entry.node) * id ; id * n.0 * id * id * id ; trace.close ; quote.trace * id ; by.value
 let trace.entry = (snd ; snd) ; unpair ; sw ; (fst ; snd ; fst) * id ; dict.at
-def trace.call = copy ; ((copy ; (snd ; fst) * (trace.entry ; fst ; id * s.def ; eq) ; mul) * quote.trace.opened * quote.trace.closed ; ite) * id ; run
+def trace.call = copy ; (copy ; (snd ; fst) * (trace.entry ; fst ; id * s.def ; eq) ; mul) * quote.trace.opened * quote.trace.closed * id ; branch
 def trace.large = snd ; snd ; snd ; fst ; snd ; stop
-def trace.kinds = (s.seq * quote.trace.seq ; cons) * (s.par * quote.trace.par ; cons) * (s.id * quote.trace.same ; cons) * (s.perm * quote.trace.perm ; cons) * ((s.const * quote.trace.const ; cons) * ((s.large * quote.trace.large ; cons) * n.0 ; cons) ; cons) ; id * pair4 ; cons
-def trace = copy ; (snd ; snd ; snd ; fst ; fst ; id * trace.kinds ; assoc ; copy ; id * id * quote.trace.call ; ite) * id ; run
+def trace.kinds = (s.seq * quote.trace.seq ; cons) * (s.par * quote.trace.par ; cons) * (s.id * quote.trace.same ; cons) * (s.perm * quote.trace.perm ; cons) * (s.const * quote.trace.const ; cons) * (s.large * quote.trace.large ; cons) * n.0 ; pair7
+def trace = copy ; (snd ; snd ; snd ; fst ; fst ; id * trace.kinds ; assoc ; copy ; id * id * quote.trace.call) * id ; branch
 
 # ------------------------------------------------------------ one box
 def second.of = snd
 def first.of = fst
 let values.of = quote.second.of * id ; list.map
 let columns.of = quote.first.of * id ; list.map
-def column.free.one = unpair ; sw ; (id * n.0 ; cons) * id ; table.put    # (table of the columns in use . a column that is not used any more)
+def column.free.one = unpair ; sw ; list1 * id ; table.put    # (table of the columns in use . a column that is not used any more)
 let column.free = sw ; quote.column.free.one * id * id ; list.fold           # columns, table -> table
 # (how many are needed . (the next column to try . (table . found, turned round))) -> the first columns that nothing uses
-def columns.take = unpair4 ; (id * n.1 ; sub) * (copy ; (id * n.1 ; add) * id) * id * id ; sw[0, 1, 3, 2, 4] ; id * id * id * cons ; pair4 ; columns.from
+def columns.take = unpair4 ; (id * n.1 ; sub) * (copy ; (id * n.1 ; add) * id) * id * id ; sw[0, 1, 3, 2, 4] ; pair5 ; columns.from
 def columns.skip = unpair4 ; id * (id * n.1 ; add) * id * id ; pair4 ; columns.from
-def columns.look = copy ; ((snd ; unpair3 ; id * id * del ; table.get) * quote.columns.skip * quote.columns.take ; ite) * id ; run
+def columns.look = copy ; (snd ; unpair3 ; id * id * del ; table.get) * quote.columns.skip * quote.columns.take * id ; branch
 def columns.end = snd ; snd ; snd ; list.turn
-def columns.from = copy ; (fst * quote.columns.look * quote.columns.end ; ite) * id ; run
+def columns.from = copy ; fst * quote.columns.look * quote.columns.end * id ; branch
 let columns.new = id * n.0 * id * n.0 ; pair4 ; columns.from           # how many, table -> columns
 # (columns . (values . wires, turned round)) -> wires
 gen zip.from : 1 -> 1
-def zip.more = unpair3 ; unpair * unpair * id ; sw[1, 3, 0, 2, 4] ; id * id * (cons * id ; cons) ; pair3 ; zip.from
+def zip.more = unpair3 ; unpair * unpair * id ; sw[1, 3, 0, 2, 4] ; id * id * cons * id ; pair4 ; zip.from
 def zip.end = snd ; snd ; list.turn
-def zip.from = copy ; ((fst ; pairp) * quote.zip.more * quote.zip.end ; ite) * id ; run
-let zip = id * (id * n.0 ; cons) ; cons ; zip.from
+def zip.from = copy ; (fst ; pairp) * quote.zip.more * quote.zip.end * id ; branch
+let zip = id * id * n.0 ; pair3 ; zip.from
 # --- the values that come out. (whether there are values . (table . (node . wires)))
 let node.is.call = fst ; id * s.call ; eq
 let node.inputs = copy ; node.is.call * (snd ; snd ; fst) * n.0 ; ite
 let node.outputs = copy ; node.is.call * (snd ; snd ; snd ; fst) * n.1 ; ite
-def box.run = snd ; unpair3 ; id * copy * values.of ; id * id * (copy ; node.inputs * node.outputs) * id ; node.run
+def box.run = snd ; unpair3 ; id * copy3 * values.of ; id * id * node.inputs * node.outputs * id ; node.run
 def box.no.run = del ; n.0
-let box.values = copy ; (fst * quote.box.run * quote.box.no.run ; ite) * id ; run
+let box.values = copy ; fst * quote.box.run * quote.box.no.run * id ; branch
 # --- what stands beside the row: n.5 * n.3 ; mul = n.15.  (whether there are values . (values that go in . (name . values that come out)))
-let cut = copy ; (list.size ; n.60 * id ; lt) * (copy ; ((id * n.57 ; list.take) * (n.46 * (n.46 * (n.46 ; string.one) ; cons) ; cons) ; list.join) * id) ; ite
+let cut = copy3 ; (list.size ; n.60 * id ; lt) * ((id * n.57 ; list.take) * (n.46 * n.46 * (n.46 ; string.one) ; pair3) ; list.join) * id ; ite
 let put.equals = put.space ; n.61 * id ; cons ; put.space
 def row.left.some = unpair ; (say.wires ; cut) * put.semi ; list.join
 def row.left.none = snd ; cut
-let row.left = copy ; ((fst ; pairp) * quote.row.left.some * quote.row.left.none ; ite) * id ; run
+let row.left = copy ; (fst ; pairp) * quote.row.left.some * quote.row.left.none * id ; branch
 def row.right = unpair3 ; id * del * (say.wires ; cut ; put.equals) ; list.join
 def row.no.right = fst
 let row.shows = snd ; unpair ; id * (copy ; pairp * say.wires) ; sw * id ; id * (eq ; n.1 * id ; sub) ; mul       # a constant is its own value
-def row.valued = snd ; unpair3 ; id * copy * id ; (cons ; row.left) * cons ; cons ; copy ; (row.shows * quote.row.right * quote.row.no.right ; ite) * id ; run
-def row.text = copy ; (fst * quote.row.valued * quote.row.name ; ite) * id ; run
+def row.valued = snd ; unpair3 ; id * copy * id ; (cons ; row.left) * cons ; cons ; copy ; row.shows * quote.row.right * quote.row.no.right * id ; branch
+def row.text = copy ; fst * quote.row.valued * quote.row.name * id ; branch
 def row.name = snd ; snd ; fst
 
 let wider = (list.turn ; fst ; id * n.1 ; add) * id ; copy * copy ; id * sw * id ; lt * sw ; ite          # columns, how many there were -> how many there are
 let used.first = unpair ; fst * (snd ; snd) ; cons
-def box = copy ; (used.first ; box.values) * id ; cons ; unpair4 ; id * unpair4 * id * (unpair ; id * (snd ; snd)) ; id * id * id * id * id * id * id * (copy ; (columns.of ; copy) * values.of) ; sw[0, 1, 3, 4, 5, 9, 6, 7, 8, 2] ; id * id * id * id * id * id * id * id * (column.free ; copy ; id * copy) ; sw[0, 1, 2, 3, 4, 5, 7, 8, 6, 9, 10] ; copy * copy * id * id * id * id * id * id * (columns.new ; copy ; copy * copy) * id ; sw[3, 10, 14, 11, 4, 8, 12, 9, 2, 7, 6, 0, 5, 13, 1] ; id * table.mark * wider * id * id * id * (pair4 ; row.text) * id * zip ; id * id * id * pair4 * id * id ; id * id * id * cons * id ; pair4 * id ; cons
+def box = copy ; (used.first ; box.values) * id ; cons ; unpair4 ; id * unpair4 * id * (unpair ; id * (snd ; snd)) ; id * id * id * id * id * id * id * (copy ; (columns.of ; copy) * values.of) ; sw[0, 1, 3, 4, 5, 9, 6, 7, 8, 2] ; id * id * id * id * id * id * id * id * (column.free ; copy3) ; sw[0, 1, 2, 3, 4, 5, 7, 8, 6, 9, 10] ; copy * copy * id * id * id * id * id * id * (columns.new ; copy4) * id ; sw[3, 10, 14, 11, 4, 8, 12, 9, 2, 7, 6, 0, 5, 13, 1] ; id * table.mark * wider * id * id * id * (pair4 ; row.text) * id * zip ; id * id * id * pair4 * id * id ; id * id * id * cons * id ; pair4 * id ; cons
 
 # ------------------------------------------------------------ drawing a row
 # A character is a number: its own, or for these the second and third byte that it has in UTF-8, as second * 256 + third. The first is 226.
 #     comes out  38317 left end   38060 middle   38318 right end   38327 alone
 #     goes in    38320 left end   38068 middle   38319 right end   38325 alone
 #     both       38044 left end   38076 middle   38052 right end   38799 alone
-def cell.characters = n.38317 * n.38060 * n.38318 * n.38327 * n.38320 * n.38068 * n.38319 * n.38325 * n.38044 * n.38076 * n.38052 * (n.38799 * n.0 ; cons) ; id * id * id * id * id * id * id * id * pair4 ; id * id * id * id * id * pair4 ; id * id * pair4 ; pair3
+def cell.characters = n.38317 * n.38060 * n.38318 * n.38327 * n.38320 * n.38068 * n.38319 * n.38325 * n.38044 * n.38076 * n.38052 * (n.38799 ; list1) ; id * id * id * id * id * pair7 ; pair6
 let cell.down   = n.38018                                                    # a wire that passes
 let cell.across = n.38016
 def put.wide = unpair ; n.226 * (copy ; (id * n.256 ; div) * (id * n.256 ; mod)) * id ; pair4
-let put.character = cons ; copy ; ((fst ; id * n.256 ; lt) * quote.words.same * quote.put.wide ; ite) * id ; run          # character, text after it -> text
+let put.character = cons ; copy ; (fst ; id * n.256 ; lt) * quote.words.same * quote.put.wide * id ; branch          # character, text after it -> text
 # (counted from . (column . columns)) -> which one it is, or 0
 def where.next = unpair3 ; (id * n.1 ; add) * id * snd ; pair3 ; where.from
-def where.look = copy ; ((snd ; unpair ; id * fst ; eq) * quote.first.of * quote.where.next ; ite) * id ; run
+def where.look = copy ; (snd ; unpair ; id * fst ; eq) * quote.first.of * quote.where.next * id ; branch
 def where.none = del ; n.0
-def where.from = copy ; ((snd ; snd ; pairp) * quote.where.look * quote.where.none ; ite) * id ; run
+def where.from = copy ; (snd ; snd ; pairp) * quote.where.look * quote.where.none * id ; branch
 let where = n.1 * id * id ; pair3 ; where.from
 # --- what is known about a row: (columns that go in . (columns that come out . (others . (first column . (last column . whether to write numbers)))))
 let info.first = snd ; snd ; snd ; fst
@@ -201,20 +201,20 @@ def cell.kind = copy ; (cell.in ; n.0 * id ; lt ; id * n.2 ; mul) * (cell.out ; 
 def cell.place = copy ; (snd ; copy ; info.first * info.last ; eq) * n.3 * (copy ; cell.is.first * n.0 * (copy ; cell.is.last * n.2 * (del ; n.1) ; ite) ; ite) ; ite
 def cell.number = cell.in ; id * n.48 ; add
 def cell.box = copy ; (cell.kind ; id * n.1 ; sub ; id * n.4 ; mul) * cell.place ; add ; cell.characters * id ; list.at
-def cell.other = copy ; cell.passes * cell.down * (copy ; (copy ; cell.after.first * (copy ; cell.before.last * cell.is.last ; add) ; mul) * cell.across * (del ; n.32) ; ite) ; ite
-def cell = copy ; (copy ; (copy ; (snd ; info.numbers) * cell.in ; mul) * quote.cell.number * (cell.kind ; id * quote.cell.box * quote.cell.other ; ite) ; ite) * id ; run
+def cell.other = copy ; cell.passes * cell.down * (copy ; (copy3 ; cell.after.first * (cell.before.last * cell.is.last ; add) ; mul) * cell.across * (del ; n.32) ; ite) ; ite
+def cell = copy ; (copy ; (copy ; (snd ; info.numbers) * cell.in ; mul) * quote.cell.number * (cell.kind ; id * quote.cell.box * quote.cell.other ; ite)) * id ; branch
 def gap = copy ; (copy ; cell.after.first * cell.before.last ; mul) * cell.across * (del ; n.32) ; ite       # what stands right of a column
 # (column . (what is known . the text after it)) -> the characters of all columns up to this one, and the text
-def cells.next = unpair3 ; (copy ; id * copy) * (copy ; id * copy) * id ; sw[0, 3, 1, 4, 2, 5, 6] ; (id * n.1 ; sub) * id * (cons ; cell) * (cons ; gap) * id ; id * id * id * put.character ; id * id * put.character ; pair3 ; cells.from
+def cells.next = unpair3 ; copy3 * copy3 * id ; sw[0, 3, 1, 4, 2, 5, 6] ; (id * n.1 ; sub) * id * (cons ; cell) * (cons ; gap) * id ; id * id * id * put.character ; id * id * put.character ; pair3 ; cells.from
 def cells.end = snd ; snd
-def cells.from = copy ; ((fst ; id * n.0 ; lt) * quote.cells.end * quote.cells.next ; ite) * id ; run
+def cells.from = copy ; (fst ; id * n.0 ; lt) * quote.cells.end * quote.cells.next * id ; branch
 
 def least.one = unpair ; copy * copy ; id * sw * id ; lt * id * id ; ite
 def most.one = unpair ; copy * copy ; id * sw * id ; lt * sw ; ite
 let least = unpair ; quote.least.one * id * id ; list.fold
 let most = unpair ; quote.most.one * id * id ; list.fold
 let not.in.order = copy ; (quote.turns.before * id ; list.sort) * id ; eq ; is.not
-def info.of = (copy ; id * copy) * copy * id ; sw[0, 3, 5, 1, 4, 2] ; id * id * id * (list.join ; copy ; least * most) * not.in.order ; id * id * pair4 ; pair3
+def info.of = copy3 * copy * id ; sw[0, 3, 5, 1, 4, 2] ; id * id * id * (list.join ; copy ; least * most) * not.in.order ; id * id * pair4 ; pair3
 # ((how many columns . the rows below, as text) . row) -> the same with this row
 def draw.row = unpair ; unpair * unpair4 ; copy * id * id * id * id * id ; sw[0, 1, 3, 4, 5, 6, 2] ; id * (id * n.1 ; sub) * info.of * (id * (n.10 * id ; cons) ; list.join ; put.space ; put.space) ; id * (pair3 ; cells.from) ; cons
 
@@ -222,11 +222,11 @@ def draw.row = unpair ; unpair * unpair4 ; copy * id * id * id * id * id ; sw[0,
 # (typed . table) -> text
 # --- (drawn . wires) -> the rows, with one at the end for the wires that come out
 let answers = copy ; ((fst ; fst) * (snd ; values.of ; say.wires) * (s.outputs ; letters.of) ; ite)
-def view.end.row = copy ; (snd ; columns.of ; copy) * (copy ; (fst ; snd ; fst) * answers) ; id * column.free * id ; id * (n.0 * id) * id ; pair4
+def view.end.row = copy3 ; (snd ; columns.of ; copy) * (fst ; snd ; fst) * answers ; id * column.free * id ; id * (n.0 * id) * id ; pair4
 def view.with.end = copy ; view.end.row * (fst ; snd ; snd ; snd) ; cons
 def view.without = fst ; snd ; snd ; snd
-let view.rows = copy ; ((snd ; pairp) * quote.view.with.end * quote.view.without ; ite) * id ; run
-def view.first.rows = copy ; pairp * (id * (n.0 * (s.inputs ; letters.of) ; cons) ; cons ; n.0 * id ; cons ; id * n.0 ; cons) * n.0 ; ite          # columns of the inputs -> the rows so far
+let view.rows = copy ; (snd ; pairp) * quote.view.with.end * quote.view.without * id ; branch
+def view.first.rows = copy ; pairp * (id * n.0 * (s.inputs ; letters.of) ; pair3 ; n.0 * id ; cons ; id * n.0 ; cons) * n.0 ; ite          # columns of the inputs -> the rows so far
 # how many inputs -> drawn, wires
-def view.start = copy ; (id * n.0 ; columns.new ; copy ; id * copy) * copy ; id * id * id * (id * n.0 ; eq) * id ; sw[3, 0, 4, 1, 2] ; id * (id * n.0 ; table.mark) * id * view.first.rows * (id * n.0 ; zip) ; pair4 * id
+def view.start = copy ; (id * n.0 ; columns.new ; copy3) * copy ; id * id * id * (id * n.0 ; eq) * id ; sw[3, 0, 4, 1, 2] ; id * (id * n.0 ; table.mark) * id * view.first.rows * (id * n.0 ; zip) ; pair4 * id
 def view = unpair ; (unpair ; view.start * snd) * id ; sw[0, 3, 2, 1] ; id * (n.1 * id) * id * id ; trace.close ; quote.trace * id ; by.value ; copy ; (fst ; snd ; snd ; fst) * view.rows ; quote.draw.row * (id * n.0 ; cons) * id ; list.fold ; snd

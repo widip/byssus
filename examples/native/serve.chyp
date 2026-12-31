@@ -36,25 +36,25 @@ gen s.this_port_can_not_be_used : 0 -> 1
 # ------------------------------------------------------------ the answer
 let serve.end = n.13 * (n.10 ; string.one) ; cons                        # the end of a line in HTTP
 # number, text -> "HTTP/1.0 200", how long the text is, an empty line, and the text
-let serve.http = (s.HTTP ; string.of) * (n.47 * (n.49 * (n.46 * (n.48 * (n.32 ; string.one) ; cons) ; cons) ; cons) ; cons) ; list.join
+let serve.http = (s.HTTP ; string.of) * (n.47 * (n.49 * n.46 * n.48 * (n.32 ; string.one) ; pair4) ; cons) ; list.join
 let serve.size = (s.Content ; string.of) * (n.45 * (s.Length ; string.of) ; cons) ; list.join ; id * (n.58 * (n.32 ; string.one) ; cons) ; list.join
 let serve.join3 = id * list.join ; list.join
 def serve.answer = id * (copy ; list.size * id) ; (serve.http * string.show * serve.end ; serve.join3) * (serve.size * string.show * (serve.end * serve.end ; list.join) ; serve.join3) * id ; serve.join3
 # (what the first line asks for . world) -> (the answer . world).  Nothing outside this folder, so no path with ".." and none that starts with "/", as in //etc/passwd
 def serve.no   = snd ; (n.404 * (s.there_is_no_such_file_here ; string.text ; id * n.10 ; list.add) ; serve.answer) * id ; cons
 def serve.yes  = unpair ; (n.200 * id ; serve.answer) * id ; cons
-def serve.file = unpair ; app.read ; (id * quote.serve.no * quote.serve.yes ; ite) * cons ; run
+def serve.file = unpair ; app.read ; id * quote.serve.no * quote.serve.yes * cons ; branch
 let serve.path = snd ; copy ; pairp * id ; id * id * (s.index ; string.of) * (n.46 * (s.html ; string.of) ; cons) ; id * id * list.join ; ite       # "/a.txt" -> "a.txt", and "/" -> "index.html"
 let serve.leaves = copy ; (id * (n.46 * (n.46 ; string.one) ; cons) ; string.has) * (id * (n.47 ; string.one) ; string.starts) ; bor
-def serve.reply = copy ; ((fst ; serve.leaves) * quote.serve.no * quote.serve.file ; ite) * id ; run
+def serve.reply = copy ; (fst ; serve.leaves) * quote.serve.no * quote.serve.file * id ; branch
 
 # ------------------------------------------------------------ one after the other
 # (connection . (server . world)) -> world
 def serve.stop = snd ; snd
 def serve.one  = unpair3 ; sw * id ; id * (copy * id ; id * net.receive) ; id * id * ((string.words ; snd ; fst ; serve.path) * id ; cons ; serve.reply ; unpair) ; id * (copy * id * id ; id * app.write ; id * del * id ; file.close) ; cons ; serve
-def serve = unpair ; copy * id ; id * net.accept ; sw * id ; copy * id * id ; ((id * n.0 ; lt) * quote.serve.stop * quote.serve.one ; ite) * pair3 ; run
+def serve = unpair ; copy * id ; id * net.accept ; sw * id ; copy * id * id ; (id * n.0 ; lt) * quote.serve.stop * quote.serve.one * pair3 ; branch
 
 # (server or error . world)
 def serve.start = unpair ; id * ((s.ready ; string.of ; id * n.10 ; list.add) * id ; app.print) ; cons ; serve ; n.0 * id ; cons
 def serve.taken = snd ; (s.this_port_can_not_be_used ; string.text ; id * n.10 ; list.add) * id ; app.complain ; n.1 * id ; cons
-def main = app.arguments ; (fst ; string.number ; snd) * id ; net.serve ; copy * id ; ((id * n.0 ; lt) * quote.serve.taken * quote.serve.start ; ite) * cons ; run
+def main = app.arguments ; (fst ; string.number ; snd) * id ; net.serve ; copy * id ; (id * n.0 ; lt) * quote.serve.taken * quote.serve.start * cons ; branch
