@@ -86,14 +86,14 @@ Chyp, in the folders `derived` there: they stay on trust in their own files so t
 | True if every program is a function: its result can be copied and erased | 422 | 6% |
 | Only tested | 312 | 4% |
 
-The code of byssus is about 23,000 lines of Python, without empty lines and comments:
+The code of byssus is about 24,000 lines of Python, without empty lines and comments:
 
 | Code | | What checks what it makes |
 |---|---|---|
-| Finding proofs, optimizing, picking instructions, specializing | 32% | a proof, or, for the assembly of `optimize`, reading it back |
-| byssus's checker, a copy of Chyp's, and what reads the files | 21% | Chyp accepts the same proofs, step by step |
-| Compiler | 27% | tests, and for each program comparing its diagrams with the source, and its assembly with the diagrams |
-| Commands and the rest | 11% | nothing is claimed about it |
+| Finding proofs, optimizing, picking instructions, specializing | 30% | a proof, or, for the assembly of `optimize`, reading it back |
+| byssus's checker, a copy of Chyp's, and what reads the files | 20% | Chyp accepts the same proofs, step by step |
+| Compiler | 30% | tests, and for each program comparing its diagrams with the source, and its assembly with the diagrams |
+| Commands and the rest | 12% | nothing is claimed about it |
 | Turning assembly into diagrams | 6% | tests on the processor |
 | Python runtime | 2% | tests |
 
