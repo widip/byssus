@@ -537,9 +537,11 @@ def test_specialize_writes_the_same_file_as_python(shell, two, monkeypatch, word
     here, there = two
     monkeypatch.chdir(here)
     assert main(['specialize', *words, '--as', 'made', '--no-proof']) == 0
+    (there / 'made_proof.chyp').write_text('# Made by byssus specialize.\n')                # it was about the version before
     code, out, err = native(shell, there, *words, '--as', 'made', '--no-proof')
     assert (code, err) == (0, '') and out.startswith('wrote made.chyp: ')
     assert (there / 'made.chyp').read_text() == (here / 'made.chyp').read_text()
+    assert not (there / 'made_proof.chyp').exists()
     assert (there / 'lib' / 'bits.chyp').exists() and (there / 'lib' / 'laws.chyp').exists()
 
 
