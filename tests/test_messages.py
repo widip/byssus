@@ -6,6 +6,7 @@ import subprocess
 
 import pytest
 
+from byssus.cli import main
 from byssus.x86 import native
 from byssus.x86.build import compile_program
 from byssus.specialize import PRELUDE
@@ -115,3 +116,13 @@ def test_a_file_that_is_nested_too_deeply(tmp_path):
     (tmp_path / 'a.chyp').write_text('def a = ' + '(' * 3000 + 'id' + ')' * 3000 + '\n')
     [(_, _, why)] = parse_file(str(tmp_path / 'a.chyp')).errors
     assert why.startswith('Nested too deeply') and 'cyclic' not in why
+
+
+def test_a_name_that_the_library_has(tmp_path, capsys):
+    """`sub_zero` is a rule of lib/x86, so no theorem can have that name."""
+    (tmp_path / 'a.s').write_text('f:\n\tmovq %rdi, %rax\n\tsubq $0, %rax\n\tret\ng:\n\tmovq %rdi, %rax\n\tret\n')
+    command = ['equal', str(tmp_path / 'a.s'), 'f', str(tmp_path / 'a.s'), 'g', '--dir', str(tmp_path), '--as']
+    assert main([*command, 'sub_zero']) == 1
+    said = ''.join(capsys.readouterr())
+    assert 'needs the name sub_zero, which something that it imports has already; choose another name' in said and 'report this' not in said
+    assert main([*command, 'other']) == 0

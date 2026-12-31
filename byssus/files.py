@@ -26,6 +26,9 @@ def rejected(r: FileReport, what: str) -> str:
     given = [f'     {os.path.realpath(f)}:{line}: {msg}' for f, line, msg in r.errors if f != r.path]
     if given:
         return '\n'.join([f'FAIL {what} rests on something that does not hold', *given[:5]])
+    taken = [m[1] for _, _, msg in r.errors if (m := re.search("'(.+)' already defined", msg))]
+    if taken:
+        return f'FAIL {what} needs the name {taken[0]}, which something that it imports has already; choose another name'
     return f'FAIL the chyp kernel rejects {what}; please report this'
 
 
