@@ -5,7 +5,7 @@
 	.type	power5, @function
 power5:
 	movq	%rdi, %rax
-	imulq	%rax, %rax
+	imulq	%rdi, %rax
 	imulq	%rax, %rax
 	imulq	%rdi, %rax
 	ret

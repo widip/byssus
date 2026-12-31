@@ -535,6 +535,14 @@ def test_the_examples_have_the_same_prelude():
                 assert a.read() == b.read(), f'examples/{folder}/lib/{f} is not the one of the prelude'
 
 
+def test_the_proofs_in_the_examples_fit_the_library():
+    """A proof that byssus wrote states its own rules, and must be written again when the library gets one with the same name."""
+    found = sorted(glob.glob(f'{EXAMPLES}/*/*_proof.chyp'))
+    assert len(found) > 5
+    for f in found:
+        assert load(f).errors == [], f
+
+
 def test_every_file_of_the_library_can_be_opened_alone():
     """The files in lib/x86/ import `lib.x86...` too, and none of them defines something twice."""
     for f in glob.glob('**/*.chyp', root_dir=PRELUDE, recursive=True):

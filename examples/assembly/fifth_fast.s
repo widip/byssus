@@ -5,7 +5,7 @@
 	.type	fifth_fast, @function
 fifth_fast:
 	movq	%rdi, %rax
-	imulq	%rax, %rax
+	imulq	%rdi, %rax
 	imulq	%rax, %rax
 	imulq	%rdi, %rax
 	ret
