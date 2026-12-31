@@ -21,11 +21,13 @@ A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.
 
 [`echo.chyp`](examples/native/echo.chyp) is small enough to show here. It writes every line that it reads, in 186 instructions:
 
-    def echo = read.line ; copy * id ; ((id * n.0 ; lt) * quote.echo.end * quote.echo.line ; ite) * cons ; run
-    def echo.line = unpair ; copy * id ; id * (n.1 * read.room * id * id ; write) ; ((id * n.4095 ; lt) * quote.echo.newline * quote.same ; ite) * id ; run ; echo
+    def echo = read.line ; copy * id ; (id * n.0 ; lt) * quote.echo.end * quote.echo.line * cons ; branch
+    def echo.line = unpair ; copy * id ; id * (n.1 * read.room * id * id ; write) ; (id * n.4095 ; lt) * quote.echo.newline * quote.same * id ; branch ; echo
     def echo.newline = n.10 * id ; write.char
     def echo.end = snd
     def main = no.arguments ; echo ; exit.zero
+
+`branch` picks one of two programs and runs it.
 
 ![echo.line as a string diagram: it writes the line, ends it unless it was too long to read at once, and starts again](docs/images/echo-line.svg)
 
@@ -72,7 +74,7 @@ Or paste this into your coding agent:
 
     Install byssus from https://github.com/widip/byssus, run `byssus new hello`, and read hello/AGENTS.md.
 
-A branch picks one of two programs, and runs it. This is a step of `power`, drawn with
+This is a step of `power`, which runs one of two programs, drawn with
 `byssus draw examples/basics/power.chyp power.step`:
 
     def power.step = copy ; ((fst ; id * n.2 ; mod) * quote.power.odd * quote.power.even ; ite) * id ; run
@@ -87,7 +89,7 @@ writes a page with one diagram for each step.
     mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.0.0/byssus-linux-x86_64
     chmod +x ~/.local/bin/byssus && ~/.local/bin/byssus
 
-`byssus` is also one native program of about 4.5 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
+`byssus` is also one native program of about 3.8 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
 
 - `byssus` opens a live shell, and `byssus FILE.chyp` opens it with a file. It runs what you type, and loads the file again when you save it.
 - `byssus run FILE NAME INPUTS` runs a definition, and `byssus FILE -c DIAGRAM` one line, for scripts and agents.
