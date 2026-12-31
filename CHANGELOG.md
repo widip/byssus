@@ -108,6 +108,7 @@ built once from `examples/shell`, and no second build was compared with it.
 - Specializing the supercompiler itself to an interpreter works in seconds with `mix`, as the manual does. With `smix` it had not ended after 4 minutes.
 - `byssus check` only tests the rules that you write yourself, so it can miss a false one, and a false rule proves anything. It names the rules that a proof rests on, and `--strict` exits with 1 for them.
 - A native program that uses lists reserves about 1.3 GB of addresses, not memory, and crashes where `ulimit -v` allows less.
+- 1.0.0rc2, on PyPI, is an older trial: its `check` accepts a false proof made with a program that never ends. Use 1.0.0.
 - 1.0.0 is a number, not a promise of maturity: this is a research tool, and commands may still change.
 
 byssus is a project of [WIDIP LLC](https://widip.llc), under the Apache License 2.0 with LLVM Exceptions, so programs that you make with byssus don't have to carry its licence. byssus's checker is a copy of
