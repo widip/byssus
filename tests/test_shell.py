@@ -526,7 +526,9 @@ def test_a_symbol_has_no_parts_for_a_program_of_the_supercompiler(ask, tmp_path)
 BASICS = HOME.parent / 'basics'
 KNOWN = [('power.chyp', 'power', 'n.5'), ('power.chyp', 'power', 'n.13', '--runs'), ('power.chyp', 'power', 's.word', '--whole'),
          ('match.chyp', 'match', 's.a * (s.b * n.0 ; cons) ; cons'), ('match.chyp', 'match', 's.a * (s.a * (s.b * n.0 ; cons) ; cons) ; cons', '--whole'),
-         ('match.chyp', 'match', 'n.1 * (s.add * n.0 ; cons) ; cons', '--runs'), ('ackermann.chyp', 'ack', 'n.2'), ('ackermann.chyp', 'ack', 'quote.ack', '--whole')]
+         ('match.chyp', 'match', 'n.1 * (s.add * n.0 ; cons) ; cons', '--runs'), ('ackermann.chyp', 'ack', 'n.2'), ('ackermann.chyp', 'ack', 'quote.ack', '--whole'),
+         ('kept.chyp', 't', 'quote.sq'), ('kept.chyp', 'u', 'n.3')]                       # a program of the file stays in the result
+KEPT = 'import lib.run\ngen quote.sq : 0 -> 1\ngen n.3 : 0 -> 1\ndef sq = copy ; mul\ndef t = eq\ndef u = add * quote.sq ; sw ; eq\n'
 
 
 @pytest.fixture
@@ -536,6 +538,7 @@ def two(tmp_path):
         shutil.copytree(BASICS, tmp_path / side, ignore=shutil.ignore_patterns('build', '*.py'))
         for extra in 'bits.chyp', 'laws.chyp':                                    # `specialize` copies them if they are not there
             (tmp_path / side / 'lib' / extra).unlink(missing_ok=True)
+        (tmp_path / side / 'kept.chyp').write_text(KEPT)
     return tmp_path / 'python', tmp_path / 'native'
 
 

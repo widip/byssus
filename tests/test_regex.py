@@ -166,7 +166,7 @@ def test_random_regexes(call, seed):
     assert len(set(map(repr, known.values()))) == len(known)
 
 
-@pytest.mark.parametrize('name, proved', [('programs', 0), ('smallest', 0), ('laws', 2), ('same', 4)])
+@pytest.mark.parametrize('name, proved', [('programs', 0), ('smallest', 0), ('laws', 1), ('same', 4)])
 def test_the_library(name, proved, tmp_path):
     (tmp_path / 'lib').symlink_to(PRELUDE)
     r = check_file(str(shutil.copy(f'{PRELUDE}/regex/{name}.chyp', tmp_path)))

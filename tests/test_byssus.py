@@ -535,6 +535,22 @@ def test_the_examples_have_the_same_prelude():
                 assert a.read() == b.read(), f'examples/{folder}/lib/{f} is not the one of the prelude'
 
 
+def test_specialize_with_a_program_that_stays(tmp_path, capsys):
+    """The new file needs the def of a program that is part of the result, so it imports the old file."""
+    (tmp_path / 'lib').symlink_to(PRELUDE)
+    (tmp_path / 'a.chyp').write_text('import lib.laws\ngen quote.sq : 0 -> 1\ndef sq = copy ; mul\ndef t = eq\n')
+    assert main(['specialize', str(tmp_path / 'a.chyp'), 't', 'quote.sq', '--as', 'b']) == 0
+    assert 'proved: b = quote.sq * id ; t' in capsys.readouterr().out
+    assert Runtime(load(str(tmp_path / 'b.chyp'))).call('b', [3]) == 0
+
+
+def test_a_program_with_two_inputs_that_gets_a_pair_is_not_proved(tmp_path, capsys):
+    (tmp_path / 'lib').symlink_to(PRELUDE)
+    (tmp_path / 'a.chyp').write_text('import lib.laws\ngen quote.minus : 0 -> 1\ndef minus = sub\ndef h = quote.minus * cons ; run ; copy ; add\n')
+    assert main(['specialize', str(tmp_path / 'a.chyp'), 'h', 'n.10', '--as', 'b']) == 2
+    assert 'NOT PROVED: minus_def does not apply' in capsys.readouterr().out
+
+
 def test_the_proofs_in_the_examples_fit_the_library():
     """A proof that byssus wrote states its own rules, and must be written again when the library gets one with the same name."""
     found = sorted(glob.glob(f'{EXAMPLES}/*/*_proof.chyp'))

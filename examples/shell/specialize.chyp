@@ -25,6 +25,7 @@ gen n.42 : 0 -> 1
 gen n.46 : 0 -> 1
 gen n.47 : 0 -> 1
 gen n.58 : 0 -> 1
+gen n.95 : 0 -> 1
 gen n.300 : 0 -> 1
 gen s.P : 0 -> 1
 gen s.S : 0 -> 1
@@ -44,6 +45,7 @@ gen s.definitions : 0 -> 1
 gen s.fit : 0 -> 1
 gen s.fork : 0 -> 1
 gen s.fst : 0 -> 1
+gen s.gen_quote. : 0 -> 1
 gen s.has_no_definition : 0 -> 1
 gen s.id : 0 -> 1
 gen s.if : 0 -> 1
@@ -231,7 +233,7 @@ let shown.beside = n.32 * n.42 * (n.32 ; string.one) ; pair3
 def shown = copy * id ; id * parts ; id * copy ; (id * n.1 ; eq) * (fst ; shown.one) * ((quote.shown.closed * id ; list.map) * shown.beside ; string.merge) ; ite
 
 # ------------------------------------------------------------ the answer of the command
-# how: (which . (new name . (how many inputs the definition has . (the start of the text . (its name . (the new file . its folder)))))).
+# how: (which . (new name . (how many inputs the definition has . (((new name . line that imports the old file) . the start of the text) . (its name . (the new file . its folder)))))).
 # which: 0 smix, 1 smix.runs, 2 smix.whole
 let how.which = fst
 let how.name = snd ; fst
@@ -245,9 +247,13 @@ let inputs.most = copy ; id * (id * n.1 ; eq) ; add ; id * n.1 ; sub           #
 # These take (how many are known . (how . table)), and give (status . text)
 def special.many = snd ; fst ; copy3 ; how.old * (how.inputs ; string.show) * (how.inputs ; inputs.most ; string.show) ; id * (s.takes ; string.of) * id * (s.inputs__give_from_1_to ; words.of) * id * (s.known_ones ; words.of) ; id * id * id * id * text.pair ; id * id * id * text.pair ; id * id * text.pair ; id * text.pair ; text.pair ; n.1 * id ; cons
 # (1 . text) or (0 . mistake), what comes before the text -> (status . text)
-let special.text = unpair * id ; copy * copy * id ; sw[0, 1, 4, 2, 3] ; is.zero * (id * list.join * id ; ite) ; cons
+# text, new name, character after it -> the text without the `gen` of what the new file quotes of its own
+let without.own = id * (id * string.one ; (s.gen_quote. ; words.of) * list.join ; list.join) * n.0 ; string.replace
+# text, (new name . the line that imports the old file) -> this line, if the text quotes a def that only the old file has, or 0
+let import.needed = id * unpair ; id * copy * id ; (id * id * n.32 ; without.own) * id * id ; (id * id * n.95 ; without.own) * id ; (id * (s.gen_quote. ; words.of) ; string.has) * id * n.0 ; ite
+let special.text = unpair * unpair ; id * copy * id * id ; id * id * import.needed * id ; id * id * (sw ; list.join) ; copy * copy * id ; sw[0, 1, 4, 2, 3] ; is.zero * (id * list.join * id ; ite) ; cons
 let special.known = here.value ; snd                                         # table -> the known inputs
-def special.good = unpair3 ; id * copy3 * id ; sw[1, 2, 3, 0, 4] ; (how.which ; smix.name ; named ; make.call) * (copy ; how.name * (how.which ; n.0 * id ; lt)) * how.start * id * here.table ; id * id * id * id * copy * copy3 ; sw[0, 4, 6, 1, 2, 7, 3, 5, 8] ; (pair3 ; specialized) * id * id * id * id * (id * special.known ; shown ; id * (n.10 ; string.one) ; list.join) ; written * list.join ; special.text
+def special.good = unpair3 ; id * copy3 * id ; sw[1, 2, 3, 0, 4] ; (how.which ; smix.name ; named ; make.call) * (copy ; how.name * (how.which ; n.0 * id ; lt)) * how.start * id * here.table ; id * id * id * id * copy * copy3 ; sw[0, 4, 6, 1, 2, 7, 3, 5, 8] ; (pair3 ; specialized) * id * id * id * id * (id * special.known ; shown ; id * (n.10 ; string.one) ; list.join) ; written * (unpair * id ; id * list.join ; cons) ; special.text
 let special.fits = unpair ; id * (fst ; how.inputs ; inputs.most) ; copy * id ; (n.0 * id ; lt) * (sw ; lt ; is.zero) ; mul
 def special.lacks = snd ; snd ; here.lacks ; id * (s.has_no_definition ; words.of) ; text.pair ; n.1 * id ; cons
 def special.known.good = copy ; (snd ; snd ; here.lacks) * quote.special.lacks * quote.special.good * id ; branch

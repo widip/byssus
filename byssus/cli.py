@@ -203,7 +203,7 @@ def cmd_specialize(a: argparse.Namespace) -> int:
     module = deeply(lambda: export(rt, a.name, known, a.out, a.runs, a.whole))
     about = f'{MADE[2:]}\n{a.name} of {source}.chyp, with known input: {shown}'
     with open(target, 'w') as f:
-        f.write(module.text(about))
+        f.write(module.text(about, source))
     boxes = module.boxes()
     print(f'wrote {target}: {len(module.functions)} definitions, {boxes} boxes, {time.time() - start:.2f}s')
     if os.path.exists(proof):

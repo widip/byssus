@@ -30,6 +30,7 @@ def judged(tmp_path):
     ('2-answers-that-take-too-long', 'rule climb_is_zero may be false'),
     ('3-another-name', 'it may never end: it calls forever'),
     ('4-checked', 'rule drop_hidden erases hidden'),
+    ('5-ends-on-one-input', 'regex.ite_into only holds for programs that end'),
 ])
 def test_zero_is_not_one(judged, file, why):
     r = judged((HERE / 'zero_is_one' / f'{file}.chyp').read_text())
@@ -141,3 +142,9 @@ def test_a_pause_of_the_machine(tmp_path, monkeypatch, then):
         return real(*given)
     monkeypatch.setattr(check, 'outcome', paused)
     assert try_rule(prog, Runtime(prog), prog.state.rules['pick_add']) == ('held', '')
+
+
+def test_a_program_that_ends_on_some_inputs_only():
+    """Both sides run the program, but one of them on one more input: that erases a run that may not end."""
+    assert 'regex.ite_into' in sided('regex/laws.chyp')
+    assert 'array_at_sized' in sided('array_laws.chyp')

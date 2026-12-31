@@ -18,10 +18,10 @@ ONLY_U = ('copy * copy * id ; id * copy * id * copy * id ; sw[0, 6, 3, 4, 1, 2, 
 WRONG, RIGHT = ONLY_U % 'eq', ONLY_U % '(id * (id * n.0 ; add) ; eq)'
 
 
-def loaded(tmp_path, rules):
+def loaded(tmp_path, rules, head=HEAD):
     (tmp_path / 'lib').symlink_to(PRELUDE)
     f = tmp_path / 'own.chyp'
-    f.write_text(HEAD + ''.join(f'rule {n} : {r}\n' for n, r in rules.items()))
+    f.write_text(head + ''.join(f'rule {n} : {r}\n' for n, r in rules.items()))
     return load(str(f))
 
 
@@ -52,3 +52,25 @@ def test_equal_inputs_of_every_form():
 def test_check_says_so(tmp_path):
     loaded(tmp_path, {'only_u': WRONG})
     assert not check_file(str(tmp_path / 'own.chyp')).ok
+
+
+@pytest.mark.parametrize('rule', [
+    'id * list.turn ; list.map = list.map', 'id * id * list.turn ; list.fold = list.fold', 'copy * id ; id * list.sort ; list.sort = list.sort',
+    'copy * id ; id * list.map ; list.sort = copy * id ; id * list.sort ; list.map', 'id * list.join ; list.keep = id * sw ; id * list.join ; list.keep'])
+def test_rules_that_only_a_program_and_a_list_break(tmp_path, monkeypatch, rule):
+    """False only for a program together with a list of two items or more."""
+    prog = loaded(tmp_path, {'wrong': rule, 'right': 'id * list.turn ; list.map = list.map ; list.turn'}, 'import lib.list\n\n')
+    rt = Runtime(prog)
+    assert try_rule(prog, rt, prog.state.rules['wrong'])[0] == 'false'
+    assert try_rule(prog, rt, prog.state.rules['right'])[0] == 'held'
+    monkeypatch.setattr(check, 'lists', lambda *_: iter(()))
+    monkeypatch.setattr(check, 'sized', lambda *_: iter(()))
+    assert try_rule(prog, rt, prog.state.rules['wrong'])[0] == 'held'
+
+
+@pytest.mark.parametrize('rule', ['list.size ; id * n.6 ; lt = del ; n.1', 'list.size ; id * n.30 ; lt = del ; n.1', 'snd ; fst ; snd ; fst ; pairp = del ; n.0'])
+def test_rules_that_only_a_longer_list_or_a_tree_breaks(tmp_path, monkeypatch, rule):
+    prog = loaded(tmp_path, {'wrong': rule}, 'import lib.list\ngen n.6 : 0 -> 1\ngen n.30 : 0 -> 1\n\n')
+    assert try_rule(prog, Runtime(prog), prog.state.rules['wrong'])[0] == 'false'
+    monkeypatch.setattr(check, 'sized', lambda *_: iter(()))
+    assert try_rule(prog, Runtime(prog), prog.state.rules['wrong'])[0] == 'held'

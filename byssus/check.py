@@ -27,6 +27,8 @@ from .values import Name, show_inputs, show_value
 PROOF_SUFFIX = '_proof.chyp'
 RUNS = 60                 # of a rule, on inputs of any form
 ALIKE = 300               # and on few values, given more than once, with pairs and symbols among them
+LISTS = 300               # and on programs and lists
+SIZED = 36                # and on longer lists, and trees
 NEAR = 2000               # and on numbers near the ones in the rule: a false rule is often false only there
 SECONDS = 1.0             # for one input
 AGAIN = 5.0               # for the side that gave nothing in that time while the other did: a busy machine can stop for a second
@@ -407,6 +409,45 @@ def alike(rng: random.Random, n: int, runs: int) -> Iterator[list[Any]]:
         yield [rng.choice(pool) for _ in range(n)]
 
 
+def lists(rng: random.Random, n: int, runs: int) -> Iterator[list[Any]]:
+    """Programs, and lists of up to four items that end in 0. `samples` gives a program and such a list together once in many hundred times, and a rule
+    such as "it is the same to turn a list round before `list.map`" is false only there."""
+    programs = [*(('op', o) for o in ('fst', 'snd', 'pairp', 'add', 'sub', 'mul', 'eq', 'lt')), ('id', 0), ('const', 0), ('const', 1)]
+    items = [0, 1, 1, 2, 3, 5, -1, 'a', (1, 2), (2, 1), (0, 3)]
+
+    def one() -> Any:
+        r = rng.random()
+        if r < 0.4:
+            return rng.choice(programs)
+        if r < 0.9:
+            x: Any = 0
+            for _ in range(rng.choice([0, 1, 2, 2, 3, 3, 4])):
+                x = (rng.choice(items), x)
+            return x
+        return rng.choice(items)
+    for _ in range(runs):
+        yield [one() for _ in range(n)]
+
+
+def sized(rng: random.Random, numbers: list[int], n: int, runs: int) -> Iterator[list[Any]]:
+    """Lists about as long as a number in the rule says, and trees that go on to both sides. The others have up to four items, and few pairs inside one another."""
+    sizes = [k + d for k in numbers if 1 < k <= 100 for d in (-1, 0, 1)][:15] + [6, 10]
+
+    def tree(depth: int) -> Any:
+        return (tree(depth - 1), tree(depth - 1)) if depth else rng.choice([0, 1, 2])
+
+    def one(k: int) -> Any:
+        if k < 0:
+            return tree(8)
+        x: Any = 0
+        for _ in range(k):
+            x = (rng.choice([1, 2, 3]), x)
+        return x
+    for k in range(runs):
+        size = [*sizes, -1][k % (len(sizes) + 1)]
+        yield [one(size) if n == 1 or rng.random() < 0.6 else rng.choice([0, 1, 2, ('op', 'fst'), ('op', 'add')]) for _ in range(n)]
+
+
 def packed(args: list[Any]) -> Any:
     x: Any = args[-1] if args else 0
     for a in reversed(args[:-1]):
@@ -448,7 +489,9 @@ def try_rule(prog: Loaded, rt: Runtime, rule: Rule, runs: int = RUNS, close: int
     endless = ''
     inputs: Iterator[list[Any]] = (list(samples(rng, n)) for _ in range(runs if n else 1))
     if n:
-        inputs = chain(inputs, alike(random.Random(3), n, ALIKE), near(random.Random(1), numbers_in(prog, rule), n, close))
+        numbers = numbers_in(prog, rule)
+        inputs = chain(inputs, alike(random.Random(3), n, ALIKE), lists(random.Random(4), n, LISTS), sized(random.Random(5), numbers, n, SIZED),
+                       near(random.Random(1), numbers, n, close))
     for args in inputs:
         x = packed(args)
         try:
@@ -485,6 +528,10 @@ PROGRAMS = {'run': 1, 'checked': 1, 'nat.where': 3, 'nat.holds': 3, 'nat.steps':
             'list.where': 3, 'list.holds': 3, 'list.steps': 3, 'list.step': 2}
 
 
+# These stop on some inputs only. A side that runs a program on one more input than the other is not seen with a program that always stops
+SOMETIMES = [('if', (('op', 'fst'), (('op', 'fst'), ('op', 'stop')))), ('if', (('op', 'snd'), (('op', 'fst'), ('op', 'stop'))))]
+
+
 def runs_on_one_side(prog: Loaded, rt: Runtime, rule: Rule, runs: int = 200) -> bool:
     """Whether some program is run by one side and not by the other. The programs given here leave with `stop`, and that shows."""
     try:
@@ -505,7 +552,7 @@ def runs_on_one_side(prog: Loaded, rt: Runtime, rule: Rule, runs: int = 200) -> 
     def value() -> Any:
         r = rng.random()
         if r < 0.5:
-            return rng.choice([('op', 'stop'), ('op', 'stop'), ('op', 'fst'), ('op', 'add'), ('op', 'snd')])
+            return rng.choice([('op', 'stop'), ('op', 'stop'), ('op', 'fst'), ('op', 'add'), ('op', 'snd'), *SOMETIMES])
         return rng.randrange(-1, 4) if r < 0.9 else (value(), value())
     for _ in range(runs):
         x = packed([value() for _ in range(n)])

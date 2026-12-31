@@ -414,6 +414,9 @@ class Prover:
         if expr[0] == '-':
             rule = rule.converse()
         for m in match_rule(rule, g):
+            # a box of `g` may have other wires than the box of the rule with its name: here, a program that `run` gives one pair has one input
+            if any((len(m.domain.source(e)), len(m.domain.target(e))) != (len(g.source(f)), len(g.target(f))) for e, f in m.edge_map.items()):
+                continue
             if not want or want <= m.edge_image:
                 for h in dpo(rule, m):
                     yield h.codomain.copy()

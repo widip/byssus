@@ -1,6 +1,7 @@
 """Write a specialized program out as a chyp file."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -33,9 +34,12 @@ class Module:
     def boxes(self) -> int:
         return sum(f.body.num_edges() for f in self.functions)
 
-    def text(self, header: str) -> str:
+    def text(self, header: str, source: str = '') -> str:
         lines = ['# ' + h if h else '#' for h in header.splitlines()]
-        return ''.join(l + '\n' for l in lines) + bytes(items(written.text(self.found, as_list(self.name.encode())))).decode()
+        text = bytes(items(written.text(self.found, as_list(self.name.encode())))).decode()
+        if source and re.search(rf'^gen quote\.(?!{re.escape(self.name)}[ _])', text, re.M):         # a known input was a program, and its def is in the source
+            lines.append(f'import {source}')
+        return ''.join(l + '\n' for l in lines) + text
 
 
 def exported(prog: Any, name: str, origin: tuple[Any, ...], drop: bool = False) -> Module:
