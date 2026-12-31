@@ -190,7 +190,7 @@ Because the proof can then reach the instruction. `imulq` is a box with a defini
 what gcc and clang give us to read, so `optimize` and `equal` work on real compiler output, and the tests run it on a real processor.
 
 It is the only target so far because it is the processor that byssus is developed and tested on, and we took one all the way down
-before trying a second. Chyp, `run`, `check`, `specialize` and the general laws don't depend on it. About half of the Python and four fifths of the
+before trying a second. Chyp, `run`, `check`, `specialize` and the general laws don't depend on it. About half of the Python and two fifths of the
 library's rules do.
 
 | | What it would give | Where the proof stops | What it takes |
