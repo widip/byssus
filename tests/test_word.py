@@ -127,6 +127,29 @@ def test_the_rules_about_digits(name):
             assert left == right, (n, xs)
 
 
+@pytest.mark.parametrize('name', [*HAVE, DERIVED + 'shown', DERIVED + 'facts', DERIVED + 'uses'])
+def test_the_rules_hold_for_pairs_and_equal_inputs(name):
+    """A wire can hold a pair, which the boxes read as 0. `only_u` was false for two equal pairs, and no test with whole numbers could show it."""
+    prog, here = rules(name)
+    rt, tr, tried = Runtime(prog), Translator(prog), 0
+    tr.kinds()
+    tr.comp_branch['?'] = -1
+    for n in here:
+        rule, rnd = prog.state.rules[n], random.Random(n)
+        sides, k = [tr.translate('?', g) for g in (rule.lhs, rule.rhs)], len(rule.lhs.inputs())
+        some = (0, 1, -1, 2, 3, 7, 8, (1, 2), (0, 0), (0, 1), (1, (2, 3)))
+        few = itertools.product((0, 1, 2, (1, 2)), repeat=k) if k <= 4 else ()
+        mixed = ([rnd.choice(pool) for _ in range(k)] for _ in range(400 if k else 1) for pool in [[rnd.choice(some) for _ in range(rnd.choice((1, 2, 2, 3)))]])
+        for xs in itertools.chain(few, mixed):
+            x = xs[-1] if k else ()
+            for a in reversed(xs[:-1]):
+                x = (a, x)
+            left, right = (outcome(rt, side, x) for side in sides)
+            tried += 1
+            assert left == right, (n, xs)
+    assert tried or not here
+
+
 @pytest.mark.parametrize('n', [1, 2, 3, 7, 8, 16, 31, 32, 63, 64, 65, 100, 128])
 def test_the_last_n_bits_are_the_arithmetic(n):
     """What a register does, keep the last n bits and read them with a sign, and what twos.chyp says, for all numbers of n + 70 bits."""
