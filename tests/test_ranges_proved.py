@@ -1,0 +1,40 @@
+"""lib/x86/flags/derived/: each rule of lib/x86/flags/ranges.chyp, proved from the laws of whole numbers and of two's complement, for `x86.word`."""
+import os
+import re
+
+import pytest
+
+from byssus.check import check_file
+from byssus.kernel.matcher import find_iso
+from byssus.loader import load
+from byssus.specialize import PRELUDE
+
+HAVE = {'shown': 56, 'facts': 169, 'uses': 183, 'ranges': 85}
+
+
+def path(name):
+    return os.path.join(PRELUDE, 'x86', 'flags', name + '.chyp')
+
+
+@pytest.mark.parametrize('name', HAVE)
+def test_the_proofs(name):
+    r = check_file(path('derived/' + name))
+    assert r.ok and not r.assumed, (r.errors, r.assumed)
+    assert len({p.name for p in r.proofs}) == HAVE[name]
+
+
+def test_every_rule_is_proved_and_says_the_same():
+    given, proved = load(path('ranges')).state, load(path('derived/ranges')).state
+    here = re.findall(r'(?m)^(?:rule|rewrite) (\S+)', open(path('ranges')).read())
+    assert len(here) == 81 and here == [n for n in re.findall(r'(?m)^rewrite (\S+)', open(path('derived/ranges')).read()) if '.and_' not in n]
+    assert not re.search(r'(?m)^rule ', open(path('derived/ranges')).read())          # nothing is assumed there
+    for name in [*here, 'x86_between_def', 'x86_covers_def', 'x86_hint1_def', 'x86_hint2_def', 'x86_hint4_def']:
+        a, b = given.rules[name], proved.rules[name]
+        assert find_iso(a.lhs, b.lhs) and find_iso(a.rhs, b.rhs), name
+
+
+def test_the_size_is_written_once():
+    """64 is a definition, `x86.word`. The files for words of n bits don't name it, and the files for a register take it from there."""
+    for name in ('category/numbers/bounds', 'machine/bounds', 'machine/results', 'machine/limits', 'machine/word'):
+        assert 'n.64' not in open(os.path.join(PRELUDE, name + '.chyp')).read()
+    assert re.findall(r'(?m)^def .*', open(os.path.join(PRELUDE, 'x86', 'word.chyp')).read()) == ['def x86.word = n.64']

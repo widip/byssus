@@ -2,19 +2,24 @@
 (lib/x86/arithmetic/never.chyp). And `holding.never` and `holding.half`, with which `byssus compile` decides, against them at many sizes."""
 import itertools
 import os
+import random
 
 import pytest
 
 from byssus.backed import backend
-from byssus.check import check_file
-from byssus.loader import constant, load, prim_name, topological
+from byssus.check import check_file, outcome
+from byssus.loader import Translator, constant, load, prim_name, topological
 from byssus.runtime import Runtime
 from byssus.specialize import PRELUDE
 from byssus.x86 import holding
 from byssus.x86.moves import WORD
 
-NUMBERS = 'category/numbers/'
-HAVE = {NUMBERS + 'ranges': (18, 13), NUMBERS + 'twos': (26, 9), 'machine/word': (20, 5), 'x86/arithmetic/never': (10, 8)}
+NUMBERS, DERIVED = 'category/numbers/', 'x86/flags/derived/'
+HAVE = {NUMBERS + 'ranges': (18, 13), NUMBERS + 'twos': (26, 9), NUMBERS + 'bounds': (48, 20), 'machine/word': (20, 5), 'machine/bounds': (10, 16), 'machine/results': (6, 51),
+        'machine/limits': (9, 3),  'x86/arithmetic/never': (10, 8)}
+
+
+DIGITS = {'wrap', 'band', 'shr', 'shl', 'peek', 'x86_rem', 'x86_div'}         # what z3 has no whole numbers for, or takes too long about
 
 
 def path(name):
@@ -35,27 +40,40 @@ def rules(name):
     return prog, here
 
 
+def below(prog, name):
+    """The boxes in a rule, and in their definitions."""
+    seen, todo = set(), [prog.state.rules[name].lhs, prog.state.rules[name].rhs]
+    while todo:
+        g = todo.pop()
+        for box in {str(g.edge_data(e).value) for e in g.edges()} - seen:
+            seen.add(box)
+            todo += [prog.defs[box]] if box in prog.defs else []
+    return seen
+
+
 # ------------------------------------------------------------ the rules, for all whole numbers at once
-@pytest.mark.parametrize('name', [NUMBERS + 'ranges', NUMBERS + 'twos'])
+@pytest.mark.parametrize('name', [NUMBERS + 'ranges', NUMBERS + 'twos', NUMBERS + 'bounds', 'machine/bounds', 'machine/results', 'machine/limits', DERIVED + 'shown', DERIVED + 'facts', DERIVED + 'uses'])
 def test_the_rules_hold_for_all_whole_numbers(name):
-    """z3 with whole numbers that have no size. `mod` is what is left over: x = q * m + r, and r from 0 to m - 1."""
+    """z3 with whole numbers that have no size. `mod` is what is left over: x = q * m + r, with r from 0 to m - 1, or from m + 1 to 0; and 0 if m is 0."""
     z3 = pytest.importorskip('z3')
     prog, here = rules(name)
+    here = [n for n in here if not DIGITS & below(prog, n)]          # the others: the next test
     assert here
     for n in here:
         known, rests = [], {}
 
-        def mod(x, m):
+        def parts(x, m):
             key = z3.simplify(x, som=True).sexpr(), z3.simplify(m, som=True).sexpr()
             if key not in rests:
                 q, r = z3.Int(f'q{len(rests)}'), z3.Int(f'r{len(rests)}')
                 known.append(z3.Implies(m > 0, z3.And(x == q * m + r, r >= 0, r < m)))
-                known.append(m > 0)                      # so it is in these rules: the next check says so
-                sure.append(m > 0)
-                rests[key] = r
+                known.append(z3.Implies(m < 0, z3.And(x == q * m + r, r <= 0, r > m)))
+                known.append(z3.Implies(m == 0, z3.And(q == 0, r == 0)))
+                rests[key] = q, r
             return rests[key]
         yes = lambda c: z3.If(c, z3.IntVal(1), z3.IntVal(0))
-        do = {'add': lambda x, y: x + y, 'sub': lambda x, y: x - y, 'mul': lambda x, y: x * y, 'mod': mod,
+        do = {'add': lambda x, y: x + y, 'sub': lambda x, y: x - y, 'mul': lambda x, y: x * y, 'mod': lambda x, m: parts(x, m)[1],
+              'div': lambda x, m: parts(x, m)[0],
               'eq': lambda x, y: yes(x == y), 'lt': lambda x, y: yes(x < y), 'ite': lambda c, x, y: z3.If(c != 0, x, y)}
 
         def value(g, given):
@@ -71,18 +89,42 @@ def test_the_rules_hold_for_all_whole_numbers(name):
                     out = xs * 2 if box == 'copy' else [] if box == 'del' else [do[box](*xs)]
                 v.update(zip(g.target(e), out))
             return [v[o] for o in g.outputs()]
-        rule, sure = prog.state.rules[n], []
+        rule = prog.state.rules[n]
         given = z3.Ints(' '.join(f'x{i}' for i in range(len(rule.lhs.inputs())))) if rule.lhs.inputs() else []
         left, right = value(rule.lhs, given), value(rule.rhs, given)
         s = z3.Solver()
         s.set('timeout', 20_000)
-        if sure:
-            s.push()
-            s.add(z3.Not(z3.And(*sure)))
-            assert s.check() == z3.unsat, n
-            s.pop()
         s.add(*known, z3.Or(*(z3.simplify(a - b, som=True) != 0 for a, b in zip(left, right)), False))
         assert s.check() == z3.unsat, n
+
+
+EDGES = [0, 1, 2, 3, 5, 7, 8, 15, 16, 31, 32, 63, 64, 65, 127, 128, 255, 256, 2**31 - 1, 2**31, 2**32, 2**62, 2**63 - 1, 2**63, 2**64 - 1, 2**64, 2**64 + 3]
+
+
+@pytest.mark.parametrize('name', ['machine/bounds', 'machine/results', DERIVED + 'facts', DERIVED + 'uses'])
+def test_the_rules_about_digits(name):
+    """All small numbers, and random ones near the edges of words. A premise is seldom true for random numbers: so wires often get the same or the next one."""
+    prog, here = rules(name)
+    here = [n for n in here if DIGITS & below(prog, n)]
+    assert here
+    rt, tr = Runtime(prog), Translator(prog)
+    tr.kinds()
+    tr.comp_branch['?'] = -1
+    rnd = random.Random(1)
+    for n in here:
+        rule = prog.state.rules[n]
+        sides, k = [tr.translate('?', g) for g in (rule.lhs, rule.rhs)], len(rule.lhs.inputs())
+        small = range(-2, 9) if k <= 3 else ()
+        near = [[] for _ in range(1500 if k else 0)]
+        for xs in near:
+            for _ in range(k):
+                xs.append(xs[-1] + rnd.choice((-1, 0, 0, 1, 2)) if xs and rnd.random() < .5 else rnd.choice(EDGES) * rnd.choice((1, 1, -1)) + rnd.choice((-1, 0, 0, 1)))
+        for xs in itertools.chain(itertools.product(small, repeat=k), near):
+            x = xs[-1] if k else ()
+            for a in reversed(xs[:-1]):
+                x = (a, x)
+            left, right = (outcome(rt, side, x) for side in sides)
+            assert left == right, (n, xs)
 
 
 @pytest.mark.parametrize('n', [1, 2, 3, 7, 8, 16, 31, 32, 63, 64, 65, 100, 128])

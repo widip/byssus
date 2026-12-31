@@ -250,7 +250,7 @@ PRELUDE = HOME.parent.parent / 'byssus' / 'prelude'
 
 
 def test_the_whole_prelude_is_there_without_files(ask, tmp_path):
-    files = sorted(PRELUDE.rglob('*.chyp'))
+    files = sorted(p for p in PRELUDE.rglob('*.chyp') if 'derived' not in p.parts)
     assert len(files) > 100
     for path in files:
         name = '.'.join(path.relative_to(PRELUDE).with_suffix('').parts)

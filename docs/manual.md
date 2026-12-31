@@ -404,7 +404,10 @@ a number from `lo` to `hi`, and a rule that needs a range asks for it first, `it
 In a branch, x becomes `x86_when_less (x, c)`: x if `x < c`, and otherwise a number that is less than c. Where the test is true
 that is x, so `path_less` may put it there, and its range is known without looking at the test. In the assembly it is x again.
 
-The rules are tested, not proved. Ranges are only followed inside a loop's body or a function, not from one round of a loop to the next, and there
+The rules are proved in `x86/flags/derived/ranges.chyp`, from the laws of whole numbers and of two's complement for words of any size
+(`category/numbers/bounds.chyp`, `machine/bounds.chyp`, `machine/results.chyp`). The size of a register comes in as `x86.word` (`x86/word.chyp`).
+Some small laws stay assumed, such as "if a <= b and b <= c, then a <= c": z3 proves those about whole numbers, and those about digits are tried on many
+numbers (`tests/test_word.py`). Ranges are only followed inside a loop's body or a function, not from one round of a loop to the next, and there
 is no option yet to say that an argument is in a range: test it in the function.
 
 ### The same code at two levels
@@ -466,7 +469,7 @@ imports them in the order they are tried:
 | `x86/memory/overlap.chyp` | a load does not see a store to another place, and boxes that say that places are apart |
 | `x86/flags/tests.chyp` | choices that are already made |
 | `x86/flags/choices.chyp` | the same test twice, minimum and maximum |
-| `x86/flags/ranges.chyp` | tests, cuts and masks that a known range makes needless |
+| `x86/flags/ranges.chyp` | tests, cuts and masks that a known range makes needless (proved in `x86/flags/derived/`) |
 | `x86/flags/paths.chyp` | what a test has shown, in its branches |
 | `x86/vector/lanes.chyp` | taking a lane out of two that were just joined |
 | `x86/arithmetic/sums.chyp` | sums in any order are equal |

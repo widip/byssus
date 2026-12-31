@@ -28,7 +28,7 @@ def order(moves: list[Move]) -> list[tuple[str, Move]]:
     return steps
 
 
-WORD = 64                                        # the bits of a register: x86.word in lib/x86/arithmetic/never.chyp. holding.py gets it as an input
+WORD = 64                                        # the bits of a register: x86.word in lib/x86/word.chyp. holding.py gets it as an input
 PARTS = {'x86.movsbq': 8, 'x86.movswq': 16, 'x86.movslq': 32}      # the lower bits of a number, with their sign -> how many bits
 SPANS = {'x86.andq': 1, 'x86.orq': 2, 'x86.xorq': 3, 'x86.addq': 4, 'x86.subq': 5, **PARTS}      # as holding.span takes them
 

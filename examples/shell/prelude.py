@@ -23,6 +23,8 @@ def plain(text: str) -> str:
 def write(folder: Path) -> None:
     names, texts, at = '', [], 0
     for path in sorted(PRELUDE.rglob('*.chyp'), key=lambda p: p.relative_to(PRELUDE).as_posix()):
+        if 'derived' in path.parts:          # proofs of rules that other files have: a third of the text, and no program needs them
+            continue
         texts.append(letters(plain(path.read_text())))
         names += f'lib/{path.relative_to(PRELUDE).as_posix()} {at} {at + len(texts[-1])}\n'
         at += len(texts[-1])

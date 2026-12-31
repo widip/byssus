@@ -10,7 +10,7 @@ from byssus.specialize import PRELUDE
 
 @pytest.mark.parametrize('name, proved, tested', [
     ('symmetric/laws', 6, 0), ('products/comonoid', 1, 4), ('products/pair', 2, 2), ('lens/pair', 6, 0), ('lens/word', 3, 0),
-    ('traced/turned', 1, 0), ('numbers/induction', 0, 9), ('numbers/order', 0, 16), ('../machine/limits', 0, 2), ('numbers/counting', 0, 3), ('numbers/counting_laws', 0, 5),
+    ('traced/turned', 1, 0), ('numbers/induction', 0, 9), ('numbers/order', 0, 16), ('../machine/limits', 9, 3), ('numbers/counting', 0, 3), ('numbers/counting_laws', 0, 5),
     ('numbers/counted_laws', 0, 5)])
 def test_the_laws(name, proved, tested):
     r = check_file(str(pathlib.Path(PRELUDE, 'category', name + '.chyp')))
