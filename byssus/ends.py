@@ -156,7 +156,7 @@ def erasable(codes: dict[str, Any], hidden: dict[str, Any]) -> tuple[dict[str, s
 
     `hidden` has, for each definition that throws away results inside, a program that gives those too:
     they are not worked out when it runs, but a proof can open the definition and find them."""
-    bad = not_known_to_end(codes, only_calls=True)
+    bad = not_known_to_end({**codes, **hidden}, only_calls=True)         # a definition may erase a call to itself
     found = deeply(all_erasable, codes, hidden, bad)
     if found is None:
         return dict.fromkeys(codes, WHY[9]), {n: set() for n in codes}

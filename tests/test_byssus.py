@@ -346,6 +346,20 @@ def test_specialize_writes_a_checked_proof(work, file, name, known, meaning):
     assert meaning is None or r.meaning == f'out = {meaning}'
 
 
+def test_specialize_a_program_that_looks_into_a_symbol(work):
+    """The new file says where `symsize` and `symbyte` come from, and gives each as many inputs as it takes."""
+    (work / 'letters.chyp').write_text("""import lib.run
+import lib.string
+def last = id * (copy ; id * (symsize ; id * n.1 ; sub) ; symbyte) ; add
+def size = id * symsize ; add
+""")
+    for name in ('last', 'size'):
+        assert main(['specialize', str(work / 'letters.chyp'), name, 'n.5', '--as', f'out_{name}']) == 0
+    rt = Runtime(load(str(work / 'out_last.chyp')))
+    assert not rt.prog.errors and rt.call('out_last', ['abc']) == 5 + ord('c')
+    assert Runtime(load(str(work / 'out_size.chyp'))).call('out_size', ['abc']) == 8
+
+
 def test_a_changed_program_loses_its_proof(work):
     assert main(['specialize', str(work / 'power.chyp'), 'power', 'n.3', '--as', 'out', '--no-check']) == 0
     path = work / 'out.chyp'

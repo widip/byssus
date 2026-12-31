@@ -47,7 +47,7 @@ class Module:
         lines.append('')
         consts = sorted(l for l in labels if l.split('.')[0] in ('n', 's', 'quote') and '.' in l)
         lines += [f'gen {l} : 0 -> 1' for l in consts]
-        lines += ['gen stop : 1 -> 1'] * ('stop' in labels)
+        lines += [f'gen {l} : {n} -> 1' for l, n in (('stop', 1), ('symsize', 1), ('symbyte', 2)) if l in labels]
         lines += [f'gen {f.name} : {f.inputs} -> 1' for f in self.functions]
         lines.append('')
         for f in self.functions:
@@ -163,7 +163,7 @@ class Exporter:
         for k, (tag, arg), used in worked_out(blk, self.ends)[0]:
             if tag == 'op':
                 op, s = arg
-                if op in ('fst', 'snd', 'pairp', 'body', 'dyn', 'stop'):
+                if op in ('fst', 'snd', 'pairp', 'body', 'dyn', 'stop', 'symsize'):
                     if op == 'body':
                         raise Unsupported('the specialized program looks up definitions while it runs')
                     ins = [self.shape(d, s, env)]

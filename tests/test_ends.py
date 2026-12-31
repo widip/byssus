@@ -65,6 +65,28 @@ def test_copying_is_fine(write):
                              + 'rewrite two : forever ; copy = forever * forever by copy_forever\n'))
 
 
+def test_a_definition_that_erases_a_call_to_itself(write):
+    """Such a call has to run too, unless it gets a smaller input."""
+    path = write('own.chyp', """import lib.run
+gen n.1 : 0 -> 1
+gen loop : 1 -> 1
+gen one : 1 -> 1
+gen two : 1 -> 1
+gen down : 1 -> 1
+gen quote.down.end : 0 -> 1
+gen quote.down.more : 0 -> 1
+def loop = copy ; loop * id ; del * id
+def one = copy ; two * id ; del * id
+def two = one
+def down.end = id
+def down.more = copy ; (id * n.1 ; sub ; down) * id ; del * id
+def down = copy ; (n.1 * id ; lt) * id ; (id * quote.down.more * quote.down.end ; ite) * id ; run
+""")
+    prog = load(path)
+    assert not prog.errors
+    assert {n: len(es) for n, es in prog.stays.items()} == {'loop': 1, 'one': 1}
+
+
 @pytest.mark.parametrize('rule, why', [
     ('run ; del = del * del', 'runs a program that it gets'),
     ('quote.forever.one * id ; run ; del = del', 'calls forever.one'),
