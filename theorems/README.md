@@ -376,7 +376,7 @@ A shorter proof is not a proof of more: what rests on these is proved up to them
 | 31 | 418,169, 43 minutes to check | 265, 1.5 seconds |
 | 127 | about 10^20, not run | 1,033, 6 seconds |
 
-The two proofs for 31 are not in the library: `tools/mersenne.py` writes them, and those for other exponents. Both kinds of proof have arithmetic on constants on trust, such as 14 mod 7 = 0, one rule for each fact
+Neither kind is the shortest: proofs for 31 with 93,796 steps and with 91 are known to us, and this version doesn't write them yet. The two proofs for 31 are not in the library: `tools/mersenne.py` writes them, and those for other exponents. Both kinds of proof have arithmetic on constants on trust, such as 14 mod 7 = 0, one rule for each fact
 (632 for P = 127). Python works them out, and `tests/test_mersenne.py` does it again.
 
 The price is that nobody questions a granted theorem. Without its condition 1 < p this one looks as good, is false for p = 1, and Chyp accepts a proof of 0 = 1 in 29 steps:

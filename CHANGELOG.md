@@ -54,7 +54,7 @@ with proofs for the steps that changed it.
 - **26 known theorems are granted there: assumed, not proved by us.** Each has a file in `theorems/granted` with its source, what we have read of it, and a proof in another prover if there is one. All of
   them are proved elsewhere; none is a conjecture. Together they are 145 rules. `tools/check.py` in `theorems/` says which theorems rest on which of them, and our tests try them on real values.
   For 11 we have a proof of our own, at least in part. byssus uses none of them to change a program.
-- What a granted theorem saves: that 2^31 - 1 is prime takes 418,169 steps by trying divisors, and 265 with the test of Lucas and Lehmer granted. Erdos problem 1196 is stated and derived from three granted facts
+- What a granted theorem saves: that 2^127 - 1 is prime takes 1,033 steps with the test of Lucas and Lehmer granted. By trying divisors it would take more steps than any computer can write. Erdos problem 1196 is stated and derived from three granted facts
   of the paper that solved it.
   `tools/shorten.py` there shortens proofs that mostly copy and reorder.
 - `theorems/worlds`: programs that carry a state, such as memory, files or what was printed. A step on a part is a step on the whole, and steps on
