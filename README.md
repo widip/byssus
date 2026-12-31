@@ -178,7 +178,8 @@ You need Python, git and this repository. byssus doesn't have to be installed: t
     git clone https://github.com/akissinger/chyp /tmp/chyp
     PYTHONPATH=/tmp/chyp python tools/upstream_check.py examples/*/*_proof.chyp examples/linux/*_run.chyp
 
-It takes a few minutes, and all 15 files hold. For each one it says what is proved and how many rules that takes on trust. `--rules` prints them,
+All 15 files hold. It takes about 40 minutes on 4 cores, nearly all of it for the three files in `examples/assembly`, because Chyp reads the library's long proofs for each of them. The other 12 take a
+minute or two: start with `examples/basics/*_proof.chyp`. For each file it says what is proved and how many rules that takes on trust. `--rules` prints them,
 and they are for you to judge: a proof is as good as its rules. A rule such as `power5_spec` only gives a name to what the proof is about.
 
 The [script](tools/upstream_check.py) is ours, and short enough to read. Chyp judges the steps. The script gives it the imported files too,

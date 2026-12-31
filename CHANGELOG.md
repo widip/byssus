@@ -98,8 +98,11 @@ built once from `examples/shell`, and no second build was compared with it.
 - What is proved, what is only tested and what is assumed is in the [README](README.md#what-is-proved-and-what-is-not). The compiler around the rules is
   tested, not proved.
 - Native programs are for Linux on x86-64 only. Whole numbers of 64 bits, no floating point.
-- A native program stops with `a number does not fit in 64 bits` when a sum gets too large on the way, even if the end result would fit.
+- A native program stops with `a number does not fit in 64 bits` when a sum gets too large on the way, even if the end result would fit, and also where `wrap` would cut the number right after. An argument that
+  is too large gets the same message.
 - `compile` can refuse a correct program with `does not do what its diagrams say`, if its reader is wrong about the assembly. Please report it.
+- `optimize` and `byssus asm` can't read a file with a table of very many numbers, such as 1,000.
+- `specialize` of a definition with one input takes a known input as the first half of a pair. Its last line says so.
 - `optimize` takes one function at a time, and can take from seconds to many minutes. It refuses `/` and `%` of two variables of 32 bits, and `%` of two unsigned variables of 64 bits.
 - Specializing the supercompiler itself to an interpreter works in seconds with `mix`, as the manual does. With `smix` it had not ended after 4 minutes.
 - `byssus check` only tests the rules that you write yourself, so it can miss a false one, and a false rule proves anything. It names the rules that a proof rests on, and `--strict` exits with 1 for them.
