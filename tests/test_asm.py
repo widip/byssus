@@ -151,6 +151,15 @@ def test_the_calling_convention(work):
     assert rt.call('sysv_result', list(range(len(ORDER)))) == ORDER.index('rax')
 
 
+def test_a_result_that_is_a_constant(work, capsys):
+    """With every input known, no register of an input is left to read the new assembly back with."""
+    (work / 'c.s').write_text('five:\n\tmovl $5, %eax\n\tret\nminus:\n\tmovq %rdi, %rax\n\tsubq %rsi, %rax\n\tret\n')
+    for name, given, n in [('five', ['3'], 5), ('five', [], 5), ('minus', ['9', '4'], 5)]:
+        assert main(['optimize', str(work / 'c.s'), name, *given, '--as', 'known']) == 0
+        code = [c for c in (work / 'known.s').read_text().splitlines() if c.startswith('\t') and not c.startswith('\t.')]
+        assert code == [f'\tmovq\t${n}, %rax', '\tret'], code
+
+
 def test_what_cannot_be_written_is_refused(work, capsys):
     shutil.copy(f'{HERE}/compiled/O1.s', work / 'in.s')
     for name, why in [('look', 'still uses memory'), ('fib', 'not the last step')]:

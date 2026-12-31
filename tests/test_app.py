@@ -188,6 +188,16 @@ def test_todo_with_files_from_elsewhere(todo, tmp_path):
     assert todo('done', '2') == (0, '', '') and file.read_bytes() == b'a\r\nc\r\n'
 
 
+def test_todo_keeps_the_list_if_it_can_not_be_saved(todo, tmp_path):
+    file = tmp_path / 'todo.txt'
+    file.write_text('a\nb\n')
+    (tmp_path / 'todo.txt.new').mkdir()                        # so the second file can't be made
+    assert todo('done', '1') == (1, '', 'the list cannot be saved\n') and file.read_text() == 'a\nb\n'
+    (tmp_path / 'todo.txt.new').rmdir()
+    assert todo('done', '1') == (0, '', '') and file.read_text() == 'b\n'
+    assert [p.name for p in tmp_path.iterdir()] == ['todo.txt']
+
+
 def test_todo_with_a_long_list(todo, tmp_path):
     """The time grows with the list, not with its square: 20,000 things took 23 seconds before, and now a fraction of one."""
     things = [f'{i} something to do' for i in range(20000)]

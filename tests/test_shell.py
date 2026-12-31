@@ -156,6 +156,19 @@ def test_mistakes_in_a_file(ask, tmp_path):
     assert ask('fact.chyp', 'more')[0] == 2
 
 
+def test_import_as(ask, tmp_path):
+    """As in Chyp: what x defines gets a name that starts with a dot, so it does not clash, and nobody else can write it."""
+    (tmp_path / 'middle.chyp').write_text('import fact as deep\ngen n.4 : 0 -> 1\ngen add : 2 -> 1\ngen snd : 1 -> 1\ndef fact.end = snd ; n.4 * id ; add\n')
+    (tmp_path / 'user.chyp').write_text('import fact as r\nimport middle as m\ngen n.3 : 0 -> 1\ngen add : 2 -> 1\ndef fact = n.3 * id ; add\n')
+    assert ask('user.chyp', '-c', 'n.5 ; fact') == (0, 'n.8\n', '')
+    for name in ('r.fact', 'm.fact.end', 'm.deep.fact', 'deep.fact', 'fact.more'):
+        status, out, err = ask('user.chyp', '-c', 'n.5 ; ' + name)
+        assert (status, out) == (1, '') and f'{name} is not defined' in err
+        (tmp_path / 'bad.chyp').write_text((tmp_path / 'user.chyp').read_text() + f'def g = {name}\n')
+        assert f'Undefined term: {name}' in [e[2] for e in load(str(tmp_path / 'bad.chyp')).errors]
+        assert ask('bad.chyp', '-c', 'n.1')[2] == f'bad.chyp:6: {name} is not defined\n'
+
+
 def test_names(ask):
     assert ask('fact.chyp', '-c', ':names fact')[1] == 'fact : 1 -> 1\nfact.end : 1 -> 1\nfact.more : 1 -> 1\n'
 

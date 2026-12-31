@@ -110,7 +110,7 @@ def test_rules_at_the_edges_of_64_bits(folder):
             return 'stopped', e.args[0]
     count = 0
     for name, rule in prog.state.rules.items():
-        if not name.startswith(('pick_', 'turn_')):
+        if not name.startswith(('pick_', 'turn_')) or name.startswith('turn_copies_'):         # those are theorems about copying, from category/
             continue
         left, right = tr.translate('?', rule.lhs), tr.translate('?', rule.rhs)
         n = len(rule.lhs.inputs())

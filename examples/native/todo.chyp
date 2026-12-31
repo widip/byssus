@@ -10,6 +10,7 @@ import lib.io
 
 gen s.todo : 0 -> 1
 gen s.txt : 0 -> 1
+gen s.new : 0 -> 1
 gen s.done : 0 -> 1
 gen s.nothing_to_do : 0 -> 1
 gen s.there_is_nothing_to_add : 0 -> 1
@@ -38,6 +39,7 @@ gen quote.todo.choose : 0 -> 1
 gen quote.todo.unread : 0 -> 1
 gen quote.todo.unsaved : 0 -> 1
 gen quote.todo.saved : 0 -> 1
+gen quote.todo.replace : 0 -> 1
 gen n.m2 : 0 -> 1
 gen n.10 : 0 -> 1
 gen n.13 : 0 -> 1
@@ -45,6 +47,7 @@ gen n.32 : 0 -> 1
 gen n.46 : 0 -> 1
 
 let todo.file = (s.todo ; string.of) * (n.46 * (s.txt ; string.of) ; cons) ; list.join          # todo.txt
+let todo.second = (s.todo ; string.of) * (n.46 * (s.txt ; string.of) ; cons) * (n.46 * (s.new ; string.of) ; cons) ; id * list.join ; list.join          # todo.txt.new
 let todo.space = n.32 ; string.one
 let todo.newline = n.10 ; string.one
 def todo.line = id * n.10 ; list.add                                                           # string -> the same with the end of a line
@@ -82,7 +85,9 @@ def todo.new = unpair ; (todo.words ; copy ; (string.trim ; pairp) * id) * id ; 
 # ------------------------------------------------------------ todo done 2
 # (number . (things . world))
 def todo.missing = snd ; snd ; s.the_list_has_no_such_number * id ; todo.fail
-def todo.take = unpair3 ; copy * copy * id ; id * sw * id * id ; (sw ; id * (id * n.1 ; sub) ; list.take) * (sw ; list.skip) * id ; (list.join ; quote.todo.line * id ; list.map ; id * n.0 ; string.merge) * id ; todo.file * id * id ; app.save ; todo.end
+# The list without the thing goes to a second file, which then takes the place of the first. So if the disk is full, the list is still there
+def todo.replace = todo.second * todo.file * id ; app.rename ; todo.end                        # world
+def todo.take = unpair3 ; copy * copy * id ; id * sw * id * id ; (sw ; id * (id * n.1 ; sub) ; list.take) * (sw ; list.skip) * id ; (list.join ; quote.todo.line * id ; list.map ; id * n.0 ; string.merge) * id ; todo.second * id * id ; app.save ; (id * quote.todo.unsaved * quote.todo.replace ; ite) * id ; run
 # (number . (what is in the file . world))
 def todo.which = snd ; snd ; s.which_number_is_done * id ; todo.fail
 def todo.find = unpair3 ; id * string.lines * id ; copy * copy * id ; id * sw * id * id ; ((sw ; list.size * id ; lt) * quote.todo.missing * quote.todo.take ; ite) * pair3 ; run

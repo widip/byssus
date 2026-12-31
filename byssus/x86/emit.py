@@ -935,7 +935,12 @@ def naming(rules: Picks) -> Callable[[str, list[str]], str]:
             args = [last_32(args[0]), *args[1:]]
         if box in ('x86_low32', 'x86_zero32') and number(args[0]):
             return args[0] if box == 'x86_low32' else str(int(args[0]) % 2**32)
+        small = box == 'x86_and' and any(number(x) and 0 <= int(x) < 2**31 for x in args)
+        if small:                            # only the last 31 bits are kept, so cutting before or after changes nothing
+            args = [last_32(x) for x in args]
         out = whole(box, args)
+        if small:
+            short.add(out)
         if box in ('x86_low32', 'x86_zero32'):
             last[out] = args[0]
         elif box in BY_BITS and out not in sums and (cut := [last_32(x) for x in args]) != args:

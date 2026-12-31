@@ -28,7 +28,7 @@ def test_values_with_one_name_are_equal():
         digest = naming(rules)
         inputs = [[r.choice(edges) if r.random() < .5 else signed(r.getrandbits(64)) for _ in range(5)] for _ in range(2)]
         made = {f'input {i}': (vs, '') for i, vs in enumerate(inputs)}
-        for n in (0, 1, -1, 5, 2**31, 2**32 + 7):
+        for n in (0, 1, -1, 5, 65535, 2**31 - 1, 2**31, 2**32 + 7):
             made[str(n)] = [n] * 5, ''
         for _ in range(60):
             box = r.choice(r.choice([ONE, ONE, TWO, TWO, SHIFTS]))
@@ -57,6 +57,9 @@ def test_a_cut_of_a_cut_is_no_news():
     assert zero(sub32(x, y)) == zero(sub(x, y)) == zero(sub(low(x), zero(y)))
     assert low(sar32(x, '31')) == sar32(x, '31') == sar32(zero(x), '31')
     assert len({low(x), zero(x), x, sar32(x, '31'), digest('x86_shr32', [x, '31']), sub(x, y), sub32(x, y), sub(low(x), y)}) == 8
+    kept = digest('x86_and', [x, '65535'])
+    assert kept == low(kept) == digest('x86_and', ['65535', low(x)]) == low(digest('x86_and', ['65535', zero(x)]))
+    assert all(digest('x86_and', [low(x), n]) != digest('x86_and', [x, n]) for n in ('-1', str(2**32)))
     assert all(digest(b, [low(x), '3']) != digest(b, [x, '3']) for b in ('x86_sar64', 'x86_shr64'))
     assert low(digest('x86_and', [low(x), y])) == low(digest('x86_and', [x, zero(y)]))
     assert low(digest('x86_less', [low(x), low(y)])) != low(digest('x86_less', [x, y]))

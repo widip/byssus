@@ -169,7 +169,7 @@ def optimize(file: str, name: str, inputs: list[Any], out: str, pointers: Option
             with open(back, 'w') as f:
                 f.write(text)
             kept = writes and own_stack(frames(back, out))           # it may have put registers there, and numbers
-            again = deeply(lambda: rewrite(draw_asm(back, out, out + '_read', tmp, writes, reads, void=void, kept=kept, least=use.arguments - len(known)), out + '_read', [],
+            again = deeply(lambda: rewrite(draw_asm(back, out, out + '_read', tmp, writes, reads, void=void, kept=kept, least=max(0, use.arguments - len(known))), out + '_read', [],
                                            replace(use, pointers=left), apart))
             if not same_program(o.parts, again.parts, rules, reads or writes, left if writes else ()):
                 return False, o.chosen or again.chosen

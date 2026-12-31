@@ -97,7 +97,7 @@ def test_the_proofs_hold(tmp_path):
     shutil.copy(tmp_path / 'lib' / 'stateful_laws.chyp', path)
     report = check_file(str(path))
     assert report.ok, report.errors
-    assert not report.assumed and len(report.proofs) == 14
+    assert not report.assumed and len(report.proofs) == 16
 
 
 @pytest.mark.parametrize('name', ['sum', 'keep'])
