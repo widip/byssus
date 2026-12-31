@@ -24,17 +24,41 @@ let unpair = copy ; fst * snd
 # --- the type of pairs: taking apart and pairing again. Doing it twice is doing it once
 def type.pair = unpair ; cons
 gen run : 2 -> 1
+# --- A small language of programs. Each text below is assumed to run as it says, and can be copied and dropped, like any value. All other programs that are
+# spoken of here, also the partial evaluator and the ones that fixpoints need, are made from these nine, and what they do is proved.
+gen text.then : 2 -> 1      # first p, then q
+rule run_text.then : text.then * id ; run = sw * id ; id * run ; run
+rule copy_text.then : text.then ; copy = copy * copy ; id * sw * id ; text.then * text.then
+rule del_text.then : text.then ; del = del * del
+gen text.both : 2 -> 1      # what p gives and what q gives, as a pair
+rule run_text.both : text.both * id ; run = id * id * copy ; id * sw * id ; run * run ; cons
+rule copy_text.both : text.both ; copy = copy * copy ; id * sw * id ; text.both * text.both
+rule del_text.both : text.both ; del = del * del
+gen text.always : 1 -> 1      # this value, whatever comes in
+rule run_text.always : text.always * id ; run = id * del
+rule copy_text.always : text.always ; copy = copy ; text.always * text.always
+rule del_text.always : text.always ; del = del
+gen text.same : 0 -> 1      # what comes in
+rule run_text.same : text.same * id ; run = id
+rule copy_text.same : text.same ; copy = text.same * text.same
+rule del_text.same : text.same ; del = id0
+gen text.fst : 0 -> 1
+rule run_text.fst : text.fst * id ; run = fst
+rule copy_text.fst : text.fst ; copy = text.fst * text.fst
+rule del_text.fst : text.fst ; del = id0
+gen text.snd : 0 -> 1
+rule run_text.snd : text.snd * id ; run = snd
+rule copy_text.snd : text.snd ; copy = text.snd * text.snd
+rule del_text.snd : text.snd ; del = id0
+gen text.run : 0 -> 1      # (p . x) -> p on x
+rule run_text.run : text.run * id ; run = unpair ; run
+rule copy_text.run : text.run ; copy = text.run * text.run
+rule del_text.run : text.run ; del = id0
 # --- true and false are the programs that pick the first and the second of two inputs
 def yes = fst
 def no  = snd
-gen quote.yes : 0 -> 1
-gen quote.no  : 0 -> 1
-rule run_yes : quote.yes * id ; run = yes
-rule run_no  : quote.no * id ; run = no
-rule del_yes : quote.yes ; del = id0
-rule del_no  : quote.no ; del = id0
-rule copy_yes : quote.yes ; copy = quote.yes * quote.yes
-rule copy_no  : quote.no ; copy = quote.no * quote.no
+def quote.yes = text.fst
+def quote.no  = text.snd
 def ifte = id * cons ; run
 # --- figure 2.12: and, or, implies, by fixing one branch
 def and     = id * id * quote.no ; ifte
@@ -47,21 +71,27 @@ rule del_equal   : equal ; del = del * del
 rule equal_self  : copy ; equal = del ; quote.yes
 rule equal_truth : equal ; id * quote.yes ; equal = equal
 rule equal_pick  : equal ; id * quote.yes * quote.no ; ifte = equal
+gen text.equal : 0 -> 1
+rule run_text.equal : text.equal * id ; run = unpair ; equal
+rule copy_text.equal : text.equal ; copy = text.equal * text.equal
+rule del_text.equal : text.equal ; del = id0
+def fst.of   = id * text.fst ; text.then            # the text p -> the text of: p, then its first half
+def snd.of   = id * text.snd ; text.then
+def run.of   = text.both * text.run ; text.then
+def equal.of = text.both * text.equal ; text.then
 # --- figure 2.11: the type of truth values
 def type.truth = id * quote.yes ; equal ; id * quote.yes * quote.no ; ifte
 def later = unpair * id ; id * cons ; run      # (p . y), a -> run(p, (y . a))
-gen fill : 1 -> 1
-rule run_fill  : fill * id ; run = later
-rule copy_fill : fill ; copy = copy ; fill * fill
-rule del_fill  : fill ; del = del
+def fill = unpair ; sw ; (text.always * text.same ; text.both) * id ; text.then      # (p . y) -> the program that gives p the pair of y and what comes in
+gen text.fill : 0 -> 1
+rule run_text.fill : text.fill * id ; run = fill
+rule copy_text.fill : text.fill ; copy = text.fill * text.fill
+rule del_text.fill : text.fill ; del = id0
 # --- the partial evaluator, written [ ] in the book: program, first input -> program
 def pev = cons ; fill
 def self = copy ; pev
 def step = unpair ; id * unpair ; id * self * id ; id * cons ; run      # (p . (s . y)) -> run(p, ([s] s . y))
-gen quote.step : 0 -> 1
-rule run_step  : quote.step * id ; run = step
-rule copy_step : quote.step ; copy = quote.step * quote.step
-rule del_step  : quote.step ; del = id0
+def quote.step = ((text.same ; fst.of) * (((((text.same ; snd.of) ; fst.of) * ((text.same ; snd.of) ; fst.of) ; text.both) * text.fill ; text.then) * ((text.same ; snd.of) ; snd.of) ; text.both) ; run.of)
 def fix = quote.step * id ; pev ; self
 rule copy_equal : equal ; copy = copy * copy ; id * sw * id ; equal * equal
 rule no_not_yes : quote.no * quote.yes ; equal = quote.no
@@ -77,51 +107,27 @@ rule cases : copy * truth * copy ; copy * id * id * id * copy ; sw[0, 3, 4, 1, 5
   = copy * truth * copy ; sw[2, 0, 3, 1, 4] ; id * id * at.yes * id * at.no ; id * run * run ; ifte
 # --- both branches the same
 def same_both.f = snd
-gen quote.same_both.f : 0 -> 1
-rule copy_quote.same_both.f : quote.same_both.f ; copy = quote.same_both.f * quote.same_both.f
-rule del_quote.same_both.f : quote.same_both.f ; del = id0
-rule run_same_both.f : quote.same_both.f * id ; run = same_both.f
+def quote.same_both.f = text.snd
 # --- no truth value is its own negation
 def not_other.f = fst ; copy ; not * id ; equal
-gen quote.not_other.f : 0 -> 1
-rule copy_quote.not_other.f : quote.not_other.f ; copy = quote.not_other.f * quote.not_other.f
-rule del_quote.not_other.f : quote.not_other.f ; del = id0
-rule run_not_other.f : quote.not_other.f * id ; run = not_other.f
+def quote.not_other.f = (((text.same ; fst.of) * (text.snd ; text.always) ; equal.of) * (text.same ; fst.of) ; equal.of)
 # --- twice not
 def not_not.f = fst ; not ; not
-gen quote.not_not.f : 0 -> 1
-rule copy_quote.not_not.f : quote.not_not.f ; copy = quote.not_not.f * quote.not_not.f
-rule del_quote.not_not.f : quote.not_not.f ; del = id0
-rule run_not_not.f : quote.not_not.f * id ; run = not_not.f
+def quote.not_not.f = (((text.same ; fst.of) * (text.snd ; text.always) ; equal.of) * (text.snd ; text.always) ; equal.of)
 # --- not, as a choice
 def not_pick.f = fst ; not
-gen quote.not_pick.f : 0 -> 1
-rule copy_quote.not_pick.f : quote.not_pick.f ; copy = quote.not_pick.f * quote.not_pick.f
-rule del_quote.not_pick.f : quote.not_pick.f ; del = id0
-rule run_not_pick.f : quote.not_pick.f * id ; run = not_pick.f
+def quote.not_pick.f = ((text.same ; fst.of) * (text.snd ; text.always) ; equal.of)
 # --- "if b, then not b" says not b
 def if_then_not.f = fst ; copy ; id * not * quote.yes ; ifte
-gen quote.if_then_not.f : 0 -> 1
-rule copy_quote.if_then_not.f : quote.if_then_not.f ; copy = quote.if_then_not.f * quote.if_then_not.f
-rule del_quote.if_then_not.f : quote.if_then_not.f ; del = id0
-rule run_if_then_not.f : quote.if_then_not.f * id ; run = if_then_not.f
+def quote.if_then_not.f = ((text.same ; fst.of) * (((text.same ; fst.of) * (text.snd ; text.always) ; equal.of) * (text.fst ; text.always) ; text.both) ; run.of)
 # --- ((t . c) . (P . x))
 def against.g = unpair ; unpair * unpair ; id * id * id * copy ; id * (id * cons ; run) * id ; id * cons ; run
-gen quote.against.g : 0 -> 1
-rule copy_quote.against.g : quote.against.g ; copy = quote.against.g * quote.against.g
-rule del_quote.against.g : quote.against.g ; del = id0
-rule run_against.g : quote.against.g * id ; run = against.g
+def quote.against.g = (((text.same ; fst.of) ; fst.of) * ((((text.same ; fst.of) ; snd.of) * (((text.same ; snd.of) ; fst.of) * ((text.same ; snd.of) ; snd.of) ; text.both) ; run.of) * ((text.same ; snd.of) ; snd.of) ; text.both) ; run.of)
 def against = cons ; quote.against.g * id ; pev ; fix
 # --- P answers the opposite of what c says about it. Used for evaluators and for Goedel's sentence
 def opposite = fst ; flip
-gen quote.opposite : 0 -> 1
-rule copy_quote.opposite : quote.opposite ; copy = quote.opposite * quote.opposite
-rule del_quote.opposite : quote.opposite ; del = id0
-rule run_opposite : quote.opposite * id ; run = opposite
+def quote.opposite = (((text.same ; fst.of) * (text.fst ; text.always) ; equal.of) * (text.snd ; text.always) ; equal.of)
 def unlike = quote.opposite * id ; against             # c -> P
 # --- the program that always answers yes
 def always = del ; quote.yes
-gen quote.always : 0 -> 1
-rule copy_quote.always : quote.always ; copy = quote.always * quote.always
-rule del_quote.always : quote.always ; del = id0
-rule run_always : quote.always * id ; run = always
+def quote.always = (text.fst ; text.always)

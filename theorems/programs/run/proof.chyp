@@ -7,66 +7,54 @@ import relations.solutions.says
 import relations.pairs.says
 import relations.fixed.says
 
+# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
+def copy.turned = copy ; sw
+rewrite copy.turned_is : copy.turned
+  = copy ; sw by copy.turned_def
+  = copy by copy_comm
+
 rewrite dup.computes : computes ; copy
-  = same * copy * run * same * run ; sw * sw * id * id ; fork * id * fork * id ; then * then by simp(+nodefs, computes_def, dup.then, dup.fork, dup.run, dup.same)
-  = copy ; computes * computes by simp(+nodefs, computes_def)
+  = copy ; computes * computes by simp(+nodefs, +nobound, computes_def, dup.fork, dup.run, dup.same, dup.then)
 rewrite drop.computes : computes ; del
   = del by simp(+nodefs, computes_def, drop.then, drop.fork, drop.run, drop.same)
 rewrite dup.ends : ends ; copy
-  = right * left * right * run * all * left * run * all ; turn * id * turn * then * id * then ; id * id * sw * id * id ; id * and * id * and ; then * then by simp(+nodefs, ends_def, dup.then, dup.turn, dup.and, dup.right, dup.left, dup.run, dup.all)
-  = ends * ends by simp(+nodefs, ends_def)
+  = ends * ends by simp(+nodefs, +nobound, ends_def, dup.all, dup.and, dup.left, dup.right, dup.run, dup.then, dup.turn)
 rewrite drop.ends : ends ; del
   = id0 by simp(+nodefs, ends_def, drop.then, drop.turn, drop.and, drop.right, drop.left, drop.run, drop.all)
 # only(same) = same
 rewrite same_only : same ; only
-  = same * same ; copy * not ; id * then ; id * not ; and by only_def
-  = same * same * same ; id * id * not ; sw * id ; id * then ; id * not ; and by simp(+nodefs, dup.same)
-  = same * same ; id * not ; id * not ; and by same_then
-  = same * same ; and by not_not
-  = same ; copy ; and by simp(+nodefs, dup.same)
+  = same ; copy ; and by simp(+nodefs, +nobound, only_def, same_then, not_not, dup.same)
   = same by and_same
 # then(fork(x, same), left) = x
 rewrite chosen : id * same * left ; fork * id ; then
-  = id * same * all ; id * then ; and by fork_left
-  = id * all ; and by same_then
-  = id by and_all
+  = id by simp(+nodefs, +nobound, fork_left, same_then, and_all)
 # then(fork(x, same), right) = and(then(x, all), same)
 rewrite given : id * same * right ; fork * id ; then
   = id * all * same ; then * id ; and by fork_right
 # or(then(turn(fork(only(x), same)), fork(only(x), same)), same) = same
 rewrite fork_same_one : same * copy * same * same ; sw * sw * id ; only * id * id * only * id ; fork * id * fork ; turn * id * id ; id * sw ; then * id ; or
-  = same * copy * same * same ; sw * id * id * id ; only * id * only * only * id ; fork * fork * id ; turn * id * id ; then * id ; or by -same_only
-  = same * copy * same * same ; only * only * only * id * only ; sw * id * sw ; fork * fork * id ; turn * id * id ; then * id ; or by -same_only
-  = same * same * copy ; id * sw * id ; copy * only * id * only ; id * sw * sw ; only * id * only * id * id ; sw * sw * id ; fork * fork * id ; turn * id * id ; then * id ; or by simp(+nodefs, dup.same)
-  = same * del * same ; del * id by fork_one
-  = same * del by simp(+nodefs, drop.same)
+  = same * same * copy ; id * sw * id ; copy * only * id * only ; id * sw * sw ; only * id * only * id * id ; sw * sw * id ; fork * fork * id ; turn * id * id ; then * id ; or by simp(+nodefs, +nobound, same_only, dup.same)
+  = same * del by simp(+nodefs, +nobound, fork_one, drop.same)
 # then(only(x), computes(y)) = then(fork(then(only(x), y), only(x)), run)
 rewrite computes_after : only * computes ; then
-  = only * same * id * run ; id * sw * id ; id * fork * id ; id * then ; then by computes_def
-  = only * same * id * run ; id * sw * id ; id * fork * id ; then * id ; then by -then_assoc
-  = same * copy * run * id ; sw * id * sw ; only * id * only * id * id ; id * sw[2, 1, 0] * id ; then * then * id ; fork * id ; then by fork_after
-  = copy * run * id ; id * sw[2, 1, 0] ; only * id * id * only ; id * id * sw ; then * id * id ; fork * id ; then by then_same
+  = only * same * id * run ; id * sw * id ; id * fork * id ; then * id ; then by simp(+nodefs, +nobound, computes_def, then_assoc)
+  = copy * run * id ; id * sw[2, 1, 0] ; only * id * id * only ; id * id * sw ; then * id * id ; fork * id ; then by simp(+nodefs, +nobound, fork_after, then_same)
 # or(computes(x), computes(or(x, y))) = computes(or(x, y))
 rewrite computes_all : copy * id ; computes * or ; id * computes ; or
   = copy * id ; id * sw ; computes * or ; id * computes ; or by or_turn
   = copy * id ; sw[1, 2, 0] ; computes * or ; id * computes ; or by copy_comm
   = sw ; id * copy ; or * computes ; computes * id ; or by -or_turn
-  = sw ; id * copy * same * run ; or * fork * id ; computes * then ; or by computes_def
-  = sw ; same * id * run * copy * same * run ; id * id * sw * id * id * id ; id * or * id * fork * id ; sw * id * id * id ; fork * id * then ; then * id ; or by computes_def
-  = sw ; same * id * run * copy * same ; id * id * sw * id * id ; id * or * copy * fork ; sw * id * sw ; fork * id * then ; then * id ; or by simp(+nodefs, dup.run)
-  = same * copy * id * same * run ; id * sw[2, 0, 1] * id * id ; id * or * fork * id ; sw * id * id ; fork * id * id ; or * id ; then by -then_or
+  = same * copy * id * same * run ; id * sw[2, 0, 1] * id * id ; id * or * fork * id ; sw * id * id ; fork * id * id ; or * id ; then by simp(+nodefs, +nobound, computes_def, then_or, dup.run)
   = same * same * copy * id * run ; sw[3, 0, 1, 4, 2] * id ; fork * id * or * id ; id * sw * id ; id * fork * id ; or * id ; then by or_turn
   = same * same * copy * id * run ; sw[2, 0, 1] * sw * id ; fork * id * or * id ; id * sw * id ; id * fork * id ; or * id ; then by copy_comm
   = same * left * copy * same * right * id * run ; sw[2, 0, 1] * sw[1, 3, 0, 2] * id ; fork * turn * id * or * turn * id ; id * sw[2, 0, 1] * id * id ; id * then * then * id ; id * and * id ; or * id ; then by fork_def
   = same * same * right * copy * left * run * id ; sw[3, 0, 1, 2] * sw[1, 3, 0, 2] ; fork * id * turn * turn * or * id ; id * id * id * sw * id ; id * then * then * id ; id * and * id ; or * id ; then by -and_turn
   = left * same * right * same * right * copy * left * run * id ; id * id * sw[3, 0, 1, 2] * sw[1, 3, 0, 2] ; turn * id * id * turn * id * turn * turn * or * id ; sw[2, 0, 1] * id * id * id * sw * id ; then * then * then * then * id ; and * and * id ; or * id ; then by fork_def
   = same * right * left * same * right * copy * left * run * id ; id * id * id * sw[2, 0, 1] * sw[1, 3, 0, 2] ; id * turn * turn * id * id * turn * turn * or * id ; id * id * sw * id * id * sw * id ; then * then * then * then * id ; and * and * id ; or * id ; then by -and_turn
-  = same * right * left * left * copy * run * id ; id * id * id * sw * sw[2, 0, 1] ; id * turn * turn * id * turn * or * id ; id * id * sw * sw * id ; then * then * then * id ; copy * id * id * id ; id * sw * id * id ; and * and * id ; or * id ; then by simp(+nodefs, dup.then, dup.same, dup.turn, dup.right)
-  = same * right * left * left * copy * run * id ; id * id * id * sw * sw[2, 0, 1] ; id * turn * turn * id * turn * or * id ; id * id * sw * sw * id ; then * then * then * id ; id * or * id ; and * id ; then by -over_or
+  = same * right * left * left * copy * run * id ; id * id * id * sw * sw[2, 0, 1] ; id * turn * turn * id * turn * or * id ; id * id * sw * sw * id ; then * then * then * id ; id * or * id ; and * id ; then by simp(+nodefs, +nobound, over_or, dup.right, dup.same, dup.then, dup.turn)
   = same * right * left * left * copy * id * run ; id * id * id * sw[3, 2, 0, 1] * id ; id * turn * turn * or * turn * id * id ; id * id * sw * sw * id ; then * then * then * id ; id * or * id ; and * id ; then by or_turn
-  = same * right * left * left * copy * id * run ; id * id * id * sw[3, 1, 0, 2] * id ; id * turn * turn * or * turn * id * id ; id * id * sw * sw * id ; then * then * then * id ; id * or * id ; and * id ; then by copy_comm
-  = same * right * left * copy * id * run ; id * id * id * sw[2, 0, 1] * id ; id * turn * turn * or * id * id ; id * id * sw * id * id ; then * id * copy * id * id ; id * id * id * sw * id ; id * then * then * id ; id * or * id ; and * id ; then by simp(+nodefs, dup.turn, dup.left)
-  = sw ; same * right * id * left * copy * run ; id * id * id * sw * id * id ; id * turn * or * turn * id * id ; id * id * id * sw * id ; then * or * id * id ; id * then * id ; and * id ; then by -then_or
+  = sw ; same * right * left * left * id * copy.turned * left * run ; id * id * id * sw[1, 3, 0, 4, 2] * id ; id * turn * turn * id * id * turn * turn * id * id ; id * id * sw * id * id * sw * id ; then * then * then * then * id ; id * or * id * id ; id * or * id ; and * id ; then by simp(+nodefs, +nobound, copy.turned_is, then_or, dup.left, dup.turn, copy_assoc)
+  = sw ; same * right * id * left * copy * run ; id * id * id * sw * id * id ; id * turn * or * turn * id * id ; id * id * id * sw * id ; then * or * id * id ; id * then * id ; and * id ; then by simp(+nodefs, +nobound, copy.turned_def, then_or, dup.left, dup.turn, copy_assoc)
   = sw ; left * id * same * copy * right * run ; id * id * sw * id * id * id ; turn * or * id * id * turn * id ; id * id * sw * id * id ; id * or * then * id ; sw * id * id ; then * id * id ; and * id ; then by -and_turn
   = sw ; id * same * copy * run ; id * sw * id * id ; or * id * id * id ; id * sw * id ; or * id * id ; fork * id ; then by -fork_def
   = same * copy * id * run ; sw[2, 0, 3, 1] * id ; id * id * or * id ; id * sw * id ; or * id * id ; fork * id ; then by or_turn
@@ -77,32 +65,21 @@ rewrite computes_all : copy * id ; computes * or ; id * computes ; or
   = or ; computes by or_same
 # or(same, then(turn(run), run)) = same
 rewrite step.1 : same * run * run ; id * turn * id ; id * then ; or
-  = same * run * run ; id * turn * only ; id * then ; or by -run_one
-  = same * run * run ; id * only * only ; id * turn * id ; id * then ; or by -run_one
+  = same * run * run ; id * only * only ; id * turn * id ; id * then ; or by simp(+nodefs, +nobound, run_one)
   = run * run * same ; only * only * id ; turn * id * id ; then * id ; or by -or_turn
   = run * same ; copy * id ; only * only * id ; turn * id * id ; then * id ; or by simp(+nodefs, dup.run)
-  = run * same ; del * id by only_one
-  = same by simp(+nodefs, drop.run)
+  = same by simp(+nodefs, +nobound, only_one, drop.run)
 # or(then(turn(computes(only(x))), computes(only(x))), same) = same
 rewrite computes_one : copy * same ; only * only * id ; computes * computes * id ; turn * id * id ; then * id ; or
   = copy * same ; id * sw ; only * id * only ; computes * id * computes ; turn * id * id ; sw * id ; id * then ; or by or_turn
-  = same * same * copy * run ; id * sw * sw ; id * only * id * id * only ; id * fork * id * computes ; id * then * id ; id * turn * id ; id * then ; or by computes_def
-  = same * run * same * copy ; id * turn * id * only * only ; id * id * sw * id ; id * id * fork * computes ; id * id * turn * id ; id * then * id ; id * then ; or by turn_then
-  = same * run * same * copy ; id * id * sw * id ; id * turn * only * id * only ; id * id * fork * computes ; id * id * turn * id ; id * id * then ; id * then ; or by then_assoc
+  = same * run * same * copy ; id * id * sw * id ; id * turn * only * id * only ; id * id * fork * computes ; id * id * turn * id ; id * id * then ; id * then ; or by simp(+nodefs, +nobound, computes_def, turn_then, then_assoc)
   = run * same * copy * same ; id * sw * sw ; turn * only * id * id * only ; id * fork * id * computes ; id * turn * id * id ; id * id * sw ; id * then * id ; then * id ; or by -or_turn
   = run * same * same * copy * run * run ; id * id * sw * sw * id ; turn * id * only * id * turn * only * id ; id * sw * id * sw * id ; id * fork * id * computes * then ; id * id * sw * id ; id * turn * id * or ; id * then * id ; then * id ; or by -step.1
   = run * same * run * run * copy * same ; id * id * sw[2, 0, 1] * sw ; turn * id * only * turn * id * id * only ; id * sw * id * id * sw ; id * fork * then * computes * id ; id * id * sw * id ; id * turn * id * or ; id * then * id ; then * id ; or by -or_turn
-  = run * same * run * run * copy * same ; id * id * sw[2, 0, 1] * sw ; turn * id * only * turn * id * id * only ; id * sw * id * id * sw ; id * fork * then * computes * id ; id * turn * id * id * id ; id * id * sw * id ; id * then * id * id ; then * id * id ; or * id ; or by -or_assoc
-  = run * same * run * copy * same ; id * id * sw * id * id ; turn * id * only * id * only * id ; id * sw * id * id * id ; copy * fork * id * computes * id ; id * sw * id * id * id ; id * turn * then * id * id ; id * id * sw * id ; id * then * id * id ; then * id * id ; or * id ; or by simp(+nodefs, dup.turn, dup.run)
-  = run * same * run * copy * same ; id * id * sw * id * id ; turn * id * only * id * only * id ; id * sw * id * id * id ; id * fork * id * computes * id ; id * turn * id * id * id ; id * id * sw * id ; id * then * id * id ; id * or * id ; then * id ; or by -then_or_right
+  = run * same * run * copy * same ; id * id * sw * id * id ; turn * id * only * id * only * id ; id * sw * id * id * id ; id * fork * id * computes * id ; id * turn * id * id * id ; id * id * sw * id ; id * then * id * id ; id * or * id ; then * id ; or by simp(+nodefs, +nobound, or_assoc, then_or_right, dup.run, dup.turn)
   = run * same * same * run * copy ; id * id * id * sw * id ; turn * id * id * only * id * only ; id * id * sw * id * id ; id * id * fork * id * computes ; id * id * turn * id * id ; id * id * id * sw ; id * id * then * id ; sw * id * id ; id * id * or ; id * then ; or by or_turn
   = same * run * run * same * copy ; id * turn * id * id * only * only ; id * id * id * sw * id ; id * id * id * fork * computes ; id * id * id * turn * id ; id * id * id * then ; id * id * or ; id * then ; or by or_turn
   = same * run * same * run * copy * same ; id * id * id * id * id * sw ; id * turn * then * only * id * only ; id * id * id * fork * computes ; id * id * id * turn * id ; id * id * id * then ; id * id * or ; id * then ; or by -same_then
   = same * run * same * same * copy * run ; id * id * id * sw * sw ; id * turn * id * only * then * only ; id * id * sw * sw ; id * id * fork * computes * id ; id * id * turn * id * id ; id * id * then * id ; id * id * or ; id * then ; or by -or_turn
-  = same * run * same * same * copy * run * same * run ; id * id * id * sw * id * id * id * id ; id * turn * id * only * id * only * id * then ; id * id * sw * sw * id * id ; id * id * fork * fork * id * id ; id * id * turn * then * id ; id * id * then * id ; id * id * or ; id * then ; or by computes_def
-  = same * run * same * same * copy * run * same * run ; id * id * id * sw * id * id * id * id ; id * turn * id * only * id * only * id * then ; id * id * sw * sw * id * id ; id * id * fork * fork * id * id ; id * id * turn * id * id * id ; id * id * then * id * id ; id * id * then * id ; id * id * or ; id * then ; or by -then_assoc
-  = same * run * same * same * copy * same * run ; id * id * id * sw * id * id * id ; id * turn * id * only * id * only * id * copy ; id * id * sw * sw * sw * id ; id * id * fork * fork * id * then ; id * id * turn * id * id * id ; id * id * then * id * id ; id * id * then * id ; id * id * or ; id * then ; or by simp(+nodefs, dup.run)
-  = same * run * same * same * copy * same * run ; id * id * id * sw * id * id * id ; id * turn * id * only * id * only * id * id ; id * id * sw * sw * id * id ; id * id * fork * fork * id * id ; id * id * turn * id * id * id ; id * id * then * id * id ; id * id * or * id ; id * id * then ; id * then ; or by -then_or
-  = same * del * run * same * run ; id * turn * then ; id * then ; or by fork_same_one
-  = same * del * run * run ; id * turn * id ; id * then ; or by same_then
-  = same * del by step.1
+  = same * run * same * same * copy * same * run ; id * id * id * sw * id * id * id ; id * turn * id * only * id * only * id * id ; id * id * sw * sw * id * id ; id * id * fork * fork * id * id ; id * id * turn * id * id * id ; id * id * then * id * id ; id * id * or * id ; id * id * then ; id * then ; or by simp(+nodefs, +nobound, computes_def, then_assoc, then_or, dup.run)
+  = same * del by simp(+nodefs, +nobound, step.1, same_then, fork_same_one)

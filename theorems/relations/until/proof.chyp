@@ -7,153 +7,97 @@ import relations.solutions.says
 import relations.repeat.says
 import relations.loops.says
 
-# A row of copies may be cut in two parts, and two blocks of it may change places.
-rewrite part.2 :
-  copy ; id * copy
-  = copy ; copy * id by -copy_assoc
-rewrite part.3 :
-  copy ; id * (copy ; id * (copy))
-  = copy ; id * (copy ; copy * id) by part.2
-  = copy ; (copy ; id * (copy)) * id by -copy_assoc
-rewrite last.1.3 :
-  copy ; id * (copy ; id * (copy))
-  = copy ; (copy ; id * (copy)) * id ; (sw[3, 0, 1, 2]) by copy_comm
-  = copy ; id * (copy ; id * (copy)) ; (sw[3, 0, 1, 2]) by -part.3
-rewrite last.2.2 :
-  copy ; id * (copy ; id * (copy))
-  = copy ; copy * copy by part.2
-  = copy ; copy * copy ; (sw[2, 3, 0, 1]) by copy_comm
-  = copy ; id * (copy ; id * (copy)) ; (sw[2, 3, 0, 1]) by -part.2
+# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
+def copy.turned = copy ; sw
+rewrite copy.turned_is : copy.turned
+  = copy ; sw by copy.turned_def
+  = copy by copy_comm
+def copy.crossed = copy ; sw
+rewrite copy.crossed_is : copy.crossed
+  = copy ; sw by copy.crossed_def
+  = copy by copy_comm
+
 rewrite dup.out : out ; copy
-  = all * copy * all * copy ; id * id * sw[2, 1, 0] * id ; id * only * only * id * only * only ; sw * id * sw * id ; then * id * then * id ; not * id * not * id ; sw * sw ; and * and by simp(+nodefs, dup.all, dup.and, dup.not, dup.only, dup.then, out_def)
-  = copy * copy ; id * sw * id ; out * out by simp(+nodefs, out_def)
+  = copy * copy ; id * sw * id ; out * out by simp(+nodefs, +nobound, out_def, dup.all, dup.and, dup.not, dup.only, dup.then)
 rewrite drop.out : out ; del
   = del * del by simp(+nodefs, drop.all, drop.and, drop.not, drop.only, drop.then, out_def)
 rewrite dup.until : until ; copy
-  = all * all * copy * copy ; id * sw * id * id * id ; id * only * id * copy * only * only ; id * id * id * only * copy * id * id ; sw * sw[2, 1, 0] * sw * id ; id * id * only * id * id * id * only * id ; id * sw * id * sw[1, 2, 0] * id ; id * then * id * id * then * id ; id * id * sw * id * id ; id * not * id * id * not * id ; id * sw * id * sw ; id * and * id * and ; loop * loop by simp(+nodefs, copy_assoc, dup.all, dup.and, dup.loop, dup.not, dup.only, dup.then, out_def, until_def)
-  = all * all * copy * copy ; id * sw * id * id * id ; id * only * id * copy * only * only ; sw * sw * sw * id ; id * id * only * id * id * copy * id ; id * sw * sw[1, 2, 0] * id * id ; id * then * id * only * id * only * id ; id * id * id * id * sw * id ; id * not * id * id * then * id ; id * sw * id * id * id ; id * and * id * not * id ; id * id * id * sw ; loop * id * and ; id * loop by copy_swap
-  = copy * copy ; id * sw * id ; until * until by simp(+nodefs, copy_assoc, out_def, until_def)
+  = all * copy * all * copy ; sw * sw[2, 0, 1] * id ; copy * id * only * only * id * only ; id * id * sw * id * id * id ; only * copy.turned * id * id * then * id ; id * sw[1, 2, 0] * id * id * id ; id * only * id * only * id * not * id ; id * sw * sw * sw ; id * id * then * id * and ; id * id * not * loop ; id * and * id ; loop * id by simp(+nodefs, +nobound, out_def, until_def, copy.turned_is, dup.all, dup.and, dup.loop, dup.not, dup.only, dup.then, copy_assoc)
+  = copy * copy ; id * sw * id ; until * until by simp(+nodefs, +nobound, copy.turned_def, out_def, until_def, copy_assoc)
 rewrite drop.until : until ; del
   = del * del by simp(+nodefs, copy_del_l, copy_del_r, drop.all, drop.and, drop.loop, drop.not, drop.only, drop.then, out_def, until_def)
 # until(x, y) = or(out(x, y), then(only(x), until(x, y)))
 rewrite until_open : until
   = copy * id ; only * out ; loop by until_def
   = copy * id ; only * out ; copy * copy ; sw[2, 0, 1] * id ; id * id * loop ; id * then ; or by loop_open
-  = copy * copy ; only * copy * id * id ; id * only * copy * id * id ; id * sw[1, 3, 0, 2] * id ; id * out * id * out ; sw * id * id ; id * id * loop ; id * then ; or by simp(+nodefs, copy_assoc, dup.only, dup.out)
-  = copy * copy ; only * copy * id * id ; id * id * sw * id ; id * out * copy * id ; id * id * only * out ; sw * id * id ; id * id * loop ; id * then ; or by copy_swap
-  = copy * copy ; sw * id * id ; copy * out * id ; id * sw * id ; only * id * copy * id ; id * id * only * out ; sw * id * id ; id * id * loop ; id * then ; or by copy_swap
-  = copy * copy ; id * sw * id ; out * copy * id ; id * only * until ; id * then ; or by -until_def
+  = copy * copy ; id * sw * id ; copy.turned * id * out ; copy * out * id ; id * sw * id ; only * id * only * id ; sw * id * id ; id * id * loop ; id * then ; or by simp(+nodefs, +nobound, copy.turned_is, dup.out, dup.only, copy_assoc)
+  = copy * copy ; id * sw * id ; out * copy * id ; id * only * until ; id * then ; or by simp(+nodefs, +nobound, copy.turned_def, until_def, copy_assoc)
 # then(turn(only(x)), out(x, y)) = not(all)
 rewrite out_gap : copy * id ; only * out ; turn * id ; then
-  = copy * all * only ; id * id * sw ; only * only * id * id ; id * sw * id ; turn * id * then ; id * id * not ; id * and ; then by out_def
-  = only * only * all ; copy * id * id ; id * sw * id ; turn * id * then ; id * id * not ; id * and ; then by simp(+nodefs, dup.only)
-  = only * all * only ; del * not * del by gap
-  = all * del * del ; not by simp(+nodefs, drop.only)
+  = only * only * all ; copy * id * id ; id * sw * id ; turn * id * then ; id * id * not ; id * and ; then by simp(+nodefs, +nobound, out_def, dup.only)
+  = all * del * del ; not by simp(+nodefs, +nobound, gap, drop.only)
 # then(turn(out(x, y)), only(x)) = not(all)
 rewrite out_gap_turn : copy * id ; id * sw ; out * only ; turn * id ; then
-  = copy * all * only ; id * sw * id ; only * id * only * id ; id * id * sw ; then * id * id ; not * id * id ; sw * id ; and * id ; turn * id ; then by out_def
-  = sw ; only * only * all ; id * copy * id ; id * id * sw ; id * then * id ; id * not * id ; and * id ; turn * id ; then by simp(+nodefs, dup.only)
-  = only * all * only ; del * not * del by gap_turn
-  = all * del * del ; not by simp(+nodefs, drop.only)
+  = sw ; only * only * all ; id * copy * id ; id * id * sw ; id * then * id ; id * not * id ; and * id ; turn * id ; then by simp(+nodefs, +nobound, out_def, dup.only)
+  = all * del * del ; not by simp(+nodefs, +nobound, gap_turn, drop.only)
 # or(then(turn(only(x)), until(x, y)), until(x, y)) = until(x, y)
 rewrite until_back : copy * copy ; only * copy * id * id ; id * id * sw * id ; turn * until * until ; then * id ; or
   = copy * copy ; id * id * sw ; only * copy * id * id ; sw[2, 3, 0, 1] * id ; until * turn * until ; id * then ; or by or_turn
-  = copy * copy ; id * id * sw ; only * copy * id * id ; sw[1, 3, 0, 2] * id ; until * turn * until ; id * then ; or by copy_comm
-  = copy * copy ; sw * sw ; copy * until * id ; id * sw * id ; only * id * until ; turn * id * id ; sw * id ; id * then ; or by copy_swap
-  = copy * copy ; sw * id * id ; copy * until * id ; id * sw * id ; only * id * until ; turn * id * id ; sw * id ; id * then ; or by copy_comm
+  = copy.turned * copy.turned ; sw[1, 3, 0, 2] ; until * copy * id ; id * only * until ; id * turn * id ; id * then ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy ; sw * id * id ; copy * until * id ; id * sw * id ; only * id * until ; turn * id * id ; sw * id ; id * then ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
   = copy * copy ; id * sw * id ; until * copy * copy ; id * only * copy * id * id ; id * id * id * sw * id ; id * turn * out * copy * id ; id * id * id * only * until ; id * id * id * then ; id * id * or ; id * then ; or by until_open
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * id * id * sw ; id * only * copy * id * id ; id * id * id * sw * id ; id * turn * out * copy * id ; id * id * id * only * until ; id * id * id * then ; id * id * or ; id * then ; or by copy_comm
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * id * id * sw ; id * only * copy * id * id ; id * turn * only * copy * id * id ; id * id * sw[1, 3, 0, 2] * id ; id * id * out * id * until ; id * id * id * then ; id * id * or ; id * then ; or by copy_swap
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * id * id * sw ; id * only * copy * id * id ; id * turn * only * copy * id * id ; id * id * id * sw[1, 2, 0] * id ; id * id * id * out * until ; id * id * sw * id ; id * id * id * then ; id * id * or ; id * then ; or by copy_comm
+  = copy * copy ; id * sw * id ; copy * id * copy.turned * copy.turned ; id * sw * id * sw * id ; until * only * out * copy * id ; id * turn * id * only * until ; id * id * id * then ; id * id * or ; id * then ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy ; id * sw * id ; until * copy * copy ; id * id * id * sw ; id * only * copy * id * id ; id * turn * only * copy * id * id ; id * id * id * sw[1, 2, 0] * id ; id * id * id * out * until ; id * id * sw * id ; id * id * id * then ; id * id * or ; id * then ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
   = copy * copy ; id * sw * id ; until * copy * copy ; id * only * copy * id * id ; id * turn * only * copy * id * id ; id * id * id * id * sw * id ; id * id * id * until * out ; id * id * then * id ; id * id * or ; id * then ; or by -or_turn
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * only * copy * id * id ; id * sw * id * id * id ; id * only * turn * copy * id * id ; id * id * id * id * sw * id ; id * id * copy * until * out ; id * sw * sw * id ; id * id * then * then ; id * then * id ; id * or ; or by then_or_right
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * only * copy * id * id ; id * turn * only * copy * id * id ; id * id * sw * id * id * id ; id * id * only * turn * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * until * out ; id * id * id * sw * id ; id * id * then * then ; id * then * id ; id * or ; or by simp(+nodefs, copy_assoc, dup.only, dup.turn)
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * only * copy * id * id ; id * turn * only * copy * id * id ; id * id * id * only * copy * id * id ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * id * until * turn * out ; id * id * then * then ; id * then * id ; id * or ; or by copy_swap
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * only * copy * id * id ; id * turn * only * copy * id * id ; id * id * id * id * sw * id ; id * id * id * until * copy * id ; id * id * then * only * out ; id * then * turn * id ; id * id * then ; id * or ; or by copy_swap
-  = copy * copy * all ; sw * id * id * id ; copy * until * copy * not ; id * id * sw[2, 0, 1] * id ; only * copy * del * id * id * id ; turn * only * copy * id * id * id ; id * sw[2, 0, 3, 1] * id * id ; id * del * id * id * until * id ; id * sw * id * id ; id * id * then * id ; sw * id * id ; id * then * id ; id * or ; or by out_gap
-  = copy * all * copy ; sw * sw * id ; copy * until * not * id ; id * sw * sw ; only * id * copy * id * id ; turn * id * only * until * id ; sw * id * id * id ; id * id * then * id ; id * then * id ; id * or ; or by simp(+nodefs, copy_del_l, copy_del_r)
-  = copy * copy ; id * sw * id ; until * copy * id ; id * only * copy * id ; id * turn * only * until ; id * id * then ; id * then ; or by or_none
-  = copy * copy ; sw * sw ; copy * until * id ; id * sw * id ; only * id * copy * id ; turn * id * only * until ; sw * id * id ; id * id * then ; id * then ; or by copy_comm
-  = copy * copy ; id * id * sw ; only * copy * id * id ; turn * only * copy * id * id ; id * id * sw[1, 2, 0] * id ; id * id * until * until ; id * sw * id ; id * id * then ; sw * id ; id * then ; or by last.1.3
+  = copy * copy ; id * sw * id ; copy * id * id * copy ; id * sw * sw * id ; copy * id * copy.turned * id * out ; id * sw * id * id * id * id ; until * only * only * copy * id * id ; id * id * sw * id * id * id ; id * turn * only * turn * until * id ; id * id * id * sw * id ; id * id * then * then ; id * then * id ; id * or ; or by simp(+nodefs, +nobound, copy.turned_is, then_or_right, dup.only, dup.turn, copy_assoc)
+  = copy * copy ; id * sw * id ; until * copy * copy ; id * only * copy * id * id ; id * turn * only * copy * id * id ; id * id * id * id * sw * id ; id * id * id * until * copy * id ; id * id * then * only * out ; id * then * turn * id ; id * id * then ; id * or ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = copy.turned * copy.turned ; id * sw * id ; until * copy * id ; id * copy * until ; id * only * only * id ; id * turn * then ; id * then ; or by simp(+nodefs, +nobound, copy_del_r, copy.turned_is, out_gap, or_none, copy_assoc)
+  = copy * copy ; id * id * sw ; only * copy * id * id ; turn * only * copy * id * id ; id * id * sw[1, 2, 0] * id ; id * id * until * until ; id * sw * id ; id * id * then ; sw * id ; id * then ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
   = copy * copy ; only * copy * id * id ; turn * only * copy * id * id ; id * id * id * sw * id ; id * id * until * until ; id * then * id ; then * id ; or by -or_turn
   = copy * id ; copy * until ; only * only * copy ; turn * then * id ; then * id ; or by simp(+nodefs, copy_assoc, dup.until)
-  = copy * id ; del * until by back_part
-  = until by simp(+nodefs, copy_del_l, copy_del_r)
+  = until by simp(+nodefs, +nobound, copy_del_l, back_part)
 # or(then(turn(until(x, y)), only(x)), turn(until(x, y))) = turn(until(x, y))
 rewrite until_turned : copy * copy ; id * sw * id ; until * copy * id ; turn * only * until ; then * turn ; or
-  = copy * copy ; id * sw * id ; until * copy * id ; turn * only * until ; id * turn * turn ; id * turn * id ; then * id ; or by -turn_turn
-  = copy * copy ; only * copy * id * id ; sw[1, 3, 0, 2] * id ; until * turn * until ; turn * turn * turn ; then * id ; or by copy_swap
-  = copy * copy ; only * copy * id * id ; id * id * sw * id ; turn * until * until ; then * turn ; turn * id ; or by -turn_then
-  = copy * copy ; only * copy * id * id ; id * id * sw * id ; turn * until * until ; then * id ; or ; turn by -turn_or
+  = copy * copy ; id * sw * id ; copy.turned * id * until ; id * sw * id ; until * only * turn ; turn * id * id ; then * id ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy ; only * copy * id * id ; id * id * sw * id ; turn * until * until ; then * id ; or ; turn by simp(+nodefs, +nobound, copy.turned_def, turn_turn, turn_then, turn_or, copy_assoc)
   = until ; turn by until_back
 # or(then(turn(until(x, y)), star(only(x))), turn(until(x, y))) = turn(until(x, y))
 rewrite until_rounds : copy * copy ; id * sw * id ; until * copy * id ; turn * only * until ; id * star * turn ; then * id ; or
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * id * id * sw ; turn * only * copy * id * id ; id * id * sw[1, 2, 0] * id ; id * star * until * until ; then * turn * turn ; or * del by simp(+nodefs, copy_del_l, copy_del_r, drop.turn, drop.until)
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * id ; id * id * id * sw * id ; id * copy * until * until ; id * id * id * turn * turn ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * id * id * copy * id ; id * id * id * sw * id * id ; id * id * id * then * id * id ; id * id * id * or * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by -any_in
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * only * copy * id * id * copy ; id * id * id * id * sw * id * id * id ; id * id * id * until * copy * id * id * id ; id * id * sw * id * sw * id * id ; id * id * turn * id * until * copy * id * id ; id * id * id * sw * id * sw * id ; id * id * id * turn * id * until * until ; id * id * id * then * turn * turn ; id * id * id * or * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, copy_assoc, dup.only, dup.turn, dup.until)
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * id * until * copy * id * copy ; id * id * turn * only * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * id * until * copy * id * id ; id * id * id * sw * id * sw * id ; id * id * id * turn * id * until * until ; id * id * id * then * turn * turn ; id * id * id * or * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by copy_swap
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * id * until * copy * id * copy ; id * id * id * id * sw * id * id ; id * id * turn * until * copy * id * id ; id * id * id * turn * only * copy * id * id ; id * id * id * id * id * id * sw * id ; id * id * id * then * until * until ; id * id * id * id * turn * turn ; id * id * id * or * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by copy_swap
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * id * until * copy * copy * id ; id * id * id * id * sw[1, 2, 0] * id ; id * id * turn * copy * id * id * until ; id * id * id * id * sw * id * id ; id * id * id * until * copy * id * turn ; id * id * id * turn * only * until * id ; id * id * id * then * turn * id ; id * id * id * or * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, copy_assoc)
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * id * until * copy * id * id ; id * id * id * id * sw * id ; id * id * turn * until * until ; id * id * id * turn * turn ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by until_turned
-  = copy * copy ; sw * id * id ; copy * until * copy ; id * sw[2, 0, 1] * id ; until * copy * turn * copy ; id * sw * sw * id ; turn * copy * until * id * id ; sw[2, 0, 3, 4, 1] * id ; only * id * turn * id * until ; id * inside * id * turn ; and * id * id ; star * id * id ; sw * id ; then * id ; or by last.1.3
-  = copy * id ; id * sw ; until * only ; turn * id ; copy * id ; id * copy * id ; id * id * copy * id ; id * id * id * sw ; id * inside * id * id ; id * sw * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, copy_assoc, dup.turn, dup.until)
-  = copy * id ; id * sw ; until * only ; turn * del by any_kept
-  = until ; turn by simp(+nodefs, copy_del_l, copy_del_r, drop.only)
+  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * id ; id * id * id * sw * id ; id * copy * until * until ; id * id * id * turn * turn ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * id * id * copy * id ; id * id * id * sw * id * id ; id * id * id * then * id * id ; id * id * id * or * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, +nobound, copy_del_l, drop.until, any_in, drop.turn)
+  = copy * copy ; id * sw * id ; copy * id * id * copy ; id * id * id * sw * id ; copy * id * id * id * id * copy ; id * id * sw * id * sw * id ; copy * copy.turned * id * id * id * id * id * copy ; sw * sw[2, 0, 1] * sw[1, 2, 0] * sw * id ; only * until * only * copy * id * id * until * until ; id * id * id * id * sw * id * id * id ; id * turn * id * until * until * turn * turn ; id * id * sw * id * id * id ; id * id * turn * id * turn * id * id ; sw * id * sw * id * id ; id * id * id * then * id * id ; id * id * id * or * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, +nobound, copy.turned_is, dup.until, dup.only, dup.turn, copy_assoc)
+  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * id * until * copy * copy * id ; id * id * id * id * sw[1, 2, 0] * id ; id * id * turn * copy * id * id * until ; id * id * id * id * sw * id * id ; id * id * id * until * copy * id * turn ; id * id * id * turn * only * until * id ; id * id * id * then * turn * id ; id * id * id * or * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = copy * copy ; sw * id * id ; copy.turned * until * copy ; id * sw * id * id ; only * turn * copy * id * copy ; id * id * id * sw[1, 2, 0] * id ; id * id * copy * id * id * until ; id * id * id * sw * id * id ; id * id * until * until * turn ; id * id * turn * turn * id ; sw * id * id * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, +nobound, copy.turned_is, until_turned, copy_assoc)
+  = copy * id ; id * sw ; until * only ; turn * id ; copy * id ; id * copy * id ; id * id * copy * id ; id * id * id * sw ; id * inside * id * id ; id * sw * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, +nobound, copy.turned_def, dup.until, dup.turn, copy_assoc)
+  = until ; turn by simp(+nodefs, +nobound, copy_del_r, any_kept, drop.only)
 # or(then(turn(until(x, y)), until(x, y)), then(turn(until(x, y)), out(x, y))) = then(turn(until(x, y)), out(x, y))
 rewrite until_end : copy * copy ; id * sw * id ; until * copy * copy ; id * id * sw * id ; turn * until * copy * copy ; id * id * id * sw * id ; then * until * out ; id * turn * id ; id * then ; or
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * id * sw * id ; turn * copy * id * copy * copy ; id * id * id * id * id * sw * id ; id * only * out * until * out ; id * loop * turn * id ; then * then ; or by until_def
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * id * out * copy * id * id ; id * id * id * id * sw * id ; id * loop * until * out ; then * turn * id ; id * then ; or by simp(+nodefs, copy_assoc)
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * star * out * copy * id * id ; id * id * id * id * sw * id ; id * then * until * out ; then * turn * id ; id * then ; or by loop_def
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * star * out * copy * id * id ; id * id * id * id * sw * id ; then * id * until * out ; then * turn * id ; id * then ; or by -then_assoc
+  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * star * out * copy * id * id ; id * id * id * id * sw * id ; then * id * until * out ; then * turn * id ; id * then ; or by simp(+nodefs, +nobound, until_def, loop_def, then_assoc, copy_assoc)
   = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * star * out * copy * copy * id ; id * id * id * id * sw[1, 2, 0] * id ; then * id * copy * id * id * out ; id * id * id * sw * id * id ; then * until * copy * id * id ; id * turn * only * until * id ; id * id * star * turn * id ; id * then * id * id ; id * or * id ; id * then ; or by -until_rounds
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * copy ; id * id * id * sw * id * id ; id * star * out * copy * id * copy ; id * id * id * sw * id * id * id ; then * id * copy * until * id * id ; id * id * id * sw * id * id ; then * only * turn * copy * id * id ; id * id * id * id * sw * id ; id * star * id * until * out ; id * sw * id * id ; id * then * turn * id ; id * or * id ; id * then ; or by simp(+nodefs, copy_assoc)
-  = copy * copy ; sw * id * id ; copy * until * copy ; id * sw * id * id ; only * turn * copy * id * copy ; id * id * sw * id * id * id ; star * id * copy * out * id * copy ; sw * sw[1, 2, 0] * id * sw ; then * copy * id * until * id * id ; sw * sw[1, 2, 0] * id * id ; only * then * turn * copy * id * id ; sw * id * id * sw * id ; id * star * id * until * out ; id * sw * id * id ; id * then * turn * id ; id * or * id ; id * then ; or by copy_comm
-  = copy * copy ; sw * id * id ; copy * until * copy ; id * sw * id * id ; only * turn * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; star * id * out * copy * id * copy ; sw * id * sw * id * sw ; then * id * copy * until * id * id ; id * id * id * sw * id * id ; then * only * turn * copy * id * id ; id * id * id * id * sw * id ; id * star * id * until * out ; id * sw * id * id ; id * then * turn * id ; id * or * id ; id * then ; or by copy_swap
-  = copy * copy ; sw * id * id ; copy * until * copy ; id * sw * id * id ; only * turn * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; star * id * out * copy * id * copy ; sw * id * sw * id * sw ; then * id * copy * until * id * id ; id * id * id * sw * id * id ; then * only * turn * copy * id * id ; id * id * id * sw[1, 2, 0] * id ; id * star * id * until * out ; id * sw * id * id ; id * then * turn * id ; id * or * id ; id * then ; or by copy_comm
-  = copy * copy ; sw * id * id ; copy * until * copy ; id * sw * id * id ; only * turn * copy * id * copy ; id * id * sw * id * id * id ; star * id * copy * until * id * copy ; sw * sw * sw * sw ; then * copy * out * turn * id * id ; sw * sw[1, 2, 0] * id * id ; only * then * id * copy * id * id ; sw * id * sw[1, 2, 0] * id ; id * star * id * until * out ; id * sw * id * id ; id * then * turn * id ; id * or * id ; id * then ; or by copy_swap
-  = copy * copy ; sw * id * id ; copy * until * copy ; id * sw * id * id ; only * turn * copy * id * copy ; id * id * sw * id * id * id ; star * id * copy * until * id * copy ; sw * id * id * sw * sw ; then * only * copy * id * turn * id * id ; id * sw[1, 3, 0, 4, 2] * id * id ; id * out * star * id * copy * id * id ; id * id * sw * sw[1, 2, 0] * id ; then * then * until * out ; id * id * turn * id ; id * or * id ; id * then ; or by copy_swap
-  = copy * copy ; sw * id * id ; copy * until * copy ; sw[1, 2, 0] * id * id ; copy * turn * until * copy ; id * sw * id * id * id ; only * id * copy * turn * id * copy ; id * id * id * id * sw * sw ; star * id * only * copy * id * id * id * id ; sw * sw[1, 3, 0, 4, 2] * id * id ; then * out * star * id * copy * id * id ; id * id * sw * sw[1, 2, 0] * id ; then * then * until * out ; id * id * turn * id ; id * or * id ; id * then ; or by copy_swap
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * id ; id * id * id * sw * id ; id * star * out * until ; then * copy * turn ; id * id * sw ; copy * id * id * id ; id * sw * id * id ; then * or * id ; id * then ; or by simp(+nodefs, copy_assoc, dup.only, dup.out, dup.star, dup.then, dup.turn, dup.until)
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * id * id * sw ; turn * only * copy * id * id ; id * id * sw[1, 2, 0] * id ; id * star * until * out ; then * turn * id ; or * id ; then by less_then
-  = copy * copy ; id * sw * id ; until * copy * copy ; id * id * id * sw ; turn * only * copy * id * id ; id * id * id * sw * id ; id * star * until * out ; then * turn * id ; or * id ; then by copy_comm
-  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * id ; id * id * id * sw * id ; id * star * until * out ; then * turn * id ; or * id ; then by copy_comm
-  = copy * copy ; id * sw * id ; copy * copy * out ; id * sw * id * id ; until * copy * id * id ; turn * only * until * id ; id * star * turn * id ; then * id * id ; or * id ; then by simp(+nodefs, copy_assoc)
+  = copy * copy ; copy * copy.turned * copy * copy.turned ; id * id * sw[2, 0, 4, 3, 1] * id ; copy * only * id * until * copy.turned * out ; sw * sw * sw * id * id ; copy.turned * until * star * id * turn * id * id ; id * sw * sw * sw * id ; only * turn * copy * id * id * id * id * id ; id * id * id * sw * sw * id * id ; star * id * out * until * id * id * id ; sw * id * id * id * id * id ; then * id * turn * id * id * id ; then * then * id * id ; id * or * id ; id * then ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy ; id * sw * id ; copy * id * id * copy ; copy * id * id * id * id * copy ; sw * sw * sw[2, 1, 0] * id ; copy.crossed * until * id * id * id * id * copy ; sw[1, 2, 0] * sw[1, 2, 0] * sw * id ; copy * turn * out * id * out * until ; id * sw * id * id * id * id ; copy * id * only * id * id * id * turn ; sw[1, 2, 4, 3, 0] * id * sw ; only * id * id * star * until * id * id ; star * id * id * id * turn * id * id ; sw * id * sw * id * id ; then * id * then * id * id ; then * or * id ; id * then ; or by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy ; id * sw * id ; until * copy * copy ; turn * only * copy * id * id ; id * id * id * sw * id ; id * star * out * until ; then * copy * turn ; id * id * sw ; copy * id * id * id ; id * sw * id * id ; then * or * id ; id * then ; or by simp(+nodefs, +nobound, copy.crossed_def, dup.out, dup.until, dup.only, dup.star, dup.then, dup.turn, copy_assoc)
+  = copy * copy ; id * sw * id ; copy * id * copy.turned * copy.turned ; id * sw * sw[1, 3, 0, 2] ; until * only * until * out ; turn * star * turn * id ; then * id * id ; or * id ; then by simp(+nodefs, +nobound, copy.turned_is, less_then, copy_assoc)
+  = copy * copy ; id * sw * id ; copy * copy * out ; id * sw * id * id ; until * copy * id * id ; turn * only * until * id ; id * star * turn * id ; then * id * id ; or * id ; then by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
   = copy * copy ; id * sw * id ; until * out ; turn * id ; then by until_rounds
 # or(then(turn(out(x, y)), out(x, y)), same) = same
 rewrite out_one : copy * same * copy ; id * sw[2, 1, 0] * id ; out * id * out ; turn * id * id ; id * sw ; then * id ; or
-  = same * copy * copy * all ; id * id * sw * id * id ; id * out * only * only * id ; sw * sw * id ; turn * id * id * then ; id * sw * id ; id * id * id * not ; id * id * sw ; id * and * id ; then * id ; or by out_def
-  = all * same * all * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * only * id * id * only * only * only ; sw * id * sw[1, 2, 0] * id ; then * id * id * then * id ; id * sw * id * id ; not * id * id * not * id ; sw * id * sw ; and * id * and ; turn * id * id ; id * sw ; then * id ; or by out_def
-  = only * all * same * copy ; id * id * sw * id ; then * only * id * only ; not * id * id * id ; sw * sw ; id * copy * id * id ; id * id * sw * id ; and * and * id ; turn * id * id ; then * id ; or by simp(+nodefs, dup.all, dup.not, dup.only, dup.then)
-  = only * del * all * same ; then * id ; not * id ; del * id by only_less
-  = del * same * del by simp(+nodefs, drop.all, drop.not, drop.only, drop.then)
+  = only * all * same * copy ; id * id * sw * id ; then * only * id * only ; not * id * id * id ; sw * sw ; id * copy * id * id ; id * id * sw * id ; and * and * id ; turn * id * id ; then * id ; or by simp(+nodefs, +nobound, out_def, dup.all, dup.not, dup.only, dup.then)
+  = del * same * del by simp(+nodefs, +nobound, only_less, drop.all, drop.not, drop.only, drop.then)
 # then(turn(out(x, y)), until(x, y)) = then(turn(out(x, y)), out(x, y))
 rewrite until_out : copy * copy ; id * sw * id ; out * until ; turn * id ; then
   = copy * copy ; id * sw * id ; out * copy * copy ; id * id * sw * id ; turn * out * copy * id ; id * id * only * until ; id * id * then ; id * or ; then by until_open
-  = copy * copy ; id * sw * id ; out * copy * copy ; id * id * sw * id ; turn * out * copy * id ; copy * id * only * until ; id * sw * id * id ; then * id * then ; id * then ; or by then_or_right
-  = copy * copy ; id * sw * id ; out * copy * copy ; id * sw * id * id ; turn * copy * out * copy ; id * id * sw[2, 0, 1] * id ; id * out * copy * turn * id ; id * id * id * sw * id ; then * only * id * until ; id * sw * id ; id * id * then ; id * then ; or by simp(+nodefs, copy_assoc, dup.out, dup.turn)
-  = copy * copy ; sw * id * id ; copy * out * copy ; id * sw * id * id ; id * turn * copy * id * copy ; sw * sw[3, 0, 2, 1] * id ; id * out * out * copy * id ; then * turn * only * until ; id * id * then ; id * then ; or by copy_swap
-  = copy * copy ; id * sw * id ; out * copy * copy ; id * id * sw * id ; turn * out * copy * copy ; id * id * id * sw * id ; then * out * copy * id ; id * turn * only * until ; id * id * then ; id * then ; or by copy_swap
-  = copy * copy ; id * sw * id ; out * copy * copy ; id * id * sw * id ; turn * out * copy * copy ; id * id * id * sw * id ; then * out * copy * id ; id * turn * only * until ; id * then * id ; id * then ; or by -then_assoc
-  = copy * copy ; id * sw * id ; out * copy * copy ; id * id * sw * id ; turn * out * copy * copy ; id * id * id * sw * id ; then * copy * id * until ; id * id * sw * id ; id * out * only * id ; id * turn * id * id ; id * then * id ; id * then ; or by simp(+nodefs, copy_assoc)
-  = copy * all * copy ; id * sw[2, 0, 1] * id ; out * copy * not * copy ; id * sw * sw * id ; turn * copy * out * id * copy ; sw * sw[1, 3, 2, 0] * id ; del * then * del * id * until ; id * then ; or by out_gap_turn
-  = copy * all * copy ; id * sw[2, 0, 1] * id ; out * copy * not * copy ; id * id * sw[2, 1, 0] * id ; turn * out * id * until ; then * then ; or by simp(+nodefs, copy_del_l, copy_del_r)
-  = copy * copy * all ; id * sw * id * id ; out * copy * copy * not ; id * id * sw * id * id ; turn * out * until * id ; then * del * id ; or by none_then
-  = copy * copy * all ; id * sw * id * id ; out * out * not ; turn * id * id ; then * id ; or by simp(+nodefs, copy_del_l, copy_del_r, drop.until)
-  = copy * copy ; id * sw * id ; out * out ; turn * id ; then by or_none
+  = copy * copy ; id * sw * id ; copy * copy * until ; id * sw * sw ; copy * id * only * id * copy.turned ; id * sw * sw[3, 0, 1, 2] ; out * copy.turned * id * then * id ; id * sw[1, 2, 0] * sw ; turn * out * out * id ; then * turn * id ; id * then ; or by simp(+nodefs, +nobound, copy.turned_is, then_or_right, dup.out, dup.turn, copy_assoc)
+  = copy * copy ; id * sw * id ; out * copy * copy ; id * id * sw * id ; turn * out * copy * copy ; id * id * id * sw * id ; then * copy * id * until ; id * id * sw * id ; id * out * only * id ; id * turn * id * id ; id * then * id ; id * then ; or by simp(+nodefs, +nobound, copy.turned_def, then_assoc, copy_assoc)
+  = copy * copy ; id * sw * id ; out * out ; turn * id ; then by simp(+nodefs, +nobound, copy_del_l, copy_del_r, out_gap_turn, none_then, drop.until, or_none)
 # then(turn(until(x, y)), out(x, y)) = turn(then(turn(out(x, y)), out(x, y)))
 rewrite until_out_turned : copy * copy ; id * sw * id ; until * out ; turn * id ; then
-  = copy * copy ; id * sw * id ; until * out ; turn * turn ; id * turn ; then by -turn_turn
-  = copy * copy ; id * sw[2, 0, 1] ; until * out ; turn * turn ; id * turn ; then by copy_comm
-  = copy * copy ; sw[1, 3, 0, 2] ; until * out ; turn * turn ; id * turn ; then by copy_comm
-  = copy * copy ; id * sw * id ; out * until ; turn * id ; then ; turn by -turn_then
+  = copy.turned * copy.turned ; id * sw * id ; until * out ; turn * id ; then by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy ; id * sw * id ; out * until ; turn * id ; then ; turn by simp(+nodefs, +nobound, copy.turned_def, turn_turn, turn_then, copy_assoc)
   = copy * copy ; id * sw * id ; out * out ; turn * id ; then ; turn by until_out
 # or(then(turn(until(x, y)), out(x, y)), same) = same
 rewrite until_out_one : copy * same * copy ; id * sw[2, 1, 0] * id ; until * id * out ; turn * id * id ; id * sw ; then * id ; or
-  = copy * copy * same ; id * sw * id * id ; out * out * id ; turn * id * id ; then * id ; turn * id ; or by until_out_turned
-  = copy * copy * same ; id * sw * id * id ; out * out * turn ; turn * id * id ; then * id ; turn * id ; or by -turn_same
-  = copy * same * copy ; id * sw[2, 1, 0] * id ; out * id * out ; turn * id * id ; id * sw ; then * id ; or ; turn by -turn_or
-  = same * del * del ; turn by out_one
-  = same * del * del by turn_same
+  = copy * same * copy ; id * sw[2, 1, 0] * id ; out * id * out ; turn * id * id ; id * sw ; then * id ; or ; turn by simp(+nodefs, +nobound, until_out_turned, turn_same, turn_or)
+  = same * del * del by simp(+nodefs, +nobound, turn_same, out_one)
 # or(same, then(turn(until(x, y)), out(x, y))) = same
 rewrite step.1 : same * copy * copy ; id * id * sw * id ; id * until * out ; id * turn * id ; id * then ; or
   = copy * same * copy ; id * sw[2, 1, 0] * id ; until * id * out ; turn * id * id ; id * sw ; then * id ; or by -or_turn
@@ -161,12 +105,8 @@ rewrite step.1 : same * copy * copy ; id * id * sw * id ; id * until * out ; id 
 # or(then(turn(until(x, y)), until(x, y)), same) = same
 rewrite until_one : copy * same * copy ; id * sw[2, 1, 0] * id ; until * id * until ; turn * id * id ; id * sw ; then * id ; or
   = same * copy * copy ; id * id * sw * id ; id * until * until ; id * turn * id ; id * then ; or by -or_turn
-  = same * copy * copy ; id * id * sw * id ; id * del * del * copy * copy ; id * id * sw * id ; id * until * until ; id * turn * id ; id * then ; or by simp(+nodefs, copy_del_l, copy_del_r)
-  = same * copy * copy ; id * id * sw * id ; id * copy * copy * copy * copy ; id * id * sw * id * id * sw * id ; id * until * out * until * until ; id * turn * id * turn * id ; id * then * then ; or * id ; or by -step.1
-  = same * copy * copy ; id * id * sw * id ; id * until * copy * copy ; id * id * id * sw * id ; id * turn * out * copy * copy ; id * id * id * id * sw * id ; id * then * until * until ; or * turn * id ; id * then ; or by simp(+nodefs, copy_assoc)
-  = same * copy * copy ; id * id * sw * id ; id * until * copy * copy ; id * id * id * sw * id ; id * turn * out * copy * copy ; id * id * id * id * sw * id ; id * then * until * until ; id * id * turn * id ; id * id * then ; id * or ; or by or_assoc
-  = same * copy * copy ; id * id * copy * id * copy ; id * id * id * sw[3, 0, 1, 2] ; id * id * id * copy * copy * id * id ; id * id * sw * id * id * sw * id ; id * until * out * until * until ; id * turn * id * turn * id ; id * then * then ; id * or ; or by last.2.2
-  = same * copy * copy ; id * id * sw * id ; id * until * copy * copy ; id * id * sw * id * id ; id * turn * copy * until * copy ; id * sw[1, 4, 0, 3, 2] * id ; id * until * then * out ; id * turn * id * id ; id * id * sw ; id * then * id ; id * or ; or by last.2.2
+  = same * copy * copy ; id * id * sw * id ; id * copy * copy * copy * copy ; id * id * sw * id * id * sw * id ; id * until * out * until * until ; id * turn * id * turn * id ; id * then * then ; or * id ; or by simp(+nodefs, +nobound, copy_del_l, step.1)
+  = same * copy.turned * copy.turned ; id * id * sw * id ; id * copy * copy * copy * copy ; id * id * sw * id * id * sw * id ; id * until * out * until * until ; id * turn * id * turn * id ; id * then * then ; id * or ; or by simp(+nodefs, +nobound, copy.turned_is, or_assoc, copy_assoc)
+  = same * copy * copy ; id * id * sw * id ; id * until * copy * copy ; id * id * sw * id * id ; id * turn * copy * until * copy ; id * sw[1, 4, 0, 3, 2] * id ; id * until * then * out ; id * turn * id * id ; id * id * sw ; id * then * id ; id * or ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
   = same * copy * copy ; id * id * sw * id ; id * until * copy * copy ; id * id * id * sw * id ; id * turn * until * copy * copy ; id * id * id * id * sw * id ; id * then * until * out ; id * id * turn * id ; id * id * then ; id * or ; or by -or_turn
-  = same * copy * copy ; id * id * sw * id ; id * until * out ; id * turn * id ; id * then ; or by until_end
-  = same * del * del by step.1
+  = same * del * del by simp(+nodefs, +nobound, step.1, until_end)

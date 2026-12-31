@@ -3013,46 +3013,74 @@ and two lists with the same sum compute the same.''', axioms='''
 })
 
 # --- numbers cut to n bits, and lenses
-CASES['numbers/cuts'] = dict(constant='n_8', about='''Numbers cut to n bits: a few laws, and 175 rules that byssus takes on trust one by one, which follow from them.
+CASES['numbers/sizes'] = dict(constant='n_8', about='''Whole numbers cut to N bits, from what is true of remainders. The size N is a wire: 8, 16, 32 and 64 only come in at the end.
 
-wrap(N, X) is X cut to N bits, with a sign, and mod(X, 2^N) is X cut to N bits without one. The size N is a wire in most laws. The laws are not proved
-here: tests/test_cuts.py tries each one on random numbers. A theorem got_x is the rule x of byssus, with _ for the dots in names.''', axioms='''cut_add : wrap(X, add(wrap(X, Y), Z)) = wrap(X, add(Y, Z))
-cut_sub : wrap(X, sub(wrap(X, Y), Z)) = wrap(X, sub(Y, Z))
-cut_mul : wrap(X, mul(wrap(X, Y), Z)) = wrap(X, mul(Y, Z))
-cut_and : wrap(X, band(wrap(X, Y), Z)) = wrap(X, band(Y, Z))
-cut_or : wrap(X, bor(wrap(X, Y), Z)) = wrap(X, bor(Y, Z))
-cut_xor : wrap(X, bxor(wrap(X, Y), Z)) = wrap(X, bxor(Y, Z))
-cut_sub_r : wrap(X, sub(Y, wrap(X, Z))) = wrap(X, sub(Y, Z))
-add_turn : add(X, Y) = add(Y, X)
+pow(N) is 2 to the N, and mod(X, pow(N)) is what is left of X, from 0 to pow(N) - 1: X cut to N bits, without a sign. wrap(N, X) is the same with a sign, in two's
+complement: the one number from -half(N) to half(N) - 1 that differs from X by a multiple of pow(N). So it is mod after moving by half(N), and moving back.
+The laws about remainders are assumed: three about sums, products and half the size, and two that say when a number already fits. They hold for every whole
+number, also for a size below 0, where pow is 0 and so is mod by 0: tests/test_byssus.py tries them. They say add(N, N) and not add(N, K), because K below 0 would make
+them false. The wrap defined here is the one of byssus for every size up to 65,536; above it byssus gives 0.''', axioms='''add_turn : add(X, Y) = add(Y, X)
 mul_turn : mul(X, Y) = mul(Y, X)
-and_turn : band(X, Y) = band(Y, X)
-or_turn : bor(X, Y) = bor(Y, X)
-xor_turn : bxor(X, Y) = bxor(Y, X)
-plain_of_cut_8 : mod(wrap(n_8, X), n_256) = mod(X, n_256)
-cut_of_plain_8 : wrap(n_8, mod(X, n_256)) = wrap(n_8, X)
-plain_of_cut_16 : mod(wrap(n_16, X), n_65536) = mod(X, n_65536)
-cut_of_plain_16 : wrap(n_16, mod(X, n_65536)) = wrap(n_16, X)
-plain_of_cut_32 : mod(wrap(n_32, X), n_4294967296) = mod(X, n_4294967296)
-cut_of_plain_32 : wrap(n_32, mod(X, n_4294967296)) = wrap(n_32, X)
-plain_of_cut_64 : mod(wrap(n_64, X), n_18446744073709551616) = mod(X, n_18446744073709551616)
-cut_of_plain_64 : wrap(n_64, mod(X, n_18446744073709551616)) = wrap(n_64, X)
-plain_8_16 : mod(mod(X, n_65536), n_256) = mod(X, n_256)
-fits_8_16 : wrap(n_16, wrap(n_8, X)) = wrap(n_8, X)
-plain_fits_8_16 : wrap(n_16, mod(X, n_256)) = mod(X, n_256)
-plain_16_32 : mod(mod(X, n_4294967296), n_65536) = mod(X, n_65536)
-fits_16_32 : wrap(n_32, wrap(n_16, X)) = wrap(n_16, X)
-plain_fits_16_32 : wrap(n_32, mod(X, n_65536)) = mod(X, n_65536)
-plain_32_64 : mod(mod(X, n_18446744073709551616), n_4294967296) = mod(X, n_4294967296)
-fits_32_64 : wrap(n_64, wrap(n_32, X)) = wrap(n_32, X)
-plain_fits_32_64 : wrap(n_64, mod(X, n_4294967296)) = mod(X, n_4294967296)
 add_none : add(X, n_0) = X
 mul_one : mul(X, n_1) = X
 mul_none : mul(X, n_0) = n_0
-sub_none : sub(X, n_0) = X
 add_group : add(add(X, Y), Z) = add(X, add(Y, Z))
 add_sub : add(X, sub(Y, Z)) = sub(add(X, Y), Z)
 sub_self : sub(X, X) = n_0
 sub_sub : sub(sub(X, Y), Z) = sub(X, add(Y, Z))
+mul_sub : mul(sub(X, Y), Z) = sub(mul(X, Z), mul(Y, Z))
+rem_add : mod(add(mod(X, pow(N)), Y), pow(N)) = mod(add(X, Y), pow(N))
+rem_mul : mod(mul(mod(X, pow(N)), Y), pow(N)) = mod(mul(X, Y), pow(N))
+rem_low : mod(mod(X, pow(add(N, N))), pow(N)) = mod(X, pow(N))
+fits : wrap(add(N, N), wrap(N, X)) = wrap(N, X)
+plain_fits : wrap(add(N, N), mod(X, pow(N))) = mod(X, pow(N))''', defs='''half : half(N) = pow(sub(N, n_1))
+wrap : wrap(N, X) = sub(mod(add(X, half(N)), pow(N)), half(N))
+n_16 : n_16 = add(n_8, n_8)
+n_32 : n_32 = add(n_16, n_16)
+n_64 : n_64 = add(n_32, n_32)
+n_256 : n_256 = pow(n_8)
+n_65536 : n_65536 = pow(n_16)
+n_4294967296 : n_4294967296 = pow(n_32)
+n_18446744073709551616 : n_18446744073709551616 = pow(n_64)''', goals='''sub_none : sub(X, n_0) = X
+there_back : sub(add(X, Y), Y) = X
+back_there : add(sub(X, Y), Y) = X
+sub_past : add(sub(X, Y), Z) = sub(add(X, Z), Y)
+minus : add(X, mul(sub(n_0, n_1), Y)) = sub(X, Y)
+rem_twice : mod(mod(X, pow(N)), pow(N)) = mod(X, pow(N))
+rem_add_r : mod(add(Y, mod(X, pow(N))), pow(N)) = mod(add(Y, X), pow(N))
+rem_mul_r : mod(mul(Y, mod(X, pow(N))), pow(N)) = mod(mul(Y, X), pow(N))
+rem_sub_r : mod(sub(Y, mod(X, pow(N))), pow(N)) = mod(sub(Y, X), pow(N))
+rem_sub : mod(sub(mod(X, pow(N)), Y), pow(N)) = mod(sub(X, Y), pow(N))
+rem_wrap : mod(wrap(N, X), pow(N)) = mod(X, pow(N))
+wrap_rem : wrap(N, mod(X, pow(N))) = wrap(N, X)
+rem_same_add : mod(add(wrap(N, X), Y), pow(N)) = mod(add(X, Y), pow(N))
+rem_same_sub : mod(sub(wrap(N, X), Y), pow(N)) = mod(sub(X, Y), pow(N))
+rem_same_mul : mod(mul(wrap(N, X), Y), pow(N)) = mod(mul(X, Y), pow(N))
+rem_same_sub_r : mod(sub(Y, wrap(N, X)), pow(N)) = mod(sub(Y, X), pow(N))
+cut_add : wrap(X, add(wrap(X, Y), Z)) = wrap(X, add(Y, Z))
+cut_sub : wrap(X, sub(wrap(X, Y), Z)) = wrap(X, sub(Y, Z))
+cut_mul : wrap(X, mul(wrap(X, Y), Z)) = wrap(X, mul(Y, Z))
+cut_sub_r : wrap(X, sub(Y, wrap(X, Z))) = wrap(X, sub(Y, Z))
+'''+'\n'.join(f'''plain_of_cut_{n} : mod(wrap(n_{n}, X), n_{2**n}) = mod(X, n_{2**n})
+cut_of_plain_{n} : wrap(n_{n}, mod(X, n_{2**n})) = wrap(n_{n}, X)''' for n in (8, 16, 32, 64))+'\n'+'\n'.join(f'''plain_{n}_{2*n} : mod(mod(X, n_{4**n}), n_{2**n}) = mod(X, n_{2**n})
+fits_{n}_{2*n} : wrap(n_{2*n}, wrap(n_{n}, X)) = wrap(n_{n}, X)
+plain_fits_{n}_{2*n} : wrap(n_{2*n}, mod(X, n_{2**n})) = mod(X, n_{2**n})''' for n in (8, 16, 32)),
+ use_for={**{'sub_none':'sub_self add_sub add_none sub_sub','there_back':'add_sub sub_self add_none','back_there':'add_turn add_sub sub_self add_none add_group','sub_past':'add_turn add_sub','minus':'mul_sub mul_one mul_none mul_turn add_sub add_none sub_none',
+ 'rem_twice':'rem_add add_none','rem_add_r':'rem_add add_turn','rem_mul_r':'rem_mul mul_turn','rem_sub_r':'minus rem_add_r rem_mul_r','rem_sub':'rem_add minus',
+ 'rem_wrap':'wrap_def rem_sub there_back','wrap_rem':'wrap_def rem_add','rem_same_add':'rem_add rem_wrap','rem_same_sub':'rem_sub rem_wrap','rem_same_mul':'rem_mul rem_wrap','rem_same_sub_r':'rem_sub_r rem_wrap',
+ 'cut_add':'wrap_rem rem_same_add','cut_sub':'wrap_rem rem_same_sub','cut_mul':'wrap_rem rem_same_mul','cut_sub_r':'wrap_rem rem_same_sub_r'},
+ **{f'plain_of_cut_{n}':f'n_{2**n}_def rem_wrap' for n in (8,16,32,64)},**{f'cut_of_plain_{n}':f'n_{2**n}_def wrap_rem' for n in (8,16,32,64)},
+ **{f'plain_{n}_{2*n}':f'n_{4**n}_def n_{2**n}_def n_{2*n}_def rem_low' for n in (8,16,32)},**{f'fits_{n}_{2*n}':f'n_{2*n}_def fits' for n in (8,16,32)},**{f'plain_fits_{n}_{2*n}':f'n_{2**n}_def n_{2*n}_def plain_fits' for n in (8,16,32)}})
+
+CASES['numbers/cuts'] = dict(on=['numbers/sizes'], use='sub_none add_turn mul_turn add_none mul_one mul_none add_group add_sub sub_self sub_sub cut_add cut_sub cut_mul cut_sub_r plain_of_cut_8 cut_of_plain_8 plain_of_cut_16 cut_of_plain_16 plain_of_cut_32 cut_of_plain_32 plain_of_cut_64 cut_of_plain_64 plain_8_16 fits_8_16 plain_fits_8_16 plain_16_32 fits_16_32 plain_fits_16_32 plain_32_64 fits_32_64 plain_fits_32_64', constant='n_8', about='''Numbers cut to n bits: a few laws, and 175 rules that byssus takes on trust one by one, which follow from them.
+
+wrap(N, X) is X cut to N bits, with a sign, and mod(X, 2^N) is X cut to N bits without one. The size N is a wire in most laws. Those about sums and
+remainders are theorems of numbers/sizes; those about single bits are assumed. A theorem got_x is the rule x of byssus, with _ for the dots in names.''', axioms='''cut_and : wrap(X, band(wrap(X, Y), Z)) = wrap(X, band(Y, Z))
+cut_or : wrap(X, bor(wrap(X, Y), Z)) = wrap(X, bor(Y, Z))
+cut_xor : wrap(X, bxor(wrap(X, Y), Z)) = wrap(X, bxor(Y, Z))
+and_turn : band(X, Y) = band(Y, X)
+or_turn : bor(X, Y) = bor(Y, X)
+xor_turn : bxor(X, Y) = bxor(Y, X)
 and_self : band(X, X) = X
 or_self : bor(X, X) = X
 or_none : bor(X, n_0) = X
@@ -3674,3 +3702,5 @@ of A times B times C is on_total once more, and there is no induction here.''', 
         product_group_at : at(product(N, product(K, A, B), C), I) = at(product(K, A, product(N, B, C)), I)
         product_group : product(N, product(K, A, B), C) = product(K, A, product(N, B, C))''', use_for={
         'each_blend_at': 'at_each on_blend_by at_mul at_spread blend_flat at_product', 'each_blend': 'places_make same_self pick_yes each_blend_at', 'blend_blend': 'blend_def on_blend_by on_total each_blend', 'product_group_at': 'at_product blend_blend', 'product_group': 'places_make same_self pick_yes product_group_at'})
+
+

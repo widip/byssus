@@ -10,135 +10,38 @@
 #
 # That the program unify gives the most general answer (unify_general_all) is proved in unification/answer.
 #
-# How it is proved: a claim about a tree holds if it holds for a pair whose halves have it, and for what is no pair. That is one theorem, by_halves, for every
-# claim, and the only induction here. It is used four times: for one variable (look_composed), and then for acts, associative and nothing_to_fill.
+# How it is proved: with by_halves (unification/trees), the induction over trees for any claim, for one variable (look_composed), and then for acts and associative.
 # On variables s and t do the same as s t (look_composed), so they do on all terms: a substitution is known by what it gives for variables.
 
 import unification.answer.given
+import unification.trees.given
+import unification.program
+import unification.texts.programs
 
 # --- programs f, g -> the program "f, then g"
 gen comp : 2 -> 1
 rule run_comp : comp * id ; run = sw * id ; id * run ; run
 rule copy_comp  : comp ; copy = copy * copy ; id * sw * id ; comp * comp
 rule del_comp  : comp ; del = del * del
-gen compose.from : 1 -> 1
-gen quote.compose.more : 0 -> 1
-gen quote.compose.end : 0 -> 1
+# compose.from is what its text does when it runs, as the programs of unification/program.chyp are. That it is what stands here is compose.from_is, a theorem:
+#   compose.from = copy ; ((snd ; pairp) * quote.compose.more * quote.compose.end ; ite) * id ; run
+def part.compose.more = (((at.ssf;fst.of)*((at.sf*(at.ssf;snd.of);cons.of)*text.term.apply.from;text.then);cons.of)*(at.f*(at.sf*at.sss;cons.of);run.of);cons.of)
+def quote.compose.end = at.f
+def part.compose.from = (((at.ss;pairp.of)*(part.compose.more;text.always)*((at.s*quote.compose.end;text.then);text.always);ite.of)*(at.f*at.s;cons.of);run.of)
+def text.compose.from = part.compose.from ; text.rec
+def quote.compose.more = text.compose.from * part.compose.more ; text.with
+def compose.from = text.compose.from * id ; run
 # (s . t)
 def compose.end = fst
 def compose.more = copy ; (copy ; (snd ; fst ; fst) * (copy ; fst * (snd ; fst ; snd) ; cons ; term.apply.from) ; cons) * (copy ; fst * (snd ; snd) ; cons ; compose.from) ; cons
-def compose.from = copy ; ((snd ; pairp) * quote.compose.more * quote.compose.end ; ite) * id ; run
-def compose = cons ; compose.from
 def through.start = copy * copy * n.1 * copy * copy ; id * sw * sw[2, 0, 3, 1] * id * id ; cons * copy * id * unify * id * id * id ; id * id * sw * id * sw * id ; term.apply.from * cons * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw ; id * term.apply.from * cons * id * cons * id ; eq * compose.from * id * term.apply.from * id ; id * cons * id * id ; id * term.apply.from * id * id ; id * eq * id ; ite
-# ------------------------------------------------------------ one induction for any claim. P is the text of a claim about a tree x and two other values
-
-# (x . (s . t)) -> the same again
-gen quote.tree.again : 0 -> 1
-def tree.again = term.open ; id * term.open ; id * cons ; cons
-
-# P, a, b, (s . t) -> 1 if P holds for the pair (a . b), or not for a or not for b
-def tree.pair = n.1 * copy * copy * n.1 * copy * copy ; sw * sw[1, 6, 0, 4, 3, 2, 5] * id ; id * id * cons * copy * id * id * cons * copy ; id * sw[1, 2, 0] * sw[1, 4, 0, 2, 3] * id ; run * id * id * cons * id * id * cons ; id * id * sw * id * sw ; id * run * id * run * id ; id * id * sw * id ; id * ite * id ; ite
-
-# P, x, (s . t) -> 1 if P holds for x, or x is a pair
-def tree.atom = n.1 * id * copy * id ; sw[2, 0, 1] * id * id ; pairp * id * id * cons ; id * id * run ; ite
-
-# P, (x . (s . t)) -> 1 if P holds for x, or not for a half of x
-def tree.step = copy * copy ; id * sw * id ; id * fst * id * copy ; id * pairp * id * fst * copy ; id * id * id * fst * fst * copy ; id * id * id * id * snd * snd * copy ; id * id * id * id * id * fst * snd * copy ; id * id * sw * id * id * id * id * id ; id * id * id * id * id * id * snd * fst * copy ; sw * id * sw * id * id * id * id * id ; id * id * id * id * id * cons * id * snd * snd ; id * id * id * id * sw * id * id * id ; id * tree.pair * id * id * fst * snd ; id * id * id * id * cons ; id * id * tree.atom ; ite
-
-# P, x, s, t -> the place that the induction asks about
-def tree.place = quote.tree.again * id * quote.keep.rest * quote.keep.rest * id * cons ; comp * id * id * cons ; id * id * cons ; id * cons ; cons ; tree.where.from
-
-# ------------------------------------------------------------ the claims
-
-# (t . (s . x)) -> 1 if s (t x) = (s t) x for the variable x
-gen quote.look_composed.claim : 0 -> 1
-def look_composed.claim = term.open ; id * term.open ; n.0 * n.1 * copy * copy * copy ; sw[6, 0, 1, 4, 2, 5, 3] * id ; lt * id * id * id * cons * copy ; id * id * id * id * sw * id ; id * id * id * cons * compose.from * id ; id * id * id * term.look * cons ; id * id * cons * term.look ; id * sw * id ; id * term.apply.from * id * id ; id * id * sw ; id * eq * id ; ite
-
-# (u . (s . t)) -> 1 if s (t u) = (s t) u
-gen quote.composed.claim : 0 -> 1
-def composed.claim = term.open ; id * term.open ; copy * copy * copy ; sw[2, 4, 0, 1, 3] * id ; id * cons * id * cons ; id * term.apply.from * id * compose.from ; id * id * sw ; cons * cons ; term.apply.from * term.apply.from ; eq
-
-# (t . (s . r)) -> 1 if (s r) t = s (r t)
-gen quote.associated.claim : 0 -> 1
-def associated.claim = term.open ; id * term.open ; copy * copy * copy ; id * sw[1, 3, 2, 4, 0] ; id * cons * id * cons ; sw * id * id ; compose.from * id * id * compose.from ; cons * cons ; compose.from * compose.from ; eq
-
-# (u . (s . t)) -> 1 if 0 u = u
-gen quote.nothing.claim : 0 -> 1
-def nothing.claim = term.open ; id * term.open ; sw[1, 2, 0] ; n.0 * del * del * copy ; cons * id ; term.apply.from * id ; eq
-
-# ------------------------------------------------------------ the same with a wire e in place of a condition, to ask about it once: is the tree a pair, is it a variable, is it the first key?
-
-# (e . (c . d)) -> 1, if e is not 0
-gen quote.both.from : 0 -> 1
-def both.from = term.open ; id * term.open ; id * n.0 * copy * copy * n.1 ; sw[2, 4, 0, 1, 3] * id * id ; eq * id * id * eq * id ; id * id * sw * id ; id * ite * id ; ite
-
-# (e . s) -> 1, if e is not 0
-gen quote.truth.from : 0 -> 1
-def truth.from = term.open ; id * del * n.1 * n.0 ; ite
-
-# (y . (x . (P . s))) -> 1 if P holds for y, or not for a half of x
-gen quote.halves.from : 0 -> 1
-def halves.from = term.open ; id * term.open ; id * id * term.open ; sw[1, 2, 0] * id ; n.1 * copy * n.1 * copy * id * copy ; sw * sw[2, 5, 0, 1, 3, 4] * id ; fst * id * id * id * snd * id * copy * id * copy ; sw[2, 0, 3, 1] * sw[2, 0, 5, 1, 3, 4] * id ; id * cons * id * id * cons * id * id * cons ; id * id * sw[1, 2, 0] * sw[1, 2, 0] ; run * run * id * run * id ; id * id * sw * id ; id * ite * id ; ite
-
-# (e . (t . (s . x))) -> the same as look_composed.claim
-gen quote.look_composed.atom : 0 -> 1
-def look_composed.atom = term.open ; id * term.open ; id * id * term.open ; id * id * sw ; n.0 * n.1 * quote.term.look.here * quote.term.look.none * copy * quote.compose.more * quote.compose.end * copy * copy * copy ; sw[10, 0, 1, 4, 2, 3, 8, 5, 6, 7, 13, 9, 11, 12] ; lt * id * ite * id * ite * cons * copy * id ; id * id * id * id * sw[2, 0, 1] * sw ; id * id * id * cons * run * id * id ; id * id * id * id * sw * id ; id * id * run * id * cons ; id * id * sw * id ; id * id * cons * term.look ; id * sw * id ; id * term.apply.from * id * id ; id * id * sw ; id * eq * id ; ite
-
-# (e . (v . (s . (k . (l . c))))) -> what is found is k if the first key is the right one, and l or c if not
-gen quote.first.key : 0 -> 1
-def first.key = term.open ; id * term.open ; id * id * term.open ; id * id * id * term.open ; id * id * id * id * term.open ; sw * id * sw * id ; n.1 * n.1 * n.1 * copy * copy * copy * copy * copy * copy ; id * id * sw * sw[3, 5, 0, 2, 9, 1, 7, 6, 4, 8] * id ; id * id * id * id * cons * id * id * id * ite * copy * id * id ; id * sw * sw * id * sw * sw * id * id * id ; id * id * id * term.apply.from * id * id * id * id * cons * cons * id ; sw * id * id * sw[2, 1, 0] * sw * id * id ; id * id * id * eq * id * id * term.apply.from * id * term.apply.from * id ; id * sw[2, 0, 1] * id * sw * id * id * id ; ite * id * id * id * id * ite ; id * sw * id * sw ; id * id * id * eq * id ; id * id * sw * id ; id * ite * id ; ite
-
-# (e . (u . (s . t))) -> the same as composed.claim
-gen quote.composed.atom : 0 -> 1
-def composed.atom = term.open ; id * term.open ; id * id * term.open ; id * sw * id ; quote.term.apply.pair * quote.term.apply.leaf * copy * quote.term.apply.pair * quote.term.apply.leaf * copy * copy * copy ; sw[2, 0, 1] * sw[3, 0, 1, 2] * sw[3, 1, 2, 0] * id ; ite * id * ite * cons * id * cons ; sw * sw * id * id ; id * run * id * id * compose.from ; id * id * id * sw ; cons * id * cons ; term.apply.from * run ; eq
-
-# (e . (u . (s . t))) -> composed.claim, for what is no pair
-gen quote.composed.leaf : 0 -> 1
-def composed.leaf = term.open ; id * term.open ; id * id * term.open ; id * sw * id ; quote.term.look * quote.term.look.none * copy * quote.term.look * quote.term.look.none * copy * copy * copy ; sw[2, 0, 1] * sw[3, 0, 1, 2] * sw[3, 1, 2, 0] * id ; ite * id * ite * cons * id * cons ; sw * sw * id * id ; id * run * id * id * compose.from ; id * id * id * sw ; cons * id * cons ; term.apply.from * run ; eq
-
-# (e . (t . (s . r))) -> the same as associated.claim
-gen quote.associated.atom : 0 -> 1
-def associated.atom = term.open ; id * term.open ; id * id * term.open ; quote.compose.more * quote.compose.end * copy * quote.compose.more * quote.compose.end * copy * copy * copy ; sw[2, 0, 1] * sw[5, 7, 3, 0, 1, 2, 8, 4, 6] ; ite * cons * id * ite * cons * id ; id * compose.from * id * run * id ; id * id * id * sw ; id * cons * cons ; run * compose.from ; eq
-
-# (e . u) -> the same as nothing.claim
-gen quote.nothing.atom : 0 -> 1
-def nothing.atom = term.open ; id * quote.term.apply.pair * quote.term.apply.leaf * n.0 * copy ; ite * cons * id ; run * id ; eq
-
-# ------------------------------------------------------------ what is assumed about these programs. compose.from ends: it calls itself on the rest of the list
+# ------------------------------------------------------------ what is assumed about compose.from: it ends, since it calls itself on the rest of the list.
 rule del_compose.from : compose.from ; del = del
-# running quote.p does what p does
-rule run_compose.more : quote.compose.more * id ; run = compose.more
-rule run_compose.end : quote.compose.end * id ; run = compose.end
-rule run_tree.again : quote.tree.again * id ; run = tree.again
-rule run_look_composed.claim : quote.look_composed.claim * id ; run = look_composed.claim
-rule run_composed.claim : quote.composed.claim * id ; run = composed.claim
-rule run_associated.claim : quote.associated.claim * id ; run = associated.claim
-rule run_nothing.claim : quote.nothing.claim * id ; run = nothing.claim
-rule run_both.from : quote.both.from * id ; run = both.from
-rule run_truth.from : quote.truth.from * id ; run = truth.from
-rule run_halves.from : quote.halves.from * id ; run = halves.from
-rule run_look_composed.atom : quote.look_composed.atom * id ; run = look_composed.atom
-rule run_first.key : quote.first.key * id ; run = first.key
-rule run_composed.atom : quote.composed.atom * id ; run = composed.atom
-rule run_composed.leaf : quote.composed.leaf * id ; run = composed.leaf
-rule run_associated.atom : quote.associated.atom * id ; run = associated.atom
-rule run_nothing.atom : quote.nothing.atom * id ; run = nothing.atom
-# and the text of a program can be copied and discarded
-rule dup_quote.compose.more : quote.compose.more ; copy = quote.compose.more * quote.compose.more
-rule dup_quote.compose.end : quote.compose.end ; copy = quote.compose.end * quote.compose.end
-rule dup_quote.tree.again : quote.tree.again ; copy = quote.tree.again * quote.tree.again
-rule dup_quote.truth.from : quote.truth.from ; copy = quote.truth.from * quote.truth.from
-rule dup_quote.first.key : quote.first.key ; copy = quote.first.key * quote.first.key
-rule dup_quote.composed.leaf : quote.composed.leaf ; copy = quote.composed.leaf * quote.composed.leaf
-rule dup_quote.look_composed.claim : quote.look_composed.claim ; copy = quote.look_composed.claim * quote.look_composed.claim
-rule dup_quote.composed.claim : quote.composed.claim ; copy = quote.composed.claim * quote.composed.claim
-rule dup_quote.associated.claim : quote.associated.claim ; copy = quote.associated.claim * quote.associated.claim
-rule dup_quote.nothing.claim : quote.nothing.claim ; copy = quote.nothing.claim * quote.nothing.claim
-rule drop_quote.compose.more : quote.compose.more ; del = id0
-rule drop_quote.term.apply.pair : quote.term.apply.pair ; del = id0
-rule drop_quote.term.look.here : quote.term.look.here ; del = id0
-rule drop_quote.tree.again : quote.tree.again ; del = id0
-rule drop_quote.look_composed.claim : quote.look_composed.claim ; del = id0
-rule drop_quote.composed.claim : quote.composed.claim ; del = id0
-rule drop_quote.associated.claim : quote.associated.claim ; del = id0
-rule drop_quote.nothing.claim : quote.nothing.claim ; del = id0
+# ------------------------------------------------------------ the claims about all terms, each as the text of a program that takes (tree . the rest)
+# s (t x) = (s t) x for a variable x
+def claim.look_composed = ((at.ss*(n.0;text.always);lt.of)*(((at.sf*((at.f*at.ss;cons.of)*quote.term.look;text.then);cons.of)*text.term.apply.from;text.then)*((((at.sf*at.f;cons.of)*text.compose.from;text.then)*at.ss;cons.of)*quote.term.look;text.then);eq.of)*(n.1;text.always);ite.of)
+# s (t u) = (s t) u
+def claim.composed = (((at.sf*((at.ss*at.f;cons.of)*text.term.apply.from;text.then);cons.of)*text.term.apply.from;text.then)*((((at.sf*at.ss;cons.of)*text.compose.from;text.then)*at.f;cons.of)*text.term.apply.from;text.then);eq.of)
+def look_composed.said = copy*copy*c3;sw[4,2,0,5,3,1]*id;((id*n.0;lt)*(((id*(cons;term.look);cons);term.apply.from)*(((cons;compose.from)*id;cons);term.look);eq)*n.1;ite)
+# (s r) t = s (r t)
+def claim.associated = (((((at.sf*at.ss;cons.of)*text.compose.from;text.then)*at.f;cons.of)*text.compose.from;text.then)*((at.sf*((at.ss*at.f;cons.of)*text.compose.from;text.then);cons.of)*text.compose.from;text.then);eq.of)

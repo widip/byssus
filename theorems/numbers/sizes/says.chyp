@@ -1,0 +1,170 @@
+import numbers.sizes.given
+
+# sub(x, n_0) = x
+rule sub_none : id * n_0 ; sub
+  = id
+
+# sub(add(x, y), y) = x
+rule there_back : id * copy ; add * id ; sub
+  = id * del
+
+# add(sub(x, y), y) = x
+rule back_there : id * copy ; sub * id ; add
+  = id * del
+
+# add(sub(x, y), z) = sub(add(x, z), y)
+rule sub_past : sub * id ; add
+  = id * sw ; add * id ; sub
+
+# add(x, mul(sub(n_0, n_1), y)) = sub(x, y)
+rule minus : id * n_0 * n_1 * id ; id * sub * id ; id * mul ; add
+  = sub
+
+# mod(mod(x, pow(y)), pow(y)) = mod(x, pow(y))
+rule rem_twice : id * copy ; id * pow * pow ; mod * id ; mod
+  = id * pow ; mod
+
+# mod(add(x, mod(y, pow(z))), pow(z)) = mod(add(x, y), pow(z))
+rule rem_add_r : id * id * copy ; id * id * pow * pow ; id * mod * id ; add * id ; mod
+  = add * pow ; mod
+
+# mod(mul(x, mod(y, pow(z))), pow(z)) = mod(mul(x, y), pow(z))
+rule rem_mul_r : id * id * copy ; id * id * pow * pow ; id * mod * id ; mul * id ; mod
+  = mul * pow ; mod
+
+# mod(sub(x, mod(y, pow(z))), pow(z)) = mod(sub(x, y), pow(z))
+rule rem_sub_r : id * id * copy ; id * id * pow * pow ; id * mod * id ; sub * id ; mod
+  = sub * pow ; mod
+
+# mod(sub(mod(x, pow(y)), z), pow(y)) = mod(sub(x, z), pow(y))
+rule rem_sub : id * copy * id ; id * id * sw ; id * pow * id * pow ; mod * id * id ; sub * id ; mod
+  = id * sw ; sub * pow ; mod
+
+# mod(wrap(x, y), pow(x)) = mod(y, pow(x))
+rule rem_wrap : copy * id ; id * sw ; wrap * pow ; mod
+  = sw ; id * pow ; mod
+
+# wrap(x, mod(y, pow(x))) = wrap(x, y)
+rule wrap_rem : copy * id ; id * sw ; id * id * pow ; id * mod ; wrap
+  = wrap
+
+# mod(add(wrap(x, y), z), pow(x)) = mod(add(y, z), pow(x))
+rule rem_same_add : copy * id * id ; id * sw[1, 2, 0] ; wrap * id * pow ; add * id ; mod
+  = sw[1, 2, 0] ; add * pow ; mod
+
+# mod(sub(wrap(x, y), z), pow(x)) = mod(sub(y, z), pow(x))
+rule rem_same_sub : copy * id * id ; id * sw[1, 2, 0] ; wrap * id * pow ; sub * id ; mod
+  = sw[1, 2, 0] ; sub * pow ; mod
+
+# mod(mul(wrap(x, y), z), pow(x)) = mod(mul(y, z), pow(x))
+rule rem_same_mul : copy * id * id ; id * sw[1, 2, 0] ; wrap * id * pow ; mul * id ; mod
+  = sw[1, 2, 0] ; mul * pow ; mod
+
+# mod(sub(x, wrap(y, z)), pow(y)) = mod(sub(x, z), pow(y))
+rule rem_same_sub_r : id * copy * id ; id * id * sw ; id * wrap * pow ; sub * id ; mod
+  = id * sw ; sub * pow ; mod
+
+# wrap(x, add(wrap(x, y), z)) = wrap(x, add(y, z))
+rule cut_add : copy * id * id ; id * wrap * id ; id * add ; wrap
+  = id * add ; wrap
+
+# wrap(x, sub(wrap(x, y), z)) = wrap(x, sub(y, z))
+rule cut_sub : copy * id * id ; id * wrap * id ; id * sub ; wrap
+  = id * sub ; wrap
+
+# wrap(x, mul(wrap(x, y), z)) = wrap(x, mul(y, z))
+rule cut_mul : copy * id * id ; id * wrap * id ; id * mul ; wrap
+  = id * mul ; wrap
+
+# wrap(x, sub(y, wrap(x, z))) = wrap(x, sub(y, z))
+rule cut_sub_r : copy * id * id ; id * sw * id ; id * id * wrap ; id * sub ; wrap
+  = id * sub ; wrap
+
+# mod(wrap(n_8, x), n_256) = mod(x, n_256)
+rule plain_of_cut_8 : n_8 * id * n_256 ; wrap * id ; mod
+  = id * n_256 ; mod
+
+# wrap(n_8, mod(x, n_256)) = wrap(n_8, x)
+rule cut_of_plain_8 : n_8 * id * n_256 ; id * mod ; wrap
+  = n_8 * id ; wrap
+
+# mod(wrap(n_16, x), n_65536) = mod(x, n_65536)
+rule plain_of_cut_16 : n_16 * id * n_65536 ; wrap * id ; mod
+  = id * n_65536 ; mod
+
+# wrap(n_16, mod(x, n_65536)) = wrap(n_16, x)
+rule cut_of_plain_16 : n_16 * id * n_65536 ; id * mod ; wrap
+  = n_16 * id ; wrap
+
+# mod(wrap(n_32, x), n_4294967296) = mod(x, n_4294967296)
+rule plain_of_cut_32 : n_32 * id * n_4294967296 ; wrap * id ; mod
+  = id * n_4294967296 ; mod
+
+# wrap(n_32, mod(x, n_4294967296)) = wrap(n_32, x)
+rule cut_of_plain_32 : n_32 * id * n_4294967296 ; id * mod ; wrap
+  = n_32 * id ; wrap
+
+# mod(wrap(n_64, x), n_18446744073709551616) = mod(x, n_18446744073709551616)
+rule plain_of_cut_64 : n_64 * id * n_18446744073709551616 ; wrap * id ; mod
+  = id * n_18446744073709551616 ; mod
+
+# wrap(n_64, mod(x, n_18446744073709551616)) = wrap(n_64, x)
+rule cut_of_plain_64 : n_64 * id * n_18446744073709551616 ; id * mod ; wrap
+  = n_64 * id ; wrap
+
+# mod(mod(x, n_65536), n_256) = mod(x, n_256)
+rule plain_8_16 : id * n_65536 * n_256 ; mod * id ; mod
+  = id * n_256 ; mod
+
+# wrap(n_16, wrap(n_8, x)) = wrap(n_8, x)
+rule fits_8_16 : n_16 * n_8 * id ; id * wrap ; wrap
+  = n_8 * id ; wrap
+
+# wrap(n_16, mod(x, n_256)) = mod(x, n_256)
+rule plain_fits_8_16 : n_16 * id * n_256 ; id * mod ; wrap
+  = id * n_256 ; mod
+
+# mod(mod(x, n_4294967296), n_65536) = mod(x, n_65536)
+rule plain_16_32 : id * n_4294967296 * n_65536 ; mod * id ; mod
+  = id * n_65536 ; mod
+
+# wrap(n_32, wrap(n_16, x)) = wrap(n_16, x)
+rule fits_16_32 : n_32 * n_16 * id ; id * wrap ; wrap
+  = n_16 * id ; wrap
+
+# wrap(n_32, mod(x, n_65536)) = mod(x, n_65536)
+rule plain_fits_16_32 : n_32 * id * n_65536 ; id * mod ; wrap
+  = id * n_65536 ; mod
+
+# mod(mod(x, n_18446744073709551616), n_4294967296) = mod(x, n_4294967296)
+rule plain_32_64 : id * n_18446744073709551616 * n_4294967296 ; mod * id ; mod
+  = id * n_4294967296 ; mod
+
+# wrap(n_64, wrap(n_32, x)) = wrap(n_32, x)
+rule fits_32_64 : n_64 * n_32 * id ; id * wrap ; wrap
+  = n_32 * id ; wrap
+
+# wrap(n_64, mod(x, n_4294967296)) = mod(x, n_4294967296)
+rule plain_fits_32_64 : n_64 * id * n_4294967296 ; id * mod ; wrap
+  = id * n_4294967296 ; mod
+
+# ------------------------------------------------------------ values can be copied and erased
+rule copy_swap : copy ; id * copy ; sw * id = copy ; id * copy
+rule dup.wrap : wrap ; copy = copy * copy ; sw[0, 2, 1, 3] ; wrap * wrap
+rule drop.wrap : wrap ; del = del * del
+rule dup.half : half ; copy = copy ; half * half
+rule drop.half : half ; del = del
+rule dup.n_16 : n_16 ; copy = n_16 * n_16
+rule drop.n_16 : n_16 ; del = id0
+rule dup.n_32 : n_32 ; copy = n_32 * n_32
+rule drop.n_32 : n_32 ; del = id0
+rule dup.n_64 : n_64 ; copy = n_64 * n_64
+rule drop.n_64 : n_64 ; del = id0
+rule dup.n_256 : n_256 ; copy = n_256 * n_256
+rule drop.n_256 : n_256 ; del = id0
+rule dup.n_65536 : n_65536 ; copy = n_65536 * n_65536
+rule drop.n_65536 : n_65536 ; del = id0
+rule dup.n_4294967296 : n_4294967296 ; copy = n_4294967296 * n_4294967296
+rule drop.n_4294967296 : n_4294967296 ; del = id0
+rule dup.n_18446744073709551616 : n_18446744073709551616 ; copy = n_18446744073709551616 * n_18446744073709551616
+rule drop.n_18446744073709551616 : n_18446744073709551616 ; del = id0

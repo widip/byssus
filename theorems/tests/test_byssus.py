@@ -1,4 +1,4 @@
-"""numbers/cuts and lenses/processor are about boxes of byssus. Their laws are not proved, so here each one is tried on random values with what byssus
+"""numbers/sizes, numbers/cuts and lenses/processor are about boxes of byssus. Their laws are not proved, so here each one is tried on random values with what byssus
 runs. And each theorem that is a rule of byssus is compared with it, so that the two can't drift apart. Needs byssus: the folder above, or installed."""
 import os
 import random
@@ -64,7 +64,8 @@ def boxes(rt):
         if lens in ('low_8', 'low_16'): return rt.call('x86_put' + lens[4:], [s, a])
         return poke((lens[1:], a), s) if lens[0] == 'place' else rt.call('array.put', [s, lens[1], a])
     return {
-        'wrap': lambda a, b: runtime._wrap(n(a), n(b)), 'mod': lambda a, b: n(a) % n(b), 'add': lambda a, b: n(a) + n(b), 'sub': lambda a, b: n(a) - n(b),
+        'wrap': lambda a, b: runtime._wrap(n(a), n(b)), 'mod': runtime._mod, 'add': lambda a, b: n(a) + n(b), 'sub': lambda a, b: n(a) - n(b),
+        'pow': lambda a: 2 ** n(a) if n(a) >= 0 else 0, 'half': lambda a: 2 ** (n(a) - 1) if n(a) > 0 else 0,
         'mul': lambda a, b: n(a) * n(b), 'band': lambda a, b: n(a) & n(b), 'bor': lambda a, b: n(a) | n(b), 'bxor': lambda a, b: n(a) ^ n(b),
         'cons': lambda a, b: (a, b), 'peek': peek, 'poke': poke, 'get': get, 'put': put, 'place': lambda a, k: ('place', a, k), 'entry': lambda i: ('entry', i),
         'tidied': call('x86_memory'), 'x86_put8': call('x86_put8'), 'x86_put16': call('x86_put16'), 'array_at': call('array.at'), 'array_put': call('array.put')}
@@ -96,13 +97,18 @@ def array(r):
     return r.choice((x, x, x, 7))
 
 
-@pytest.mark.parametrize('law', equations('numbers/cuts', 'axioms'))
+CUTS = {f'{theory} {law}': e for theory, part in (('numbers/sizes', 'axioms'), ('numbers/sizes', 'defs'), ('numbers/cuts', 'axioms'))
+        for law, e in equations(theory, part).items()}
+
+
+@pytest.mark.parametrize('law', CUTS)
 def test_a_law_about_cuts(rt, law):
-    (left, right), names = equations('numbers/cuts', 'axioms')[law]
+    """also for sizes of 0 and less. The wrap that numbers/sizes defines is the one of byssus up to 65,536 bits"""
+    (left, right), names = CUTS[law]
     r, box = random.Random(law), boxes(rt)
+    sizes = {i for i, x in enumerate(names) if x == 'N'} | ({0} if 'wrap' in str(left) and ('wrap', ('v', 0)) == left[:2] else set())
     for _ in range(TIMES):
-        env = [number(r) for _ in names]
-        if 'wrap' in str(left) and ('wrap', ('v', 0)) == left[:2]: env[0] = r.choice((0, -3, 1, 2, 7, 8, 16, 31, 32, 64, 65, 65536, 65537))
+        env = [r.choice((0, -3, 1, 2, 7, 8, 16, 31, 32, 64, 65, 300)) if i in sizes else number(r) for i in range(len(names))]
         assert value(left, box, env) == value(right, box, env), env
 
 

@@ -1,0 +1,98 @@
+# A small language of programs, made of a few texts. `text.X` does X to what comes in; two inputs come as one pair, three as a pair with a pair.
+# With them the text of every program that the proofs of unification speak of is a definition, and that it runs as the program is a theorem, in unification.running and
+# unification.quotes. text.rec is the only one that can run for ever.
+import unification.machine
+
+gen text.then : 2 -> 1      # first p, then q
+gen text.both : 2 -> 1      # what p gives and what q gives, as a pair
+gen text.always : 1 -> 1    # this value, whatever comes in
+gen text.same : 0 -> 1      # what comes in
+gen text.fst : 0 -> 1
+gen text.snd : 0 -> 1
+gen text.pairp : 0 -> 1
+gen text.eq : 0 -> 1
+gen text.lt : 0 -> 1
+gen text.add : 0 -> 1
+gen text.sub : 0 -> 1
+gen text.mul : 0 -> 1
+gen text.ite : 0 -> 1
+gen text.run : 0 -> 1
+gen text.rec : 1 -> 1       # a program that calls itself: p, which gets this text itself in front of what comes in
+
+rule run_text.then : text.then * id ; run = sw * id ; id * run ; run
+rule run_text.both : text.both * id ; run = id * id * copy ; id * sw * id ; run * run ; cons
+rule run_text.always : text.always * id ; run = id * del
+rule run_text.same : text.same * id ; run = id
+rule run_text.fst : text.fst * id ; run = fst
+rule run_text.snd : text.snd * id ; run = snd
+rule run_text.pairp : text.pairp * id ; run = pairp
+rule run_text.eq : text.eq * id ; run = copy ; fst * snd ; eq
+rule run_text.lt : text.lt * id ; run = copy ; fst * snd ; lt
+rule run_text.add : text.add * id ; run = copy ; fst * snd ; add
+rule run_text.sub : text.sub * id ; run = copy ; fst * snd ; sub
+rule run_text.mul : text.mul * id ; run = copy ; fst * snd ; mul
+rule run_text.ite : text.ite * id ; run = copy ; id * copy ; fst * snd * snd ; id * fst * snd ; ite
+rule run_text.run : text.run * id ; run = copy ; fst * snd ; run
+
+rule run_text.rec : text.rec * id ; run = copy * id ; id * text.rec * id ; id * cons ; run
+
+# a text can be copied and discarded
+rule copy_text.rec : text.rec ; copy = copy ; text.rec * text.rec
+rule del_text.rec : text.rec ; del = del
+rule copy_text.then : text.then ; copy = copy * copy ; sw[0, 2, 1, 3] ; text.then * text.then
+rule del_text.then : text.then ; del = del * del
+rule copy_text.both : text.both ; copy = copy * copy ; sw[0, 2, 1, 3] ; text.both * text.both
+rule del_text.both : text.both ; del = del * del
+rule copy_text.always : text.always ; copy = copy ; text.always * text.always
+rule del_text.always : text.always ; del = del
+rule copy_text.same : text.same ; copy = text.same * text.same
+rule del_text.same : text.same ; del = id0
+rule copy_text.fst : text.fst ; copy = text.fst * text.fst
+rule del_text.fst : text.fst ; del = id0
+rule copy_text.snd : text.snd ; copy = text.snd * text.snd
+rule del_text.snd : text.snd ; del = id0
+rule copy_text.pairp : text.pairp ; copy = text.pairp * text.pairp
+rule del_text.pairp : text.pairp ; del = id0
+rule copy_text.eq : text.eq ; copy = text.eq * text.eq
+rule del_text.eq : text.eq ; del = id0
+rule copy_text.lt : text.lt ; copy = text.lt * text.lt
+rule del_text.lt : text.lt ; del = id0
+rule copy_text.add : text.add ; copy = text.add * text.add
+rule del_text.add : text.add ; del = id0
+rule copy_text.sub : text.sub ; copy = text.sub * text.sub
+rule del_text.sub : text.sub ; del = id0
+rule copy_text.mul : text.mul ; copy = text.mul * text.mul
+rule del_text.mul : text.mul ; del = id0
+rule copy_text.ite : text.ite ; copy = text.ite * text.ite
+rule del_text.ite : text.ite ; del = id0
+rule copy_text.run : text.run ; copy = text.run * text.run
+rule del_text.run : text.run ; del = id0
+
+def add.of = text.both * text.add ; text.then
+def cons.of = text.both
+def eq.of = text.both * text.eq ; text.then
+def fst.of = id * text.fst ; text.then
+def ite.of = (id * text.both ; text.both) * text.ite ; text.then
+def ite.of.213 = ite.of
+def ite.of.231 = ite.of
+def lt.of = text.both * text.lt ; text.then
+def mul.of = text.both * text.mul ; text.then
+def pairp.of = id * text.pairp ; text.then
+def run.of = text.both * text.run ; text.then
+def sub.of = text.both * text.sub ; text.then
+def snd.of = id * text.snd ; text.then
+
+# a place in the pair that comes in: s the second half, f the first, one after the other
+def at.f = text.fst
+def at.s = text.snd
+def at.sf = at.s * text.fst ; text.then
+def at.ss = at.s * text.snd ; text.then
+def at.sff = at.sf * text.fst ; text.then
+def at.sfs = at.sf * text.snd ; text.then
+def at.ssf = at.ss * text.fst ; text.then
+def at.sss = at.ss * text.snd ; text.then
+def at.sssf = at.sss * text.fst ; text.then
+def at.ssss = at.sss * text.snd ; text.then
+
+# q, with the text p in front of what comes in
+def text.with = (text.always * text.same ; text.both) * id ; text.then
