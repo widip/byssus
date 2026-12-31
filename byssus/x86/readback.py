@@ -15,6 +15,7 @@ What this takes for granted, besides lib/x86/ and decode.py:
   - a pair or a row in memory stays as it is while something uses it. That each is dropped or handed on once is looked at,
     but a row that is never dropped is not reported;
   - a number that nobody uses does not have to be worked out, so its overflow may go unseen (the law of `del`);
+  - `mod.rest` of a and b gives a number from 0 to b - 1 if b is above 0, as native.chyp says;
   - which of two things that do not depend on each other comes first, a stop or a write, may differ: the report says where.
 Not looked at: if the pieces do what the source says (native.py), and the data of the file, such as texts and quoted programs.
 """
@@ -30,13 +31,14 @@ from ..partly import places
 from ..shapes import ANY_SHAPE, kinds, rows
 from .decode import Instruction, Source, table
 from .execute import SYSCALLS
-from .moves import SPANS, span
+from .moves import NEVER, REST, SPANS, gives_rest, never, rest, span
 from .native import ARGS, COUNTING, NOT_EQUAL, NUMBER, PAIR, RESULTS, TOO_BIG, TOO_DEEP, Compiler, Function, pair_count
 from .pieces import ADDRESSES, CLIB, LINUX_CALLS, PLACES, Hints, Piece, outside
 from .program import reads
 from .registers import CONDITIONS, FLAGS, MEM, REG, WIDE
 from .syntax import AsmError
-from .write import GIVES, KEEPS, NEW_ROWS, POOL, TROUBLE, row_count
+from .lines import KEEPS, REGISTERS as POOL
+from .write import GIVES, NEW_ROWS, TROUBLE, row_count
 
 FAR = 0x5A5A << 48                               # the addresses that are not known are numbers from here on, 1 << 32 apart
 MOST = 200_000                                   # instructions followed from one label
@@ -69,12 +71,15 @@ class Report:
     read: list[str] = field(default_factory=list)           # names of functions
     counting: list[str] = field(default_factory=list)       # those of them that say when they are done with a pair or a row
     unread: list[tuple[str, str]] = field(default_factory=list)       # name, reason
+    short: list[str] = field(default_factory=list)          # those that always stop at some place, so that the code after it is left out
     either: list[str] = field(default_factory=list)         # those whose diagrams do not say if a write or a stop is first
 
     def lines(self) -> list[str]:
         out = [f'read the assembly back: {len(self.read)} of {len(self.read) + len(self.unread)} functions do what their diagrams say']
         if self.counting:
             out.append(f'  {len(self.counting)} of them keep and drop pairs or rows: none is used after it was dropped')
+        if self.short:
+            out.append(f'  a number there never fits in 64 bits, so the program always stops and the code after it is left out, in: {", ".join(self.short)}')
         if self.either:
             out.append(f'  if a write or a stop comes first is not said by the diagrams, so not checked, in: {", ".join(self.either)}')
         why: dict[str, list[str]] = {}
@@ -260,6 +265,9 @@ class Reader:
         self.src = Code('\t.text\n' + text)
         self.passed: set[int] = set()            # the instructions that were read
         self.deep = False                        # whether it looks first at how much of the stack is left
+        self.back = False                        # whether it may give an answer
+        self.short = False                       # whether the code stops where the diagram goes on, because it always stops there
+        self.trusts: set[str] = set()            # functions that never give an answer, if this is right
         self.count = False                       # whether pairs or rows are kept or dropped here
         self.spots = {l: (at - self.src.labels[f.label]) // 4 for l, at in self.src.labels.items()}
         self.pieces_at: dict[int, list[Any]] = {}
@@ -268,7 +276,7 @@ class Reader:
                 raise Differs(f'the label {label} is not in the text')
             self.pieces_at.setdefault(self.spots[label], []).append(k)
         self.heap = self.t.make('heap', None)
-        self.calls = {g.label: g for g in c.functions.values()}
+        self.calls = {g.label: g for g in [*c.behind.values(), *c.functions.values()]}
         self.counting = {c.functions[k].label for k in [*map(pair_count, COUNTING), *map(row_count, ('keep', 'drop'))] if k in c.functions}
         self.gives = kinds(f.result) if f.result else []
         self.steps = 0
@@ -515,6 +523,8 @@ class Reader:
         head, what, args = self.t.nodes[self.plain(w, t)]
         if head == 'n':
             return what, what
+        if deep and head == 'call' and gives_rest(self.calls[what[0]].first) and self.c.library(REST):
+            return rest(*(self.span(w, a, deep - 1) for a in args))
         if deep == 0 or head != 'box' or what[1] != 0 or what[0] not in SPANS:
             return None
         return span(what[0], *(self.span(w, a, deep - 1) for a in args[:2]))
@@ -751,8 +761,69 @@ class Reader:
         if self.t.nodes[w.regs['rsp']] != ('sp', 0, ()):
             raise Differs('the stack is not as it was')
 
+    def never(self, w: Way, t: int) -> bool:
+        """Whether this sum, difference or product never fits in 64 bits."""
+        head, what, args = self.t.nodes[self.plain(w, t)]
+        return head == 'box' and what[1] == 0 and what[0] in NEVER and never(what[0], *(self.span(w, a) for a in args[:2]))
+
+    def cut_short(self, w: Way) -> bool:
+        """The code stops before its diagram ends. That is right if the diagram works out a number that never fits in 64 bits, or an answer
+        of a function that never gives one, and if everything that can be seen from outside and does not need it was done before."""
+        t = self.t
+        head, what, given = t.nodes[w.regs[TROUBLE]]
+        if head == 'trouble' and self.calls[what].stops:
+            self.trusts.add(what)
+
+            def needs(x: int) -> bool:
+                return t.nodes[x][0] in ('call', 'trouble') and (t.nodes[x][1] if t.nodes[x][0] == 'trouble' else t.nodes[x][1][0]) == what and t.nodes[x][2] == given
+        elif w.regs[TROUBLE] == t.number(TOO_BIG):
+            def find(x: Way) -> Optional[int]:
+                return next((v for v, check in x.checks.items() if check[0] == 'fits' and self.never(x, v)), None)
+            if (found := self.ahead(w, find)) is None:
+                return False
+
+            def needs(x: int) -> bool:
+                return x == found
+        else:
+            return False
+        if not self.f.stops:
+            raise Differs('the function stops, and those that call it do not know')
+        done: dict[int, bool] = {}
+
+        def later(x: int) -> bool:
+            if x not in done:
+                done[x] = needs(x) or any(later(a) for a in t.nodes[x][2])
+            return done[x]
+        before = [v for v in w.seen if self.shows(v) and not later(v)]
+        made: set[int] = set()
+        todo = [self.plain(w, v) for v in (w.out, *w.memory)]
+        while todo:
+            if (v := todo.pop()) not in made:
+                made.add(v)
+                todo += t.nodes[v][2]
+        for v in before:
+            if self.plain(w, v) not in made:
+                raise Differs(f'the code stops before {t.shown(v)}, which does not need the number that never fits')
+        w.must = [v for v in w.must if not later(v)]
+        self.checked(w, [v for v in (w.out, *w.memory) if not later(v)])
+        self.short = True
+        return True
+
+    def shows(self, v: int) -> bool:
+        """Whether this is the memory or the output after something that can be seen from outside."""
+        head, what, _ = self.t.nodes[v]
+        if head == 'system':
+            return what[1] > 0
+        if head not in ('call', 'checked'):
+            return False
+        f = self.calls[what[0]]
+        ks = kinds(f.result) if f.result else []
+        return what[1] < len(ks) and ks[what[1]] != 'number' and (not f.name.startswith('heap.') or f.name.startswith('heap.run'))
+
     def returned(self, w: Way) -> None:
         self.level(w)
+        if self.cut_short(w):
+            return
         p = self.until(w, ('ret', 'stop'), 'returns')
         if p.end == 'stop':
             if not self.f.stops:
@@ -760,6 +831,7 @@ class Reader:
             self.compare(w, w.regs[TROUBLE], w.ends[0], 'the reason to stop')
             self.checked(w, w.ends[:1])
             return
+        self.back = True
         free = iter(RESULTS)
         for i, (kind, t) in enumerate(zip(self.gives, w.ends)):
             if kind == 'number':
@@ -777,6 +849,7 @@ class Reader:
     def left(self, w: Way, label: str) -> None:
         self.level(w)
         p = self.until(w, ('leave',), 'goes to another function')
+        self.back = True
         if p.goto != label:
             raise Differs(f'the code goes to {label or "an address"} and the diagram to {p.goto or "an address"}')
         for r, t in zip(ARGS if p.goto else ['rax', *ARGS], w.ends):
@@ -869,7 +942,7 @@ class Reader:
             self.returned(w)
             return None
         elif name == 'call':
-            if args[0] not in self.calls:
+            if args[0] not in self.changes:
                 raise Differs(f'the code calls {args[0]} and does not prepare the stack for a C library')
             self.call(w, self.calls[args[0]])
         elif name == 'syscall':
@@ -1340,6 +1413,8 @@ def read_back(c: Compiler, text: str) -> Report:
         raise Differs(f'{", ".join(sorted(missing))} is not in the text')
     changes = changed_registers(texts)
     round_: dict[str, set[str]] = {n: (set(re.findall(r'\t(?:call|jmp)\t(\S+)', t)) & texts.keys()) - {n} | set(re.findall(rf'\tcall\t({re.escape(n)})$', t, re.M)) for n, t in texts.items()}
+    trusts: dict[str, str] = {}                  # functions that have to be without an answer -> one that takes that for granted
+    back: set[str] = set()                       # functions that may give one
     looks: set[str] = set()                      # functions that stop before the stack is full
     for label, f in functions.items():
         try:
@@ -1348,6 +1423,7 @@ def read_back(c: Compiler, text: str) -> Report:
             r.run()
         except NotRead as e:
             report.unread.append((f.name, str(e)))
+            back.add(label)
             if r is None or r.deep or not r.passed:      # it is named as not read, so nothing is said about it
                 looks.add(label)
             continue
@@ -1356,8 +1432,15 @@ def read_back(c: Compiler, text: str) -> Report:
         if r.deep:
             looks.add(label)
         report.read.append(f.name)
+        trusts.update(dict.fromkeys(r.trusts, f.name))
+        if r.back:
+            back.add(label)
+        if r.short:
+            report.short.append(f.name)
         if r.count:
             report.counting.append(f.name)
+    for label in trusts.keys() & back:
+        raise Differs(f'{trusts[label]} stops after it calls {functions[label].name}, which may give an answer')
     report.either = [f.name for f in c.functions.values() if either_first(c, f)]
     rest = {n: ms - looks for n, ms in round_.items() if n not in looks}
     for label in rest:
@@ -1369,7 +1452,9 @@ def read_back(c: Compiler, text: str) -> Report:
 def either_first(c: Compiler, f: Function) -> bool:
     """Whether a piece writes something, and may stop, and neither needs the other. Then the diagram does not say which is first."""
     calls = {g.label: g for g in c.functions.values()}
-    for p in f.pieces.values():
+    for k, p in f.pieces.items():
+        if f.left is not None and (k not in f.left or k in f.short):
+            continue                             # looked at in `cut_short`
         g = p.picked
         writes, stops = [], []
         for e in g.edges():

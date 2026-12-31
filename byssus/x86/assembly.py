@@ -68,6 +68,11 @@ def frames(path: str, function: str) -> Frames:
 GIVEN_BACK = ('rbx', 'rbp', 'r12', 'r13', 'r14', 'r15')         # what a function has to leave as it was
 
 
+def own_stack(f: Frames) -> bool:
+    """Whether a function puts something on its own stack."""
+    return any(u[:2] == ('store', STACK) for u in f.uses[f.p.entry])
+
+
 def memory_use(sources: list[tuple[str, str]], given: Given, pointers: Optional[list[int]], void: bool) -> Use:
     """What these functions load and store, or a Problem if one uses memory in a way that cannot be drawn."""
     found = [frames(*s) for s in sources]
@@ -88,7 +93,7 @@ def memory_use(sources: list[tuple[str, str]], given: Given, pointers: Optional[
     if given.apart and not writes:
         given.apart.clear()                  # nothing is stored, so that does not matter
     into = {i for f in found for i in f.pointers()} | set(pointers or []) | set(given.pointers)
-    kept = writes and any(u[:2] == ('store', STACK) for f in found for u in f.uses[f.p.entry])
+    kept = writes and any(map(own_stack, found))
     # one may ignore an argument that the other needs, or that the caller says something about
     most = max(given.pointers, default=0) if len(sources) == 1 else max(*(f.p.inputs() for f in found), *given.pointers, 0)
     return Use(writes, reads and not writes, kept, sorted(i for i in into if i > len(given.known)), most)
@@ -163,7 +168,8 @@ def optimize(file: str, name: str, inputs: list[Any], out: str, pointers: Option
             back = os.path.join(tmp, out + '.s')
             with open(back, 'w') as f:
                 f.write(text)
-            again = deeply(lambda: rewrite(draw_asm(back, out, out + '_read', tmp, writes, reads, void=void, least=use.arguments - len(known)), out + '_read', [],
+            kept = writes and own_stack(frames(back, out))           # it may have put registers there, and numbers
+            again = deeply(lambda: rewrite(draw_asm(back, out, out + '_read', tmp, writes, reads, void=void, kept=kept, least=use.arguments - len(known)), out + '_read', [],
                                            replace(use, pointers=left), apart))
             if not same_program(o.parts, again.parts, rules, reads or writes, left if writes else ()):
                 return False, o.chosen or again.chosen

@@ -1,0 +1,99 @@
+# Sums, differences and products that never fit in a register of x86-64. `byssus compile` goes straight to the overflow error there and leaves out the
+# code after it: `never` in x86/holding.py decides that from the bounds of what goes in.
+#
+# This is the only one of these files with the size of a register in it, `x86.word`. The rest follows from the same theorems with n = 64:
+#   category/numbers/ranges.chyp   bounds of sums, differences and products, for whole numbers of any size
+#   category/numbers/twos.chyp     two's complement as arithmetic, for any half
+#   machine/word.chyp              n bits: word.sum_high, word.sum_low, word.sub_high, word.sub_low, word.mul_high, word.mul_high_neg, word.mul_low
+#   here                           a number that is not `wrap` of itself ends in the overflow error, and nothing else happens
+import lib.native
+import lib.machine.word
+
+def x86.word = n.64
+
+# --- the check that every sum, difference and product ends with: first a test, then the number or the error
+def never.pick = (id * quote.same * quote.too.big ; ite) * id ; run     # does it fit, the number -> the number, or an error
+rule eq_turn : eq = sw ; eq
+rule run_too.big : quote.too.big * id ; run = too.big
+rule run_quote.same : quote.same * id ; run = same
+rule del_quote.same : quote.same ; del = id0
+rule del_wrap : wrap ; del = del * del
+rule copy_wrap : wrap ; copy = copy * copy ; id * sw * id ; wrap * wrap
+rule copy_n64 : n.64 ; copy = n.64 * n.64
+rule del_n64 : n.64 ; del = id0
+rewrite dup_word :
+  x86.word ; copy
+  = x86.word * x86.word by simp(+nodefs, x86.word_def, copy_n64)
+rewrite del_word :
+  x86.word ; del
+  = id0 by simp(+nodefs, x86.word_def, del_n64)
+rewrite fits_is_agree :
+  fits
+  = copy ; (n.64 * id ; wrap) * id ; agree by fits_def
+  = copy ; (x86.word * id ; wrap) * id ; agree by -x86.word_def
+rewrite never.pick_no :                                                 # the number does not fit: the error with number 3
+  n.0 * id ; never.pick
+  = n.0 * quote.same * quote.too.big * id ; ite * id ; run by never.pick_def
+  = quote.same * quote.too.big * id ; del * id * id ; run by ite_0
+  = quote.too.big * id ; run by del_quote.same
+  = too.big by run_too.big
+  = del ; n.3 ; stop by too.big_def
+
+rewrite fits_test :                                                     # the test is x = wrap(64, x)
+  fits
+  = copy ; (x86.word * id ; wrap) * id ; agree by fits_is_agree
+  = x86.word * copy ; wrap * id ; copy * id ; id * eq ; sw ; (id * quote.same * quote.too.big ; ite) * id ; run by agree_def
+  = x86.word * copy ; wrap * id ; copy * id ; id * eq ; sw ; never.pick by -never.pick_def
+  = x86.word * copy ; wrap * id ; copy * id ; id * sw ; id * eq ; sw ; never.pick by eq_turn
+rewrite never.high :                                                    # 2^63 + d, for any d
+  ((x86.word ; word.half) * id ; range.from) ; fits
+  = ((x86.word ; word.half) * id ; range.from) ; x86.word * copy ; wrap * id ; copy * id ; id * sw ; id * eq ; sw ; never.pick by fits_test
+  = x86.word * x86.word * x86.word * copy * x86.word * x86.word ; id * id * sw[2, 0, 3, 1] * id ; word.half * word.half * copy * id * id * id * word.half ; sw[1, 3, 0, 2] * id * id * sw ; range.from * range.from * id * id * range.from ; id * sw * id * id ; id * wrap * wrap ; eq * id ; never.pick by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = x86.word * x86.word * copy * x86.word * x86.word * x86.word ; word.half * word.half * id * copy * id * id * word.half ; sw[1, 4, 0, 2, 5, 6, 7, 3] ; range.from * range.from * id * id * range.from ; id * sw * id * id ; id * wrap * wrap ; eq * id ; never.pick by copy_swap
+  = x86.word * x86.word * copy * x86.word * x86.word * x86.word ; word.half * word.half * id * copy * id * id * word.half ; sw[1, 3, 0, 2] * sw[1, 2, 3, 0] ; range.from * range.from * id * id * range.from ; id * sw * id * id ; id * wrap * wrap ; eq * id ; never.pick by copy_comm
+  = copy ; id * copy ; (((x86.word ; word.half) * id ; range.from) * (x86.word * ((x86.word ; word.half) * id ; range.from) ; wrap) ; eq) * (x86.word * ((x86.word ; word.half) * id ; range.from) ; wrap) ; never.pick by copy_swap
+  = copy ; id * copy ; (x86.word * id * ((x86.word ; word.half) * id ; range.from) ; copy * id * id ; sw[0, 2, 1, 3] ; (word.half * id ; range.from) * wrap ; eq) * (x86.word * ((x86.word ; word.half) * id ; range.from) ; wrap) ; never.pick by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = copy ; id * copy ; (x86.word * id * ((x86.word ; word.half) * id ; range.from) ; del * del * del ; n.0) * (x86.word * ((x86.word ; word.half) * id ; range.from) ; wrap) ; never.pick by word.not_above
+  = n.0 * (x86.word * ((x86.word ; word.half) * id ; range.from) ; wrap) ; never.pick by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = (x86.word * ((x86.word ; word.half) * id ; range.from) ; wrap) ; del ; n.3 ; stop by never.pick_no
+  = del ; n.3 ; stop by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+rewrite never.low :                                                     # -(2^63 + d + 1), for any d
+  (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; fits
+  = (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; x86.word * copy ; wrap * id ; copy * id ; id * sw ; id * eq ; sw ; never.pick by fits_test
+  = x86.word * x86.word * copy * x86.word * x86.word * x86.word ; id * sw[2, 0, 1] * id * id * id ; word.half * copy * word.half * twos.half * word.half * id * id ; id * id * id * sw[2, 0, 1] * id * id ; id * twos.half * twos.half * id * range.from * id * id ; id * id * sw * sw * id ; range.from * range.from * id * whole.neg * id ; sw * id * sw ; whole.neg * whole.neg * id * wrap ; id * sw * id ; id * wrap * id ; eq * id ; never.pick by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = x86.word * x86.word * copy * x86.word * x86.word * x86.word ; id * sw * id * id * id * id ; word.half * twos.half * word.half * copy * word.half * id * id ; id * id * sw[2, 3, 0, 4, 1] * id ; range.from * twos.half * id * id * id * twos.half * id ; sw[2, 1, 0] * sw * id * id ; range.from * whole.neg * id * range.from * id ; id * sw * sw ; whole.neg * wrap * id * whole.neg ; eq * wrap ; never.pick by copy_swap
+  = x86.word * x86.word * copy * x86.word * x86.word * x86.word ; id * sw * id * id * id * id ; word.half * twos.half * word.half * copy * word.half * id * id ; sw[3, 0, 1, 5, 2, 6, 7, 4] ; twos.half * range.from * id * id * id * id * twos.half ; sw[2, 0, 1] * sw[1, 2, 0] * id ; range.from * whole.neg * id * id * range.from ; id * sw * id * id ; whole.neg * wrap * id * whole.neg ; eq * wrap ; never.pick by copy_comm
+  = copy ; id * copy ; ((((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) * (x86.word * (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; wrap) ; eq) * (x86.word * (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; wrap) ; never.pick by copy_swap
+  = copy ; id * copy ; (x86.word * id * (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; copy * id * id ; sw[0, 2, 1, 3] ; ((word.half * twos.half ; range.from) ; whole.neg) * wrap ; eq) * (x86.word * (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; wrap) ; never.pick by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = copy ; id * copy ; (x86.word * id * (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; del * del * del ; n.0) * (x86.word * (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; wrap) ; never.pick by word.not_under
+  = n.0 * (x86.word * (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; wrap) ; never.pick by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = (x86.word * (((x86.word ; word.half) * twos.half ; range.from) ; whole.neg) ; wrap) ; del ; n.3 ; stop by never.pick_no
+  = del ; n.3 ; stop by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+
+# --- for example a sum: x is at least a, y is at least b, and a + b = 2^63 + k. That is what the bounds have to say, with any k from 0 on
+rewrite sub_and_back :
+  id * copy ; sub * id ; add
+  = id * copy ; (id * whole.neg ; add) * id ; add by whole_sub_is_add
+  = id * copy ; id * (whole.neg * id ; add) ; add by whole_add_group
+  = id * (copy ; whole.neg * id ; add) ; add by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = id * del ; id * n.0 ; add by simp(+nodefs, neg_and_back)
+rewrite from_twice :
+  range.from * id ; range.from
+  = (id * nat ; add) * nat ; add by simp(+nodefs, range.from_def)
+  = id * (nat * nat ; add) ; add by whole_add_group
+  = id * ((nat * nat ; add) ; nat) ; add by -nat_add
+  = id * (nat * nat ; add) ; range.from by -range.from_def
+rewrite never.add_high :                                                # then x + y ends in the overflow error
+  id * id * copy * id ; sw[0, 2, 1, 3, 4] ; ((((x86.word ; word.half) * id ; range.from) * id ; sub) * id ; range.from) * range.from ; native_add
+  = id * id * copy * id ; sw[0, 2, 1, 3, 4] ; (((((x86.word ; word.half) * id ; range.from) * id ; sub) * id ; range.from) * range.from ; add) ; fits by native_add_def
+  = id * id * copy * id ; sw[0, 2, 1, 3, 4] ; ((((x86.word ; word.half) * id ; range.from) * id ; sub) * id * id * id ; range.from * range.from ; add) ; fits by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = id * id * copy * id ; sw[0, 2, 1, 3, 4] ; ((((x86.word ; word.half) * id ; range.from) * id ; sub) * id * id * id ; id * sw * id ; add * (nat * nat ; add) ; range.from) ; fits by sum_from
+  = id * id * copy * id ; sw[0, 2, 3, 1, 4] ; (((((x86.word ; word.half) * id ; range.from) * id ; sub) * id ; add) * (nat * nat ; add) ; range.from) ; fits by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = sw[0, 2, 1, 3] ; ((((x86.word ; word.half) * id ; range.from) * id ; id * copy ; sub * id ; add) * (nat * nat ; add) ; range.from) ; fits by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = sw[0, 2, 1, 3] ; ((((x86.word ; word.half) * id ; range.from) * id ; id * del ; id * n.0 ; add) * (nat * nat ; add) ; range.from) ; fits by sub_and_back
+  = id * id * del * id ; ((((x86.word ; word.half) * id ; range.from) * n.0 ; add) * (nat * nat ; add) ; range.from) ; fits by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = id * id * del * id ; (((x86.word ; word.half) * id ; range.from) * (nat * nat ; add) ; range.from) ; fits by simp(+nodefs, range.from_def, whole_sum_number)
+  = id * id * del * id ; ((x86.word ; word.half) * (nat * ((nat * nat ; add) ; nat) ; add) ; range.from) ; fits by simp(+nodefs, from_twice)
+  = id * id * del * id ; (nat * ((nat * nat ; add) ; nat) ; add) ; ((x86.word ; word.half) * id ; range.from) ; fits by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)
+  = id * id * del * id ; (nat * ((nat * nat ; add) ; nat) ; add) ; del ; n.3 ; stop by never.high
+  = del * del * del * del ; n.3 ; stop by simp(+nodefs, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_n0, del_n0, copy_n1, del_n1, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, word.copy_half, word.del_half, twos.copy_half, twos.del_half, copy_wrap, del_wrap, dup_word, del_word)

@@ -42,7 +42,7 @@ class Maker:
                          'count', 'andn', 'over', 'swap'])
         a, b, c = self.value(have, .1), self.value(have), self.value(have)
         some = ('v', r.choice(have)) if have else a
-        place = ('m', (r.choice(have), 8 * r.randint(-1, 3))) if have else a
+        place = ('m', (('v', r.choice(have)), ('n', 8 * r.randint(-1, 3)))) if have else a
         widen = as_list(r.choice([[], [], [2], [0, 2]]))
         if kind == 'big':
             args, rest = [('n', 2**40 + r.randint(0, 9))], 0
@@ -57,7 +57,7 @@ class Maker:
         elif kind == 'load':
             args, rest = [place], (2, r.randint(0, 1))
         elif kind == 'store':
-            args, rest = [c, place], r.randint(0, 1)
+            args, rest = [c, place], r.choice([0, 2])
         elif kind == 'part':
             args, rest = [some], r.choice([0, 2])
         elif kind == 'pick':
@@ -117,7 +117,7 @@ class Maker:
 
 
 def values(l):
-    return {v if k == 'v' else v[0] for k, v in l if k != 'n'}
+    return {v if k == 'v' else v[0][1] for k, v in l if k != 'n'}
 
 
 def of(c):
@@ -153,7 +153,7 @@ def needs(b):
 
 def data(b):
     """The block as `written` takes it."""
-    ops = as_list((i, (kind, ((as_list(args), rest), (out, (as_list(sorted(now)), as_list(sorted(later))))))) for (i, kind, args, rest, out), now, later in steps(b)[0])
+    ops = as_list((i, (kind, ((as_list(args), rest), ((out, 0) if out else 0, (as_list(sorted(used((i, kind, args, rest, out)))), (as_list(sorted(now)), as_list(sorted(later)))))))) for (i, kind, args, rest, out), now, later in steps(b)[0])
     end = b[1]
     if end[0] == 'gives':
         return ops, end
@@ -209,7 +209,7 @@ def as_given(m, inputs, main, loops, r):
     at, seen, stores, tests = {v: name('in', k) for k, v in enumerate(inputs)}, [], 0, 0
 
     def val(o):
-        return name('n', o[1]) if o[0] == 'n' else at[o[1]] if o[0] == 'v' else name('memory', at[o[1][0]], o[1][1], stores)
+        return name('n', o[1]) if o[0] == 'n' else at[o[1]] if o[0] == 'v' else name('memory', at[o[1][0][1]], o[1][1][1], stores)
 
     def asked(c):
         return name('test', c[0], *pair(c[1][0] == 2, *map(val, c[1][1])))
@@ -218,7 +218,7 @@ def as_given(m, inputs, main, loops, r):
         for (i, kind, args, rest, out), _, _ in steps(b)[0]:
             xs = [val(o) for o in args]
             if kind == 'store':
-                seen.append(('store', i, xs[0], at[args[1][1][0]], args[1][1][1]))
+                seen.append(('store', i, xs[0], at[args[1][1][0][1]], args[1][1][1][1]))
                 stores += 1
             elif kind == 'big' or kind == 'load' and rest[1]:
                 at[out] = xs[0]
@@ -265,7 +265,7 @@ def in_registers(m, lines, r):
     seen, stores, flags, k = [], 0, None, 0
 
     def val(o):
-        return name('n', o[1]) if o[0] == 'n' else at.get(o[1], 'nothing') if o[0] == 'r' else name('memory', at.get(o[1][0], 'nothing'), o[1][1], stores)
+        return name('n', o[1]) if o[0] == 'n' else at.get(o[1], 'nothing') if o[0] == 'r' else name('memory', at.get(o[1][0], 'nothing'), o[1][1][1], stores)
 
     def says(c):
         """What the flags have to say about a comparison. The result of an operation tells whether it is 0, and a sum has a carry."""
@@ -312,7 +312,7 @@ def in_registers(m, lines, r):
             both = answer(m, x[0], [at[1], by])
             at[1], at[3] = name(1, both), name(3, both)
         elif word == 'store':
-            seen.append(('store', x[0], val(x[1][0]), at.get(x[1][1][1][0]), x[1][1][1][1]))
+            seen.append(('store', x[0], val(x[1][0]), at.get(x[1][1][1][0]), x[1][1][1][1][1]))
             stores += 1
         elif word == 'set':
             kind, rest = m.ops[x]
@@ -382,10 +382,10 @@ def agree(a, b):
     return a == b
 
 
-def tried(m, inputs, main, loops, choices, r):
-    regs = as_list(r.sample(range(1, 10), 9) if choices else range(1, 10))
+def tried(m, inputs, main, loops, choices, r, limit=0, regs=None):
+    regs = regs or as_list(r.sample(range(1, 10), 9) if choices else range(1, 10))
     return items(written((as_list(('v', v) for v in inputs), data(main)), as_list((k, (as_list(('v', v) for v in vs), data(b))) for k, (vs, b) in loops.items()),
-                         regs, as_list(choices or [])))[::-1]
+                         regs, as_list(choices or []), limit))[::-1]
 
 
 def test_every_value_is_where_it_is_looked_for():
@@ -398,12 +398,71 @@ def test_every_value_is_where_it_is_looked_for():
         seen['written' if lines else 'too few registers'] += 1
         if not lines:
             continue
+        assert all(to < 100 for _, (to, _) in lines)
         for way in range(4):
             assert agree(in_registers(p[0], lines, Random(way)), as_given(*p, Random(way))), n
         seen.update(word for _, (_, (word, _)) in lines)
         seen.update('kept as ' + str(c) for c, _ in lines)
     assert min(seen[w] for w in ('written', 'too few registers', 'mov', 'swap', 'ins', 'sum', 'lea', 'widen', 'cmp', 'zero', 'carry', 'bit', 'test', 'cmov', 'set',
                                  'wide', 'andn', 'box', 'sign', 'store', 'jump', 'label', 'if', 'unless', 'ret')) > 10, seen
+
+
+def named(word, x):
+    """The registers of a line that is no move. Its operands are never on the stack."""
+    first = {'cmp': lambda: [x[1][0]], 'zero': lambda: [x[1]], 'cmov': lambda: [x[1][1]], 'andn': lambda: x[1], 'lea': lambda: [x[1][0]], 'box': lambda: [x[1]], 'swap': lambda: [x]}
+
+    def of(x):
+        return [] if not isinstance(x, tuple) else [x[1]] if x[0] == 'r' else [x[1][0]] if x[0] == 'm' else [k for y in x for k in of(y)]
+    return [*of(x[1][0] if word == 'sum' else x), *first.get(word, list)()]
+
+
+def test_nothing_is_known_at_the_start_of_a_loop():
+    """Before it a register gets a large constant, or an operation sets the flags. After the first round both may be different."""
+    big, rest = ('n', 2**40), (1, (0, (0, (0, (1, 0)))))
+    place = 'm', (('v', 4), ('n', 0))
+    more = [[7, 'swap', [('v', 3)], 0, 6]]
+
+    def loop(ops, end):
+        m = Maker(None)
+        first = [1, 'two', [('v', 1), big], rest, 2]
+        m.ops = {o[0]: (o[1], o[3]) for o in [first, *ops, *more]}
+        if end[0] == 'asks':
+            m.branches[1] = end[2]
+        inputs, body, loops = [1], ([first], ('goes', 1, [('v', 2)])), {1: ([3], (ops, end))}
+        lines = tried(m, inputs, body, loops, 0, None)
+        for way in range(9):
+            assert agree(in_registers(m, lines, Random(way)), as_given(m, inputs, body, loops, Random(way)))
+        return [word for _, (_, (word, _)) in lines]
+    again = 'goes', 1, [('v', 6)]
+    ops = [[2, 'two', [('v', 3), big], rest, 4], [3, 'load', [place], (2, 0), 5], [4, 'two', [('v', 4), ('v', 5)], rest, 6], [5, 'store', [('v', 6), place], 0, 0]]
+    assert loop(ops, again).count('mov') >= 2
+    ops = [[6, 'store', [('v', 3), ('m', (('v', 3), ('n', 0)))], 2, 0]]
+    assert 'zero' in loop(ops, ('asks', 1, (0, (1, (('v', 3), ('n', 0)))), (more, again), ([], ('gives', ('v', 3))), 0))
+
+
+def test_numbers_that_do_not_fit_are_on_the_stack():
+    """The same programs with fewer registers, and with places on the stack. No instruction has two operands in memory."""
+    seen, r = Counter(), Random(5)
+    for n in range(1500):
+        p = program(r)
+        choices = [(k, r.choice([0, 0, 4]) if k % 2 else r.getrandbits(53)) for k in range(400)] if n % 4 else 0
+        regs, limit = as_list(r.sample(range(1, 10), 6)), r.randint(3, 6)
+        with backend('both' if n % 10 == 0 else 'python'):
+            without, lines = [tried(*p, choices, r, k, regs) for k in (0, limit)]
+        seen['written' if lines else 'too few registers'] += 1
+        seen['only so'] += bool(lines) and not without
+        if not lines:
+            continue
+        for way in range(4):
+            assert agree(in_registers(p[0], lines, Random(way)), as_given(*p, Random(way))), n
+        for _, (to, (word, x)) in lines:
+            there = isinstance(x, tuple) and x[0] == 'r' and x[1] > 100
+            assert word == 'mov' or all(k < 100 for k in named(word, x))
+            assert to < 100 or word == 'mov' and not there and (x[0] == 'r' or x[1] in range(-SMALL, SMALL))
+            seen['to the stack'] += to > 100
+            seen['from the stack'] += there
+            seen['a constant there'] += to > 100 and x[0] == 'n'
+    assert min(seen[w] for w in ('written', 'only so', 'to the stack', 'from the stack', 'a constant there')) > 20, seen
 
 
 def test_registers_are_set_at_the_same_time():

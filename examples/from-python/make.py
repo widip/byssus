@@ -11,8 +11,9 @@ P = os.path.join(here, 'python')
 sys.path.insert(0, P)
 from letters import letters, text
 from byssus.diagram import term
-from byssus.export import Exporter, Module
+from byssus.export import Module
 from byssus.runtime import deeply
+from exporter import Exporter
 
 
 def read(name):

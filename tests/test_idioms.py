@@ -17,6 +17,7 @@ from byssus.loader import load
 from byssus.runtime import Runtime
 from byssus.specialize import PRELUDE
 from byssus.x86.draw import assemble
+from byssus.x86.lines import REGISTER
 from byssus.x86.write import Writer
 
 pytestmark = pytest.mark.skipif(platform.machine() != 'x86_64' or not shutil.which('gcc'), reason='needs gcc on x86-64')
@@ -151,7 +152,7 @@ def test_registers_are_set_at_the_same_time():
     for sources in itertools.product(names, repeat=4):
         e = Writer.__new__(Writer)
         e.lines = []
-        e.move(list(zip(names, sources)))
+        e.move([(REGISTER[to], ('r', REGISTER[x])) for to, x in zip(names, sources)])
         has = {n: n for n in names}
         for line in e.lines:
             name, a, b = line.replace('%', '').replace(',', '').split()

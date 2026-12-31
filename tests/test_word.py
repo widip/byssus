@@ -1,0 +1,163 @@
+"""Bounds and two's complement for any size (lib/category/numbers/ranges.chyp, twos.chyp), in n bits (lib/machine/word.chyp), and in the registers of x86-64
+(lib/x86/arithmetic/never.chyp). And `holding.never` and `holding.half`, with which `byssus compile` decides, against them at many sizes."""
+import itertools
+import os
+
+import pytest
+
+from byssus.backed import backend
+from byssus.check import check_file
+from byssus.loader import constant, load, prim_name, topological
+from byssus.runtime import Runtime
+from byssus.specialize import PRELUDE
+from byssus.x86 import holding
+from byssus.x86.moves import WORD
+
+NUMBERS = 'category/numbers/'
+HAVE = {NUMBERS + 'ranges': (18, 13), NUMBERS + 'twos': (26, 9), 'machine/word': (20, 5), 'x86/arithmetic/never': (10, 8)}
+
+
+def path(name):
+    return os.path.join(PRELUDE, name + '.chyp')
+
+
+@pytest.mark.parametrize('name', HAVE)
+def test_the_proofs(name):
+    r = check_file(path(name))
+    assert r.ok and not r.assumed, (r.errors, r.assumed)
+    assert (len({p.name for p in r.proofs}), len(rules(name)[1])) == HAVE[name]
+
+
+def rules(name):
+    prog = load(path(name))
+    proved = {p.name for p in check_file(path(name)).proofs}
+    here = [n for n in prog.state.rules if not n.endswith('_def') and prog.state.where.get(n, ('',))[0] == prog.path and n not in proved]
+    return prog, here
+
+
+# ------------------------------------------------------------ the rules, for all whole numbers at once
+@pytest.mark.parametrize('name', [NUMBERS + 'ranges', NUMBERS + 'twos'])
+def test_the_rules_hold_for_all_whole_numbers(name):
+    """z3 with whole numbers that have no size. `mod` is what is left over: x = q * m + r, and r from 0 to m - 1."""
+    z3 = pytest.importorskip('z3')
+    prog, here = rules(name)
+    assert here
+    for n in here:
+        known, rests = [], {}
+
+        def mod(x, m):
+            key = z3.simplify(x, som=True).sexpr(), z3.simplify(m, som=True).sexpr()
+            if key not in rests:
+                q, r = z3.Int(f'q{len(rests)}'), z3.Int(f'r{len(rests)}')
+                known.append(z3.Implies(m > 0, z3.And(x == q * m + r, r >= 0, r < m)))
+                known.append(m > 0)                      # so it is in these rules: the next check says so
+                sure.append(m > 0)
+                rests[key] = r
+            return rests[key]
+        yes = lambda c: z3.If(c, z3.IntVal(1), z3.IntVal(0))
+        do = {'add': lambda x, y: x + y, 'sub': lambda x, y: x - y, 'mul': lambda x, y: x * y, 'mod': mod,
+              'eq': lambda x, y: yes(x == y), 'lt': lambda x, y: yes(x < y), 'ite': lambda c, x, y: z3.If(c != 0, x, y)}
+
+        def value(g, given):
+            v = dict(zip(g.inputs(), given))
+            for e in topological(g):
+                box, xs = str(g.edge_data(e).value), [v[i] for i in g.source(e)]
+                if box in prog.defs:
+                    out = value(prog.defs[box], xs)
+                elif constant(box) is not None:
+                    out = [z3.IntVal(constant(box))]
+                else:
+                    box = prim_name(box)
+                    out = xs * 2 if box == 'copy' else [] if box == 'del' else [do[box](*xs)]
+                v.update(zip(g.target(e), out))
+            return [v[o] for o in g.outputs()]
+        rule, sure = prog.state.rules[n], []
+        given = z3.Ints(' '.join(f'x{i}' for i in range(len(rule.lhs.inputs())))) if rule.lhs.inputs() else []
+        left, right = value(rule.lhs, given), value(rule.rhs, given)
+        s = z3.Solver()
+        s.set('timeout', 20_000)
+        if sure:
+            s.push()
+            s.add(z3.Not(z3.And(*sure)))
+            assert s.check() == z3.unsat, n
+            s.pop()
+        s.add(*known, z3.Or(*(z3.simplify(a - b, som=True) != 0 for a, b in zip(left, right)), False))
+        assert s.check() == z3.unsat, n
+
+
+@pytest.mark.parametrize('n', [1, 2, 3, 7, 8, 16, 31, 32, 63, 64, 65, 100, 128])
+def test_the_last_n_bits_are_the_arithmetic(n):
+    """What a register does, keep the last n bits and read them with a sign, and what twos.chyp says, for all numbers of n + 70 bits."""
+    z3 = pytest.importorskip('z3')
+    w = n + 72
+    x, h = z3.BitVec('x', w), z3.BitVecVal(1 << n - 1, w)
+    kept = z3.SignExt(w - n, z3.Extract(n - 1, 0, x))
+    s = z3.Solver()
+    s.add(x < 1 << w - 2, x > -(1 << w - 2), kept != ((x + h) & ((1 << n) - 1)) - h)       # mod 2^n is the last n bits
+    assert s.check() == z3.unsat
+
+
+# ------------------------------------------------------------ the boxes and the code, against the theorems
+FILE = '''import lib.x86.arithmetic.never
+def by.twos = copy * id ; word.top * word.given ; twos.cut
+def by.wrap = wrap
+def by.add = add
+def by.sub = sub
+def by.mul = mul
+def size = x86.word
+'''
+
+
+@pytest.fixture(scope='module')
+def call(tmp_path_factory):
+    d = tmp_path_factory.mktemp('word')
+    (d / 'lib').symlink_to(PRELUDE)
+    (d / 'a.chyp').write_text(FILE)
+    prog = load(str(d / 'a.chyp'))
+    assert not prog.errors, prog.errors
+    return Runtime(prog).call
+
+
+def test_wrap_is_twos(call):
+    sizes = [*range(-2, 70), 100, 127, 128, 129, 65535, 65536, 65537, 70000]
+    for n in sizes:
+        h = 1 << n - 1 if n > 0 else 1
+        for x in {k * h + d for k in (-5, -4, -3, -2, -1, 0, 1, 2, 3, 4) for d in (-2, -1, 0, 1, 2)}:
+            assert call('by.twos', [n, x]) == call('by.wrap', [n, x]), (n, x)
+
+
+def test_the_size_of_a_register(call):
+    assert call('size', []) == WORD == 64
+    for n in range(1, 130):
+        assert call('word.half', [n]) == holding.half(n) and call('word.top', [n]) == holding.half(n) - 1
+
+
+@pytest.mark.parametrize('bits', [1, 2, 3])
+def test_never_at_small_sizes(call, bits):
+    """All ranges of numbers of this many bits. `never` says 1 where no sum fits at all, and where one of the theorems says so: not more and not less."""
+    h = holding.half(bits)
+    ranges = [(a, b) for a in range(-h, h) for b in range(a, h)]
+    signs = {4: 'by.add', 5: 'by.sub', 7: 'by.mul'}
+    fits = {v: call('by.wrap', [bits, v]) == v for v in range(-2 * h * h - 9, 2 * h * h + 9)}
+    seen = {k: set() for k in signs}
+    with backend('both'):
+        for box, (x, y) in itertools.product(signs, itertools.product(ranges, ranges)):
+            both = [call(signs[box], [b, a] if box == 5 else [a, b]) for a in range(x[0], x[1] + 1) for b in range(y[0], y[1] + 1)]
+            found = holding.never(box, x, y, bits)
+            assert found == (not any(fits[v] for v in both)), (box, x, y)
+            seen[box].add(found)
+    assert all(s == {0, 1} for s in seen.values())
+
+
+@pytest.mark.parametrize('bits', [8, 16, 32, 64, 128])
+def test_never_is_the_theorems(bits):
+    """At the sizes of real words: `never` says 1 exactly where the bound that a theorem names is outside. Source first: a difference is y - x."""
+    h = holding.half(bits)
+    ends = [-h, 1 - h, -(1 << bits // 2), -3, -1, 0, 1, 2, 1 << bits // 2 - 1, h // 2, h - 1]
+    ranges = [(a, b) for a in ends for b in ends if a <= b]
+    for x, y in itertools.product(ranges, ranges):
+        assert holding.never(4, x, y, bits) == (x[0] + y[0] >= h or x[1] + y[1] < -h)
+        assert holding.never(5, x, y, bits) == (y[0] - x[1] >= h or y[1] - x[0] < -h)
+        high = x[0] >= 0 <= y[0] and x[0] * y[0] >= h or x[1] <= 0 >= y[1] and x[1] * y[1] >= h
+        low = x[1] <= 0 <= y[0] and x[1] * y[0] < -h or x[0] >= 0 >= y[1] and x[0] * y[1] < -h
+        assert holding.never(7, x, y, bits) == (high or low), (x, y)

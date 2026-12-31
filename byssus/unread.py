@@ -8,9 +8,9 @@ is new. Then each input that is read in part becomes one input for each part tha
 This keeps the answers: `fst` and `snd` have an answer for any value. A call whose result nobody reads stays, unless its function is known
 to end (`ends`), since a program that never ends has no answer.
 
-prelude/compiler/unread.chyp is made from the functions between the two lines, by a translator that isn't published. So they only
-use what the translator from Python to Chyp knows: whole numbers, pairs, words, `if` and functions. A table is a dict that `put` changes, so an
-older form of it is never used again.
+Values are written as written.py says. prelude/compiler/unread.chyp is made from the functions below the line, by
+a translator that isn't published. So they only use what the translator from Python to Chyp knows: whole numbers, pairs, words, `if` and
+functions. A table is a dict that `put` changes, so an older form of it is never used again.
 """
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ from typing import Any
 from .backed import backed
 
 FILE = 'prelude/compiler/unread.chyp'
+AS_IS = (lambda v: v), (lambda v: v)
+AFTER = 'coding'          # see make.py
 
 
 def get(key: int, table: Any) -> Any:
@@ -232,7 +234,10 @@ def half(s, second):
     if s[0] == 'P':
         return s[1][1] if second else s[1][0]
     if type(s[1]) is tuple:
-        return ('S', s[1][1] if second else s[1][0])
+        if s[1][0] == 'pair':
+            return ('S', s[1][1][1] if second else s[1][1][0])
+        if s[1][0] == 'quote':
+            return ('S', ('bad', s[1][1][1]) if second else ('symbol', s[1][1][0]))
     return ('S', 0)
 
 
@@ -356,7 +361,7 @@ def mark(left, table):
     return table
 
 
-@backed(FILE, 'unread.without')
+@backed(FILE, 'unread.without', AS_IS)
 def without(program, ended):
     ends = mark(ended, 0)
     defs = index(program[0], 0)
@@ -368,14 +373,3 @@ def without(program, ended):
     r = write_defs(program[0], m[1][0], e, p[0], 0)
     return (r[1], (entry[0], write_block(entry[1], 1, e, r[0])[0]))
 
-
-# ------------------------------------------------------------ up to here
-
-
-def without_unread(prog: Any, ends: Any = 0) -> Any:
-    """The same program, a value as smix makes it, without the inputs and parts that nobody reads. `ends` is a table with 1 for the number
-    of each function that is known to end."""
-    listed: Any = 0
-    for n in sorted(ends or (), reverse=True):
-        listed = (n, listed)
-    return (prog[0], without(prog[1], listed))

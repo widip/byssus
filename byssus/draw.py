@@ -18,7 +18,7 @@ from .kernel.parts import Part, ProofQedPart, ProofStepPart, RewritePart, Theore
 from .kernel.proofstate import Goal, ProofState
 from .kernel.rewrite import dpo
 from .kernel.rule import Rule
-from . import loader
+from . import loader, ready
 from .loader import Loaded, ProgramState, load
 
 GAP = 30          # between columns
@@ -387,7 +387,8 @@ def load_closed(path: str, name: str) -> Loaded:
     loader.befores.clear()
     ProgramState._named = closed                                    # type: ignore[assignment, method-assign]
     try:
-        return load(path)
+        with ready.nothing_kept():
+            return load(path)
     finally:
         loader.befores.clear()                   # and no other file may get them closed
         loader.befores.update(known)

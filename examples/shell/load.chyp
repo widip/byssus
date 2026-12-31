@@ -76,6 +76,8 @@ gen quote.gen.no.type : 0 -> 1
 gen quote.gen.other : 0 -> 1
 gen quote.gen.unknown : 0 -> 1
 gen quote.import.space.as : 0 -> 1
+gen quote.known.quote.not : 0 -> 1
+gen quote.known.quote.put : 0 -> 1
 gen quote.list.done : 0 -> 1
 gen quote.load.end : 0 -> 1
 gen quote.load.import : 0 -> 1
@@ -169,7 +171,7 @@ def type.none = n.m1 * id ; cons
 def type = copy ; (word.char ; copy ; char.digit * quote.type.number * (char.first ; id * quote.type.names * quote.type.none ; ite) ; ite) * id ; run
 let last.part = id * (n.46 ; string.one) ; string.split ; list.turn ; fst
 # (name . (wires . table)) -> what the table is to say about it. wires: (how many inputs . how many outputs)
-def gen.constant = fst ; snd ; typed.box ; with.program ; s.let * id ; cons
+def gen.constant = copy ; (fst ; snd) * (snd ; snd ; snd) ; value.stored ; typed.box ; with.program ; s.let * id ; cons
 # the box is only fixed if this is its own name. Another one, such as list.run, may get a def later
 def gen.basic = copy ; (snd ; fst ; copy ; id * last.part ; eq) * (fst ; snd ; unpair3 ; id * id * unpair) ; sw[1, 2, 0, 3, 4] ; id * id * ((id * id * n.0 ; ite) * id ; cons) ; s.basic * id * id * id ; pair4
 let missing.from = n.1000                                                    # the number says which box it was
@@ -179,7 +181,12 @@ def gen.box = snd ; copy ; (unpair ; last.part * snd ; dict.get) * id ; cons ; c
 def gen.entry = copy ; (fst ; constant) * id ; cons ; copy ; ((unpair ; pairp * (snd ; fst ; id * (n.0 * n.1 ; cons) ; eq) ; mul) * quote.gen.constant * quote.gen.box ; ite) * id ; run
 # (what the table says now . (name . (wires . (words . (line . (place . known))))))
 let gen.open = snd ; unpair3 ; id * id * unpair4
-def gen.new = gen.open ; copy * id * id * del * del * copy ; sw[3, 0, 1, 2, 4, 5] ; id * id * (id * id * known.table ; pair3 ; gen.entry) * id ; id * known.replace ; done.well
+# --- the name that a `quote` has gets its text in the table here, since its def may come later. See dict.name
+def known.quote.put = unpair ; id * n.0 * id ; known.replace
+def known.quote.not = snd
+let known.quote.may = id * known.table ; copy * id ; pairp * (dict.get ; id * n.0 ; eq) ; mul
+def known.quote = (constant ; snd ; quoted.text) * id ; copy * copy ; sw[0, 2, 1, 3] ; (known.quote.may * quote.known.quote.put * quote.known.quote.not ; ite) * cons ; run      # name, known -> known
+def gen.new = gen.open ; copy * id * id * id * id * id ; sw[0, 2, 3, 4, 5, 1, 6] ; id * id * id * id * id * known.quote ; copy * id * id * del * del * copy ; sw[3, 0, 1, 2, 4, 5] ; id * id * (id * id * known.table ; pair3 ; gen.entry) * id ; id * known.replace ; done.well
 def gen.again = gen.open ; del * del * id * del * del * id ; done.well
 def gen.other = gen.open ; id * del * id * id * id * id ; sw[2, 0, 1, 3, 4] ; (id * (id * (s.has_another_number_of_wires_already ; words.of) ; text.pair) ; cons) * id * id * id ; not.well
 let gen.old = copy ; (unpair ; id * (snd ; snd ; snd ; snd ; known.table) ; dict.get) * id ; cons

@@ -1,10 +1,11 @@
 """prelude/compiler/moves.chyp: setting several registers at once, by running what comes out."""
+import re
 from itertools import permutations, product
+from pathlib import Path
 from random import Random
 
-from byssus.x86.moves import in_order
-
-NAMES = ['rax', 'rcx', 'rdx', 'rsi', 'rdi', 'r8', 'r9', 'r10', 'r11', 'rbx', 'rbp', 'r12', 'r13', 'r14', 'r15']
+import byssus
+from byssus.x86.lines import REGISTER, REGISTERS as NAMES, moved
 
 
 def after(lines, names):
@@ -23,7 +24,7 @@ def after(lines, names):
 
 
 def right(moves, names):
-    lines = list(in_order(moves))
+    lines = moved((REGISTER[to], ('n', x) if isinstance(x, int) else ('r', REGISTER[x])) for to, x in moves)
     assert after(lines, names) == {**{r: r for r in names}, **dict(moves)}, (moves, lines)
     assert len(lines) <= sum(to != given for to, given in moves)
     return lines
@@ -48,3 +49,18 @@ def test_many_registers():
 def test_a_swap_and_what_needs_nothing():
     assert right([('rax', 'rcx'), ('rcx', 'rax')], NAMES) == ['xchgq %rax, %rcx']
     assert right([('rax', 'rax')], NAMES) == [] == right([], NAMES)
+
+
+def test_no_compiler_file_meets_a_definition_twice():
+    """Chyp reads a file again for every import, and refuses a second definition of the same name. Only files of boxes may come twice."""
+    prelude = Path(byssus.__file__).parent / 'prelude'
+
+    def brought(path):
+        text = path.read_text()
+        for name in re.findall(r'^import lib\.(\S+)', text, re.M):
+            file = prelude / (name.replace('.', '/') + '.chyp')
+            yield from brought(file)
+            yield file
+    for path in sorted((prelude / 'compiler').glob('*.chyp')):
+        files = [f for f in brought(path) if re.search(r'^(def|let) ', f.read_text(), re.M)]
+        assert len(files) == len(set(files)), path.name

@@ -14,6 +14,7 @@ import lib.compiler.table
 # ------------------------------------------------------------ constants, and boxes used before their def
 gen value.open.from : 1 -> 1
 gen say.onto : 1 -> 1
+gen stored.from : 1 -> 1
 gen n.0 : 0 -> 1
 gen n.1 : 0 -> 1
 gen n.7 : 0 -> 1
@@ -30,22 +31,27 @@ gen n.131 : 0 -> 1
 gen n.65521 : 0 -> 1
 gen s.D : 0 -> 1
 gen s.P : 0 -> 1
+gen s.S : 0 -> 1
 gen s.add : 0 -> 1
 gen s.assoc : 0 -> 1
+gen s.bad : 0 -> 1
 gen s.band : 0 -> 1
 gen s.body : 0 -> 1
 gen s.bor : 0 -> 1
 gen s.bxor : 0 -> 1
 gen s.call : 0 -> 1
+gen s.calls : 0 -> 1
 gen s.checked : 0 -> 1
 gen s.comp : 0 -> 1
 gen s.cons : 0 -> 1
 gen s.const : 0 -> 1
+gen s.constant : 0 -> 1
 gen s.copy : 0 -> 1
 gen s.del : 0 -> 1
 gen s.div : 0 -> 1
 gen s.dyn : 0 -> 1
 gen s.eq : 0 -> 1
+gen s.fit : 0 -> 1
 gen s.fork : 0 -> 1
 gen s.fst : 0 -> 1
 gen s.id : 0 -> 1
@@ -58,6 +64,8 @@ gen s.mod : 0 -> 1
 gen s.mul : 0 -> 1
 gen s.name : 0 -> 1
 gen s.op : 0 -> 1
+gen s.other : 0 -> 1
+gen s.pair : 0 -> 1
 gen s.pairp : 0 -> 1
 gen s.peek : 0 -> 1
 gen s.pev : 0 -> 1
@@ -74,6 +82,7 @@ gen s.sub : 0 -> 1
 gen s.symbol : 0 -> 1
 gen s.symbyte : 0 -> 1
 gen s.symsize : 0 -> 1
+gen s.triple : 0 -> 1
 gen s.wrap : 0 -> 1
 gen quote.key.one : 0 -> 1
 gen quote.say.beside : 0 -> 1
@@ -91,6 +100,10 @@ gen quote.say.wires.more : 0 -> 1
 gen quote.say.wires.none : 0 -> 1
 gen quote.say.wires.one : 0 -> 1
 gen quote.say.wires.some : 0 -> 1
+gen quote.stored.found : 0 -> 1
+gen quote.stored.look : 0 -> 1
+gen quote.stored.next : 0 -> 1
+gen quote.stored.none : 0 -> 1
 gen quote.string.show : 0 -> 1
 gen quote.symbol.other : 0 -> 1
 gen quote.symbol.word : 0 -> 1
@@ -124,14 +137,24 @@ let named = copy ; key * id ; cons                                           # t
 # (key . text), table -> what was put there, or 0. Texts with the same key are together in a list
 def dict.at  = unpair * id ; sw * id ; id * table.get ; assoc
 def dict.get = named * id ; dict.at                                          # text, table -> what was put there, or 0
+# --- a table keeps one text for each name: the first that came. Whoever takes a name from there, and not from the file, has the same text and
+# not just an equal one, so looking it up is quick. A name can be there with 0 as what was put there, which is as if it was not
+def stored.found = snd ; fst ; fst
+def stored.next = unpair ; id * snd ; cons ; stored.from
+def stored.look = copy ; ((unpair ; id * (fst ; fst) ; eq) * quote.stored.found * quote.stored.next ; ite) * id ; run
+def stored.none = fst
+def stored.from = copy ; ((snd ; pairp) * quote.stored.look * quote.stored.none ; ite) * id ; run      # (text . those with its key) -> the text
+def dict.name = (named ; unpair) * id ; sw[1, 0, 2] ; id * table.get ; cons ; stored.from              # text, table -> the text that the table has
 # text, value, table -> table
-def dict.put = (named ; unpair ; copy * id) * id * copy ; sw[0, 2, 3, 1, 4, 5] ; id * cons * table.get * id ; id * cons * id ; cons * id ; table.put
+def dict.put = id * id * copy ; sw[0, 2, 1, 3] ; dict.name * id * id ; (named ; unpair ; copy * id) * id * copy ; sw[0, 2, 3, 1, 4, 5] ; id * cons * table.get * id ; id * cons * id ; cons * id ; table.put
 
 # ------------------------------------------------------------ symbols and quoted definitions
 # (text so far . one of the words) -> the word if it has this text
 def symbol.word = unpair ; copy * copy ; sw[0, 2, 3, 1] ; id * string.of * id * id ; eq * id * id ; ite
 # the words that mean something in a program. They are symbols of byssus itself, and any other symbol is (s.symbol . text)
-def symbol.words.10 = s.poke * s.symsize * s.symbyte * n.0 ; pair4
+def symbol.words.12 = s.bad * s.constant * s.triple * (s.fit * n.0 ; cons) ; pair4                       # from here on, those of lib/compiler/written.chyp
+def symbol.words.11 = s.quote * s.pair * s.calls * s.other * symbol.words.12 ; id * id * id * cons ; pair4
+def symbol.words.10 = s.S * s.poke * s.symsize * s.symbyte * symbol.words.11 ; id * id * id * cons ; pair4
 def symbol.words.9 = s.shl * s.shr * s.wrap * s.peek * symbol.words.10 ; id * id * id * cons ; pair4
 def symbol.words.8 = s.bor * s.bxor * s.stop * s.checked * symbol.words.9 ; id * id * id * cons ; pair4
 def symbol.words.7 = s.comp * s.copy * s.del * s.band * symbol.words.8 ; id * id * id * cons ; pair4

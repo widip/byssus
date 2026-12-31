@@ -4,6 +4,7 @@
 # all memory gives it back, and the shell goes on in every case. What stops a program while it runs comes back as a number, see `trouble.text`.
 import load
 import wires
+import specialize
 
 # ------------------------------------------------------------ constants, and boxes used before their def
 gen is.text.from : 1 -> 1
@@ -46,6 +47,8 @@ gen quote.answer.inside : 0 -> 1
 gen quote.answer.mistake : 0 -> 1
 gen quote.answer.open : 0 -> 1
 gen quote.answer.parent : 0 -> 1
+gen quote.answer.run : 0 -> 1
+gen quote.answer.special : 0 -> 1
 gen quote.answer.too.many : 0 -> 1
 gen quote.answer.troubled : 0 -> 1
 gen quote.answer.value : 0 -> 1
@@ -95,9 +98,12 @@ def comment.first = fst ; comment
 def answer.value = unpair ; (snd ; unpair) * (snd ; snd) ; sw[2, 1, 0] ; diagram.run ; copy ; (say.wires ; long.answer) * answer.comment ; list.join ; n.0 * id ; cons
 # --- for `byssus run`: all of the answer, as one value. An input that has inputs itself is a mistake
 def answer.open = del ; n.1 * (s.an_input_is_a_diagram_without_inputs_itself ; words.of) ; cons
-def answer.all = unpair ; (snd ; unpair) * (snd ; snd) ; sw[2, 1, 0] ; diagram.run ; value.close ; say ; n.0 * id ; cons
+# Or what `byssus specialize` makes of it, if the flag is a pair, see specialize.chyp
+def answer.special = special
+def answer.run = unpair ; (snd ; unpair) * (snd ; snd) ; sw[2, 1, 0] ; diagram.run ; value.close ; say ; n.0 * id ; cons
 let answer.flag = snd ; snd ; fst
-let is.for.run = answer.flag ; id * n.2 ; eq
+def answer.all = copy ; ((answer.flag ; pairp) * quote.answer.special * quote.answer.run ; ite) * id ; run
+let is.for.run = answer.flag ; copy ; (id * n.2 ; eq) * pairp ; add
 def answer.good = copy ; ((copy ; id * copy) ; (fst ; fst) * (is.for.run ; id * quote.answer.open * quote.answer.view.type ; ite) * (copy ; is.for.run * quote.answer.all * (answer.flag ; id * quote.answer.view * quote.answer.value ; ite) ; ite) ; ite) * id ; run
 def answer.whole = copy ; ((snd ; fst ; word.char) * quote.answer.too.many * quote.answer.good ; ite) * id ; run
 # (whether to draw . (words . table))
@@ -134,6 +140,6 @@ def on.ctrl.c = id * (file.room * id) ; app.write.word ; n.0 * (file.room ; id *
 let ends.with.parent = unpair ; (n.1 * n.9 * id ; linux.prctl ; del * id) * id ; cons
 # These take (0 or the number of the process . (question . world)) and give (status . world).  question: (whether to draw . (words . table))
 let answer.end = quote.answer.troubled * quote.answer.fine
-def answer.child = snd ; unpair ; copy * (ends.with.parent ; n.0 * id ; on.ctrl.c) ; (snd ; snd) * (quote.answer.inside * id * id ; checked ; unpair) ; sw * id ; copy * id * id ; (id * answer.end ; ite) * pair3 ; run ; unpair3 ; copy * id * id ; id * (id * n.1 ; add) * id * id ; id * print.answer ; program.end ; cons
+def answer.child = snd ; unpair ; (copy ; id * copy) * id ; id * id * id * (ends.with.parent ; n.0 * id ; on.ctrl.c) ; fst * (snd ; snd) * (quote.answer.inside * id * id ; checked ; unpair) ; id * id * copy * id ; sw[0, 2, 3, 1, 4] ; id * (id * answer.end ; ite) * pair3 ; id * (run ; unpair3) ; save ; copy * id * id ; id * (id * n.1 ; add) * id * id ; id * print.answer ; program.end ; cons
 def answer.parent = unpair ; id * snd ; program.wait ; cons
 def answer.apart = id * program.fork ; sw * id ; pair3 ; copy ; (fst * quote.answer.parent * quote.answer.child ; ite) * id ; run ; unpair       # question, world -> status, world

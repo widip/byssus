@@ -32,7 +32,7 @@ from .files import Problem, Rejected, add_prelude, loaded, ours, rejected
 from .inputs import InputError, read_all
 from .laws import check_laws
 from .loader import LIBRARY, Loaded, check_proofs, home
-from . import moves
+from . import moves, ready
 from .mutate import SLOW, SURVIVED, Judge, Mutant, mutants, program_folder, try_mutants
 from .loader import library
 from .prove import ProofFailed, Prover
@@ -72,7 +72,7 @@ def report_json(r: FileReport) -> dict[str, Any]:
 
 
 def cmd_check(a: argparse.Namespace) -> int:
-    with checked_with_library(a.target) as (target, name):
+    with checked_with_library(a.target) as (target, name), ready.nothing_kept():
         return check_all(a, target, name)
 
 

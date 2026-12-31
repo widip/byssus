@@ -7,7 +7,7 @@ import threading
 from functools import partial
 from typing import Any, Callable
 
-from .loader import Loaded, Translator
+from .loader import Kept, Loaded, Translator
 from .needed import worked_out
 from .values import Name
 from .walk import Domain, drive
@@ -174,6 +174,8 @@ class Emitter(Domain):
         self.nest = 2
         self.seen: dict[Any, Any] = {}          # what was worked out on every way to here, so that it is not worked out again
         self.whole: set[str] = set()            # variables that are whole numbers
+        self.asks: dict[str, str] = {}          # variables that say if another one is a pair
+        self.pair_here: dict[str, bool] = {}    # what the tests on the way to here said about that
 
     def put(self, text: str) -> None:
         self.lines.append(' ' * self.nest + text)
@@ -186,8 +188,9 @@ class Emitter(Domain):
     def once(self, expr: str, args: list[Any], number: bool = False) -> Any:
         """A new variable for an operation without effects, or the one that has it already."""
         for a in args:
-            if a[0] == 'v' and a[1] in self.whole or a[0] == 'k' and type(a[1]) is int:
-                expr = expr.replace(f'_num({self.expr(a)})', self.expr(a))
+            e = self.expr(a)
+            sure = a[0] == 'v' and a[1] in self.whole or a[0] == 'k' and type(a[1]) is int
+            expr = expr.replace(f'_num({e})', e if sure else f'({e} if type({e}) is int else 0)')
         if expr in self.seen:
             return self.seen[expr]
         r = self.var(expr)
@@ -196,6 +199,19 @@ class Emitter(Domain):
         if not any(a[0] == 'v' and a[1][0] == 'v' for a in args):          # v1, v2, ... of a made program can get new values
             self.seen[expr] = r
         return r
+
+    def same(self, name: str, r: Any) -> None:
+        """What is known of the variable `name`, which just got the value r. It may have had another one on another way through the program."""
+        known = r[1] if r[0] == 'v' else None
+        self.whole.discard(name)
+        if known in self.whole or r[0] == 'k' and type(r[1]) is int:
+            self.whole.add(name)
+        self.asks.pop(name, None)
+        if known in self.asks:
+            self.asks[name] = self.asks[known]
+        self.pair_here = {n: yes for n, yes in self.pair_here.items() if n != name}
+        if known in self.pair_here or r[0] == 'p':
+            self.pair_here[name] = self.pair_here.get(known, True) if known else True
 
     def forget(self, since: int) -> None:
         while len(self.seen) > since:
@@ -243,6 +259,11 @@ class Emitter(Domain):
             return ('k', 1)
         if name == 'dyn':
             return s
+        if name in ('fst', 'snd', 'pairp') and s[0] == 'v' and (s[1] in self.pair_here or s[1] in self.whole):
+            yes = self.pair_here.get(s[1], False) and s[1] not in self.whole
+            if name == 'pairp' or not yes:
+                return ('k', int(yes))
+            return self.once(f'{s[1]}[{int(name == "snd")}]', [s])
         if name == 'ite':
             test, rest = self.prim('fst', s), self.prim('snd', s)
             x, y = self.prim('fst', rest), self.prim('snd', rest)
@@ -253,7 +274,10 @@ class Emitter(Domain):
             if name in ('body', 'stop', 'checked'):
                 return self.var(UNARY[name].format(self.name(s)))
             s = self.simple(s)
-            return self.once(UNARY[name].format(self.expr(s)), [s], name in ('pairp', 'symsize'))
+            r = self.once(UNARY[name].format(self.expr(s)), [s], name in ('pairp', 'symsize'))
+            if name == 'pairp':
+                self.asks[r[1]] = s[1]
+            return r
         if name not in BINARY:
             return ('k', 0)
         if s[0] == 'p':
@@ -276,6 +300,8 @@ class Emitter(Domain):
         if name == 'run':
             return self.var(BINARY[name].format(self.name(a), self.name(b)))
         a, b = self.simple(a), self.simple(b)
+        if name in ('div', 'mod') and b[0] == 'k' and type(b[1]) is int and b[1]:
+            return self.once(f'(_num({self.expr(a)}) {"//" if name == "div" else "%"} {self.expr(b)})', [a, b], True)
         return self.once(BINARY[name].format(self.expr(a), self.expr(b)), [a, b], name not in ('assoc', 'pev', 'comp', 'poke'))
 
     # --- source bodies, as walk.py follows them
@@ -337,14 +363,19 @@ class Emitter(Domain):
         return self.var(text)
 
     def choice(self, t: Any, yes: Callable[[bool], Any], no: Callable[[bool], Any], tail: bool) -> Any:
-        self.put(f'if {t[1]} != 0:')
+        self.put(f'if {t[1]}:' if t[1] in self.whole else f'if {t[1]} != 0:')
         since = len(self.seen)
+        before, asked = self.pair_here, self.asks.get(t[1])
+        said = [{**before, asked: answer} if asked else before for answer in (True, False)]
         if tail:
             self.nest += 1
+            self.pair_here = said[0]
             yes(True)
             self.forget(since)
             self.nest -= 1
+            self.pair_here = said[1]
             no(True)
+            self.pair_here = before
             return None
         self.n += 1
         out = f't{self.n}'
@@ -352,10 +383,12 @@ class Emitter(Domain):
             if i:
                 self.put('else:')
             self.nest += 1
+            self.pair_here = said[i]
             r = side(False)
             self.put(f'{out} = {self.expr(r)}')
             self.forget(since)
             self.nest -= 1
+        self.pair_here = before
         return ('v', out)
 
     # --- residual blocks: ((k . rhs) ...) latest first, and a result shape
@@ -391,6 +424,7 @@ class Emitter(Domain):
             if r is None:
                 return None
             self.put(f'v{k} = {self.expr(r)}')
+            self.same(f'v{k}', r)
         r = self.shape(result)
         if tail:
             self.put(f'return {self.expr(r)}')
@@ -465,9 +499,12 @@ class Runtime:
         self.prog = prog
         self.codes = prog.codes
         self.plain = Plain(self)
-        self.tr = Translator(prog)
-        self.tr.kinds()
-        self.quotes = {f: self.tr.quoted(f) for f in prog.codes}
+        if isinstance(prog, Kept):
+            self.quotes = prog.quotes
+        else:
+            self.tr = Translator(prog)
+            self.tr.kinds()
+            self.quotes = {f: self.tr.quoted(f) for f in prog.codes}
         self.env: dict[str, Any] = {
             '_num': _num, '_div': _div, '_mod': _mod, '_eq': _eq, '_assoc': _assoc,
             '_shl': _shl, '_shr': _shr, '_wrap': _wrap, '_peek': _peek, '_poke': _poke, '_letters': _letters, '_symbyte': _symbyte,
@@ -587,7 +624,7 @@ class Runtime:
                 parts.append(f'def r{index}({args}):\n while True:\n' + '\n'.join(em.lines) + '\n')
         finally:
             self.current = saved
-        scope = Scope(self.env)
+        scope = {k: v for k, v in self.env.items() if k[0] in '_c'}      # not a class of its own: Python looks up names in those much slower
         exec(compile('\n'.join(parts), '<specialized program>', 'exec'), scope)
         return scope['r_entry']  # type: ignore[no-any-return]
 
@@ -619,13 +656,6 @@ class Runtime:
         for a in reversed(args[:-1]):
             x = (a, x)
         return self.run_code(('call', Name(name)), x)
-
-
-class Scope(dict):  # type: ignore[type-arg]
-    """Globals of a specialized program. Copies the runtime's names."""
-
-    def __init__(self, env: dict[str, Any]) -> None:
-        super().__init__((k, v) for k, v in env.items() if k[0] == '_' or k[0] == 'c')
 
 
 def deeply(fn: Callable[[], Any], stack_mb: int = 900, depth: int = 400_000) -> Any:

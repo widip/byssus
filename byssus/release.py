@@ -12,8 +12,8 @@ import time
 from typing import Any
 
 from .check import TooSlow, quick, samples, within
-from .diagram import Diagram, Unsupported
-from .export import Function, Module
+from .diagram import Unsupported
+from .export import Module, giving
 from .files import Problem, loaded, ours
 from .kernel.graph import Graph
 from .loader import Loaded, components, constant
@@ -120,9 +120,7 @@ def make(calls: Calls, name: str, known: tuple[Any, ...], every: bool, whole: bo
 
     def answered() -> str:
         """Everything is known, so what it gives is too."""
-        d = Diagram(1)
-        body = d.graph([d.value(calls.rt.run_code(calls.rt.quotes[name], packed(list(known))))])
-        return written(Module(out, [Function(out, 1, body, None)]), LONGEST)
+        return written(giving(calls.rt.run_code(calls.rt.quotes[name], packed(list(known))), out), LONGEST)
 
     def written(module: Module, most: int) -> str:
         boxes = sum(f.body.num_edges() for f in module.functions)

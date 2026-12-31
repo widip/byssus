@@ -1,5 +1,6 @@
 """Programs whose result is erased still run, unless they are known to end."""
 import shutil
+import sys
 import subprocess
 
 import pytest
@@ -51,10 +52,24 @@ def write(tmp_path):
 def test_run(write, body):
     p = load(str(write(f'def f = {body}\n')))
     assert not p.errors
-    runs = []
+    runs = set()
+
+    def look(frame, event, arg):                            # the values of the variables while the program runs, line by line
+        if frame.f_code.co_filename.startswith('<chyp ') and frame.f_code.co_name == '_f':
+            for v in frame.f_locals.values():
+                while type(v) is tuple:
+                    runs.add(v[0])
+                    v = v[1]
+                runs.add(v)
+            return look
     rt = Runtime(p)
-    rt.env['_num'] = lambda v: runs.append(v) or v         # each number that is worked with
-    assert rt.call('f', [5]) == 5 and set(range(1, 6)) <= set(runs)
+    old = sys.gettrace()
+    sys.settrace(look)
+    try:
+        assert rt.call('f', [5]) == 5
+    finally:
+        sys.settrace(old)
+    assert set(range(1, 6)) <= {v for v in runs if type(v) is int}
 
 
 def test_what_is_known_to_end_does_not_run(write):

@@ -1,10 +1,8 @@
-# What nobody reads of a specialized program is left out. byssus/unread.py says how it works, and in what order.
-# Made from the Python in that file by a translator that isn't published. Above each definition is the Python that it
-# comes from.
-# 
-#     unread.without : (definitions . entry), list of the numbers of functions that are known to end -> (definitions . entry)
+# Leaves out of a specialized program what nobody reads: inputs of its functions, and parts of inputs and results.
+# Made from the Python in byssus/unread.py by a translator that isn't published: change it there. Above each definition is the Python that
+# it comes from.
 import lib.run
-import lib.compiler.table
+import lib.compiler.coding
 
 gen unread.put : 3 -> 1
 gen n.0 : 0 -> 1
@@ -20,8 +18,12 @@ gen quote.unread.deep.else1 : 0 -> 1
 gen quote.unread.deep.then1 : 0 -> 1
 gen quote.unread.half.else1 : 0 -> 1
 gen quote.unread.half.else2 : 0 -> 1
+gen quote.unread.half.else3 : 0 -> 1
+gen quote.unread.half.else4 : 0 -> 1
 gen quote.unread.half.then1 : 0 -> 1
 gen quote.unread.half.then2 : 0 -> 1
+gen quote.unread.half.then3 : 0 -> 1
+gen quote.unread.half.then4 : 0 -> 1
 gen quote.unread.index.else1 : 0 -> 1
 gen quote.unread.index.then1 : 0 -> 1
 gen quote.unread.join.else1 : 0 -> 1
@@ -151,15 +153,19 @@ gen quote.unread.write_steps.then3 : 0 -> 1
 gen s.D : 0 -> 1
 gen s.P : 0 -> 1
 gen s.S : 0 -> 1
+gen s.bad : 0 -> 1
 gen s.call : 0 -> 1
 gen s.dyn : 0 -> 1
 gen s.fst : 0 -> 1
 gen s.id : 0 -> 1
 gen s.if : 0 -> 1
 gen s.op : 0 -> 1
+gen s.pair : 0 -> 1
+gen s.quote : 0 -> 1
 gen s.run : 0 -> 1
 gen s.snd : 0 -> 1
 gen s.stop : 0 -> 1
+gen s.symbol : 0 -> 1
 gen unread.argument : 3 -> 1
 gen unread.argument.else1 : 1 -> 1
 gen unread.argument.then1 : 1 -> 1
@@ -174,8 +180,12 @@ gen unread.deep.then1 : 1 -> 1
 gen unread.half : 2 -> 1
 gen unread.half.else1 : 1 -> 1
 gen unread.half.else2 : 1 -> 1
+gen unread.half.else3 : 1 -> 1
+gen unread.half.else4 : 1 -> 1
 gen unread.half.then1 : 1 -> 1
 gen unread.half.then2 : 1 -> 1
+gen unread.half.then3 : 1 -> 1
+gen unread.half.then4 : 1 -> 1
 gen unread.index : 2 -> 1
 gen unread.index.else1 : 1 -> 1
 gen unread.index.then1 : 1 -> 1
@@ -623,10 +633,17 @@ def unread.shape = sw * id ; n.0 * quote.unread.shape.then1 * quote.unread.shape
 #     if s[0] == 'P':
 #         return s[1][1] if second else s[1][0]
 #     if type(s[1]) is tuple:
-#         return ('S', s[1][1] if second else s[1][0])
+#         if s[1][0] == 'pair':
+#             return ('S', s[1][1][1] if second else s[1][1][0])
+#         if s[1][0] == 'quote':
+#             return ('S', ('bad', s[1][1][1]) if second else ('symbol', s[1][1][0]))
 #     return ('S', 0)
 def unread.half.else2 = del * s.S * n.0 ; cons
-def unread.half.then2 = copy * s.S ; id * sw ; fst * id * snd ; copy * id * id ; id * sw[1, 2, 0] ; snd * id * id * snd ; sw * id * id ; id * snd * id * fst ; id * sw * id ; id * ite ; cons
+def unread.half.else4 = del * s.S * n.0 ; cons
+def unread.half.then4 = copy * s.bad * s.S * s.symbol ; fst * snd * id * id * id ; copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; snd * id * id * snd * id * id ; snd * id * id * snd * id * id ; sw * id * sw * id ; id * snd * id * id * fst * id ; id * sw[2, 1, 0] * sw ; id * id * cons * cons ; sw * id * id ; id * ite ; cons
+def unread.half.else3 = s.quote * copy * quote.unread.half.then4 * quote.unread.half.else4 ; sw * sw * id ; fst * id * id * snd * id ; copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; snd * id * id * cons * id ; fst * id * id * id * id ; eq * id * id * id ; id * id * sw ; ite * id ; run
+def unread.half.then3 = copy * s.S ; id * sw ; fst * id * snd ; copy * id * id ; id * sw[1, 2, 0] ; snd * id * id * snd ; snd * id * id * snd ; sw * id * id ; id * snd * id * fst ; id * sw * id ; id * ite ; cons
+def unread.half.then2 = s.pair * copy * quote.unread.half.then3 * quote.unread.half.else3 ; sw * sw * id ; fst * id * id * snd * id ; copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; snd * id * id * cons * id ; fst * id * id * id * id ; eq * id * id * id ; id * id * sw ; ite * id ; run
 def unread.half.else1 = copy * quote.unread.half.then2 * quote.unread.half.else2 ; id * sw * id ; fst * id * snd * id ; copy * id * id * id ; id * sw * id * id ; snd * id * cons * id ; pairp * id * id * id ; id * id * sw ; ite * id ; run
 def unread.half.then1 = copy ; fst * snd ; copy * id ; id * sw ; snd * id * snd ; snd * id * fst ; sw * id ; ite
 def unread.half = s.P * copy * quote.unread.half.then1 * quote.unread.half.else1 * id ; sw * sw[1, 2, 0] * id ; fst * id * id * id * cons ; eq * id * id * id ; ite * id ; run

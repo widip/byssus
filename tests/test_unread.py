@@ -7,7 +7,7 @@ from byssus.needed import worked_out
 from byssus.runtime import deeply
 from byssus.specialize import export, specialize, with_supercompiler
 from byssus.loader import load
-from byssus.unread import without_unread
+from byssus.unread import without
 
 HEAD = 'import lib.run\ngen n.0 : 0 -> 1\ngen n.1 : 0 -> 1\ngen n.2 : 0 -> 1\n'
 # a state (count . (sum . (never read . only passed on))), and a program that counts down on it
@@ -37,9 +37,8 @@ def test_a_loop_keeps_only_what_it_reads(rt):
     """The state has four parts. Two of them are read."""
     def go():
         value = specialize(rt, 'known', [5], runs=True)
-        small = without_unread(value)
         for x in (0, 1, 7):
-            assert rt.run_code(value, x) == rt.run_code(small, x) == x * (x + 1) // 2 + 5
+            assert rt.run_code(value, x) == x * (x + 1) // 2 + 5
         return [exported(value, 'k', ('call', 'known', ('D', 0)), drop) for drop in (False, True)]
     before, after = deeply(go)
     assert max(f.inputs for f in after.functions) < max(f.inputs for f in before.functions)
@@ -56,19 +55,19 @@ D0, ZERO = ('D', 0), ('S', 0)
 
 
 def test_a_call_that_may_not_end_stays():
-    """(rec . (functions . entry)): the entry calls function 0 and doesn't use the answer."""
+    """(functions . entry): the entry calls function 0 and doesn't use the answer."""
     call = (1, ('call', (('f', 0), D0)))
-    prog = ('rec', (((('f', 0), (D0, (0, D0))), 0), (D0, ((call, 0), ZERO))))
-    assert without_unread(prog)[1][1][1][0] != 0
-    assert without_unread(prog, {0: 1})[1] == (0, (D0, (0, ZERO)))
+    prog = ((('f', 0), (D0, (0, D0))), 0), (D0, ((call, 0), ZERO))
+    assert without(prog, 0)[1][1][0] != 0
+    assert without(prog, (0, 0)) == (0, (D0, (0, ZERO)))
 
 
 def test_a_result_that_is_read_in_part():
     pair = (2, ('op', ('add', ('P', (D0, D0)))))
     f = (('f', 0), (D0, ((pair, 0), ('P', (D0, ('D', 2))))))
     entry = (('D', 3), (((5, ('op', ('fst', ('D', 4)))), ((4, ('call', (('f', 0), ('D', 3)))), 0)), ('D', 5)))
-    small = without_unread(('rec', ((f, 0), entry)))
-    assert small[1][0][0][1][1] == (0, ('P', (D0, ZERO)))
+    small = without(((f, 0), entry), 0)
+    assert small[0][0][1][1] == (0, ('P', (D0, ZERO)))
 
 
 def test_what_a_block_needs_from_outside():

@@ -263,17 +263,23 @@ def size_all(pieces):
     return n
 
 
+# How many numbers of this many bits are below 0. The least of them is that many below, and the greatest one less above: two's complement, as in
+# lib/machine/word.chyp, where this is word.half. The size of a register is not written in this file: it is an input, `bits`
+def half(bits):
+    return 1 << (bits - 1)
+
+
 # For each piece, the inputs that are less than some number, and those that are greater than one, on every way to the piece. Those are not
 # the greatest or the least number that fits. A piece is (inputs, (exits, (value, value))): on its first way out, a test has shown that
 # the first of these two is less than something, and the second greater
 @backed(FILE, 'holding.limits', AS_IS)
-def limits(pieces, first):
-    top = (1 << 63)
+def limits(pieces, first, bits):
+    top = half(bits)
     return (one_end(pieces, first, top - 1, 0), one_end(pieces, first, 0 - top, 1))
 
 
 # ---------- the least and the greatest number that an instruction may give, or 0 if that can be any. Instructions are 1 and, 2 or, 3 xor,
-# 4 add, 5 subtract, and 8, 16 and 32 for the lower bits of a number with their sign
+# 4 add, 5 subtract, 6 the rest of a division (of the first by the second), 7 multiply, and 8, 16 and 32 for the lower bits of a number with their sign
 def least_top(given):
     top = 0
     while type(given) is tuple:
@@ -296,16 +302,16 @@ def filled(n):
     return p - 1
 
 
-def that_fit(low, high):
-    if low < 0 - (1 << 63) or (1 << 63) <= high:
+def that_fit(low, high, bits):
+    if low < 0 - half(bits) or half(bits) <= high:
         return 0
     return (low, high)
 
 
 @backed(FILE, 'holding.span', AS_IS)
-def span(box, given):
+def span(box, given, bits):
     if 7 < box:
-        top = 1 << (box - 1)
+        top = half(box)
         return (0 - top, top - 1)
     if box == 1:
         return least_top(given)
@@ -313,17 +319,48 @@ def span(box, given):
         return 0
     x = given[0]
     y = given[1][0]
-    if type(x) is int or type(y) is int:
+    if type(y) is int:
+        return 0
+    if box == 6:
+        return (0, y[1] - 1) if 0 < y[0] else 0
+    if type(x) is int:
         return 0
     if box == 4:
-        return that_fit(x[0] + y[0], x[1] + y[1])
+        return that_fit(x[0] + y[0], x[1] + y[1], bits)
     if box == 5:
-        return that_fit(y[0] - x[1], y[1] - x[0])
+        return that_fit(y[0] - x[1], y[1] - x[0], bits)
     if box == 2 or box == 3:
         if x[0] < 0 or y[0] < 0:
             return 0
         return (0, filled(y[1] if x[1] < y[1] else x[1]))
     return 0
+
+
+# Whether a sum (4), a difference (5) or a product (7) of numbers in these ranges, source first, never fits in this many bits. Each `1` or `below`
+# here is a theorem of lib/machine/word.chyp, for any number of bits: sum_high, sum_low, sub_high, sub_low, mul_high, mul_high_neg and mul_low
+@backed(FILE, 'holding.never', AS_IS)
+def never(box, x, y, bits):
+    if type(x) is int or type(y) is int:
+        return 0
+    if box == 4:
+        return below(x[1] + y[1], bits) if x[0] + y[0] < half(bits) else 1
+    if box == 5:
+        return below(y[1] - x[0], bits) if y[0] - x[1] < half(bits) else 1
+    if box == 7:
+        if 0 <= x[0]:
+            if 0 <= y[0]:
+                return 0 if x[0] * y[0] < half(bits) else 1
+            return below(x[0] * y[1], bits) if y[1] <= 0 else 0
+        if x[1] <= 0:
+            if 0 <= y[0]:
+                return below(x[1] * y[0], bits)
+            if y[1] <= 0:
+                return 0 if x[1] * y[1] < half(bits) else 1
+    return 0
+
+
+def below(high, bits):
+    return 1 if high < 0 - half(bits) else 0
 
 
 # the step that makes this value: (what it makes, (which instruction, what it works on)), or 0
@@ -335,7 +372,7 @@ def maker(v, steps):
     return 0
 
 
-def span_of(o, steps, deep):
+def span_of(o, steps, deep, bits):
     if o[0] == 'n':
         return (o[1], o[1])
     if deep == 0:
@@ -345,22 +382,22 @@ def span_of(o, steps, deep):
         return 0
     if m[1][0] == 0:
         return 0
-    return span(m[1][0], spans_of(m[1][1], steps, deep - 1, 2))
+    return span(m[1][0], spans_of(m[1][1], steps, deep - 1, 2, bits), bits)
 
 
-def spans_of(l, steps, deep, many):
+def spans_of(l, steps, deep, many, bits):
     if type(l) is tuple:
         if many:
-            return (span_of(l[0], steps, deep), spans_of(l[1], steps, deep, many - 1))
+            return (span_of(l[0], steps, deep, bits), spans_of(l[1], steps, deep, many - 1, bits))
     return 0
 
 
 # Whether this instruction in this piece can't give a number that is too big. `less` and `more` are what `limits` says about the piece
 @backed(FILE, 'holding.fits', AS_IS)
-def fits(box, source, to, steps, less, more):
+def fits(box, source, to, steps, less, more, bits):
     if box != 4 and box != 5:
         return 0
-    if span(box, (span_of(source, steps, 4), (span_of(to, steps, 4), 0))):
+    if span(box, (span_of(source, steps, 4, bits), (span_of(to, steps, 4, bits), 0)), bits):
         return 1
     one = ('n', 1)
     if source == one:
@@ -371,6 +408,12 @@ def fits(box, source, to, steps, less, more):
             if source[0] == 'v':
                 return has(source[1], less)
     return 0
+
+
+# The same for an instruction in a piece
+@backed(FILE, 'holding.too_big', AS_IS)
+def too_big(box, source, to, steps, bits):
+    return never(box, span_of(source, steps, 4, bits), span_of(to, steps, 4, bits), bits)
 
 
 # ---------- who frees what: `held` has (value, (1 if this piece has to free it, the last step that needs it))

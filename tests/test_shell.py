@@ -9,6 +9,7 @@ import re
 import select
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from importlib import import_module
@@ -506,3 +507,73 @@ def test_a_symbol_has_no_parts_for_a_program_of_the_supercompiler(ask, tmp_path)
     for x in ['s.red', 'quote.one ; snd', 'n.1 * s.red ; cons', 's.red * n.1 ; cons', 'n.1 * (n.2 * s.red ; cons) ; cons', 'n.7']:
         want = rt.call('go', [read_inputs(rt, w)[0] for w in (program, x)])
         assert ask('run', 'lone.chyp', 'go', program, x) == (0, show_value(want, 10 ** 9) + '\n', ''), x
+
+
+# ------------------------------------------------------------ byssus specialize, without Python
+BASICS = HOME.parent / 'basics'
+KNOWN = [('power.chyp', 'power', 'n.5'), ('power.chyp', 'power', 'n.13', '--runs'), ('power.chyp', 'power', 's.word', '--whole'),
+         ('match.chyp', 'match', 's.a * (s.b * n.0 ; cons) ; cons'), ('match.chyp', 'match', 's.a * (s.a * (s.b * n.0 ; cons) ; cons) ; cons', '--whole'),
+         ('match.chyp', 'match', 'n.1 * (s.add * n.0 ; cons) ; cons', '--runs'), ('ackermann.chyp', 'ack', 'n.2'), ('ackermann.chyp', 'ack', 'quote.ack', '--whole')]
+
+
+@pytest.fixture
+def two(tmp_path):
+    """The same program directory twice: one for Python, one for the native program."""
+    for side in 'python', 'native':
+        shutil.copytree(BASICS, tmp_path / side, ignore=shutil.ignore_patterns('build', '*.py'))
+        for extra in 'bits.chyp', 'laws.chyp':                                    # `specialize` copies them if they are not there
+            (tmp_path / side / 'lib' / extra).unlink(missing_ok=True)
+    return tmp_path / 'python', tmp_path / 'native'
+
+
+def native(shell, folder, *words):
+    """The program as somebody without Python has it."""
+    r = subprocess.run([shell, 'specialize', *words], cwd=folder, capture_output=True, text=True, timeout=100, env={'PATH': '/nowhere', 'BYSSUS_PYTHON': '/nowhere/python'})
+    return r.returncode, r.stdout, r.stderr
+
+
+@pytest.mark.parametrize('words', KNOWN, ids=' '.join)
+def test_specialize_writes_the_same_file_as_python(shell, two, monkeypatch, words):
+    here, there = two
+    monkeypatch.chdir(here)
+    assert main(['specialize', *words, '--as', 'made', '--no-proof']) == 0
+    code, out, err = native(shell, there, *words, '--as', 'made', '--no-proof')
+    assert (code, err) == (0, '') and out.startswith('wrote made.chyp: ')
+    assert (there / 'made.chyp').read_text() == (here / 'made.chyp').read_text()
+    assert (there / 'lib' / 'bits.chyp').exists() and (there / 'lib' / 'laws.chyp').exists()
+
+
+REFUSED = [('power.chyp', 'nope', 'n.5', '--as', 'made'), ('power.chyp', 'power', 'n.5', '--as', 'q-r'), ('power.chyp', 'power', 'n.5', '--as', '2q'),
+           ('power.chyp', 'power', 'n.5', '--as', 'match'), ('ackermann.chyp', 'ack', 'n.5', '--as', 'ack'), ('match.chyp', 'match', 'n.5', '--as', 'here')]
+
+
+@pytest.mark.parametrize('words', REFUSED, ids=' '.join)
+def test_specialize_refuses_what_python_refuses(shell, two, monkeypatch, capfd, words):
+    here, there = two
+    monkeypatch.chdir(here)
+    before = {p: p.read_bytes() for p in there.rglob('*.chyp')}
+    assert main(['specialize', *words, '--no-proof']) == 1
+    want = capfd.readouterr().err.replace(f'{here}/', '')                         # Python writes the whole path of the new file
+    assert native(shell, there, *words, '--no-proof') == (1, '', want)
+    assert {p: p.read_bytes() for p in there.rglob('*.chyp')} == before
+
+
+@pytest.mark.parametrize('words', [('power', 'id'), ('power', '5'), ('power', '(n.1'), ('power', 'n.1', 'n.2', 'n.3'), ('power', 'quote.nobody'), ('power', 'fst')], ids=' '.join)
+def test_specialize_refuses_inputs_that_are_none(shell, two, words):
+    there = two[1]
+    code, out, err = native(shell, there, 'power.chyp', *words, '--as', 'made', '--no-proof')
+    assert (code, out) == (1, '') and err and not (there / 'made.chyp').exists()
+
+
+def test_specialize_with_a_proof_says_that_it_needs_python(shell, two, tmp_path):
+    there = two[1]
+    words = ('power.chyp', 'power', 'n.5', '--as', 'made')
+    code, out, err = native(shell, there, *words)
+    assert (code, out) == (1, '') and not (there / 'made.chyp').exists()
+    assert err.endswith('the proof needs the part of byssus that is in Python. --no-proof makes the program without it\n')
+    python = tmp_path / 'started.sh'
+    python.write_text(f'#!/bin/sh\nexec {sys.executable} "$@"\n')
+    python.chmod(0o755)
+    r = subprocess.run([shell, 'specialize', *words], cwd=there, capture_output=True, text=True, timeout=100,
+                       env={**os.environ, 'BYSSUS_PYTHON': str(python), 'PYTHONPATH': str(Path(__file__).parents[1])})
+    assert r.returncode == 0 and (there / 'made_proof.chyp').exists(), r.stderr

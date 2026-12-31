@@ -19,6 +19,7 @@ from .unread import get, put
 
 FILE = 'prelude/compiler/follow.chyp'
 AS_IS = (lambda v: v), (lambda v: v)
+AFTER = 'unread'          # see make.py
 
 
 # ------------------------------------------------------------ from here on also in Chyp

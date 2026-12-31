@@ -1,7 +1,7 @@
 """In which order the pieces of a function are written, how one gets to the next, and in which registers each one wants its inputs.
 write.py asks after each piece, and writes the text.
 
-The pieces are numbered from 1. A register is a number, as in allot.py, and what a piece hands on is ('r', register) or ('n', constant). A list
+The pieces are numbered from 1. A register is a number, as in placing.py, and what a piece hands on is ('r', register) or ('n', constant). A list
 of moves has (register, what goes there). A place to jump to is ('at', piece), or ('go', piece): the moves on the second way out of that piece,
 which are written later. Lists end in 0. The rest is said at `after`.
 

@@ -192,16 +192,16 @@ def test_only_a_test_shows_that_a_number_is_not_the_greatest():
     first = as_list([1, 2]), (as_list([(2, as_list([value(1), value(2)])), (3, as_list([value(1)]))]), (1, 2))
     second = as_list([1, 2]), (as_list([(1, as_list([value(5), value(2)]))]), (0, 0))
     third = as_list([6]), (0, (0, 0))
-    less, more = both(holding.limits, as_list([first, second, third]), 1)
+    less, more = both(holding.limits, as_list([first, second, third]), 1, 64)
     assert [items(x) for x in items(less)] == [[], [1], []] and [items(x) for x in items(more)] == [[], [2], []]
     # a constant that comes in counts too, unless it is the last number itself
     for n, known in ((5, [1]), (TOP - 1, [])):
         start = 0, (as_list([(2, as_list([('n', n)]))]), (0, 0))
-        assert items(both(holding.limits, as_list([start, (as_list([1]), (0, (0, 0)))]), 1)[0]) == [0, as_list(known)]
+        assert items(both(holding.limits, as_list([start, (as_list([1]), (0, (0, 0)))]), 1, 64)[0]) == [0, as_list(known)]
     add, one = as_list([(as_list([5]), (4, as_list([('n', 1), value(1)])))]), ('n', 1)
-    assert both(holding.fits, 4, one, value(1), add, as_list([1]), 0) == 1 == both(holding.fits, 4, value(1), one, add, as_list([1]), 0)
+    assert both(holding.fits, 4, one, value(1), add, as_list([1]), 0, 64) == 1 == both(holding.fits, 4, value(1), one, add, as_list([1]), 0, 64)
     for box, source, to, less in ((4, ('n', 2), value(1), [1]), (4, one, value(5), [1]), (5, one, value(1), [1]), (5, value(1), one, [1])):
-        assert both(holding.fits, box, source, to, add, as_list(less), 0) == 0
+        assert both(holding.fits, box, source, to, add, as_list(less), 0, 64) == 0
 
 
 def test_spans():

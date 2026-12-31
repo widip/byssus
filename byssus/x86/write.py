@@ -2,39 +2,35 @@
 from __future__ import annotations
 
 import os
-import re
 from copy import copy
+from dataclasses import replace
 from typing import Any, Iterable, Optional
 
 from ..backed import as_list, items
 from ..diagram import Unsupported
 from ..partly import pairs_at
 from ..shapes import ANY_SHAPE, kinds, rows
-from . import allot, holding, layout
+from . import holding, layout, placing
 from .execute import SYSCALLS
-from .native import ARGS, NOT_EQUAL, NUMBER, PAIR, RESULTS, TOO_BIG, TOO_DEEP, Compiler, Function, TooMany, pair_count
-from .moves import PARTS, SPANS, in_order, set_number
-from .pieces import ADDRESSES, CLIB, DEVICES, LINUX_CALLS, PLACES, SHORT, Held, Hints, Piece, outside
+from .native import ARGS, NOT_EQUAL, PAIR, RESULTS, TOO_BIG, TOO_DEEP, Compiler, Function, TooMany, pair_count
+from .moves import NEVER, PARTS, REST, SPANS, WORD, gives_rest
+from .lines import NAMES, NONE_WIDE, REGISTER, REGISTERS as POOL, SLOT, WIDE, name, shown, text
+from .lines import moved as at_once
+from .pieces import ADDRESSES, DEVICES, LINUX_CALLS, PLACES, SHORT, Held, Hints, Piece, outside
 from .plan import after_each
-from .registers import REG
 from .select import Block, Op, Operand, Var, block, stores, variables
 
 TROUBLE = 'rdx'
+ORDER = as_list(range(1, len(POOL) + 1))         # in which registers are taken
 NEW_ROWS = tuple('heap.array.' + n for n in ('store', 'store.over', 'store.parts', 'scan', 'scan.over', 'outer', 'matmul', 'of'))     # they give a row that nobody else has
-POOL = ['rax', 'rcx', 'rdx', 'rsi', 'rdi', 'r8', 'r9', 'r10', 'r11', 'rbx', 'rbp', 'r12', 'r13', 'r14', 'r15']
-KEEPS = ['rbx', 'rbp', 'r12', 'r13', 'r14', 'r15']      # a C function gives these back as they were
 GIVES = ['rdi', 'rsi', 'rdx', 'rcx', 'r8', 'r9']         # and has its inputs here
-WIDE = [f'xmm{k}' for k in range(16)]             # for the boxes of x86/vector/whole.chyp
 VECTORS = ('x86.movdqu.load', 'x86.movdqu.load.at', 'x86.pcmpeqb.x', 'x86.por.x', 'x86.pand.x')      # those that give 16 bytes
 # 32 bytes, for the boxes of x86/vector/broad.chyp. `where` has the name of the lower half, and the text the name of the whole
 BROAD = ('x86.vmovdqu.load', 'x86.vmovdqu.load.at', 'x86.vpcmpeqb.load.at', 'x86.vpor.load.at', 'x86.vpcmpeqb.y', 'x86.vpor.y', 'x86.vpand.y',
          'x86.vpshufb.y', 'x86.vpsrlw.four.y')
-SMALL = {r: {bits: n for n, (whole, bits) in REG.items() if whole == r and not (bits == 8 and n in ('ah', 'bh', 'ch', 'dh'))}
-         for r in POOL}
 
-NAMES = ['', *POOL, '', *WIDE, '']                # the registers as allot.py numbers them
-NONE_LEFT, NONE_WIDE, ON_STACK = 16, 33, 101
 OTHER = {'e': 'ne', 'ne': 'e', 'l': 'ge', 'g': 'le'}             # the opposite of a condition
+SETS_ONE = 0                                     # for placing.py: it changes one register and the flags. 3 if it may change more
 PLAIN = ('movq', 'leaq', 'addq', 'subq', 'imulq', 'andq', 'orq', 'xorq')       # they only change the register that they name last
 
 
@@ -84,10 +80,14 @@ class Writer:
         self.frame = 0                                             # how many this piece keeps there
         self.back: list[tuple[str, str, int]] = []                 # labels: from a piece with a frame, to, and its bytes
         self.blocks = {k: block(p) for k, p in f.pieces.items()}
+        self.short: set[Any] = set()                               # the pieces that end before their end, see `cut_short`
+        self.sure: set[int] = set()                                # steps that are made in any case, by id
         self.asked = {k: list(b.inputs) for k, b in self.blocks.items()}
         self.rows = {k: {v for v, r in zip(b.inputs, rows(k[0]) + rows(k[1])) if r} for k, b in self.blocks.items()}
         for b in self.blocks.values():
             b.ways = [pairs_at(outs, s) for outs, s in zip(b.outputs, self.handed(b.piece))]
+        if c.reasons:
+            self.cut_short()
         self.trim()
         for k, b in list(self.blocks.items()):
             self.count(k, b)
@@ -112,23 +112,28 @@ class Writer:
                 labels[k] = label, [where.get(v) for v in self.asked[k]]
         return Hints(labels, sides['less'], sides['more'])
 
-    def trim(self) -> None:
-        """Drop what nobody needs, also what is only handed round a loop."""
+    def wanted(self) -> tuple[set[Var], set[int]]:
+        """The numbers that somebody needs, and the steps without an answer that are made anyway."""
         sure = {v for vs in self.rows.values() for v in vs}      # each piece says itself that it does not need a row
         first = self.blocks[self.f.first]
         # a function gets all of its inputs, and has to say what it does not need
         sure |= {h.word for h in first.pairs if h.owned and h.word in first.inputs}
         # a call that may never end is made even if nobody needs its result. What it gives may be known without it, such as one name:
         # then it has no outputs, and only what goes in is needed
-        silent = {id(op) for b in self.blocks.values() for op in b.ops if op.box in self.c.running and not op.outs}
+        silent = {id(op) for b in self.blocks.values() for op in b.ops if (op.box in self.c.running or id(op) in self.sure) and not op.outs}
         value = {v.number: v for b in self.blocks.values() for v in [*b.inputs, *variables(o for outs in b.outputs for o in outs), *(b.test.args if b.test else []),
                                                                     *(v for op in b.ops for v in [*op.outs, *op.args]), *(x for h in b.pairs for x in (h.word, h.kind))]
                  if isinstance(v, Var)}
         pieces = [(numbers(b.inputs),
-                   (as_list((numbers(op.outs), (given(op.args), int(op.box in self.c.running))) for op in b.ops),
+                   (as_list((numbers(op.outs), (given(op.args), int(op.box in self.c.running or id(op) in self.sure))) for op in b.ops),
                     (self.exits(b), (given(b.test.args if b.test else []), as_list((h.word.number, operand(h.kind)) for h in b.pairs)))))
                   for b in self.blocks.values()]
-        live = {value[n] for n in items(holding.needed(as_list(pieces), numbers(sure)))}
+        return {value[n] for n in items(holding.needed(as_list(pieces), numbers(sure)))}, silent
+
+    def trim(self) -> None:
+        """Drop what nobody needs, also what is only handed round a loop."""
+        first = self.blocks[self.f.first]
+        live, silent = self.wanted()
         self.given = list(first.inputs)          # a caller passes all of them
         for b in self.blocks.values():
             b.outputs = [[o for o, i in zip(outs, self.blocks[k].inputs) if i in live] if k is not None else outs
@@ -143,6 +148,107 @@ class Writer:
         self.world = set().union(*(b.world for b in self.blocks.values()))
         self.given = [v for v in self.given if v not in self.world]
 
+    # --- numbers that never fit
+    def cut_short(self) -> None:
+        """End a piece where the program always stops: at a number that never fits in 64 bits, or after a call of a function that never
+        comes back with an answer. Nothing after that place can run, so it is not written. What the code did before it stopped, it still
+        does, in the same order: what can be seen from outside, and every check that comes before that."""
+        live, silent = self.wanted()
+        steps = {k: [op for op in b.ops if live & set(op.outs) or id(op) in silent] for k, b in self.blocks.items()}
+        ends = {k: at for k, ops in steps.items() if (at := self.dead_end(ops)) is not None}
+        if not ends:
+            return
+        self.short = set(ends)
+        for k, b in self.blocks.items():
+            b.ops = steps[k]
+            if k not in ends:
+                self.sure |= {id(op) for op in b.ops if self.checks(op) or self.seen(op)}
+                continue
+            at = ends[k]
+            last = b.ops[at]
+            called = [last] if last.box.startswith('call.') else []         # that one has put the reason in place
+            kept, need, seen = called, variables(a for op in called for a in op.args), bool(called)
+            for op in reversed(b.ops[:at]):
+                if self.seen(op) or seen and self.checks(op) or need & set(op.outs):
+                    kept, need, seen = [op, *kept], need | variables(op.args), seen or self.seen(op)
+            self.sure |= {id(op) for op in kept}
+            there = {*b.inputs, *(v for op in kept for v in op.outs)}
+            calls = any(op.box.startswith(('call.', 'checked.')) for op in kept)
+            b.pairs = [h for h in b.pairs if calls and h.word in there and variables([h.kind]) <= there]
+            if not calls:
+                self.rows[k] = set()
+            b.ops, b.test, b.outputs, b.ways = kept, None, [[] if called else [TOO_BIG]], [[]]
+            b.piece = replace(b.piece, end='stop', to=[], trouble=None if called else TOO_BIG)
+        found, todo = {self.f.first}, [self.f.first]
+        while todo:
+            new = {k for k, _ in self.blocks[todo.pop()].piece.to} - found
+            found |= new
+            todo += new
+        self.blocks = {k: b for k, b in self.blocks.items() if k in found}
+        self.asked = {k: vs for k, vs in self.asked.items() if k in found}
+        self.rows = {k: vs for k, vs in self.rows.items() if k in found}
+
+    def dead_end(self, ops: list[Op]) -> Optional[int]:
+        """The first of these steps that the program never gets past. None if something that can be seen from outside comes later
+        and does not need it: then the diagram does not say which of the two is first."""
+        known: Any = None
+        for i, op in enumerate(ops):
+            box = op.box.removesuffix('.jo')
+            if box != op.box and box in NEVER:
+                known = known or self.steps_of(ops)
+                stops = holding.too_big(NEVER[box], *map(operand, op.args), known, WORD)
+            else:
+                stops = op.box.startswith('call.') and op.box[5:] in self.c.hopeless
+            if stops:
+                after = set(op.outs)
+                for later in ops[i + 1:]:
+                    if after & variables(later.args):
+                        after |= set(later.outs)
+                    elif self.seen(later):
+                        return None
+                return i
+        return None
+
+    def always_stops(self) -> bool:
+        """Whether there is a number that never fits in some piece."""
+        return any(self.dead_end(b.ops) is not None for b in self.blocks.values())
+
+    def calls(self, labels: set[str]) -> bool:
+        """Whether this function calls one of these."""
+        return any(op.box.startswith('call.') and op.box[5:] in labels for b in self.blocks.values() for op in b.ops)
+
+    def comes_back(self) -> bool:
+        """Whether this function may give an answer."""
+        return any(b.piece.end in ('ret', 'leave') for b in self.blocks.values())
+
+    def called(self, op: Op) -> Optional[Function]:
+        """The function that a step calls. It may be one that was left out since: a function with more numbers than registers is looked at
+        again after that, with the calls behind a number that never fits."""
+        return next(f for f in (*self.c.functions.values(), *self.c.behind.values()) if f.label == op.box.split('.', 1)[1]) if op.box.startswith(('call.', 'checked.')) else None
+
+    def seen(self, op: Op) -> bool:
+        """Whether it can be noticed that this step was made, even if nobody uses its answer: it writes, asks the system for something,
+        may never end, or may stop the program for another reason than a number that does not fit. The functions of the heap can't."""
+        if op.box.startswith(('syscall.', 'x86.cmpq.jne')) or op.box in DEVICES or outside(op.box) or op.box in self.c.running:
+            return True
+        f = self.called(op)
+        if f is None or f.name.startswith('heap.') and not f.name.startswith('heap.run'):
+            return False
+        return bool({'mem', 'out'} & set(kinds(f.result) if f.result else ())) or not self.c.reasons.get(f.label, {0}) <= {TOO_BIG}
+
+    def checks(self, op: Op) -> bool:
+        """Whether the program may stop at this step."""
+        return op.box.endswith(('.jo', '.jne')) or (f := self.called(op)) is not None and f.stops and op.box.startswith('call.')
+
+    def steps_of(self, ops: list[Op]) -> Any:
+        """The steps of a piece as holding.py takes them, to see in which range a number is."""
+        return as_list((numbers(op.outs), (self.kind_of(op), given(op.args))) for op in ops)
+
+    def kind_of(self, op: Op) -> int:
+        if op.box.startswith('call.') and (f := self.called(op)) and gives_rest(f.first) and self.c.library(REST):
+            return 6
+        return SPANS.get(op.box.removesuffix('.jo'), 0)
+
     def needed(self) -> set[str]:
         """The boxes of this function that become instructions. A sum that always fits is without its .jo."""
         out = set()
@@ -150,6 +256,8 @@ class Writer:
             out |= {op.box.removesuffix('.jo') if op.box.endswith('.jo') and self.fits(b, op.box, op.args) else op.box for op in b.ops}
             if b.test and b.test.box.endswith('.jne'):
                 out.add(b.test.box)
+            if self.short and b.piece.trouble == TOO_BIG:
+                out.add('x86.addq.jo')           # it stops here for this reason, without a check
         return out
 
     # --- numbers that are not at the end of the range
@@ -166,7 +274,7 @@ class Writer:
             if b.test and b.test.test in ('l', 'g'):
                 low, high = b.test.args[::-1] if b.test.test == 'l' else b.test.args
             pieces.append((numbers(b.inputs), (self.exits(b) if b.piece.to else 0, tuple(o.number if isinstance(o, Var) else 0 for o in (low, high)))))
-        found = holding.limits(as_list(pieces), [*self.blocks].index(self.f.first) + 1)
+        found = holding.limits(as_list(pieces), [*self.blocks].index(self.f.first) + 1, WORD)
         return {name: {k: {v for v in b.inputs if v.number in ns} for (k, b), ns in zip(self.blocks.items(), map(set, map(items, items(side))))}
                 for name, side in zip(('less', 'more'), found)}
 
@@ -181,9 +289,9 @@ class Writer:
         if box not in ('x86.addq.jo', 'x86.subq.jo'):
             return False
         if self.key not in self.made:
-            self.made[self.key] = (as_list((numbers(op.outs), (SPANS.get(op.box.removesuffix('.jo'), 0), given(op.args))) for op in b.ops),
+            self.made[self.key] = (self.steps_of(b.ops),
                                    *(numbers(self.apart[n][self.key]) for n in ('less', 'more')))
-        return bool(holding.fits(SPANS[box[:-3]], *map(operand, args), *self.made[self.key]))
+        return bool(holding.fits(SPANS[box[:-3]], *map(operand, args), *self.made[self.key], WORD))
 
     # --- pairs in memory: who still needs them
     def handed(self, p: Piece) -> list[list[Any]]:
@@ -303,7 +411,7 @@ class Writer:
         keys = [*self.blocks]
         labels: dict[Any, str] = {}              # those of the moves on the second way out of a piece
         # as layout.py takes it: where the inputs of the pieces are, what waits, what is written, and which are only a test
-        state: Any = as_list([(number[k], as_list(map(NAMES.index, regs)))]), (0, (as_list([number[k]]), 0))
+        state: Any = as_list([(number[k], as_list(map(REGISTER.get, regs)))]), (0, (as_list([number[k]]), 0))
         self.head(k, self.f.label, regs)
         if self.f.recurs:
             self.put('cmpq $stack.floor, %rsp')
@@ -329,13 +437,13 @@ class Writer:
                     to = keys[x - 1]
                     name = self.blocks[to].piece.name
                     again = '.loop' if name.endswith('_loop_loop') and name in self.c.origin else ''
-                    self.placed[to] = self.new_label(self.c.spoken(name) + again), [self.name(r) for r in items(inputs[x])]
+                    self.placed[to] = self.new_label(self.c.spoken(name) + again), [NAMES[r] for r in items(inputs[x])]
                 elif word == 'name':
                     labels[x[1]] = self.new_label(self.c.spoken(self.blocks[self.blocks[keys[x[1] - 1]].piece.to[1][0]].piece.name) + '.go')
                 elif word == 'label':
                     self.lines.append(spot(x) + ':')
                 elif word == 'all':
-                    self.move([(self.name(to), self.named(o)) for to, o in items(x)])
+                    self.move(items(x))
                 elif word == 'jump':
                     self.put(f'jmp {spot(x)}')
                 elif word == 'unless':
@@ -357,15 +465,15 @@ class Writer:
             self.lines += [f'{label}:', f'\taddq\t${size}, %rsp', f'\tjmp\t{to}']
         if self.jo in self.used:
             self.lines.append(f'{self.jo}:')
-            self.put(set_number(TOO_BIG, TROUBLE))
+            self.move([(REGISTER[TROUBLE], ('n', TOO_BIG))])
             self.put('ret')
         if self.jne in self.used:
             self.lines.append(f'{self.jne}:')
-            self.put(set_number(NOT_EQUAL, TROUBLE))
+            self.move([(REGISTER[TROUBLE], ('n', NOT_EQUAL))])
             self.put('ret')
         if self.deep in self.used:
             self.lines.append(f'{self.deep}:')
-            self.put(set_number(TOO_DEEP, TROUBLE))
+            self.move([(REGISTER[TROUBLE], ('n', TOO_DEEP))])
             self.put('ret')
         if self.out in self.used:
             self.lines.append(f'{self.out}:')          # the reason is in place already
@@ -416,15 +524,15 @@ class Writer:
             self.unframe(start)
         elif not b.ops and b.test and len(self.lines) == start + 1:
             self.compares[self.key] = self.lines[start]
-        ends = [[self.named(o) for o in items(way)] for way in items(found)]
+        ends = [items(way) for way in items(found)]
         p = b.piece
         if p.end == 'ret':
             self.returns(ends[0])
         elif p.end == 'stop':
-            self.move([(TROUBLE, ends[0][0])])
+            self.move([(REGISTER[TROUBLE], o) for o in ends[0]])       # none if a function that it called has put it there
             self.put('ret')
         elif p.end == 'exit':
-            self.move([('rdi', ends[0][0]), ('rax', call_number('exit'))])
+            self.move([(REGISTER['rdi'], ends[0][0]), (REGISTER['rax'], ('n', call_number('exit')))])
             self.put('syscall')
         elif p.end == 'halt':
             label = self.new_label('halt')       # some interrupts can't be turned off: wait again after those
@@ -433,64 +541,46 @@ class Writer:
             self.put(f'jmp {label}')
         elif p.end == 'leave':
             regs = ARGS if p.goto else ['rax', *ARGS]
-            self.move([*zip(regs, ends[0])])
+            self.move(zip(map(REGISTER.get, regs), ends[0]))
             self.put('jmp ' + (p.goto or '*%rax'))
         return found
 
     def straight_code(self, b: Block, where: dict[Var, str]) -> Any:
-        """Write the instructions of a piece, with what it compares at the end. Gives where the operands of each way out are then, as allot.py says it."""
+        """Write the instructions of a piece, with what it compares at the end. Gives where the operands of each way out are then, as placing.py says it."""
         end = variables(o for outs in b.outputs for o in outs) | (variables(b.test.args) if b.test else set())
         now = after_each([(op.outs, variables(op.args) - b.world) for op in b.ops], end - b.world)
         steps = [self.step(b, op, later) for op, later in zip(b.ops, now[1:])]
-        lines, (ends, self.frame) = allot.straight(
-            as_list((numbers(sorted(variables(op.args) - b.world, key=hash)), (kind, (given(args), (numbers(outs), rest))))
-                    for op, (kind, args, outs, rest) in zip(b.ops, steps)),
-            as_list(numbers(sorted(vs, key=hash)) for vs in now), as_list((v.number, NAMES.index(r)) for v, r in where.items()),
-            given(b.test.args) if b.test else 0, as_list(map(given, b.outputs)), int(self.spill))
+        needed = [numbers(sorted(vs, key=hash)) for vs in now]
+        if b.test:
+            last = 0, (0, tuple(map(operand, b.test.args[1::-1])))
+        found = placing.straight(
+            as_list((i, (kind, ((as_list(args), rest), (numbers(outs), (numbers(sorted(variables(op.args) - b.world, key=hash)), (needed[i], needed[i + 1]))))))
+                    for i, (op, (kind, args, outs, rest)) in enumerate(zip(b.ops, steps)) if kind != 'none'),
+            as_list((v.number, REGISTER[r]) for v, r in where.items()), needed[-1], last if b.test else 0, as_list(map(given, b.outputs)), ORDER, int(self.spill))
+        if found == 0:
+            raise TooMany(self.too_many())
+        lines, (ends, self.frame) = found
         broad = [i for i, op in enumerate(b.ops) if op.box in BROAD or op.box == 'x86.vpmovmskb.y']
-        for word, (r, rest) in items(lines):
-            if word == 'box':
-                i, (args, out) = rest
-                self.instruction(b, b.ops[i], [self.name(a[1]) if a[0] == 'r' else a[1] for a in items(args)], self.name(out, b.ops[i].box) if out else '')
+        for l in reversed(items(lines)):
+            _, (r, (word, x)) = l
+            if word in ('ins', 'cmov', 'store', 'box'):
+                i, args = x
+                self.instruction(b, b.ops[i], args, r)
                 if broad and i == broad[-1]:     # instructions on the lower halves are slow as long as the upper ones are in use
                     self.put('vzeroupper')
-            elif word == 'mov':
-                self.put(f'movq %{self.name(rest)}, %{self.name(r)}')
-            elif word == 'put':
-                self.put(set_number(rest, self.name(r)))
             elif word == 'cmp':
-                self.put(f'cmpq {self.text(rest)}, %{self.name(r)}')
-            elif word == 'all':
-                self.move([(self.name(to), self.named(o)) for to, o in items(rest)])
-            elif word in ('push', 'pop'):
-                self.put(f'{word}q %{self.name(rest)}')
+                self.put(f'cmpq {shown(x[1][1])}, {name(x[1][0])}')
             elif word == 'then':
-                self.returned(b, b.ops[rest])
-            elif word == 'wide':
-                self.put(f'movdqa %{self.name(rest[1])}, %{self.name(rest[0])}')
-            elif word == 'store':
-                self.put(f'movq %{self.name(rest[0])}, {8 * (rest[1] - ON_STACK)}(%rsp)')
+                self.returned(b, b.ops[x])
+            elif word == 'wmov':
+                self.put(f'movdqa {name(x)}, {name(r)}')
             else:
-                self.put(f'movq {8 * (rest - ON_STACK)}(%rsp), %{self.name(r)}')
+                self.put(text(l, SLOT * self.frame))
         return ends
-
-    def name(self, r: int, box: str = '') -> str:
-        if r == NONE_LEFT:
-            raise TooMany(self.too_many())
-        if r == NONE_WIDE:
-            raise Unsupported(f'{self.f.name} needs more than {len(WIDE)} numbers of {32 if box in BROAD else 16} bytes at the same time')
-        return NAMES[r]
-
-    def named(self, o: Any) -> Any:
-        """An operand, where allot.py puts it: the name of a register, or a number."""
-        return self.name(o[1]) if o[0] == 'r' else o[1]
-
-    def text(self, o: Any) -> str:
-        return f'%{self.name(o[1])}' if o[0] == 'r' else f'${o[1]}'
 
     def unframe(self, start: int) -> None:
         """The numbers on the stack are not needed any more. This keeps the flags as they are."""
-        size = 8 * self.frame
+        size = SLOT * self.frame
         for to in (self.jo, self.jne, self.out):
             here = [k for k in range(start, len(self.lines)) if self.lines[k].endswith('\t' + to)]
             if here:
@@ -507,124 +597,130 @@ class Writer:
     def returns(self, outs: list[Any]) -> None:
         if len(outs) > len(RESULTS):
             raise Unsupported(f'{self.f.name} gives more than {len(RESULTS)} numbers')
-        self.move([*zip(RESULTS, outs)])
+        self.move(zip(map(REGISTER.get, RESULTS), outs))
         if self.f.stops:
             self.put(f'movq $0, %{TROUBLE}')
         self.put('ret')
 
     # --- one instruction
-    def step(self, b: Block, op: Op, later: set[Var]) -> tuple[str, list[Operand], list[Var], Any]:
-        """What allot.py has to know about it: which kind of instruction, what it works on, what it makes, and the rest."""
-        box, args = op.box, op.args
-        name = box.removeprefix('x86.')
+    def step(self, b: Block, op: Op, later: set[Var]) -> tuple[str, list[Any], list[Var], Any]:
+        """What placing.py has to know about it: which kind of operation, what it works on, what it makes, and the rest."""
+        box = op.box
+        short = box.removeprefix('x86.')
+        args = [operand(o) for o in op.args if o not in b.world]
         real = [v for v in op.outs if v not in b.world]
+        alone = SETS_ONE if short.removesuffix('.jo') in PLAIN else 3
         if box.startswith(('call.', 'checked.')):
             self.no_vectors(b, box, later - set(op.outs))
-            args = [a for a in args if a not in b.world][:len(ARGS)]
             label = box.split('.', 1)[1]
             if label in self.c.wipes:            # a small one, and it is known which registers it uses
-                return 'small', args, [], as_list(NAMES.index(r) for r in POOL if r in self.c.wipes[label])
-            return 'call', args, real, int(box.startswith('checked.'))
+                return 'small', args[:len(ARGS)], [], as_list(REGISTER[r] for r in POOL if r in self.c.wipes[label])
+            return 'call', args[:len(ARGS)], real, int(box.startswith('checked.'))
+        args = list(map(operand, op.args))
         if box in ('syscall.write', 'syscall.read'):
-            return 'sys', [call_number(box.split('.')[1]), *args[:3]], op.outs[:1], 0
+            return 'sys', [('n', call_number(box.split('.')[1])), *args[:3]], op.outs[:1], 0
         if box in LINUX_CALLS:
-            return 'sys', [LINUX_CALLS[box], *args[:-1]], op.outs[:1], 0
+            return 'sys', [('n', LINUX_CALLS[box]), *args[:-1]], op.outs[:1], 0
         if outside(box):
             if len(args) - 1 > len(GIVES):
                 raise Unsupported(f'{box} has more than {len(GIVES)} inputs, which is not supported yet')
             self.no_vectors(b, box, later)
             return 'lib', args[:-1], op.outs[:1], 0
         if box in DEVICES:
-            return 'dev', args[:len(DEVICES[box])], op.outs[:1] if box == 'x86.inb' else [], as_list(map(NAMES.index, DEVICES[box]))
+            return 'dev', args[:len(DEVICES[box])], op.outs[:1] if box == 'x86.inb' else [], as_list(map(REGISTER.get, DEVICES[box]))
         if box in ('x86.cqto', 'x86.idivq'):
-            return 'signs' if box == 'x86.cqto' else 'div', args, op.outs, 0
+            return 'signs' if box == 'x86.cqto' else 'divides', args, op.outs, 0
         if box == 'heap':
             return 'none', [], [], 0             # it is always there
         if box in PLACES or box.startswith(ADDRESSES):
-            return 'place', [], real, 0
+            return 'load', [], real, (2, 0)
         if box in BROAD or box == 'x86.vpmovmskb.y':
-            one = '.load' in box and not name.startswith('vmovdqu')
-            if any(self.width(b, v) != 32 for v in ([] if '.load' in box and not one else args[:1] if one else args)):
+            one = '.load' in box and not short.startswith('vmovdqu')
+            if any(self.width(b, v) != 32 for v in ([] if '.load' in box and not one else op.args[:1] if one else op.args)):
                 raise Unsupported(f'{self.f.name} gives a number that has not 32 bytes to {box}')
-            return ('wload', args[:-1], real, int(one)) if '.load' in box else ('part' if box == 'x86.vpmovmskb.y' else 'wnew', args, real, 0)
+            if box == 'x86.vpmovmskb.y':
+                return 'load', args, real, (3, 0)
+            return 'wnew', [*args[:one], place(args[one:-1])] if '.load' in box else args, real, 0
         if box in VECTORS or box == 'x86.pmovmskb.x':
-            if any(self.width(b, v) == 32 for v in args):
+            if any(self.width(b, v) == 32 for v in op.args):
                 raise Unsupported(f'{self.f.name} gives a number of 32 bytes to {box}, which takes 16')
-            return ('wload', args[:-1], real, 0) if '.load' in box else ('part' if box == 'x86.pmovmskb.x' else 'wtwo', args, real, 0)
+            if '.load' in box:
+                return 'wnew', [place(args[:-1])], real, 0
+            return ('load', args, real, (3, 0)) if box == 'x86.pmovmskb.x' else ('wtwo', args[::-1], real, 0)
         if box.endswith(('.load', '.load.at', '.load.by8')):
-            return 'load', args[:-1], real, int(name.split('.')[0] in PLAIN)
+            return 'load', [place(args[:-1])], real, (2 if alone == SETS_ONE else 3, 0)
         if stores(box):
-            return 'save', args[:-1], [], 0
+            return 'store', [args[0], place(args[1:-1])], [], 3
         if box in PARTS:                         # the lower part of a register to a whole one, with its sign
-            return 'part', args, real, 0
-        if box in ('x86.cmpq.jne', 'x86.set', 'x86.cmovq'):
-            return {'x86.cmpq.jne': 'same', 'x86.set': 'set', 'x86.cmovq': 'choose'}[box], args, real, 0
-        return 'two', args, real, (int(box in self.c.picker.either), int(name.removesuffix('.jo') in PLAIN))
+            return 'load', args, real, (3, 0)
+        if box == 'x86.cmpq.jne':
+            return 'same', args[::-1], real, 0
+        if box in ('x86.set', 'x86.cmovq'):      # the first two are compared, the source first
+            compared = 0, (0, (args[1], args[0]))
+            return ('set', args[2:3], real, compared) if box == 'x86.set' else ('pick', [args[3], args[2]], real, compared)
+        # source, and the one that is written over
+        return 'two', args[::-1], real, (int(box in self.c.picker.either), (0, (0, (0, (alone, 0)))))
 
     def width(self, b: Block, v: Operand) -> int:
         """How many bytes the register has where this number is."""
         box = next((op.box for op in b.ops if v in op.outs), '')
-        return 32 if box in BROAD else 16 if box in VECTORS else 8
+        return 32 if box in BROAD else 16 if box in VECTORS else SLOT
 
     def no_vectors(self, b: Block, box: str, later: set[Var]) -> None:
         """A function may change every 16-byte register, so none can be needed after it."""
-        if any(self.width(b, v) > 8 for v in later):
+        if any(self.width(b, v) > SLOT for v in later):
             raise Unsupported(f'{self.f.name} needs a number of 16 bytes after {box}, which is not supported yet')
 
-    def instruction(self, b: Block, op: Op, args: list[Any], out: str) -> None:
-        """Its text. What it works on is in these registers, or a constant, and what it makes goes to `out`."""
+    def instruction(self, b: Block, op: Op, on: Any, r: int) -> None:
+        """Its text. `on` says where the things are that it works on, as in the lines of placing.py, and what it makes goes to register r."""
         box = op.box
-        name = box.removeprefix('x86.').split('.')[0]
+        first = box.removeprefix('x86.').split('.')[0]
+        if r == NONE_WIDE:
+            raise Unsupported(f'{self.f.name} needs more than {len(WIDE)} numbers of {32 if box in BROAD else 16} bytes at the same time')
+        out = name(r) if r > 0 else ''
         if box.startswith(('call.', 'checked.')):
             self.put(f'call {box.split(".", 1)[1]}')
         elif box.startswith('syscall.') or box in LINUX_CALLS:
             self.put('syscall')
         elif outside(box):                       # it wants the stack at a multiple of 16. So rsp is put on the stack twice, and one of them is where it is found after the call
-            for text in ('pushq %rsp', 'pushq (%rsp)', 'andq $-16, %rsp', 'xorl %eax, %eax', f'call {box.split(".")[2]}', 'movq 8(%rsp), %rsp'):
-                self.put(text)                   # eax: no decimals, for functions such as printf
+            for line in ('pushq %rsp', 'pushq (%rsp)', 'andq $-16, %rsp', 'xorl %eax, %eax', f'call {box.split(".")[2]}', 'movq 8(%rsp), %rsp'):
+                self.put(line)                   # eax: no decimals, for functions such as printf
         elif box in DEVICES:
             self.put({'x86.outb': 'outb %al, %dx', 'x86.outw': 'outw %ax, %dx', 'x86.inb': 'inb %dx, %al', 'x86.cli': 'cli'}[box])
         elif box == 'x86.cqto':
             self.put('cqto')
         elif box == 'x86.idivq':
-            self.put(f'idivq %{args[0]}')
+            self.put(f'idivq {name(on)}')
         elif box in PLACES or box.startswith(ADDRESSES):
-            self.put(f'leaq {PLACES.get(box) or self.c.address(box)}(%rip), %{out}')
+            self.put(f'leaq {PLACES.get(box) or self.c.address(box)}(%rip), {out}')
         elif box in ('x86.vpmovmskb.y', 'x86.pmovmskb.x'):
-            self.put(f'{name} %{args[0] if box == "x86.pmovmskb.x" else "y" + args[0][1:]}, %{SMALL[out][32]}')
+            self.put(f'{first} {shown(on) if box == "x86.pmovmskb.x" else whole(on)}, {name(r, 32)}')
         elif box in BROAD:
-            wide, rest = args, ['$4'] if '.four.' in box else []
-            if '.load' in box:
-                one = name != 'vmovdqu'          # the first one is a wide register, and the rest a place in memory
-                wide, rest = args[:one], [address(args[one:], box)]
-            self.put(f'{name} ' + ', '.join([*rest, *(f'%y{r[1:]}' for r in [*wide, out])]))
+            self.put(f'{first} ' + ', '.join([*(['$4'] if '.four.' in box else []), *map(whole, items(on)[::-1] if '.load' in box else items(on)), whole(('r', r))]))
         elif '.load' in box:
-            self.put(f'{name} {address(args, box)}, %{out}')
-        elif box in VECTORS:
-            self.put(f'{name} %{args[0]}, %{out}')
+            self.put(f'{first} {shown(items(on)[0] if box in VECTORS else on, times=8 if box.endswith(".by8") else 1)}, {out}')
         elif stores(box):
-            value = f'${args[0]}' if isinstance(args[0], int) else '%' + (SMALL[args[0]][SHORT[name]] if name in SHORT else args[0])
-            self.put(f'{name} {value}, {address(args[1:], box)}')
+            self.put(f'{first} {shown(on[0], SHORT.get(first, WORD))}, {shown(on[1], times=8 if box.endswith(".by8") else 1)}')
         elif box == 'x86.cmpq.jne':
             self.put(f'jne {self.jne}')
             self.used.add(self.jne)
         elif box in PARTS:
-            self.put(f'{name} %{SMALL[args[0]][PARTS[box]]}, %{out}')
+            self.put(f'{first} {shown(on, PARTS[box])}, {out}')
         elif box == 'x86.set':
-            self.put(f'set{op.test} %{SMALL[out][8]}')
+            self.put(f'set{op.test} {name(r, 8)}')
         elif box == 'x86.cmovq':
-            self.put(f'cmov{op.test}q %{args[0]}, %{out}')
+            self.put(f'cmov{op.test}q {name(on[1])}, {out}')
         else:
-            whole = box[len('x86.'):]
-            self.put(f'{whole.removesuffix(".jo")} {"%" if isinstance(args[0], str) else "$"}{args[0]}, %{out}')
-            if whole.endswith('.jo') and not self.fits(b, box, op.args):
+            full = box[len('x86.'):] if box not in VECTORS else first
+            self.put(f'{full.removesuffix(".jo")} {shown(on)}, {out}')
+            if full.endswith('.jo') and not self.fits(b, box, op.args):
                 self.put(f'jo {self.jo}')
                 self.used.add(self.jo)
 
     def returned(self, b: Block, op: Op) -> None:
         """After a call: whether it stopped."""
         f = next(f for f in self.c.functions.values() if f.label == op.box.split('.', 1)[1])
-        if not f.stops:
+        if not f.stops or self.short and f.label in self.c.hopeless and op is b.ops[-1] and b.outputs == [[]]:
             return
         given = [v for v in op.outs if v not in b.world][1:]
         if not op.box.startswith('checked.'):
@@ -645,17 +741,20 @@ class Writer:
             return False
         return not variables(b.outputs[b.test.test == 'e']) & set(given)
 
-    def move(self, moves: list[tuple[str, Any]]) -> None:
+    def move(self, moves: Iterable[tuple[int, Any]]) -> None:
         """Set several registers at once."""
-        for line in in_order(moves):
+        for line in at_once(moves):
             self.put(line)
 
 
-def address(args: list[Any], box: str) -> str:
-    """A place in memory: an address, and perhaps a distance from there, or 8 times an index."""
-    if len(args) == 1:
-        return f'(%{args[0]})'
-    return f'{args[1]}(%{args[0]})' if isinstance(args[1], int) else f'(%{args[0]},%{args[1]}{",8" * box.endswith(".by8")})'
+def place(args: list[Any]) -> Any:
+    """A place in memory: an address, and perhaps a distance from there, or an index."""
+    return 'm', (args[0], args[1] if len(args) > 1 else 0)
+
+
+def whole(o: Any) -> str:
+    """An operand of an instruction on 32 bytes."""
+    return shown(o).replace('%xmm', '%ymm')
 
 
 def call_number(name: str) -> int:

@@ -26,25 +26,49 @@ from types import CodeType
 from typing import Any, Callable, Optional
 
 from .backed import Convert, Disagree, LinkError, chosen, inside
-from .loader import Loaded, load
+from . import ready
+from .loader import Kept, Loaded, load
 from .runtime import Runtime, _eq, deeply
-from .specialize import specialize, with_supercompiler
+from .specialize import PRELUDE, specialize, with_supercompiler
 from .values import Name
 
 
 def _alike(a: Any, b: Any) -> bool:
     """Equal, and 1 is not True, nor a list a tuple."""
-    if type(a) is not type(b):
-        return False
-    if isinstance(a, (list, tuple)):
-        return len(a) == len(b) and all(map(_alike, a, b))
-    return bool(a == b)
+    left = [(a, b)]              # not a recursion: a text is a list of thousands of pairs inside pairs
+    while left:
+        a, b = left.pop()
+        if type(a) is not type(b):
+            return False
+        if isinstance(a, (list, tuple)):
+            if len(a) != len(b):
+                return False
+            left += zip(a, b)
+        elif not a == b:
+            return False
+    return True
 
 
 @functools.lru_cache(maxsize=None)
 def _load(path: str) -> Loaded:
-    prog: Loaded = deeply(lambda: inside(load, path))
-    return prog
+    return deeply(lambda: inside(_own if path.startswith(OWN) else load, path))      # type: ignore[no-any-return]
+
+
+OWN = os.path.join(os.path.realpath(PRELUDE), 'compiler', '')
+
+
+def _own(path: str) -> Loaded:
+    """A file of the compiler itself. It is read once, and then kept as programs."""
+    where = ready.place('own', path[len(OWN):], library=True)
+    found = ready.get(where)
+    if not found:
+        prog = load(path)
+        if prog.errors:
+            return prog
+        found = prog.codes, Runtime(prog).quotes, {n: len(g.inputs()) for n, g in prog.defs.items()}
+        if ready.using:                          # draw.py reads files in another way meanwhile
+            ready.put(where, found)
+    return Kept(path, *found)
 
 
 @functools.lru_cache(maxsize=None)

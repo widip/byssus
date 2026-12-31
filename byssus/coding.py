@@ -18,6 +18,7 @@ from .unread import get, put
 
 FILE = 'prelude/compiler/coding.chyp'
 AS_IS = (lambda v: v), (lambda v: v)
+AFTER = 'rings'          # see make.py
 
 
 # ------------------------------------------------------------ from here on also in Chyp

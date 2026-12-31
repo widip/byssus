@@ -18,7 +18,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Iterable, Optional
 
 from ..diagram import Diagram, Unsupported
 from ..ends import erasable, not_to_be_left_out
@@ -111,6 +111,8 @@ class Function:
     result: Any = None                           # its shape
     boxes: set[str] = field(default_factory=set)         # its instructions, without those that nobody needs: known when all functions are compiled
     stops: bool = False                          # whether it may give up, with the reason in TROUBLE
+    left: Optional[set[Any]] = None              # the pieces that the program can get to, if some are behind a number that never fits
+    short: set[Any] = field(default_factory=set)             # those of them that such a number ends
     asked: bool = False                          # whether code that is not known calls it, and looks at TROUBLE then
     recurs: bool = False                         # whether it is called again before it is finished
     wider: bool = False                          # its result, or a loop, turned out to have less of a known form
@@ -164,6 +166,9 @@ class Compiler:
         self.guess = False                       # whether a function that is not compiled yet may be taken to give that
         self.picker = picker
         self.easy: dict[str, bool] = {}
+        self.reasons: dict[str, set[int]] = {}   # label of a function -> why it may stop, once all of them are compiled
+        self.hopeless: set[str] = set()          # labels of functions that always stop: they never come back with an answer
+        self.behind: dict[Any, Function] = {}    # functions that nothing calls any more, because of those
         self.wipes: dict[str, set[str]] = {}     # functions that give nothing -> the registers that they change
         self.starts = ''                         # the label of the function that Linux gets to
         self.hints: dict[str, Hints] = {}        # label of a function -> what its writer says about it
@@ -238,12 +243,15 @@ class Compiler:
 
     def found_troubles(self) -> set[int]:
         """The reasons that the program may have to stop. If one is only known when it runs, that is all of them."""
+        return self.troubles_of(self.functions.values())
+
+    def troubles_of(self, functions: Iterable[Function]) -> set[int]:
         found: set[int] = set()
-        for f in self.functions.values():
+        for f in functions:
             if f.recurs:
                 found.add(TOO_DEEP)
-            for p in f.pieces.values():
-                if p.end == 'stop':
+            for k, p in f.pieces.items():
+                if p.end == 'stop' and (f.left is None or k in f.left):
                     found |= {p.trouble} if p.trouble is not None else TROUBLES
             for box in f.boxes:
                 found |= {TOO_BIG} if box.endswith('.jo') else {NOT_EQUAL} if box.endswith('.jne') else set()

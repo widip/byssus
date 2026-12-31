@@ -47,6 +47,7 @@ gen s.is_not_defined : 0 -> 1
 gen s.is_where_a_box_should_be : 0 -> 1
 gen s.large : 0 -> 1
 gen s.let : 0 -> 1
+gen s.mcall : 0 -> 1
 gen s.n : 0 -> 1
 gen s.par : 0 -> 1
 gen s.perm : 0 -> 1
@@ -83,6 +84,7 @@ gen quote.parse.not.closed : 0 -> 1
 gen quote.parse.par : 0 -> 1
 gen quote.parse.par.more : 0 -> 1
 gen quote.parse.perm : 0 -> 1
+gen quote.parse.plain.value : 0 -> 1
 gen quote.parse.swap : 0 -> 1
 gen quote.parse.term : 0 -> 1
 gen quote.parse.term.more : 0 -> 1
@@ -119,6 +121,7 @@ gen quote.typed.right : 0 -> 1
 gen quote.typed.seq.fits : 0 -> 1
 gen quote.typed.seq.good : 0 -> 1
 gen quote.typed.seq.other : 0 -> 1
+gen quote.value.stored.name : 0 -> 1
 gen quote.words.same : 0 -> 1
 # ------------------------------------------------------------ end of constants
 
@@ -231,6 +234,13 @@ def constant.found = fst
 def constant.from = copy ; ((fst ; pairp) * quote.constant.try * quote.constant.none ; ite) * id ; run
 let constant = id * n.0 ; cons ; constant.from
 
+# --- a quoted program with its name as the table has it, see dict.name
+let is.quoted.value = unpair ; (copy ; (id * s.mcall ; eq) * (id * s.call ; eq) ; add) * is.name ; mul
+let quoted.text = copy ; is.quoted.value * (snd ; snd ; snd) * n.0 ; ite                # its text, or 0 for any other value
+def value.stored.name = unpair ; copy * id ; fst * ((snd ; snd ; snd) * id ; dict.name ; name) ; cons
+def value.stored = cons ; copy ; ((fst ; is.quoted.value) * quote.value.stored.name * quote.parse.plain.value ; ite) * id ; run      # value, table -> value
+def parse.plain.value = fst
+
 # ------------------------------------------------------------ names
 def in.namespace.some = unpair ; id * (n.46 * id ; cons) ; list.join
 def in.namespace = cons ; copy ; ((fst ; pairp) * quote.in.namespace.some * quote.list.done ; ite) * id ; run      # namespace, text -> name
@@ -245,12 +255,12 @@ def parse.id = copy ; (parse.plain ; snd ; unpair3 ; id * id * fst ; pair3) * (s
 let node.call = (unpair4 ; id * copy * copy * id ; sw[1, 3, 0, 5, 2, 4] ; id * id * ((copy ; (id * s.basic ; eq) * (id * s.free ; eq) ; add) * fst * n.0 ; ite) * id * id) * named ; sw[0, 1, 5, 3, 4, 2] ; id * id * (pair4 ; s.call * id ; cons) ; pair3
 def parse.known = unpair3 ; copy * id * (snd ; snd) ; unpair * id * id * id ; (id * s.let ; eq) * (unpair3 ; id * id * fst ; pair3) * node.call * id ; ite * id ; cons
 def parse.undefined = snd ; unpair ; sw ; snd * (id * (s.is_not_defined ; words.of) ; text.pair) ; parse.bad
-def parse.constant = unpair ; (snd ; typed.box) * (snd ; snd ; snd ; snd) ; cons
+def parse.constant = unpair ; id * copy ; (snd * (snd ; snd ; fst ; fst) ; value.stored ; typed.box) * (snd ; snd ; snd ; snd) ; cons
 let parse.loose = snd ; snd ; fst ; snd ; snd
 def parse.unknown = copy ; (copy ; parse.loose * (snd ; fst ; constant) * n.0 ; ite) * id ; cons ; copy ; (fst * quote.parse.constant * quote.parse.undefined.name ; ite) * id ; run
 def parse.undefined.name = snd ; parse.undefined
 let parse.usable = copy ; (fst ; fst ; copy ; (id * s.free ; eq) * id) * parse.loose ; id * sw ; ite
-def parse.name = copy ; parse.full * id ; copy * copy ; id * sw * id ; (id * (fst ; fst) ; dict.get) * cons ; cons ; copy ; (parse.usable * quote.parse.known * quote.parse.unknown ; ite) * id ; run
+def parse.name = (copy ; id * copy) ; (parse.full * (fst ; fst) ; dict.name) * id ; copy * copy ; id * sw * id ; (id * (fst ; fst) ; dict.get) * cons ; cons ; copy ; (parse.usable * quote.parse.known * quote.parse.unknown ; ite) * id ; run
 let parse.word.kind = copy ; (id * s.perm ; eq) * quote.parse.perm * (copy ; (id * s.id ; eq) * quote.parse.id * (id * s.statement ; eq ; id * quote.parse.unexpected * quote.parse.name ; ite) ; ite) ; ite
 def parse.word = copy ; (parse.plain ; fst ; parse.word.kind) * id ; run
 

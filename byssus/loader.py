@@ -12,6 +12,7 @@ from typing import Any, Collection, Iterator, Optional
 
 from lark import UnexpectedInput, v_args
 
+from . import ready
 from .backed import as_list, backed, inside, items
 from .coding import code
 from .kernel import parser as kparser
@@ -119,6 +120,63 @@ class Before:
 
 
 befores: dict[tuple[str, ...], list[Before]] = {}          # by the names that were imported
+IMPORT = re.compile(r'import\s+([\w.]+)[ \t]*(?:\n|$)')
+
+
+class Beginning:
+    """The imports of library files that a file begins with, all together, so that they can be kept for the next process."""
+
+    def __init__(self, file: str) -> None:
+        self.file = file
+        self.names: list[str] = []
+        self.done = 0                             # how many of them were read or given
+        self.parts: list[bool] = []               # for each one if the state got a part for it: not if another one had imported it
+        self.all: Optional[tuple[Before, tuple[str, ...], list[bool]]] = None       # what there is after them
+        self.new = True
+        try:
+            with open(file) as f:
+                text = f.read()
+        except OSError:
+            return
+        for piece in STATEMENT.split(text):
+            m = IMPORT.match(re.sub('#.*', '', piece).strip())
+            if m and m[1].startswith(LIBRARY + '.'):
+                self.names.append(m[1])
+            elif re.sub('#.*', '', piece).strip():
+                break
+
+    def place(self, st: ProgramState) -> str:
+        return ready.place('library', (self.names, [text_hash(st.module_path(n)) for n in self.names]))
+
+    def kept(self, st: ProgramState) -> Optional[dict[str, str]]:
+        """Look for what there is after these imports, and give where the files are."""
+        if not self.names or not ready.using:
+            return None
+        try:
+            path = self.place(st)
+        except OSError:
+            return None
+        self.all = beginnings.get(path) or ready.get(path)
+        moved = self.all[0].again(st) if self.all else None
+        if moved is None or not set(moved.values()).isdisjoint(st.file_stack):
+            self.all = None
+            return None
+        self.new, self.parts = False, self.all[2]
+        if len(beginnings) >= MANY:
+            beginnings.clear()
+        beginnings[path] = self.all
+        return moved
+
+    def keep(self, st: ProgramState) -> None:
+        if self.new and self.all and ready.using:
+            self.new = False
+            try:
+                ready.put(self.place(st), self.all)
+            except OSError:
+                pass
+
+
+beginnings: dict[str, tuple[Before, tuple[str, ...], list[bool]]] = {}          # those that this process has used
 
 
 class ProgramState(State):
@@ -147,6 +205,7 @@ class ProgramState(State):
         self.tangled = False              # files import each other, or under other names
         self.before: Optional[Before] = None      # what those imports gave, if it is all that the file has imported
         self.asked: tuple[str, ...] = ()          # the names of those imports
+        self.beginning: Optional[Beginning] = None
         self.reading: dict[str, str] = {}         # the files that they ask for, those that these files import too: name and place
 
     def add_part(self, p: Part) -> None:
@@ -216,6 +275,34 @@ class ProgramState(State):
 
     @v_args(meta=True)
     def import_statement(self, meta: Any, items: list[Any]) -> None:
+        """The imports that a file begins with are given together if they were read before, also by another process."""
+        first = self.beginning is None
+        if first:
+            self.beginning = Beginning(self._file())
+        b = self.beginning
+        assert b
+        if b.file != self._file() or b.done >= len(b.names) or b.names[b.done] != items[0] or items[1] or any(items[2:]) or self.namespace:
+            self.one_import(meta, items)
+            return
+        path = self.module_path(items[0])
+        moved = b.kept(self) if first and self.only_imports and not self.errors and not self.tangled else None
+        if moved is not None:
+            assert b.all
+            self.before, self.asked, _ = b.all
+            self.before.give(self, moved)
+        if b.new:
+            size = len(self.parts)
+            self.one_import(meta, items)
+            b.parts.append(len(self.parts) > size)
+        else:
+            self.reading[items[0]] = path
+            if b.parts[b.done]:
+                self.add_part(ImportPart(meta.start_pos, meta.end_pos, meta.line, path))
+        b.done += 1
+        if b.new and b.done == len(b.names) and self.only_imports and self.before and not self.errors and not self.tangled:
+            b.all = self.before, self.asked, b.parts
+
+    def one_import(self, meta: Any, items: list[Any]) -> None:
         """An import before anything else but imports, here and in the files that import this one: as it was the last time, if the files are the same."""
         name = items[0]
         path = self.module_path(name)
@@ -392,6 +479,25 @@ class Loaded:
         return self.state.defs
 
 
+class Sized:
+    """Stands for the diagram of a definition where only the number of its inputs is asked for."""
+
+    def __init__(self, count: int) -> None:
+        self.count = count
+
+    def inputs(self) -> range:
+        return range(self.count)
+
+
+class Kept(Loaded):
+    """A file of byssus itself with what it takes to run its definitions, and without diagrams."""
+
+    def __init__(self, path: str, codes: dict[str, Any], quotes: dict[str, Any], sizes: dict[str, int]) -> None:
+        super().__init__(path, ProgramState(path), codes)
+        self.state.defs = {n: Sized(k) for n, k in sizes.items()}     # type: ignore[misc]
+        self.quotes = quotes
+
+
 PIECE = 1_000_000          # characters
 
 
@@ -453,6 +559,8 @@ def load(path: str, namespace: str = '') -> Loaded:
         tr.run()
         if not prog.errors:
             tr.keep_running()
+    if st.beginning:
+        st.beginning.keep(st)
     return prog
 
 

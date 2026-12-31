@@ -1,10 +1,11 @@
-"""Which register or place on the stack each number of a piece of code is in: x86/allot.py and prelude/compiler/allot.chyp."""
+"""Which register or place on the stack each number of a piece of a program is in, for `compile`: `straight` of x86/placing.py and
+prelude/compiler/placing.chyp. test_placing.py is about whole functions, for `optimize`."""
 from random import Random
 
 from byssus.backed import as_list, backend, items
-from byssus.x86 import allot
+from byssus.x86 import placing
 
-NONE_LEFT, NONE_WIDE = 16, 33
+NONE_WIDE = 33
 ARGS, RESULTS, GIVES = (5, 4, 3, 2, 6, 7, 8, 9), (1, 2, 4, 5, 6, 7), (5, 4, 3, 2, 6, 7)
 LINUX = (1, 5, 4, 3, 8, 6, 7)                    # rax has the number of the call
 KEPT = (10, 11, 12, 13, 14, 15)                  # a C function gives these back as they were
@@ -12,11 +13,16 @@ SHORT = range(-2**31, 2**31)
 
 
 def straight(steps, nows, start, test, ends, spill):
+    """(lines, where the ends are, places on the stack), or None if there are not enough registers."""
+    ops = [(i, (kind, ((as_list(args), rest), (as_list(outs), (as_list(uses), (as_list(now), as_list(later)))))))
+           for i, ((uses, kind, args, outs, rest), now, later) in enumerate(zip(steps, nows, nows[1:]))]
     with backend('both'):
-        lines, (ends, frame) = allot.straight(
-            as_list((as_list(uses), (kind, (as_list(args), (as_list(outs), rest)))) for uses, kind, args, outs, rest in steps), as_list(map(as_list, nows)),
-            as_list(start), as_list(test) if test else 0, as_list(map(as_list, ends)), int(spill))
-    return items(lines), [items(e) for e in items(ends)], frame
+        found = placing.straight(as_list(ops), as_list(start), as_list(nows[-1]), (0, (0, tuple(test))) if test else 0,
+                                 as_list(map(as_list, ends)), as_list(range(1, 16)), int(spill))
+    if found == 0:
+        return None
+    lines, (ends, frame) = found
+    return items(lines)[::-1], [items(e) for e in items(ends)], frame
 
 
 def piece(r, many):
@@ -31,29 +37,33 @@ def piece(r, many):
     def o():
         return v() if r.random() < .75 else ('n', r.choice([0, 1, -1, 7, 2**31, 2**40, 2**40, 2**63 - 1, -2**63]))
 
+    def place():
+        return 'm', (o(), o() if r.random() < .5 else 0)
+
     def add(kind, args, made=1, rest=0):
         nonlocal n
         outs = list(range(n, n + made))
         n += made
-        steps.append((sorted({a[1] for a in args if a[0] == 'v'}), kind, args, outs, rest))
+        steps.append((sorted(values([*args, *compared(kind, rest)])), kind, args, outs, rest))
         return outs
     for _ in range(r.randint(0, 20 if many else 8)):
         q = r.randrange(16)
         if q < 6:
-            have += add('two', [o(), v()], 1, (r.randint(0, 1), r.randint(0, 1)))
+            have += add('two', [v(), o()], 1, (r.randint(0, 1), (0, (0, (0, (r.choice([0, 3]), 0))))))
         elif q == 6:
-            have += add('load', [o() for _ in range(r.randint(1, 2))], 1, r.randint(0, 1))
+            have += add('load', [place()], 1, (r.choice([2, 3]), 0))
         elif q == 7:
-            add('save', [o() for _ in range(r.randint(2, 3))], 0)
+            add('store', [o(), place()], 0, 3)
         elif q == 8:
-            have += add(*r.choice([('same', [o(), o()]), ('part', [o()]), ('set', [o(), o(), ('n', r.randint(0, 1))]), ('choose', [o() for _ in range(4)]), ('place', [])]))
+            have += add(*r.choice([('same', [o(), o()]), ('load', [o()], 1, (3, 0)), ('set', [('n', r.randint(0, 1))], 1, (0, (0, (o(), o())))),
+                                    ('pick', [o(), o()], 1, (0, (0, (o(), o())))), ('load', [], 1, (2, 0))]))
         elif q == 9:
             a = o()
             high, = add('signs', [a])
             by = a if r.random() < .2 else o()
             if r.random() < .3:                  # something between the two may take the register that the division needs
-                by = 'v', add('place', [])[0]
-            have += add('div', [by, a, ('v', high)], 2)
+                by = 'v', add('load', [], 1, (2, 0))[0]
+            have += add('divides', [by, a, ('v', high)], 2)
         elif q in (10, 11):
             checked = r.randint(0, 1)
             have += add('call', [o() for _ in range(r.randint(0, 8))], checked + r.randint(0, 6), checked)
@@ -67,14 +77,23 @@ def piece(r, many):
         else:
             have += add('dev', [o(), o()], r.randint(0, 1), as_list([1, 3]))
         if q < 9 and not many and r.random() < .3:            # wide ones, until the next call
-            wide += add('wload', [v(), o()])
+            wide += add('wnew', [place()])
             wide += add('wtwo', [('v', r.choice(wide[-3:])), ('v', r.choice(wide[-3:]))]) + add('wnew', [('v', r.choice(wide[-3:])), ('v', r.choice(wide[-3:]))])
-            wide += add('wload', [('v', wide[-1]), v(), o()], 1, 1)
-            have += add('part', [('v', wide[-1])])
+            wide += add('wnew', [('v', wide[-1]), place()])
+            have += add('load', [('v', wide[-1])], 1, (3, 0))
         elif q >= 9:
             wide = []
     ends = [[o() for _ in range(r.randint(0, 5))] for _ in range(r.randint(1, 2))]
     return steps, start, [o(), o()] if r.random() < .4 else None, ends
+
+
+def compared(kind, rest):
+    """The two that an operation compares."""
+    return rest[1][1] if kind in ('set', 'pick') else ()
+
+
+def values(args):
+    return {x for a in args if a for x in ([a[1]] if a[0] == 'v' else values(a[1]) if a[0] == 'm' else [])}
 
 
 def before_each(steps, last):
@@ -91,49 +110,49 @@ class Machine:
         self.at = {r: ('v', v) for v, r in start}
         self.pushed = []
 
+    def what(self, o):
+        return o and (self.at.get(o[1]) if o[0] == 'r' else ('m', (self.at.get(o[1][0]), self.what(o[1][1]))) if o[0] == 'm' else o)
+
     def has(self, o, meant):
-        assert (self.at.get(o[1]) if o[0] == 'r' else o) == meant, (o, meant, self.at)
+        assert self.what(o) == meant, (o, meant, self.at)
 
     def lose(self, regs):
         for r in regs:
             self.at.pop(r, None)
 
     def run(self, lines, steps, start, test):
-        done, compared = [], 0
-        for k, (word, (r, x)) in enumerate(lines):
-            if word in ('mov', 'back'):
+        done, tests, flags = [], 0, 0
+        for c, (r, (word, x)) in lines:
+            before = dict(self.at)
+            if word == 'mov':
+                assert r < 100 or x[0] == 'r' and x[1] < 100 or x[0] == 'n' and x[1] in SHORT
+                self.at[r] = self.what(x)
+            elif word == 'swap':
+                self.at[r], self.at[x] = self.at[x], self.at[r]
+            elif word == 'wmov':
                 self.at[r] = self.at[x]
-            elif word == 'put':
-                self.at[r] = 'n', x
-            elif word == 'store':
-                self.at[x[1]] = self.at[x[0]]
-            elif word == 'wide':
-                self.at[x[0]] = self.at[x[1]]
             elif word == 'push':
                 self.pushed.append(self.at[x])
             elif word == 'pop':
-                self.at[x] = self.pushed.pop()
-            elif word == 'all':
-                given = [(to, self.at[o[1]] if o[0] == 'r' else o) for to, o in items(x)]
-                assert len({to for to, _ in given}) == len(given)
-                self.at.update(given)
+                self.at[r] = self.pushed.pop()
             elif word == 'cmp':
-                on = steps[len(done)][2] if len(done) < len(steps) else test
-                self.has(('r', r), on[1])
-                self.has(x, on[0])
-                assert x[0] == 'r' or x[1] in SHORT
-                compared += len(done) == len(steps)
+                on = test if len(done) == len(steps) else steps[len(done)][2] if steps[len(done)][1] == 'same' else compared(*steps[len(done)][1::3])
+                assert x[1][1][0] == 'r' or x[1][1][1] in SHORT
+                assert (self.at.get(x[1][0]), self.what(x[1][1])) == tuple(on)
+                tests += len(done) == len(steps)
             elif word == 'then':
                 assert not self.pushed
             else:
-                i, (given, out) = x
-                assert word == 'box' and i == len(done) + sum(s[1] == 'none' for s in steps[:i])
-                self.step(steps[i], items(given), out, lines[k - 1] if k else None)
-                assert r in (0, out)
+                i, given = x
+                assert i == len(done)
+                self.step(steps[i], given[1] if word == 'cmov' else given, r, flags)
                 done.append(i)
-        assert len(done) == len(steps) and compared == bool(test)
+            changed = {n for n in before | self.at if before.get(n) != self.at.get(n)}
+            assert c == 3 or changed <= {r}      # a large constant in another register is still there
+            flags = word == 'cmp' or flags and c == 2
+        assert len(done) == len(steps) and tests == bool(test)
 
-    def step(self, s, given, out, before):
+    def step(self, s, given, out, flags):
         _, kind, args, outs, rest = s
         made = {}
         if kind in ('call', 'small', 'sys', 'lib', 'dev'):
@@ -149,52 +168,32 @@ class Machine:
         elif kind == 'signs':
             self.has(('r', 1), args[0])
             made[3], = outs
-        elif kind == 'div':
-            self.has(given[0], args[0])
+        elif kind == 'divides':
+            self.has(('r', given), args[0])
             self.has(('r', 1), args[1])
             self.has(('r', 3), args[2])
             made = {1: outs[0], 3: outs[1]}
-        elif kind in ('two', 'wtwo'):            # it changes the register of its second operand
-            text, to = given[0], ('r', out)
-            swap = (kind == 'wtwo' or rest[0]) and self.at.get(out) != args[1]
-            for o, a in zip((text, to), args[::-1] if swap else args):
-                self.has(o, a)
+        elif kind in ('two', 'wtwo'):            # it changes the register of its first operand
+            found, meant = [self.at.get(out), self.what(given)], [*args]
+            assert found == meant or (kind == 'wtwo' or rest[0]) and found[::-1] == meant
             made[out], = outs
-        elif kind == 'choose':
-            assert before[0] == 'cmp'            # nothing may come between that and what needs the flags
-            self.has(given[0], args[2])
-            self.has(('r', out), args[3])
+        elif kind == 'pick':
+            assert flags                         # nothing may come between the comparison and what needs the flags
+            self.has(('r', out), args[0])
+            self.has(('r', given), args[1])
             made[out], = outs
         elif kind == 'set':
-            assert self.at[out] == args[2]
+            assert flags and self.at[out] == args[0]
             made[out], = outs
         elif kind == 'same':
-            assert before[0] == 'cmp'
-            self.same = outs[0], args            # this register follows, or it is the one of an operand
+            assert flags
+        elif kind == 'store':
+            assert [self.what(o) for o in given] == args and (given[0][0] == 'r' or given[0][1] in SHORT)
         else:                                    # it makes a new one from these, in any register that nobody needs
-            assert len(given) == len(args) and all(o[0] == 'r' or o[1] in SHORT for o in given)
-            for o, a in zip(given, args):
-                self.has(o, a)
-            made = dict.fromkeys([out] if outs else [], *outs)
+            given = items(given) if kind == 'wnew' else [given] if given else []
+            assert [self.what(o) for o in given] == args and all(o[0] != 'n' for o in given)
+            made[out], = outs
         self.at.update((r, ('v', v)) for r, v in made.items())
-
-
-def registers(lines):
-    """All that the instructions name."""
-    found = set()
-    for word, (r, x) in lines:
-        found.add(r)
-        if word == 'box':
-            found |= {x[1][1], *(o[1] for o in items(x[1][0]) if o[0] == 'r')}
-        elif word == 'all':
-            found |= {n for to, o in items(x) for n in (to, o[1] if o[0] == 'r' else 0)}
-        elif word in ('wide', 'store'):
-            found |= {*x}
-        elif word in ('mov', 'push', 'pop'):
-            found.add(x)
-        elif word == 'cmp' and x[0] == 'r':
-            found.add(x[1])
-    return found
 
 
 def without_same(s):
@@ -203,14 +202,16 @@ def without_same(s):
     is_ = {}
 
     def of(a):
-        while a[0] == 'v' and a[1] in is_:
+        while a and a[0] == 'v' and a[1] in is_:
             a = is_[a[1]]
-        return a
+        return ('m', tuple(map(of, a[1]))) if a and a[0] == 'm' else a
     out = []
     for uses, kind, args, outs, rest in steps:
         args = [of(a) for a in args]
         if kind == 'same':
-            is_[outs[0]] = args[1] if args[1][0] == 'v' else args[0]
+            is_[outs[0]] = args[0] if args[0][0] == 'v' else args[1]
+        elif kind in ('set', 'pick'):
+            rest = 0, (0, tuple(map(of, compared(kind, rest))))
         out.append((uses, kind, args, outs, rest))
     return out, [of(a) for a in test] if test else None, [[of(a) for a in e] for e in ends]
 
@@ -224,16 +225,19 @@ def test_every_number_is_where_it_is_used():
         nows = before_each(steps, last)
         start = [(v, at) for v, at in start if v in nows[0]]
         for spill in (False, True):
-            lines, there, frame = straight(steps, nows, start, test, ends, spill)
-            if {NONE_LEFT, NONE_WIDE} & registers(lines):
+            found = straight(steps, nows, start, test, ends, spill)
+            if not found:
                 full += 1
                 continue
+            lines, there, frame = found
+            assert all(r != NONE_WIDE for _, (r, _) in lines)
             meant, asked, wanted = without_same(s)
             m = Machine(start)
             m.run(lines, meant, start, asked)
             for o, a in ((o, a) for e, w in zip(there, wanted) for o, a in zip(e, w)):
+                assert o[0] == 'n' or o[1] < 100         # the places on the stack are gone after this piece
                 m.has(o, a)
-            assert frame == max([x[1][1] - 100 for word, x in lines if word == 'store'], default=0) and (spill or not frame)
+            assert frame == max([r - 100 for _, (r, _) in lines if r > 100], default=0) and (spill or not frame)
             went += 1
             spilled += frame > 0
     assert went > 1000 and spilled > 40 and full > 10
@@ -242,14 +246,16 @@ def test_every_number_is_where_it_is_used():
 def test_two_registers_for_one_sum():
     """1 is needed later, so it is copied before 2 is added to it. If the operands may change places, there is no copy."""
     def add(either, last):
-        return straight([([1, 2], 'two', [('v', 2), ('v', 1)], [3], (either, 1))], [[1, 2], sorted({3, *last})], [(1, 5), (2, 4)], None, [[('v', v) for v in (3, *last)]], False)
-    assert add(0, [1]) == ([('mov', (1, 5)), ('box', (1, (0, (as_list([('r', 4)]), 1))))], [[('r', 1), ('r', 5)]], 0)
-    assert add(1, [1]) == ([('box', (4, (0, (as_list([('r', 5)]), 4))))], [[('r', 4), ('r', 5)]], 0)
-    assert add(0, []) == ([('box', (5, (0, (as_list([('r', 4)]), 5))))], [[('r', 5)]], 0)
+        return straight([([1, 2], 'two', [('v', 1), ('v', 2)], [3], (either, (0, (0, (0, (0, 0))))))], [[1, 2], sorted({3, *last})], [(1, 5), (2, 4)], None,
+                        [[('v', v) for v in (3, *last)]], False)
+    copy = 2, (1, ('mov', ('r', 5)))
+    assert add(0, [1]) == ([copy, (0, (1, ('ins', (0, ('r', 4)))))], [[('r', 1), ('r', 5)]], 0)
+    assert add(1, [1]) == ([(0, (4, ('ins', (0, ('r', 5)))))], [[('r', 4), ('r', 5)]], 0)
+    assert add(0, []) == ([(0, (5, ('ins', (0, ('r', 4)))))], [[('r', 5)]], 0)
 
 
 def test_a_large_number_is_used_twice():
     """It is still in its register, so it is not loaded again."""
-    big = 'n', 2**40
-    lines, _, _ = straight([([1], 'two', [big, ('v', 1)], [2], (1, 1)), ([2], 'two', [big, ('v', 2)], [3], (1, 1))], [[1], [2], [3]], [(1, 5)], None, [[('v', 3)]], False)
-    assert [word for word, _ in lines] == ['put', 'box', 'box']
+    big, rest = ('n', 2**40), (1, (0, (0, (0, (0, 0)))))
+    lines, _, _ = straight([([1], 'two', [('v', 1), big], [2], rest), ([2], 'two', [('v', 2), big], [3], rest)], [[1], [2], [3]], [(1, 5)], None, [[('v', 3)]], False)
+    assert [word for _, (_, (word, _)) in lines] == ['mov', 'ins', 'ins']

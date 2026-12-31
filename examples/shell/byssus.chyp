@@ -1,13 +1,14 @@
-# The native program `byssus`: a live shell for Chyp, and `run`. Compile it with `byssus compile byssus.chyp`, and then:
+# The native program `byssus`: a live shell for Chyp, `run` and `specialize`. Compile it with `byssus compile byssus.chyp`, and then:
 #
 #     byssus                            type diagrams, and see their answers
 #     byssus FILE.chyp                  the same with the boxes of a file. When it is saved, it is read again, and the last answer is given again
 #     byssus FILE.chyp -c LINE          only that line (or lines), for scripts. Without a file too
 #     echo LINE | byssus FILE.chyp      the same for what comes in
 #     byssus run FILE.chyp NAME INPUT...        what the definition NAME gives. The inputs are diagrams
+#     byssus specialize FILE.chyp NAME INPUT... --as NEW --no-proof       NEW.chyp has NAME with these first inputs known, see special.chyp
 #
-# The status at the end is 0 if the last line went well. For anything else, such as `byssus check`, it starts the part that is written in Python.
-import shell
+# The status at the end is 0 if the last line went well. For anything else, such as `byssus check` or `specialize` with a proof, it starts the part that is written in Python.
+import special
 import keys
 
 # ------------------------------------------------------------ constants, and boxes used before their def
@@ -25,7 +26,6 @@ gen n.13 : 0 -> 1
 gen n.32 : 0 -> 1
 gen n.35 : 0 -> 1
 gen n.40 : 0 -> 1
-gen n.41 : 0 -> 1
 gen n.42 : 0 -> 1
 gen n.45 : 0 -> 1
 gen n.46 : 0 -> 1
@@ -45,8 +45,12 @@ gen s.c : 0 -> 1
 gen s.chyp : 0 -> 1
 gen s.help_says_what_it_does : 0 -> 1
 gen s.id0 : 0 -> 1
+gen s.makes_the_program_without_it : 0 -> 1
+gen s.no_proof : 0 -> 1
 gen s.run : 0 -> 1
+gen s.the_proof_needs_the_part_of_byssus_that_is_in_Python. : 0 -> 1
 gen s.usage__byssus_FILE : 0 -> 1
+gen s.version : 0 -> 1
 gen quote.common : 0 -> 1
 gen quote.common.end : 0 -> 1
 gen quote.common.on : 0 -> 1
@@ -58,7 +62,6 @@ gen quote.complete.some : 0 -> 1
 gen quote.do.line : 0 -> 1
 gen quote.end.line : 0 -> 1
 gen quote.end.now : 0 -> 1
-gen quote.input.closed : 0 -> 1
 gen quote.loop.changed : 0 -> 1
 gen quote.loop.complete : 0 -> 1
 gen quote.loop.end : 0 -> 1
@@ -73,9 +76,13 @@ gen quote.loop.read : 0 -> 1
 gen quote.loop.screen : 0 -> 1
 gen quote.loop.show : 0 -> 1
 gen quote.loop.wait : 0 -> 1
+gen quote.main.no.python : 0 -> 1
+gen quote.main.other : 0 -> 1
+gen quote.main.proof : 0 -> 1
 gen quote.main.python : 0 -> 1
 gen quote.main.run : 0 -> 1
 gen quote.main.shell : 0 -> 1
+gen quote.main.special : 0 -> 1
 gen quote.options.none : 0 -> 1
 gen quote.run.failed : 0 -> 1
 gen quote.run.inputs : 0 -> 1
@@ -131,7 +138,6 @@ def loop.enter = loop.open ; (copy ; id * copy) * id * copy * id * id ; sw[0, 3,
 def loop.finished = copy ; ((loop.line ; line.unfinished) * quote.loop.more * quote.loop.enter ; ite) * id ; run
 
 # --- the end: (status . world)
-let status.last = state.status ; copy ; (copy ; pairp * fst) * id ; ite
 def loop.out = loop.open ; id * del * del * id * id ; sw[1, 0, 2] ; status.last * tty.usual ; cons
 def end.line = line.run ; loop.out
 def end.now = loop.out
@@ -178,14 +184,10 @@ def options = copy ; ((copy ; pairp * (fst ; id * option.c ; eq ; is.zero) * n.0
 def main.shell = unpair ; (options ; unpair) * id ; id * copy * id ; sw[1, 2, 0, 3] ; shell.which * id * (state.new * id ; cons ; state.load) ; id * cons ; run
 
 # --- run FILE NAME INPUT...  The line is (INPUT) * (INPUT) ; NAME, and without inputs id0 ; NAME
-let input.star = n.32 * (n.42 * (n.32 ; string.one) ; cons) ; cons
-def input.closed = n.40 * (id * (n.41 ; string.one) ; list.join) ; cons
 def run.no.inputs = del ; s.id0 ; letters.of
-def run.inputs = quote.input.closed * id ; list.map ; id * input.star ; string.merge
 let run.semi = n.32 * (n.59 * (n.32 ; string.one) ; cons) ; cons
 let run.line = unpair ; id * copy ; sw[1, 2, 0] ; (pairp * quote.run.inputs * quote.run.no.inputs ; ite) * id * id ; run * id ; id * (run.semi * id ; list.join) ; list.join      # (name . inputs) -> line
 # (line . (state . world)) -> (status . world)
-def run.failed = snd ; unpair ; status.last * id ; cons
 def run.now = do.run ; unpair ; status.last * id ; cons
 def run.file = copy ; ((snd ; fst ; state.status) * quote.run.failed * quote.run.now ; ite) * id ; run
 def main.run = unpair ; (snd ; unpair) * id ; sw[1, 0, 2] ; run.line * (state.new * id ; cons ; state.load) ; cons ; run.file
@@ -194,8 +196,13 @@ def main.run = unpair ; (snd ; unpair) * id ; sw[1, 0, 2] ; run.line * (state.ne
 let texts.placed = app.texts ; id * del * id                                 # strings, world -> where they are, world
 def main.python = unpair ; id * python.start ; sw[1, 0, 2] ; python.words * id ; app.command * id ; texts.placed ; id * (app.environment ; texts.placed) ; copy * id * id ; sw[0, 2, 1, 3] ; id * id * read.word ; sw[2, 0, 1, 3] ; program.become ; del * id ; n.127 * id ; cons
 
-# --- which of the three it is. These take the arguments
+# --- which of the four it is. These take the arguments
 let is.file = id * (n.46 * (s.chyp ; letters.of) ; cons) ; string.ends       # it ends with .chyp
 def is.shell = copy ; (pairp ; is.zero) * (copy ; (fst ; is.file) * (fst ; id * option.c ; eq) ; add) ; add
 let is.run = (copy ; id * copy) ; (fst ; id * (s.run ; letters.of) ; eq) * (snd ; fst ; is.file) * (snd ; snd ; copy ; pairp * (fst ; fst ; id * n.45 ; eq ; is.zero) ; mul) ; id * mul ; mul
-def main = app.arguments ; (copy ; id * copy) * id ; (is.shell * quote.main.shell) * (is.run * quote.main.run * quote.main.python ; ite) * cons ; ite * id ; run
+# --- `specialize` with a proof is for that part too. If it isn't there, say how to go on without it. (arguments . world) -> (status . world)
+def main.no.python = snd ; ((s.the_proof_needs_the_part_of_byssus_that_is_in_Python. ; words.of) * (s.no_proof ; dashed) * (s.makes_the_program_without_it ; words.of) ; text.and) * id ; complain.text ; n.1 * id ; cons
+let python.asks = id * ((s.version ; dashed) * n.0 ; cons) ; python.words                  # Python -> the words of a question that the part in Python answers at once
+def main.proof = unpair ; id * python.start ; id * (python.asks * n.0 * id ; app.start) ; id * id * del * id ; sw[1, 0, 2] ; id * cons ; (id * quote.main.no.python * quote.main.python ; ite) * id ; run
+def main.other = (copy ; id * copy) ; (fst ; is.special) * quote.main.special * ((fst ; is.proved) * quote.main.proof * quote.main.python ; ite) * id ; ite * id ; run
+def main = app.arguments ; (copy ; id * copy) * id ; (is.shell * quote.main.shell) * (is.run * quote.main.run * quote.main.other ; ite) * cons ; ite * id ; run

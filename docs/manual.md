@@ -141,7 +141,7 @@ what `byssus check` is for.
 | `symmetric/` | 3.5, symmetric monoidal | boxes in a row, side by side, and crossing wires. No rules: Chyp's drawings know this already, so each axiom is proved by `refl` |
 | `products/` | 6.1 products, 6.6 cartesian center | copying and erasing a wire (`comonoid.chyp`), which boxes can be copied and which can be erased (`functions.chyp`), and pairs (`pair.chyp`) |
 | `traced/` | 6.4 traced products | `fixpoint.chyp`. Drawings in Chyp have no loops, so a loop is a program that gets itself. `turned.chyp`: a loop with its test at the end |
-| `numbers/` | not there | counting: `induction.chyp`, the order of whole numbers (`order.chyp`), and laws of counted loops (`counting.chyp`, `counting_laws.chyp`), for numbers of any size. `counted_laws.chyp`: the loop that makes, folds and scans arrays (`lib/machine/counted.chyp`) is one of them, and a pure `while`. `lib/machine/limits.chyp` has two for 64 bits |
+| `numbers/` | not there | counting: `induction.chyp`, the order of whole numbers (`order.chyp`), and laws of counted loops (`counting.chyp`, `counting_laws.chyp`), for numbers of any size. `counted_laws.chyp`: the loop that makes, folds and scans arrays (`lib/machine/counted.chyp`) is one of them, and a pure `while`. `lib/machine/limits.chyp` has two for 64 bits. `ranges.chyp`: bounds of sums, differences and products of whole numbers with a sign, and `twos.chyp`: two's complement as arithmetic, both proved from the laws of whole numbers. `lib/machine/word.chyp` says what that means for n bits, with n as a wire, and `lib/x86/arithmetic/never.chyp` for the 64 bits of a register |
 | `lens/` | not there | reading and replacing one part of a whole, for the two parts of a pair and a word in memory |
 
 The other kinds in the survey don't describe these programs: wires that turn back (section 4) and drawings that can be
@@ -249,8 +249,10 @@ Which register holds a value is not in the diagram: moving a value to another
 register only draws its wire elsewhere, so the rules already remove those moves.
 Which instruction does what is in `lib/x86/pick.chyp`, with one rule for each, such as
 `x86_mul64 = sw ; x86.imulq ; answer`. Without a rule for a box, no assembly is written.
-Registers are chosen when the assembly is written, in `x86/emit.py`, which tries 1,000
-choices and keeps the one with the fewest instructions in loops.
+Registers are chosen when the assembly is written, in `x86/placing.py`, which `compile` uses too. `x86/emit.py` tries 1,000
+choices and keeps the one with the fewest instructions in loops. When the nine registers that a C function may use are not
+enough, it also takes the six that it has to give back (`pushq` at the start, `popq` before each `ret`), and then
+places on the stack, below `rsp`. Code that does not leave those 128 bytes alone, such as a kernel's, can't use such a function.
 
 Most rules simplify, and the first one that matches is used. The rules in
 `x86/arithmetic/widen.chyp` do not simplify by themselves, but make room for others: they are
@@ -666,6 +668,9 @@ its proof depends on: a definition that it reaches, the library, or byssus:
 - `lib/native.chyp` says what changes because registers have 64 bits: a program stops with
   an error where a number does not fit. It also has division, which chyp rounds down, and shifts. A step whose
   result nothing needs is left out, so it doesn't stop the program either: what is printed is right all the same.
+  Where the bounds of the numbers show that a result can never fit, the code goes straight to that error and what comes after it is not written; what the
+  program prints before it stays. Why such a number never fits is proved for words of any size in `lib/machine/word.chyp`, from the laws of whole numbers. That the
+  compiler follows those theorems is tested, not proved.
 - When the output can't be written, as on a full disk, the program stops with "the output cannot be written" and its status is 1.
   No box is needed for that. A program that wants to go on uses `app.write`, which gives the trouble as a number.
 - `lib/heap.chyp` says how pairs and symbols look in memory, how a pair is made, and how it is
@@ -1002,14 +1007,14 @@ clause of Prolog is a term too. `unify` takes two terms and gives a substitution
 - **Only tested**: `unify.all`, on 4,000 random problems against a second algorithm and on exercises of a course, and `term.fresh`, on 300 random terms.
 - It is Robinson's algorithm of 1965, which writes values out in full, so some small problems have an answer that is exponentially large.
 
-## The native program: a live shell, and `run`
+## The native program: a live shell, `run` and `specialize`
 
-`examples/shell` is written in Chyp, and compiles to one x86-64 program for Linux, `byssus`. It has a shell for Chyp, and runs definitions, without
+`examples/shell` is written in Chyp, and compiles to one x86-64 program for Linux, `byssus`. It has a shell for Chyp, and runs and specializes definitions, without
 Python. For every other command, such as `byssus check`, it starts the part that is written in Python with `python3 -m byssus`, so that has to be installed.
 `BYSSUS_PYTHON` may name another Python.
 
     cd examples/shell
-    byssus compile byssus.chyp      # about two minutes, and longer the first time, when the proofs are checked
+    byssus compile byssus.chyp      # about ten minutes, and longer the first time, when the proofs are checked
     build/byssus my.chyp
 
     ⌁ n.4 ; fact
@@ -1035,6 +1040,10 @@ Python. For every other command, such as `byssus check`, it starts the part that
 For scripts and agents, `byssus FILE -c DIAGRAM` gives one answer, and lines can come from a pipe. Answers go to the output, mistakes to
 the errors, and the status is 0 if the last line went well. `byssus run FILE.chyp NAME INPUT...` gives what one definition gives, and writes the
 same as the part in Python does. But numbers have 64 bits: when one doesn't fit, it says so and stops, where Python goes on.
+
+`byssus specialize FILE.chyp NAME INPUT... --as NEW --no-proof`, also with `--runs` or `--whole`, writes the same `NEW.chyp` as the part in Python does. It runs the
+supercompiler of the library (`lib/supercompiler.chyp`), which is inside, as any other Chyp program. Large results take longer than in Python. Without `--no-proof` the part in
+Python does all of it, since the proof is still found there.
 
 There is one interpreter: `lib/interpreter.chyp`, which native programs also have inside for programs that they make while they run. The shell turns every
 definition that it reads into a program for it, see `machine.chyp`. The boxes that this interpreter does not have, `wrap`, `shl`, `shr`, `peek`, `poke` and
@@ -1220,14 +1229,15 @@ What is not about a processor is at the top, of `byssus/` and of its `prelude/`.
 | `inputs.py` | inputs of `run` and `specialize`, read as chyp diagrams |
 | `kernel/` | chyp's proof checker with small changes, listed there |
 | `loader.py`, `coding.py`, `walk.py`, `runtime.py`, `values.py` | diagrams to programs (in Chyp: `lib/compiler/coding.chyp`), and those to Python |
-| `export.py`, `specialize.py`, `prove.py`, `diagram.py` | write specialized programs as chyp, and find the proofs |
+| `export.py`, `written.py`, `finish.py`, `unread.py`, `specialize.py`, `prove.py`, `diagram.py` | write specialized programs as chyp (in Chyp: `lib/compiler/finish.chyp` and what it imports), and find the proofs |
 | `rewriter.py`, `accumulate.py` | apply rules until none matches, and keep the steps; make loops that way |
 | `check.py`, `ends.py` and `follow.py`, `mutate.py` | check files; find which programs are known to end; break files to test their tests |
 | `files.py`, `link.py`, `cli.py`, `boot.py` | program directories, the Python decorator, the commands, starting QEMU |
 | `x86/registers.py`, `syntax.py`, `decode.py`, `draw.py` | from assembly to a diagram: names, text, instructions, wires |
 | `x86/optimize.py` | apply the rules to it, with `memory.py`, `choices.py`, `multiples.py`, `xors.py`, `ranges.py`, `paths.py` and `overlap.py` for the rules of those names, `frame.py` for what a function reads and stores outside its own stack, `given.py` for what the caller says, and `idioms.py` for those that are tried last |
 | `x86/emit.py` | from that diagram to assembly |
-| `x86/native.py`, `pieces.py`, `select.py`, `write.py`, `program.py` | from a chyp program to assembly: cut it into pieces, pick instructions, choose registers, add the start |
+| `x86/placing.py`, `x86/lines.py` | for `optimize` and `compile`: which register or place on the stack each number is in, and the text of the moves that this takes |
+| `x86/native.py`, `pieces.py`, `select.py`, `write.py`, `program.py` | from a chyp program to assembly: cut it into pieces, pick instructions, write them, add the start |
 | `x86/assembly.py`, `execute.py`, `build.py`, `discover.py` | the commands `optimize` and `equal`, `execute`, `compile`, `discover` |
 | `x86/counter.py` | `execute --counter`: from assembly to a list of instructions for `processor.chyp` |
 
@@ -1251,5 +1261,5 @@ Tests: `python -m pytest`.
 
 Some functions of byssus are written twice, in Python and in chyp, with the decorator in `backed.py`: those in
 `shapes.py`, `numbers.py`, `partly.py`, `x86/moves.py`,
-`x86/spans.py`, `x86/decide.py`, `x86/plan.py`, `x86/users.py`, `x86/places.py`, `x86/terms.py`, `x86/known.py`, `x86/parted.py`, `x86/alike.py`, `x86/sums.py`, `x86/holding.py`, `x86/allot.py`, `x86/lineup.py`, `x86/layout.py`, `x86/placing.py`, `follow.py`, `coding.py`, and two in `loader.py`, with `prelude/compiler/shapes.chyp` and so on. Python
+`x86/spans.py`, `x86/decide.py`, `x86/plan.py`, `x86/users.py`, `x86/places.py`, `x86/terms.py`, `x86/known.py`, `x86/parted.py`, `x86/alike.py`, `x86/sums.py`, `x86/holding.py`, `x86/lineup.py`, `x86/layout.py`, `x86/placing.py`, `follow.py`, `coding.py`, `unread.py`, `written.py`, `finish.py`, and two in `loader.py`, with `prelude/compiler/shapes.chyp` and so on. Python
 runs, unless `BYSSUS_BACKEND` is `chyp`, or `both`: then the answers are compared, as in the tests.

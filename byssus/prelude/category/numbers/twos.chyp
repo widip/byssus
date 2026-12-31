@@ -1,0 +1,232 @@
+# Two's complement as arithmetic, for any size. Numbers are not bits here, and no size is written in this file.
+#
+# A size is given by the greatest number that fits, t. Then h = t + 1 is the half, the numbers that fit are those from -h to t, and there are h + h of them.
+# The one of them that x becomes is (x + h) mod (h + h) - h: x, plus or minus a number of times h + h. For n bits h is 2^(n - 1); that is said in
+# machine/word.chyp, not here: all of this holds for every natural number t.
+#
+# The rules are what `mod` is (the rest of a division, from 0 on and less than the divisor) and a few laws of order. z3 proves them in
+# tests/test_word.py. What a `rewrite` says is proved from them.
+import lib.category.numbers.ranges
+
+def twos.half = nat ; succ                                              # t -> h
+def twos.last = copy ; twos.half * nat ; add                            # t -> h + h - 1
+def twos.whole = copy ; twos.half * twos.half ; add                     # t -> h + h
+def twos.rest = copy * id ; sw[2, 0, 1] ; (id * twos.half ; add) * twos.whole ; mod # t, x -> (x + h) mod (h + h)
+def twos.cut = copy * id ; sw[0, 2, 1] ; twos.rest * twos.half ; sub    # t, x -> the number that fits
+
+# ------------------------------------------------------------ what the rules say
+rule rest_less : id * copy ; (id * twos.half ; mod) * twos.half ; lt = del * del ; n.1              # x mod h is less than h
+rule rest_nat : (id * twos.half ; mod) ; nat = id * twos.half ; mod                                 # and natural
+rule not_below : range.from * id ; eq = copy * id * copy ; sw[3, 0, 1, 2, 4] ; lt * n.0 * (range.from * id ; eq) ; ite # if y < m, then y is not m + d
+rule neg_not_nat : (twos.half ; whole.neg) * nat ; eq = del * del ; n.0                             # -(d + 1) is not natural
+rule eq_shift : (id * n.0 ; add) * sub ; eq = sw[0, 2, 1] ; add * (id * n.0 ; add) ; eq             # x = y - h if x + h = y, for numbers
+rule neg_and_back : copy ; whole.neg * id ; add = del ; n.0                                         # -x + x = 0
+
+# ------------------------------------------------------------ copying and dropping
+rewrite twos.copy_half :
+  twos.half ; copy
+  = copy ; twos.half * twos.half by simp(+nodefs, twos.half_def, succ_def, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite twos.del_half :
+  twos.half ; del
+  = del by simp(+nodefs, twos.half_def, succ_def, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite twos.copy_last :
+  twos.last ; copy
+  = copy ; twos.half * copy ; id * twos.half * copy ; id * sw * id ; id * nat * id * nat ; add * add by simp(+nodefs, twos.last_def, succ_def, twos.copy_half, twos.del_half, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy ; twos.half * copy ; id * nat * copy ; add * twos.half * nat ; id * add by copy_swap
+  = copy ; twos.last * twos.last by simp(+nodefs, twos.last_def, succ_def, twos.copy_half, twos.del_half, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite twos.del_last :
+  twos.last ; del
+  = del by simp(+nodefs, twos.last_def, succ_def, twos.copy_half, twos.del_half, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite twos.copy_whole :
+  twos.whole ; copy
+  = copy ; twos.half * copy ; id * twos.half * copy ; id * sw * id ; id * twos.half * id * twos.half ; add * add by simp(+nodefs, twos.whole_def, succ_def, twos.copy_half, twos.del_half, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy ; twos.half * copy ; id * twos.half * copy ; add * twos.half * twos.half ; id * add by copy_swap
+  = copy ; twos.whole * twos.whole by simp(+nodefs, twos.whole_def, succ_def, twos.copy_half, twos.del_half, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite twos.del_whole :
+  twos.whole ; del
+  = del by simp(+nodefs, twos.whole_def, succ_def, twos.copy_half, twos.del_half, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite twos.copy_rest :
+  twos.rest ; copy
+  = copy * copy ; id * sw * id ; twos.half * id * copy * id ; sw * id * id * id ; add * twos.half * copy * id ; id * sw[1, 3, 0, 2] ; id * twos.whole * add * twos.whole ; mod * mod by simp(+nodefs, twos.rest_def, succ_def, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * copy ; id * sw * id ; twos.half * id * copy * id ; sw * id * sw ; add * twos.whole * id * copy ; mod * id * twos.half * twos.whole ; id * add * id ; id * mod by copy_swap
+  = copy * copy ; id * sw * id ; twos.rest * twos.rest by simp(+nodefs, twos.rest_def, succ_def, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite twos.del_rest :
+  twos.rest ; del
+  = del * del by simp(+nodefs, twos.rest_def, succ_def, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite twos.copy_cut :
+  twos.cut ; copy
+  = copy * copy ; sw * id * id ; copy * twos.rest * id ; sw[1, 2, 0] * id ; copy * id * twos.rest ; id * sw[1, 2, 0] ; twos.half * id * id * twos.half ; sw * id * id ; sub * sub by simp(+nodefs, twos.cut_def, succ_def, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * copy ; sw * id * id ; copy * twos.rest * id ; id * sw * id ; twos.half * id * copy * id ; sw * id * sw ; sub * twos.rest * twos.half ; id * sub by copy_swap
+  = copy * copy ; id * sw * id ; twos.cut * twos.cut by simp(+nodefs, twos.cut_def, succ_def, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite twos.del_cut :
+  twos.cut ; del
+  = del * del by simp(+nodefs, twos.cut_def, succ_def, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+
+# ------------------------------------------------------------ the half and the whole
+rewrite half_nat :
+  twos.half ; nat
+  = nat ; succ ; nat by twos.half_def
+  = nat * n.1 ; add ; nat by succ_def
+  = nat * (n.1 ; nat) ; add ; nat by -whole_nat_one
+  = nat * (n.1 ; nat) ; add by nat_add
+  = nat * n.1 ; add by whole_nat_one
+  = nat ; succ by -succ_def
+  = twos.half by -twos.half_def
+rewrite whole_last :                                                    # h + h is one more than a natural number
+  twos.whole
+  = copy ; twos.half * twos.half ; add by twos.whole_def
+  = copy ; twos.half * (nat ; succ) ; add by twos.half_def
+  = copy ; twos.half * nat ; add ; succ by add_succ
+  = copy ; (twos.half ; nat) * nat ; add ; succ by -half_nat
+  = copy ; (twos.half ; nat) * nat ; add ; nat ; succ by -nat_add
+  = copy ; twos.half * nat ; add ; nat ; succ by half_nat
+  = copy ; twos.half * nat ; add ; twos.half by -twos.half_def
+  = twos.last ; twos.half by -twos.last_def
+rewrite twos.rest_less :                                                # the rest is less than h + h
+  copy * id ; sw[0, 2, 1] ; twos.rest * twos.whole ; lt
+  = copy * id ; id * copy * id ; sw[3, 0, 1, 2] ; ((id * twos.half ; add) * (twos.last ; twos.half) ; mod) * (twos.last ; twos.half) ; lt by simp(+nodefs, twos.rest_def, whole_last, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; twos.half * (twos.last ; copy) * id ; sw[3, 0, 1, 2] ; add * twos.half * twos.half ; mod * id ; lt by simp(+nodefs, twos.copy_last, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = del * del ; n.1 by simp(+nodefs, rest_less, twos.del_last, twos.del_half, del_add, copy_del_l)
+rewrite twos.rest_nat :                                                 # and natural
+  twos.rest ; nat
+  = twos.rest by simp(+nodefs, twos.rest_def, whole_last, rest_nat)
+
+# ------------------------------------------------------------ above and below the numbers that fit
+rewrite half_more :                                                     # (h + d) + h = (h + h) + d
+  copy * id ; sw[0, 2, 1] ; (twos.half * id ; range.from) * twos.half ; add
+  = copy * id ; sw[0, 2, 1] ; (twos.half * nat ; add) * twos.half ; add by range.from_def
+  = copy * id ; sw[0, 2, 1] ; twos.half * (nat * twos.half ; add) ; add by whole_add_group
+  = copy * id ; twos.half * (twos.half * nat ; add) ; add by whole_add_turn
+  = copy * id ; (twos.half * twos.half ; add) * nat ; add by -whole_add_group
+  = twos.whole * nat ; add by -twos.whole_def
+  = twos.whole * id ; range.from by -range.from_def
+rewrite twos.not_above :                                                # t, d, y: h + d is not what any y becomes
+  copy * id * id ; sw[0, 2, 1, 3] ; (twos.half * id ; range.from) * twos.cut ; eq
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 4, 2] ; (twos.half * id ; range.from) * (twos.rest * twos.half ; sub) ; eq by simp(+nodefs, twos.cut_def, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 4, 2] ; ((twos.half * id ; range.from) * n.0 ; add) * (twos.rest * twos.half ; sub) ; eq by simp(+nodefs, range.from_def, range.upto_def, whole_sum_number)
+  = copy * id * n.0 * id ; id * sw * id * id ; twos.half * id * copy * id * id ; id * id * sw * sw ; range.from * twos.half * twos.rest * id ; add * add ; eq by simp(+nodefs, eq_shift, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 2, 4] ; ((twos.half * id ; range.from) * twos.half ; add) * (twos.rest * n.0 ; add) ; eq by copy_comm
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 2, 4] ; ((twos.half * id ; range.from) * twos.half ; add) * ((twos.rest ; nat) * n.0 ; add) ; eq by -twos.rest_nat
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 2, 4] ; ((twos.half * id ; range.from) * twos.half ; add) * (twos.rest ; nat) ; eq by add_0
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 2, 4] ; ((twos.half * id ; range.from) * twos.half ; add) * twos.rest ; eq by twos.rest_nat
+  = copy * id * id ; id * sw * id ; (copy * id ; sw[0, 2, 1] ; (twos.half * id ; range.from) * twos.half ; add) * twos.rest ; eq by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id * id ; id * sw * id ; (twos.whole * id ; range.from) * twos.rest ; eq by half_more
+  = copy * id * id ; id * sw * id ; twos.whole * id * twos.rest ; copy * id * copy ; sw[3, 0, 1, 2, 4] ; lt * n.0 * (range.from * id ; eq) ; ite by not_below
+  = copy * n.0 * id * copy ; id * id * id * sw * id ; twos.whole * copy * id * id * id * id ; id * twos.whole * copy * id * id * id * id ; id * sw[1, 4, 3, 0, 5, 2] * id ; id * twos.rest * id * range.from * twos.rest ; sw * id * id * id ; lt * id * eq ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * n.0 * id * copy ; id * id * id * sw * id ; twos.whole * copy * id * id * id * id ; id * id * sw[2, 1, 0] * id * id ; id * twos.rest * id * copy * id * id ; sw * id * id * sw * id ; lt * id * twos.whole * id * twos.rest ; id * id * range.from * id ; id * id * eq ; ite by copy_swap
+  = copy * id * copy ; id * copy * id * id * id ; id * id * copy * id * id * id ; sw[0, 5, 1, 2, 4, 3, 6] ; (twos.rest * twos.whole ; lt) * n.0 * ((twos.whole * id ; range.from) * twos.rest ; eq) ; ite by copy_swap
+  = copy * id * copy ; sw[0, 3, 1, 2, 4] ; (copy * id ; sw[0, 2, 1] ; twos.rest * twos.whole ; lt) * n.0 * (copy * id * id ; id * sw * id ; (twos.whole * id ; range.from) * twos.rest ; eq) ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id * copy ; sw[0, 3, 1, 2, 4] ; (del * del ; n.1) * n.0 * (copy * id * id ; id * sw * id ; (twos.whole * id ; range.from) * twos.rest ; eq) ; ite by twos.rest_less
+  = del * del * del ; n.0 by simp(+nodefs, ite_1, del_eq, range.from_def, whole_del_nat, del_add, twos.del_whole, twos.del_rest, copy_del_l)
+rewrite whole_neg_number :                                              # a negative is a number
+  whole.neg * n.0 ; add
+  = (n.0 * id ; sub) * n.0 ; add by whole.neg_def
+  = (n.0 * whole.neg ; add) * n.0 ; add by whole_sub_is_add
+  = n.0 * whole.neg ; add by whole_sum_number
+  = n.0 * id ; sub by -whole_sub_is_add
+  = whole.neg by -whole.neg_def
+rewrite half_less :                                                     # -(h + (d + 1)) + h = -(d + 1)
+  copy * id ; sw[0, 2, 1] ; ((twos.half * twos.half ; range.from) ; whole.neg) * twos.half ; add
+  = copy * id ; sw[0, 2, 1] ; ((twos.half * (twos.half ; nat) ; add) ; whole.neg) * twos.half ; add by range.from_def
+  = copy * id ; sw[0, 2, 1] ; ((twos.half * twos.half ; add) ; whole.neg) * twos.half ; add by half_nat
+  = copy * id ; sw[0, 2, 1] ; ((twos.half ; whole.neg) * (twos.half ; whole.neg) ; add) * twos.half ; add by whole_neg_sum
+  = copy * id ; sw[2, 0, 1] ; ((twos.half ; whole.neg) * (twos.half ; whole.neg) ; add) * twos.half ; add by whole_add_turn
+  = copy * id ; sw[2, 0, 1] ; (twos.half ; whole.neg) * ((twos.half ; whole.neg) * twos.half ; add) ; add by whole_add_group
+  = sw ; twos.half * (twos.half ; copy ; whole.neg * id ; add) ; whole.neg * id ; add by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = del * id ; (twos.half ; whole.neg) * n.0 ; add by simp(+nodefs, neg_and_back, twos.del_half)
+  = del * id ; twos.half ; whole.neg by whole_neg_number
+rewrite twos.not_under :                                                # t, d, y: -(h + d + 1) is not what any y becomes
+  copy * id * id ; sw[0, 2, 1, 3] ; ((twos.half * twos.half ; range.from) ; whole.neg) * twos.cut ; eq
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 4, 2] ; ((twos.half * twos.half ; range.from) ; whole.neg) * (twos.rest * twos.half ; sub) ; eq by simp(+nodefs, twos.cut_def, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 4, 2] ; (((twos.half * twos.half ; range.from) ; whole.neg) * n.0 ; add) * (twos.rest * twos.half ; sub) ; eq by -whole_neg_number
+  = copy * twos.half * n.0 * id ; id * sw * id * id ; twos.half * id * copy * id * id ; id * id * sw * sw ; range.from * twos.half * twos.rest * id ; whole.neg * id * add ; add * id ; eq by simp(+nodefs, eq_shift, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 2, 4] ; (((twos.half * twos.half ; range.from) ; whole.neg) * twos.half ; add) * (twos.rest * n.0 ; add) ; eq by copy_comm
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 2, 4] ; (((twos.half * twos.half ; range.from) ; whole.neg) * twos.half ; add) * ((twos.rest ; nat) * n.0 ; add) ; eq by -twos.rest_nat
+  = copy * id * id ; id * copy * id * id ; sw[0, 3, 1, 2, 4] ; (((twos.half * twos.half ; range.from) ; whole.neg) * twos.half ; add) * (twos.rest ; nat) ; eq by add_0
+  = copy * id * id ; id * sw * id ; (copy * id ; sw[0, 2, 1] ; ((twos.half * twos.half ; range.from) ; whole.neg) * twos.half ; add) * (twos.rest ; nat) ; eq by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id * id ; id * sw * id ; (del * twos.half ; whole.neg) * (twos.rest ; nat) ; eq by half_less
+  = copy * id * id ; id * sw * id ; del * id * twos.rest ; del * del ; n.0 by neg_not_nat
+  = del * del * del ; n.0 by simp(+nodefs, twos.del_rest, copy_del_l)
+
+# ------------------------------------------------------------ what fits is from -h to t
+rule rest_most : id * twos.half ; mod = id * copy ; id * id * copy ; sw[1, 2, 0, 3] ; nat * (nat * (id * twos.half ; mod) ; sub) ; range.upto # x mod (k + 1) is at most k
+rewrite twos.least :                                                    # what fits is at least -h
+  twos.cut
+  = copy * id ; sw[0, 2, 1] ; twos.rest * twos.half ; sub by simp(+nodefs, twos.cut_def, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; sw[0, 2, 1] ; twos.rest * (twos.half ; whole.neg) ; add by whole_sub_is_add
+  = copy * id ; sw[1, 0, 2] ; (twos.half ; whole.neg) * twos.rest ; add by whole_add_turn
+  = copy * id ; (twos.half ; whole.neg) * twos.rest ; add by copy_comm
+  = copy * id ; (twos.half ; whole.neg) * (twos.rest ; nat) ; add by -twos.rest_nat
+  = copy * id ; (twos.half ; whole.neg) * twos.rest ; range.from by -range.from_def
+rewrite last_nat :
+  twos.last ; nat
+  = copy ; (twos.half * nat ; add) ; nat by twos.last_def
+  = copy ; ((twos.half ; nat) * nat ; add) ; nat by -half_nat
+  = copy ; (twos.half ; nat) * nat ; add by nat_add
+  = copy ; twos.half * nat ; add by half_nat
+  = twos.last by -twos.last_def
+rewrite twos.rest_most :                                                # the rest is at most h + h - 1
+  twos.rest
+  = copy * id ; sw[2, 0, 1] ; (id * twos.half ; add) * (twos.last ; twos.half) ; mod by simp(+nodefs, twos.rest_def, whole_last, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; sw[2, 0, 1] ; (id * twos.half ; add) * twos.last ; id * copy ; id * id * copy ; sw[1, 2, 0, 3] ; nat * (nat * (id * twos.half ; mod) ; sub) ; range.upto by rest_most
+  = copy * id ; twos.half * copy * id ; sw[1, 3, 0, 2] ; twos.last * add * copy ; id * sw * id ; nat * twos.last * id * twos.last ; id * nat * id * twos.half ; id * id * mod ; id * sub ; range.upto by simp(+nodefs, twos.rest_def, whole_last, twos.copy_last, twos.del_last, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; twos.last * copy * id ; nat * twos.half * copy * id ; id * sw[1, 3, 0, 2] ; id * twos.last * add * twos.last ; id * nat * id * twos.half ; id * id * mod ; id * sub ; range.upto by copy_swap
+  = copy * id ; twos.last * copy * id ; nat * twos.last * copy * id ; id * id * id * sw ; id * nat * twos.half * id * twos.last ; id * id * sw * id ; id * id * add * twos.half ; id * id * mod ; id * sub ; range.upto by copy_swap
+  = copy * id ; id * copy * id ; (twos.last ; nat) * ((twos.last ; nat) * twos.rest ; sub) ; range.upto by simp(+nodefs, twos.rest_def, whole_last, twos.copy_last, twos.del_last, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; id * copy * id ; twos.last * (twos.last * twos.rest ; sub) ; range.upto by simp(+nodefs, last_nat)
+rewrite last_less_half :                                                # (h + h - 1) + z - h = t + z
+  copy * id ; sw[0, 2, 1] ; (twos.last * id ; add) * (twos.half ; whole.neg) ; add
+  = copy * id ; id * copy * id ; sw[0, 1, 3, 2] ; ((twos.half * nat ; add) * id ; add) * (twos.half ; whole.neg) ; add by simp(+nodefs, twos.last_def, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; id * copy * id ; sw[0, 1, 3, 2] ; (twos.half * (nat * id ; add) ; add) * (twos.half ; whole.neg) ; add by simp(+nodefs, whole_add_group)
+  = copy * id ; twos.half * copy * id ; id * sw * id ; id * twos.half * nat * id ; sw * id * id ; whole.neg * id * add ; id * add ; add by whole_add_turn
+  = copy * id ; twos.half * copy * id ; sw * id * id ; twos.half * id * nat * id ; whole.neg * id * add ; id * add ; add by copy_comm
+  = copy * id ; id * copy * id ; (twos.half ; whole.neg) * (twos.half * (nat * id ; add) ; add) ; add by copy_swap
+  = copy * id ; id * copy * id ; ((twos.half ; whole.neg) * twos.half ; add) * (nat * id ; add) ; add by -whole_add_group
+  = copy * id ; twos.half * copy * id ; sw[2, 0, 3, 1] ; nat * whole.neg * id * twos.half ; id * sw * id ; add * add ; add by whole_add_turn
+  = copy * id ; twos.half * copy * id ; sw * sw ; nat * whole.neg * id * twos.half ; id * sw * id ; add * add ; add by copy_comm
+  = copy * id ; id * copy * id ; sw[0, 3, 1, 2] ; (nat * id ; add) * ((twos.half ; whole.neg) * twos.half ; add) ; add by copy_swap
+  = copy * id ; id * sw ; (nat * id ; add) * (twos.half ; copy ; whole.neg * id ; add) ; add by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = (nat * id ; add) * n.0 ; add by simp(+nodefs, neg_and_back, twos.del_half, copy_del_r)
+  = nat * id ; add by whole_sum_number
+rewrite twos.most :                                                     # and at most t
+  twos.cut
+  = copy * id ; sw[0, 2, 1] ; twos.rest * twos.half ; sub by simp(+nodefs, twos.cut_def, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; sw[0, 2, 1] ; twos.rest * twos.half ; sub by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; sw[0, 2, 1] ; (copy * id ; id * copy * id ; twos.last * (twos.last * twos.rest ; sub) ; range.upto) * twos.half ; sub by twos.rest_most
+  = copy * id ; id * copy * id ; id * id * copy * id ; sw[0, 1, 2, 4, 3] ; (twos.last * (twos.last * twos.rest ; sub) ; range.upto) * twos.half ; sub by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; id * copy * id ; id * id * copy * id ; sw[0, 1, 2, 4, 3] ; (twos.last * (((twos.last * twos.rest ; sub) ; nat) ; whole.neg) ; add) * (twos.half ; whole.neg) ; add by simp(+nodefs, range.upto_def, whole_sub_is_add)
+  = copy * id ; twos.last * copy * id ; id * twos.last * copy * id ; id * id * sw[1, 2, 0] ; id * id * twos.rest * twos.half ; id * sub * whole.neg ; id * nat * id ; id * whole.neg * id ; add * id ; add by copy_comm
+  = copy * id ; twos.last * copy * id ; id * twos.half * copy * id ; id * sw * id * id ; id * twos.last * whole.neg * twos.rest ; id * id * sw ; id * sub * id ; id * nat * id ; id * whole.neg * id ; add * id ; add by -copy_swap
+  = copy * id ; id * copy * id ; id * (((twos.last * twos.rest ; sub) ; nat) ; whole.neg) ; copy * id ; sw[0, 2, 1] ; (twos.last * id ; add) * (twos.half ; whole.neg) ; add by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; id * copy * id ; id * (((twos.last * twos.rest ; sub) ; nat) ; whole.neg) ; nat * id ; add by last_less_half
+  = copy * id ; id * copy * id ; nat * (((twos.last * twos.rest ; sub) ; nat) ; whole.neg) ; add by simp(+nodefs, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id ; id * copy * id ; nat * (twos.last * twos.rest ; sub) ; range.upto by simp(+nodefs, range.upto_def)
+
+# ------------------------------------------------------------ ranges that lie outside
+rule from_beyond : copy * id * id * id ; sw[0, 3, 1, 2, 4] ; lt * n.0 * (range.from * id ; eq) ; ite = copy * id * copy * id ; id * id * id * id * copy * id ; sw[0, 3, 4, 1, 2, 5, 6] ; lt * n.0 * ((id * (range.from * id ; sub) ; range.from) * id ; eq) ; ite # if s >= m, then s + d is m + something
+rule upto_beyond : copy * id * id * id ; sw[0, 3, 1, 2, 4] ; (id * whole.neg ; lt) * (range.upto * id ; eq) * n.0 ; ite = copy * id * copy * id ; id * id * id * id * copy * id ; sw[0, 3, 4, 1, 2, 5, 6] ; (id * whole.neg ; lt) * (((id * (((range.upto ; whole.neg) * (id * n.1 ; add) ; sub) ; twos.half) ; range.from) ; whole.neg) * id ; eq) * n.0 ; ite # if s < -m, then s - d is -(m + something + 1)
+
+# t, s, d, y: if s >= h, then s + d is not what any y becomes. The answer is 0 where s < h, because nothing is said there
+rewrite twos.high :
+  copy * copy * id * id ; sw[2, 0, 3, 4, 1, 5] ; (id * twos.half ; lt) * n.0 * (range.from * twos.cut ; eq) ; ite
+  = copy * id * id * id ; sw[2, 3, 0, 1, 4] ; id * id * twos.half * twos.cut ; copy * id * id * id ; sw[0, 3, 1, 2, 4] ; lt * n.0 * (range.from * id ; eq) ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id * id * id ; sw[2, 3, 0, 1, 4] ; id * id * twos.half * twos.cut ; copy * id * copy * id ; id * id * id * id * copy * id ; sw[0, 3, 4, 1, 2, 5, 6] ; lt * n.0 * ((id * (range.from * id ; sub) ; range.from) * id ; eq) ; ite by from_beyond
+  = copy * copy * id * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; sw[4, 0, 1, 5, 6, 2, 3, 7] ; (id * twos.half ; lt) * n.0 * ((twos.half * (range.from * twos.half ; sub) ; range.from) * twos.cut ; eq) ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * copy * n.0 * id * id ; id * sw * id * sw * id ; twos.half * id * copy * range.from * id * id ; sw * id * sw * id * id ; lt * twos.half * id * copy * id * id ; id * id * id * sw[1, 2, 0] * id ; id * id * id * twos.half * id * twos.cut ; id * id * sub * id * id ; id * range.from * id * id ; id * sw * id ; id * id * eq ; ite by copy_comm
+  = copy * copy * id * id ; id * copy * id * id * id * id ; sw[3, 0, 1, 4, 5, 2, 6] ; (id * twos.half ; lt) * n.0 * (id * (range.from * twos.half ; sub) * id ; copy * id * id ; sw[0, 2, 1, 3] ; (twos.half * id ; range.from) * twos.cut ; eq) ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * copy * id * id ; id * copy * id * id * id * id ; sw[3, 0, 1, 4, 5, 2, 6] ; (id * twos.half ; lt) * n.0 * (id * (range.from * twos.half ; sub) * id ; del * del * del ; n.0) ; ite by twos.not_above
+  = id * id * del * del ; sw ; (id * twos.half ; lt) * n.0 * n.0 ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = id * id * del * del ; sw ; (id * twos.half ; lt) ; id * (n.0 ; copy) ; ite by -copy_n0
+  = del * del * del * del ; n.0 by simp(+nodefs, ite_same, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+# t, s, d, y: if s < -h, then s - d is not either
+rewrite twos.low :
+  copy * copy * id * id ; sw[2, 0, 3, 4, 1, 5] ; (id * (twos.half ; whole.neg) ; lt) * (range.upto * twos.cut ; eq) * n.0 ; ite
+  = copy * id * id * id ; sw[2, 3, 0, 1, 4] ; id * id * twos.half * twos.cut ; copy * id * id * id ; sw[0, 3, 1, 2, 4] ; (id * whole.neg ; lt) * (range.upto * id ; eq) * n.0 ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * id * id * id ; sw[2, 3, 0, 1, 4] ; id * id * twos.half * twos.cut ; copy * id * copy * id ; id * id * id * id * copy * id ; sw[0, 3, 4, 1, 2, 5, 6] ; (id * whole.neg ; lt) * (((id * (((range.upto ; whole.neg) * (id * n.1 ; add) ; sub) ; twos.half) ; range.from) ; whole.neg) * id ; eq) * n.0 ; ite by upto_beyond
+  = copy * copy * id * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; sw[4, 0, 1, 5, 6, 2, 3, 7] ; (id * (twos.half ; whole.neg) ; lt) * (((twos.half * (((range.upto ; whole.neg) * (twos.half * n.1 ; add) ; sub) ; twos.half) ; range.from) ; whole.neg) * twos.cut ; eq) * n.0 ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * n.1 * n.0 * copy * id * id ; id * id * id * sw * id * id * id ; twos.half * copy * id * id * id * range.upto * id ; id * id * sw[2, 1, 0] * id * id * id ; whole.neg * twos.half * id * id * copy * id * whole.neg * id ; sw[2, 0, 1] * sw[2, 0, 4, 3, 1] * id ; lt * id * twos.half * id * id * id * twos.cut ; id * id * add * id * id * id ; id * id * sw * id * id ; id * id * sub * id * id ; id * id * twos.half * id * id ; id * id * id * sw ; id * range.from * id * id ; id * whole.neg * id * id ; id * eq * id ; ite by copy_comm
+  = copy * copy * id * id ; id * copy * id * id * id * id ; sw[3, 0, 1, 4, 5, 2, 6] ; (id * (twos.half ; whole.neg) ; lt) * (id * ((range.upto ; whole.neg) * (twos.half * n.1 ; add) ; sub) * id ; copy * id * id ; sw[0, 2, 1, 3] ; ((twos.half * twos.half ; range.from) ; whole.neg) * twos.cut ; eq) * n.0 ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = copy * copy * id * id ; id * copy * id * id * id * id ; sw[3, 0, 1, 4, 5, 2, 6] ; (id * (twos.half ; whole.neg) ; lt) * (id * ((range.upto ; whole.neg) * (twos.half * n.1 ; add) ; sub) * id ; del * del * del ; n.0) * n.0 ; ite by twos.not_under
+  = id * id * del * del ; sw ; (id * (twos.half ; whole.neg) ; lt) * n.0 * n.0 ; ite by simp(+nodefs, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+  = id * id * del * del ; sw ; (id * (twos.half ; whole.neg) ; lt) ; id * (n.0 ; copy) ; ite by -copy_n0
+  = del * del * del * del ; n.0 by simp(+nodefs, ite_same, whole.copy_neg, whole.del_neg, range.copy_from, range.del_from, range.copy_upto, range.del_upto, whole.copy_neg, whole.del_neg, twos.copy_half, twos.del_half, twos.copy_whole, twos.del_whole, twos.copy_rest, twos.del_rest, twos.copy_cut, twos.del_cut, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
