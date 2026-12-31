@@ -84,11 +84,11 @@ def walk(path: str, name: str) -> tuple[str, int]:
 
 
 Z3 = '''
-import sys
+import re, sys
 sys.path.insert(0, 'tests')
 from z3_laws import PRELUDE, File, Unsup, prove
-f = File(f'{PRELUDE}/x86/{sys.argv[1]}.chyp')
-for name in f.rules:
+f = File(path := f'{PRELUDE}/{sys.argv[1]}.chyp')
+for name in f.rules.keys() & re.findall(r'(?m)^rule (\\S+)', open(path).read()):
     try:
         if prove(f, name, 100, timeout=1000)[0] == 'proved':
             print(name)
@@ -104,9 +104,12 @@ def facts() -> dict[str, str]:
     prelude = os.path.join(ROOT, 'byssus', 'prelude')
     sys.path.insert(0, os.path.join(ROOT, 'tests'))
     from test_z3_laws import FILES
+    about = [f'x86/{f}' for f in FILES]        # and the laws about numbers and words that those of x86 are proved from
+    about += [os.path.relpath(f, prelude).removesuffix('.chyp') for part in ('machine', 'category/numbers') for f in glob.glob(f'{prelude}/{part}/**/*.chyp', recursive=True)
+              if re.search('(?m)^rule ', open(f).read())]
     with ThreadPoolExecutor(3) as pool:
         checked = pool.submit(run, f'byssus check --json {prelude}', ROOT)
-        proved = sum(pool.map(z3, FILES))
+        proved = sum(pool.map(z3, about))
         report = json.loads(checked.result())
     assert all(r['ok'] for r in report)
     assumed = {rule for r in report for rule in r['rules_assumed']}
@@ -130,9 +133,7 @@ def facts() -> dict[str, str]:
 def z3(name: str) -> int:
     """How many `rule`s of a file, which chyp takes as given, z3 proves for all numbers of up to 100 bits."""
     done = subprocess.run([sys.executable, '-c', Z3, name], cwd=ROOT, capture_output=True, text=True, check=True)
-    with open(os.path.join(ROOT, 'byssus', 'prelude', 'x86', f'{name}.chyp')) as f:
-        given = set(re.findall(r'^rule (\S+)', f.read(), re.M))
-    return len(given & set(done.stdout.split()))
+    return len(set(done.stdout.split()))
 
 
 def hashes() -> str:
