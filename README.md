@@ -158,9 +158,9 @@ computed address, 14 are too large or carry large tables, and 7 have an instruct
 | **Assumed** | The proof checker, Python, the assembler, Linux and the processor. What C libraries and other programs do. That a program stops, where a proof doesn't need it: proofs are equations |
 
 Eleven theorems stand in the library as rules without their proofs: seven about unification (`unify_laws.chyp`) and four about products of matrices
-(`array_laws.chyp`). The proofs, 210 MB, are `byssus-proofs` in the [release](https://github.com/widip/byssus/releases/latest), with a script that gives them to Chyp, and one
-that compares what they prove with the rules here. If you don't check them, count those eleven as assumed. A shorter proof of the main theorems about
-unification, 6 MB, is in [`theorems/unification`](theorems/unification).
+(`array_laws.chyp`). The proofs, 6 MB, are `byssus-proofs` in the [release](https://github.com/widip/byssus/releases/latest), with a script that gives them to Chyp, and one
+that compares what they prove with the rules here. If you don't check them, count those eleven as assumed. The theorems about unification are also in
+[`theorems/unification`](theorems/unification), where running the text of a program is proved too.
 
 A proof is about the `.chyp` text. The program file comes from the same text by steps that are partly tested only, so a fault in the compiler can still make
 a wrong program. Among those that we found and fixed just before this release: loops with six or more values, a choice that compares
@@ -213,7 +213,7 @@ Most of the code was written by an AI, Claude, directed by a person.
 
 ## The theorems
 
-[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 96 theories and 4,064 theorems about logic, relations, programs,
+[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 101 theories and 4,083 theorems about logic, relations, programs,
 programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it.
 
 ## The name

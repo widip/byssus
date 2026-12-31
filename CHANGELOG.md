@@ -34,8 +34,9 @@ with proofs for the steps that changed it.
   proves two functions equal, `byssus execute` runs a whole program step by step, and `byssus asm` draws it. Not all of x86-64: of the 130 functions of zlib 1.3.1,
   compiled by `gcc -O2`, byssus reads 37. Most of the others call a function of another file.
 - `optimize` writes the test of a loop at its end, `x % d == 0` as one product and one comparison, and a branch that only picks a value without a jump. Of nine loops from
-  Rosetta Code, compiled by `gcc -O0`, it made six about as fast as `gcc -O3` does. The other three take 21 to 48% longer. The proof covers these steps too, and four of the laws
-  that they use are only tested: `rem_is_0`, `urem_is_0`, `rem_is_0_mask` and `low_rem`.
+  Rosetta Code, compiled by `gcc -O0`, it made six about as fast as `gcc -O3` does. The other three take 21 to 48% longer. The proof covers these steps too.
+- Its laws about dividing, remainders, carries, digits, and what a test has shown are proved, for words of any size, from small laws about whole numbers in `category/numbers` and `machine`. Those stay
+  on trust: they are tested, and z3 proves many of them. The first `optimize` on a computer reads these proofs and takes some seconds longer.
 - `optimize` takes functions that read memory and test a length that isn't known, such as rapidhash for keys of up to 16 bytes. Loops that read memory are still refused.
 - `optimize` and `compile` choose registers with the same code. A function may use more than the nine registers that C gives away freely: `optimize` then saves and gives back six more, and
   keeps up to 16 numbers on the stack below `rsp`. That is safe in Linux programs, and not in a kernel.
@@ -44,14 +45,14 @@ with proofs for the steps that changed it.
   `--page` in the browser with the mouse. Every step goes through `byssus check` like any other.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
   can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
-- `theorems/`: a library of pure mathematics in Chyp, 96 theories and 4,064 theorems. New: sums of any length, and (A B) C = A (B C) for matrices of any size over any ring.
+- `theorems/`: a library of pure mathematics in Chyp, 101 theories and 4,083 theorems. New: sums of any length, and (A B) C = A (B C) for matrices of any size over any ring.
   `tools/shorten.py` there shortens proofs that mostly copy and reorder.
 - `theorems/worlds`: programs that carry a state, such as memory, files or what was printed. A step on a part is a step on the whole, and steps on
   separate parts can change order. That Linux keeps the laws about files is assumed: they are tested on real files, not proved.
-- `theorems/unification` proves that `unify` gives the most general answer, with 10,155 steps in place of 115,000. That
-  10 of the programs in it end is taken on trust, one rule for each one that calls itself. Chyp accepts every theory in `theorems/`, which takes about 13 minutes on 4 cores.
-- `byssus-proofs`, attached to this release, has the proof about sharing work, and those of eleven library theorems that are too long for the repository. Its
-  README says which of them were checked again in this form: the longest was not, to the end. It also has AlphaEvolve's 4×4 matrix
+- `theorems/unification` proves that `unify` gives the most general answer, in 6,501 steps. That
+  10 of the programs in it end is taken on trust, one rule for each one that calls itself. Chyp accepts every theory in `theorems/`, which takes half an hour or less on 4 cores.
+- `byssus-proofs`, attached to this release, has the proof about sharing work, and those of eleven library theorems that byssus uses as rules: about unification, 5,218 steps, and about
+  products of matrices, 1,424 steps. Chyp accepts them, and the README there says how to check. It also has AlphaEvolve's 4×4 matrix
   product with 48 multiplications, and the rational version by Dumas, Pernet and Sedoglavic, derived from the general theorem in `theorems/bilinear`, also for matrices
   cut into blocks again and again.
 - Parts of byssus are written in Chyp too, beside the Python: the supercompiler, whether a program ends, from a diagram to a program, and in the compiler which register
@@ -103,7 +104,6 @@ built once from `examples/shell`, and no second build was compared with it.
 - Specializing the supercompiler itself to an interpreter works in seconds with `mix`, as the manual does. With `smix` it had not ended after 4 minutes.
 - `byssus check` only tests the rules that you write yourself, so it can miss a false one, and a false rule proves anything. It names the rules that a proof rests on, and `--strict` exits with 1 for them.
 - A native program that uses lists reserves about 1.3 GB of addresses, not memory, and crashes where `ulimit -v` allows less.
-- Compiling several files at the same moment in a new folder can stop with `../lib: File exists`. Running it again works.
 - 1.0.0 is a number, not a promise of maturity: this is a research tool, and commands may still change.
 
 byssus is a project of [WIDIP LLC](https://widip.llc), under the Apache License 2.0 with LLVM Exceptions, so programs that you make with byssus don't have to carry its licence. byssus's checker is a copy of
