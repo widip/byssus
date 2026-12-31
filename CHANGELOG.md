@@ -61,26 +61,27 @@ with proofs for the steps that changed it.
 
 **What is proved, and what is trusted**
 
-The library has 2,044 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 892 laws:
+The library has 2,887 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 1,095 laws. 70 of these, in `x86/flags/ranges.chyp`, do have a proof in
+Chyp, in `x86/flags/derived/ranges.chyp`: they stay on trust there so that `optimize` doesn't read the proofs each time.
 
 | Laws | | |
 |---|---|---|
-| Proved in Chyp | 1,152 | 56% |
-| Follow from other laws, and the proofs are not written in Chyp yet | 40 | 2% |
-| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 316 | 16% |
-| True if every program is a function: its result can be copied and erased | 303 | 15% |
-| Only tested | 233 | 11% |
+| Proved in Chyp | 1,792 | 62% |
+| Follow from other laws, and the proofs are not written in Chyp yet | 39 | 1% |
+| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 355 | 12% |
+| True if every program is a function: its result can be copied and erased | 351 | 12% |
+| Only tested | 350 | 12% |
 
-The code of byssus is about 21,500 lines of Python, without empty lines and comments:
+The code of byssus is about 22,900 lines of Python, without empty lines and comments:
 
 | Code | | What checks what it makes |
 |---|---|---|
-| Finding proofs, optimizing, picking instructions, specializing | 30% | a proof, or, for the assembly of `optimize`, reading it back |
-| byssus's checker, a copy of Chyp's, and what reads the files | 21% | Chyp accepts the same proofs, step by step |
-| Compiler | 29% | tests, and reading its assembly back, from the picked instructions on |
-| Commands and the rest | 10% | nothing is claimed about it |
-| Turning assembly into diagrams | 7% | tests on the processor |
-| Python runtime | 3% | tests |
+| Finding proofs, optimizing, picking instructions, specializing | 32% | a proof, or, for the assembly of `optimize`, reading it back |
+| byssus's checker, a copy of Chyp's, and what reads the files | 20% | Chyp accepts the same proofs, step by step |
+| Compiler | 28% | tests, and reading its assembly back, from the picked instructions on |
+| Commands and the rest | 11% | nothing is claimed about it |
+| Turning assembly into diagrams | 6% | tests on the processor |
+| Python runtime | 2% | tests |
 
 On trust besides: Python, lark, `as`, `ld`, the processor, Linux, and what each instruction means, which is written in Chyp and tested on the processor.
 The library in `theorems/` uses none of this code: Chyp and its own `tools/check.py` judge it.
