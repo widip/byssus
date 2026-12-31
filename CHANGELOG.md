@@ -60,7 +60,7 @@ with proofs for the steps that changed it.
 - `theorems/worlds`: programs that carry a state, such as memory, files or what was printed. A step on a part is a step on the whole, and steps on
   separate parts can change order. That Linux keeps the laws about files is assumed: they are tested on real files, not proved.
 - `theorems/unification` proves that `unify` gives the most general answer, in 2,317 steps, up to eight of the granted theorems, such as Robinson's about the first difference of two terms. That
-  10 of the programs in it end is taken on trust, one rule for each one that calls itself. A proof without granted theorems, where the text of a program is a box, is in `byssus-proofs`.
+  12 of the programs in it end is taken on trust, one rule for each one that calls itself. A proof without granted theorems, where the text of a program is a box, is in `byssus-proofs`.
   Chyp accepts every theory in `theorems/`, in less than 10 minutes on 4 cores.
 - `byssus-proofs`, attached to this release, has the proof about sharing work, and those of eleven library theorems that byssus uses as rules: about unification, 5,218 steps, and about
   products of matrices, 1,424 steps. Chyp accepts them, and the README there says how to check. It also has AlphaEvolve's 4×4 matrix
@@ -92,7 +92,7 @@ The code of byssus is about 23,000 lines of Python, without empty lines and comm
 |---|---|---|
 | Finding proofs, optimizing, picking instructions, specializing | 32% | a proof, or, for the assembly of `optimize`, reading it back |
 | byssus's checker, a copy of Chyp's, and what reads the files | 21% | Chyp accepts the same proofs, step by step |
-| Compiler | 27% | tests, and reading its assembly back, from the picked instructions on |
+| Compiler | 27% | tests, and for each program comparing its diagrams with the source, and its assembly with the diagrams |
 | Commands and the rest | 11% | nothing is claimed about it |
 | Turning assembly into diagrams | 6% | tests on the processor |
 | Python runtime | 2% | tests |
