@@ -84,6 +84,7 @@ gen quote.boxed.run : 0 -> 1
 gen quote.boxes : 0 -> 1
 gen quote.boxes.ask.body : 0 -> 1
 gen quote.boxes.ask.checked : 0 -> 1
+gen quote.boxes.ask.lone : 0 -> 1
 gen quote.boxes.ask.missing : 0 -> 1
 gen quote.boxes.ask.pairp : 0 -> 1
 gen quote.boxes.ask.peek : 0 -> 1
@@ -99,6 +100,7 @@ gen quote.boxes.body : 0 -> 1
 gen quote.boxes.checked : 0 -> 1
 gen quote.boxes.first : 0 -> 1
 gen quote.boxes.is.pair : 0 -> 1
+gen quote.boxes.lone : 0 -> 1
 gen quote.boxes.missing : 0 -> 1
 gen quote.boxes.peek : 0 -> 1
 gen quote.boxes.poke : 0 -> 1
@@ -299,7 +301,7 @@ def boxes.shl = snd ; snd ; unpair ; shl
 def boxes.shr = snd ; snd ; unpair ; shr
 def boxes.wrap = snd ; snd ; unpair ; wrapped
 def boxes.peek = snd ; snd ; unpair ; memory.peek
-def boxes.poke = snd ; snd ; unpair ; memory.poke
+def boxes.poke = snd ; snd ; copy ; value.first * value.second ; memory.poke
 # --- (program . (input . world)) -> (trouble . (answer . world)). It only catches what `stop` of that program gave
 def checked.inside = fst ; unpair ; id * snd ; id * unpair ; heap.run.with
 def checked.fine = snd ; fst ; n.0 * id ; cons
@@ -308,7 +310,14 @@ def checked.other = fst ; stop
 def checked.not.fine = copy ; ((fst ; copy ; (n.0 * id ; lt) * (id * n.900002 ; lt) ; mul) * quote.checked.other * quote.checked.stopped ; ite) * id ; run
 def boxes.checked = copy ; (quote.checked.inside * id * n.0 ; checked ; unpair) * (snd ; snd ; snd ; snd) ; copy * id * id ; (id * quote.checked.not.fine * quote.checked.fine ; ite) * pair3 ; run
 # --- which box it is: one question after the other, from the last line up. A list of them, looked up for every box that runs, takes longer
-def boxes.ask.checked = copy ; ((snd ; fst ; id * s.checked ; eq) * quote.boxes.checked * quote.heap.run.do ; ite) * id ; run
+# A program may give an operation one symbol where it wants two inputs, and `ite` one symbol where it wants two answers. A symbol has no
+# parts, so they are all 0, as they are for a number
+let is.lone = copy ; is.symbol * is.name ; add
+let boxes.lone.two = copy ; (snd ; is.lone) * (fst ; n.1 * (id * s.dyn ; eq) ; sub) ; mul          # these take (name . input)
+let boxes.lone.answers = copy ; (fst ; id * s.ite ; eq) * (snd ; snd ; is.lone) ; mul
+def boxes.lone = unpair ; id * (fst ; id * n.0 ; cons) ; cons ; heap.run.do
+def boxes.ask.lone = copy ; ((snd ; copy ; boxes.lone.two * boxes.lone.answers ; add) * quote.boxes.lone * quote.heap.run.do ; ite) * id ; run
+def boxes.ask.checked = copy ; ((snd ; fst ; id * s.checked ; eq) * quote.boxes.checked * quote.boxes.ask.lone ; ite) * id ; run
 def boxes.ask.poke = copy ; ((snd ; fst ; id * s.poke ; eq) * quote.boxes.poke * quote.boxes.ask.checked ; ite) * id ; run
 def boxes.ask.peek = copy ; ((snd ; fst ; id * s.peek ; eq) * quote.boxes.peek * quote.boxes.ask.poke ; ite) * id ; run
 def boxes.ask.shr = copy ; ((snd ; fst ; id * s.shr ; eq) * quote.boxes.shr * quote.boxes.ask.peek ; ite) * id ; run

@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from byssus.cli import main
+from byssus.inputs import read_inputs
 from byssus.loader import load
 from byssus.runtime import Runtime
 from byssus.values import show_value
@@ -469,3 +470,24 @@ def test_checked_catches_only_stop(ask, tmp_path):
     (tmp_path / 'bits.chyp').write_text(BITS + 'gen mul : 2 -> 1\ngen quote.large : 0 -> 1\ndef large = copy ; fst * fst ; mul\n')
     assert ask('bits.chyp', '-c', 'quote.large * n.4294967296 * n.0 ; checked') == (1, '', 'a number does not fit in 64 bits\n')
     assert ask('bits.chyp', '-c', 'n.m123456789 ; halt') == (1, '', 'the program stopped with n.m123456789\n')
+
+
+LONE = """gen run : 2 -> 1
+gen copy : 1 -> 2
+def go = run
+def one = copy ; run
+"""
+
+
+def test_a_symbol_has_no_parts_in_a_program_from_data(ask, tmp_path):
+    """A symbol is a pair inside the shell. An operation that gets one where it wants two inputs must not see that."""
+    (tmp_path / 'lone.chyp').write_text(LONE)
+    rt = Runtime(load(str(tmp_path / 'lone.chyp')))
+    names = ['eq', 'lt', 'add', 'sub', 'mul', 'div', 'mod', 'ite', 'assoc', 'pev', 'comp', 'band', 'bor', 'bxor', 'wrap', 'shl', 'shr', 'peek', 'poke', 'dyn',
+             'fst', 'snd', 'pairp']
+    given = ['s.red', 's.op', 'quote.one ; snd', 'n.1 * s.red ; cons', 's.red * n.1 ; cons', 'n.0 * (s.red * s.red ; cons) ; cons', 's.red * s.red ; cons']
+    for name in names:
+        for x in given:
+            program = f's.op * s.{name} ; cons'
+            want = rt.call('go', [read_inputs(rt, w)[0] for w in (program, x)])
+            assert ask('run', 'lone.chyp', 'go', program, x) == (0, show_value(want, 10 ** 9) + '\n', ''), (name, x)
