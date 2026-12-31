@@ -67,7 +67,7 @@ def bytes.mask = copy ; (id * n.8 ; lt) * quote.mask.some * quote.mask.all * id 
 let place.range = unpair ; bytes.number * (bytes.number ; n.0 * id ; larger.of.two ; id * n.8 ; smaller.of.two)
 
 # ------------------------------------------------------------ peek
-# (list . (place . the bits so far)). An entry for just this place is the answer
+# (list . (place . the bits so far)), for a list as `poke` keeps it. An entry for just this place is the answer
 def look.done = snd ; unpair ; (snd ; n.8 * id ; mul) * id ; wrapped
 def look.here = fst ; fst ; snd ; bytes.number
 # address, size and value of an entry, address and size that are asked for -> those bytes, where they belong
@@ -78,7 +78,7 @@ def part = part.ends ; copy3 * id * id * id * id ; sw[3, 0, 4, 1, 5, 2, 6] ; sub
 def look.next = unpair3 ; copy * copy * id ; sw[0, 2, 1, 3, 4] ; snd * id * (fst ; unpair ; place.range * id) * unpair * id ; id * id * part * id ; id * id * bor ; pair3 ; look.from
 def look.more = copy ; (unpair ; (fst ; fst) * fst ; eq) * quote.look.here * quote.look.next * id ; branch
 def look.from = copy ; (fst ; pairp) * quote.look.more * quote.look.done * id ; branch
-def memory.peek = sw ; id * (place.range ; cons) * n.0 ; pair3 ; look.from
+def memory.look = sw ; id * (place.range ; cons) * n.0 ; pair3 ; look.from
 
 # ------------------------------------------------------------ one word in a tidy list
 # (list . (address . (word . the entries before, turned round)))
@@ -88,7 +88,7 @@ def put.end = unpair4 ; id * copy * copy * id ; sw[5, 3, 1, 4, 0, 2] ; id * id *
 def put.from = copy ; (copy ; (fst ; pairp) * (unpair ; (fst ; fst ; fst) * fst ; lt) ; mul) * quote.put.skip * quote.put.end * id ; branch
 let put.word = id * id * list1 ; pair3 ; put.from                # list, address, word -> list
 # list, address of a word, the first byte in it, how many, value -> list
-def put.part = copy * copy * copy * copy * id ; sw[0, 2, 3, 1, 6, 4, 8, 7, 5] ; id * id * ((id * n.8 ; cons) * id ; memory.peek) * (bytes.mask * id ; bytes.left ; id * n.m1 ; bxor) * ((id * bytes.mask ; band) * id ; bytes.left) ; id * id * (band * id ; bor) ; put.word
+def put.part = copy * copy * copy * copy * id ; sw[0, 2, 3, 1, 6, 4, 8, 7, 5] ; id * id * ((id * n.8 ; cons) * id ; memory.look) * (bytes.mask * id ; bytes.left ; id * n.m1 ; bxor) * ((id * bytes.mask ; band) * id ; bytes.left) ; id * id * (band * id ; bor) ; put.word
 # (list . (place . value)) -> list. The bytes may be in two words
 def put.one.word = fst
 def put.next.word = unpair4 ; id * id * (n.0 * id) * id ; put.part
@@ -108,6 +108,7 @@ def tidy.from = copy ; (fst ; pairp) * quote.tidy.more * quote.tidy.end * id ; b
 def tidy.same = id
 def tidy.again = list.turn ; quote.put * n.0 * id ; list.fold
 def tidy = copy ; (id * n.m4611686018427387904 ; cons ; tidy.from) * quote.tidy.same * quote.tidy.again * id ; branch
+def memory.peek = id * tidy ; memory.look                                    # place, any list -> the number there: the first entry for a byte counts, as for `poke`
 def poke.none = snd
 def poke.some = unpair ; sw ; tidy * id ; cons ; put
 def memory.poke = cons ; copy ; (fst ; fst ; place.range ; del * id) * quote.poke.some * quote.poke.none * id ; branch      # (place . value), list -> list

@@ -73,3 +73,39 @@ def test_no_rule_about_loads_and_stores_is_taken_on_trust(tmp_path):
     assert re.search(r'^rewrite x86_load64_n\.\w+_past_x86_store64_n\.', proof, re.M)
     about = re.findall(r'^rule (?!dup_|drop_|power5_)(\S+) :.*x86_(?:load|store)', proof, re.M)
     assert not [r for r in about if not r.startswith('fresh_')]
+
+
+def any_list(rng):
+    """Entries that `poke` didn't make: numbers that don't fit their bytes, and bytes that are said twice."""
+    m = 0
+    for _ in range(rng.randrange(4)):
+        m = ((rng.randrange(-9, 12), rng.choice([1, 2, 4, 8, 3, 0, -1, 9])), number(rng)), m
+    return m
+
+
+@pytest.mark.parametrize('file', ['places', 'laws'])
+def test_the_laws_hold_for_any_list(file):
+    prog = load(f'{PRELUDE}/x86/memory/{file}.chyp')
+    rt, tr, rng = Runtime(prog), Translator(prog), random.Random(3)
+    tr.kinds()
+    tr.comp_branch['?'] = -1
+    text = Path(f'{PRELUDE}/x86/memory/{file}.chyp').read_text()
+    for name in re.findall(r'^rule (\S+)', text, re.M):
+        rule = prog.state.rules[name]
+        wires = len(rule.lhs.inputs())
+        if not wires:
+            continue
+        left, right = tr.translate('?', rule.lhs), tr.translate('?', rule.rhs)
+        for _ in range(3000):
+            args = [rng.choice([rng.randrange(-9, 12), 1, 2, 4, 8, any_list(rng)]) for _ in range(wires - 1)] + [any_list(rng)]
+            x = args[-1]
+            for a in reversed(args[:-1]):
+                x = a, x
+            assert outcome(rt, left, x) == outcome(rt, right, x), (name, args)
+
+
+def test_the_first_entry_for_a_byte_counts():
+    peek = MORE['peek']
+    assert peek((0, 2), (((0, 2), 99999), 0)) == -31073
+    assert peek((0, 2), (((0, 1), 1), (((0, 2), 2), 0))) == 1
+    assert peek((0, 8), (((10 ** 30, 8), 1), (((0, 8), 5), 0))) == 5

@@ -80,18 +80,24 @@ def _range(where: Any) -> tuple[int, int]:
 
 
 def _peek(where: Any, mem: Any) -> int:
+    """The bytes there, the lowest first. A list that `poke` didn't make may say a byte twice: the first entry counts, as for `poke`."""
     at, size = where = _range(where)
-    value, hit = 0, False
-    while type(mem) is tuple:
+    value, need = 0, (1 << 8 * size) - 1                    # the bits that no entry gave yet
+    while need and type(mem) is tuple:
         e, mem = mem
         if type(e) is tuple:
-            if e[0] == where:
-                return _num(e[1])
+            if e[0] == where and need + 1 == 1 << 8 * size:
+                return _wrap(8 * size, _num(e[1]))
             a, n = _range(e[0])
-            for k in range(max(a, at), min(a + n, at + size)):
-                hit = True
-                value |= (_num(e[1]) >> 8 * (k - a) & 255) << 8 * (k - at)
-    return _wrap(8 * size, value) if hit else 0
+            if a >= at + size or a + n <= at:
+                continue
+            here = ((1 << 8 * n) - 1) << 8 * (a - at) if a >= at else (1 << 8 * n) - 1 >> 8 * (at - a)
+            here &= need
+            if here:
+                x = _num(e[1])
+                value |= (x << 8 * (a - at) if a >= at else x >> 8 * (at - a)) & here
+                need ^= here
+    return _wrap(8 * size, value)
 
 
 def _poke(what: Any, mem: Any) -> Any:
