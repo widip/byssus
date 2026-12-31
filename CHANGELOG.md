@@ -62,24 +62,24 @@ with proofs for the steps that changed it.
 
 **What is proved, and what is trusted**
 
-The library has 2,887 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 1,095 laws. 70 of these, in `x86/flags/ranges.chyp`, do have a proof in
-Chyp, in `x86/flags/derived/ranges.chyp`: they stay on trust there so that `optimize` doesn't read the proofs each time.
+The library has 7,054 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 1,242 laws. 100 of these, in `x86/flags` and `x86/arithmetic`, do have a proof in
+Chyp, in the folders `derived` there: they stay on trust in their own files so that `optimize` doesn't read the proofs each time. More than half of the proved laws are steps on the way to those 100.
 
 | Laws | | |
 |---|---|---|
-| Proved in Chyp | 1,792 | 62% |
-| Follow from other laws, and the proofs are not written in Chyp yet | 39 | 1% |
-| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 355 | 12% |
-| True if every program is a function: its result can be copied and erased | 351 | 12% |
-| Only tested | 350 | 12% |
+| Proved in Chyp | 5,812 | 82% |
+| Follow from other laws, and the proofs are not written in Chyp yet | 11 | 0% |
+| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 482 | 7% |
+| True if every program is a function: its result can be copied and erased | 422 | 6% |
+| Only tested | 327 | 5% |
 
-The code of byssus is about 22,900 lines of Python, without empty lines and comments:
+The code of byssus is about 23,000 lines of Python, without empty lines and comments:
 
 | Code | | What checks what it makes |
 |---|---|---|
 | Finding proofs, optimizing, picking instructions, specializing | 32% | a proof, or, for the assembly of `optimize`, reading it back |
-| byssus's checker, a copy of Chyp's, and what reads the files | 20% | Chyp accepts the same proofs, step by step |
-| Compiler | 28% | tests, and reading its assembly back, from the picked instructions on |
+| byssus's checker, a copy of Chyp's, and what reads the files | 21% | Chyp accepts the same proofs, step by step |
+| Compiler | 27% | tests, and reading its assembly back, from the picked instructions on |
 | Commands and the rest | 11% | nothing is claimed about it |
 | Turning assembly into diagrams | 6% | tests on the processor |
 | Python runtime | 2% | tests |
