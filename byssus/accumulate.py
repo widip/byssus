@@ -211,6 +211,8 @@ def write_loop(source: str, name: str, out: str, folder: str) -> tuple[Accumulat
     if errors := load(paths['.chyp']).errors:
         raise Unsupported(f'a loop made of {name} cannot stand alone: {errors[0][2]}')
     r = quick(lambda: check_file(paths['_proof.chyp']))
+    if r.errors and all('not known to end' in msg for _, _, msg in r.errors):          # a simpler choice left out a program that it was given
+        raise Unsupported(f'the loop would leave out a program that {name} runs, and that one may never end')
     if not r.ok:
         raise Rejected(rejected(r, 'the proof of a loop'))
     return o, paths, r.meaning

@@ -111,3 +111,25 @@ def test_specialize(write, body, stays, monkeypatch):
     assert bool(made.stays) is stays
     assert check_file(str(path.parent / 'made_proof.chyp')).ok
     assert Runtime(made).call('made', [4]) == Runtime(load(str(path))).call('f', [3, 4])
+
+
+def test_a_loop_that_would_leave_a_program_out(tmp_path, capsys, monkeypatch):
+    """The choice inside is known to be the second one, and the first runs a program. A loop would erase it, so `compile` keeps the recursion."""
+    (tmp_path / 'f.chyp').write_text('''import lib.process
+gen quote.one : 0 -> 1
+gen quote.two : 0 -> 1
+gen quote.f.end : 0 -> 1
+gen quote.f.on : 0 -> 1
+gen f : 1 -> 1
+def one = del ; n.1
+def two = del ; n.2
+def f.end = snd
+def f.on = copy ; ((copy ; (fst ; id * n.1 ; sub) * (copy ; copy * id ; (del ; n.3 * n.2 ; eq) * (copy ; (fst * quote.one * quote.two ; ite) * id ; run) * snd ; ite) ; cons) ; f) * fst ; mul
+def f = copy ; ((fst ; n.0 * id ; lt) * quote.f.on * quote.f.end ; ite) * id ; run
+def main = two.arguments ; cons * id ; f * id ; print
+''')
+    (tmp_path / 'lib').symlink_to(PRELUDE)
+    monkeypatch.chdir(tmp_path)
+    assert main(['compile', 'f.chyp']) == 0, capsys.readouterr().out
+    assert 'cannot be made a loop' in capsys.readouterr().out
+    assert subprocess.run(['build/f', '4', '10'], capture_output=True, text=True).stdout == '240\n'
