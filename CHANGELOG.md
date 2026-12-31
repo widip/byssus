@@ -49,6 +49,8 @@ with proofs for the steps that changed it.
   README says which of them were checked again in this form: the longest was not, to the end. It also has AlphaEvolve's 4×4 matrix
   product with 48 multiplications, and the rational version by Dumas, Pernet and Sedoglavic, derived from the general theorem in `theorems/bilinear`, also for matrices
   cut into blocks again and again.
+- Parts of byssus are written in Chyp too, beside the Python: the supercompiler, whether a program ends, from a diagram to a program, and in the compiler which register
+  holds what. The tests compare the two.
 - Chyp accepts the proofs in `examples/`, without any code of ours: `tools/upstream_check.py`.
 
 **What is proved, and what is trusted**
@@ -63,15 +65,15 @@ The library has 2,044 laws, and proofs start from them. `byssus check` takes eve
 | True if every program is a function: its result can be copied and erased | 303 | 15% |
 | Only tested | 233 | 11% |
 
-The code of byssus is about 19,900 lines of Python, without empty lines and comments:
+The code of byssus is about 21,500 lines of Python, without empty lines and comments:
 
 | Code | | What checks what it makes |
 |---|---|---|
-| Finding proofs, optimizing, picking instructions, specializing | 33% | a proof, or, for the assembly of `optimize`, reading it back |
-| byssus's checker, a copy of Chyp's, and what reads the files | 22% | Chyp accepts the same proofs, step by step |
-| Compiler | 23% | tests, and reading its assembly back, from the picked instructions on |
-| Commands and the rest | 11% | nothing is claimed about it |
-| Turning assembly into diagrams | 8% | tests on the processor |
+| Finding proofs, optimizing, picking instructions, specializing | 30% | a proof, or, for the assembly of `optimize`, reading it back |
+| byssus's checker, a copy of Chyp's, and what reads the files | 21% | Chyp accepts the same proofs, step by step |
+| Compiler | 29% | tests, and reading its assembly back, from the picked instructions on |
+| Commands and the rest | 10% | nothing is claimed about it |
+| Turning assembly into diagrams | 7% | tests on the processor |
 | Python runtime | 3% | tests |
 
 On trust besides: Python, lark, `as`, `ld`, the processor, Linux, and what each instruction means, which is written in Chyp and tested on the processor.
@@ -90,7 +92,7 @@ built once from `examples/shell`, and no second build was compared with it.
 - Native programs are for Linux on x86-64 only. Whole numbers of 64 bits, no floating point.
 - A native program stops with `a number does not fit in 64 bits` when a sum gets too large on the way, even if the end result would fit.
 - `compile` can refuse a correct program with `does not do what its diagrams say`, if its reader is wrong about the assembly. Please report it.
-- `optimize` takes one function at a time, and can take from seconds to many minutes.
+- `optimize` takes one function at a time, and can take from seconds to many minutes. It refuses `/` and `%` of two variables of 32 bits, and `%` of two unsigned variables of 64 bits.
 - Specializing the supercompiler itself to an interpreter works in seconds with `mix`, as the manual does. With `smix` it had not ended after 4 minutes.
 - `byssus check` only tests the rules that you write yourself, so it can miss a false one, and a false rule proves anything. It names the rules that a proof rests on, and `--strict` exits with 1 for them.
 - A native program that uses lists reserves about 1.3 GB of addresses, not memory, and crashes where `ulimit -v` allows less.

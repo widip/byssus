@@ -1,19 +1,12 @@
-# When a box is worked out, and where its number is kept.
+# When a box is worked out, and what is needed then.
 #
 #     plan.turn    : names to start with, list of (name . names it needs) -> the names, each after those it needs,
 #                    or 0 when something needs itself
 #     plan.needed  : list of (made . used) for the steps, what is used at the end -> what is needed before each step, and at the end
-#     plan.soonest : names, list of the names each step uses -> the names, those that are used first come first
-#     plan.free    : registers in use, all registers -> the first that is not in use, or 0
-#     plan.homes   : registers where values are, or 0 for a constant, all registers -> a different register for each,
-#                    the one where it is if that can be. 0 when there are not enough
 #     plan.heights : list of (name . names it needs), each after those it needs -> how many registers it takes to work out
 #                    each of them, about: what needs most goes first, and what is ready takes a register
-#     plan.swapped : two operands -> 1 if the second should be the one that is written over
 #
-# An operand is 0 for a constant, or 1 more than how good it is to write over its register.
-#
-# Names are numbers, registers are symbols, and lists end in 0.
+# Names are numbers, and lists end in 0.
 import lib.run
 import lib.bits
 import lib.compiler.table
@@ -23,19 +16,11 @@ gen n.1 : 0 -> 1
 gen n.2 : 0 -> 1
 
 # used before they are defined
-gen plan.in : 1 -> 1
 gen plan.walk : 1 -> 1
 gen plan.set : 1 -> 1
 gen plan.cut : 1 -> 1
-gen plan.keep : 1 -> 1
-gen plan.soonest : 2 -> 1
-gen plan.free : 2 -> 1
-gen plan.homes.walk : 1 -> 1
 gen plan.tall : 1 -> 1
 gen plan.heights.walk : 1 -> 1
-gen quote.plan.yes : 0 -> 1
-gen quote.plan.in.next : 0 -> 1
-gen quote.plan.in.look : 0 -> 1
 gen quote.plan.none : 0 -> 1
 gen quote.plan.skip : 0 -> 1
 gen quote.plan.met : 0 -> 1
@@ -52,19 +37,6 @@ gen quote.plan.set.look : 0 -> 1
 gen quote.plan.cut.there : 0 -> 1
 gen quote.plan.cut.after : 0 -> 1
 gen quote.plan.cut.look : 0 -> 1
-gen quote.plan.keep.take : 0 -> 1
-gen quote.plan.keep.next : 0 -> 1
-gen quote.plan.keep.look : 0 -> 1
-gen quote.plan.soonest.step : 0 -> 1
-gen quote.plan.never : 0 -> 1
-gen quote.plan.free.next : 0 -> 1
-gen quote.plan.free.this : 0 -> 1
-gen quote.plan.free.look : 0 -> 1
-gen quote.plan.homes.give : 0 -> 1
-gen quote.plan.homes.new : 0 -> 1
-gen quote.plan.homes.stay : 0 -> 1
-gen quote.plan.homes.look : 0 -> 1
-gen quote.plan.homes.end : 0 -> 1
 gen quote.plan.tall.here : 0 -> 1
 gen quote.plan.tall.after : 0 -> 1
 gen quote.plan.tall.look : 0 -> 1
@@ -82,15 +54,7 @@ let plan.next = fst ; snd
 let plan.b = snd ; fst
 let plan.c = snd ; snd ; fst
 let plan.d = snd ; snd ; snd
-let plan.not = id * n.0 ; eq
 def plan.none = del ; n.0
-def plan.yes  = del ; n.1
-
-# ------------------------------------------------------------ lists
-# --- (x . list) -> 1 if x is in the list
-def plan.in.next = unpair ; id * snd ; cons ; plan.in
-def plan.in.look = copy ; ((unpair ; id * fst ; eq) * quote.plan.yes * quote.plan.in.next ; ite) * id ; run
-def plan.in = copy ; ((snd ; pairp) * quote.plan.in.look * quote.plan.none ; ite) * id ; run
 
 # ------------------------------------------------------------ which box comes when
 # On (left . (state . (needs . done))). In `left`, n is a name to visit, and (n . 0) one whose needs are done.
@@ -130,37 +94,6 @@ def plan.needed.one = copy ; (copy ; (snd ; snd) * (copy ; (snd ; fst) * (fst ; 
 def plan.needed.walk = unpair ; sw ; quote.plan.needed.one * id * id ; list.fold
 def plan.needed = list.turn * (id * n.0 ; cons ; plan.with ; id * n.0 ; cons) ; cons ; plan.needed.walk
 
-# ------------------------------------------------------------ what is used first
-# --- (names . (uses . wanted)) -> the names that are in `uses`, if wanted is 1, and the others if it is 0
-def plan.keep.take = copy ; plan.item * (copy ; plan.next * snd ; cons ; plan.keep) ; cons
-def plan.keep.next = copy ; plan.next * snd ; cons ; plan.keep
-def plan.keep.look = copy ; ((copy ; (copy ; plan.item * plan.b ; cons ; plan.in) * (snd ; snd) ; eq) * quote.plan.keep.take * quote.plan.keep.next ; ite) * id ; run
-def plan.keep = copy ; (plan.more * quote.plan.keep.look * quote.plan.none ; ite) * id ; run
-# --- (names . steps)
-let plan.now   = copy ; fst * (plan.b ; id * n.1 ; cons) ; cons ; plan.keep
-let plan.later = copy ; fst * (plan.b ; id * n.0 ; cons) ; cons ; plan.keep
-def plan.never = fst
-def plan.soonest.step = copy ; plan.now * (copy ; plan.later * (snd ; snd) ; plan.soonest) ; list.join
-def plan.soonest = cons ; copy ; ((copy ; plan.more * (snd ; pairp) ; band) * quote.plan.soonest.step * quote.plan.never ; ite) * id ; run
-
-# ------------------------------------------------------------ registers
-# --- (busy . all)
-def plan.free.this = snd ; fst
-def plan.free.next = unpair ; id * snd ; plan.free
-def plan.free.look = copy ; ((copy ; (snd ; fst) * fst ; cons ; plan.in) * quote.plan.free.next * quote.plan.free.this ; ite) * id ; run
-def plan.free = cons ; copy ; ((snd ; pairp) * quote.plan.free.look * quote.plan.none ; ite) * id ; run
-# --- (left . (taken . (all . homes))), the homes backwards. Then (a free register or 0 . all of that)
-def plan.homes.stay = copy ; plan.next * (copy ; plan.b * (copy ; plan.c * (copy ; plan.item * plan.d ; cons) ; cons) ; cons) ; cons ; plan.homes.walk
-let plan.r = fst
-let plan.was = snd
-def plan.homes.give = copy ; (plan.was ; plan.next) * (copy ; (copy ; plan.r * (plan.was ; plan.b) ; cons) * (copy ; (plan.was ; plan.c) * (copy ; plan.r * (plan.was ; plan.d) ; cons) ; cons) ; cons) ; cons ; plan.homes.walk
-def plan.homes.new  = copy ; (copy ; plan.b * plan.c ; plan.free) * id ; cons ; copy ; (fst * quote.plan.homes.give * quote.plan.none ; ite) * id ; run
-let plan.moves = copy ; (plan.item ; plan.not) * (copy ; plan.item * plan.d ; cons ; plan.in) ; bor                # a constant, or its register is given away
-def plan.homes.look = copy ; (plan.moves * quote.plan.homes.new * quote.plan.homes.stay ; ite) * id ; run
-def plan.homes.end  = plan.d ; list.turn
-def plan.homes.walk = copy ; (plan.more * quote.plan.homes.look * quote.plan.homes.end ; ite) * id ; run
-def plan.homes = copy * (id * n.0 ; cons) ; pair3 ; plan.homes.walk
-
 # ------------------------------------------------------------ how many registers
 # --- (x . list): put x in a list that has the largest first
 def plan.tall.here = id
@@ -182,6 +115,3 @@ def plan.heights.more = copy ; plan.height * id ; cons ; plan.heights.add
 def plan.heights.end = snd ; snd ; list.turn
 def plan.heights.walk = copy ; (plan.more * quote.plan.heights.more * quote.plan.heights.end ; ite) * id ; run
 def plan.heights = id * (n.0 * n.0 ; cons) ; cons ; plan.heights.walk
-
-# --- the second is a value, and the first is a constant or not as good to write over
-def plan.swapped = lt

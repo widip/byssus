@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 LOW = 'x86_low64'
 RULES = ('and_same', 'or_same', 'low64_sar64', 'wide_sign64', 'sign_top', 'or_zero_r', 'or_zero_l', 'xor_zero_low', 'sar_none')
+FLAGS = ('x86_equal', 'x86_less', 'x86_below', 'x86_equal32', 'x86_less32', 'x86_below32')
 TWICE = {'blsr_sub': 'sub_low_l', 'blsr_add': 'add_low_l', 'blsi_sub': 'sub_low_r', 'blsi_mul': 'mul_low_l'}      # and the cut in front of this too
 
 
@@ -27,11 +28,14 @@ class Words:
     def __init__(self, optimizer: Optimizer) -> None:
         self.o = optimizer
         self.low: dict[str, str] = {}                    # box -> the rule that its result has 64 bits
+        self.flags: dict[str, str] = {}                  # a comparison -> the rule that its result has 8 bits
         for name, rule in optimizer.rules.items():
             left = [str(rule.lhs.edge_data(e).value) for e in topological(rule.lhs)]
             right = [str(rule.rhs.edge_data(e).value) for e in rule.rhs.edges()]
             if len(left) == 2 and left[1] == LOW and right == left[:1]:
                 self.low[left[0]] = name
+            if len(left) == 2 and left[1] == 'x86_zero8' and right == left[:1] and left[0] in FLAGS:
+                self.flags[left[0]] = name
         late = [n for n in optimizer.late if n[:-2] in TWICE]
         self.bare = {n: Rule(g, g) for n in (*RULES, 'low_rem', *late) if n in optimizer.rules for g in [without_cut(optimizer.rules[n].lhs)]}
 
@@ -45,6 +49,11 @@ class Words:
                 if e is not None and (made := self.made(g, e)):
                     yield self.after(name, *made), (e, *m.edge_image)
                     return
+                if up := self.o.copies(g, m.vertex_map[bare.lhs.inputs()[0]]):
+                    e = next(iter(g.in_edges(g.source(up[0][0])[0])), None)
+                    if e is not None and (box := str(g.edge_data(e).value)) in self.flags:
+                        yield self.o.dup(box, len(g.source(e))), (up[0][0], e)       # `testq %rax, %rax` where %rax is used elsewhere too
+                        return
         if {LOW, 'x86_high64'} <= have and 'low_high' in self.o.rules:
             yield from self.high(g)
 
@@ -102,6 +111,10 @@ class Words:
         box, inputs = str(g.edge_data(e).value), [self.o.label(g, v) for v in g.source(e)]
         if box in self.low:
             return box, [''] * len(inputs), [self.low[box]]
+        if box in self.flags and 'low64_zero8' in self.o.rules:
+            d = Diagram(len(inputs))
+            cut = self.o.add_lemma('low64_' + box, d.graph(d.box(LOW, d.box(box, d.inputs))), ['-' + self.flags[box], 'low64_zero8', self.flags[box]])
+            return box, [''] * len(inputs), [cut]
         if box == 'x86_and' and 'and_short' in self.o.rules:
             known, c = self.o.const_value(inputs[1])
             if known and isinstance(c, int) and 0 <= c < 2**32:

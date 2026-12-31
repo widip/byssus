@@ -13,8 +13,9 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import permutations
 from random import Random
-from typing import Any, Callable, Optional, Sequence
+from typing import Any, Callable, Iterable, Optional, Sequence
 
+from ..backed import as_list, items
 from ..diagram import Unsupported, atom
 from ..kernel.graph import Graph
 from ..loader import Loaded, constant, load, topological
@@ -23,11 +24,11 @@ from ..specialize import PRELUDE
 from ..numbers import signed
 from .decide import WIDE
 from .said import Apart
-from .moves import in_order
+from . import placing
 from .places import Bytes, firsts, known_apart
-from .plan import after_each, free, heights, homes, in_turn, swapped
+from .plan import after_each, heights, in_turn
 from .registers import ARGUMENTS
-from .users import how_often, several
+from .users import how_often
 from .alike import left_over, weigh
 
 SECOND = ('x86_when_less_2', 'x86_when_not_less_2')
@@ -496,461 +497,320 @@ class Program:
         b.branch = (box, left, right, yes, no)
 
 
-class Emitter:
-    """Writes the program once. With `pick`, it chooses other registers where it has a choice."""
+class Choices(dict[int, int]):
+    """The choices of one try, made when placing.py asks for them: 2 * how many before + 0 for a number below 2 ** 53, + 1 for 0 or 4."""
 
-    def __init__(self, program: Program, pick: Optional[Random] = None) -> None:
-        self.p, self.rules = program, program.rules
+    def __init__(self, pick: Random) -> None:
         self.pick = pick
-        self.free = pick.sample(FREE, len(FREE)) if pick else FREE
-        self.lines: list[str] = []
-        self.at: dict[str, tuple[str, list[str]]] = {}        # loop -> its label and input registers
-        self.labels = 1
-        self.sum: tuple[int, set[Value]] = (0, set())         # the last sum: the line after it, and what it adds
 
-    def run(self) -> str:
-        name, main = self.p.name, self.p.main
+    def __bool__(self) -> bool:
+        return True
+
+    def get(self, key: int, default: Any = None) -> int:
+        if key not in self:
+            self[key] = self.pick.choice((0, 0, 4)) if key % 2 else int(self.pick.random() * 2**53)
+        return self[key]
+
+
+Line = tuple[int, tuple[int, tuple[str, Any]]]      # as placing.py gives it
+
+
+class Emitter:
+    """Writes the program. placing.py says which registers it uses, and here is what the operations are called."""
+
+    def __init__(self, program: Program) -> None:
+        self.p, self.rules = program, program.rules
+        self.number: dict[Var, int] = {}
+        self.says: dict[int, Callable[[str, int, Any], str]] = {}     # an operation -> the text of its instructions
+        self.sets: dict[int, str] = {}                                # an operation that gives 0 or 1 -> its condition
+        self.compares: list[tuple[Choice, str]] = []                  # an instruction that compares, and the condition to test then
+        self.jumps: dict[int, list[str]] = {}                         # a test -> its condition, and the one after `testq` if that says enough
+        self.loops = {n: k for k, n in enumerate(program.blocks, 1)}
+        main = program.main
         if len(main.inputs) > len(ARGUMENTS):
             raise Unsupported('more than six arguments are not supported')
-        self.block(main, dict(zip(main.inputs, ARGUMENTS)))
-        body = ''.join(l + '\n' for l in self.lines)
-        return (f'\t.text\n\t.globl\t{name}\n\t.type\t{name}, @function\n{name}:\n{body}'
-                f'\t.size\t{name}, .-{name}\n\t.section\t.note.GNU-stack,"",@progbits\n')
+        self.main = self.values(main.inputs), self.block(main)
+        self.others = as_list((self.loops[n], (self.values(b.inputs), self.block(b))) for n, b in program.blocks.items())
 
-    def put(self, line: str) -> None:
-        self.lines.append('\t' + line.replace(' ', '\t', 1))
+    # --- the program as numbers
+    def of(self, vs: Iterable[Var]) -> Any:
+        return as_list(sorted(self.number.setdefault(v, len(self.number) + 1) for v in vs) if isinstance(vs, (set, frozenset)) else
+                       [self.number.setdefault(v, len(self.number) + 1) for v in vs])
 
-    def label(self) -> str:
-        self.labels += 1
-        return f'.L{self.labels}'
-
-    # --- registers. `where` says which one holds each value
-    def fresh(self, where: dict[Var, str], live: set[Var]) -> str:
-        busy = {r for v, r in where.items() if v in live}
-        if r := free([r for r in self.free if r in busy], self.free):
-            return r
-        raise Unsupported('this needs more registers than a C function may use freely')
-
-    def operand(self, v: Value, where: dict[Var, str], live: set[Var]) -> str:
-        """A register, a place in memory, or a constant that fits in an instruction."""
+    def value(self, v: Value) -> Any:
         if isinstance(v, Place):
-            return f'{v.offset or ""}(%{where[v.base]})'
-        if isinstance(v, int) and -2**31 <= v < 2**31:
-            return f'${v}'
-        return '%' + self.held(v, where, live)
-
-    def held(self, v: Value, where: dict[Var, str], live: set[Var]) -> str:
+            return 'm', (self.number[v.base], v.offset)
         if isinstance(v, Var):
-            return where[v]
+            return 'v', self.number.setdefault(v, len(self.number) + 1)
         if not isinstance(v, int):
             raise Unsupported('a pair is left in the program')
-        r = self.fresh(where, live)
-        where[key := Var()] = r
-        live.add(key)
-        self.put(f'movabsq ${v}, %{r}' if not -2**31 <= v < 2**31 else f'movq ${v}, %{r}')
-        return r
+        return 'n', v
 
-    # --- code
-    def block(self, b: Block, where: dict[Var, str]) -> None:
+    def values(self, vs: Iterable[Value]) -> Any:
+        return as_list(map(self.value, vs))
+
+    def block(self, b: Block) -> Any:
         after = b.needed()
+        ops = []
         for (box, out, args), now, later in zip(b.ops, after, after[1:]):
             if out in later or box.startswith(STORE):
-                where[out] = self.op(box, args, where, set(now), later)
-        live = after[-1]
+                i = len(self.says) + 1
+                self.says[i] = lambda word, r, x: ''
+                kind, given, rest = self.operation(i, box, args)
+                ops.append((i, (kind, ((self.values(given), rest), (0 if box.startswith(STORE) else self.value(out)[1], (self.of(now), self.of(later)))))))
         if b.jump:
-            self.go(b.jump[0], b.jump[1], where)
-        elif b.branch:
-            self.test(b, where, live)
-        else:
-            v = b.result
-            if v is not None and (not isinstance(v, Var) or where[v] != 'rax'):
-                self.put(f'movq {self.operand(v, where, live)}, %rax')
-            self.put('ret')
+            return as_list(ops), ('goes', (self.loops[b.jump[0]], self.values(b.jump[1])))
+        if not b.branch:
+            return as_list(ops), ('gives', 0 if b.result is None else self.value(b.result))
+        box, left, right, yes, no = b.branch
+        i = len(self.jumps) + 1
+        self.jumps[i] = []
+        compared = self.compare(box, left, right)
+        self.jumps[i].append(self.flag(compared))
+        both = None
+        if (box == 'x86_equal' and isinstance(right, int) and right == 0 and isinstance(left, Var)
+                and left not in yes.before() | no.before() and b.ops and b.ops[-1][1] is left and b.ops[-1][0] == 'x86_and'):
+            both = self.rules.of.get(('n.0', 'x86_and', box))
+        if both:
+            self.jumps[i].append(both.flag)
+        ways: list[Any] = []
+        early = []
+        for arm, other in ((yes, no), (no, yes)):
+            ways.append(0)
+            if arm.jump and not arm.ops:
+                loop, args = arm.jump
+                ways[-1] = self.loops[loop], (self.values(args), 0)
+                others = (needs([left, right]) | other.before()) - {v for v in args if isinstance(v, Var)}
+                early.append((self.loops[loop], (self.values(args), self.of(others))))
+        return as_list(ops), ('asks', (i, (compared, (self.block(yes), (self.block(no), (self.of(after[-1]), (as_list(early), (
+            (self.number[left], ops[-1][0]) if both else 0, (ways[0], (ways[1], self.of(yes.before() | no.before())))))))))))
 
-    def op(self, box: str, args: list[Value], where: dict[Var, str], now: set[Var], later: set[Var]) -> str:
-        def own(v: Value) -> str:
-            """A register with v's value that may be overwritten."""
-            if isinstance(v, Var) and v not in later:
-                return where[v]
-            if isinstance(v, int) and not -2**31 <= v < 2**31:
-                return self.held(v, where, now)
-            source = self.operand(v, where, now)
-            r = self.fresh(where, now)
-            self.put(f'movq {source}, %{r}')
-            if isinstance(v, Var) and box != 'x86_choose' and self.pick and self.pick.random() < 0.5:
-                old, where[v] = where[v], r          # the copy is what is kept
-                return old
-            now.add(key := Var())
-            where[key] = r
-            return r
+    def compare(self, box: str, a: Value, b: Value) -> Any:
+        """A comparison, as placing.py takes it."""
+        c = self.rules.get(box)
+        if c.turns and isinstance(a, int):
+            a, b = b, a
+        kind = 2 if box == 'x86_carry64' else 0
+        flag = c.flag
+        if not kind and isinstance(b, int) and b == 0 and (zero := self.rules.of.get(tuple(sorted((box, 'n.0'))))):
+            c, kind, flag = zero, 1, zero.flag
+        self.compares.append((c, flag))
+        return len(self.compares) - 1, (kind, (self.value(a), self.value(b)))
 
+    def flag(self, compared: Any) -> str:
+        return self.compares[compared[0]][1]
+
+    def operation(self, i: int, box: str, args: list[Value]) -> tuple[str, list[Value], Any]:
+        """Which kind of operation it is, what it works on, and the rest that placing.py has to know. Puts its text in `says`."""
+        rules = self.rules
+
+        def says(text: Callable[[str, int, Any], str]) -> None:
+            self.says[i] = text
+
+        def register(r: int, short: bool) -> str:
+            return '%' + (LOW32[NAMES[r]] if short else NAMES[r])
+
+        def widen(c: Choice) -> Any:
+            return as_list(keeps(n) for n in c.names[1:])
+
+        def simple(name: str, short: bool, extra: str = '', c: Optional[Choice] = None, wide: bool = False) -> None:
+            """`name extra, source, register`"""
+            def text(word: str, r: int, x: Any) -> str:
+                if word == 'widen':
+                    assert c
+                    return f'{c.names[x]} {register(r, True)}, {register(r, False)}'
+                source = [] if x == 0 else ['%' + (LOW32[NAMES[x[1]]] if short else NAMES[x[1]]) if x[0] == 'r' else shown(x)]
+                return f'{name} ' + ', '.join([*([extra] if extra else []), *source, register(r, short)])
+            says(text)
         if box == 'constant':
-            busy = {where[v] for v in later if v in where}
-            r = free([r for r in FREE if r in busy], FREE[::-1]) or self.fresh(where, later)
-            self.put(f'movabsq ${args[0]}, %{r}')
-            return r
+            return 'big', args, 0
         if box == 'low_half':
-            return 'rax'                  # the mulq just before left it there
+            return 'low', [], 0                  # the mulq just before left it there
         if box.startswith('choose '):
             left, right, a, b = args
-            swap = self.pick is not None and self.pick.random() < 0.5
-            if swap:
-                a, b = b, a                       # start with the other one, and move on the opposite condition
-            for v in (left, right, b):
-                now = now | needs([v])
-            if a is b:
-                later = later | needs([a])
-            other = self.held(b, where, now)
-            r = own(a)
-            flag = self.compare(box.split()[1], left, right, where, now | {k for k, x in where.items() if x in (r, other)})
-            self.put(f'cmov{flag if swap else self.rules.opposite(flag)} %{other}, %{r}')
-            return r
+            compared = self.compare(box.split()[1], left, right)
+            flag, opposite = self.flag(compared), rules.opposite(self.flag(compared))
+            says(lambda word, r, x: f'cmov{flag if x[0] else opposite} {shown(("r", x[1]))}, {shown(("r", r))}')
+            return 'pick', [a, b], compared
         if box.startswith('not '):
-            flag = self.rules.opposite(self.compare(box[4:], *args, where, now))
-            return self.set(flag, where, now)
+            compared = self.compare(box[4:], *args)
+            self.sets[i] = rules.opposite(self.flag(compared))
+            return 'flag', [], compared
         if box.startswith(WITH_CARRY):
             box, *how = box.split()
-            name = self.rules.get(box).name.removesuffix('.c')
             a, b, *carry = args
-            for v in (b, *carry):
-                now = now | needs([v])
-            if a == b == 0 and box != 'x86_borrows64':
-                self.carry(how, carry, where, now)
-                r = self.fresh(where, {v for v in now if v in later})
-                self.put(f'{name} %{r}, %{r}')
-                return r
-            if box == 'x86_adc64' and self.turned(a, b, where, later):
-                a, b = b, a
-            other = self.operand(b, where, now)
-            last = a in later or a is b or any(a is v for v in carry)
-            r = own(a) if not isinstance(a, Var) or not last or a in later else where[a]
-            if other == '%' + r and a is not b:
-                raise Unsupported('two numbers in one register')
-            self.carry(how, carry, where, now | {k for k, x in where.items() if x == r})
-            self.put(f'{name} {other}, %{r}')
-            if box == 'x86_borrows64':
-                self.put(f'set{self.rules.get(box).flag} %{LOW8[r]}')
-                self.put(f'movzbl %{LOW8[r]}, %{LOW32[r]}')
-            return r
+            simple(rules.get(box).name.removesuffix('.c'), False)
+            borrows = box == 'x86_borrows64'
+            if borrows:
+                self.sets[i] = rules.get(box).flag
+            zero = isinstance(a, int) and isinstance(b, int) and a == b == 0
+            return 'carry', [a, b], (2 if borrows else 0 if zero else 1 if box == 'x86_adc64' else 3,
+                                     ('from', self.compare(how[0], carry[0], carry[1])) if how else ('bit', self.value(carry[0])))
         if box.startswith(STORE):
             v, to = args
             bits = int(box.split()[0][len(STORE):])
             if bits < 64 and isinstance(v, int):
                 v = signed(v, bits)
-            source = self.operand(v, where, now)
-            if bits < 64 and source[0] == '%':
-                source = '%' + {8: LOW8, 16: LOW16, 32: LOW32}[bits][source[1:]]
-            self.put(f'{self.rules.get(*box.split()).name.split(".")[0]} {source}, {self.operand(to, where, now)}')
-            return ''
+            name = rules.get(*box.split()).name.split('.')[0]
+            low = {8: LOW8, 16: LOW16, 32: LOW32}.get(bits)
+            says(lambda word, r, x: f'{name} {"%" + low[NAMES[x[0][1]]] if low and x[0][0] == "r" else shown(x[0])}, {shown(x[1])}')
+            return 'store', [v, to], int(name in KEEPS_FLAGS)
         place = next((v for v in args if isinstance(v, Place)), None)
         if place and box.startswith('zero_'):
-            c = self.rules.get(place.box, place.box.replace('load', 'zero'))
+            c = rules.get(place.box, place.box.replace('load', 'zero'))
         elif place and not box.startswith('x86_load'):
-            c = self.rules.get(place.box, box)
+            c = rules.get(place.box, box)
         else:
-            c = self.rules.get(box)
+            c = rules.get(box)
         if len(args) == 2 and isinstance(args[0], int):
-            args = args[::-1] if self.rules.times(box, args[0]) else args
-        if len(args) == 2 and (better := self.rules.times(box, args[1])):
+            args = args[::-1] if rules.times(box, args[0]) else args
+        if len(args) == 2 and (better := rules.times(box, args[1])):
             c = better
             args = [args[0], c.number]
         name = c.name.split('.')[0]
+        short = name.endswith('l')
         if name == 'leaq':
-            a = where[args[0]]
-            r = self.other(args[0], where, now, later)
-            self.put(f'{name} (%{a},%{a},{c.name.split(".")[1]}), %{r}')
-            return r
+            scale = c.name.split('.')[1]
+            says(lambda word, r, x: f'{name} (%{NAMES[x[0]]},%{NAMES[x[0]]},{scale}), %{NAMES[r]}')
+            return 'times', args[:1], 0
         if name == 'negq':
-            r = own(args[0])
-            self.put(f'{name} %{r}')
-            return r
+            simple(name, False)
+            return 'neg', args[:1], 0
         if c.name in ('mulq.1', 'imulq.1'):
-            return self.product(c, args, where, now, later)
+            if all(isinstance(v, int) for v in args):
+                raise Unsupported('a product of two constants is left')
+            says(lambda word, r, x: f'{name} %{NAMES[x]}')
+            return 'mul', args, NAMES.index(('rax', 'rdx')[c.answer])
         if name[:-1] in ('popcnt', 'tzcnt', 'lzcnt', 'blsr', 'blsi', 'blsmsk'):
-            source, r = self.held(args[0], where, now), self.other(args[0], where, now, later)
-            short = name.endswith('l')
-            self.put(f'{name} %{LOW32[source] if short else source}, %{LOW32[r] if short else r}')
-            self.widen(c, r)
-            return r
+            simple(name, short, c=c)
+            return 'count', args[:1], widen(c)
         if name[:-1] in ('bswap', 'bsf', 'bsr'):
-            source = '' if name[:-1] == 'bswap' else self.held(args[0], where, now)
-            r = own(args[-1])
-            low = LOW32 if name.endswith('l') else {}
-            self.put(f'{name} %{low.get(r, r)}' if not source else f'{name} %{low.get(source, source)}, %{low.get(r, r)}')
-            self.widen(c, r)
-            return r
+            simple(name, short, c=c)
+            return ('swap', args[-1:], widen(c)) if name[:-1] == 'bswap' else ('over', [args[0], args[-1]], widen(c))
         if name == 'andnq':
-            a, b = [self.held(v, where, now) for v in args]
-            r = self.fresh(where, {v for v in now if v in later})
-            self.put(f'{name} %{b}, %{a}, %{r}')
-            return r
+            says(lambda word, r, x: f'{name} %{NAMES[x[0]]}, %{NAMES[x[1]]}, %{NAMES[r]}')
+            return 'andn', args, 0
         if c.names[-1] != 'set' and name in ('addq', 'subq', 'imulq', 'andq', 'orq', 'xorq', 'addl', 'subl', 'imull', 'btsq', 'btrq', 'btcq', 'btsl', 'btrl', 'btcl'):
-            a, b = args
-            if c.turns and self.turned(a, b, where, later):
-                a, b = b, a
-            small = isinstance(b, int) and -2**31 <= b < 2**31
             minus = box == 'x86_sub64'
-            if ((box,) in self.rules.apart and isinstance(a, Var) and (isinstance(b, Var) and a is not b and not minus or small and b != -2**31)
-                    and (self.pick.random() < (0.7 if a in later else 0.3) if self.pick else a in later)):
-                # no copy of a is needed when the answer goes to a register of its own
-                r = self.fresh(where, now | later)
-                self.put(f'leaq {-b if minus else b}(%{where[a]}), %{r}' if small else f'leaq (%{where[a]},%{where[b]}), %{r}')
-                return r
-            if a is not b and isinstance(b, Var) and not (isinstance(a, Var) and a not in later):
-                now = now | {b}
-            r = own(a)
-            other = '%' + r if a is b else self.operand(b, where, now)
-            if name.endswith('l') and other[0] == '%':
-                other = '%' + LOW32[other[1:]]
-            self.put(f'{name} {other}, %{LOW32[r] if name.endswith("l") else r}')
-            if name == 'addq':
-                self.sum = len(self.lines), {*args}
-            self.widen(c, r)
-            return r
+            simple(name, short, c=c)
+            whole = self.says[i]
+
+            def text(word: str, r: int, x: Any) -> str:
+                if word != 'lea':
+                    return whole(word, r, x)
+                a, (kind, b) = x
+                return f'leaq (%{NAMES[a]},%{NAMES[b]}), %{NAMES[r]}' if kind == 'r' else f'leaq {-b if minus else b}(%{NAMES[a]}), %{NAMES[r]}'
+            says(text)
+            return 'two', args, (int(c.turns), (int((box,) in rules.apart), (int(minus), (int(name == 'addq'), (int(name in SETS_FLAGS), widen(c))))))
         if c.name.endswith('.load'):
-            r = self.fresh(where, later)
-            self.put(f'{name} {self.operand(args[0], where, now)}, %{LOW32[r] if name.endswith("l") else r}')
-            return r
+            simple(name, short)
+            return 'load', args[:1], (keeps(name), int(name == 'movq'))
         if name[:4] in ('shld', 'shrd'):
             a, b, by = args if name[:4] == 'shld' else (args[1], args[0], args[2])        # a is the destination
             if not isinstance(by, int):
                 raise Unsupported('a shift by an unknown number of places cannot be written as assembly yet')
-            source, short = self.held(b, where, now), name.endswith('l')
-            r = own(a)
-            self.put(f'{name} ${by % (32 if short else 64)}, %{LOW32[source] if short else source}, %{LOW32[r] if short else r}')
-            self.widen(c, r)
-            return r
+            simple(name, short, f'${by % (32 if short else 64)}', c)
+            return 'over', [b, a], widen(c)
         if name[:3] in ('shl', 'shr', 'sar', 'rol', 'ror'):
-            if not isinstance(args[1], int):
-                raise Unsupported('a shift by an unknown number of places cannot be written as assembly yet')
             a, by = args
-            if (isinstance(a, Var) and (as_lea := self.rules.apart.get(tuple(sorted((box, atom(by))))))
-                    and (self.pick.random() < (0.7 if a in later else 0.3) if self.pick else a in later)):
-                r = self.fresh(where, now | later)
-                self.put(f'leaq (%{where[a]},%{where[a]}), %{r}' if as_lea == 'leaq.twice' else f'leaq 0(,%{where[a]},{as_lea.split("_")[1]}), %{r}')
-                return r
-            r = own(a)
-            short = name.endswith('l')
-            self.put(f'{name} ${args[1] % (32 if short else 64)}, %{LOW32[r] if short else r}')
-            self.widen(c, r)
-            return r
+            if not isinstance(by, int):
+                raise Unsupported('a shift by an unknown number of places cannot be written as assembly yet')
+            as_lea = rules.apart.get(tuple(sorted((box, atom(by)))))
+            count = by % (32 if short else 64)
+            simple(name, short, f'${count}', c)
+            shift = self.says[i]
+            times = '' if as_lea in (None, 'leaq.twice') else str(as_lea).split('_')[1]
+            says(lambda word, r, x: shift(word, r, x) if word != 'lea' else
+                 f'leaq 0(,%{NAMES[x[0]]},{times}), %{NAMES[r]}' if times else f'leaq (%{NAMES[x[0]]},%{NAMES[x[0]]}), %{NAMES[r]}')
+            return 'shift', [a], (int(as_lea is not None), (int(name in SETS_FLAGS and count != 0), widen(c)))
         if name.startswith('mov'):
-            source = self.held(args[0], where, now)
-            stay = args[0] not in later and not (self.pick and self.pick.random() < 0.3)
-            r = source if stay else self.fresh(where, now)
             size = name[-2] if len(name) > len('movl') else name[-1]         # movzbl reads a byte
-            part = {'b': LOW8, 'w': LOW16, 'l': LOW32}[size][source]
-            self.put(f'{name} %{part}, %{LOW32[r] if name.endswith("l") else r}')
-            return r
+            part = {'b': LOW8, 'w': LOW16, 'l': LOW32}[size]
+            says(lambda word, r, x: f'{name} %{part[NAMES[x[1]]]}, {register(r, short)}')
+            return 'part', args[:1], keeps(name)
         if name == 'cqto':
-            return self.divide(c, args, where, now, later)
+            says(lambda word, r, x: c.name if word == 'sign' else f'{c.names[1]} %{NAMES[x]}')
+            return 'div', args, NAMES.index(('rax', 'rdx')[c.answer])
         if c.names[-1] == 'set':
-            return self.set(self.compare(box, args[0], args[1], where, now), where, now)
+            compared = self.compare(box, args[0], args[1])
+            self.sets[i] = self.flag(compared)
+            return 'flag', [], compared
         if c.names != ['testq', 'cmovq']:
             raise Unsupported(f'writing {" and ".join(c.names)} for the box {box} is not supported')
-        test, a, b = args
-        t, other = self.held(test, where, now), self.held(b, where, now)
-        if isinstance(a, Var) and (a is b or a is test):
-            later = later | {a}
-        r = own(a)
-        self.put(f'{name} %{t}, %{t}')
-        self.put(f'cmov{c.flag} %{other}, %{r}')
-        return r
+        says(lambda word, r, x: f'cmov{c.flag} %{NAMES[x[1]]}, %{NAMES[r]}')
+        return 'pickby', args, 0
 
-    def set(self, flag: str, where: dict[Var, str], now: set[Var]) -> str:
-        r = self.fresh(where, now)
-        self.put(f'set{flag} %{LOW8[r]}')
-        self.put(f'movzbl %{LOW8[r]}, %{LOW32[r]}')
-        return r
+    # --- writing it
+    def lines(self, registers: Any, choices: Any) -> list[Line]:
+        """One try. Nothing if there are not enough registers."""
+        return items(placing.function(self.main, self.others, (int(choices != 0), (choices, registers))))
 
-    def other(self, v: Var, where: dict[Var, str], now: set[Var], later: set[Var]) -> str:
-        """A register for a result that leaves v as it is: v's own, if v is not needed again."""
-        if v not in later and not (self.pick and self.pick.random() < 0.5):
-            return where[v]
-        return self.fresh(where, now | later)
+    def again(self, registers: Any, choices: dict[int, int]) -> list[Line]:
+        """The same try once more, in Python and in Chyp."""
+        return items(placing.written(self.main, self.others, registers, as_list(sorted(choices.items()))))
 
-    def widen(self, c: Choice, r: str) -> None:
-        for name in c.names[1:]:
-            self.put(f'{name} %{LOW32[r]}, %{r}')
+    def text(self, lines: list[Line]) -> str:
+        name = self.p.name
+        body = ''.join((t if t.endswith(':') else '\t' + t.replace(' ', '\t', 1)) + '\n' for t in map(self.line, reversed(lines)))
+        return (f'\t.text\n\t.globl\t{name}\n\t.type\t{name}, @function\n{name}:\n{body}'
+                f'\t.size\t{name}, .-{name}\n\t.section\t.note.GNU-stack,"",@progbits\n')
 
-    def clear(self, where: dict[Var, str], now: set[Var], keep: set[Var]) -> dict[str, str]:
-        """Move what is still needed out of rax and rdx. Gives the new places."""
-        moved = [v for r in ('rax', 'rdx') for v in where if v in now and v in keep and where[v] == r]
-        registers = FREE[3:] + ['rcx']
-        busy = {where[v] for v in now}
-        new = several(len(moved), [r for r in registers if r in busy], registers)
-        if len(new) < len(moved):
-            raise Unsupported('this needs more registers than a C function may use freely')
-        found = {}
-        for v, r in zip(moved, new):
-            self.put(f'movq %{where[v]}, %{r}')
-            found[where[v]], where[v] = r, r
-        return found
+    def line(self, l: Line) -> str:
+        _, (r, (word, x)) = l
+        to = NAMES[r] if r > 0 else ''
+        if word == 'mov':
+            return f'movabsq ${x[1]}, %{to}' if x[0] == 'n' and not -2**31 <= x[1] < 2**31 else f'movq {shown(x)}, %{to}'
+        if word == 'swap':
+            return f'xchgq %{to}, %{NAMES[x]}'
+        if word == 'label':
+            return f'.L{x}:'
+        if word == 'jump':
+            return f'jmp .L{x}'
+        if word in ('if', 'unless'):
+            flag = self.jumps[x[0]][x[1][0]]
+            return f'j{flag if word == "if" else self.rules.opposite(flag)} .L{x[1][1]}'
+        if word == 'ret':
+            return 'ret'
+        if word == 'set':
+            return f'set{self.sets[x]} %{LOW8[to]}'
+        if word == 'wide':
+            return f'movzbl %{LOW8[to]}, %{LOW32[to]}'
+        if word == 'test':
+            return f'testq {shown(x[1])}, {shown(x[0])}'
+        if word == 'carry':
+            return f'{self.compares[x[0]][0].name.split(".")[0]} {shown(x[1])}, %{to}'
+        if word == 'zero':
+            return f'{self.compares[x[0]][0].name} %{NAMES[x[1]]}, %{NAMES[x[1]]}'
+        if word == 'cmp':
+            c, (left, right) = self.compares[x[0]][0], x[1]
+            short = c.name.endswith('l')
+            return f'{c.name} {"%" + LOW32[NAMES[right[1]]] if short and right[0] == "r" else shown(right)}, %{LOW32[NAMES[left]] if short else NAMES[left]}'
+        if word == 'sign':
+            return self.says[x](word, r, 0)
+        if word == 'bit':
+            return f'{self.rules.get("x86_bt64").name} $0, %{NAMES[x]}'
+        return self.says[x[0]](word, r, x[1][0] if word == 'sum' else x[1])
 
-    def product(self, c: Choice, args: list[Value], where: dict[Var, str], now: set[Var], later: set[Var]) -> str:
-        """mulq multiplies rax by a register, and overwrites rax and rdx."""
-        a, b = args
-        if isinstance(a, int) or not isinstance(b, int) and where[b] == 'rax':
-            a, b = b, a
-        if isinstance(a, int):
-            raise Unsupported('a product of two constants is left')
-        by = self.held(b, where, now)
-        moved = self.clear(where, now, later)
-        by = moved.get(by, by)
-        if where[a] != 'rax':
-            if by == 'rax':
-                by = where[a]                # either of the two can be the one in rax
-            else:
-                self.put(f'movq %{where[a]}, %rax')
-        self.put(f'{c.name.split(".")[0]} %{by}')
-        return ('rax', 'rdx')[c.answer]
 
-    def divide(self, c: Choice, args: list[Value], where: dict[Var, str], now: set[Var], later: set[Var]) -> str:
-        """idivq wants its input in rax, and overwrites rax and rdx."""
-        for i, v in enumerate(args):
-            if isinstance(v, int):               # constants need a register too
-                r = self.held(v, where, now)
-                args = [*args[:i], next(k for k in now if where[k] == r), *args[i + 1:]]
-        a, b = args
-        self.clear(where, now, later | {b})
-        if where[a] != 'rax':
-            self.put(f'movq %{where[a]}, %rax')
-        self.put(c.name)
-        self.put(f'{c.names[1]} %{where[b]}')
-        return ('rax', 'rdx')[c.answer]
+NAMES = ['', *FREE]                              # the registers as placing.py numbers them
 
-    def turned(self, a: Value, b: Value, where: dict[Var, str], later: set[Var]) -> bool:
-        """Whether b is the better one to write over."""
-        if not isinstance(b, Var):
-            return False
-        if isinstance(a, int):
-            return swapped(0, 1)
-        second = self.score(b, where, later)
-        return swapped(1 + self.score(a, where, later), 1 + second)
 
-    def score(self, v: Value, where: dict[Var, str], later: set[Var]) -> int:
-        """Which operand's register to reuse: one that is free after this, best of all rax."""
-        other = self.pick.choice((0, 0, 4)) if self.pick else 0
-        return (v not in later) * 2 + (where[v] == 'rax') + other
+def shown(o: Any) -> str:
+    """An operand, where placing.py puts it."""
+    kind, x = o
+    return f'%{NAMES[x]}' if kind == 'r' else f'${x}' if kind == 'n' else f'{x[1] or ""}(%{NAMES[x[0]]})'
 
-    def carry(self, how: list[str], args: list[Value], where: dict[Var, str], live: set[Var]) -> None:
-        """Put this in the carry flag."""
-        if how:
-            self.compare(how[0], args[0], args[1], where, live)
-        else:
-            self.put(f'{self.rules.get("x86_bt64").name} $0, %{self.held(args[0], where, live)}')
 
-    def compare(self, box: str, a: Value, b: Value, where: dict[Var, str], live: set[Var]) -> str:
-        """Compare two values, and say which condition to test."""
-        c = self.rules.get(box)
-        if c.turns and isinstance(a, int):
-            a, b = b, a
-        if box == 'x86_carry64':
-            at, added = self.sum
-            if added == {a, b} and all(l.split()[0] in KEEPS_FLAGS for l in self.lines[at:]):
-                return c.flag                   # the sum itself has just been worked out
-            r = self.fresh(where, live)
-            self.put(f'movq {self.operand(a, where, live)}, %{r}')
-            live = live | {key := Var()}
-            where[key] = r
-            self.put(f'{c.name.split(".")[0]} {self.operand(b, where, live)}, %{r}')
-            return c.flag
-        left = self.held(a, where, live)
-        if isinstance(b, int) and b == 0 and (zero := self.rules.of.get(tuple(sorted((box, 'n.0'))))):
-            if not self.told(left):
-                self.put(f'{zero.name} %{left}, %{left}')
-            return zero.flag
-        right = self.operand(b, where, live)
-        if c.name.endswith('l'):
-            left, right = LOW32[left], '%' + LOW32[right[1:]] if right[0] == '%' else right
-        self.put(f'{c.name} {right}, %{left}')
-        return c.flag
+def keeps(name: str) -> int:
+    return 2 if name in KEEPS_FLAGS else 0
 
-    def told(self, r: str) -> bool:
-        """Whether the flags already say if this register is 0 or negative, since the instruction that wrote it."""
-        for line in reversed(self.lines):
-            name, *rest = line.split()
-            to = rest[-1] if rest else ''
-            if name in SETS_FLAGS:
-                return to == '%' + r and not rest[0].startswith('$0')
-            if name not in KEEPS_FLAGS or to in ('%' + r, '%' + LOW32[r]):
-                return False
-        return False
 
-    def test(self, b: Block, where: dict[Var, str], live: set[Var]) -> None:
-        assert b.branch
-        box, left, right, yes, no = b.branch
-        if not self.pick or self.pick.random() < 0.8:
-            self.ready(b, where, live)
-        last = self.lines[-1].split() if self.lines else []
-        if (box == 'x86_equal' and isinstance(right, int) and right == 0 and isinstance(left, Var)
-                and left not in yes.before() | no.before() and b.ops and b.ops[-1][1] is left
-                and (both := self.rules.of.get(('n.0', 'x86_and', box)))
-                and last[:1] == [self.rules.get('x86_and').name] and last[-1] == '%' + where[left]):
-            # only whether it is 0 matters: `testq` compares without a copy
-            self.lines.pop()
-            source = last[-1]
-            if self.lines and self.lines[-1].split()[0] == 'movq' and self.lines[-1].split()[-1] == source:
-                source = self.lines.pop().split()[1].rstrip(',')
-            # the other operand may be the same register: `andq %rcx, %rcx`
-            mask = source if last[1].rstrip(',') == last[-1] else last[1].rstrip(',')
-            self.put(f'{both.name} {mask}, {source}')
-            flag = both.flag
-        else:
-            flag = self.compare(box, left, right, where, set(live))
-        for arm, other, jump in ((yes, no, flag), (no, yes, self.rules.opposite(flag))):
-            if arm.jump and not arm.ops and arm.jump[0] in self.at:
-                label, regs = self.at[arm.jump[0]]
-                if regs == [None if isinstance(v, int) else where[v] for v in arm.jump[1]]:
-                    self.put(f'j{jump} {label}')          # nothing to move: go round the loop directly
-                    self.block(other, dict(where))
-                    return
-        there = self.label()
-        self.put(f'j{flag} {there}')
-        self.block(no, dict(where))
-        self.lines.append(there + ':')
-        self.block(yes, dict(where))
-
-    def ready(self, b: Block, where: dict[Var, str], live: set[Var]) -> None:
-        """Before the test at the end of a loop, move what the next round needs to its place, if the test and the way out
-        find what they need there too. Then one jump goes round."""
-        assert b.branch
-        _, left, right, yes, no = b.branch
-        for arm, other in ((yes, no), (no, yes)):
-            if not arm.jump or arm.ops or arm.jump[0] not in self.at:
-                continue
-            regs, args = self.at[arm.jump[0]][1], arm.jump[1]
-            there = {v: r for r, v in zip(regs, args) if isinstance(v, Var)}
-            others = (needs([left, right]) | other.before()) - there.keys()
-            if any(where[v] in regs for v in others):
-                continue
-            self.move([(r, v if isinstance(v, int) else where[v]) for r, v in zip(regs, args)])
-            where.update(there)
-            return
-
-    def go(self, loop: str, args: list[Value], where: dict[Var, str]) -> None:
-        first = loop not in self.at
-        if first:
-            live = {v for v in args if isinstance(v, Var)}
-            taken = {where[v] for v in live}
-            stay = [not self.pick or self.pick.random() < 0.7 for _ in args]
-            regs = homes([where[v] if s and isinstance(v, Var) else 0 for v, s in zip(args, stay)], [r for r in self.free if r not in taken])
-            if args and not regs:
-                raise Unsupported('this needs more registers than a C function may use freely')
-            self.at[loop] = (self.label(), regs)
-        label, regs = self.at[loop]
-        self.move([(r, v if isinstance(v, int) else where[v]) for r, v in zip(regs, args)])
-        if not first:
-            self.put(f'jmp {label}')
-            return
-        self.lines.append(label + ':')
-        b = self.p.blocks[loop]
-        self.block(b, dict(zip(b.inputs, regs)))
-
-    def move(self, moves: list[tuple[str, Any]]) -> None:
-        """Set several registers at once."""
-        for line in in_order(moves):
-            self.put(line)
+def price(lines: list[Line]) -> int:
+    """`cost` of these lines, the last one first."""
+    lines = lines[::-1]
+    labels = {x: i for i, (_, (_, (word, x))) in enumerate(lines) if word == 'label'}
+    return weight(tuple((3 if word == 'swap' else int(word != 'label'),
+                         labels[x] if word == 'jump' else labels[x[1][1]] if word in ('if', 'unless') else -1) for _, (_, (word, x)) in lines))
 
 
 TRIES = 1000
@@ -966,19 +826,27 @@ def assembly(parts: list[Part], rules: Picks, reads: bool = False, pointers: Seq
         programs += [Program(parts, rules, reads, share, order=Random(k) if k else None, tall=k % 2 == 0, pointers=pointers, apart=apart)
                      for share in (True, False) for k in range(ORDERS)]
         programs.insert(1, Program(parts, rules, reads, share=False, pointers=pointers, apart=apart))
-    best = ''
+    best: Optional[tuple[int, Emitter, Any, dict[int, int]]] = None
     for k, program in enumerate(programs):
+        try:
+            emitter = Emitter(program)
+        except Unsupported:                      # this cannot be written at all
+            if not reads:
+                raise
+            continue
         for seed in range(-1, TRIES if k < 2 else TRIES // 20):
-            try:
-                other = Emitter(program, Random(seed) if seed >= 0 else None).run()
-            except Unsupported:              # it ran out of registers, or this cannot be written at all
-                if seed < 0 and not reads:
-                    raise
-                continue
-            if not best or cost(other) < cost(best):
-                best = other
+            pick = Random(seed)
+            registers = as_list(map(NAMES.index, pick.sample(FREE, len(FREE)) if seed >= 0 else FREE))
+            choices = Choices(pick) if seed >= 0 else {}
+            lines = emitter.lines(registers, choices if seed >= 0 else 0)
+            if lines:
+                if best is None or price(lines) < best[0]:
+                    best = price(lines), emitter, registers, choices
+            elif seed < 0 and not reads:         # it ran out of registers
+                break
     if best:
-        return best
+        _, emitter, registers, choices = best
+        return emitter.text(emitter.again(registers, choices))
     raise Unsupported('this needs more registers than a C function may use freely')
 
 
@@ -997,6 +865,94 @@ def cost(text: str) -> int:
 # ------------------------------------------------------------ do two programs do the same steps?
 
 LOW_BITS = {'x86_store8': 8, 'x86_store16': 16, 'x86_store32': 32}         # all that they look at in what they store
+LAST_32 = ('x86_low32', 'x86_zero32', 'x86_sar32', 'x86_shr32', 'x86_store32')          # look at 32 bits of their first input
+BY_BITS = ('x86_mul64', 'x86_and', 'x86_or', 'x86_xor')         # the last 32 bits come from those of the inputs, as in sums. Not x86_not: it is x == 0
+SIGNED_32 = ('x86_low8', 'x86_zero8', 'x86_low16', 'x86_zero16', 'x86_low32', 'x86_sar32', 'x86_shr32', 'x86_load32')       # x86_low32 changes nothing
+Sum = dict[str, int]                 # how often each value is in it. '' stands for 1
+
+
+def naming(rules: Picks) -> Callable[[str, list[str]], str]:
+    """A function that gives a value a name, from its box and the names of the inputs. Two values have one name only if they are
+    equal, whatever the inputs are. Every value here is a register, which has 64 bits."""
+    terms: dict[str, list[str]] = {}         # what an xor puts together, however it is grouped
+    sums: dict[str, Sum] = {}                # what is added up in a value, however it is grouped
+    last: dict[str, str] = {}                # a value that has the same last 32 bits, and is made without cutting
+    short: set[str] = set()                  # what x86_low32 does not change
+
+    def number(x: str) -> bool:
+        return x.lstrip('-').isdigit()
+
+    def sum_of(x: str) -> Sum:
+        return {'': int(x)} if number(x) else sums.get(x, {x: 1})
+
+    def added(parts: Iterable[tuple[Sum, int]], bits: int = 64) -> str:
+        """The name of a sum of sums, each taken so many times."""
+        total: Sum = {}
+        for part, times in parts:
+            for x, n in part.items():
+                total[x] = total.get(x, 0) + n * times
+        total = {x: k for x, n in sorted(total.items()) if (k := signed(n, bits))}
+        if not set(total) - {''}:
+            return str(total.get('', 0))
+        if len(total) == 1 and 1 in total.values():
+            return next(iter(total))
+        out = hashlib.sha256(repr(total).encode()).hexdigest()
+        sums[out] = total
+        return out
+
+    def last_32(x: str) -> str:
+        if number(x) or x in sums:
+            return added([(sum_of(last_32(y)) if y else {'': 1}, n) for y, n in sum_of(x).items()], 32)
+        return last.get(x, x)
+
+    def digest(box: str, args: list[str]) -> str:
+        if box == 'x86_low32' and args[0] in short:
+            return args[0]
+        if box in LAST_32:
+            args = [last_32(args[0]), *args[1:]]
+        if box in ('x86_low32', 'x86_zero32') and number(args[0]):
+            return args[0] if box == 'x86_low32' else str(int(args[0]) % 2**32)
+        out = whole(box, args)
+        if box in ('x86_low32', 'x86_zero32'):
+            last[out] = args[0]
+        elif box in BY_BITS and out not in sums and (cut := [last_32(x) for x in args]) != args:
+            last[out] = digest(box, cut)
+        if box in SIGNED_32:
+            short.add(out)
+        return out
+
+    def whole(box: str, args: list[str]) -> str:
+        if box in ('x86_and', 'x86_or') and args[0] == args[1]:
+            return args[0]                   # and_same, or_same
+        if box == 'x86_xor':
+            # equal terms cancel, and constants become one
+            args = [str(x) for _, x in left_over([(0, int(t)) if number(t) else (1, t) for a in args for t in terms.get(a, [a])])]
+        if box in LOW_BITS and number(args[0]):
+            args = [str(int(args[0]) % 2 ** LOW_BITS[box]), *args[1:]]
+        if box == 'x86_adc64':
+            args = sorted([args[0], args[2]]) + [args[1]]
+        if box in WIDE:
+            return digest('x86_low32', [digest(WIDE[box], args)])
+        if box in ('x86_add64', 'x86_sub64'):
+            return added([(sum_of(args[0]), 1), (sum_of(args[1]), 1 if box == 'x86_add64' else -1)])
+        if box == 'x86_mul64' and any(map(number, args)):
+            by, x = args if number(args[0]) else args[::-1]
+            return added([(sum_of(x), int(by))])
+        if box in ('x86_shl64', 'x86_shl32') and number(args[1]):
+            bits = int(box[-2:])
+            found = added([(sum_of(args[0]), 2 ** (int(args[1]) % bits))])
+            return found if bits == 64 else digest('x86_low32', [found])
+        if box == 'x86_equal' and all(not number(x) or signed(int(x), 64) == int(x) for x in args):
+            # two are equal when their difference is 0, and `subq` sets the flags like `cmpq`
+            args = [min(added([(sum_of(args[0]), n), (sum_of(args[1]), -n)]) for n in (1, -1)), '0']
+        turns = box in rules.single and rules.single[box].turns or box == 'x86_carry64'
+        out = hashlib.sha256(' '.join([box, *(sorted(args) if turns else args)]).encode()).hexdigest()
+        if box == 'x86_xor':
+            terms[out] = args
+            if len(args) == 1:
+                return args[0]
+        return out
+    return digest
 
 
 def same_program(first: list[Part], second: list[Part], rules: Picks, reads: bool = False,
@@ -1006,41 +962,7 @@ def same_program(first: list[Part], second: list[Part], rules: Picks, reads: boo
     p, q = [Program(parts, rules, reads, fit=False, pointers=pointers) for parts in (first, second)]
     pairs: dict[tuple[str, str], tuple[int, ...]] = {}
 
-    terms: dict[str, list[str]] = {}         # what an xor puts together, however it is grouped
-
-    differ: dict[str, list[str]] = {}        # two values that are equal when this is 0
-
-    def digest(box: str, args: list[str]) -> str:
-        if box in ('x86_and', 'x86_or') and args[0] == args[1]:
-            return args[0]                   # and_same, or_same: here every value is a register, which has 64 bits
-        if box == 'x86_xor':
-            # equal terms cancel, and constants become one
-            args = [str(x) for _, x in left_over([(0, int(t)) if t.lstrip('-').isdigit() else (1, t) for a in args for t in terms.get(a, [a])])]
-        if box in LOW_BITS and args[0].lstrip('-').isdigit():
-            args = [str(int(args[0]) % 2 ** LOW_BITS[box]), *args[1:]]
-        if box == 'x86_adc64':
-            args = sorted([args[0], args[2]]) + [args[1]]
-        if box == 'x86_equal' and '0' in args and (two := differ.get(args[args[0] == '0'])):
-            args = two                       # a difference is 0 when the two are equal, and `subq` sets the flags like `cmpq`
-        apart = args
-        if box in WIDE:
-            return digest('x86_low32', [digest(WIDE[box], args)])
-        if box == 'x86_sub64' and args[0] == '0':
-            box, args = 'x86_mul64', [args[1], '-1']
-        if box == 'x86_sub64' and args[1].lstrip('-').isdigit():
-            box, args = 'x86_add64', [args[0], str(signed(-int(args[1]), 64))]          # as `leaq -5(%rax)` does
-            apart = [args[0], str(signed(-int(args[1]), 64))]
-        elif box == 'x86_add64' and args[1].lstrip('-').isdigit():
-            apart = [args[0], str(signed(-int(args[1]), 64))]
-        turns = box in rules.single and rules.single[box].turns or box == 'x86_carry64'
-        out = hashlib.sha256(' '.join([box, *(sorted(args) if turns else args)]).encode()).hexdigest()
-        if box == 'x86_sub64' or box == 'x86_add64' and apart is not args:
-            differ[out] = apart
-        if box == 'x86_xor':
-            terms[out] = args
-            if len(args) == 1:
-                return args[0]
-        return out
+    digest = naming(rules)
 
     def same(a: Block, b: Block, x: dict[Var, str], y: dict[Var, str]) -> bool:
         def of(v: Value, known: dict[Var, str]) -> str:

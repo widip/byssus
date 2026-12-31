@@ -1,10 +1,8 @@
-"""compiler/plan.chyp: the order of the boxes, what is needed, and which registers are used."""
+"""compiler/plan.chyp: the order of the boxes, and what is needed."""
 from random import Random
 
 from byssus import backend
-from byssus.x86.plan import free, homes, in_turn, needed, soonest
-
-REGISTERS = ['rax', 'rcx', 'rdx', 'rsi', 'rdi', 'r8']
+from byssus.x86.plan import in_turn, needed
 
 
 def test_everything_comes_after_what_it_needs():
@@ -45,24 +43,3 @@ def test_what_is_needed():
                     use = next((k for k in range(i, len(steps)) if n in steps[k][1]), len(steps) if n in end else None)
                     made = next((k for k in range(i, len(steps)) if n in steps[k][0]), len(steps))
                     assert (n in names) == (use is not None and use <= made)
-
-
-def test_what_is_used_first():
-    random = Random(2)
-    with backend('both'):
-        for _ in range(200):
-            names = random.sample(range(15), random.randint(0, 9))
-            soonest(names, [random.sample(range(15), random.randint(0, 4)) for _ in range(random.randint(0, 6))])
-        assert soonest([1, 2, 3, 4], [[4], [], [2, 1]]) == [4, 1, 2, 3]
-
-
-def test_registers():
-    random = Random(3)
-    with backend('both'):
-        assert free(['rax', 'rdx'], REGISTERS) == 'rcx' and free(REGISTERS, REGISTERS) is None
-        for _ in range(400):
-            have = [random.choice([0, *REGISTERS]) for _ in range(random.randint(0, 7))]
-            found = homes(have, REGISTERS)
-            free(have, REGISTERS)
-            assert len(set(found)) == len(found) and (len(found) == len(have) or len(have) == 7 or not found)
-            assert all(h == f for i, (h, f) in enumerate(zip(have, found)) if h and h not in have[:i])

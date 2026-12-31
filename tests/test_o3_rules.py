@@ -173,3 +173,21 @@ def test_a_product_with_a_sign_reads_back(work):
     names, run = optimized(work, '\t.globl\tf\nf:\n\tmovzbl\t%dil, %edx\n\tmovabsq\t$7378697629483820647, %rcx\n\tmovq\t%rdx, %rax\n'
                            '\timulq\t%rcx\n\tmovq\t%rdx, %rax\n\tsarq\t$2, %rax\n\tret\n')
     assert [run(x) for x in (0, 9, 10, 255, 266, -1)] == [0, 0, 1, 25, 1, 25]
+
+
+@pytest.mark.parametrize('compare, set_, answer', [('cmpq', 'setl', lambda a, b: a < b), ('cmpq', 'sete', lambda a, b: a == b), ('cmpq', 'setbe', lambda a, b: a % 2**64 <= b % 2**64),
+                                                   ('cmpl', 'setne', lambda a, b: (a - b) % 2**32 != 0), ('cmpl', 'setg', lambda a, b: low32(a) > low32(b))])
+def test_a_comparison_is_a_number_and_a_condition(compare, set_, answer, work):
+    """`testq %rcx, %rcx` where %rcx is needed afterwards too."""
+    of = (lambda r: '%e' + r) if compare == 'cmpl' else (lambda r: '%r' + r)
+    _, f = optimized(work, f'\t.globl\tf\nf:\n\txorl\t%ecx, %ecx\n\t{compare}\t{of("si")}, {of("di")}\n\t{set_}\t%cl\n\tmovq\t%rsi, %rax\n\ttestq\t%rcx, %rcx\n'
+                           '\tcmovne\t%rdx, %rax\n\taddq\t%rcx, %rax\n\taddq\t%rcx, %rdx\n\timulq\t%rdx, %rax\n\tret\n')
+    r = random.Random(1)
+    for _ in range(40):
+        a, b, c = [r.choice([0, 1, -1, 5, 2**32, TOP - 1, -TOP, signed(r.getrandbits(64))]) for _ in range(3)]
+        yes = int(answer(a, b))
+        assert signed(f(a, b, c)) == signed(((c if yes else b) + yes) * (c + yes))
+
+
+def low32(n):
+    return (n + 2**31) % 2**32 - 2**31

@@ -87,7 +87,7 @@ writes a page with one diagram for each step.
     mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.0.0/byssus-linux-x86_64
     chmod +x ~/.local/bin/byssus && ~/.local/bin/byssus
 
-`byssus` is also one native program of about 2.7 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
+`byssus` is also one native program of about 3.5 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
 
 - `byssus` opens a live shell, and `byssus FILE.chyp` opens it with a file. It runs what you type, and loads the file again when you save it.
 - `byssus run FILE NAME INPUTS` runs a definition, and `byssus FILE -c DIAGRAM` one line, for scripts and agents.

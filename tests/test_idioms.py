@@ -17,7 +17,6 @@ from byssus.loader import load
 from byssus.runtime import Runtime
 from byssus.specialize import PRELUDE
 from byssus.x86.draw import assemble
-from byssus.x86.emit import Emitter
 from byssus.x86.write import Writer
 
 pytestmark = pytest.mark.skipif(platform.machine() != 'x86_64' or not shutil.which('gcc'), reason='needs gcc on x86-64')
@@ -146,12 +145,11 @@ def test_xchg(operands, tmp_path):
         assert rt.call('f', [0, a, b]) % 2**64 == before(0, ctypes.c_uint64(a), ctypes.c_uint64(b))
 
 
-@pytest.mark.parametrize('kind', [Emitter, Writer])
-def test_registers_are_set_at_the_same_time(kind):
+def test_registers_are_set_at_the_same_time():
     """Every way to set four registers from each other."""
     names = ['rax', 'rcx', 'rdx', 'rsi']
     for sources in itertools.product(names, repeat=4):
-        e = kind.__new__(kind)
+        e = Writer.__new__(Writer)
         e.lines = []
         e.move(list(zip(names, sources)))
         has = {n: n for n in names}

@@ -1,14 +1,13 @@
-"""When a box is worked out, and where its number is kept. In Python and in prelude/compiler/plan.chyp."""
+"""When a box is worked out, and what is needed then. In Python and in prelude/compiler/plan.chyp."""
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable
 
 from ..backed import backed, items
 
 FILE = '../prelude/compiler/plan.chyp'
 NAMES = (lambda v: v), items
 SETS = (lambda v: v), lambda v: [items(x) for x in items(v)]
-ONE = (lambda v: v), lambda v: v or None
 
 
 @backed(FILE, 'plan.turn', NAMES)
@@ -42,33 +41,6 @@ def needed(steps: list[tuple[list[int], list[int]]], end: list[int]) -> list[lis
     return found[::-1]
 
 
-@backed(FILE, 'plan.soonest', NAMES)
-def soonest(names: list[int], uses: list[list[int]]) -> list[int]:
-    """The names in the order in which they are used."""
-    return sorted(names, key=lambda n: next((k for k, use in enumerate(uses) if n in use), len(uses)))
-
-
-@backed(FILE, 'plan.free', ONE)
-def free(busy: list[str], registers: list[str]) -> Optional[str]:
-    """The first register that is not in use."""
-    return next((r for r in registers if r not in busy), None)
-
-
-@backed(FILE, 'plan.homes', NAMES)
-def homes(have: list[Optional[str]], registers: list[str]) -> list[str]:
-    """A register for each of these values: the one where it is, but a new one for a constant (0), and for a
-    value that is there twice. Nothing if there are not enough."""
-    taken, found = {r for r in have if r}, []  # type: tuple[set[Optional[str]], list[str]]
-    for r in have:
-        if not r or r in found:
-            r = next((r for r in registers if r not in taken), None)
-            if r is None:
-                return []
-            taken.add(r)
-        found.append(r)
-    return found
-
-
 @backed(FILE, 'plan.heights', NAMES)
 def heights(needs: list[tuple[int, list[int]]]) -> list[int]:
     """About how many registers it takes to work out each of these. Each one comes after what it needs."""
@@ -76,12 +48,6 @@ def heights(needs: list[tuple[int, list[int]]]) -> list[int]:
     for n, below in needs:
         size[n] = max([1, *(h + i for i, h in enumerate(sorted((size.get(m, 1) for m in below), reverse=True)))])
     return [size[n] for n, _ in needs]
-
-
-@backed(FILE, 'plan.swapped', ((lambda v: v), bool))
-def swapped(a: int, b: int) -> bool:
-    """Whether to write over the register of the second operand. 0 is for a constant, and else 1 more than how good that is."""
-    return a < b
 
 
 # ------------------------------------------------------------ for sets of values

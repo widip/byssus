@@ -1251,5 +1251,5 @@ Tests: `python -m pytest`.
 
 Some functions of byssus are written twice, in Python and in chyp, with the decorator in `backed.py`: those in
 `shapes.py`, `numbers.py`, `partly.py`, `x86/moves.py`,
-`x86/spans.py`, `x86/decide.py`, `x86/plan.py`, `x86/users.py`, `x86/places.py`, `x86/terms.py`, `x86/known.py`, `x86/parted.py`, `x86/alike.py`, `x86/sums.py`, and two in `loader.py`, with `prelude/compiler/shapes.chyp` and so on. Python
+`x86/spans.py`, `x86/decide.py`, `x86/plan.py`, `x86/users.py`, `x86/places.py`, `x86/terms.py`, `x86/known.py`, `x86/parted.py`, `x86/alike.py`, `x86/sums.py`, `x86/holding.py`, `x86/allot.py`, `x86/lineup.py`, `x86/layout.py`, `x86/placing.py`, `follow.py`, `coding.py`, and two in `loader.py`, with `prelude/compiler/shapes.chyp` and so on. Python
 runs, unless `BYSSUS_BACKEND` is `chyp`, or `both`: then the answers are compared, as in the tests.

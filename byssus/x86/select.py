@@ -7,8 +7,9 @@ from __future__ import annotations
 import os
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, Iterator, Optional
+from typing import Any, Iterable, Iterator, Optional
 
+from ..backed import as_list, items
 from ..diagram import Unsupported, atom, term
 from ..kernel.graph import Graph
 from ..kernel.matcher import match_rule
@@ -16,6 +17,7 @@ from ..kernel.rewrite import dpo
 from ..kernel.rule import Rule
 from ..loader import Loaded, constant, topological
 from ..rewriter import names, redraw
+from . import lineup
 from .pieces import ADDRESSES, CALLS, DEVICES, PLACES, Held, Piece, outside
 from .plan import in_turn
 from .users import CHECK, WRITES, waiting
@@ -155,13 +157,33 @@ def stores(box: str) -> bool:
     return box.startswith('x86.') and box.endswith(('.store', '.store.at', '.store.by8'))
 
 
+def boxes_as(box: str) -> str:
+    """Which kind of box this is, for lineup.py."""
+    if isinstance(constant(box), int):
+        return 'n'
+    if stores(box):
+        return 'store'
+    if box in DEVICES:
+        return 'dev'
+    if box.startswith(('call.', 'checked.')):
+        return box.split('.')[0]
+    if outside(box):
+        return 'own'
+    if box in ('syscall.write', 'syscall.read'):
+        return box.split('.')[1]
+    return 'heap' if box == 'heap' else 'sum' if box.startswith(('x86.addq', 'x86.subq')) else 'x'
+
+
+def wires(ws: Iterable[int]) -> Any:
+    return as_list(w + 1 for w in ws)
+
+
 def block(piece: Piece) -> Block:
     """Put the boxes in an order. Whatever looks at the memory or the output comes
     before the box that changes it."""
     d, wire = redraw(piece.picked)
     label = {w: b for b, _, outs in d.boxes for w in outs}
     maker = {w: b for b in d.boxes for w in b[2]}
-    kind: dict[int, str] = {w: k for w, k in zip(d.inputs, piece.inputs)}
     outputs = [wire[v] for v in piece.picked.outputs()]
     var: dict[int, Var] = {w: Var() for w in range(d.count)}
 
@@ -172,37 +194,16 @@ def block(piece: Piece) -> Block:
                 raise Unsupported(f'{piece.name}: the constant {c} does not fit in 64 bits')
             return c
         return var[w]
-    # boxes that are written together with another one: a comparison, and the test that reads its flags
-    todo = [b for b in d.boxes if not isinstance(constant(b[0]), int)]
     told = [operand(w) for w in outputs]
     outputs = outputs[:piece.outputs]
-    changes: dict[int, tuple[str, list[int], list[int]]] = {}
-    kind.update({w: 'mem' for b in todo if b[0] == 'heap' for w in b[2]})
-    for b in todo:
-        if b[0].startswith('call.') and not {'mem', 'out'} & set(CALLS[b[0]]):
-            continue                             # a function that does not give the world back only looks at it
-        if stores(b[0]) or b[0] in DEVICES or b[0].startswith(('syscall.', 'linux.', 'clib.', 'call.', 'checked.')):
-            for w in b[1]:
-                if b[0] == 'syscall.write' and w == b[1][3]:
-                    continue                     # it only reads the memory
-                if kind.get(w, 'number') != 'number' or stores(b[0]) and w == b[1][-1]:
-                    if w in changes or w in outputs:
-                        raise Unsupported(f'{piece.name} uses the world twice; there is only one, so pass it on')
-                    changes[w] = b
-            if b[0] in DEVICES:
-                kind[b[2][-1]] = 'out'
-            elif outside(b[0]):
-                kind[b[2][1]] = 'mem'
-            elif b[0] == 'syscall.read':
-                kind.update(zip(b[2][1:], ('mem', 'out')))
-            elif b[0] == 'syscall.write':
-                kind[b[2][1]] = 'out'
-            elif stores(b[0]):
-                kind[b[2][0]] = 'mem'
-            else:
-                kind.update({w: k for w, k in zip(b[2], CALLS[b[0]])})
+    found = lineup.lineup(as_list((boxes_as(b[0]), (wires(b[1]), (wires(b[2]), as_list(int(k != 'number') for k in CALLS.get(b[0], ()))))) for b in d.boxes),
+                          as_list((w + 1, int(k != 'number')) for w, k in zip(d.inputs, piece.inputs)), wires(outputs),
+                          wires(wire[v] for v in piece.picked.outputs()[piece.outputs:]))
+    if found == lineup.TWICE:
+        raise Unsupported(f'{piece.name} uses the world twice; there is only one, so pass it on')
+    start, (needs, worlds) = found
+    world = {var[w - 1] for w in items(worlds)}
     ops: list[Op] = []
-    world = {var[w] for w, k in kind.items() if k != 'number'}
 
     def compare(w: int) -> tuple[str, list[Operand]]:
         """The condition and the operands behind a test."""
@@ -211,30 +212,10 @@ def block(piece: Piece) -> Block:
         assert name.startswith('x86.if_') and cmp[0] == 'x86.cmpq'
         return name[len('x86.if_'):], [operand(v) for v in cmp[1]]
     test = None
-    place = {id(b): i for i, b in enumerate(d.boxes)}
-
-    def calls(w: int) -> bool:
-        return w in maker and maker[w][0].startswith(('call.', 'checked.'))
-
-    def before(b: tuple[str, list[int], list[int]]) -> Iterator[int]:
-        """The boxes that come before this one. Whatever takes the world is first, so that few numbers have to be kept meanwhile."""
-        for w in sorted(b[1], key=lambda w: (kind.get(w, 'number') == 'number', not calls(w))):
-            if w in maker:
-                yield place[id(maker[w])]
-            if changes.get(w) is b:
-                yield from (place[id(o)] for o in todo if o is not b and w in o[1])
-    def counts(w: int) -> bool:
-        """Whether this is only a number that came in, plus or minus a constant. As the last step it can take the place of the old one."""
-        return w in maker and maker[w][0].startswith(('x86.addq', 'x86.subq')) and all(v not in maker or isinstance(constant(maker[v][0]), int) for v in maker[w][1])
-    ends = [*sorted(outputs, key=lambda w: (kind.get(w, 'number') == 'number', counts(w))), *(wire[v] for v in piece.picked.outputs()[piece.outputs:])]
-    # a call that nobody uses is only drawn if it may never end, so make it before anything can be seen
-    used = {*ends, *(w for b in d.boxes for w in b[1])}
-    gone = [i for i, b in enumerate(d.boxes) if b[0].startswith('call.') and used.isdisjoint(b[2])]
-    start = [*gone, *(place[id(maker[w])] for w in ends if w in maker)]
-    order = in_turn(start, [(i, list(before(b))) for i, b in enumerate(d.boxes)])
+    order = in_turn(items(start), [(i, items(before)) for i, before in items(needs)])
     if start and not order:
         raise Unsupported(f'{piece.name}: the world is changed before something else looks at it')
-    for b in (d.boxes[i] for i in order):
+    for b in (d.boxes[i - 1] for i in order):
         if isinstance(constant(b[0]), int):
             continue
         name, args, outs = b
