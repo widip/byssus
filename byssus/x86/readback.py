@@ -1024,6 +1024,10 @@ class Reader:
         """Whether it holds, if that is known on this way."""
         head, _, inner = self.t.nodes[test]
         test = inner[0] if head == 'not' else test
+        kind, _, args = self.t.nodes[self.plain(w, test)]
+        a, b = [self.t.value(x) for x in args] if kind in ('eq', 'lt') else (None, None)
+        if a is not None and b is not None:      # two numbers: the other side can't run
+            return (signed(a, 64) == signed(b, 64) if kind == 'eq' else signed(a, 64) < signed(b, 64)) != (head == 'not')
         found = next((yes for t, yes in w.holds.items() if self.equal(w, t, test)), None)
         return found if found is None else found != (head == 'not')
 

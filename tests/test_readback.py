@@ -108,3 +108,28 @@ def main = two.arguments ; (cons ; f) * id ; print.value
 """)
     assert main(['compile', str(tmp_path / 'equal.chyp')]) == 0
     assert 'NOT read' not in capfd.readouterr().out
+
+
+def test_the_side_of_a_test_that_can_never_run(compiled, tmp_path, capfd):
+    """`f.lone` goes on in `f` with a number, so there `1 = 0` is asked. The reader once followed the side where it holds, and refused this program, which is right."""
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    (tmp_path / 'lone.chyp').write_text("""import lib.process
+gen quote.f.pair : 0 -> 1
+gen quote.f.number : 0 -> 1
+gen quote.f.end : 0 -> 1
+gen quote.f.lone : 0 -> 1
+gen quote.grow.more : 0 -> 1
+gen quote.grow.end : 0 -> 1
+def grow = copy ; (n.0 * id ; lt) * id ; (id * quote.grow.more * quote.grow.end ; ite) * id ; run
+def grow.end = id
+def grow.more = copy ; (id * n.1 ; sub ; grow) * (id * n.2 ; sub ; grow) ; cons
+def f = copy ; ((fst ; pairp) * quote.f.pair * quote.f.number ; ite) * id ; run
+def f.pair = unpair ; unpair * id ; id * cons ; cons ; f
+def f.number = copy ; ((snd ; pairp) * quote.f.lone * quote.f.end ; ite) * id ; run
+def f.end = fst
+def f.lone = snd ; unpair ; pairp * id ; cons ; f
+def main = one.argument ; (grow ; copy ; cons ; f) * id ; print.value
+""")
+    assert main(['compile', str(tmp_path / 'lone.chyp')]) == 0
+    out = capfd.readouterr().out
+    assert 'do what their diagrams say' in out and not [n for l in out.splitlines() if 'NOT read' in l for n in l.split(': ')[-1].split(', ') if n == 'f']
