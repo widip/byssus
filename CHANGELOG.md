@@ -49,14 +49,14 @@ with proofs for the steps that changed it.
   `--page` in the browser with the mouse. Every step goes through `byssus check` like any other.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
   can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
-- `theorems/`: a library of pure mathematics in Chyp, 146 theories and 3,090 theorems, in 13,614 steps. New: sums of any length, (A B) C = A (B C) for matrices of any size over any ring, prime
-  numbers, arrays with any number of axes, groups, rings, lattices and categories from one definition each, and the laws of a computer, kept by two languages: byssus's programs and lists of clauses as in Prolog.
-- **44 known theorems are granted there: assumed, not proved by us.** Each has a file in `theorems/granted` with its source, what we have read of it, and a proof in another prover if there is one. All of
-  them are proved elsewhere; none is a conjecture. Together they are 270 rules. `tools/check.py` in `theorems/` says which theorems rest on which of them, and our tests try them on real values.
+- `theorems/`: a library of pure mathematics in Chyp, 163 theories and 3,477 theorems, in 15,126 steps. New: sums of any length, (A B) C = A (B C) for matrices of any size over any ring, prime
+  numbers up to quadratic reciprocity, polynomial time and NP, arrays with any number of axes, groups, rings, lattices and categories from one definition each, and the laws of a computer, kept by two languages: byssus's programs and lists of clauses as in Prolog.
+  `tools/shorten.py` there shortens proofs that mostly copy and reorder.
+- **55 known theorems and one conjecture are granted there: assumed, not proved by us.** Each has a file in `theorems/granted` with its source, what we have read of it, and a proof in another prover if there is one. The
+  55 are proved elsewhere. **The conjecture is Goldbach's, which is only believed: nobody has proved it.** Only `primes/goldbach_follows` rests on it, and the check says so. Together they are 333 rules. `tools/check.py` in `theorems/` says which theorems rest on which of them, and our tests try them on real values.
   For 13 we have a proof of our own, at least in part. byssus uses none of them: they are only in `theorems/`, which the package doesn't import.
 - What a granted theorem saves: that 2^31 - 1 is prime takes 93,796 steps by trying divisors, and 91 with the test of Lucas and Lehmer granted. Erdos problem 1196 is stated and derived from three granted facts
   of the paper that solved it.
-  `tools/shorten.py` there shortens proofs that mostly copy and reorder.
 - `theorems/worlds`: programs that carry a state, such as memory, files or what was printed. A step on a part is a step on the whole, and steps on
   separate parts can change order. That Linux keeps the laws about files is assumed: they are tested on real files, not proved.
 - `theorems/unification` proves that `unify` gives the most general answer, in 2,119 steps, up to eight of the granted theorems, such as Robinson's about the first difference of two terms. That
