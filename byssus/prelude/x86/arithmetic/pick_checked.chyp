@@ -22,18 +22,42 @@ def x86.addq.jo  = both ; (x86.addq  ; answer) * add ; agree
 def x86.subq.jo  = both ; (x86.subq  ; answer) * (sw ; sub) ; agree
 def x86.imulq.jo = both ; (x86.imulq ; answer) * mul ; agree
 
-rule pick_add : add ; fits = sw ; x86.addq.jo
+rewrite pick_add : add ; fits
+  = add ; copy ; (n.64 * id ; wrap) * id ; agree by fits_def
+  = copy * copy ; id * sw * id ; (n.64 * add ; wrap) * add ; agree by simp(+nodefs, copy_add)
+  = copy * copy ; id * sw * id ; x86_add64 * add ; agree by -x86_add64_def
+  = copy * copy ; id * sw[1, 2, 0] ; x86_add64 * add ; agree by -turn_add
+  = sw ; x86.addq.jo by simp(+nodefs, x86.addq.jo_def, x86.addq_def, del_n0, drop_x86_undefined, dup_x86_add64, drop_x86_add64, copy_assoc, copy_del_l)
 rewrite pick_sub : sub ; fits
   = n.64 * copy * copy ; id * id * sw * id ; id * sub * sub ; wrap * id ; agree by simp(+nodefs, fits_def, copy_sub)
   = sw ; x86.subq.jo by simp(+nodefs, x86.subq.jo_def, x86.subq_def, x86_sub64_def, del_n0, dup_wrap, drop_wrap, dup_n.64, copy_sub, drop_n.64, del_sub, copy_assoc, copy_del_l)
-rule pick_mul : mul ; fits = sw ; x86.imulq.jo
+rewrite pick_mul : mul ; fits
+  = mul ; copy ; (n.64 * id ; wrap) * id ; agree by fits_def
+  = copy * copy ; id * sw * id ; (n.64 * mul ; wrap) * mul ; agree by simp(+nodefs, copy_mul)
+  = copy * copy ; id * sw * id ; x86_mul64 * mul ; agree by -x86_mul64_def
+  = copy * copy ; id * sw[1, 2, 0] ; x86_mul64 * mul ; agree by -turn_mul
+  = sw ; x86.imulq.jo by simp(+nodefs, x86.imulq.jo_def, x86.imulq_def, drop_x86_undefined, copy_assoc, copy_del_l)
 
 # --- a sum or difference that is cut to 64 bits is what the instruction computes
 rewrite pick_add_wrap : n.64 * add ; wrap
   = sw ; x86.addq ; answer by simp(+nodefs, x86.addq_def, x86_add64_def, del_n0, drop_x86_undefined, dup_wrap, drop_wrap, dup_n.64, copy_add, drop_n.64, del_add, copy_assoc, copy_del_l, copy_del_r)
-rule pick_sub_wrap : n.64 * sub ; wrap = sw ; x86.subq ; answer
+rewrite pick_sub_wrap : n.64 * sub ; wrap
+  = x86_sub64 by -x86_sub64_def
+  = sw ; x86.subq ; answer by simp(+nodefs, x86.subq_def, del_n0, dup_x86_sub64, drop_x86_sub64, copy_assoc, copy_del_l, copy_del_r)
 
 # --- operands that may change places. Used where that saves an instruction: a constant can be a
 # source, but not a destination.
-rule turn_add_jo : sw ; x86.addq.jo  = x86.addq.jo
-rule turn_mul_jo : sw ; x86.imulq.jo = x86.imulq.jo
+rewrite turn_add_jo : sw ; x86.addq.jo
+  = copy * copy ; id * sw[1, 2, 0] ; x86_add64 * add ; agree by simp(+nodefs, x86.addq.jo_def, x86.addq_def, del_n0, drop_x86_undefined, dup_x86_add64, drop_x86_add64, copy_assoc, copy_del_l)
+  = copy * copy ; id * sw * id ; x86_add64 * add ; agree by turn_add
+  = copy * copy ; id * sw * id ; (n.64 * add ; wrap) * add ; agree by x86_add64_def
+  = copy * copy ; sw[2, 0, 1] * id ; (n.64 * add ; wrap) * add ; agree by -turn_add
+  = copy * copy ; sw[2, 0, 1] * id ; x86_add64 * add ; agree by -x86_add64_def
+  = x86.addq.jo by simp(+nodefs, x86.addq.jo_def, x86.addq_def, del_n0, drop_x86_undefined, dup_x86_add64, drop_x86_add64, copy_assoc, copy_del_l)
+rewrite turn_mul_jo : sw ; x86.imulq.jo
+  = copy * copy ; id * sw[1, 2, 0] ; x86_mul64 * mul ; agree by simp(+nodefs, x86.imulq.jo_def, x86.imulq_def, drop_x86_undefined, copy_assoc, copy_del_l)
+  = copy * copy ; id * sw * id ; x86_mul64 * mul ; agree by turn_mul
+  = copy * copy ; id * sw * id ; (n.64 * mul ; wrap) * mul ; agree by x86_mul64_def
+  = copy * copy ; sw[2, 0, 1] * id ; (n.64 * mul ; wrap) * mul ; agree by -turn_mul
+  = copy * copy ; sw[2, 0, 1] * id ; x86_mul64 * mul ; agree by -x86_mul64_def
+  = x86.imulq.jo by simp(+nodefs, x86.imulq.jo_def, x86.imulq_def, drop_x86_undefined, copy_assoc, copy_del_l)

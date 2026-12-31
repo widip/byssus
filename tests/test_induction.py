@@ -152,3 +152,23 @@ rewrite u : id * quote.f * id * id ; id * del * del * nat ; run
     r = check_file(str(folder / 'x.chyp'))
     assert not r.ok
     assert any('induction_nat only holds for programs that end' in m for _, _, m in r.errors), r.errors
+
+
+def test_also_in_an_imported_file(folder):
+    """`check` forgets the diagrams of an imported proof once its steps hold. This question needs them."""
+    split = """copy * copy * copy * copy ; sw[1, 3, 5, 0, 2, 4] * id * id ; copy * copy * id * nat.where * nat ; id * sw[1, 3, 4, 2, 0] * id"""
+    split += " ; id * id * id * nat * id * id * copy ; id * id * id * id * id * sw * id ; nat.holds * run * run ; ite"
+    left = 'id * quote.f * id * id'
+    (folder / 'x.chyp').write_text(f"""import lib.category.numbers.induction
+gen f : 1 -> 1
+gen quote.f : 0 -> 1
+def f = id * n.1 ; add ; f
+rewrite u : {left} ; id * del * del * nat ; run
+  = {left} ; {split} by induction_nat
+  = {left} ; {split} by refl
+""")
+    (folder / 'y.chyp').write_text(f"import x\nrewrite v : {left} ; id * del * del * nat ; run\n  = {left} ; {split} by u\n")
+    for name in 'x.chyp', 'y.chyp':
+        r = check_file(str(folder / name))
+        assert not r.ok and all(p.ok for p in r.proofs)
+        assert any('induction_nat only holds for programs that end' in m for _, _, m in r.errors), r.errors

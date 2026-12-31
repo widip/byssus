@@ -7,6 +7,9 @@ steps. A move is one use of one rule, forwards or backwards, found by Chyp's own
 from __future__ import annotations
 
 import argparse
+import functools
+import os
+import re
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
@@ -92,14 +95,47 @@ def text_picture(g: Graph) -> str:
     return '\n'.join([*lines, '  out: ' + (' '.join(wire[v] for v in g.outputs()) or 'nothing')])
 
 
+HELPERS = re.compile(r'^# Helpers(?:, except ([^:]*))?:', re.M)      # at the top of a library file with laws that are there for the proofs of other files
+IMPORT = re.compile(r'^import\s+([\w.]+)', re.M)
+
+
+@functools.lru_cache(maxsize=None)
+def top(path: str) -> tuple[Optional[set[str]], list[str]]:
+    """The laws that a file of helpers offers all the same (None: this is no such file), and what the file imports."""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    mark = HELPERS.search(text, 0, 4000)
+    return set(re.split(r',\s*', mark[1] or '')) if mark else None, IMPORT.findall(text)
+
+
+def offered(w: Work) -> set[str]:
+    """The rules that `moves` shows without being asked. Those of a file of helpers, and of what only such files import, are left out,
+    unless the program itself imports the file."""
+    st = w.prog.state
+    todo, seen = [(w.prog.path, True)], set()
+    while todo:
+        path, named = todo.pop()
+        if path in seen or top(path)[0] is not None and not named:
+            continue
+        seen.add(path)
+        todo += [(q, path == w.prog.path) for q in map(st.module_path, top(path)[1]) if os.path.exists(q)]
+    out = set()
+    for name in st.rules:
+        path = (st.where.get(name) or st.first.get(name) or st.first.get(name.removesuffix('_def')) or ('', 0))[0]
+        if not path or path in seen or name in (top(path)[0] or ()):
+            out.add(name)
+    return out
+
+
 def moves(w: Work, near: Iterable[int] = (), only: Iterable[str] = (), anywhere: bool = False) -> list[Move]:
     """Every use of a rule that the proof may use here, each result once. `near`: only those that replace all these
     boxes. A side that is only wires fits on every wire, so such a rule is left out unless it is named, or `anywhere`."""
     st, number = w.prog.state, numbered(w.now)
     near, only = set(near), set(only)
     out: list[Move] = []
+    shown = offered(w)
     for name, sequence in st.rule_sequence.items():
-        if sequence >= w.sequence or name not in st.rules:
+        if sequence >= w.sequence or name not in st.rules or name not in shown and not {name, '-' + name} & only:
             continue
         for back in (False, True):
             expr = '-' * back + name

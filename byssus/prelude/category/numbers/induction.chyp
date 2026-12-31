@@ -17,6 +17,7 @@
 # They need programs that end, and `byssus check` looks for that: name h, k and g in the proof, as quote.something.
 import lib.pure.wires
 import lib.laws
+import lib.category.numbers.whole
 
 gen quote.nat.where.stop : 0 -> 1
 gen nat.where.from : 1 -> 1
@@ -37,6 +38,16 @@ gen quote.list.where.none : 0 -> 1
 def nat = n.0 * copy * n.0 ; lt * id * id ; ite
 def succ = id * n.1 ; add
 # h, g, m -> 1 if h(m + 1) = g(m . h(m))
+rewrite dup_nat : nat ; copy
+  = n.0 * n.0 * n.0 * copy * n.0 ; id * id * sw * sw ; id * lt * id * id * copy ; sw * id * sw[1, 2, 0] ; id * id * lt * copy * id ; id * sw[2, 0, 1] * id * id ; ite * ite by simp(+nodefs, nat_def, copy_ite, copy_lt, copy_n0, copy_assoc)
+  = n.0 * n.0 * n.0 * copy * n.0 ; id * sw[2, 0, 1] * sw ; lt * id * id * id * copy ; id * sw[3, 0, 2, 1] * id ; ite * id * id * copy ; id * id * sw * id ; id * lt * id * id ; id * id * sw ; id * ite by copy_swap
+  = copy ; nat * nat by simp(+nodefs, nat_def, copy_assoc)
+rewrite drop_nat : nat ; del
+  = del by simp(+nodefs, nat_def, del_ite, del_lt, del_n0, copy_del_l)
+rewrite dup_succ : succ ; copy
+  = copy ; succ * succ by simp(+nodefs, succ_def, copy_add, copy_n1)
+rewrite drop_succ : succ ; del
+  = del by simp(+nodefs, succ_def, del_add, del_n1, copy_del_r)
 def nat.step = copy * id * copy ; id * sw[2, 1, 0] * id ; id * succ * id * id * copy ; id * id * id * sw[2, 0, 1] ; run * id * id * run ; id * id * cons ; id * run ; eq
 # h, k, g, m -> 1 if both do
 def nat.steps = id * id * copy * copy ; id * sw[1, 3, 0, 2] * id ; nat.step * nat.step ; mul
@@ -76,10 +87,47 @@ rule induction_list : sw * sw ; del * run * del
   = copy * copy * copy * copy ; sw[1, 3, 0, 2] * id * sw * id ; copy * copy * list.where * id * copy ; id * sw[1, 4, 3, 5, 2, 0] * id ; id * id * id * copy * list.end * id * id * copy ; id * id * id * id * sw * id * sw * id ; id * id * id * fst * id * snd * run * run ; id * id * id * sw * id * id * id ; list.holds * id * id ; ite
 
 # ------------------------------------------------------------ what proofs need to know besides
-rule nat_nat   : nat ; nat = nat
-rule zero_nat  : n.0 ; nat = n.0
+rewrite nat_nat : nat ; nat
+  = nat ; copy ; (n.0 * id ; lt) * id * n.0 ; ite by nat_def
+  = copy ; (n.0 * nat ; lt) * nat * n.0 ; ite by simp(+nodefs, dup_nat)
+  = (copy ; copy * id) ; (n.0 * ((n.0 * id ; lt) * id * n.0 ; ite) ; lt) * nat * n.0 ; ite by nat_def
+  = (copy ; id * copy) ; (n.0 * ((n.0 * id ; lt) * id * n.0 ; ite) ; lt) * nat * n.0 ; ite by simp(+nodefs, copy_assoc)
+  = (copy ; id * copy) ; n.0 * id * id * id ; copy * id * id * id ; sw[2, 0, 3, 1] * id ; ((n.0 * id ; lt) * lt * (id * n.0 ; lt) ; ite) * nat * n.0 ; ite by ite_less
+  = (copy ; id * copy) ; ((n.0 * id ; lt) * (n.0 * id ; lt) * (n.0 * n.0 ; lt) ; ite) * nat * n.0 ; ite by simp(+nodefs, copy_n0)
+  = (copy ; id * copy) ; ((n.0 * id ; lt) * (n.0 * id ; lt) * n.0 ; ite) * nat * n.0 ; ite by fact.lt_0_0
+  = (copy ; id * copy) ; (n.0 * id ; lt) * id * id ; copy * id * id ; id * sw * id ; (id * (n.0 * id ; lt) * id ; ite) * nat * n.0 ; ite by -ite_zero_else
+  = (copy ; id * (copy ; id * copy)) ; id * sw * id ; ((n.0 * id ; lt) * (n.0 * id ; lt) * (n.0 * id ; lt) ; ite) * nat * n.0 ; ite by simp(+nodefs, copy_lt, copy_n0, copy_assoc)
+  = (copy ; id * (copy ; id * copy)) ; ((n.0 * id ; lt) * (n.0 * id ; lt) * (n.0 * id ; lt) ; ite) * nat * n.0 ; ite by copy_swap
+  = (copy ; id * copy) ; sw * id ; (n.0 * id ; lt) * id * id ; copy * id * id ; sw[2, 0, 1] * id ; ((n.0 * id ; lt) * id * id ; ite) * nat * n.0 ; ite by simp(+nodefs, copy_lt, copy_n0, copy_assoc)
+  = (copy ; id * copy) ; (n.0 * id ; lt) * id * id ; del * id * id ; (n.0 * id ; lt) * nat * n.0 ; ite by ite_same
+  = copy ; (n.0 * id ; lt) * nat * n.0 ; ite by simp(+nodefs, del_lt, del_n0, copy_del_l)
+  = (copy ; id * copy) ; (n.0 * id ; lt) * ((n.0 * id ; lt) * id * n.0 ; ite) * n.0 ; ite by nat_def
+  = copy ; (n.0 * id ; lt) * id ; copy * id ; id * (id * id * n.0 ; ite) * n.0 ; ite by simp(+nodefs, copy_lt, copy_n0, copy_assoc)
+  = copy ; n.0 * id * id ; del * id * id ; (n.0 * id ; lt) * id * n.0 ; ite by ite_then_then
+  = copy ; (n.0 * id ; lt) * id * n.0 ; ite by simp(+nodefs, del_n0)
+  = nat by -nat_def
+rewrite zero_nat : n.0 ; nat
+  = n.0 ; copy ; (n.0 * id ; lt) * id * n.0 ; ite by nat_def
+  = (n.0 * n.0 ; lt) * n.0 * n.0 ; ite by simp(+nodefs, copy_n0)
+  = n.0 ; copy ; (n.0 * n.0 ; lt) * id * id ; ite by simp(+nodefs, copy_n0)
+  = (n.0 * n.0 ; lt) ; del ; n.0 by ite_same
+  = n.0 by simp(+nodefs, del_lt, del_n0)
 rule succ_more : nat ; succ ; n.0 * id ; lt = del ; n.1
-rule succ_back : nat ; succ ; id * n.1 ; sub = nat
+rewrite nat_plain : nat ; id * n.0 ; add
+  = n.0 * nat ; add by -turn_add
+  = copy ; n.0 * ((n.0 * id ; lt) * id * n.0 ; ite) ; add by nat_def
+  = copy ; ((n.0 * id ; lt) * id * n.0 ; ite) * n.0 ; add by -turn_add
+  = copy ; n.0 * id * id ; copy * id * id ; sw[2, 3, 0, 1] ; (n.0 * id ; lt) * add * (n.0 * id ; add) ; ite by ite_add
+  = copy ; (n.0 * id ; lt) * (id * n.0 ; add) * (n.0 * n.0 ; add) ; ite by simp(+nodefs, copy_n0)
+  = copy ; (n.0 * id ; lt) * (id * n.0 ; add) * n.0 ; ite by fact.add_0_0
+  = copy ; (n.0 * id ; lt) * id * n.0 ; ite by positive_number
+  = nat by -nat_def
+rewrite succ_back : nat ; succ ; id * n.1 ; sub
+  = (nat * n.1 ; add) * n.1 ; sub by succ_def
+  = (nat * n.1 ; add) * (n.1 * n.m1 ; mul) ; add by sub_is_add
+  = nat * (n.1 * (n.1 * n.m1 ; mul) ; add) ; add by -regroup_add
+  = nat * (n.1 * n.1 ; sub) ; add by -sub_is_add
+  = nat * n.0 ; add by fact.sub_1_1
+  = nat by nat_plain
 rule end_pairp : list.end ; pairp = del ; n.0
-rule eq_same   : copy ; eq = del ; n.1
 rule one_one   : n.1 * n.1 ; mul = n.1

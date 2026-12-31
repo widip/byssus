@@ -62,6 +62,7 @@ def get(path: str) -> Any:
     try:
         with open(path, 'rb') as f:
             found = pickle.load(f)
+        gc.freeze()             # nor later on
         os.utime(path)
         return found
     except Exception:           # not there, cut short, or not to be read: work it out

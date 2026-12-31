@@ -72,7 +72,7 @@ def test_search_and_while(call):
 
 @pytest.mark.parametrize('name, proved', [
     ('pure/texts', 14), ('pure/fixpoint', 3), ('pure/choice', 8), ('pure/numbers', 7), ('pure/again', 5), ('pure/type_number', 6), ('pure/induction', 7),
-    ('pure/recursion', 6), ('pure/arithmetic', 4), ('pure/search', 7), ('pure/loops', 7), ('machine/laws', 0), ('machine/meaning', 5)])
+    ('pure/recursion', 6), ('pure/arithmetic', 4), ('pure/search', 7), ('pure/loops', 7), ('machine/laws', 1), ('machine/meaning', 5)])
 def test_the_laws(name, proved, tmp_path):
     (tmp_path / 'lib').symlink_to(PRELUDE)
     r = check_file(str(shutil.copy(f'{PRELUDE}/{name}.chyp', tmp_path)))

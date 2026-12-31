@@ -18,13 +18,15 @@ from .kernel.graph import Graph
 from .kernel.matcher import find_iso
 from .kernel.parts import ApplyTacticPart, RewritePart
 from .kernel.rule import Rule
-from .loader import LIBRARY, PRIMS, Loaded, ProgramError, StepReport, Translator, check_imported, check_proofs, constant, load, prim_name, used_rules
+from .loader import LIBRARY, PRIMS, Loaded, ProgramError, StepReport, Translator, check_imported, check_proofs, constant, load, named, prim_name, used_rules
+from .proved import Proved
 from .runtime import Runtime, RunError, Stopped, _poke
 from .specialize import PRELUDE
 from .values import Name, show_inputs, show_value
 
 PROOF_SUFFIX = '_proof.chyp'
 RUNS = 60                 # of a rule, on inputs of any form
+ALIKE = 300               # and on few values, given more than once, with pairs and symbols among them
 NEAR = 2000               # and on numbers near the ones in the rule: a false rule is often false only there
 SECONDS = 1.0             # for one input
 AGAIN = 5.0               # for the side that gave nothing in that time while the other did: a busy machine can stop for a second
@@ -58,7 +60,8 @@ def chyp_files(target: str) -> list[str]:
     return found
 
 
-def check_file(path: str, prog: Optional[Loaded] = None) -> FileReport:
+def check_file(path: str, prog: Optional[Loaded] = None, again: bool = True) -> FileReport:
+    """Without `again`, proofs of byssus's own library that held before are not checked once more (proved.py)."""
     prog = prog or load(path)
     # A diagram with undefined boxes is fine to reason about; it only cannot run.
     rep = FileReport(path)
@@ -67,17 +70,21 @@ def check_file(path: str, prog: Optional[Loaded] = None) -> FileReport:
     if prog.state.errors:
         return rep
     rep.proofs = check_proofs(prog.state)
-    used, theorems = used_rules(prog.state)       # reads the proofs that this file uses, so there can be more errors
+    before = None if again else Proved(prog.state, ours)
+    prog.state.at_once = True
+    used, theorems = used_rules(prog.state, before and before.rests)       # reads the proofs that this file uses, so there can be more errors
     known = {(e[1], e[2]) for e in rep.errors}
     for f, line, msg in prog.state.errors:
         if (line, msg) not in known and not any(p.line == line and not p.ok for p in rep.proofs):
             rep.errors.append((f, line, msg))
-    for p in check_imported(prog.state, theorems):
+    for p in check_imported(prog.state, theorems) if before is None else before.check(theorems, lambda n: ordinary(prog, n)):
         if not p.ok:
             rep.errors.append((prog.state.where[p.name][0], p.line, f'{p.name}, which this file uses, is not proved: {p.detail}'))
-    judge_rules(prog, rep, used)
+    judge_rules(prog, rep, used, before)
     rep.assumed += believed(prog, used, theorems)
-    judge_endings(prog, rep, used)
+    judge_endings(prog, rep, used if before is None else used - before.rests.keys() | set(prog.state.stated) & used)
+    if before is not None:
+        before.keep()
     if path.endswith(PROOF_SUFFIX):
         link(prog, rep)
     return rep
@@ -85,13 +92,13 @@ def check_file(path: str, prog: Optional[Loaded] = None) -> FileReport:
 
 # ------------------------------------------------------------ rules taken on trust
 
-def believed(prog: Loaded, used: set[str], theorems: list[str]) -> list[str]:
+def believed(prog: Loaded, used: set[str], theorems: list[str], own: bool = True) -> list[str]:
     """The defs of Linux calls and C functions that these proofs open. Such a def says what the box gives where there is no Linux and no library,
     so what is proved with it may be false for a native program."""
     from .x86.pieces import outside
     found = {n for n in used if n.endswith('_def') and outside(n[:-4])}
     todo: list[str] = []                         # simp opens every def that it meets, without naming it
-    for p in chain(prog.state.parts, *(prog.state.steps_of(n) for n in theorems)):
+    for p in chain(prog.state.parts if own else [], *(prog.state.steps_of(n) for n in theorems)):
         if isinstance(p, (RewritePart, ApplyTacticPart)) and p.tactic == 'simp' and '+nodefs' not in p.tactic_args:
             rule = prog.state.rules.get(p.name)
             graphs = [g for g in (p.lhs, p.rhs, rule and rule.lhs, rule and rule.rhs) if g]
@@ -105,7 +112,7 @@ def believed(prog: Loaded, used: set[str], theorems: list[str]) -> list[str]:
     return sorted(found | {f'{b}_def' for b in seen if outside(b)})
 
 
-def judge_rules(prog: Loaded, rep: FileReport, used: set[str]) -> None:
+def judge_rules(prog: Loaded, rep: FileReport, used: set[str], before: Optional[Proved] = None) -> None:
     """Rules are axioms. Sort the ones stated in this file, and those of imported files that its
     proofs use: true by their form, confirmed by running both sides, refuted, or simply assumed."""
     here = {n for n in prog.state.stated if prog.state.where[n][0] == prog.path}
@@ -127,7 +134,7 @@ def judge_rules(prog: Loaded, rep: FileReport, used: set[str]) -> None:
             continue
         if name not in here | used:
             continue
-        verdict, detail = tried(prog, rt, name)
+        verdict, detail = tried(prog, rt, name, before)
         if verdict == 'unknown' and (says := boxes_given(rule, given)):
             verdict, detail = with_meanings(prog, rule, given)
             detail += f' (rule {given[says[0]].name} already says what {says[0]} is)'
@@ -189,13 +196,20 @@ def ours(path: str) -> bool:
 TRIED: dict[Any, tuple[str, str]] = {}          # what came out for a rule, because many files use the same ones, or copies of them
 
 
-def tried(prog: Loaded, rt: Runtime, name: str) -> tuple[str, str]:
+def tried(prog: Loaded, rt: Runtime, name: str, before: Optional[Proved] = None) -> tuple[str, str]:
     """try_rule, once for the same rule with the same definitions, wherever they are written."""
     rule = prog.state.rules[name]
     key = whole(prog, rule)
     if key not in TRIED:
-        TRIED[key] = try_rule(prog, rt, rule)
+        TRIED[key] = ('held', '') if before is not None and before.did_hold(name, key) else try_rule(prog, rt, rule)
+        if before is not None and TRIED[key][0] == 'held':
+            before.holds(name, key)
     return TRIED[key]
+
+
+def ordinary(prog: Loaded, theorem: str) -> bool:
+    """A proof that opens no def of a Linux call or a C function, and uses no rule that runs a program on one side only: `believed` and `judge_endings` have nothing to say about it"""
+    return not believed(prog, set(), [theorem], own=False) and not one_sided(prog, set(named(prog.state.steps_of(theorem))))
 
 
 def whole(prog: Loaded, rule: Rule) -> tuple[Any, ...]:
@@ -383,6 +397,16 @@ def near(rng: random.Random, numbers: list[int], n: int, runs: int) -> Iterator[
         yield given
 
 
+def alike(rng: random.Random, n: int, runs: int) -> Iterator[list[Any]]:
+    """Inputs taken from one to three values, pairs and symbols among them. Equal inputs are rare in `samples`, and `near` has mostly numbers; a rule such
+    as "from u to u there is only u" is false only for two equal pairs, because a box for numbers reads a pair as 0."""
+    small = [0, 0, 0, 1, 1, -1, 2, 3]
+    forms = [(1, 2), (2, 1), (0, 0), (1, 0), ('a', 'b'), ((1, 2), 0), (0, (1, 2)), 'a', 'b']
+    for _ in range(runs):
+        pool = [rng.choice(small if rng.random() < 0.5 else forms) for _ in range(rng.randint(1, 3))]
+        yield [rng.choice(pool) for _ in range(n)]
+
+
 def packed(args: list[Any]) -> Any:
     x: Any = args[-1] if args else 0
     for a in reversed(args[:-1]):
@@ -424,7 +448,7 @@ def try_rule(prog: Loaded, rt: Runtime, rule: Rule, runs: int = RUNS, close: int
     endless = ''
     inputs: Iterator[list[Any]] = (list(samples(rng, n)) for _ in range(runs if n else 1))
     if n:
-        inputs = chain(inputs, near(random.Random(1), numbers_in(prog, rule), n, close))
+        inputs = chain(inputs, alike(random.Random(3), n, ALIKE), near(random.Random(1), numbers_in(prog, rule), n, close))
     for args in inputs:
         x = packed(args)
         try:
@@ -693,7 +717,7 @@ def judge_endings(prog: Loaded, rep: FileReport, used: set[str]) -> None:
     for f, p in steps:
         for rule in [str(a) for a in p.tactic_args if str(a).removeprefix('-') in one]:
             meaning = st.rules[rule.removeprefix('-')]
-            why = next((why for g in sides(p) if (why := ends.one_side(g, meaning))), '')
+            why = next((why for g in st.sides(p) if (why := ends.one_side(g, meaning))), '')
             if not why:
                 continue
             if is_run_ite(meaning):
@@ -707,12 +731,8 @@ def judge_endings(prog: Loaded, rep: FileReport, used: set[str]) -> None:
             rep.errors.append((*st.where[name], f'{name} uses run_ite, and one of its sides runs both programs that an `ite` chooses from: '
                                'that one may never end where the other side does'))
     for f, p in parts if lazy else []:
-        if any(ends.chosen(g) for g in sides(p)) and (why := next((why for g in sides(p) if (why := ends.thrown_away(g))), '')):
+        if any(ends.chosen(g) for g in st.sides(p)) and (why := next((why for g in st.sides(p) if (why := ends.thrown_away(g))), '')):
             rep.errors.append((f, p.line, 'this step erases what an `ite` or a `del` does not need, but it may never end: it ' + why))
-
-
-def sides(p: RewritePart | ApplyTacticPart) -> list[Graph]:
-    return [g for g in (getattr(p, 'lhs', None), getattr(p, 'rhs', None)) if g is not None]
 
 
 def meant(label: str) -> str:

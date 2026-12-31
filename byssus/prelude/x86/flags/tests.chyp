@@ -12,17 +12,45 @@ rewrite choose_1 : n.1 * id * id ; x86_choose
 # --- a value that is only good if another one is, and choosing the other way round
 rewrite if_set : x86_if_set
   = del * id by x86_if_set_def
-rule choose_not : x86_not * id * id ; x86_choose = id * sw ; x86_choose
+rewrite choose_not : x86_not * id * id ; x86_choose
+  = x86_not * id * id ; ite by x86_choose_def
+  = (id * n.0 ; eq) * id * id ; ite by x86_not_def
+  = id * sw ; ite by ite_swap
+  = id * sw ; x86_choose by -x86_choose_def
 rewrite ite_not : x86_not * id * id ; ite
   = x86_not * id * id ; x86_choose by -x86_choose_def
   = id * sw ; x86_choose by choose_not
   = id * sw ; ite by x86_choose_def
 
 # --- testing the last bit
-rule bit_low8 : x86_low8 * n.1 ; x86_and = id * n.1 ; x86_and
-rule bit_zero8 : x86_zero8 * n.1 ; x86_and = id * n.1 ; x86_and
-rule zero8_bit : id * n.1 ; x86_and ; x86_zero8 = id * n.1 ; x86_and
-rule low8_bit : id * n.1 ; x86_and ; x86_low8 = id * n.1 ; x86_and
+rewrite bit_low8 : x86_low8 * n.1 ; x86_and
+  = x86_low8 * n.1 ; band by x86_and_def
+  = (n.8 * id ; wrap) * n.1 ; band by x86_low8_def
+  = (n.8 * id ; wrap) * n.2 ; mod by mask_1
+  = id * n.2 ; mod by bit_cut8
+  = id * n.1 ; band by -mask_1
+  = id * n.1 ; x86_and by -x86_and_def
+rewrite bit_zero8 : x86_zero8 * n.1 ; x86_and
+  = x86_zero8 * n.1 ; band by x86_and_def
+  = (id * n.256 ; mod) * n.1 ; band by x86_zero8_def
+  = (id * n.256 ; mod) * n.2 ; mod by mask_1
+  = id * n.2 ; mod by bit_plain8
+  = id * n.1 ; band by -mask_1
+  = id * n.1 ; x86_and by -x86_and_def
+rewrite zero8_bit : id * n.1 ; x86_and ; x86_zero8
+  = (id * n.1 ; band) ; x86_zero8 by x86_and_def
+  = (id * n.2 ; mod) ; x86_zero8 by mask_1
+  = (id * n.2 ; mod) * n.256 ; mod by x86_zero8_def
+  = id * n.2 ; mod by bit_plain
+  = id * n.1 ; band by -mask_1
+  = id * n.1 ; x86_and by -x86_and_def
+rewrite low8_bit : id * n.1 ; x86_and ; x86_low8
+  = (id * n.1 ; band) ; x86_low8 by x86_and_def
+  = (id * n.2 ; mod) ; x86_low8 by mask_1
+  = n.8 * (id * n.2 ; mod) ; wrap by x86_low8_def
+  = id * n.2 ; mod by bit_fits8
+  = id * n.1 ; band by -mask_1
+  = id * n.1 ; x86_and by -x86_and_def
 rewrite bit_low16 : x86_low16 * n.1 ; x86_and
   = x86_low16 * n.1 ; x86_low8 * id ; x86_and by -bit_low8
   = x86_low16 * n.1 ; x86_low8 * id ; band by x86_and_def
@@ -68,7 +96,23 @@ rewrite low64_bit : id * n.1 ; x86_and ; x86_low64
   = id * n.1 ; x86_and ; x86_low16 by low64_low16
   = id * n.1 ; x86_and by low16_bit
 # the same for any mask of 32 bits: what is left has no more bits than the mask
-rule and_short : id * x86_zero32 ; x86_and ; x86_low64 = id * x86_zero32 ; x86_and
+rewrite and_short : id * x86_zero32 ; x86_and ; x86_low64
+  = (id * x86_zero32 ; band) ; x86_low64 by x86_and_def
+  = (id * (id * n.4294967296 ; mod) ; band) ; x86_low64 by x86_zero32_def
+  = ((id * (id * n.4294967296 ; mod) ; band) * n.4294967296 ; mod) ; x86_low64 by -and_plain32
+  = ((id * (id * n.4294967296 ; mod) ; band) ; x86_zero32) ; x86_low64 by -x86_zero32_def
+  = ((id * x86_zero32 ; band) ; x86_zero32) ; x86_low64 by -x86_zero32_def
+  = ((id * x86_zero32 ; x86_and) ; x86_zero32) ; x86_low64 by -x86_and_def
+  = ((id * x86_zero32 ; x86_and) * n.4294967296 ; mod) ; x86_low64 by x86_zero32_def
+  = n.64 * ((id * x86_zero32 ; x86_and) * n.4294967296 ; mod) ; wrap by x86_low64_def
+  = (id * x86_zero32 ; x86_and) * n.4294967296 ; mod by plain_fits_32_64
+  = (id * x86_zero32 ; x86_and) ; x86_zero32 by -x86_zero32_def
+  = (id * x86_zero32 ; band) ; x86_zero32 by x86_and_def
+  = (id * (id * n.4294967296 ; mod) ; band) ; x86_zero32 by x86_zero32_def
+  = (id * (id * n.4294967296 ; mod) ; band) * n.4294967296 ; mod by x86_zero32_def
+  = id * (id * n.4294967296 ; mod) ; band by and_plain32
+  = id * x86_zero32 ; band by -x86_zero32_def
+  = id * x86_zero32 ; x86_and by -x86_and_def
 rewrite bit_low64 : x86_low64 * n.1 ; x86_and
   = x86_low64 * n.1 ; x86_low16 * id ; x86_and by -bit_low16
   = x86_low64 * n.1 ; x86_low16 * id ; band by x86_and_def
@@ -77,8 +121,32 @@ rewrite bit_low64 : x86_low64 * n.1 ; x86_and
   = id * n.1 ; x86_and by bit_low16
 
 # --- a comparison gives 0 or 1, so nothing is left to cut off
-rule zero8_equal   : x86_equal   ; x86_zero8 = x86_equal
-rule zero8_less    : x86_less    ; x86_zero8 = x86_less
+rewrite zero8_equal : x86_equal   ; x86_zero8
+  = eq ; x86_zero8 by x86_equal_def
+  = (eq * n.2 ; mod) ; x86_zero8 by -eq_mod_2
+  = (eq * n.1 ; band) ; x86_zero8 by -mask_1
+  = (x86_equal * n.1 ; band) ; x86_zero8 by -x86_equal_def
+  = (x86_equal * n.2 ; mod) ; x86_zero8 by mask_1
+  = (x86_equal * n.2 ; mod) * n.256 ; mod by x86_zero8_def
+  = x86_equal * n.2 ; mod by bit_plain
+  = x86_equal * n.1 ; band by -mask_1
+  = eq * n.1 ; band by x86_equal_def
+  = eq * n.2 ; mod by mask_1
+  = eq by eq_mod_2
+  = x86_equal by -x86_equal_def
+rewrite zero8_less : x86_less    ; x86_zero8
+  = lt ; x86_zero8 by x86_less_def
+  = (lt * n.2 ; mod) ; x86_zero8 by -lt_mod_2
+  = (lt * n.1 ; band) ; x86_zero8 by -mask_1
+  = (x86_less * n.1 ; band) ; x86_zero8 by -x86_less_def
+  = (x86_less * n.2 ; mod) ; x86_zero8 by mask_1
+  = (x86_less * n.2 ; mod) * n.256 ; mod by x86_zero8_def
+  = x86_less * n.2 ; mod by bit_plain
+  = x86_less * n.1 ; band by -mask_1
+  = lt * n.1 ; band by x86_less_def
+  = lt * n.2 ; mod by mask_1
+  = lt by lt_mod_2
+  = x86_less by -x86_less_def
 rewrite zero8_below : x86_below ; x86_zero8
   = id * n.18446744073709551616 * n.18446744073709551616 * id ; id * id * sw ; mod * mod ; lt ; x86_zero8 by x86_below_def
   = id * n.18446744073709551616 * n.18446744073709551616 * id ; id * id * sw ; mod * mod ; x86_less ; x86_zero8 by -x86_less_def

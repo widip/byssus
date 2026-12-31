@@ -1,0 +1,425 @@
+# A box after a choice is a choice between two results: if c then a else b, times d, is if c then a * d else b * d.
+#
+# One theorem says it for any program, `chosen`. It follows from two laws about programs in lib/machine/laws.chyp: a choice between two
+# programs can be run, and composed. A box gets its own law by being named as a program: see the end of this file.
+# Helpers, except comp_ite, pev_ite: `byssus moves` offers the laws of this file only where a program imports it by its name.
+import lib.pure.texts
+import lib.machine.laws
+
+# --- a choice between two values is a program, chosen by c, that takes one of them from the pair
+gen quote.chosen.first  : 0 -> 1
+gen quote.chosen.second : 0 -> 1
+def chosen.first  = fst
+def chosen.second = snd
+def chosen.by = id * quote.chosen.first * quote.chosen.second ; ite    # c -> that program
+rule run_chosen.first  : quote.chosen.first * id ; run = chosen.first
+rule run_chosen.second : quote.chosen.second * id ; run = chosen.second
+
+rewrite chosen_value : # c, a, b
+  id * cons ; chosen.by * id ; run
+  = id * cons ; id * quote.chosen.first * quote.chosen.second * id ; ite * id ; run by chosen.by_def
+  = id * cons ; id * quote.chosen.first * quote.chosen.second * copy ; id * id * sw * id ; id * run * run ; ite by run_ite
+  = id * cons ; id * copy ; id * chosen.first * (quote.chosen.second * id ; run) ; ite by run_chosen.first
+  = id * cons ; id * copy ; id * chosen.first * chosen.second ; ite by run_chosen.second
+  = id * cons ; id * copy ; id * fst * chosen.second ; ite by chosen.first_def
+  = id * cons ; id * copy ; id * fst * snd ; ite by chosen.second_def
+  = ite by unpair_cons
+
+# ------------------------------------------------------------ running a program on a choice
+# f gets the pair of d and what was chosen. That is one program, chosen by c: it takes a or b first, and then does what f does with d.
+# (Not said here: that this is the choice between running f on a and on b. That is false if f may never end on the one that is not chosen,
+# so it is only said below, for boxes that end.)
+def chosen.left  = pev ; quote.chosen.first * id ; comp
+def chosen.right = pev ; quote.chosen.second * id ; comp
+rewrite chosen : # f, d, c, a, b
+  id * id * ite ; id * cons ; run
+  = pev * ite ; run by -run_pev
+  = pev * id * cons ; id * chosen.by * id ; id * run ; run by -chosen_value
+  = pev * id * cons ; sw * id ; chosen.by * id * id ; comp * id ; run by -run_comp
+  = pev * id * cons ; sw * id ; id * quote.chosen.first * quote.chosen.second * id * id ; ite * id * id ; comp * id ; run by chosen.by_def
+  = pev * id * cons ; sw * id ; id * quote.chosen.first * quote.chosen.second * copy * id ; id * id * sw * id * id ; id * comp * comp * id ; ite * id ; run by ite_comp
+  = copy * copy * id * cons ; id * sw * id * id * id ; pev * pev * id * id ; sw[2, 0, 1, 3] ; id * (quote.chosen.first * id ; comp) * (quote.chosen.second * id ; comp) * id ; ite * id ; run by copy_pev
+  = copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * pev * id * id ; sw[2, 0, 1, 3] ; id * id * (quote.chosen.second * id ; comp) * id ; ite * id ; run by -chosen.left_def
+  = copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by -chosen.right_def
+rewrite chosen_left : # f, d, both
+  chosen.left * id ; run
+  = pev * id ; quote.chosen.first * id * id ; comp * id ; run by chosen.left_def
+  = pev * id ; id * quote.chosen.first * id ; id * run ; run by run_comp
+  = pev * chosen.first ; run by run_chosen.first
+  = pev * fst ; run by chosen.first_def
+  = id * id * fst ; id * cons ; run by run_pev
+rewrite chosen_right : # f, d, both
+  chosen.right * id ; run
+  = pev * id ; quote.chosen.second * id * id ; comp * id ; run by chosen.right_def
+  = pev * id ; id * quote.chosen.second * id ; id * run ; run by run_comp
+  = pev * chosen.second ; run by run_chosen.second
+  = pev * snd ; run by chosen.second_def
+  = id * id * snd ; id * cons ; run by run_pev
+
+# ------------------------------------------------------------ the law for each box
+# `chosen.x` is box x as a program: it gets the pair of d and the choice
+gen quote.chosen.mul : 0 -> 1
+def chosen.mul = copy ; fst * snd ; sw ; mul
+rule run_chosen.mul : quote.chosen.mul * id ; run = chosen.mul
+rule copy_chosen.mul : quote.chosen.mul ; copy = quote.chosen.mul * quote.chosen.mul
+rewrite ite_mul : # c, a, b, d
+  ite * id ; mul
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; mul by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.mul by -chosen.mul_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.mul * id ; run by -run_chosen.mul
+  = sw[3, 0, 1, 2] ; quote.chosen.mul * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.mul * id ; chosen.left) * (quote.chosen.mul * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.mul
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.mul * id * id ; chosen.left * id ; run) * (quote.chosen.mul * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.mul * id ; run) * (quote.chosen.mul * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.mul * id ; run) * (id * snd ; cons ; quote.chosen.mul * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.mul) * (id * snd ; cons ; quote.chosen.mul * id ; run) ; ite by run_chosen.mul
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.mul) * (id * snd ; cons ; chosen.mul) ; ite by run_chosen.mul
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; mul) * (id * snd ; cons ; chosen.mul) ; ite by chosen.mul_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; mul) * (id * snd ; cons ; copy ; fst * snd ; sw ; mul) ; ite by chosen.mul_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; mul) * (id * snd ; cons ; copy ; fst * snd ; sw ; mul) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; mul) * (id * snd ; sw ; mul) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * mul * mul ; ite by unpair_cons
+
+gen quote.chosen.add : 0 -> 1
+def chosen.add = copy ; fst * snd ; sw ; add
+rule run_chosen.add : quote.chosen.add * id ; run = chosen.add
+rule copy_chosen.add : quote.chosen.add ; copy = quote.chosen.add * quote.chosen.add
+rewrite ite_add : # c, a, b, d
+  ite * id ; add
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; add by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.add by -chosen.add_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.add * id ; run by -run_chosen.add
+  = sw[3, 0, 1, 2] ; quote.chosen.add * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.add * id ; chosen.left) * (quote.chosen.add * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.add
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.add * id * id ; chosen.left * id ; run) * (quote.chosen.add * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.add * id ; run) * (quote.chosen.add * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.add * id ; run) * (id * snd ; cons ; quote.chosen.add * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.add) * (id * snd ; cons ; quote.chosen.add * id ; run) ; ite by run_chosen.add
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.add) * (id * snd ; cons ; chosen.add) ; ite by run_chosen.add
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; add) * (id * snd ; cons ; chosen.add) ; ite by chosen.add_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; add) * (id * snd ; cons ; copy ; fst * snd ; sw ; add) ; ite by chosen.add_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; add) * (id * snd ; cons ; copy ; fst * snd ; sw ; add) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; add) * (id * snd ; sw ; add) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * add * add ; ite by unpair_cons
+
+gen quote.chosen.lt : 0 -> 1
+def chosen.lt = copy ; fst * snd ; lt
+rule run_chosen.lt : quote.chosen.lt * id ; run = chosen.lt
+rule copy_chosen.lt : quote.chosen.lt ; copy = quote.chosen.lt * quote.chosen.lt
+rewrite ite_less : # z, c, a, b
+  id * ite ; lt
+  = id * ite ; cons ; copy ; fst * snd ; lt by -unpair_cons
+  = id * ite ; cons ; chosen.lt by -chosen.lt_def
+  = id * ite ; cons ; quote.chosen.lt * id ; run by -run_chosen.lt
+  = quote.chosen.lt * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = copy * id * cons ; (quote.chosen.lt * id ; chosen.left) * (quote.chosen.lt * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.lt
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.lt * id * id ; chosen.left * id ; run) * (quote.chosen.lt * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.lt * id ; run) * (quote.chosen.lt * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.lt * id ; run) * (id * snd ; cons ; quote.chosen.lt * id ; run) ; ite by chosen_right
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.lt) * (id * snd ; cons ; quote.chosen.lt * id ; run) ; ite by run_chosen.lt
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.lt) * (id * snd ; cons ; chosen.lt) ; ite by run_chosen.lt
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; lt) * (id * snd ; cons ; chosen.lt) ; ite by chosen.lt_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; lt) * (id * snd ; cons ; copy ; fst * snd ; lt) ; ite by chosen.lt_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; lt) * (id * snd ; cons ; copy ; fst * snd ; lt) ; ite by unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; lt) * (id * snd ; lt) ; ite by unpair_cons
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * lt * lt ; ite by unpair_cons
+
+gen quote.chosen.lt_first : 0 -> 1
+def chosen.lt_first = copy ; fst * snd ; sw ; lt
+rule run_chosen.lt_first : quote.chosen.lt_first * id ; run = chosen.lt_first
+rule copy_chosen.lt_first : quote.chosen.lt_first ; copy = quote.chosen.lt_first * quote.chosen.lt_first
+rewrite ite_lt : # c, a, b, d
+  ite * id ; lt
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; lt by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.lt_first by -chosen.lt_first_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.lt_first * id ; run by -run_chosen.lt_first
+  = sw[3, 0, 1, 2] ; quote.chosen.lt_first * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.lt_first * id ; chosen.left) * (quote.chosen.lt_first * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.lt_first
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.lt_first * id * id ; chosen.left * id ; run) * (quote.chosen.lt_first * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.lt_first * id ; run) * (quote.chosen.lt_first * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.lt_first * id ; run) * (id * snd ; cons ; quote.chosen.lt_first * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.lt_first) * (id * snd ; cons ; quote.chosen.lt_first * id ; run) ; ite by run_chosen.lt_first
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.lt_first) * (id * snd ; cons ; chosen.lt_first) ; ite by run_chosen.lt_first
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; lt) * (id * snd ; cons ; chosen.lt_first) ; ite by chosen.lt_first_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; lt) * (id * snd ; cons ; copy ; fst * snd ; sw ; lt) ; ite by chosen.lt_first_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; lt) * (id * snd ; cons ; copy ; fst * snd ; sw ; lt) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; lt) * (id * snd ; sw ; lt) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * lt * lt ; ite by unpair_cons
+
+gen quote.chosen.eq : 0 -> 1
+def chosen.eq = copy ; fst * snd ; sw ; eq
+rule run_chosen.eq : quote.chosen.eq * id ; run = chosen.eq
+rule copy_chosen.eq : quote.chosen.eq ; copy = quote.chosen.eq * quote.chosen.eq
+rewrite ite_eq : # c, a, b, d
+  ite * id ; eq
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; eq by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.eq by -chosen.eq_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.eq * id ; run by -run_chosen.eq
+  = sw[3, 0, 1, 2] ; quote.chosen.eq * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.eq * id ; chosen.left) * (quote.chosen.eq * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.eq
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.eq * id * id ; chosen.left * id ; run) * (quote.chosen.eq * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.eq * id ; run) * (quote.chosen.eq * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.eq * id ; run) * (id * snd ; cons ; quote.chosen.eq * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.eq) * (id * snd ; cons ; quote.chosen.eq * id ; run) ; ite by run_chosen.eq
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.eq) * (id * snd ; cons ; chosen.eq) ; ite by run_chosen.eq
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; eq) * (id * snd ; cons ; chosen.eq) ; ite by chosen.eq_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; eq) * (id * snd ; cons ; copy ; fst * snd ; sw ; eq) ; ite by chosen.eq_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; eq) * (id * snd ; cons ; copy ; fst * snd ; sw ; eq) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; eq) * (id * snd ; sw ; eq) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * eq * eq ; ite by unpair_cons
+
+gen quote.chosen.sub : 0 -> 1
+def chosen.sub = copy ; fst * snd ; sw ; sub
+rule run_chosen.sub : quote.chosen.sub * id ; run = chosen.sub
+rule copy_chosen.sub : quote.chosen.sub ; copy = quote.chosen.sub * quote.chosen.sub
+rewrite ite_sub : # c, a, b, d
+  ite * id ; sub
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; sub by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.sub by -chosen.sub_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.sub * id ; run by -run_chosen.sub
+  = sw[3, 0, 1, 2] ; quote.chosen.sub * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.sub * id ; chosen.left) * (quote.chosen.sub * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.sub
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.sub * id * id ; chosen.left * id ; run) * (quote.chosen.sub * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.sub * id ; run) * (quote.chosen.sub * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.sub * id ; run) * (id * snd ; cons ; quote.chosen.sub * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.sub) * (id * snd ; cons ; quote.chosen.sub * id ; run) ; ite by run_chosen.sub
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.sub) * (id * snd ; cons ; chosen.sub) ; ite by run_chosen.sub
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; sub) * (id * snd ; cons ; chosen.sub) ; ite by chosen.sub_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; sub) * (id * snd ; cons ; copy ; fst * snd ; sw ; sub) ; ite by chosen.sub_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; sub) * (id * snd ; cons ; copy ; fst * snd ; sw ; sub) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; sub) * (id * snd ; sw ; sub) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * sub * sub ; ite by unpair_cons
+
+gen quote.chosen.mod : 0 -> 1
+def chosen.mod = copy ; fst * snd ; sw ; mod
+rule run_chosen.mod : quote.chosen.mod * id ; run = chosen.mod
+rule copy_chosen.mod : quote.chosen.mod ; copy = quote.chosen.mod * quote.chosen.mod
+rewrite ite_mod : # c, a, b, d
+  ite * id ; mod
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; mod by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.mod by -chosen.mod_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.mod * id ; run by -run_chosen.mod
+  = sw[3, 0, 1, 2] ; quote.chosen.mod * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.mod * id ; chosen.left) * (quote.chosen.mod * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.mod
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.mod * id * id ; chosen.left * id ; run) * (quote.chosen.mod * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.mod * id ; run) * (quote.chosen.mod * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.mod * id ; run) * (id * snd ; cons ; quote.chosen.mod * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.mod) * (id * snd ; cons ; quote.chosen.mod * id ; run) ; ite by run_chosen.mod
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.mod) * (id * snd ; cons ; chosen.mod) ; ite by run_chosen.mod
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; mod) * (id * snd ; cons ; chosen.mod) ; ite by chosen.mod_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; mod) * (id * snd ; cons ; copy ; fst * snd ; sw ; mod) ; ite by chosen.mod_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; mod) * (id * snd ; cons ; copy ; fst * snd ; sw ; mod) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; mod) * (id * snd ; sw ; mod) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * mod * mod ; ite by unpair_cons
+
+gen quote.chosen.div : 0 -> 1
+def chosen.div = copy ; fst * snd ; sw ; div
+rule run_chosen.div : quote.chosen.div * id ; run = chosen.div
+rule copy_chosen.div : quote.chosen.div ; copy = quote.chosen.div * quote.chosen.div
+rewrite ite_div : # c, a, b, d
+  ite * id ; div
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; div by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.div by -chosen.div_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.div * id ; run by -run_chosen.div
+  = sw[3, 0, 1, 2] ; quote.chosen.div * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.div * id ; chosen.left) * (quote.chosen.div * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.div
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.div * id * id ; chosen.left * id ; run) * (quote.chosen.div * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.div * id ; run) * (quote.chosen.div * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.div * id ; run) * (id * snd ; cons ; quote.chosen.div * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.div) * (id * snd ; cons ; quote.chosen.div * id ; run) ; ite by run_chosen.div
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.div) * (id * snd ; cons ; chosen.div) ; ite by run_chosen.div
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; div) * (id * snd ; cons ; chosen.div) ; ite by chosen.div_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; div) * (id * snd ; cons ; copy ; fst * snd ; sw ; div) ; ite by chosen.div_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; div) * (id * snd ; cons ; copy ; fst * snd ; sw ; div) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; div) * (id * snd ; sw ; div) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * div * div ; ite by unpair_cons
+
+gen quote.chosen.div_second : 0 -> 1
+def chosen.div_second = copy ; fst * snd ; div
+rule run_chosen.div_second : quote.chosen.div_second * id ; run = chosen.div_second
+rule copy_chosen.div_second : quote.chosen.div_second ; copy = quote.chosen.div_second * quote.chosen.div_second
+rewrite ite_div_by : # x, c, a, b
+  id * ite ; div
+  = id * ite ; cons ; copy ; fst * snd ; div by -unpair_cons
+  = id * ite ; cons ; chosen.div_second by -chosen.div_second_def
+  = id * ite ; cons ; quote.chosen.div_second * id ; run by -run_chosen.div_second
+  = quote.chosen.div_second * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = copy * id * cons ; (quote.chosen.div_second * id ; chosen.left) * (quote.chosen.div_second * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.div_second
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.div_second * id * id ; chosen.left * id ; run) * (quote.chosen.div_second * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.div_second * id ; run) * (quote.chosen.div_second * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.div_second * id ; run) * (id * snd ; cons ; quote.chosen.div_second * id ; run) ; ite by chosen_right
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.div_second) * (id * snd ; cons ; quote.chosen.div_second * id ; run) ; ite by run_chosen.div_second
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.div_second) * (id * snd ; cons ; chosen.div_second) ; ite by run_chosen.div_second
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; div) * (id * snd ; cons ; chosen.div_second) ; ite by chosen.div_second_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; div) * (id * snd ; cons ; copy ; fst * snd ; div) ; ite by chosen.div_second_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; div) * (id * snd ; cons ; copy ; fst * snd ; div) ; ite by unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; div) * (id * snd ; div) ; ite by unpair_cons
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * div * div ; ite by unpair_cons
+
+gen quote.chosen.mod_second : 0 -> 1
+def chosen.mod_second = copy ; fst * snd ; mod
+rule run_chosen.mod_second : quote.chosen.mod_second * id ; run = chosen.mod_second
+rule copy_chosen.mod_second : quote.chosen.mod_second ; copy = quote.chosen.mod_second * quote.chosen.mod_second
+rewrite ite_mod_by : # x, c, a, b
+  id * ite ; mod
+  = id * ite ; cons ; copy ; fst * snd ; mod by -unpair_cons
+  = id * ite ; cons ; chosen.mod_second by -chosen.mod_second_def
+  = id * ite ; cons ; quote.chosen.mod_second * id ; run by -run_chosen.mod_second
+  = quote.chosen.mod_second * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = copy * id * cons ; (quote.chosen.mod_second * id ; chosen.left) * (quote.chosen.mod_second * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.mod_second
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.mod_second * id * id ; chosen.left * id ; run) * (quote.chosen.mod_second * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.mod_second * id ; run) * (quote.chosen.mod_second * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.mod_second * id ; run) * (id * snd ; cons ; quote.chosen.mod_second * id ; run) ; ite by chosen_right
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.mod_second) * (id * snd ; cons ; quote.chosen.mod_second * id ; run) ; ite by run_chosen.mod_second
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.mod_second) * (id * snd ; cons ; chosen.mod_second) ; ite by run_chosen.mod_second
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; mod) * (id * snd ; cons ; chosen.mod_second) ; ite by chosen.mod_second_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; mod) * (id * snd ; cons ; copy ; fst * snd ; mod) ; ite by chosen.mod_second_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; mod) * (id * snd ; cons ; copy ; fst * snd ; mod) ; ite by unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; mod) * (id * snd ; mod) ; ite by unpair_cons
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * mod * mod ; ite by unpair_cons
+
+gen quote.chosen.comp : 0 -> 1
+def chosen.comp = copy ; fst * snd ; comp
+rule run_chosen.comp : quote.chosen.comp * id ; run = chosen.comp
+rule copy_chosen.comp : quote.chosen.comp ; copy = quote.chosen.comp * quote.chosen.comp
+rewrite comp_ite : # f, c, g, h
+  id * ite ; comp
+  = id * ite ; cons ; copy ; fst * snd ; comp by -unpair_cons
+  = id * ite ; cons ; chosen.comp by -chosen.comp_def
+  = id * ite ; cons ; quote.chosen.comp * id ; run by -run_chosen.comp
+  = quote.chosen.comp * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = copy * id * cons ; (quote.chosen.comp * id ; chosen.left) * (quote.chosen.comp * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.comp
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.comp * id * id ; chosen.left * id ; run) * (quote.chosen.comp * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.comp * id ; run) * (quote.chosen.comp * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.comp * id ; run) * (id * snd ; cons ; quote.chosen.comp * id ; run) ; ite by chosen_right
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.comp) * (id * snd ; cons ; quote.chosen.comp * id ; run) ; ite by run_chosen.comp
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.comp) * (id * snd ; cons ; chosen.comp) ; ite by run_chosen.comp
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; comp) * (id * snd ; cons ; chosen.comp) ; ite by chosen.comp_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; comp) * (id * snd ; cons ; copy ; fst * snd ; comp) ; ite by chosen.comp_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; comp) * (id * snd ; cons ; copy ; fst * snd ; comp) ; ite by unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; comp) * (id * snd ; comp) ; ite by unpair_cons
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * comp * comp ; ite by unpair_cons
+
+gen quote.chosen.pev : 0 -> 1
+def chosen.pev = copy ; fst * snd ; pev
+rule run_chosen.pev : quote.chosen.pev * id ; run = chosen.pev
+rule copy_chosen.pev : quote.chosen.pev ; copy = quote.chosen.pev * quote.chosen.pev
+rewrite pev_ite : # f, c, a, b
+  id * ite ; pev
+  = id * ite ; cons ; copy ; fst * snd ; pev by -unpair_cons
+  = id * ite ; cons ; chosen.pev by -chosen.pev_def
+  = id * ite ; cons ; quote.chosen.pev * id ; run by -run_chosen.pev
+  = quote.chosen.pev * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = copy * id * cons ; (quote.chosen.pev * id ; chosen.left) * (quote.chosen.pev * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.pev
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.pev * id * id ; chosen.left * id ; run) * (quote.chosen.pev * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.pev * id ; run) * (quote.chosen.pev * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.pev * id ; run) * (id * snd ; cons ; quote.chosen.pev * id ; run) ; ite by chosen_right
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.pev) * (id * snd ; cons ; quote.chosen.pev * id ; run) ; ite by run_chosen.pev
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.pev) * (id * snd ; cons ; chosen.pev) ; ite by run_chosen.pev
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; pev) * (id * snd ; cons ; chosen.pev) ; ite by chosen.pev_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; pev) * (id * snd ; cons ; copy ; fst * snd ; pev) ; ite by chosen.pev_def
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; pev) * (id * snd ; cons ; copy ; fst * snd ; pev) ; ite by unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; pev) * (id * snd ; pev) ; ite by unpair_cons
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * pev * pev ; ite by unpair_cons
+
+# --- a choice can also be the question of another choice: `chosen.pick` gets the pair of what that one chooses from
+def chosen.pick = id * (copy ; fst * snd) ; ite
+gen quote.chosen.pick_from : 0 -> 1
+def chosen.pick_from = copy ; fst * snd ; sw ; chosen.pick
+rule run_chosen.pick_from : quote.chosen.pick_from * id ; run = chosen.pick_from
+rule copy_chosen.pick_from : quote.chosen.pick_from ; copy = quote.chosen.pick_from * quote.chosen.pick_from
+rewrite ite_pick : # c, a, b, d
+  ite * id ; chosen.pick
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; chosen.pick by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.pick_from by -chosen.pick_from_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.pick_from * id ; run by -run_chosen.pick_from
+  = sw[3, 0, 1, 2] ; quote.chosen.pick_from * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.pick_from * id ; chosen.left) * (quote.chosen.pick_from * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.pick_from
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.pick_from * id * id ; chosen.left * id ; run) * (quote.chosen.pick_from * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.pick_from * id ; run) * (quote.chosen.pick_from * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.pick_from * id ; run) * (id * snd ; cons ; quote.chosen.pick_from * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.pick_from) * (id * snd ; cons ; quote.chosen.pick_from * id ; run) ; ite by run_chosen.pick_from
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.pick_from) * (id * snd ; cons ; chosen.pick_from) ; ite by run_chosen.pick_from
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; chosen.pick) * (id * snd ; cons ; chosen.pick_from) ; ite by chosen.pick_from_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; chosen.pick) * (id * snd ; cons ; copy ; fst * snd ; sw ; chosen.pick) ; ite by chosen.pick_from_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; chosen.pick) * (id * snd ; cons ; copy ; fst * snd ; sw ; chosen.pick) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; chosen.pick) * (id * snd ; sw ; chosen.pick) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * chosen.pick * chosen.pick ; ite by unpair_cons
+rewrite ite_ite : # c, a, b, x, y
+  ite * id * id ; ite
+  = ite * (cons ; copy ; fst * snd) ; ite by -unpair_cons
+  = ite * cons ; chosen.pick by -chosen.pick_def
+  = id * id * id * cons ; id * id * id * copy ; id * id * sw * id ; id * chosen.pick * chosen.pick ; ite by ite_pick
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (chosen.pick) * (chosen.pick) ; ite by copy_cons
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (id * (copy ; fst * snd) ; ite) * (chosen.pick) ; ite by chosen.pick_def
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (id * (copy ; fst * snd) ; ite) * (id * (copy ; fst * snd) ; ite) ; ite by chosen.pick_def
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * sw[1, 2, 0] * id * id ; id * (ite) * (id * (cons ; copy ; fst * snd) ; ite) ; ite by unpair_cons
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * sw[1, 2, 0] * id * id ; id * (ite) * (ite) ; ite by unpair_cons
+
+# --- or what another choice, by z, gives
+def chosen.then = id * (copy ; fst * snd) ; sw * id ; ite
+gen quote.chosen.then_from : 0 -> 1
+def chosen.then_from = copy ; fst * snd ; sw ; chosen.then
+rule run_chosen.then_from : quote.chosen.then_from * id ; run = chosen.then_from
+rule copy_chosen.then_from : quote.chosen.then_from ; copy = quote.chosen.then_from * quote.chosen.then_from
+rewrite ite_then : # c, a, b, d
+  ite * id ; chosen.then
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; chosen.then by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.then_from by -chosen.then_from_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.then_from * id ; run by -run_chosen.then_from
+  = sw[3, 0, 1, 2] ; quote.chosen.then_from * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.then_from * id ; chosen.left) * (quote.chosen.then_from * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.then_from
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.then_from * id * id ; chosen.left * id ; run) * (quote.chosen.then_from * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.then_from * id ; run) * (quote.chosen.then_from * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.then_from * id ; run) * (id * snd ; cons ; quote.chosen.then_from * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.then_from) * (id * snd ; cons ; quote.chosen.then_from * id ; run) ; ite by run_chosen.then_from
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.then_from) * (id * snd ; cons ; chosen.then_from) ; ite by run_chosen.then_from
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; chosen.then) * (id * snd ; cons ; chosen.then_from) ; ite by chosen.then_from_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; chosen.then) * (id * snd ; cons ; copy ; fst * snd ; sw ; chosen.then) ; ite by chosen.then_from_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; chosen.then) * (id * snd ; cons ; copy ; fst * snd ; sw ; chosen.then) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; chosen.then) * (id * snd ; sw ; chosen.then) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * chosen.then * chosen.then ; ite by unpair_cons
+rewrite ite_in_then : # c, a, b, z, w
+  ite * id * id ; sw * id ; ite
+  = ite * (cons ; copy ; fst * snd) ; sw * id ; ite by -unpair_cons
+  = ite * cons ; chosen.then by -chosen.then_def
+  = id * id * id * cons ; id * id * id * copy ; id * id * sw * id ; id * chosen.then * chosen.then ; ite by ite_then
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (chosen.then) * (chosen.then) ; ite by copy_cons
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (id * (copy ; fst * snd) ; sw * id ; ite) * (chosen.then) ; ite by chosen.then_def
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (id * (copy ; fst * snd) ; sw * id ; ite) * (id * (copy ; fst * snd) ; sw * id ; ite) ; ite by chosen.then_def
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * sw[1, 2, 0] * id * id ; id * (sw * id ; ite) * (id * (cons ; copy ; fst * snd) ; sw * id ; ite) ; ite by unpair_cons
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * sw[1, 2, 0] * id * id ; id * (sw * id ; ite) * (sw * id ; ite) ; ite by unpair_cons
+
+# --- or in the other place
+def chosen.else = id * (copy ; fst * snd) ; sw[1, 2, 0] ; ite
+gen quote.chosen.else_from : 0 -> 1
+def chosen.else_from = copy ; fst * snd ; sw ; chosen.else
+rule run_chosen.else_from : quote.chosen.else_from * id ; run = chosen.else_from
+rule copy_chosen.else_from : quote.chosen.else_from ; copy = quote.chosen.else_from * quote.chosen.else_from
+rewrite ite_else : # c, a, b, d
+  ite * id ; chosen.else
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; chosen.else by -unpair_cons
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; chosen.else_from by -chosen.else_from_def
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; quote.chosen.else_from * id ; run by -run_chosen.else_from
+  = sw[3, 0, 1, 2] ; quote.chosen.else_from * id * id * id * id ; copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by chosen
+  = sw[3, 0, 1, 2] ; copy * id * cons ; (quote.chosen.else_from * id ; chosen.left) * (quote.chosen.else_from * id ; chosen.right) * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by copy_chosen.else_from
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (quote.chosen.else_from * id * id ; chosen.left * id ; run) * (quote.chosen.else_from * id * id ; chosen.right * id ; run) ; ite by run_ite
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.else_from * id ; run) * (quote.chosen.else_from * id * id ; chosen.right * id ; run) ; ite by chosen_left
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.else_from * id ; run) * (id * snd ; cons ; quote.chosen.else_from * id ; run) ; ite by chosen_right
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.else_from) * (id * snd ; cons ; quote.chosen.else_from * id ; run) ; ite by run_chosen.else_from
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.else_from) * (id * snd ; cons ; chosen.else_from) ; ite by run_chosen.else_from
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; chosen.else) * (id * snd ; cons ; chosen.else_from) ; ite by chosen.else_from_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; copy ; fst * snd ; sw ; chosen.else) * (id * snd ; cons ; copy ; fst * snd ; sw ; chosen.else) ; ite by chosen.else_from_def
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; chosen.else) * (id * snd ; cons ; copy ; fst * snd ; sw ; chosen.else) ; ite by unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; sw ; chosen.else) * (id * snd ; sw ; chosen.else) ; ite by unpair_cons
+  = id * id * id * copy ; id * id * sw * id ; id * chosen.else * chosen.else ; ite by unpair_cons
+rewrite ite_in_else : # c, a, b, z, w
+  ite * id * id ; sw[1, 2, 0] ; ite
+  = ite * (cons ; copy ; fst * snd) ; sw[1, 2, 0] ; ite by -unpair_cons
+  = ite * cons ; chosen.else by -chosen.else_def
+  = id * id * id * cons ; id * id * id * copy ; id * id * sw * id ; id * chosen.else * chosen.else ; ite by ite_else
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (chosen.else) * (chosen.else) ; ite by copy_cons
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (id * (copy ; fst * snd) ; sw[1, 2, 0] ; ite) * (chosen.else) ; ite by chosen.else_def
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (id * (copy ; fst * snd) ; sw[1, 2, 0] ; ite) * (id * (copy ; fst * snd) ; sw[1, 2, 0] ; ite) ; ite by chosen.else_def
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * sw[1, 2, 0] * id * id ; id * (sw[1, 2, 0] ; ite) * (id * (cons ; copy ; fst * snd) ; sw[1, 2, 0] ; ite) ; ite by unpair_cons
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * sw[1, 2, 0] * id * id ; id * (sw[1, 2, 0] ; ite) * (sw[1, 2, 0] ; ite) ; ite by unpair_cons

@@ -189,7 +189,7 @@ Its programs may look quite different. `examples/interpreter/compiler.chyp` is a
 `tests/test_double_compiling.py` also tries a compiler that keeps itself, which gets 0, and rebuilds the compiler with a native program.
 
 This does not check byssus itself. The Python runtime and native programs both use the same Python code to read `.chyp` files, so
-a change hidden in there would not be found, and `compile` does not read its assembly back.
+a change hidden in there would not be found. `compile` reads its assembly back, but the reader is written in the same Python.
 
 ## Programs that never end
 
@@ -463,14 +463,14 @@ imports them in the order they are tried:
 | `x86/arithmetic/multiples.chyp` | `4*x + 3*x + x` is `8*x`, all proved from four laws of whole numbers |
 | `x86/shift/equal.chyp` | only for `equal`: 32-bit shifts |
 | `x86/logical/equal.chyp` | only for `equal`: `or` that is a sum |
-| `x86/arithmetic/division.chyp` | dividing by a known number with a product and shifts |
-| `x86/arithmetic/multiple.chyp` | whether a known number divides `x`, with one product and one comparison |
+| `x86/arithmetic/division.chyp` | dividing by a known number with a product and shifts (proved in `x86/arithmetic/derived/`) |
+| `x86/arithmetic/multiple.chyp` | whether a known number divides `x`, with one product and one comparison (proved in `x86/arithmetic/derived/`) |
 | `x86/registers/sums.chyp` | cutting to 32 bits inside a sum of which only 32 bits count |
 | `x86/memory/overlap.chyp` | a load does not see a store to another place, and boxes that say that places are apart |
 | `x86/flags/tests.chyp` | choices that are already made |
 | `x86/flags/choices.chyp` | the same test twice, minimum and maximum |
 | `x86/flags/ranges.chyp` | tests, cuts and masks that a known range makes needless (proved in `x86/flags/derived/`) |
-| `x86/flags/paths.chyp` | what a test has shown, in its branches |
+| `x86/flags/paths.chyp` | what a test has shown, in its branches (proved in `x86/flags/derived/paths.chyp`, from `machine/derived/branches.chyp` for any test) |
 | `x86/vector/lanes.chyp` | taking a lane out of two that were just joined |
 | `x86/arithmetic/sums.chyp` | sums in any order are equal |
 | `x86/arithmetic/digits.chyp` | a 64-bit product from four 32-bit ones (only for `equal`) |
@@ -494,10 +494,13 @@ The rules that are still `rule`s are assumed. A program that imports a file does
 `x86/arithmetic/multiples.chyp` and `x86/arithmetic/division.chyp` came from comparing byssus's assembly with what gcc and clang `-O3` make of it.
 A division rule holds for all inputs because it asks first whether the numbers fit:
 `ite (x86_fits_div (d, m, s), x*m >> (64+s), x / d)`. Python only suggests `m` and `s`, and the
-proof runs the test. The rules in `x86/arithmetic/division.chyp` themselves are tested, not proved.
+proof runs the test. The rules in `x86/arithmetic/division.chyp` are proved in
+`x86/arithmetic/derived/division.chyp`: `category/numbers/derived/quotients.chyp` has the reason for numbers of any size, `machine/derived/division.chyp`, `signed.chyp` and
+`shifted.chyp` take it to words of n bits, and `x86.word` puts in the size of a register. Small laws about whole numbers and their digits stay assumed (`tests/test_word.py`).
 `x % d == 0` needs less than the remainder, and `x86/arithmetic/multiple.chyp` asks in the same way whether its numbers fit.
-Four of the laws in these files are only tested, on many numbers and the ones at the edges: `rem_is_0`, `urem_is_0` and `rem_is_0_mask` there, and `low_rem`
-in `x86/arithmetic/optimize.chyp` (a remainder of two numbers of 64 bits has 64 bits), which z3 does not decide in the time we give it.
+Its rules are proved in `x86/arithmetic/derived/multiple.chyp`: `machine/derived/multiples.chyp` shows for words of n bits that the multiples of d, and nothing else, go to 0, 1, 2, ...
+The rules that are left in `x86/arithmetic/optimize.chyp`, `carry.chyp` and `digits.chyp` are proved in `x86/arithmetic/derived/small.chyp` and `digits.chyp`:
+`machine/derived/carries.chyp` says what a carry is in words of n bits, and `machine/derived/digits.chyp` makes a product of two words from four products of half words.
 
 A loop is written with its test at the end, so that each turn takes one jump. `x86/optimize.py` chooses for that where the
 loop starts, between the test and the rest, and unfolds the test once before it. That is a rewrite like the others, so the proof covers it.
@@ -576,6 +579,9 @@ loop. The new program carries the pending factor along,
 `loop(r, n, x) = r * power(n, x)`, and the rule `regroup_mul` of `loops.chyp`,
 `r * (x * y) = (r * x) * y`, does the multiplication first. It is proved that
 `power_loop = 1 * power`, which is `power` for a function that gives numbers.
+
+The loop multiplies or adds in another order than the recursion. With numbers of any size the answer is the same. A native program, whose numbers have
+64 bits, can stop with "a number does not fit in 64 bits" where a sum on the way is too large, although the answer itself fits.
 
 ## Running a whole program
 
@@ -669,7 +675,7 @@ its proof depends on: a definition that it reaches, the library, or byssus:
 | `power_picked.chyp` | how the instructions were picked, checked by the chyp kernel |
 
 - `lib/native.chyp` says what changes because registers have 64 bits: a program stops with
-  an error where a number does not fit. It also has division, which chyp rounds down, and shifts. A step whose
+  an error where a number does not fit, also where `wrap` would cut that number right after, as in `n.64 * add ; wrap`. It also has division, which chyp rounds down, and shifts. A step whose
   result nothing needs is left out, so it doesn't stop the program either: what is printed is right all the same.
   Where the bounds of the numbers show that a result can never fit, the code goes straight to that error and what comes after it is not written; what the
   program prints before it stays. Why such a number never fits is proved for words of any size in `lib/machine/word.chyp`, from the laws of whole numbers. That the
@@ -1004,9 +1010,9 @@ clause of Prolog is a term too. `unify` takes two terms and gives a substitution
 
 - **Proved**, for all terms (`lib/unify_laws.chyp` has the theorems, as rules to use in other proofs): with m = `unify(a, b)`, m(a) = m(b);
   whatever else makes a and b equal goes through m, in only one way, so m is the most general answer (a coequalizer); if the
-  answer is `s.no`, nothing makes them equal. The proofs have 115,318 steps and are not in this folder, because of their size: 204 MB of text.
-- What they take on trust: `laws.chyp`, 28 rules about choices, equality, pairs and numbers, 9 more about whole numbers, and two rules for induction. These are tested, and
-  z3 proves those about whole numbers.
+  answer is `s.no`, nothing makes them equal. The proofs have 5,218 steps, 3.6 MB of text. They are in `byssus-proofs`, beside each release.
+- What they take on trust, 182 rules: about three quarters say that running the text of a program does what the program does, and that texts and values can be copied and discarded. The others are about
+  choices, equality, pairs and whole numbers, that each program which calls itself ends, and two rules for induction.
 - **Only tested**: `unify.all`, on 4,000 random problems against a second algorithm and on exercises of a course, and `term.fresh`, on 300 random terms.
 - It is Robinson's algorithm of 1965, which writes values out in full, so some small problems have an answer that is exponentially large.
 

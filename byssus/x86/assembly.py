@@ -140,7 +140,7 @@ def optimize(file: str, name: str, inputs: list[Any], out: str, pointers: Option
         print(f'wrote {paths[".chyp"]}: {sum(p.body.num_edges() for p in o.parts)} boxes, after {o.count} rewrites')
         with open(paths['_proof.chyp'], 'w') as f:
             f.write(o.proof(about, drawn))
-        r = quick(lambda: check_file(paths['_proof.chyp']))
+        r = quick(lambda: check_file(paths['_proof.chyp'], again=False))
         if not r.ok:
             raise Rejected(rejected(r, 'the proof'))
         print(f'wrote {paths["_proof.chyp"]}, and checked it: {r.meaning}')

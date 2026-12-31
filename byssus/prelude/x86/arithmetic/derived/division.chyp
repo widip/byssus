@@ -1,0 +1,253 @@
+# Every rule of x86/arithmetic/division.chyp, proved. The names and the statements are the same (tests/test_division_proved.py compares them).
+#
+# The proofs come from machine/derived/division.chyp, signed.chyp and shifted.chyp, which hold for words of any size, used for `x86.word`, the size of a register
+# (x86/word.chyp). They are in a file of their own because `optimize` would read and check them again each time.
+import lib.x86
+import lib.x86.copying
+import lib.x86.word
+import lib.machine.derived.shifted
+
+gen n.63 : 0 -> 1
+
+let by.power = n.1 * id ; shl                                           # s -> 2^s
+let by.short = copy ; (id * n.63 ; mod) * id ; eq                       # 0 <= s < 63
+let by.above = n.0 * id ; lt
+let by.slack = mul * (n.64 * id ; add ; by.power) ; sub                    # d, m, s -> m*d - 2^(64+s)
+let by.slack_m_s = id * copy * copy ; id * id * sw * id ; by.slack * id * id
+let by.spread = copy * id * copy ; id * id * sw * id
+
+# --- d, m, s -> 1 if multiplying by m and shifting by 64+s divides by d, with and without a sign.
+# d has to be above 0: with a d and an m below 0 the product would be just as close to 2^(64+s).
+let by.word = copy ; by.above * (id * n.18446744073709551616 ; lt) ; mul   # 1 if 0 < d < 2^64
+def x86_fits_div  = copy * id * id ; by.word * (by.slack_m_s ; by.spread ; by.above * (id * (id * n.1 ; add ; by.power ; id * n.1 ; add) ; lt) * (id * n.18446744073709551616 ; lt) * by.short ; mul * mul ; mul) ; mul
+def x86_fits_udiv = copy * id * id ; by.word * (by.slack_m_s ; by.spread ; by.above * (id * (by.power ; id * n.1 ; add) ; lt) * (id * n.18446744073709551616 ; lt) * by.short ; mul * mul ; mul) ; mul
+# --- d, s -> 1 if d = 2^s, for 0 < s < 63
+def x86_is_power = id * copy ; id * id * copy ; (id * by.power ; eq) * by.above * by.short ; mul * id ; mul
+
+# ------------------------------------------------------------ the fast ways
+let by.sign = id * n.63 ; x86_sar64                                     # 0, or -1 for a negative number
+let by.top_bit = id * n.63 ; x86_shr64
+# x, m -> x*m / 2^64. An m of 2^63 or more is a negative number to imulq, which is 2^64 too
+# little, so x is added once more.
+let by.high = copy * copy ; id * sw * id ; (id * x86_low64 ; x86_high64) * (id * by.top_bit ; x86_mul64) ; x86_add64
+# x, m, s -> x*m / 2^(64+s), and 1 more for x < 0
+def x86_by_magic = copy * id * id ; id * sw[1, 2, 0] ; (by.high * id ; x86_sar64) * by.sign ; x86_sub64
+def x86_by_umagic = (id * x86_low64 ; x86_uhigh64) * id ; x86_shr64
+# x, s -> 2^s - 1 for x < 0, and 0 for the others
+def x86_by_bias = by.sign * (n.64 * id ; x86_sub64) ; x86_shr64
+def x86_by_shift = copy * copy ; id * x86_by_bias * id ; x86_add64 * id ; x86_sar64
+let by.mask = n.1 * id ; x86_shl64 ; id * n.m1 ; x86_add64              # s -> 2^s - 1
+def x86_by_mask = copy * copy ; id * (x86_by_bias ; copy) * by.mask ; x86_add64 * sw ; x86_and * id ; x86_sub64
+
+# ------------------------------------------------------------ the rules
+# x, d, m, s -> d, m, s, then what the fast way needs, x, m, s, and the slow way, x, d
+let by.try_m = x86_low64 * id * id * id ; copy * copy * copy * copy ; sw[2, 4, 6, 0, 5, 7, 1, 3]
+# x, d, s -> d, s, then x, s, then x, d
+let by.try_s = x86_low64 * id * id ; copy * copy * copy ; sw[2, 4, 0, 5, 1, 3]
+
+
+# --- what is left over is x - (x/d)*d, for 0 < d
+def x86_by_rest = copy * copy ; id * x86_div * id ; id * x86_mul64 ; x86_sub64
+def x86_by_urest = copy * copy ; id * x86_udiv64 * id ; id * x86_mul64 ; x86_sub64
+let by.try_d = copy * (copy ; copy * id) ; sw[2, 0, 3, 1, 4]              # x, d -> d, x, d, x, d
+
+# --- the top bit of a sign is the top bit of the number
+
+# ------------------------------------------------------------ the size of a register
+rule x86.is_sized : x86.word ; word.sized = n.1
+rule x86.size     : x86.word ; word.whole = n.18446744073709551616
+rule x86.last     : x86.word * n.1 ; sub = n.63
+rule x86.copy_63  : n.63 ; copy = n.63 * n.63
+rule x86.copy_whole : n.18446744073709551616 ; copy = n.18446744073709551616 * n.18446744073709551616
+rule x86.del_63   : n.63 ; del = id0
+# --- the copies of a value in another order
+
+rewrite x86.copy_size :
+  x86.word ; copy
+  = x86.word * x86.word by simp(+nodefs, x86.word_def, dup_n.64)
+rewrite x86.del_size :
+  x86.word ; del
+  = id0 by simp(+nodefs, x86.word_def, drop_n.64)
+rule one_and_all : n.1 * mul ; mul = mul
+rule and_true : mul * n.1 ; mul = mul
+rewrite x86.fits_u :
+  x86_fits_udiv
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * id * sw[1, 4, 0, 2, 5, 6, 3] * id * id ; ((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (whole.power * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul by simp(+nodefs, whole.power_def, x86.last, x86.size, x86.word_def, x86_fits_udiv_def, copy_assoc, copy_add, copy_sub, copy_mul, copy_n1, copy_shl, dup_n.64)
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * sw[2, 0, 5, 1, 3, 6, 7, 4] * id * id ; ((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (whole.power * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul by whole_mul_turn
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * sw[2, 0, 5, 3, 1, 6, 7, 4] * id * id ; ((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (whole.power * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul by whole_mul_turn
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * sw[2, 0, 5, 3, 1, 6, 7, 4] * id * id ; n.1 * (((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (whole.power * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul) ; mul by -one_and_all
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * sw[2, 0, 5, 3, 1, 6, 7, 4] * id * id ; (x86.word ; word.sized) * (((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (whole.power * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul) ; mul by -x86.is_sized
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * id * id * id * id * id * id * id * id * id * id * x86.word ; id * id * id * id * id * id * id * id * id * id * id * id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) ; sw[12, 0, 1, 13, 4, 2, 14, 7, 5, 3, 15, 8, 9, 6, 16, 10, 17, 11] ; word.sized * (((n.0 * id ; lt) * (id * word.whole ; lt) ; mul) * (((n.0 * (mul * (add ; whole.power) ; sub) ; lt) * ((mul * (add ; whole.power) ; sub) * (whole.power * n.1 ; add) ; lt) ; mul) * ((id * word.whole ; lt) * ((id * (id * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul) ; mul by simp(+nodefs, x86.copy_size)
+  = x86.word * id * id * id ; word.magic by -word.magic_def
+rewrite x86.fits_s :
+  x86_fits_div
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * id * sw[1, 4, 0, 2, 5, 6, 3] * id * id ; ((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (((id * n.1 ; add) ; whole.power) * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul by simp(+nodefs, whole.power_def, x86.last, x86.size, x86.word_def, x86_fits_div_def, copy_assoc, copy_add, copy_sub, copy_mul, copy_n1, copy_shl, dup_n.64)
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * sw[2, 0, 5, 1, 3, 6, 7, 4] * id * id ; ((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (((id * n.1 ; add) ; whole.power) * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul by whole_mul_turn
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * sw[2, 0, 5, 3, 1, 6, 7, 4] * id * id ; ((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (((id * n.1 ; add) ; whole.power) * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul by whole_mul_turn
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * sw[2, 0, 5, 3, 1, 6, 7, 4] * id * id ; n.1 * (((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (((id * n.1 ; add) ; whole.power) * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul) ; mul by -one_and_all
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * sw[2, 0, 5, 3, 1, 6, 7, 4] * id * id ; (x86.word ; word.sized) * (((n.0 * id ; lt) * (id * (x86.word ; word.whole) ; lt) ; mul) * (((n.0 * (mul * ((x86.word * id ; add) ; whole.power) ; sub) ; lt) * ((mul * ((x86.word * id ; add) ; whole.power) ; sub) * (((id * n.1 ; add) ; whole.power) * n.1 ; add) ; lt) ; mul) * ((id * (x86.word ; word.whole) ; lt) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul) ; mul by -x86.is_sized
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * id * id * id * id * id * id * id * id * id * id * id * x86.word ; id * id * id * id * id * id * id * id * id * id * id * id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) ; sw[12, 0, 1, 13, 4, 2, 14, 7, 5, 3, 15, 8, 9, 6, 16, 10, 17, 11] ; word.sized * (((n.0 * id ; lt) * (id * word.whole ; lt) ; mul) * (((n.0 * (mul * (add ; whole.power) ; sub) ; lt) * ((mul * (add ; whole.power) ; sub) * (((id * n.1 ; add) ; whole.power) * n.1 ; add) ; lt) ; mul) * ((id * word.whole ; lt) * ((id * (id * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul) ; mul by simp(+nodefs, x86.copy_size)
+  = x86.word * id * id * id ; word.magic_s by -word.magic_s_def
+rewrite x86.fits_p :
+  x86_is_power
+  = id * (copy ; id * (copy ; id * copy)) ; ((id * whole.power ; eq) * (n.0 * id ; lt) ; mul) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul by simp(+nodefs, whole.power_def, x86.last, x86_is_power_def)
+  = id * (copy ; id * (copy ; id * copy)) ; n.1 * (((id * whole.power ; eq) * (n.0 * id ; lt) ; mul) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul by -one_and_all
+  = id * (copy ; id * (copy ; id * copy)) ; (x86.word ; word.sized) * (((id * whole.power ; eq) * (n.0 * id ; lt) ; mul) * ((id * (x86.word * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul by -x86.is_sized
+  = x86.word * id * id ; copy * id * copy ; id * id * id * id * copy ; id * id * id * id * id * copy ; sw[0, 2, 3, 4, 5, 1, 6] ; word.sized * (((id * whole.power ; eq) * (n.0 * id ; lt) ; mul) * ((id * (id * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul by simp(+nodefs, x86.copy_size)
+  = x86.word * id * id ; word.power by -word.power_def
+rewrite x86.fits_low :
+  x86.word * (x86.word * id ; wrap) ; word.fits
+  = x86.word * id ; copy * id ; id * wrap ; word.fits by simp(+nodefs, x86.copy_size)
+  = x86.word * id ; del * del ; n.1 by fits_wrap
+  = del ; n.1 by simp(+nodefs, x86.del_size)
+rewrite plain_wrap_so :
+  id * copy ; sw[1, 2, 0] ; id * wrap ; word.plain
+  = copy * copy ; id * id * id * copy ; id * id * id * id * copy ; sw[2, 3, 0, 4, 1, 5] ; (id * wrap ; word.plain) * word.plain * word.sized ; id * del * del by simp(+nodefs, copy_del_l, copy_del_r, del_word.sized, del_word.plain)
+  = copy * (copy ; id * (copy ; id * copy)) ; sw[2, 3, 0, 4, 1] * id ; (id * wrap ; word.plain) * word.plain * id ; copy * copy * id ; sw[4, 0, 2, 3, 1] ; (word.sized * eq ; mul) * id * id ; ite by -either
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy))))) ; sw[10, 4, 6, 0, 8, 2, 9, 3, 5, 7, 1] ; (word.sized * ((id * wrap ; word.plain) * word.plain ; eq) ; mul) * word.plain * (id * wrap ; word.plain) ; ite by simp(+nodefs, copy_assoc, word.copy_wrap, copy_word.plain)
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy))))) ; sw[10, 4, 6, 0, 8, 1, 9, 2, 5, 7, 3] ; (word.sized * ((id * wrap ; word.plain) * word.plain ; eq) ; mul) * word.plain * (id * wrap ; word.plain) ; ite by -division.turn_0_2_3_1
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy))))) ; sw[4, 5, 6, 0, 7, 1, 8, 2, 9, 10, 3] ; (word.sized * ((id * wrap ; word.plain) * word.plain ; eq) ; mul) * word.plain * (id * wrap ; word.plain) ; ite by -division.turn_6_0_2_4_5_1_3
+  = (copy ; copy * copy) * (copy ; (copy ; id * (copy ; id * copy)) * (copy ; id * copy)) ; sw[4, 5, 6, 0, 7, 1, 8, 2, 9, 10, 3] ; (word.sized * ((id * wrap ; word.plain) * word.plain ; eq) ; mul) * word.plain * (id * wrap ; word.plain) ; ite by simp(+nodefs, copy_assoc, word.copy_wrap, copy_word.plain)
+  = (copy ; del * copy) * (copy ; id * (copy ; id * copy)) ; sw[2, 3, 0, 4, 5, 1] ; word.sized * word.plain * (id * wrap ; word.plain) ; ite by -plain_wrap
+  = copy * (copy ; id * (copy ; id * copy)) ; sw[2, 3, 0, 4, 5, 1] ; word.sized * word.plain * (id * wrap ; word.plain) ; ite by simp(+nodefs, copy_del_l)
+rewrite x86.plain_low_ :
+  (x86.word ; word.sized) * (x86.word * (x86.word * id ; wrap) ; word.plain) * id ; ite
+  = (x86.word ; word.sized) * (id * x86.word ; id * copy ; sw[1, 2, 0] ; id * wrap ; word.plain) * id ; ite by simp(+nodefs, x86.copy_size)
+  = (x86.word ; word.sized) * (id * x86.word ; copy * copy ; id * id * id * copy ; id * id * id * id * copy ; sw[2, 3, 0, 4, 5, 1] ; word.sized * word.plain * (id * wrap ; word.plain) ; ite) * id ; ite by plain_wrap_so
+  = copy * id ; (x86.word ; word.sized) * (x86.word * id ; word.plain) * (x86.word * (x86.word * id ; wrap) ; word.plain) * id ; copy * id * id * id ; id * ite * id ; ite by simp(+nodefs, copy_word.sized, x86.copy_size)
+  = copy * id ; (x86.word ; word.sized) * (x86.word * id ; word.plain) * (x86.word * (x86.word * id ; wrap) ; word.plain) * id ; id * id * del * id ; ite by ite_then_then
+  = (x86.word ; word.sized) * (x86.word * id ; word.plain) * id ; ite by simp(+nodefs, copy_del_r, word.del_wrap, del_word.plain, x86.del_size)
+rewrite x86.plain_low :
+  x86.word * (x86.word * id ; wrap) ; word.plain
+  = (x86.word * (x86.word * id ; wrap) ; word.plain) * n.0 ; id * del by simp(+nodefs, del_n0)
+  = n.1 * (x86.word * (x86.word * id ; wrap) ; word.plain) * n.0 ; ite by -ite_1
+  = (x86.word ; word.sized) * (x86.word * (x86.word * id ; wrap) ; word.plain) * n.0 ; ite by -x86.is_sized
+  = (x86.word ; word.sized) * (x86.word * id ; word.plain) * n.0 ; ite by x86.plain_low_
+  = n.1 * x86.word * id * n.0 ; id * word.plain * id ; ite by x86.is_sized
+  = x86.word * id * n.0 ; word.plain * del by ite_1
+  = x86.word * id ; word.plain by simp(+nodefs, del_n0)
+
+# ------------------------------------------------------------ the rules, with the names of the instructions
+rewrite x86.with_magic_s :
+  word.magic_s * n.1 ; mul
+  = (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) * (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * sw[5, 6, 0, 9, 7, 1, 12, 10, 8, 2, 13, 14, 11, 3, 15, 4] * id ; (word.sized * (((n.0 * id ; lt) * (id * word.whole ; lt) ; mul) * (((n.0 * (mul * (add ; whole.power) ; sub) ; lt) * ((mul * (add ; whole.power) ; sub) * (((id * n.1 ; add) ; whole.power) * n.1 ; add) ; lt) ; mul) * ((id * word.whole ; lt) * ((id * (id * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul) ; mul) * n.1 ; mul by word.magic_s_def
+  = (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) * (copy ; id * (copy ; id * copy)) * (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * copy))) ; id * sw[5, 6, 0, 9, 7, 1, 12, 10, 8, 2, 13, 14, 11, 3, 15, 4] * id ; word.sized * (((n.0 * id ; lt) * (id * word.whole ; lt) ; mul) * (((n.0 * (mul * (add ; whole.power) ; sub) ; lt) * ((mul * (add ; whole.power) ; sub) * (((id * n.1 ; add) ; whole.power) * n.1 ; add) ; lt) ; mul) * ((id * word.whole ; lt) * ((id * (id * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) ; mul) ; mul by and_true
+  = word.magic_s by -word.magic_s_def
+rewrite x86.with_power :
+  word.power * n.1 ; mul
+  = copy * id * (copy ; id * (copy ; id * copy)) ; id * sw[1, 2, 3, 4, 0] * id ; (word.sized * (((id * whole.power ; eq) * (n.0 * id ; lt) ; mul) * ((id * (id * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul) * n.1 ; mul by word.power_def
+  = copy * id * (copy ; id * (copy ; id * copy)) ; id * sw[1, 2, 3, 4, 0] * id ; word.sized * (((id * whole.power ; eq) * (n.0 * id ; lt) ; mul) * ((id * (id * n.1 ; sub) ; mod) * id ; eq) ; mul) ; mul by and_true
+  = word.power by -word.power_def
+rewrite div_by_magic :
+  (x86_low64 * id ; x86_div) * del * del
+  = id * id * del * del ; (x86.word * id ; wrap) * id ; whole.quot by simp(+nodefs, whole.quot_def, whole.rest_def, whole.size_def, whole.sign_def, x86.word_def, x86_div_def, x86_rem_def, x86_sign_def, x86_low64_def, copy_assoc, word.copy_wrap, dup_n.64)
+  = id * id * del * del ; id * id * x86.word ; id * id * del ; (x86.word * id ; wrap) * id ; whole.quot by simp(+nodefs, x86.del_size)
+  = id * copy * (copy ; id * copy) * copy ; (x86.word * id ; wrap) * id * id * id * id * id * id * id ; (copy ; id * (copy ; id * (copy ; id * copy))) * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * id * id * id * x86.word ; id * id * id * id * id * id * id * id * id * id * id * id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))))))))) ; sw[12, 5, 7, 10, 13, 0, 14, 15, 16, 17, 1, 18, 8, 19, 2, 20, 9, 21, 11, 22, 3, 23, 4, 6] ; (word.magic_s * word.fits ; mul) * (id * (id * (id * (id * id * wrap ; word.upper) * (id * id * (id * id * (id * n.1 ; sub) ; word.shr) ; word.mul) ; word.add) * id ; word.sar) * (id * id * (id * n.1 ; sub) ; word.sar) ; word.sub) * whole.quot ; ite by word.div_by_magic
+  = (copy ; id * (copy ; id * (copy ; id * copy))) * copy * (copy ; id * copy) * copy ; sw[5, 7, 10, 0, 1, 8, 2, 9, 11, 3, 4, 6] ; ((x86.word * id * id * id ; word.magic_s) * (x86.word * (x86.word * id ; wrap) ; word.fits) ; mul) * (x86.word * (x86.word * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * id ; wrap) ; word.upper) * (x86.word * (x86.word * id ; wrap) * (x86.word * id * (x86.word * n.1 ; sub) ; word.shr) ; word.mul) ; word.add) * id ; word.sar) * (x86.word * (x86.word * id ; wrap) * (x86.word * n.1 ; sub) ; word.sar) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.quot) ; ite by simp(+nodefs, word.copy_wrap, x86.copy_size)
+  = (copy ; del * (copy ; id * (copy ; id * copy))) * copy * (copy ; id * copy) * copy ; sw[4, 6, 9, 0, 7, 1, 8, 10, 2, 3, 5] ; ((x86.word * id * id * id ; word.magic_s) * n.1 ; mul) * (x86.word * (x86.word * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * id ; wrap) ; word.upper) * (x86.word * (x86.word * id ; wrap) * (x86.word * id * (x86.word * n.1 ; sub) ; word.shr) ; word.mul) ; word.add) * id ; word.sar) * (x86.word * (x86.word * id ; wrap) * (x86.word * n.1 ; sub) ; word.sar) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.quot) ; ite by x86.fits_low
+  = (copy ; id * (copy ; id * copy)) * copy * (copy ; id * copy) * copy ; sw[4, 6, 9, 0, 7, 1, 8, 10, 2, 3, 5] ; ((x86.word * id * id * id ; word.magic_s) * n.1 ; mul) * (x86.word * (x86.word * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * id ; wrap) ; word.upper) * (x86.word * (x86.word * id ; wrap) * (x86.word * id * (x86.word * n.1 ; sub) ; word.shr) ; word.mul) ; word.add) * id ; word.sar) * (x86.word * (x86.word * id ; wrap) * (x86.word * n.1 ; sub) ; word.sar) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.quot) ; ite by simp(+nodefs, copy_del_l)
+  = (copy ; id * (copy ; id * copy)) * copy * (copy ; id * copy) * copy ; sw[4, 6, 9, 0, 7, 1, 8, 10, 2, 3, 5] ; (x86.word * id * id * id ; word.magic_s) * (x86.word * (x86.word * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * id ; wrap) ; word.upper) * (x86.word * (x86.word * id ; wrap) * (x86.word * id * (x86.word * n.1 ; sub) ; word.shr) ; word.mul) ; word.add) * id ; word.sar) * (x86.word * (x86.word * id ; wrap) * (x86.word * n.1 ; sub) ; word.sar) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.quot) ; ite by x86.with_magic_s
+  = copy * copy * copy * copy ; sw[2, 4, 6, 0, 5, 7, 1, 3] ; (x86.word * id * id * id ; word.magic_s) * (x86_low64 * id * id ; x86_by_magic) * (x86_low64 * id ; x86_div) ; ite by simp(+nodefs, word.sub_def, word.add_def, word.mul_def, word.shr_def, word.sar_def, word.upper_def, word.plain_def, whole.quot_def, whole.rest_def, whole.size_def, whole.sign_def, x86.copy_size, x86.last, x86.size, x86.word_def, x86_by_magic_def, x86_div_def, x86_rem_def, x86_sign_def, x86_shr64_def, x86_sar64_def, x86_add64_def, x86_sub64_def, x86_mul64_def, x86_high64_def, x86_low64_def, copy_assoc, word.copy_wrap, dup_n.64)
+  = x86.word * x86_low64 * copy * copy * copy ; id * sw[1, 3, 5, 0, 4, 6, 2] ; word.magic_s * copy * id * id * id ; id * id * sw[1, 2, 0] * id ; id * x86_by_magic * x86_div ; ite by simp(+nodefs, dup_x86_low64)
+  = by.try_m ; x86_fits_div * x86_by_magic * x86_div ; ite by -x86.fits_s
+rewrite div_by_shift :
+  (x86_low64 * id ; x86_div) * del
+  = id * id * del ; (x86.word * id ; wrap) * id ; whole.quot by simp(+nodefs, whole.quot_def, whole.rest_def, whole.size_def, whole.sign_def, x86.word_def, x86_div_def, x86_rem_def, x86_sign_def, x86_low64_def, copy_assoc, word.copy_wrap, dup_n.64)
+  = id * id * del ; id * id * x86.word ; id * id * del ; (x86.word * id ; wrap) * id ; whole.quot by simp(+nodefs, x86.del_size)
+  = sw[1, 2, 0] ; x86.word * id * id * (x86.word * id ; wrap) ; copy * copy * copy * copy ; id * copy * id * id * id * copy * id * copy ; id * id * copy * id * id * id * id * id * id * id * copy ; id * id * id * copy * id * id * id * id * id * id * id * id * id ; sw[0, 5, 7, 1, 10, 2, 3, 11, 4, 12, 8, 9, 13, 6] ; (word.power * word.fits ; mul) * (id * (id * id * word.bias ; word.add) * id ; word.sar) * whole.quot ; ite by word.div_by_shift
+  = (copy ; id * (copy ; id * copy)) * copy * (copy ; id * copy) ; sw[4, 6, 0, 1, 2, 7, 8, 3, 5] ; ((x86.word * id * id ; word.power) * (x86.word * (x86.word * id ; wrap) ; word.fits) ; mul) * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.add) * id ; word.sar) * ((x86.word * id ; wrap) * id ; whole.quot) ; ite by simp(+nodefs, word.copy_wrap, x86.copy_size)
+  = (copy ; del * (copy ; id * copy)) * copy * (copy ; id * copy) ; sw[3, 5, 0, 1, 6, 7, 2, 4] ; ((x86.word * id * id ; word.power) * n.1 ; mul) * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.add) * id ; word.sar) * ((x86.word * id ; wrap) * id ; whole.quot) ; ite by x86.fits_low
+  = (copy ; id * copy) * copy * (copy ; id * copy) ; sw[3, 5, 0, 1, 6, 7, 2, 4] ; ((x86.word * id * id ; word.power) * n.1 ; mul) * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.add) * id ; word.sar) * ((x86.word * id ; wrap) * id ; whole.quot) ; ite by simp(+nodefs, copy_del_l)
+  = (copy ; id * copy) * copy * (copy ; id * copy) ; sw[3, 5, 0, 1, 6, 7, 2, 4] ; (x86.word * id * id ; word.power) * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.add) * id ; word.sar) * ((x86.word * id ; wrap) * id ; whole.quot) ; ite by x86.with_power
+  = copy * copy * copy ; sw[2, 4, 0, 5, 1, 3] ; (x86.word * id * id ; word.power) * (x86_low64 * id ; x86_by_shift) * (x86_low64 * id ; x86_div) ; ite by simp(+nodefs, word.sub_def, word.add_def, word.bias_def, word.shr_def, word.sar_def, word.plain_def, whole.quot_def, whole.rest_def, whole.size_def, whole.sign_def, x86.copy_size, x86.last, x86.size, x86.word_def, x86_by_bias_def, x86_by_shift_def, x86_div_def, x86_rem_def, x86_sign_def, x86_shr64_def, x86_sar64_def, x86_add64_def, x86_sub64_def, x86_low64_def, copy_assoc, word.copy_wrap, dup_n.64)
+  = x86.word * x86_low64 * copy * copy ; id * sw[1, 3, 0, 4, 2] ; word.power * copy * id * id ; id * id * sw * id ; id * x86_by_shift * x86_div ; ite by simp(+nodefs, dup_x86_low64)
+  = by.try_s ; x86_is_power * x86_by_shift * x86_div ; ite by -x86.fits_p
+rewrite rem_by_mask :
+  (x86_low64 * id ; x86_rem) * del
+  = id * id * del ; (x86.word * id ; wrap) * id ; whole.rest by simp(+nodefs, whole.rest_def, whole.size_def, whole.sign_def, x86.word_def, x86_rem_def, x86_sign_def, x86_low64_def, word.copy_wrap, dup_n.64)
+  = id * id * del ; id * id * x86.word ; id * id * del ; (x86.word * id ; wrap) * id ; whole.rest by simp(+nodefs, x86.del_size)
+  = id * copy * (copy ; id * (copy ; id * copy)) ; (x86.word * id ; wrap) * id * id * id * id * id * id ; (copy ; id * (copy ; id * (copy ; id * copy))) * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * id * id * x86.word ; id * id * id * id * id * id * id * id * id * id * id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy))))) ; sw[11, 5, 7, 12, 0, 13, 14, 1, 15, 2, 8, 16, 9, 17, 3, 10, 4, 6] ; (word.power * word.fits ; mul) * (id * ((id * id * word.bias ; word.add) * word.mask ; band) * word.bias ; word.sub) * whole.rest ; ite by word.rem_by_mask
+  = (copy ; id * (copy ; id * (copy ; id * copy))) * copy * (copy ; id * (copy ; id * copy)) ; sw[5, 7, 0, 1, 2, 8, 9, 3, 10, 4, 6] ; ((x86.word * id * id ; word.power) * (x86.word * (x86.word * id ; wrap) ; word.fits) ; mul) * (x86.word * ((x86.word * (x86.word * id ; wrap) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.add) * (x86.word * id ; word.mask) ; band) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by simp(+nodefs, word.copy_wrap, x86.copy_size)
+  = (copy ; del * (copy ; id * (copy ; id * copy))) * copy * (copy ; id * (copy ; id * copy)) ; sw[4, 6, 0, 1, 7, 8, 2, 9, 3, 5] ; ((x86.word * id * id ; word.power) * n.1 ; mul) * (x86.word * ((x86.word * (x86.word * id ; wrap) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.add) * (x86.word * id ; word.mask) ; band) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by x86.fits_low
+  = (copy ; id * (copy ; id * copy)) * copy * (copy ; id * (copy ; id * copy)) ; sw[4, 6, 0, 1, 7, 8, 2, 9, 3, 5] ; ((x86.word * id * id ; word.power) * n.1 ; mul) * (x86.word * ((x86.word * (x86.word * id ; wrap) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.add) * (x86.word * id ; word.mask) ; band) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by simp(+nodefs, copy_del_l)
+  = (copy ; id * (copy ; id * copy)) * copy * (copy ; id * (copy ; id * copy)) ; sw[4, 6, 0, 1, 7, 8, 2, 9, 3, 5] ; (x86.word * id * id ; word.power) * (x86.word * ((x86.word * (x86.word * id ; wrap) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.add) * (x86.word * id ; word.mask) ; band) * (x86.word * (x86.word * id ; wrap) * id ; word.bias) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by x86.with_power
+  = (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) * (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; sw[6, 9, 0, 1, 10, 11, 2, 12, 3, 4, 5, 7, 8] ; (n.64 * id * id ; word.power) * (n.64 * (((n.64 * ((n.64 * id ; wrap) * (n.64 * ((((n.64 * id ; wrap) * (n.63 * n.64 ; mod) ; shr) * n.18446744073709551616 ; mod) * ((n.64 * (n.64 * id ; sub) ; wrap) * n.64 ; mod) ; shr) ; wrap) ; add) ; wrap) * (n.64 * ((n.64 * (n.1 * (id * n.64 ; mod) ; shl) ; wrap) * n.m1 ; add) ; wrap) ; band) * (n.64 * ((((n.64 * id ; wrap) * (n.63 * n.64 ; mod) ; shr) * n.18446744073709551616 ; mod) * ((n.64 * (n.64 * id ; sub) ; wrap) * n.64 ; mod) ; shr) ; wrap) ; sub) ; wrap) * ((((n.64 * id ; wrap) * n.0 ; lt) * n.m1 * n.1 ; ite) * (((((n.64 * id ; wrap) * n.0 ; lt) * n.m1 * n.1 ; ite) * (n.64 * id ; wrap) ; mul) * (((id * n.0 ; lt) * n.m1 * n.1 ; ite) * id ; mul) ; mod) ; mul) ; ite by simp(+nodefs, word.sub_def, word.add_def, word.bias_def, word.shr_def, word.sar_def, word.mask_def, word.plain_def, whole.rest_def, whole.size_def, whole.sign_def, x86.copy_size, x86.last, x86.size, x86.word_def, x86_by_bias_def, x86_by_mask_def, x86_rem_def, x86_sign_def, x86_shr64_def, x86_sar64_def, x86_shl64_def, x86_add64_def, x86_sub64_def, x86_and_def, x86_low64_def, copy_assoc, copy_sub, copy_mod, word.copy_wrap, dup_shr, x86.copy_whole, x86.copy_63, dup_n.64)
+  = (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) * (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; sw[6, 9, 0, 1, 10, 12, 2, 11, 3, 4, 5, 7, 8] ; (n.64 * id * id ; word.power) * (n.64 * (((n.64 * ((n.64 * id ; wrap) * (n.64 * ((((n.64 * id ; wrap) * (n.63 * n.64 ; mod) ; shr) * n.18446744073709551616 ; mod) * ((n.64 * (n.64 * id ; sub) ; wrap) * n.64 ; mod) ; shr) ; wrap) ; add) ; wrap) * (n.64 * ((n.64 * (n.1 * (id * n.64 ; mod) ; shl) ; wrap) * n.m1 ; add) ; wrap) ; band) * (n.64 * ((((n.64 * id ; wrap) * (n.63 * n.64 ; mod) ; shr) * n.18446744073709551616 ; mod) * ((n.64 * (n.64 * id ; sub) ; wrap) * n.64 ; mod) ; shr) ; wrap) ; sub) ; wrap) * ((((n.64 * id ; wrap) * n.0 ; lt) * n.m1 * n.1 ; ite) * (((((n.64 * id ; wrap) * n.0 ; lt) * n.m1 * n.1 ; ite) * (n.64 * id ; wrap) ; mul) * (((id * n.0 ; lt) * n.m1 * n.1 ; ite) * id ; mul) ; mod) ; mul) ; ite by copy_comm
+  = copy * copy * copy ; sw[2, 4, 0, 5, 1, 3] ; (x86.word * id * id ; word.power) * (x86_low64 * id ; x86_by_mask) * (x86_low64 * id ; x86_rem) ; ite by simp(+nodefs, word.sub_def, word.add_def, word.bias_def, word.shr_def, word.sar_def, word.mask_def, word.plain_def, whole.rest_def, whole.size_def, whole.sign_def, x86.copy_size, x86.last, x86.size, x86.word_def, x86_by_bias_def, x86_by_mask_def, x86_rem_def, x86_sign_def, x86_shr64_def, x86_sar64_def, x86_shl64_def, x86_add64_def, x86_sub64_def, x86_and_def, x86_low64_def, copy_assoc, copy_sub, copy_mod, word.copy_wrap, dup_shr, x86.copy_whole, x86.copy_63, dup_n.64)
+  = x86.word * x86_low64 * copy * copy ; id * sw[1, 3, 0, 4, 2] ; word.power * copy * id * id ; id * id * sw * id ; id * x86_by_mask * x86_rem ; ite by simp(+nodefs, dup_x86_low64)
+  = by.try_s ; x86_is_power * x86_by_mask * x86_rem ; ite by -x86.fits_p
+rewrite udiv_by_magic :
+  x86_udiv64 * del * del
+  = id * id * del * del ; x86.word * id * id ; word.udiv by simp(+nodefs, word.udiv_def, word.plain_def, x86.copy_size, x86.size, x86.word_def, x86_udiv64_def)
+  = id * id * del * del ; id * id * x86.word ; id * id * (copy ; id * copy) ; sw[2, 3, 0, 4, 1] ; id * (word.plain * word.plain ; div) ; wrap by word.udiv_def
+  = id * id * del * del ; x86.word * ((x86.word * id ; word.plain) * (x86.word * id ; word.plain) ; div) ; wrap by simp(+nodefs, x86.copy_size)
+  = id * id * del * del ; x86.word * ((x86.word * (x86.word * id ; wrap) ; word.plain) * (x86.word * id ; word.plain) ; div) ; wrap by -x86.plain_low
+  = sw[2, 3, 0, 1] ; x86.word * x86.word * del * del * id * id ; copy * wrap * id ; id * copy * id * id ; id * id * sw * id ; id * word.plain * word.plain ; id * div ; wrap by simp(+nodefs, x86.copy_size)
+  = id * id * del * del ; x86.word * (x86.word * id ; wrap) * id ; word.udiv by -word.udiv_def
+  = id * copy * copy * copy ; (x86.word * id ; wrap) * id * id * id * id * id * id ; copy * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * x86.word ; id * id * id * id * id * id * id * id * (copy ; id * (copy ; id * (copy ; id * copy))) ; sw[8, 2, 4, 6, 9, 10, 0, 11, 5, 7, 12, 1, 3] ; word.magic * (id * (id * id * wrap ; word.uhigh) * id ; word.shr) * word.udiv ; ite by word.udiv_by_magic
+  = copy * copy * copy * copy ; sw[2, 4, 6, 0, 5, 7, 1, 3] ; (x86.word * id * id * id ; word.magic) * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * id ; wrap) ; word.uhigh) * id ; word.shr) * (x86.word * (x86.word * id ; wrap) * id ; word.udiv) ; ite by simp(+nodefs, word.copy_wrap, x86.copy_size)
+  = copy * copy * copy * copy ; sw[2, 4, 6, 0, 5, 7, 1, 3] ; (x86.word * id * id * id ; word.magic) * (x86_low64 * id * id ; x86_by_umagic) * (x86_low64 * id ; x86_udiv64) ; ite by simp(+nodefs, word.udiv_def, word.shr_def, word.uhigh_def, word.plain_def, x86.copy_size, x86.size, x86.word_def, x86_by_umagic_def, x86_udiv64_def, x86_shr64_def, x86_uhigh64_def, x86_low64_def)
+  = x86.word * x86_low64 * copy * copy * copy ; id * sw[1, 3, 5, 0, 4, 6, 2] ; word.magic * copy * id * id * id ; id * id * sw[1, 2, 0] * id ; id * x86_by_umagic * x86_udiv64 ; ite by simp(+nodefs, dup_x86_low64)
+  = by.try_m ; x86_fits_udiv * x86_by_umagic * x86_udiv64 ; ite by -x86.fits_u
+rewrite udiv_by_shift :
+  x86_udiv64 * del
+  = id * id * del ; x86.word * id * id ; word.udiv by simp(+nodefs, word.udiv_def, word.plain_def, x86.copy_size, x86.size, x86.word_def, x86_udiv64_def)
+  = id * id * del ; id * id * x86.word ; id * id * (copy ; id * copy) ; sw[2, 3, 0, 4, 1] ; id * (word.plain * word.plain ; div) ; wrap by word.udiv_def
+  = id * id * del ; x86.word * ((x86.word * id ; word.plain) * (x86.word * id ; word.plain) ; div) ; wrap by simp(+nodefs, x86.copy_size)
+  = id * id * del ; x86.word * ((x86.word * (x86.word * id ; wrap) ; word.plain) * (x86.word * id ; word.plain) ; div) ; wrap by -x86.plain_low
+  = sw[2, 0, 1] ; x86.word * x86.word * del * id * id ; copy * wrap * id ; id * copy * id * id ; id * id * sw * id ; id * word.plain * word.plain ; id * div ; wrap by simp(+nodefs, x86.copy_size)
+  = id * id * del ; x86.word * (x86.word * id ; wrap) * id ; word.udiv by -word.udiv_def
+  = sw[1, 2, 0] ; x86.word * id * id * (x86.word * id ; wrap) ; copy * copy * copy * copy ; id * copy * id * id * id * id * id * id ; sw[0, 3, 5, 1, 7, 6, 2, 8, 4] ; word.power * word.shr * word.udiv ; ite by word.udiv_by_shift
+  = copy * copy * copy ; sw[2, 4, 0, 5, 1, 3] ; (x86.word * id * id ; word.power) * (x86.word * (x86.word * id ; wrap) * id ; word.shr) * (x86.word * (x86.word * id ; wrap) * id ; word.udiv) ; ite by simp(+nodefs, word.copy_wrap, x86.copy_size)
+  = copy * copy * copy ; sw[2, 4, 0, 5, 1, 3] ; (x86.word * id * id ; word.power) * (x86_low64 * id ; x86_shr64) * (x86_low64 * id ; x86_udiv64) ; ite by simp(+nodefs, word.udiv_def, word.shr_def, word.plain_def, x86.copy_size, x86.size, x86.word_def, x86_udiv64_def, x86_shr64_def, x86_low64_def)
+  = x86.word * x86_low64 * copy * copy ; id * sw[1, 3, 0, 4, 2] ; word.power * copy * id * id ; id * id * sw * id ; id * x86_shr64 * x86_udiv64 ; ite by simp(+nodefs, dup_x86_low64)
+  = by.try_s ; x86_is_power * x86_shr64 * x86_udiv64 ; ite by -x86.fits_p
+rewrite urem_by_mask :
+  x86_urem64 * del
+  = id * id * del ; x86.word * id * id ; word.urem by simp(+nodefs, word.urem_def, word.plain_def, x86.copy_size, x86.size, x86.word_def, x86_urem64_def)
+  = id * id * del ; id * id * x86.word ; id * id * (copy ; id * copy) ; sw[2, 3, 0, 4, 1] ; id * (word.plain * word.plain ; mod) ; wrap by word.urem_def
+  = id * id * del ; x86.word * ((x86.word * id ; word.plain) * (x86.word * id ; word.plain) ; mod) ; wrap by simp(+nodefs, x86.copy_size)
+  = id * id * del ; x86.word * ((x86.word * (x86.word * id ; wrap) ; word.plain) * (x86.word * id ; word.plain) ; mod) ; wrap by -x86.plain_low
+  = sw[2, 0, 1] ; x86.word * x86.word * del * id * id ; copy * wrap * id ; id * copy * id * id ; id * id * sw * id ; id * word.plain * word.plain ; id * mod ; wrap by simp(+nodefs, x86.copy_size)
+  = id * id * del ; x86.word * (x86.word * id ; wrap) * id ; word.urem by -word.urem_def
+  = sw[1, 2, 0] ; x86.word * id * id * (x86.word * id ; wrap) ; copy * copy * copy * copy ; id * copy * id * id * id * id * id * id ; sw[0, 3, 5, 7, 1, 6, 2, 8, 4] ; word.power * (id * word.mask ; band) * word.urem ; ite by word.urem_by_mask
+  = copy * copy * copy ; sw[2, 4, 0, 5, 1, 3] ; (x86.word * id * id ; word.power) * ((x86.word * id ; wrap) * (x86.word * id ; word.mask) ; band) * (x86.word * (x86.word * id ; wrap) * id ; word.urem) ; ite by simp(+nodefs, word.copy_wrap, x86.copy_size)
+  = copy * copy * copy ; sw[2, 4, 0, 5, 1, 3] ; (x86.word * id * id ; word.power) * (x86_low64 * ((n.1 * id ; x86_shl64) * n.m1 ; x86_add64) ; x86_and) * (x86_low64 * id ; x86_urem64) ; ite by simp(+nodefs, word.urem_def, word.mask_def, word.plain_def, x86.copy_size, x86.size, x86.word_def, x86_urem64_def, x86_shl64_def, x86_add64_def, x86_and_def, x86_low64_def)
+  = id * copy * copy ; x86_low64 * id * id * id * id ; copy * id * id * id * id ; sw[2, 4, 0, 5, 1, 3] ; (x86.word * id * id ; word.power) * (id * ((n.1 * id ; x86_shl64) * n.m1 ; x86_add64) ; x86_and) * x86_urem64 ; ite by simp(+nodefs, dup_x86_low64)
+  = by.try_s ; x86_is_power * (id * by.mask ; x86_and) * x86_urem64 ; ite by -x86.fits_p
+rewrite rem_by_div :
+  x86_low64 * id ; x86_rem
+  = (x86.word * id ; wrap) * id ; whole.rest by simp(+nodefs, whole.rest_def, whole.size_def, whole.sign_def, x86.word_def, x86_rem_def, x86_sign_def, x86_low64_def, word.copy_wrap, dup_n.64)
+  = x86.word * (x86.word * id ; wrap) * id ; del * id * id ; whole.rest by simp(+nodefs, x86.del_size)
+  = x86.word * (x86.word * id ; wrap) * id ; copy * copy * copy ; id * copy * id * copy * id * copy ; id * id * copy * id * id * copy * id * id * copy ; sw[0, 1, 4, 8, 2, 5, 3, 6, 9, 10, 7, 11] ; (word.sized * (word.fits * (n.0 * id ; lt) ; mul) ; mul) * (id * id * (id * whole.quot * id ; word.mul) ; word.sub) * whole.rest ; ite by word.rem_by_div
+  = copy * copy ; id * copy * id * copy ; id * id * copy * id * id * copy ; sw[0, 4, 1, 2, 5, 6, 3, 7] ; ((x86.word ; word.sized) * ((x86.word * (x86.word * id ; wrap) ; word.fits) * (n.0 * id ; lt) ; mul) ; mul) * (x86.word * (x86.word * id ; wrap) * (x86.word * ((x86.word * id ; wrap) * id ; whole.quot) * id ; word.mul) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by simp(+nodefs, word.copy_wrap, x86.copy_size)
+  = (copy ; del * (copy ; id * copy)) * (copy ; id * (copy ; id * copy)) ; sw[3, 0, 1, 4, 5, 2] * id ; ((x86.word ; word.sized) * (n.1 * (n.0 * id ; lt) ; mul) ; mul) * (x86.word * (x86.word * id ; wrap) * (x86.word * ((x86.word * id ; wrap) * id ; whole.quot) * id ; word.mul) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by x86.fits_low
+  = (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; sw[3, 0, 1, 4, 5, 2] * id ; ((x86.word ; word.sized) * (n.1 * (n.0 * id ; lt) ; mul) ; mul) * (x86.word * (x86.word * id ; wrap) * (x86.word * ((x86.word * id ; wrap) * id ; whole.quot) * id ; word.mul) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by simp(+nodefs, copy_del_l)
+  = (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; sw[3, 0, 1, 4, 5, 2] * id ; (n.1 * (n.1 * (n.0 * id ; lt) ; mul) ; mul) * (x86.word * (x86.word * id ; wrap) * (x86.word * ((x86.word * id ; wrap) * id ; whole.quot) * id ; word.mul) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by x86.is_sized
+  = (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; sw[3, 0, 1, 4, 5, 2] * id ; (n.1 * (n.0 * id ; lt) ; mul) * (x86.word * (x86.word * id ; wrap) * (x86.word * ((x86.word * id ; wrap) * id ; whole.quot) * id ; word.mul) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by one_and_all
+  = (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; sw[3, 0, 1, 4, 5, 2] * id ; (n.0 * id ; lt) * (x86.word * (x86.word * id ; wrap) * (x86.word * ((x86.word * id ; wrap) * id ; whole.quot) * id ; word.mul) ; word.sub) * ((x86.word * id ; wrap) * id ; whole.rest) ; ite by one_and
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (n.0 * id ; lt) * (x86_low64 * id ; x86_by_rest) * (x86_low64 * id ; x86_rem) ; ite by simp(+nodefs, word.sub_def, word.mul_def, whole.quot_def, whole.rest_def, whole.size_def, whole.sign_def, x86.word_def, x86_by_rest_def, x86_div_def, x86_rem_def, x86_sign_def, x86_sub64_def, x86_mul64_def, x86_low64_def, copy_assoc, word.copy_wrap, dup_n.64)
+  = x86_low64 * id ; by.try_d ; by.above * x86_by_rest * x86_rem ; ite by simp(+nodefs, copy_assoc, dup_x86_low64)
+rewrite urem_by_div :
+  x86_urem64
+  = x86.word * id * id ; word.urem by simp(+nodefs, word.urem_def, word.plain_def, x86.copy_size, x86.size, x86.word_def, x86_urem64_def)
+  = (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; id * id * id * id * id * id * id * x86.word ; id * id * id * id * id * id * id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) ; sw[7, 8, 3, 9, 0, 10, 11, 1, 4, 5, 12, 2, 6] ; (word.sized * (n.0 * wrap ; lt) ; mul) * (id * id * (id * word.udiv * id ; word.mul) ; word.sub) * word.urem ; ite by word.urem_by_div
+  = (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; sw[3, 0, 1, 4, 5, 2] * id ; ((x86.word ; word.sized) * (n.0 * (x86.word * id ; wrap) ; lt) ; mul) * (x86.word * id * (x86.word * (x86.word * id * id ; word.udiv) * id ; word.mul) ; word.sub) * (x86.word * id * id ; word.urem) ; ite by simp(+nodefs, x86.copy_size)
+  = (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; sw[3, 0, 1, 4, 5, 2] * id ; (n.1 * (n.0 * (x86.word * id ; wrap) ; lt) ; mul) * (x86.word * id * (x86.word * (x86.word * id * id ; word.udiv) * id ; word.mul) ; word.sub) * (x86.word * id * id ; word.urem) ; ite by x86.is_sized
+  = (copy ; id * copy) * (copy ; id * (copy ; id * copy)) ; sw[3, 0, 1, 4, 5, 2] * id ; (n.0 * (x86.word * id ; wrap) ; lt) * (x86.word * id * (x86.word * (x86.word * id * id ; word.udiv) * id ; word.mul) ; word.sub) * (x86.word * id * id ; word.urem) ; ite by one_and
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (n.0 * x86_low64 ; lt) * x86_by_urest * x86_urem64 ; ite by simp(+nodefs, word.sub_def, word.mul_def, word.udiv_def, word.urem_def, word.plain_def, x86.copy_size, x86.size, x86.word_def, x86_by_urest_def, x86_udiv64_def, x86_urem64_def, x86_sub64_def, x86_mul64_def, x86_low64_def, copy_assoc)
+  = by.try_d ; (x86_low64 ; by.above) * x86_by_urest * x86_urem64 ; ite by simp(+nodefs, copy_assoc)
+rewrite sign_top :
+  (x86_low64 * n.63 ; x86_sar64) * n.63 ; x86_shr64
+  = x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * n.1 ; sub) ; word.sar) * (x86.word * n.1 ; sub) ; word.shr by simp(+nodefs, word.shr_def, word.sar_def, word.plain_def, x86.copy_size, x86.last, x86.size, x86.word_def, x86_shr64_def, x86_sar64_def, x86_low64_def)
+  = id * n.0 ; id * del ; x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * n.1 ; sub) ; word.sar) * (x86.word * n.1 ; sub) ; word.shr by simp(+nodefs, del_n0)
+  = n.1 * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * n.1 ; sub) ; word.sar) * (x86.word * n.1 ; sub) ; word.shr) * n.0 ; ite by -ite_1
+  = (x86.word ; word.sized) * (x86.word * (x86.word * (x86.word * id ; wrap) * (x86.word * n.1 ; sub) ; word.sar) * (x86.word * n.1 ; sub) ; word.shr) * n.0 ; ite by -x86.is_sized
+  = id * x86.word ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) ; sw[1, 2, 3, 4, 0] * id * id ; word.sized * (id * (id * wrap * (id * n.1 ; sub) ; word.sar) * (id * n.1 ; sub) ; word.shr) * n.0 ; ite by simp(+nodefs, x86.copy_size)
+  = x86.word * id * n.0 ; copy * id * id ; word.sized * (wrap * n.0 ; lt) * id ; ite by sign_top_fast
+  = id * x86.word ; id * (copy ; id * copy) ; sw[1, 2, 0] * id ; word.sized * (id * id * (id * n.1 ; sub) ; word.shr) * n.0 ; ite by -sign_top_slow
+  = (x86.word ; word.sized) * (x86.word * id * (x86.word * n.1 ; sub) ; word.shr) * n.0 ; ite by simp(+nodefs, x86.copy_size)
+  = n.1 * (x86.word * id * (x86.word * n.1 ; sub) ; word.shr) * n.0 ; ite by x86.is_sized
+  = (x86.word * id * (x86.word * n.1 ; sub) ; word.shr) * n.0 ; id * del by ite_1
+  = x86.word * id * (x86.word * n.1 ; sub) ; word.shr by simp(+nodefs, del_n0)
+  = id * n.63 ; x86_shr64 by simp(+nodefs, word.shr_def, word.plain_def, x86.copy_size, x86.last, x86.size, x86.word_def, x86_shr64_def)

@@ -8,7 +8,7 @@ import os
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Collection, Iterator, Optional
+from typing import Any, Collection, Iterator, NamedTuple, Optional
 
 from lark import UnexpectedInput, v_args
 
@@ -47,8 +47,8 @@ class ProgramError(Exception):
 
 STATEMENT = re.compile(r'^(?=[a-z])', re.M)
 PROOF = re.compile(r'rewrite\s+([\w.]+)\s*:')
-proofs_of: dict[str, tuple[float, dict[str, str]]] = {}      # imported file -> when it was written, and its proofs that were left out
-trees: dict[bytes, tuple[Any, dict[str, str]]] = {}         # text of a file -> its tree without proofs, and those proofs. Copies of the library share it
+proofs_of: dict[str, tuple[float, dict[str, Piece]]] = {}      # imported file -> when it was written, and its proofs that were left out
+trees: dict[bytes, tuple[Any, dict[str, Piece]]] = {}         # text of a file -> its tree without proofs, and those proofs. Copies of the library share it
 hashes: dict[str, tuple[tuple[int, int, int], bytes]] = {}  # file -> when it was written, its size and which one it is, and the hash of its text
 MANY = 200                                                   # of each that are remembered
 
@@ -62,20 +62,31 @@ def text_hash(path: str) -> bytes:
     return hashes[path][1]
 
 
-def without_proofs(text: str) -> tuple[str, dict[str, str]]:
+class Piece(NamedTuple):
+    """A part of a file, and how much there is before it. `whole` puts blanks there, so that every line has its number: as long as the file,
+    so it is made only when it is read."""
+    before: int
+    lines: int
+    text: str
+
+    def whole(self) -> str:
+        return ' ' * (self.before - self.lines) + '\n' * self.lines + self.text
+
+
+def without_proofs(text: str) -> tuple[str, dict[str, Piece]]:
     """The text with only the last step of each `rewrite`, since that is what the rule says, and the whole text of those that got shorter.
     Everything stays in its line and column."""
-    out, left_out, at = [], {}, 0
+    out, left_out, at, lines = [], {}, 0, 0
     for piece in STATEMENT.split(text):
         name = PROOF.match(piece)
         if name:
             plain = re.sub('#.*', lambda m: ' ' * len(m[0]), piece)
             first, last = plain.find('='), plain.rfind('=')
             if first < last and not re.search('<=|~>|==', plain):
-                left_out[name[1]] = blank(text, at) + piece
+                left_out[name[1]] = Piece(at, lines, piece)
                 piece = piece[:first] + re.sub(r'\S', ' ', piece[first:last]) + piece[last:]
         out.append(piece)
-        at += len(piece)
+        at, lines = at + len(piece), lines + piece.count('\n')
     return ''.join(out), left_out
 
 
@@ -197,7 +208,11 @@ class ProgramState(State):
         self.stated: list[str] = []       # names of `rule` statements, in order
         self.theorems: dict[str, Rule] = {}       # what each `theorem` says. No rule: Chyp can't use them in a proof
         self.imported_proofs: dict[str, list[Part]] = {}      # theorem of an imported file -> its proof
-        self.left_out: dict[str, tuple[str, str]] = {}        # a `rewrite` of an imported file whose steps were not read -> file, text
+        self.left_out: dict[str, tuple[str, Piece]] = {}        # a `rewrite` of an imported file whose steps were not read -> file, text
+        self.at_once = False                                  # `check`: a proof that was left out is checked when it is read, and only what is needed later is kept
+        self.found: dict[str, list[StepReport]] = {}          # what the kernel said about those
+        self.forgotten: dict[str, tuple[str, Piece]] = {}       # theorem -> file, text, where the diagrams of its steps were forgotten
+        self.read_again: tuple[str, list[Part]] = '', []      # the last one of those that was read again
         self.proving = ''                 # the one that is being read
         self.file_stack = [file_name]
         self.home = home(file_name)
@@ -227,26 +242,46 @@ class ProgramState(State):
     def steps_of(self, name: str) -> list[Part]:
         """The proof of a theorem of an imported file. Its steps are read now if they were left out: most files use few of the library's proofs."""
         if name in self.left_out:
-            path, text = self.left_out.pop(name)
-            self.imported_proofs[name] = []
-            before, self.import_depth = len(self.errors), self.import_depth + 1
-            self.file_stack.append(path)
-            try:
-                self.transform(kparser.GRAMMAR.parse(text))
-            except UnexpectedInput as e:
-                self.errors.append((path, e.line, f'Parse error in the proof of {name}'))
-            finally:
-                self.file_stack.pop()
-                self.import_depth -= 1
-            again = f"Rule '{name}' already defined"          # it is: this only adds the steps
-            self.errors[before:] = [(path, line, msg) for _, line, msg in self.errors[before:] if not msg.startswith(again)]
+            path, piece = self.left_out.pop(name)
+            self.read_proof(name, path, piece)
+            if self.at_once:
+                self.found[name] = check_imported(self, [name])
+                self.forgotten[name] = path, piece
+                for p in self.imported_proofs[name]:
+                    lighten(p)
         return self.imported_proofs.get(name, [])
 
-    def shorten(self, path: str) -> dict[str, tuple[str, str]]:
+    def read_proof(self, name: str, path: str, piece: Piece) -> None:
+        self.imported_proofs[name] = []
+        before, self.import_depth = len(self.errors), self.import_depth + 1
+        self.file_stack.append(path)
+        try:
+            self.transform(kparser.GRAMMAR.parse(piece.whole()))
+        except UnexpectedInput as e:
+            self.errors.append((path, e.line, f'Parse error in the proof of {name}'))
+        finally:
+            self.file_stack.pop()
+            self.import_depth -= 1
+        again = f"Rule '{name}' already defined"          # it is: this only adds the steps
+        self.errors[before:] = [(path, line, msg) for _, line, msg in self.errors[before:] if not msg.startswith(again)]
+
+    def sides(self, p: Part) -> list[Graph]:
+        """The two diagrams of a step. The proof is read once more if they were forgotten."""
+        name = p.name or ''
+        if isinstance(p, RewritePart) and p.lhs is None and p.rhs is None and name in self.forgotten:
+            if self.read_again[0] != name:
+                light, errors = self.imported_proofs[name], list(self.errors)
+                self.read_proof(name, *self.forgotten[name])
+                self.read_again = name, self.imported_proofs[name]
+                self.imported_proofs[name], self.errors[:] = light, errors
+            p = self.read_again[1][next(i for i, q in enumerate(self.imported_proofs[name]) if q is p)]
+        return [g for g in (getattr(p, 'lhs', None), getattr(p, 'rhs', None)) if g is not None]
+
+    def shorten(self, path: str) -> dict[str, tuple[str, Piece]]:
         """Give the kernel the tree of this file without the steps of its proofs, which are returned."""
         when = os.path.getmtime(path)
         if path not in proofs_of or proofs_of[path][0] != when:
-            left_out: dict[str, str] = {}
+            left_out: dict[str, Piece] = {}
             mark = text_hash(path)
             if mark in trees:
                 tree, left_out = trees[mark]
@@ -545,7 +580,7 @@ def parse_file(path: str, namespace: str = '') -> ProgramState:
     except UnexpectedInput as e:
         st.errors.append((path, e.line, 'Parse error near: ' + e.get_context(text).splitlines()[0].strip()))
     except RecursionError:
-        st.errors.append((path, 0, 'Too deeply nested, or a cyclic import.'))
+        st.errors.append((path, 0, 'Nested too deeply to be read: too many parentheses or imports inside one another, or a table of many hundred numbers.'))
     st.parsed = True
     return st
 
@@ -599,29 +634,43 @@ def check_proofs(st: ProgramState) -> list[StepReport]:
     return list(out.values())
 
 
-def used_rules(st: ProgramState) -> tuple[set[str], list[str]]:
+def named(parts: list[Part]) -> list[str]:
+    return [a.removeprefix('-') for p in parts if isinstance(p, (RewritePart, ApplyTacticPart)) for a in map(str, p.tactic_args)]
+
+
+def used_rules(st: ProgramState, known: Optional[dict[str, list[str]]] = None) -> tuple[set[str], list[str]]:
     """The rules that the proofs of this file rest on, also by way of rewrites in imported files,
-    and which of them are such rewrites."""
-    def named(parts: list[Part]) -> list[str]:
-        return [a.removeprefix('-') for p in parts if isinstance(p, (RewritePart, ApplyTacticPart)) for a in map(str, p.tactic_args)]
+    and which of them are such rewrites. `known` says what some of those name, so that their steps are not read."""
+    known = known or {}
     seen: set[str] = set()
     todo = named(st.parts)
     while todo:
         name = todo.pop()
         if name not in seen:
             seen.add(name)
-            todo += named(st.steps_of(name))
-    return seen, [n for n in st.imported_proofs if n in seen]
+            todo += known[name] if name in known else named(st.steps_of(name))
+    return seen, [n for n in st.imported_proofs if n in seen and n not in known]
 
 
 def check_imported(st: ProgramState, theorems: list[str]) -> list[StepReport]:
     """Run the chyp kernel over the proofs of these theorems of imported files."""
+    steps = [p for n in theorems for p in st.steps_of(n) if n not in st.found]        # which may check them
+    known = [r for n in theorems for r in st.found.get(n, [])]
     own, errors = st.parts, st.errors
-    st.parts, st.errors = [p for n in theorems for p in st.steps_of(n)], []
+    st.parts, st.errors = steps, []
     try:
-        return check_proofs(st)
+        return known + check_proofs(st)
     finally:
         st.parts, st.errors = own, errors
+
+
+def lighten(p: Part) -> None:
+    """Forget the diagrams of a step that was checked: the library's proofs together would fill gigabytes. A `simp` that may open definitions keeps its two sides,
+    since `check` asks which boxes it met."""
+    if isinstance(p, ProofStepPart):
+        p.proof_state = None
+    if isinstance(p, RewritePart) and (p.tactic != 'simp' or '+nodefs' in p.tactic_args):
+        p.lhs = p.rhs = None
 
 
 BITS = {'band', 'bor', 'bxor', 'shl', 'shr', 'wrap', 'peek', 'poke'}

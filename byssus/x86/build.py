@@ -4,6 +4,7 @@ It makes loops of recursions where it can, has the kernel check how the instruct
 picked, and calls the assembler. Everything made goes in build/."""
 from __future__ import annotations
 
+import contextlib
 import glob
 import hashlib
 import os
@@ -293,7 +294,7 @@ def link_sources(folder: str, build: str, files: list[str]) -> None:
     folders = {os.path.relpath(f, folder).split(os.sep)[0] for f in files}
     for item in (LIBRARY, *sorted(folders | {f for f in os.listdir(folder) if f.endswith('.chyp') and not f.startswith('.')})):
         link = os.path.join(build, item)
-        if not os.path.lexists(link):
+        with contextlib.suppress(FileExistsError):          # from the last time, or another `compile` in this folder made it just now
             os.symlink(os.path.join('..', item), link)
 
 

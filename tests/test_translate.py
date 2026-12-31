@@ -64,6 +64,46 @@ def test_the_command():
     assert r.returncode == 1 and 'no modules are translated' in r.stderr and 'Nothing was translated' in r.stderr
 
 
+def test_bits_without_a_program(folder):
+    """a file with functions only imports what has & and <<"""
+    (folder / 'bits.chyp').write_text(front.translate('def bits(a, b):\n    return (a & b) + (a | b) * 2 + ((a ^ b) << 1) + (b >> 1)\n', 'bits.py'))
+    assert Runtime(load(str(folder / 'bits.chyp'))).call('bits', [12, 10]) == (12 & 10) + (12 | 10) * 2 + ((12 ^ 10) << 1) + (10 >> 1)
+
+
+SIDES = '''def f(x, z):
+    for z in range(6, 5, x):
+        x = 4 + z * z - x if z or type(z) is int else z if type(z) is tuple else z
+        if -1 <= x:
+            return x + z * z - x
+    z -= 7 - -1
+    i = 3
+    while i > 0:
+        i = i - 1
+        if type(z) is tuple or i < z:
+            y = (2, 8) + (i ^ i)
+            a = y + -1 * y - y % (z + y)
+        else:
+            x = i ^ (x - i)
+            z *= x // x
+        y, b = x, z & x
+        if z < -1:
+            return i
+    return x % z * (-1 ^ x)
+
+
+def main(argc, argv):
+    print(f(argc, (argc, 1)))
+'''
+
+
+def test_a_side_that_never_runs(folder):
+    """the last loop begins with i = 3, so its first test needs no jump to the end. The assembly has one, and reading it back takes that as it is.
+    Python itself stops here with an error, and in Chyp a pair counts as 0 in a sum"""
+    (folder / 'sides.chyp').write_text(front.translate(SIDES, 'sides.py'))
+    compile_program(str(folder / 'sides.chyp'))
+    assert subprocess.run([folder / 'build' / 'sides'], capture_output=True).stdout == b'2\n'
+
+
 @pytest.mark.parametrize('source, line, words', REFUSED)
 def test_refused(source, line, words):
     with pytest.raises(front.Refused) as e:

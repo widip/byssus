@@ -10,8 +10,20 @@ rewrite pick_low16 : x86_low16
 rewrite pick_low32 : x86_low32
   = copy ; x86_low32 * del by simp(+nodefs, copy_del_r)
   = copy ; x86.movslq by -x86.movslq_def
-rule pick_zero8  : x86_zero8  = copy ; x86.movzbl
-rule pick_zero16 : x86_zero16 = copy ; x86.movzwl
+rewrite pick_zero8 : x86_zero8
+  = id * n.256 ; mod by x86_zero8_def
+  = (id * n.256 ; mod) * n.4294967296 ; mod by -plain_wide_8_32
+  = (id * n.256 ; mod) ; x86_zero32 by -x86_zero32_def
+  = x86_zero8 ; x86_zero32 by -x86_zero8_def
+  = copy ; x86_zero8 * del ; x86_zero32 by simp(+nodefs, copy_del_r)
+  = copy ; x86.movzbl by -x86.movzbl_def
+rewrite pick_zero16 : x86_zero16
+  = id * n.65536 ; mod by x86_zero16_def
+  = (id * n.65536 ; mod) * n.4294967296 ; mod by -plain_wide_16_32
+  = (id * n.65536 ; mod) ; x86_zero32 by -x86_zero32_def
+  = x86_zero16 ; x86_zero32 by -x86_zero16_def
+  = copy ; x86_zero16 * del ; x86_zero32 by simp(+nodefs, copy_del_r)
+  = copy ; x86.movzwl by -x86.movzwl_def
 rewrite pick_zero32 : x86_zero32
   = id * n.4294967296 ; mod by x86_zero32_def
   = n.32 * id * n.4294967296 ; wrap * id ; mod by -plain_of_cut32
@@ -19,7 +31,24 @@ rewrite pick_zero32 : x86_zero32
   = x86_low32 ; x86_zero32 by -x86_low32_def
   = copy ; x86_low32 * del ; x86_zero32 by simp(+nodefs, copy_del_r)
   = copy ; x86.movl by -x86.movl_def
-rule pick_choose   : x86_low64 * id * id ; x86_choose = (x86_low64 ; copy ; x86.testq ; x86.if_e) * sw ; x86.cmovq
+rewrite pick_choose : x86_low64 * id * id ; x86_choose
+  = x86_low64 * id * id ; ite by x86_choose_def
+  = (n.64 * id ; wrap) * id * id ; ite by x86_low64_def
+  = ((n.64 * id ; wrap) * n.0 ; add) * id * id ; ite by -wrap_number
+  = (x86_low64 * n.0 ; add) * id * id ; ite by -x86_low64_def
+  = x86_low64 * id * id ; copy * id * id ; band * id * id ; ite by -and_self
+  = copy * id * id ; (x86_low64 * x86_low64 ; band) * id * id ; ite by simp(+nodefs, dup_x86_low64)
+  = copy * id * id ; (x86_low64 * x86_low64 ; x86_and) * id * id ; ite by -x86_and_def
+  = copy * id * id ; id * id * sw ; ((x86_low64 * x86_low64 ; x86_and) * n.0 ; eq) * id * id ; ite by -ite_swap
+  = copy * id * id ; id * id * sw ; ((x86_low64 * x86_low64 ; x86_and) * n.0 ; x86_equal) * id * id ; ite by -x86_equal_def
+  = (copy ; id * (copy ; id * copy)) * id * id ; sw[2, 3, 0, 1] * id * id ; n.0 * (x86_low64 * x86_low64 ; x86_and) * id * id * id * id ; del * del * id * id * id * id ; id * id * sw ; ((x86_low64 * x86_low64 ; x86_and) * n.0 ; x86_equal) * id * id ; ite by simp(+nodefs, del_n0, drop_x86_and, drop_x86_low64, copy_del_l, copy_del_r)
+  = (copy ; id * (copy ; id * copy)) * id * id ; id * id * id * id * sw ; ((x86_low64 * x86_low64 ; x86_and) * n.0 * n.0 * (x86_low64 * x86_low64 ; x86_and) ; x86.if_e) * id * id ; ite by -x86.if_e_def
+  = (copy ; id * (copy ; id * copy)) * id * id ; id * id * id * id * sw ; ((x86_low64 * x86_low64 ; x86_and) * n.0 * n.0 * (x86_low64 * x86_low64 ; x86_and) ; x86.if_e) * id * id ; x86_choose by -x86_choose_def
+  = n.0 * n.0 * copy * copy * id ; id * sw * sw[2, 0, 1] * id ; id * x86_low64 * id * del * copy * id * id ; id * id * id * id * id * sw ; id * id * id * x86_low64 * copy * id * id ; id * id * sw * id * id * id * id ; id * x86_and * id * x86_low64 * x86_low64 * id * id ; sw * id * id * id * id * id ; id * id * id * x86_and * id * id ; x86.if_e * id * id ; x86_choose by simp(+nodefs, copy_del_r)
+  = (copy ; id * (copy ; id * copy)) * id * id ; id * id * id * id * sw ; ((x86_low64 * x86_low64 ; x86_and) * n.0 * n.0 * (x86_low64 * x86_low64 ; x86_and) ; x86.if_e) * id * id ; x86.cmovq by -x86.cmovq_def
+  = (copy ; id * (copy ; id * copy)) * id * id ; id * id * sw * sw ; ((x86_low64 * x86_low64 ; x86_and) * n.0 * n.0 * (x86_low64 * x86_low64 ; x86_and) ; x86.if_e) * id * id ; x86.cmovq by copy_comm
+  = (copy ; id * (copy ; id * copy)) * id * id ; sw[2, 0, 3, 1] * sw ; ((x86_low64 * x86_low64 ; x86_and) * n.0 * n.0 * (x86_low64 * x86_low64 ; x86_and) ; x86.if_e) * id * id ; x86.cmovq by -turn_copies_2
+  = (x86_low64 ; copy ; x86.testq ; x86.if_e) * sw ; x86.cmovq by simp(+nodefs, x86.testq_def, dup_x86_low64, dup_x86_and, copy_assoc)
 rewrite pick_bswap64 : x86_bswap64
   = x86.bswapq by -x86.bswapq_def
 rule pick_bswap32 : x86_low64 ; x86_bswap32 = x86.bswapl ; copy ; x86.movslq

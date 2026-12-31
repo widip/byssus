@@ -61,12 +61,28 @@ rule regex.nothing_not_blank : s.nothing * s.blank ; eq
 rule regex.ite_into : id * ite ; run
   = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * run * run ; ite
 # where two values are equal, one can stand for the other. program, a, b
-rule regex.eq_stands : sw * id ; copy * copy * copy ; id * sw[3, 1, 0, 2] * id ; eq * run * run ; ite
-  = sw * id ; del * run
+rewrite regex.eq_stands : sw * id ; copy * copy * copy ; id * sw[3, 1, 0, 2] * id ; eq * run * run ; ite
+  = id * copy * copy ; id * id * sw * id ; id * (eq * id * id ; ite) ; run by -regex.ite_into
+  = id * id * (copy ; copy * id) ; id * (eq * id * id ; ite) ; run by ite_equal
+  = id * id * (copy ; id * copy) ; id * (eq * id * id ; ite) ; run by simp(+nodefs, copy_assoc)
+  = id * id * copy ; sw[1, 2, 0] * id ; eq * id * id ; del * id * id ; run by ite_same
+  = sw * id ; del * run by simp(+nodefs, del_eq, copy_del_l)
 # not
 def regex.not = id * n.0 * n.1 ; ite
 rule regex.not_other : copy ; sw ; id * regex.not ; eq
   = del * n.0
 # one and
-rule regex.one_eq : n.1 * eq ; mul
-  = eq
+rewrite regex.one_eq : n.1 * eq ; mul
+  = eq * n.1 ; mul by turn_mul
+  = eq * n.0 ; add by mul_one
+  = (eq * n.1 * n.0 ; ite) * n.0 ; add by -eq_or_not
+  = (eq * n.1 * n.0 ; ite) * n.1 ; mul by -mul_one
+  = n.1 * id * id ; copy * id * id ; sw[2, 3, 0, 1] ; eq * (n.1 * id ; mul) * (n.0 * id ; mul) ; ite by ite_mul
+  = eq * (n.1 * n.1 ; mul) * (n.0 * n.1 ; mul) ; ite by simp(+nodefs, copy_n1)
+  = eq * (n.1 * n.0 ; add) * (n.0 * n.1 ; mul) ; ite by mul_one
+  = eq * (n.1 * n.0 ; add) * (n.0 * n.0 ; add) ; ite by mul_one
+  = eq * n.1 * (n.0 * n.0 ; add) ; ite by fact.add_1_0
+  = eq * n.1 * (n.0 * n.1 ; mul) ; ite by -mul_one
+  = eq * n.1 * (n.1 * n.0 ; mul) ; ite by -turn_mul
+  = eq * n.1 * n.0 ; ite by fact.mul_1_0
+  = eq by eq_or_not

@@ -2,7 +2,7 @@
 #
 # In C: x = (x >> 8 & 0x00ff00ff...) | (x & 0x00ff00ff...) << 8, the same with 16, and x >> 32 | x << 32.
 # gcc and clang do this from -O2 on, so this is about code of -O0. The form with eight shifts is not found.
-import lib.x86
+import lib.x86.copying
 
 gen n.m71777214294589696 : 0 -> 1
 gen n.m281470681808896 : 0 -> 1
@@ -17,6 +17,14 @@ rule swap_bytes :
   copy ; (n.m281470681808896 * (x86_low64 * n.16 ; x86_shl64) ; x86_and) * ((x86_low64 * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) ; x86_or ;
   id * n.32 ; x86_rol64
   = x86_bswap64
-rule bswap_low : x86_low64 ; x86_bswap64 = x86_bswap64
-rule low_bswap : x86_bswap64 ; x86_low64 = x86_bswap64
+rewrite bswap_low : x86_low64 ; x86_bswap64
+  = x86_bswap64 by step_bswap_low
+rewrite low_bswap : x86_bswap64 ; x86_low64
+  = copy ; (((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) ; copy ; ((((id * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) * ((id * n.281470681808895 ; x86_and) * n.16 ; x86_shl64) ; x86_or) * n.32 ; x86_rol64) ; x86_low64 by x86_bswap64_def
+  = (copy ; id * (copy ; id * copy)) ; id * sw * id ; (((((((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) * (((((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) * n.281470681808895 ; x86_and) * n.16 ; x86_shl64) ; x86_or) * n.32 ; x86_rol64) ; x86_low64 by simp(+nodefs, dup_x86_or, dup_x86_and, dup_x86_shl64, dup_x86_shr64, dup_n.71777214294589695, dup_n.8, copy_assoc)
+  = (copy ; id * (copy ; id * copy)) ; id * sw * id ; ((((((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) * (((((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) * n.281470681808895 ; x86_and) * n.16 ; x86_shl64) ; x86_or) * n.32 ; x86_rol64 by step_rol
+  = (copy ; id * (copy ; id * copy)) ; ((((((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) * (((((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) * n.281470681808895 ; x86_and) * n.16 ; x86_shl64) ; x86_or) * n.32 ; x86_rol64 by copy_swap
+  = (copy ; id * (copy ; id * copy)) ; id * sw * id ; ((((((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) * (((((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) * n.281470681808895 ; x86_and) * n.16 ; x86_shl64) ; x86_or) * n.32 ; x86_rol64 by copy_swap
+  = copy ; (((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or) ; copy ; (((id * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) * ((id * n.281470681808895 ; x86_and) * n.16 ; x86_shl64) ; x86_or) * n.32 ; x86_rol64 by simp(+nodefs, dup_x86_or, dup_x86_and, dup_x86_shl64, dup_x86_shr64, dup_n.71777214294589695, dup_n.8, copy_assoc)
+  = x86_bswap64 by -x86_bswap64_def
 rule bswap_twice : x86_bswap64 ; x86_bswap64 = x86_low64

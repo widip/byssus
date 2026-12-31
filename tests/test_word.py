@@ -1,8 +1,10 @@
 """Bounds and two's complement for any size (lib/category/numbers/ranges.chyp, twos.chyp), in n bits (lib/machine/word.chyp), and in the registers of x86-64
 (lib/x86/arithmetic/never.chyp). And `holding.never` and `holding.half`, with which `byssus compile` decides, against them at many sizes."""
+import functools
 import itertools
 import os
 import random
+import re
 
 import pytest
 
@@ -15,29 +17,39 @@ from byssus.x86 import holding
 from byssus.x86.moves import WORD
 
 NUMBERS, DERIVED = 'category/numbers/', 'x86/flags/derived/'
-HAVE = {NUMBERS + 'ranges': (18, 13), NUMBERS + 'twos': (26, 9), NUMBERS + 'bounds': (48, 20), 'machine/word': (20, 5), 'machine/bounds': (10, 16), 'machine/results': (6, 51),
-        'machine/limits': (9, 3),  'x86/arithmetic/never': (10, 8)}
+HAVE = {NUMBERS + 'ranges': (30, 1), NUMBERS + 'twos': (37, 4), NUMBERS + 'bounds': (196, 4), 'machine/word': (24, 1), 'machine/bounds': (28, 2),
+        'machine/results': (249, 10), 'machine/limits': (12, 0), NUMBERS + 'derived/linear': (233, 0), NUMBERS + 'derived/quotients': (110, 5), 'machine/derived/division': (493, 66),
+        'machine/derived/signed': (349, 9), 'machine/derived/shifted': (284, 17), 'machine/derived/remainders': (34, 6),
+        'machine/derived/multiples': (568, 32), 'machine/derived/carries': (102, 6), 'machine/derived/digits': (296, 19), 'machine/derived/branches': (6, 7),
+        'machine/derived/divides': (94, 5), 'x86/arithmetic/never': (11, 7)}          # at least so many proofs, and so many laws on trust
 
 
-DIGITS = {'wrap', 'band', 'shr', 'shl', 'peek', 'x86_rem', 'x86_div'}         # what z3 has no whole numbers for, or takes too long about
+DIGITS = {'cons', 'wrap', 'band', 'bor', 'shr', 'shl', 'peek', 'x86_rem', 'x86_div'}         # what z3 has no whole numbers for, or takes too long about
 
 
 def path(name):
     return os.path.join(PRELUDE, name + '.chyp')
 
 
+@functools.cache
+def checked(name):
+    return check_file(path(name))
+
+
 @pytest.mark.parametrize('name', HAVE)
 def test_the_proofs(name):
-    r = check_file(path(name))
+    r = checked(name)
     assert r.ok and not r.assumed, (r.errors, r.assumed)
-    assert (len({p.name for p in r.proofs}), len(rules(name)[1])) == HAVE[name]
+    prog, here = rules(name)
+    proved = {p.name for p in r.proofs}
+    assert set(here) == {n for n in prog.state.rules if not n.endswith('_def') and prog.state.where.get(n, ('',))[0] == prog.path} - proved
+    assert len(proved) >= HAVE[name][0] and len(here) == HAVE[name][1]
 
 
 def rules(name):
-    prog = load(path(name))
-    proved = {p.name for p in check_file(path(name)).proofs}
-    here = [n for n in prog.state.rules if not n.endswith('_def') and prog.state.where.get(n, ('',))[0] == prog.path and n not in proved]
-    return prog, here
+    """The program, and the rules that the file assumes. The proofs are not checked again for this: `test_the_proofs` does it, and that nothing else is assumed."""
+    with open(path(name)) as f:
+        return load(path(name)), re.findall(r'(?m)^rule (\S+)', f.read())
 
 
 def below(prog, name):
@@ -52,7 +64,8 @@ def below(prog, name):
 
 
 # ------------------------------------------------------------ the rules, for all whole numbers at once
-@pytest.mark.parametrize('name', [NUMBERS + 'ranges', NUMBERS + 'twos', NUMBERS + 'bounds', 'machine/bounds', 'machine/results', 'machine/limits', DERIVED + 'shown', DERIVED + 'facts', DERIVED + 'uses'])
+@pytest.mark.parametrize('name', [NUMBERS + 'ranges', NUMBERS + 'twos', NUMBERS + 'bounds', NUMBERS + 'truths', 'machine/bounds', 'machine/results', NUMBERS + 'derived/quotients', 'machine/derived/division',
+                                  'machine/derived/signed', 'machine/derived/shifted', 'machine/derived/remainders', 'machine/derived/multiples', 'machine/derived/divides', 'machine/derived/carries', 'machine/derived/digits', 'machine/derived/branches', DERIVED + 'facts'])
 def test_the_rules_hold_for_all_whole_numbers(name):
     """z3 with whole numbers that have no size. `mod` is what is left over: x = q * m + r, with r from 0 to m - 1, or from m + 1 to 0; and 0 if m is 0."""
     z3 = pytest.importorskip('z3')
@@ -101,7 +114,7 @@ def test_the_rules_hold_for_all_whole_numbers(name):
 EDGES = [0, 1, 2, 3, 5, 7, 8, 15, 16, 31, 32, 63, 64, 65, 127, 128, 255, 256, 2**31 - 1, 2**31, 2**32, 2**62, 2**63 - 1, 2**63, 2**64 - 1, 2**64, 2**64 + 3]
 
 
-@pytest.mark.parametrize('name', ['machine/bounds', 'machine/results', DERIVED + 'facts', DERIVED + 'uses'])
+@pytest.mark.parametrize('name', ['machine/results', 'machine/derived/division', 'machine/derived/shifted', 'machine/derived/multiples', 'machine/derived/digits', 'machine/derived/branches', DERIVED + 'facts'])
 def test_the_rules_about_digits(name):
     """All small numbers, and random ones near the edges of words. A premise is seldom true for random numbers: so wires often get the same or the next one."""
     prog, here = rules(name)
@@ -127,7 +140,7 @@ def test_the_rules_about_digits(name):
             assert left == right, (n, xs)
 
 
-@pytest.mark.parametrize('name', [*HAVE, DERIVED + 'shown', DERIVED + 'facts', DERIVED + 'uses'])
+@pytest.mark.parametrize('name', [*HAVE, DERIVED + 'shown', DERIVED + 'facts', DERIVED + 'uses', DERIVED + 'paths'])
 def test_the_rules_hold_for_pairs_and_equal_inputs(name):
     """A wire can hold a pair, which the boxes read as 0. `only_u` was false for two equal pairs, and no test with whole numbers could show it."""
     prog, here = rules(name)
@@ -138,7 +151,7 @@ def test_the_rules_hold_for_pairs_and_equal_inputs(name):
         rule, rnd = prog.state.rules[n], random.Random(n)
         sides, k = [tr.translate('?', g) for g in (rule.lhs, rule.rhs)], len(rule.lhs.inputs())
         some = (0, 1, -1, 2, 3, 7, 8, (1, 2), (0, 0), (0, 1), (1, (2, 3)))
-        few = itertools.product((0, 1, 2, (1, 2)), repeat=k) if k <= 4 else ()
+        few = itertools.product((0, 1, 2, (1, 2)) if k <= 5 else (0, 1, (1, 2)), repeat=k) if k <= 7 else ()          # all of them: `no_rest` was false in one of 729 cases
         mixed = ([rnd.choice(pool) for _ in range(k)] for _ in range(400 if k else 1) for pool in [[rnd.choice(some) for _ in range(rnd.choice((1, 2, 2, 3)))]])
         for xs in itertools.chain(few, mixed):
             x = xs[-1] if k else ()
@@ -148,6 +161,29 @@ def test_the_rules_hold_for_pairs_and_equal_inputs(name):
             tried += 1
             assert left == right, (n, xs)
     assert tried or not here
+
+
+@pytest.mark.parametrize('name', ['machine/derived/division', 'machine/derived/shifted', 'machine/derived/multiples', 'machine/derived/digits'])
+def test_the_rules_about_digits_in_small_words(name):
+    """Words of 2, 3 and 4 bits, and every number that fits or almost does: here a premise is often true."""
+    prog, here = rules(name)
+    here = [n for n in here if DIGITS & below(prog, n) and len(prog.state.rules[n].lhs.inputs()) > 1]
+    rt, tr = Runtime(prog), Translator(prog)
+    tr.kinds()
+    tr.comp_branch['?'] = -1
+    for name in here:
+        rule = prog.state.rules[name]
+        left, right = (tr.translate('?', g) for g in (rule.lhs, rule.rhs))
+        k, held = len(rule.lhs.inputs()) - 1, set()
+        for n in (2, 3, 4) if k < 3 else (2, 3):
+            for xs in itertools.product(range(-(1 << n) - 1, (1 << n) + 2), repeat=k):
+                x = xs[-1]
+                for a in (*reversed(xs[:-1]), n):
+                    x = (a, x)
+                a, b = outcome(rt, left, x), outcome(rt, right, x)
+                assert a == b, (name, n, xs)
+                held.add(repr(a))
+        assert held != {'0'}, name                                                     # the premise was true
 
 
 @pytest.mark.parametrize('n', [1, 2, 3, 7, 8, 16, 31, 32, 63, 64, 65, 100, 128])

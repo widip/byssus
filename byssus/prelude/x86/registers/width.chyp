@@ -327,7 +327,11 @@ rewrite low16_zero8 : x86_zero8 ; x86_low16
   = n.16 * id * n.256 ; id * mod ; wrap by x86_low16_def
   = id * n.256 ; mod by plain_fits_8_16
   = x86_zero8 by -x86_zero8_def
-rule zero16_zero8 : x86_zero8 ; x86_zero16 = x86_zero8
+rewrite zero16_zero8 : x86_zero8 ; x86_zero16
+  = (id * n.256 ; mod) ; x86_zero16 by x86_zero8_def
+  = (id * n.256 ; mod) * n.65536 ; mod by x86_zero16_def
+  = id * n.256 ; mod by plain_wide_8_16
+  = x86_zero8 by -x86_zero8_def
 rewrite low16_low16 : x86_low16 ; x86_low16
   = n.16 * x86_low16 ; wrap by x86_low16_def
   = n.16 * x86_low16 * n.65536 ; id * mod ; wrap by -cut_of_plain16
@@ -432,7 +436,11 @@ rewrite low32_zero8 : x86_zero8 ; x86_low32
   = n.16 * x86_zero8 ; wrap by fits_16_32
   = x86_zero8 ; x86_low16 by -x86_low16_def
   = x86_zero8 by low16_zero8
-rule zero32_zero8 : x86_zero8 ; x86_zero32 = x86_zero8
+rewrite zero32_zero8 : x86_zero8 ; x86_zero32
+  = (id * n.256 ; mod) ; x86_zero32 by x86_zero8_def
+  = (id * n.256 ; mod) * n.4294967296 ; mod by x86_zero32_def
+  = id * n.256 ; mod by plain_wide_8_32
+  = x86_zero8 by -x86_zero8_def
 rewrite low32_low16 : x86_low16 ; x86_low32
   = n.16 * id ; wrap ; x86_low32 by x86_low16_def
   = n.32 * n.16 * id ; id * wrap ; wrap by x86_low32_def
@@ -443,7 +451,11 @@ rewrite low32_zero16 : x86_zero16 ; x86_low32
   = n.32 * id * n.65536 ; id * mod ; wrap by x86_low32_def
   = id * n.65536 ; mod by plain_fits_16_32
   = x86_zero16 by -x86_zero16_def
-rule zero32_zero16 : x86_zero16 ; x86_zero32 = x86_zero16
+rewrite zero32_zero16 : x86_zero16 ; x86_zero32
+  = (id * n.65536 ; mod) ; x86_zero32 by x86_zero16_def
+  = (id * n.65536 ; mod) * n.4294967296 ; mod by x86_zero32_def
+  = id * n.65536 ; mod by plain_wide_16_32
+  = x86_zero16 by -x86_zero16_def
 rewrite low32_low32 : x86_low32 ; x86_low32
   = n.32 * x86_low32 ; wrap by x86_low32_def
   = n.32 * x86_low32 * n.4294967296 ; id * mod ; wrap by -cut_of_plain32
@@ -1046,15 +1058,68 @@ rewrite zero16_put16 : x86_put16 ; x86_zero16
 # --- the sign of a number, spread over the upper half, is just that number
 gen n.31 : 0 -> 1
 gen n.63 : 0 -> 1
-rule low32_sar32 : x86_sar32 ; x86_low32 = x86_sar32
-rule low64_sar64 : x86_low64 * id ; x86_sar64 ; x86_low64 = x86_low64 * id ; x86_sar64
+rewrite low32_sar32 : x86_sar32 ; x86_low32
+  = (x86_low32 * (id * n.32 ; mod) ; shr) ; x86_low32 by x86_sar32_def
+  = (x86_low32 * (id * n.31 ; band) ; shr) ; x86_low32 by -mask_31
+  = ((n.32 * id ; wrap) * (id * n.31 ; band) ; shr) ; x86_low32 by x86_low32_def
+  = n.32 * ((n.32 * id ; wrap) * (id * n.31 ; band) ; shr) ; wrap by x86_low32_def
+  = n.32 * id * id ; copy * id * id ; id * (wrap * (id * n.31 ; band) ; shr) ; wrap by simp(+nodefs, dup_n.32)
+  = (n.32 * id ; wrap) * (id * n.31 ; band) ; shr by cut_shr
+  = x86_low32 * (id * n.31 ; band) ; shr by -x86_low32_def
+  = x86_low32 * (id * n.32 ; mod) ; shr by mask_31
+  = x86_sar32 by -x86_sar32_def
+rewrite low64_sar64 : x86_low64 * id ; x86_sar64 ; x86_low64
+  = (x86_low64 * (id * n.64 ; mod) ; shr) ; x86_low64 by x86_sar64_def
+  = (x86_low64 * (id * n.63 ; band) ; shr) ; x86_low64 by -mask_63
+  = ((n.64 * id ; wrap) * (id * n.63 ; band) ; shr) ; x86_low64 by x86_low64_def
+  = n.64 * ((n.64 * id ; wrap) * (id * n.63 ; band) ; shr) ; wrap by x86_low64_def
+  = n.64 * id * id ; copy * id * id ; id * (wrap * (id * n.63 ; band) ; shr) ; wrap by simp(+nodefs, dup_n.64)
+  = (n.64 * id ; wrap) * (id * n.63 ; band) ; shr by cut_shr
+  = x86_low64 * (id * n.63 ; band) ; shr by -x86_low64_def
+  = x86_low64 * (id * n.64 ; mod) ; shr by mask_63
+  = x86_low64 * id ; x86_sar64 by -x86_sar64_def
 rewrite wide64_low_r : id * x86_low64 ; x86_wide64
   = id * n.64 * n.18446744073709551616 * x86_low64 ; id * id * sw ; shl * mod ; add by x86_wide64_def
   = id * n.64 * n.64 * n.18446744073709551616 * id ; id * id * id * sw ; shl * wrap * id ; id * mod ; add by x86_low64_def
   = id * n.64 * n.18446744073709551616 * id ; id * id * sw ; shl * mod ; add by plain_of_cut64
   = x86_wide64 by -x86_wide64_def
-rule wide_sign64 : copy ; (x86_low64 * n.63 ; x86_sar64) * id ; x86_wide64 = x86_low64
-rule wide_sign32 : copy ; (x86_low32 ; id * n.31 ; x86_sar32) * x86_low32 ; x86_wide32 = x86_low32
+rewrite wide_sign64 : copy ; (x86_low64 * n.63 ; x86_sar64) * id ; x86_wide64
+  = copy ; ((x86_low64 * n.63 ; x86_sar64) * n.64 ; shl) * (id * n.18446744073709551616 ; mod) ; add by x86_wide64_def
+  = copy ; ((x86_low64 * n.63 ; x86_sar64) * n.64 ; shl) * ((n.64 * id ; wrap) * n.18446744073709551616 ; mod) ; add by -plain_of_cut64
+  = copy ; ((x86_low64 * n.63 ; x86_sar64) * n.64 ; shl) * (x86_low64 * n.18446744073709551616 ; mod) ; add by -x86_low64_def
+  = copy ; (x86_low64 * n.63 ; x86_sar64) * x86_low64 ; x86_wide64 by -x86_wide64_def
+  = copy ; (x86_low64 * (n.63 * n.64 ; mod) ; shr) * x86_low64 ; x86_wide64 by x86_sar64_def
+  = copy ; (x86_low64 * n.63 ; shr) * x86_low64 ; x86_wide64 by fact.mod_63_64
+  = copy ; ((x86_low64 * n.63 ; shr) * n.64 ; shl) * (x86_low64 * n.18446744073709551616 ; mod) ; add by x86_wide64_def
+  = copy ; sw ; (x86_low64 * n.18446744073709551616 ; mod) * ((x86_low64 * n.63 ; shr) * n.64 ; shl) ; add by turn_add
+  = copy ; sw ; (x86_low64 * (n.1 * n.64 ; shl) ; mod) * ((x86_low64 * n.63 ; shr) * n.64 ; shl) ; add by -fact.shl_1_64
+  = copy ; sw ; ((n.64 * id ; wrap) * (n.1 * n.64 ; shl) ; mod) * ((x86_low64 * n.63 ; shr) * n.64 ; shl) ; add by x86_low64_def
+  = copy ; sw ; ((n.64 * id ; wrap) * (n.1 * n.64 ; shl) ; mod) * (((n.64 * id ; wrap) * n.63 ; shr) * n.64 ; shl) ; add by x86_low64_def
+  = copy ; sw ; ((n.64 * id ; wrap) * (n.1 * n.64 ; shl) ; mod) * (((n.64 * id ; wrap) * (n.64 * n.1 ; sub) ; shr) * n.64 ; shl) ; add by -fact.sub_64_1
+  = copy ; (((n.64 * id ; wrap) * (n.64 * n.1 ; sub) ; shr) * n.64 ; shl) * ((n.64 * id ; wrap) * (n.1 * n.64 ; shl) ; mod) ; add by -turn_add
+  = copy ; n.64 * id * id ; (copy ; id * (copy ; id * (copy ; id * copy))) * id * id ; id * sw[4, 0, 1, 2, 5, 3] ; ((wrap * (id * n.1 ; sub) ; shr) * id ; shl) * (wrap * (n.1 * id ; shl) ; mod) ; add by simp(+nodefs, dup_n.64)
+  = n.64 * id ; wrap by sign_and_plain
+  = x86_low64 by -x86_low64_def
+rewrite wide_sign32 : copy ; (x86_low32 ; id * n.31 ; x86_sar32) * x86_low32 ; x86_wide32
+  = copy ; ((x86_low32 ; x86_low32) * (n.31 * n.32 ; mod) ; shr) * x86_low32 ; x86_wide32 by x86_sar32_def
+  = copy ; ((x86_low32 ; x86_low32) * n.31 ; shr) * x86_low32 ; x86_wide32 by fact.mod_31_32
+  = copy ; (((x86_low32 ; x86_low32) * n.31 ; shr) * n.32 ; shl) * (x86_low32 * n.4294967296 ; mod) ; add by x86_wide32_def
+  = copy ; (((x86_low32 ; x86_low32) * n.31 ; shr) * n.32 ; shl) * ((n.32 * x86_low32 ; wrap) * n.4294967296 ; mod) ; add by -plain_of_cut32
+  = copy ; (((x86_low32 ; x86_low32) * n.31 ; shr) * n.32 ; shl) * ((x86_low32 ; x86_low32) * n.4294967296 ; mod) ; add by -x86_low32_def
+  = copy ; sw ; ((x86_low32 ; x86_low32) * n.4294967296 ; mod) * (((x86_low32 ; x86_low32) * n.31 ; shr) * n.32 ; shl) ; add by turn_add
+  = copy ; sw ; ((x86_low32 ; x86_low32) * (n.1 * n.32 ; shl) ; mod) * (((x86_low32 ; x86_low32) * n.31 ; shr) * n.32 ; shl) ; add by -fact.shl_1_32
+  = copy ; sw ; ((n.32 * x86_low32 ; wrap) * (n.1 * n.32 ; shl) ; mod) * (((x86_low32 ; x86_low32) * n.31 ; shr) * n.32 ; shl) ; add by x86_low32_def
+  = copy ; sw ; ((n.32 * x86_low32 ; wrap) * (n.1 * n.32 ; shl) ; mod) * (((n.32 * x86_low32 ; wrap) * n.31 ; shr) * n.32 ; shl) ; add by x86_low32_def
+  = copy ; sw ; ((n.32 * x86_low32 ; wrap) * (n.1 * n.32 ; shl) ; mod) * (((n.32 * x86_low32 ; wrap) * (n.32 * n.1 ; sub) ; shr) * n.32 ; shl) ; add by -fact.sub_32_1
+  = copy ; (((n.32 * x86_low32 ; wrap) * (n.32 * n.1 ; sub) ; shr) * n.32 ; shl) * ((n.32 * x86_low32 ; wrap) * (n.1 * n.32 ; shl) ; mod) ; add by -turn_add
+  = n.32 * x86_low32 ; (copy ; id * (copy ; id * (copy ; id * copy))) * copy ; id * sw[4, 0, 1, 2, 5, 3] ; ((wrap * (id * n.1 ; sub) ; shr) * id ; shl) * (wrap * (n.1 * id ; shl) ; mod) ; add by simp(+nodefs, dup_n.32, dup_x86_low32)
+  = n.32 * x86_low32 ; wrap by sign_and_plain
+  = x86_low32 ; x86_low32 by -x86_low32_def
+  = (n.32 * id ; wrap) ; x86_low32 by x86_low32_def
+  = n.32 * (n.32 * id ; wrap) ; wrap by x86_low32_def
+  = n.32 * id ; copy * id ; id * wrap ; wrap by simp(+nodefs, dup_n.32)
+  = n.32 * id ; wrap by cut_twice
+  = x86_low32 by -x86_low32_def
 
 # --- comparing the last 32 bits of two registers takes no widening
 rewrite equal_short : x86_low32 * x86_low32 ; x86_equal

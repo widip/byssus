@@ -13,7 +13,11 @@ rewrite mul_one_l : n.1 * id ; x86_mul64
 rewrite mul_one_r : id * n.1 ; x86_mul64
   = n.1 * id ; x86_mul64 by mul_comm
   = x86_low64 by mul_one_l
-rule mul_zero_l : n.0 * id ; x86_mul64 = del ; n.0
+rewrite mul_zero_l : n.0 * id ; x86_mul64
+  = n.64 * (n.0 * id ; mul) ; wrap by x86_mul64_def
+  = n.64 * (id * n.0 ; mul) ; wrap by turn_mul
+  = del ; n.64 * n.0 ; wrap by mul_none
+  = del ; n.0 by fact.wrap_64_0
 rewrite mul_zero_r : id * n.0 ; x86_mul64
   = n.0 * id ; x86_mul64 by -mul_comm
   = del ; n.0 by mul_zero_l
@@ -43,4 +47,13 @@ rule low_rem : x86_low64 * id ; x86_rem ; x86_low64 = x86_low64 * id ; x86_rem
 # --- the upper half of a product of two numbers of 64 bits has 64 bits
 rule low_high : x86_low64 * x86_low64 ; x86_high64 ; x86_low64 = x86_low64 * x86_low64 ; x86_high64
 # --- a difference is 0 when the two are the same in 64 bits
-rule sub_is_0 : x86_sub64 * n.0 ; x86_equal = x86_low64 * x86_low64 ; x86_equal
+rewrite sub_is_0 : x86_sub64 * n.0 ; x86_equal
+  = x86_sub64 * n.0 ; eq by x86_equal_def
+  = n.0 * x86_sub64 ; eq by -eq_swap
+  = n.0 * (n.64 * sub ; wrap) ; eq by x86_sub64_def
+  = (n.64 * sub ; wrap) * n.0 ; eq by -eq_swap
+  = n.64 * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; eq by cut_equal
+  = (n.64 * id ; wrap) * (n.64 * id ; wrap) ; eq by simp(+nodefs, dup_n.64)
+  = x86_low64 * (n.64 * id ; wrap) ; eq by -x86_low64_def
+  = x86_low64 * x86_low64 ; eq by -x86_low64_def
+  = x86_low64 * x86_low64 ; x86_equal by -x86_equal_def

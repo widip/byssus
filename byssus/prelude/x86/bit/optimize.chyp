@@ -59,11 +59,84 @@ rewrite clear_turned_l : (n.m1 * id ; x86_btc64) * id ; x86_and
   = sw ; x86_btr64 by clear_bit_l
 
 # --- only the last 6 bits of k count
-rule bts_far : id * x86_low8 ; x86_bts64 = x86_bts64
-rule btr_far : id * x86_low8 ; x86_btr64 = x86_btr64
-rule btc_far : id * x86_low8 ; x86_btc64 = x86_btc64
+rewrite bts_far : id * x86_low8 ; x86_bts64
+  = id * (x86_low8 ; x86_bit64) ; x86_or by x86_bts64_def
+  = id * (n.1 * x86_low8 ; x86_shl64) ; x86_or by x86_bit64_def
+  = id * (n.64 * (n.1 * (x86_low8 * n.64 ; mod) ; shl) ; wrap) ; x86_or by x86_shl64_def
+  = id * (n.64 * (n.1 * (x86_low8 * n.63 ; band) ; shl) ; wrap) ; x86_or by -mask_63
+  = id * (n.64 * (n.1 * ((n.8 * id ; wrap) * n.63 ; band) ; shl) ; wrap) ; x86_or by x86_low8_def
+  = id * (n.64 * (n.1 * ((n.8 * id ; wrap) * n.64 ; mod) ; shl) ; wrap) ; x86_or by mask_63
+  = id * (n.64 * (n.1 * (id * n.64 ; mod) ; shl) ; wrap) ; x86_or by count8_64
+  = id * (n.1 * id ; x86_shl64) ; x86_or by -x86_shl64_def
+  = id * x86_bit64 ; x86_or by -x86_bit64_def
+  = x86_bts64 by -x86_bts64_def
+rewrite btr_far : id * x86_low8 ; x86_btr64
+  = id * ((x86_low8 ; x86_bit64) * n.m1 ; x86_xor) ; x86_and by x86_btr64_def
+  = id * ((x86_low8 ; x86_bit64) * n.m1 ; bxor) ; x86_and by x86_xor_def
+  = id * (n.m1 * (x86_low8 ; x86_bit64) ; bxor) ; x86_and by xor_turn
+  = id * (n.m1 * (x86_low8 ; x86_bit64) ; x86_xor) ; x86_and by -x86_xor_def
+  = id * (n.m1 * (n.1 * x86_low8 ; x86_shl64) ; x86_xor) ; x86_and by x86_bit64_def
+  = id * (n.m1 * (n.64 * (n.1 * (x86_low8 * n.64 ; mod) ; shl) ; wrap) ; x86_xor) ; x86_and by x86_shl64_def
+  = id * (n.m1 * (n.64 * (n.1 * (x86_low8 * n.63 ; band) ; shl) ; wrap) ; x86_xor) ; x86_and by -mask_63
+  = id * (n.m1 * (n.64 * (n.1 * (x86_low8 * n.63 ; x86_and) ; shl) ; wrap) ; x86_xor) ; x86_and by -x86_and_def
+  = id * (n.m1 * (n.64 * (n.1 * ((n.8 * id ; wrap) * n.63 ; x86_and) ; shl) ; wrap) ; x86_xor) ; x86_and by x86_low8_def
+  = id * (n.m1 * (n.64 * (n.1 * ((n.8 * id ; wrap) * n.63 ; band) ; shl) ; wrap) ; x86_xor) ; x86_and by x86_and_def
+  = id * (n.m1 * (n.64 * (n.1 * ((n.8 * id ; wrap) * n.64 ; mod) ; shl) ; wrap) ; x86_xor) ; x86_and by mask_63
+  = id * (n.m1 * (n.64 * (n.1 * (id * n.64 ; mod) ; shl) ; wrap) ; x86_xor) ; x86_and by count8_64
+  = id * (n.m1 * (n.1 * id ; x86_shl64) ; x86_xor) ; x86_and by -x86_shl64_def
+  = id * (n.m1 * x86_bit64 ; x86_xor) ; x86_and by -x86_bit64_def
+  = id * (n.m1 * x86_bit64 ; bxor) ; x86_and by x86_xor_def
+  = id * (x86_bit64 * n.m1 ; bxor) ; x86_and by -xor_turn
+  = id * (x86_bit64 * n.m1 ; x86_xor) ; x86_and by -x86_xor_def
+  = x86_btr64 by -x86_btr64_def
+rewrite btc_far : id * x86_low8 ; x86_btc64
+  = id * (x86_low8 ; x86_bit64) ; x86_xor by x86_btc64_def
+  = id * (n.1 * x86_low8 ; x86_shl64) ; x86_xor by x86_bit64_def
+  = id * (n.64 * (n.1 * (x86_low8 * n.64 ; mod) ; shl) ; wrap) ; x86_xor by x86_shl64_def
+  = id * (n.64 * (n.1 * (x86_low8 * n.63 ; band) ; shl) ; wrap) ; x86_xor by -mask_63
+  = id * (n.64 * (n.1 * ((n.8 * id ; wrap) * n.63 ; band) ; shl) ; wrap) ; x86_xor by x86_low8_def
+  = id * (n.64 * (n.1 * ((n.8 * id ; wrap) * n.64 ; mod) ; shl) ; wrap) ; x86_xor by mask_63
+  = id * (n.64 * (n.1 * (id * n.64 ; mod) ; shl) ; wrap) ; x86_xor by count8_64
+  = id * (n.1 * id ; x86_shl64) ; x86_xor by -x86_shl64_def
+  = id * x86_bit64 ; x86_xor by -x86_bit64_def
+  = x86_btc64 by -x86_btc64_def
 
 # --- x >> k & 1 is bit k, for a k that is only known when the program runs
-rule test_bit_r : id * x86_low8 ; x86_shr64 ; id * n.1 ; x86_and = x86_bt64
-rule test_bit_l : id * x86_low8 ; x86_shr64 ; n.1 * id ; x86_and = x86_bt64
-rule zero8_bt : x86_bt64 ; x86_zero8 = x86_bt64
+rewrite test_bit_r : id * x86_low8 ; x86_shr64 ; id * n.1 ; x86_and
+  = (id * x86_low8 ; x86_shr64) * n.1 ; band by x86_and_def
+  = n.1 * (id * x86_low8 ; x86_shr64) ; band by -and_turn
+  = n.1 * (id * x86_low8 ; x86_shr64) ; x86_and by -x86_and_def
+  = n.1 * (n.64 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; wrap) ; x86_and by x86_shr64_def
+  = n.1 * (n.64 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; wrap) ; band by x86_and_def
+  = (n.64 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; wrap) * n.1 ; band by -and_turn
+  = (n.64 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; wrap) * n.2 ; mod by mask_1
+  = ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) * n.2 ; mod by bit_cut64
+  = ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) * n.1 ; band by -mask_1
+  = n.1 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; band by and_turn
+  = n.1 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; x86_and by -x86_and_def
+  = n.1 * ((id * n.18446744073709551616 ; mod) * ((n.8 * id ; wrap) * n.64 ; mod) ; shr) ; x86_and by x86_low8_def
+  = n.1 * ((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) ; x86_and by count8_64
+  = n.1 * ((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) ; band by x86_and_def
+  = ((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) * n.1 ; band by -and_turn
+  = ((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) * n.2 ; mod by mask_1
+  = x86_bt64 by -x86_bt64_def
+rewrite test_bit_l : id * x86_low8 ; x86_shr64 ; n.1 * id ; x86_and
+  = n.1 * (n.64 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; wrap) ; x86_and by x86_shr64_def
+  = n.1 * (n.64 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; wrap) ; band by x86_and_def
+  = (n.64 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; wrap) * n.1 ; band by -and_turn
+  = (n.64 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; wrap) * n.2 ; mod by mask_1
+  = ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) * n.2 ; mod by bit_cut64
+  = ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) * n.1 ; band by -mask_1
+  = n.1 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; band by and_turn
+  = n.1 * ((id * n.18446744073709551616 ; mod) * (x86_low8 * n.64 ; mod) ; shr) ; x86_and by -x86_and_def
+  = n.1 * ((id * n.18446744073709551616 ; mod) * ((n.8 * id ; wrap) * n.64 ; mod) ; shr) ; x86_and by x86_low8_def
+  = n.1 * ((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) ; x86_and by count8_64
+  = n.1 * ((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) ; band by x86_and_def
+  = ((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) * n.1 ; band by -and_turn
+  = ((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) * n.2 ; mod by mask_1
+  = x86_bt64 by -x86_bt64_def
+rewrite zero8_bt : x86_bt64 ; x86_zero8
+  = (((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) * n.2 ; mod) ; x86_zero8 by x86_bt64_def
+  = (((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) * n.2 ; mod) * n.256 ; mod by x86_zero8_def
+  = ((id * n.18446744073709551616 ; mod) * (id * n.64 ; mod) ; shr) * n.2 ; mod by bit_plain
+  = x86_bt64 by -x86_bt64_def

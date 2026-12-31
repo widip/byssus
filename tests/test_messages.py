@@ -93,3 +93,25 @@ def test_a_forgotten_trouble_is_noticed(folder, monkeypatch):
     (folder / 'fact.chyp').write_text((EXAMPLES / 'fact.chyp').read_text())
     carried, code = compiled(folder / 'fact.chyp')
     assert 3 not in carried and re.search(r'movq\t\$3, %rdx\n\tret', code)
+
+
+def test_two_compiles_in_one_folder(tmp_path, monkeypatch):
+    """Another `compile` makes the links in build/ between our look and our own link: that is no mistake."""
+    from byssus.x86 import build
+    (tmp_path / 'a.chyp').write_text('')
+    (tmp_path / 'build').mkdir()
+    really = build.os.symlink
+
+    def twice(target, link):
+        really(target, link)            # the other one was first
+        really(target, link)
+    monkeypatch.setattr(build.os, 'symlink', twice)
+    build.link_sources(str(tmp_path), str(tmp_path / 'build'), [str(tmp_path / 'a.chyp')])
+    assert sorted(p.name for p in (tmp_path / 'build').iterdir()) == ['a.chyp', 'lib']
+
+
+def test_a_file_that_is_nested_too_deeply(tmp_path):
+    from byssus.loader import parse_file
+    (tmp_path / 'a.chyp').write_text('def a = ' + '(' * 3000 + 'id' + ')' * 3000 + '\n')
+    [(_, _, why)] = parse_file(str(tmp_path / 'a.chyp')).errors
+    assert why.startswith('Nested too deeply') and 'cyclic' not in why

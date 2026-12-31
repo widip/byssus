@@ -6,15 +6,51 @@ gen n.31 : 0 -> 1
 
 # --- a 32-bit shift is a 64-bit one, then cut to 32 bits, like the rules of x86/arithmetic/widen.chyp.
 # The processor shifts a 32-bit number by the last 5 bits of k, and a 64-bit one by the last 6.
-rule shl_wide : x86_shl32 = id * (id * n.31 ; x86_and) ; x86_shl64 ; x86_low32
+rewrite shl_wide : x86_shl32
+  = n.32 * (id * (id * n.32 ; mod) ; shl) ; wrap by x86_shl32_def
+  = (id * (id * n.32 ; mod) ; shl) ; x86_low32 by -x86_low32_def
+  = (id * (id * n.31 ; band) ; shl) ; x86_low32 by -mask_31
+  = (id * (id * n.31 ; x86_and) ; shl) ; x86_low32 by -x86_and_def
+  = n.32 * (id * (id * n.31 ; x86_and) ; shl) ; wrap by x86_low32_def
+  = n.32 * (n.64 * (id * (id * n.31 ; x86_and) ; shl) ; wrap) ; wrap by -cut_down32
+  = (n.64 * (id * (id * n.31 ; x86_and) ; shl) ; wrap) ; x86_low32 by -x86_low32_def
+  = ((id * (id * n.31 ; x86_and) ; shl) ; x86_low64) ; x86_low32 by -x86_low64_def
+  = ((id * (id * (n.31 * n.64 ; mod) ; x86_and) ; shl) ; x86_low64) ; x86_low32 by -fact.mod_31_64
+  = ((id * (id * (n.31 * n.63 ; band) ; x86_and) ; shl) ; x86_low64) ; x86_low32 by -mask_63
+  = ((id * (id * (n.31 * n.63 ; band) ; band) ; shl) ; x86_low64) ; x86_low32 by x86_and_def
+  = ((id * ((id * n.31 ; band) * n.63 ; band) ; shl) ; x86_low64) ; x86_low32 by and_group
+  = ((id * ((id * n.31 ; band) * n.63 ; x86_and) ; shl) ; x86_low64) ; x86_low32 by -x86_and_def
+  = ((id * ((id * n.31 ; x86_and) * n.63 ; x86_and) ; shl) ; x86_low64) ; x86_low32 by -x86_and_def
+  = ((id * ((id * n.31 ; x86_and) * n.63 ; band) ; shl) ; x86_low64) ; x86_low32 by x86_and_def
+  = ((id * ((id * n.31 ; x86_and) * n.64 ; mod) ; shl) ; x86_low64) ; x86_low32 by mask_63
+  = (n.64 * (id * ((id * n.31 ; x86_and) * n.64 ; mod) ; shl) ; wrap) ; x86_low32 by x86_low64_def
+  = id * (id * n.31 ; x86_and) ; x86_shl64 ; x86_low32 by -x86_shl64_def
 
 # --- cuts to 32 bits that are not needed, as in x86/registers/width.chyp
-rule shl32_low_l : x86_low32 * id ; x86_shl32 = x86_shl32
+rewrite shl32_low_l : x86_low32 * id ; x86_shl32
+  = n.32 * (x86_low32 * (id * n.32 ; mod) ; shl) ; wrap by x86_shl32_def
+  = (x86_low32 * (id * n.32 ; mod) ; shl) ; x86_low32 by -x86_low32_def
+  = ((n.32 * id ; wrap) * (id * n.32 ; mod) ; shl) ; x86_low32 by x86_low32_def
+  = n.32 * ((n.32 * id ; wrap) * (id * n.32 ; mod) ; shl) ; wrap by x86_low32_def
+  = n.32 * id * id ; copy * id * id ; id * (wrap * (id * n.32 ; mod) ; shl) ; wrap by simp(+nodefs, dup_n.32)
+  = n.32 * (id * (id * n.32 ; mod) ; shl) ; wrap by cut_shl
+  = x86_shl32 by -x86_shl32_def
 rewrite shl32_zero_l : x86_zero32 * id ; x86_shl32
   = x86_zero32 * id ; x86_low32 * id ; x86_shl32 by -shl32_low_l
   = x86_low32 * id ; x86_shl32 by low32_zero32
   = x86_shl32 by shl32_low_l
-rule low_shl64_low_l : x86_low32 * id ; x86_shl64 ; x86_low32 = x86_shl64 ; x86_low32
+rewrite low_shl64_low_l : x86_low32 * id ; x86_shl64 ; x86_low32
+  = (n.64 * (x86_low32 * (id * n.64 ; mod) ; shl) ; wrap) ; x86_low32 by x86_shl64_def
+  = n.32 * (n.64 * (x86_low32 * (id * n.64 ; mod) ; shl) ; wrap) ; wrap by x86_low32_def
+  = n.32 * (x86_low32 * (id * n.64 ; mod) ; shl) ; wrap by cut_down32
+  = (x86_low32 * (id * n.64 ; mod) ; shl) ; x86_low32 by -x86_low32_def
+  = ((n.32 * id ; wrap) * (id * n.64 ; mod) ; shl) ; x86_low32 by x86_low32_def
+  = n.32 * ((n.32 * id ; wrap) * (id * n.64 ; mod) ; shl) ; wrap by x86_low32_def
+  = n.32 * id * id ; copy * id * id ; id * (wrap * (id * n.64 ; mod) ; shl) ; wrap by simp(+nodefs, dup_n.32)
+  = n.32 * (id * (id * n.64 ; mod) ; shl) ; wrap by cut_shl
+  = n.32 * (n.64 * (id * (id * n.64 ; mod) ; shl) ; wrap) ; wrap by -cut_down32
+  = (n.64 * (id * (id * n.64 ; mod) ; shl) ; wrap) ; x86_low32 by -x86_low32_def
+  = x86_shl64 ; x86_low32 by -x86_shl64_def
 rewrite zero_shl64_low_l : x86_low32 * id ; x86_shl64 ; x86_zero32
   = x86_low32 * id ; x86_shl64 ; x86_low32 ; x86_zero32 by -zero32_low32
   = x86_shl64 ; x86_low32 ; x86_zero32 by low_shl64_low_l

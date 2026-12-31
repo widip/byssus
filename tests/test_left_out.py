@@ -64,3 +64,13 @@ def test_a_theorem_in_the_same_program(tmp_path):
     more = USES + 'theorem also : sub ; copy = copy * copy ; id * sw * id ; sub * sub\nproof\napply rule(there)\nqed\n'
     rep = check_file(program(tmp_path, GOOD[GOOD.index('rewrite there'):].join(['import lib.laws\n', '']), more))
     assert not rep.errors and all(p.ok for p in rep.proofs) and len(rep.proofs) == 2
+
+
+def test_what_is_left_out_takes_no_more_room_than_the_file():
+    """Each proof was kept with as many blanks in front as there is text before it: a file of 2 MB with 500 proofs took 500 MB."""
+    text = ''.join(f'rewrite same{i} :\n  add\n  = add by simp()\n  = add by simp()\n\n' for i in range(50))
+    left = loader.without_proofs(text)[1]
+    assert len(left) == 50 and sum(len(p.text) for p in left.values()) <= len(text)
+    for name, p in left.items():
+        assert len(p.whole()) == p.before + len(p.text) and p.whole().index('rewrite') == text.index(f'rewrite {name} ')
+        assert p.whole()[:p.before].count('\n') == text[:p.before].count('\n')

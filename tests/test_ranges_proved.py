@@ -9,7 +9,7 @@ from byssus.kernel.matcher import find_iso
 from byssus.loader import load
 from byssus.specialize import PRELUDE
 
-HAVE = {'shown': 56, 'facts': 169, 'uses': 183, 'ranges': 85}
+HAVE = {'shown': (69, 1), 'facts': (205, 29), 'uses': (302, 1), 'ranges': (85, 0), 'paths': (34, 3)}         # at least so many proofs, and so many laws on trust
 
 
 def path(name):
@@ -20,7 +20,7 @@ def path(name):
 def test_the_proofs(name):
     r = check_file(path('derived/' + name))
     assert r.ok and not r.assumed, (r.errors, r.assumed)
-    assert len({p.name for p in r.proofs}) == HAVE[name]
+    assert len({p.name for p in r.proofs}) >= HAVE[name][0] and r.tested == HAVE[name][1]
 
 
 def test_every_rule_is_proved_and_says_the_same():
@@ -29,6 +29,15 @@ def test_every_rule_is_proved_and_says_the_same():
     assert len(here) == 81 and here == [n for n in re.findall(r'(?m)^rewrite (\S+)', open(path('derived/ranges')).read()) if '.and_' not in n]
     assert not re.search(r'(?m)^rule ', open(path('derived/ranges')).read())          # nothing is assumed there
     for name in [*here, 'x86_between_def', 'x86_covers_def', 'x86_hint1_def', 'x86_hint2_def', 'x86_hint4_def']:
+        a, b = given.rules[name], proved.rules[name]
+        assert find_iso(a.lhs, b.lhs) and find_iso(a.rhs, b.rhs), name
+
+
+def test_every_rule_about_paths_is_proved_and_says_the_same():
+    given, proved = load(path('paths')).state, load(path('derived/paths')).state
+    here = re.findall(r'(?m)^rule (\S+)', open(path('paths')).read())
+    assert len(here) == 13 and set(here) <= set(re.findall(r'(?m)^rewrite (\S+)', open(path('derived/paths')).read()))
+    for name in [*here, *(n for n in given.rules if n.startswith(('x86_when_', 'x86_given_')))]:
         a, b = given.rules[name], proved.rules[name]
         assert find_iso(a.lhs, b.lhs) and find_iso(a.rhs, b.rhs), name
 

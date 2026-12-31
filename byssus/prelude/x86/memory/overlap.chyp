@@ -7,6 +7,7 @@
 #
 # p.1, p.2, ... in a proof are such pointers, as they come out of x86_apart (pointers.chyp) or x86_places.
 import lib.x86.flags.paths
+import lib.x86.memory.kept
 
 gen n.m1 : 0 -> 1
 gen n.0 : 0 -> 1
@@ -230,17 +231,57 @@ rewrite kept_memory : x86_memory ; x86_kept
   = x86_memory ; kept.from by memory_twice
   = x86_kept by -x86_kept_def
 # what is stored in between does not depend on it, wherever that goes
-rule kept_store8 : x86_store8 ; x86_kept = id * id * x86_kept ; x86_store8 ; x86_kept
-rule kept_store16 : x86_store16 ; x86_kept = id * id * x86_kept ; x86_store16 ; x86_kept
-rule kept_store32 : x86_store32 ; x86_kept = id * id * x86_kept ; x86_store32 ; x86_kept
-rule kept_store64 : x86_store64 ; x86_kept = id * id * x86_kept ; x86_store64 ; x86_kept
+rewrite kept_store8 : x86_store8 ; x86_kept
+  = sw * id ; (((id * n.1 ; cons) * id ; cons) * id ; poke) ; x86_kept by x86_store8_def
+  = sw * id ; (((id * n.1 ; cons) * id ; cons) * x86_kept ; poke) ; x86_kept by -kept_put
+  = id * id * x86_kept ; x86_store8 ; x86_kept by -x86_store8_def
+rewrite kept_store16 : x86_store16 ; x86_kept
+  = sw * id ; (((id * n.2 ; cons) * id ; cons) * id ; poke) ; x86_kept by x86_store16_def
+  = sw * id ; (((id * n.2 ; cons) * id ; cons) * x86_kept ; poke) ; x86_kept by -kept_put
+  = id * id * x86_kept ; x86_store16 ; x86_kept by -x86_store16_def
+rewrite kept_store32 : x86_store32 ; x86_kept
+  = sw * id ; (((id * n.4 ; cons) * id ; cons) * id ; poke) ; x86_kept by x86_store32_def
+  = sw * id ; (((id * n.4 ; cons) * id ; cons) * x86_kept ; poke) ; x86_kept by -kept_put
+  = id * id * x86_kept ; x86_store32 ; x86_kept by -x86_store32_def
+rewrite kept_store64 : x86_store64 ; x86_kept
+  = sw * id ; (((id * n.8 ; cons) * id ; cons) * id ; poke) ; x86_kept by x86_store64_def
+  = sw * id ; (((id * n.8 ; cons) * id ; cons) * x86_kept ; poke) ; x86_kept by -kept_put
+  = id * id * x86_kept ; x86_store64 ; x86_kept by -x86_store64_def
 # a store to the own stack is gone: b, k -> 1 if k bytes at b are there
 def x86_own_stack = copy * id ; (n.m4611686018427387904 * id ; mem.not.before) * (add ; id * n.0 ; mem.not.before) ; mul
-rule kept_stack8 :                                      # v, b, m -> memory
-  x86_store8 ; x86_kept = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.1 ; x86_own_stack) * x86_kept * (x86_store8 ; x86_kept) ; ite
-rule kept_stack16 :                                      # v, b, m -> memory
-  x86_store16 ; x86_kept = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.2 ; x86_own_stack) * x86_kept * (x86_store16 ; x86_kept) ; ite
-rule kept_stack32 :                                      # v, b, m -> memory
-  x86_store32 ; x86_kept = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.4 ; x86_own_stack) * x86_kept * (x86_store32 ; x86_kept) ; ite
-rule kept_stack64 :                                      # v, b, m -> memory
-  x86_store64 ; x86_kept = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.8 ; x86_own_stack) * x86_kept * (x86_store64 ; x86_kept) ; ite
+rewrite kept_stack8 : 
+  x86_store8 ; x86_kept
+  = sw * id ; (((id * n.1 ; cons) * id ; cons) * id ; poke) ; x86_kept by x86_store8_def
+  = id * (copy ; copy * id) * copy ; n.1 * id * id * id * id * id * id ; copy * id * id * id * id * id * id ; sw[3, 4, 0, 7, 5, 1, 2, 6] ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * add ; lt) * n.0 ; eq) ; mul) * x86_kept * (((cons * id ; cons) * id ; poke) ; x86_kept) ; ite by kept_put_own
+  = id * (copy ; id * copy) * copy ; sw[1, 2, 5, 3, 0, 4] ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.1 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.1 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by simp(+nodefs, copy_n1, copy_assoc)
+  = id * (copy ; id * copy) * copy ; sw[1, 2, 4, 3, 0] * id ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.1 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.1 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by copy_comm
+  = id * (copy ; copy * id) * copy ; sw[1, 2, 4, 3, 0] * id ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.1 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.1 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by simp(+nodefs, copy_assoc)
+  = id * copy * copy ; sw[1, 3, 2, 0] * id ; (id * n.1 ; x86_own_stack) * x86_kept * ((((id * n.1 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by -x86_own_stack_def
+  = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.1 ; x86_own_stack) * x86_kept * (x86_store8 ; x86_kept) ; ite by -x86_store8_def
+rewrite kept_stack16 : 
+  x86_store16 ; x86_kept
+  = sw * id ; (((id * n.2 ; cons) * id ; cons) * id ; poke) ; x86_kept by x86_store16_def
+  = id * (copy ; copy * id) * copy ; n.2 * id * id * id * id * id * id ; copy * id * id * id * id * id * id ; sw[3, 4, 0, 7, 5, 1, 2, 6] ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * add ; lt) * n.0 ; eq) ; mul) * x86_kept * (((cons * id ; cons) * id ; poke) ; x86_kept) ; ite by kept_put_own
+  = id * (copy ; id * copy) * copy ; sw[1, 2, 5, 3, 0, 4] ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.2 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.2 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by simp(+nodefs, copy_n2, copy_assoc)
+  = id * (copy ; id * copy) * copy ; sw[1, 2, 4, 3, 0] * id ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.2 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.2 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by copy_comm
+  = id * (copy ; copy * id) * copy ; sw[1, 2, 4, 3, 0] * id ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.2 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.2 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by simp(+nodefs, copy_assoc)
+  = id * copy * copy ; sw[1, 3, 2, 0] * id ; (id * n.2 ; x86_own_stack) * x86_kept * ((((id * n.2 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by -x86_own_stack_def
+  = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.2 ; x86_own_stack) * x86_kept * (x86_store16 ; x86_kept) ; ite by -x86_store16_def
+rewrite kept_stack32 : 
+  x86_store32 ; x86_kept
+  = sw * id ; (((id * n.4 ; cons) * id ; cons) * id ; poke) ; x86_kept by x86_store32_def
+  = id * (copy ; copy * id) * copy ; n.4 * id * id * id * id * id * id ; copy * id * id * id * id * id * id ; sw[3, 4, 0, 7, 5, 1, 2, 6] ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * add ; lt) * n.0 ; eq) ; mul) * x86_kept * (((cons * id ; cons) * id ; poke) ; x86_kept) ; ite by kept_put_own
+  = id * (copy ; id * copy) * copy ; sw[1, 2, 5, 3, 0, 4] ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.4 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.4 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by simp(+nodefs, dup_n.4, copy_assoc)
+  = id * (copy ; id * copy) * copy ; sw[1, 2, 4, 3, 0] * id ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.4 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.4 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by copy_comm
+  = id * (copy ; copy * id) * copy ; sw[1, 2, 4, 3, 0] * id ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.4 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.4 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by simp(+nodefs, copy_assoc)
+  = id * copy * copy ; sw[1, 3, 2, 0] * id ; (id * n.4 ; x86_own_stack) * x86_kept * ((((id * n.4 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by -x86_own_stack_def
+  = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.4 ; x86_own_stack) * x86_kept * (x86_store32 ; x86_kept) ; ite by -x86_store32_def
+rewrite kept_stack64 : 
+  x86_store64 ; x86_kept
+  = sw * id ; (((id * n.8 ; cons) * id ; cons) * id ; poke) ; x86_kept by x86_store64_def
+  = id * (copy ; copy * id) * copy ; n.8 * id * id * id * id * id * id ; copy * id * id * id * id * id * id ; sw[3, 4, 0, 7, 5, 1, 2, 6] ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * add ; lt) * n.0 ; eq) ; mul) * x86_kept * (((cons * id ; cons) * id ; poke) ; x86_kept) ; ite by kept_put_own
+  = id * (copy ; id * copy) * copy ; sw[1, 2, 5, 3, 0, 4] ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.8 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.8 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by simp(+nodefs, dup_n.8, copy_assoc)
+  = id * (copy ; id * copy) * copy ; sw[1, 2, 4, 3, 0] * id ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.8 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.8 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by copy_comm
+  = id * (copy ; copy * id) * copy ; sw[1, 2, 4, 3, 0] * id ; (((id * n.m4611686018427387904 ; lt) * n.0 ; eq) * ((n.0 * (id * n.8 ; add) ; lt) * n.0 ; eq) ; mul) * x86_kept * ((((id * n.8 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by simp(+nodefs, copy_assoc)
+  = id * copy * copy ; sw[1, 3, 2, 0] * id ; (id * n.8 ; x86_own_stack) * x86_kept * ((((id * n.8 ; cons) * id ; cons) * id ; poke) ; x86_kept) ; ite by -x86_own_stack_def
+  = id * copy * copy ; sw[1, 3, 0, 2, 4] ; (id * n.8 ; x86_own_stack) * x86_kept * (x86_store64 ; x86_kept) ; ite by -x86_store64_def

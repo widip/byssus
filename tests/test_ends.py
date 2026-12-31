@@ -168,6 +168,8 @@ rewrite dropped : fine
   = quote.fine * quote.forever.one * copy ; id * sw * id ; run * run ; id * del by ite_1
 """))
     assert 'this step erases' in error
+    errors = refused(write('uses.chyp', 'import two\nrewrite too : fine = quote.fine * quote.forever.one * copy ; id * sw * id ; run * run ; id * del by dropped\n'))
+    assert any('this step erases' in e for e in errors)             # also where `check` has forgotten the diagrams of the imported proof
 
 
 def test_the_same_in_two_steps(write):

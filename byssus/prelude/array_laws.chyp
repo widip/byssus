@@ -4,6 +4,7 @@
 # tests/test_arrays.py does so on arrays. The `rewrite`s are proved from them.
 import lib.laws
 import lib.array
+import lib.category.numbers.whole
 
 # ------------------------------------------------------------ what an array is: a size, and a number for each place
 rule array_size_sized : array.sized ; array.size = array.count * del
@@ -42,17 +43,133 @@ rule array_sizes_count : array.size * array.size ; mul ; array.count = array.siz
 rule array_at_number   : array.at ; array.number = array.at
 rule array_at_place    : id * array.number ; array.at = array.at
 rule array_inside_place : id * array.number ; array.inside = array.inside
-rule array_sub_number  : id * array.number ; sub = sub
+rewrite array_sub_number : id * array.number ; sub
+  = id * ((id * n.0 ; add) * n.m1 ; mul) ; add by sub_is_add
+  = id * (n.m1 * (id * n.0 ; add) ; mul) ; add by turn_mul
+  = id * (n.m1 * (id * n.1 ; mul) ; mul) ; add by -mul_one
+  = id * ((n.m1 * id ; mul) * n.1 ; mul) ; add by regroup_mul
+  = id * ((n.m1 * id ; mul) * n.0 ; add) ; add by mul_one
+  = id * (n.m1 * id ; mul) ; add by product_number
+  = id * (id * n.m1 ; mul) ; add by -turn_mul
+  = sub by -sub_is_add
 rule array_at_inside   : copy * copy ; id * sw * id ; (array.size * id ; array.inside) * array.at * n.0 ; ite = array.at
 
 # --- counting back twice from the last place, and whether that place is there. (last, i) and (size, i)
-rule array_back_twice  : copy * id ; id * sub ; sub = del * array.number
+rewrite array_back_twice : copy * id ; id * sub ; sub
+  = copy * id ; id * (sub * n.m1 ; mul) ; add by sub_is_add
+  = copy * id ; id * ((sub * n.m1 ; mul) * n.0 ; add) ; add by -product_number
+  = copy * id ; id * (n.0 * (sub * n.m1 ; mul) ; add) ; add by turn_add
+  = copy * id ; (id * n.0 ; add) * (sub * n.m1 ; mul) ; add by regroup_add
+  = copy * id ; (id * n.0 ; add) * sub ; sub by -sub_is_add
+  = copy * copy ; sw[2, 0, 1] * id ; (id * n.0 ; add) * id * id * id ; del * id * id * id ; (id * n.0 ; add) * sub ; sub by simp(+nodefs, del_add, del_n0, copy_del_l)
+  = copy * copy ; id * sw * id ; (id * ((id * n.0 ; add) * n.0 ; mul) ; add) * sub ; sub by -mul_none
+  = copy * copy ; id * sw * id ; (id * ((id * n.0 ; add) * (n.1 * n.1 ; sub) ; mul) ; add) * sub ; sub by -fact.sub_1_1
+  = copy * copy ; id * sw * id ; (id * ((id * n.0 ; add) * (n.1 * (n.1 * n.m1 ; mul) ; add) ; mul) ; add) * sub ; sub by sub_is_add
+  = copy * copy ; id * sw * id ; (id * ((id * n.0 ; add) * (n.1 * (n.m1 * n.1 ; mul) ; add) ; mul) ; add) * sub ; sub by -turn_mul
+  = copy * copy ; id * sw * id ; (id * ((id * n.0 ; add) * (n.1 * (n.m1 * n.0 ; add) ; add) ; mul) ; add) * sub ; sub by mul_one
+  = copy * copy ; id * sw * id ; (id * ((id * n.0 ; add) * ((n.1 * n.m1 ; add) * n.0 ; add) ; mul) ; add) * sub ; sub by regroup_add
+  = copy * copy ; id * sw * id ; (id * ((id * n.0 ; add) * (n.1 * n.m1 ; add) ; mul) ; add) * sub ; sub by sum_number
+  = copy * copy ; n.m1 * id * id * id * id ; del * id * id * id * id ; id * sw * id ; (id * ((id * n.0 ; add) * (n.1 * n.m1 ; add) ; mul) ; add) * sub ; sub by simp(+nodefs, drop_n.m1)
+  = copy * copy ; id * sw * id ; (id * ((id * (n.m1 * n.0 ; mul) ; add) * (n.1 * n.m1 ; add) ; mul) ; add) * sub ; sub by -mul_none
+  = copy * copy ; id * sw * id ; (id * ((id * (n.0 * n.m1 ; mul) ; add) * (n.1 * n.m1 ; add) ; mul) ; add) * sub ; sub by turn_mul
+  = copy * copy ; id * sw * id ; (id * ((id * n.0 ; sub) * (n.1 * n.m1 ; add) ; mul) ; add) * sub ; sub by -sub_is_add
+  = copy * copy ; id * sw * id ; (id * ((n.1 * n.m1 ; add) * (id * n.0 ; sub) ; mul) ; add) * sub ; sub by turn_mul
+  = copy * copy ; id * sw * id ; (id * ((n.1 * n.m1 ; add) * (id * (n.0 * n.m1 ; mul) ; add) ; mul) ; add) * sub ; sub by sub_is_add
+  = copy * copy ; id * sw * id ; (id * ((n.1 * n.m1 ; add) * (id * (n.m1 * n.0 ; mul) ; add) ; mul) ; add) * sub ; sub by -turn_mul
+  = copy * copy ; n.m1 * id * id * id * id ; del * id * id * id * id ; id * sw * id ; (id * ((n.1 * n.m1 ; add) * (id * n.0 ; add) ; mul) ; add) * sub ; sub by mul_none
+  = copy * copy ; id * sw * id ; (id * ((n.1 * n.m1 ; add) * (id * n.0 ; add) ; mul) ; add) * sub ; sub by simp(+nodefs, drop_n.m1)
+  = copy * copy ; id * sw * id ; (id * ((n.1 * n.m1 ; add) * (id * n.1 ; mul) ; mul) ; add) * sub ; sub by -mul_one
+  = copy * copy ; id * sw * id ; (id * ((n.1 * n.m1 ; add) * (n.1 * id ; mul) ; mul) ; add) * sub ; sub by turn_mul
+  = copy * copy ; id * sw * id ; (id * (((n.1 * n.m1 ; add) * n.1 ; mul) * id ; mul) ; add) * sub ; sub by regroup_mul
+  = copy * copy ; id * sw * id ; (id * (id * ((n.1 * n.m1 ; add) * n.1 ; mul) ; mul) ; add) * sub ; sub by -turn_mul
+  = copy * copy ; id * sw * id ; (id * ((id * (n.1 * n.m1 ; add) ; mul) * n.1 ; mul) ; add) * sub ; sub by regroup_mul
+  = copy * copy ; id * sw * id ; (id * ((id * (n.1 * n.m1 ; add) ; mul) * n.0 ; add) ; add) * sub ; sub by mul_one
+  = copy * copy ; id * sw * id ; (id * (id * (n.1 * n.m1 ; add) ; mul) ; add) * sub ; sub by product_number
+  = copy * copy ; id * sw * id ; (id * ((n.1 * n.m1 ; add) * id ; mul) ; add) * sub ; sub by turn_mul
+  = copy * (copy ; copy * id) ; id * sw[1, 2, 0] * id ; (id * ((n.1 * id ; mul) * (n.m1 * id ; mul) ; add) ; add) * sub ; sub by mul_over_add
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((n.1 * id ; mul) * (n.m1 * id ; mul) ; add) ; add) * sub ; sub by simp(+nodefs, copy_assoc)
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((id * n.1 ; mul) * (n.m1 * id ; mul) ; add) ; add) * sub ; sub by -turn_mul
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((id * n.0 ; add) * (n.m1 * id ; mul) ; add) ; add) * sub ; sub by mul_one
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((id * n.0 ; add) * (id * n.m1 ; mul) ; add) ; add) * sub ; sub by -turn_mul
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((id * n.0 ; add) * ((id * n.m1 ; mul) * n.0 ; add) ; add) ; add) * sub ; sub by -product_number
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((id * n.0 ; add) * ((id * n.m1 ; mul) * n.1 ; mul) ; add) ; add) * sub ; sub by -mul_one
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((id * n.0 ; add) * (n.1 * (id * n.m1 ; mul) ; mul) ; add) ; add) * sub ; sub by turn_mul
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((id * n.0 ; add) * ((n.1 * id ; mul) * n.m1 ; mul) ; add) ; add) * sub ; sub by regroup_mul
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((id * n.0 ; add) * ((id * n.1 ; mul) * n.m1 ; mul) ; add) ; add) * sub ; sub by -turn_mul
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; (id * ((id * n.0 ; add) * ((id * n.0 ; add) * n.m1 ; mul) ; add) ; add) * sub ; sub by mul_one
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; ((id * (id * n.0 ; add) ; add) * ((id * n.0 ; add) * n.m1 ; mul) ; add) * sub ; sub by regroup_add
+  = copy * (copy ; id * copy) ; id * sw[1, 2, 0] * id ; ((id * (id * n.0 ; add) ; add) * (id * n.0 ; add) ; sub) * sub ; sub by -sub_is_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (id * n.0 ; add) ; sub) * sub ; sub by -turn_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * ((id * n.0 ; add) * n.m1 ; mul) ; add) * sub ; sub by sub_is_add
+  = copy * (copy ; id * copy) ; n.m1 * id * id * id * id * id ; del * id * id * id * id * id ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * ((id * n.0 ; add) * n.m1 ; mul) ; add) * sub ; sub by simp(+nodefs, drop_n.m1)
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * ((id * (n.m1 * n.0 ; mul) ; add) * n.m1 ; mul) ; add) * sub ; sub by -mul_none
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * ((id * (n.0 * n.m1 ; mul) ; add) * n.m1 ; mul) ; add) * sub ; sub by turn_mul
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * ((id * n.0 ; sub) * n.m1 ; mul) ; add) * sub ; sub by -sub_is_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (n.m1 * (id * n.0 ; sub) ; mul) ; add) * sub ; sub by turn_mul
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (n.m1 * (id * (n.0 * n.m1 ; mul) ; add) ; mul) ; add) * sub ; sub by sub_is_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (n.m1 * (id * (n.m1 * n.0 ; mul) ; add) ; mul) ; add) * sub ; sub by -turn_mul
+  = copy * (copy ; id * copy) ; n.m1 * id * id * id * id * id ; del * id * id * id * id * id ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (n.m1 * (id * n.0 ; add) ; mul) ; add) * sub ; sub by mul_none
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (n.m1 * (id * n.0 ; add) ; mul) ; add) * sub ; sub by simp(+nodefs, drop_n.m1)
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (n.m1 * (id * n.1 ; mul) ; mul) ; add) * sub ; sub by -mul_one
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (n.m1 * (n.1 * id ; mul) ; mul) ; add) * sub ; sub by turn_mul
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * ((n.m1 * n.1 ; mul) * id ; mul) ; add) * sub ; sub by regroup_mul
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (id * (n.m1 * n.1 ; mul) ; mul) ; add) * sub ; sub by -turn_mul
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * ((id * n.m1 ; mul) * n.1 ; mul) ; add) * sub ; sub by regroup_mul
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * ((id * n.m1 ; mul) * n.0 ; add) ; add) * sub ; sub by mul_one
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (((id * n.0 ; add) * id ; add) * (id * n.m1 ; mul) ; add) * sub ; sub by product_number
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; ((id * n.0 ; add) * (id * (id * n.m1 ; mul) ; add) ; add) * sub ; sub by -regroup_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; ((id * n.0 ; add) * sub ; add) * sub ; sub by -sub_is_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; ((id * n.0 ; add) * sub ; add) * (sub * n.m1 ; mul) ; add by sub_is_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * (sub * (sub * n.m1 ; mul) ; add) ; add by -regroup_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * (sub * ((sub * n.m1 ; mul) * n.0 ; add) ; add) ; add by -product_number
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * (sub * (n.0 * (sub * n.m1 ; mul) ; add) ; add) ; add by turn_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * ((sub * n.0 ; add) * (sub * n.m1 ; mul) ; add) ; add by regroup_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * ((sub * n.0 ; add) * sub ; sub) ; add by -sub_is_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * ((sub * n.1 ; mul) * sub ; sub) ; add by -mul_one
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * ((n.1 * sub ; mul) * sub ; sub) ; add by -turn_mul
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * ((n.1 * sub ; mul) * (sub * n.m1 ; mul) ; add) ; add by sub_is_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * ((n.1 * sub ; mul) * ((sub * n.m1 ; mul) * n.0 ; add) ; add) ; add by -product_number
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * ((n.1 * sub ; mul) * (n.0 * (sub * n.m1 ; mul) ; add) ; add) ; add by turn_add
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * ((n.1 * sub ; mul) * (n.0 * sub ; sub) ; add) ; add by -sub_is_add
+  = copy * (copy ; id * copy) ; sw[2, 1, 4, 0, 3] ; (id * n.0 ; add) * ((n.0 * sub ; sub) * (n.1 * sub ; mul) ; add) ; add by turn_add
+  = copy * (copy ; id * copy) ; sw[2, 1, 4, 0, 3] ; (id * n.0 ; add) * ((n.0 * (sub * n.m1 ; mul) ; add) * (n.1 * sub ; mul) ; add) ; add by sub_is_add
+  = copy * (copy ; id * copy) ; sw[2, 1, 4, 0, 3] ; (id * n.0 ; add) * (((sub * n.m1 ; mul) * n.0 ; add) * (n.1 * sub ; mul) ; add) ; add by -turn_add
+  = copy * (copy ; id * copy) ; sw[2, 1, 4, 0, 3] ; (id * n.0 ; add) * ((sub * n.m1 ; mul) * (n.1 * sub ; mul) ; add) ; add by product_number
+  = copy * (copy ; id * copy) ; sw[2, 1, 4, 0, 3] ; (id * n.0 ; add) * ((n.m1 * sub ; mul) * (n.1 * sub ; mul) ; add) ; add by -turn_mul
+  = copy * (copy ; id * copy) ; sw[2, 0, 4, 1, 3] ; (id * n.0 ; add) * ((n.m1 * sub ; mul) * (n.1 * sub ; mul) ; add) ; add by copy_comm
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1] * id ; (id * n.0 ; add) * ((n.m1 * sub ; mul) * (n.1 * sub ; mul) ; add) ; add by copy_comm
+  = id * copy ; id * sw ; sub * id ; copy * id ; sw[2, 0, 1] ; (id * n.0 ; add) * ((n.m1 * id ; mul) * (n.1 * id ; mul) ; add) ; add by simp(+nodefs, copy_sub)
+  = id * copy ; sw * id ; (id * n.0 ; add) * ((n.m1 * n.1 ; add) * sub ; mul) ; add by -mul_over_add
+  = id * copy ; sw * id ; (id * n.0 ; add) * (sub * (n.m1 * n.1 ; add) ; mul) ; add by turn_mul
+  = id * copy ; sw * id ; (id * n.0 ; add) * (sub * (n.1 * n.m1 ; add) ; mul) ; add by turn_add
+  = id * copy ; sw * id ; (id * n.0 ; add) * (sub * ((n.1 * n.m1 ; add) * n.0 ; add) ; mul) ; add by -sum_number
+  = id * copy ; sw * id ; (id * n.0 ; add) * (sub * (n.1 * (n.m1 * n.0 ; add) ; add) ; mul) ; add by -regroup_add
+  = id * copy ; sw * id ; (id * n.0 ; add) * (sub * (n.1 * (n.m1 * n.1 ; mul) ; add) ; mul) ; add by -mul_one
+  = id * copy ; sw * id ; (id * n.0 ; add) * (sub * (n.1 * (n.1 * n.m1 ; mul) ; add) ; mul) ; add by -turn_mul
+  = id * copy ; sw * id ; (id * n.0 ; add) * (sub * (n.1 * n.1 ; sub) ; mul) ; add by -sub_is_add
+  = id * copy ; sw * id ; (id * n.0 ; add) * (sub * n.0 ; mul) ; add by fact.sub_1_1
+  = id * copy ; id * sw ; sub * id ; del * id ; (id * n.0 ; add) * n.0 ; add by mul_none
+  = del * id ; (id * n.0 ; add) * n.0 ; add by simp(+nodefs, del_sub, copy_del_r)
+  = del * id ; n.m1 * id ; del * id ; (id * n.0 ; add) * n.0 ; add by simp(+nodefs, drop_n.m1)
+  = del * id ; (id * n.0 ; add) * (n.m1 * n.0 ; mul) ; add by -mul_none
+  = del * id ; (id * n.0 ; add) * (n.0 * n.m1 ; mul) ; add by turn_mul
+  = del * id ; (id * n.0 ; add) * n.0 ; sub by -sub_is_add
+  = del * id ; (id * n.1 ; mul) * n.0 ; sub by -mul_one
+  = del * id ; (id * n.1 ; mul) * (n.0 * n.m1 ; mul) ; add by sub_is_add
+  = del * id ; (id * n.1 ; mul) * (n.m1 * n.0 ; mul) ; add by -turn_mul
+  = del * id ; n.m1 * id ; del * id ; (id * n.1 ; mul) * n.0 ; add by mul_none
+  = del * id ; (id * n.1 ; mul) * n.0 ; add by simp(+nodefs, drop_n.m1)
+  = del * id ; id * n.1 ; mul by product_number
+  = del * array.number by mul_one
 rule array_back_inside : copy * id ; id * (id * n.1 ; sub) * id ; id * sub ; array.inside = array.inside
 
 # --- the same question twice needs one answer
-rule array_ite_twice   : copy * id * id * id ; id * ite * id ; ite = id * id * del * id ; ite
+rewrite array_ite_twice : copy * id * id * id ; id * ite * id ; ite
+  = id * id * del * id ; ite by ite_then_then
 rule array_zero_number : n.0 ; array.number = n.0
-rule array_ite_number  : ite ; array.number = id * array.number * array.number ; ite
+rewrite array_ite_number : ite ; array.number
+  = n.0 * id * id * id ; copy * id * id * id ; sw[2, 3, 0, 4, 1] ; id * add * add ; ite by ite_add
+  = id * array.number * array.number ; ite by simp(+nodefs, copy_n0)
 
 rule array_run_reverse_at : quote.array.reverse.at * cons ; run = array.reverse.at
 rule array_run_take_at    : quote.array.take.at * cons ; run = array.take.at
@@ -80,7 +197,10 @@ rule drop_quote.array.outer.at : quote.array.outer.at ; del = id0
 rule drop_quote.array.product : quote.array.product ; del = id0
 rule copy_array.size : array.size ; copy = copy ; array.size * array.size
 rule copy_array.reverse : array.reverse ; copy = copy ; array.reverse * array.reverse
-rule copy_array.inside : array.inside ; copy = copy * copy ; id * sw * id ; array.inside * array.inside
+rewrite copy_array.inside : array.inside ; copy
+  = n.m1 * copy * n.m1 * copy ; id * sw[3, 0, 1, 2] * id ; id * lt * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * id * lt * id * copy ; sw * sw[2, 0, 1] * id ; id * lt * id * lt ; band * band by simp(+nodefs, array.inside_def, dup_band, copy_lt, dup_n.m1, copy_assoc)
+  = n.m1 * copy * n.m1 * copy ; id * sw[3, 0, 1, 2] * id ; id * lt * id * id * copy ; sw * sw[2, 0, 1] * id ; id * lt * id * id * copy ; id * id * sw[2, 0, 1] * id ; band * lt * lt ; id * band by copy_swap
+  = copy * copy ; id * sw * id ; array.inside * array.inside by simp(+nodefs, array.inside_def, copy_assoc)
 
 # ------------------------------------------------------------ no overlap
 # Fortran's compiler may assume that writing to `a` leaves `b` as it was, because the programmer

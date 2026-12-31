@@ -849,5 +849,6 @@ def translate(source, file='file.py'):
     constants = {m for _, _, t in every for m in re.findall(r'(?<![\w.])(?:n|s|quote)\.[\w.]+', t)}
     spells = any(re.search(r'(?<![\w.])spell(?![\w.])', t) for _, _, t in every)
     gens = sorted([f'gen {c} : 0 -> 1' for c in constants] + [f'gen {n} : {i} -> 1' for n, i, _ in every])
+    bits = any(re.search(r'(?<![\w.])(band|bor|bxor|shl|shr)(?![\w.])', t) for _, _, t in every)
     head = [f'# Made from {os.path.basename(file)}'] + ['# ' + n for n in notes]
-    return '\n'.join(head + ['import lib.process' if prints else 'import lib.run'] + (['import spell'] if spells else []) + [''] + gens + [''] + ['\n\n'.join(parts)]) + '\n'
+    return '\n'.join(head + ['import lib.process' if prints else 'import lib.run'] + ['import lib.bits'] * (bits and not prints) + (['import spell'] if spells else []) + [''] + gens + [''] + ['\n\n'.join(parts)]) + '\n'

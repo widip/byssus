@@ -2,11 +2,14 @@
 
 FOLDER is a copy of this one. Its prelude.chyp then has two symbols: all the files one after the other, and for each file a line with its name, where it
 starts and where it ends. A symbol has only letters and digits, so every other character, and every capital letter, is two letters from A to P: its two
-halves of four bits. Comments and empty lines are left out. library.chyp reads this.
+halves of four bits. Comments, empty lines and the steps of proofs are left out: of a proof stays what it says. library.chyp reads this.
 """
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+from byssus.loader import without_proofs  # noqa: E402
 
 PRELUDE = Path(__file__).resolve().parent.parent.parent / 'byssus' / 'prelude'
 
@@ -16,7 +19,7 @@ def letters(text: str) -> str:
 
 
 def plain(text: str) -> str:
-    lines = (line.split('#')[0].rstrip() for line in text.split('\n'))
+    lines = (line.split('#')[0].rstrip() for line in without_proofs(text)[0].split('\n'))
     return ''.join(line + '\n' for line in lines if line)
 
 

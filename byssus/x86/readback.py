@@ -1076,6 +1076,8 @@ class Reader:
         known = self.answer(w, test)
         if known is not None:                    # it was tested before on this way
             if known:
+                if w.at < len(self.src.code) and self.src.code[w.at][1] == 'jmp':
+                    self.passed.add(w.at)        # the way to the other side, which can't run
                 w.at = there
             self.side(w, known == (test == wanted))
             return []

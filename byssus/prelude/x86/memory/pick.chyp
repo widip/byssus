@@ -50,9 +50,21 @@ rewrite pick_load_zero32 : x86_load32 ; x86_zero32
   = n.0 * x86_load32 ; del * x86_low32 ; x86_zero32 by simp(+nodefs, del_n0)
   = x86_load32 * n.0 ; x86.movl by -x86.movl_def
   = x86.movl.load by -x86.movl.load_def
-rule pick_load_xor    : x86_load64 * id ; x86_xor = x86.xorq.load
-rule pick_load_add    : x86_load64 * id ; x86_add64 = x86.addq.load
-rule pick_load_mul    : x86_load64 * id ; x86_mul64 = x86.imulq.load
+rewrite pick_load_xor : x86_load64 * id ; x86_xor
+  = x86_load64 * id ; bxor by x86_xor_def
+  = sw[2, 0, 1] ; id * x86_load64 ; bxor by -xor_turn
+  = sw[2, 0, 1] ; id * x86_load64 ; x86_xor by -x86_xor_def
+  = x86.xorq.load by simp(+nodefs, x86.xorq.load_def, x86.xorq_def, del_n0, dup_x86_xor, drop_x86_xor, dup_x86_load64, drop_x86_load64, copy_assoc, copy_del_l, copy_del_r)
+rewrite pick_load_add : x86_load64 * id ; x86_add64
+  = n.64 * (x86_load64 * id ; add) ; wrap by x86_add64_def
+  = sw[2, 0, 1] ; n.64 * (id * x86_load64 ; add) ; wrap by -turn_add
+  = sw[2, 0, 1] ; id * x86_load64 ; x86_add64 by -x86_add64_def
+  = x86.addq.load by simp(+nodefs, x86.addq.load_def, x86.addq_def, del_n0, drop_x86_undefined, dup_x86_add64, drop_x86_add64, dup_x86_load64, drop_x86_load64, copy_assoc, copy_del_l, copy_del_r)
+rewrite pick_load_mul : x86_load64 * id ; x86_mul64
+  = n.64 * (x86_load64 * id ; mul) ; wrap by x86_mul64_def
+  = sw[2, 0, 1] ; n.64 * (id * x86_load64 ; mul) ; wrap by -turn_mul
+  = sw[2, 0, 1] ; id * x86_load64 ; x86_mul64 by -x86_mul64_def
+  = x86.imulq.load by simp(+nodefs, x86.imulq.load_def, x86.imulq_def, drop_x86_undefined, copy_del_r)
 # --- writing, also of what is there plus something
 rewrite pick_store8 : x86_store8
   = x86.movb.store by -x86.movb.store_def
@@ -62,4 +74,8 @@ rewrite pick_store32 : x86_store32
   = x86.movl.store by -x86.movl.store_def
 rewrite pick_store64 : x86_store64
   = x86.movq.store by -x86.movq.store_def
-rule pick_add_store   : id * copy * copy ; id * id * sw * id ; id * x86_load64 * id * id ; x86_add64 * id * id ; x86_store64 = x86.addq.store
+rewrite pick_add_store : id * copy * copy ; id * id * sw * id ; id * x86_load64 * id * id ; x86_add64 * id * id ; x86_store64
+  = id * copy * copy ; id * id * sw * id ; (n.64 * (id * x86_load64 ; add) ; wrap) * id * id ; x86_store64 by x86_add64_def
+  = id * copy * copy ; sw[1, 3, 0, 2] * id ; (n.64 * (x86_load64 * id ; add) ; wrap) * id * id ; x86_store64 by -turn_add
+  = id * copy * copy ; sw[1, 3, 0, 2] * id ; (x86_load64 * id ; x86_add64) * id * id ; x86_store64 by -x86_add64_def
+  = x86.addq.store by simp(+nodefs, x86.addq.store_def, x86.addq_def, del_n0, drop_x86_undefined, dup_x86_load64, drop_x86_load64, dup_x86_add64, drop_x86_add64, copy_assoc, copy_del_l, copy_del_r)

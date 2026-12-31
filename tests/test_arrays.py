@@ -136,7 +136,7 @@ def right = id * id * id * id * array.matmul ; array.matmul''', False))
 
 def test_laws_are_checked():
     report = quick(lambda: check_file(os.path.join(HERE, '..', 'examples', 'native', 'lib', 'array_laws.chyp')))
-    assert report.ok and {p.name for p in report.proofs} == {
+    assert report.ok and {p.name for p in report.proofs} >= {
         'array_old_b', 'array_old_b_same', 'array_add_at', 'array_reverse_size', 'array_reverse_at', 'array_reverse_twice', 'array_outer_size'}
 
 

@@ -7,11 +7,28 @@ rewrite choose_same : id * copy ; x86_choose
   = id * copy ; ite by x86_choose_def
   = del * id by ite_same
 # --- test, a, b, c: a choice inside a choice with the same test is made already
-rule choose_then_then : copy * id * id * id ; id * x86_choose * id ; x86_choose = id * id * del * id ; x86_choose
-rule choose_else_else : copy * id * id * id ; id * sw * id * id ; id * id * x86_choose ; x86_choose = id * id * del * id ; x86_choose
+rewrite choose_then_then : copy * id * id * id ; id * x86_choose * id ; x86_choose
+  = copy * id * id * id ; id * x86_choose * id ; ite by x86_choose_def
+  = copy * id * id * id ; id * ite * id ; ite by x86_choose_def
+  = id * id * del * id ; ite by ite_then_then
+  = id * id * del * id ; x86_choose by -x86_choose_def
+rewrite choose_else_else : copy * id * id * id ; id * sw * id * id ; id * id * x86_choose ; x86_choose
+  = copy * id * id * id ; id * sw * id * id ; id * id * x86_choose ; ite by x86_choose_def
+  = copy * id * id * id ; id * sw * id * id ; id * id * ite ; ite by x86_choose_def
+  = id * id * del * id ; ite by ite_else_else
+  = id * id * del * id ; x86_choose by -x86_choose_def
 # --- x, y: if they are equal it does not matter which one is taken
 let choice.both = copy * copy ; id * sw * id
-rule choose_equal_same  : choice.both ; x86_equal * id * id ; x86_choose = del * id
+rewrite choose_equal_same : choice.both ; x86_equal * id * id ; x86_choose
+  = copy * copy ; id * sw * id ; eq * id * id ; x86_choose by x86_equal_def
+  = copy * copy ; id * sw * id ; eq * id * id ; ite by x86_choose_def
+  = id * (copy ; copy * id) ; eq * id * id ; ite by ite_equal
+  = id * (copy ; id * copy) ; eq * id * id ; ite by simp(+nodefs, copy_assoc)
+  = id * (copy ; id * copy) ; eq * id * id ; x86_choose by -x86_choose_def
+  = id * (copy ; id * copy) ; x86_equal * id * id ; x86_choose by -x86_equal_def
+  = id * (copy ; id * copy) ; x86_equal * id * id ; ite by x86_choose_def
+  = id * copy ; x86_equal * id ; del * id by ite_same
+  = del * id by simp(+nodefs, drop_x86_equal, copy_del_l)
 rewrite choose_equal_other : choice.both ; x86_equal * sw ; x86_choose
   = copy * copy ; id * sw[1, 2, 0] ; x86_equal * id * id ; ite by x86_choose_def
   = copy * copy ; id * sw * id ; x86_equal * copy * id ; sw * sw ; del * ite by simp(+nodefs, copy_del_l)

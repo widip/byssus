@@ -1,7 +1,12 @@
 # Exclusive or: order and grouping do not matter, so constants can meet.
 import lib.x86.vector.lanes
 
-rule xor_assoc : x86_xor * id ; x86_xor = id * x86_xor ; x86_xor
+rewrite xor_assoc : x86_xor * id ; x86_xor
+  = x86_xor * id ; bxor by x86_xor_def
+  = bxor * id ; bxor by x86_xor_def
+  = id * bxor ; bxor by -xor_group
+  = id * x86_xor ; bxor by -x86_xor_def
+  = id * x86_xor ; x86_xor by -x86_xor_def
 rewrite xor_comm : sw ; x86_xor
   = sw ; bxor by x86_xor_def
   = bxor by -xor_turn
@@ -12,7 +17,15 @@ rewrite xor_swap : id * x86_xor ; x86_xor
   = sw * id ; id * x86_xor ; x86_xor by xor_assoc
 
 # --- exclusive or with 0 does nothing to a number
-rule xor_zero_in   : (id * n.0 ; x86_xor) * id ; x86_xor = x86_xor
+rewrite xor_zero_in : (id * n.0 ; x86_xor) * id ; x86_xor
+  = (id * n.0 ; x86_xor) * id ; bxor by x86_xor_def
+  = (id * n.0 ; bxor) * id ; bxor by x86_xor_def
+  = id * (n.0 * id ; bxor) ; bxor by -xor_group
+  = id * (id * n.0 ; bxor) ; bxor by xor_turn
+  = bxor * n.0 ; bxor by xor_group
+  = bxor * n.0 ; add by xor_none
+  = bxor by xor_number
+  = x86_xor by -x86_xor_def
 rewrite xor_zero_last : id * (id * n.0 ; x86_xor) ; x86_xor
   = id * id * n.0 ; id * x86_xor ; bxor by x86_xor_def
   = id * n.0 * id ; id * x86_xor ; bxor by xor_comm
@@ -76,7 +89,14 @@ rewrite xor_low32 : x86_xor ; x86_low32
   = n.32 * id * id ; (copy ; id * copy) * id * id ; sw[0, 1, 3, 2, 4] ; id * wrap * wrap ; id * bxor ; wrap by -xor_turn
   = n.32 * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; bxor by cut_xor_cut
   = x86_low32 * x86_low32 ; x86_xor by simp(+nodefs, dup_n.32, x86_low32_def, x86_xor_def)
-rule or_low  : x86_or ; x86_low64 = x86_low64 * x86_low64 ; x86_or
+rewrite or_low : x86_or ; x86_low64
+  = bor ; x86_low64 by x86_or_def
+  = n.64 * bor ; wrap by x86_low64_def
+  = n.64 * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; bor by or_cut
+  = (n.64 * id ; wrap) * (n.64 * id ; wrap) ; bor by simp(+nodefs, dup_n.64)
+  = x86_low64 * (n.64 * id ; wrap) ; bor by -x86_low64_def
+  = x86_low64 * x86_low64 ; bor by -x86_low64_def
+  = x86_low64 * x86_low64 ; x86_or by -x86_or_def
 rewrite or_comm : sw ; x86_or
   = sw ; bor by x86_or_def
   = bor by -or_turn
