@@ -162,7 +162,7 @@ computed address, 14 are too large or carry large tables, and 7 have an instruct
 Eleven theorems stand in the library as rules without their proofs: seven about unification (`unify_laws.chyp`) and four about products of matrices
 (`array_laws.chyp`). The proofs, 6 MB, are `byssus-proofs` in the [release](https://github.com/widip/byssus/releases/latest), with a script that gives them to Chyp, and one
 that compares what they prove with the rules here. If you don't check them, count those eleven as assumed. The theorems about unification are also in
-[`theorems/unification`](theorems/unification), where running the text of a program is proved too.
+[`theorems/unification`](theorems/unification), where running the text of a program is proved too, and eight known theorems are granted.
 
 A proof is about the `.chyp` text. The program file comes from the same text by steps that are partly tested only, so a fault in the compiler can still make
 a wrong program. Among those that we found and fixed just before this release: loops with six or more values, a choice that compares
@@ -217,7 +217,7 @@ Most of the code was written by an AI, Claude, directed by a person.
 ## The theorems
 
 [`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 128 theories and 2,762 theorems about logic, relations, programs,
-programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it.
+programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. 26 known theorems are [granted](theorems/granted): assumed, each with its source, and not proved by us. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it.
 
 ## The name
 

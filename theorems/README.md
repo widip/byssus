@@ -5,7 +5,7 @@ programs import (`byssus/prelude`), and it needs no byssus, except to test two t
 
     pip install lark
     git clone https://github.com/akissinger/chyp /tmp/chyp && git -C /tmp/chyp checkout 3d2848361e261b07a86daaacf70b2b4b018affcf
-    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it, about 13 minutes on 4 cores, nearly all for unification/
+    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it, less than 10 minutes on 4 cores
     PYTHONPATH=/tmp/chyp python tools/check.py sets.russell --rules   # one theory, and what it assumes
 
 ## What to read, and what not
