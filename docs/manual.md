@@ -818,7 +818,7 @@ This needs Linux on x86-64, with `as` and `ld` (binutils). `byssus compile DIREC
 
 `--release`, for `run` and `compile`, uses the strongest supercompiler before compiling, the one of `specialize --whole`. In your files it looks for
 calls whose first inputs are written in the program, such as an interpreter with the program that it runs, and specializes each to them. What it made
-is in `build/`, in Chyp. A small interpreter with the factorial in it goes from 1571 instructions to 257 (`tests/test_release.py`).
+is in `build/`, in Chyp. A small interpreter with the factorial in it goes from 1606 instructions to 292 (`tests/test_release.py`).
 
 - Calls that reach memory, files or C libraries stay as they are, because there the supercompiler can't know what the machine will answer. So a program
   that works in memory all the time gains nothing: for a file searcher written that way, the release is the same program, byte for byte.

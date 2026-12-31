@@ -21,8 +21,10 @@ with proofs for the steps that changed it.
 - `compile` shares work over the cores by itself, when `main` calls a program that calls itself several times side by side. The answer can be a number, a pair, a list or a tree. Three such
   programs with a number as answer took about a third to 40% of the time with one thread, on 4 cores; sorting a list took 57%. `--threads 1` turns sharing off. That the
   answers of the parts give the answer of the whole is proved in Chyp, in `byssus-proofs`. That the compiled program does the same is tested, not proved.
-- `byssus-linux-x86_64`, attached to this release: a live shell for Chyp and `byssus run` in one native program, written in Chyp, that
-  needs nothing installed. The other commands need Python and the byssus package. Numbers in it have 64 bits. Tested, not proved, and tried on Linux 6.18 only.
+- Where a number can never fit in 64 bits, whatever the input, `compile` goes straight to the error and leaves out the code after it. Why such a number never fits is proved for words of
+  any size. That the compiler follows those theorems is tested, not proved.
+- `byssus-linux-x86_64`, attached to this release: a live shell for Chyp, `byssus run`, and `byssus specialize` with `--no-proof`, in one native program, written in Chyp, that
+  needs nothing installed. The other commands, and proofs, need Python and the byssus package. Numbers in it have 64 bits. Tested, not proved, and tried on Linux 6.18 only.
 
 **Prove**
 
@@ -35,6 +37,8 @@ with proofs for the steps that changed it.
   Rosetta Code, compiled by `gcc -O0`, it made six about as fast as `gcc -O3` does. The other three take 21 to 48% longer. The proof covers these steps too, and four of the laws
   that they use are only tested: `rem_is_0`, `urem_is_0`, `rem_is_0_mask` and `low_rem`.
 - `optimize` takes functions that read memory and test a length that isn't known, such as rapidhash for keys of up to 16 bytes. Loops that read memory are still refused.
+- `optimize` and `compile` choose registers with the same code. A function may use more than the nine registers that C gives away freely: `optimize` then saves and gives back six more, and
+  keeps up to 16 numbers on the stack below `rsp`. That is safe in Linux programs, and not in a kernel.
 - `byssus check` says what each proof rests on, and refuses what it can't see to be true. `byssus draw` shows a proof as pictures.
 - `byssus moves` shows a proof as a diagram with the rules that fit it, and writes the one that you choose as the next step: in text for an agent, or with
   `--page` in the browser with the mouse. Every step goes through `byssus check` like any other.
@@ -52,6 +56,7 @@ with proofs for the steps that changed it.
   cut into blocks again and again.
 - Parts of byssus are written in Chyp too, beside the Python: the supercompiler, whether a program ends, from a diagram to a program, and in the compiler which register
   holds what. The tests compare the two.
+- byssus reads its own Chyp files once and keeps the result in `~/.cache/byssus/ready`, so commands start faster. `byssus check` reads every file each time.
 - Chyp accepts the proofs in `examples/`, without any code of ours: `tools/upstream_check.py`.
 
 **What is proved, and what is trusted**

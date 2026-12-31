@@ -62,7 +62,7 @@ Install byssus with the line at the top. It needs Python 3.10 or later and is te
 The line makes an environment of its own in `.venv`, because Ubuntu and Debian don't let pip install outside of one. There it needs `apt install python3-venv` first.
 The commands below are for the folder of the clone, and in a new terminal `. .venv/bin/activate` comes first.
 
-To remove byssus, delete the clone and `~/.cache/byssus`, where compiled programs and checked proofs are kept.
+To remove byssus, delete the clone and `~/.cache/byssus`, where compiled programs, checked proofs and what byssus knows of its own files are kept.
 
     byssus new hello                           # a program directory, with AGENTS.md for coding agents
     byssus run hello/hello.chyp scale n.3 n.4  # n.13
@@ -87,10 +87,12 @@ writes a page with one diagram for each step.
     mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.0.0/byssus-linux-x86_64
     chmod +x ~/.local/bin/byssus && ~/.local/bin/byssus
 
-`byssus` is also one native program of about 3.5 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
+`byssus` is also one native program of about 4 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
 
 - `byssus` opens a live shell, and `byssus FILE.chyp` opens it with a file. It runs what you type, and loads the file again when you save it.
 - `byssus run FILE NAME INPUTS` runs a definition, and `byssus FILE -c DIAGRAM` one line, for scripts and agents.
+- `byssus specialize FILE NAME INPUTS --as NEW --no-proof` writes the same file as the Python part, without Python. With a proof it needs the Python part, and says so if that isn't there.
+  Large results can take half a minute or more, longer than in Python.
 
 `check`, `compile` and the other commands need the Python part, which is what the line at the top installs. The native program starts it when it is there.
 It is tested, not proved, and tried on Linux 6.18 only. Numbers in it have 64 bits. The Python part goes on with larger ones, and is what the tests compare the interpreter with.
