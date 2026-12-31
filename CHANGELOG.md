@@ -58,6 +58,7 @@ with proofs for the steps that changed it.
 - Parts of byssus are written in Chyp too, beside the Python: the supercompiler, whether a program ends, from a diagram to a program, and in the compiler which register
   holds what. The tests compare the two.
 - byssus reads its own Chyp files once and keeps the result in `~/.cache/byssus/ready`, so commands start faster. `byssus check` reads every file each time.
+- `lib/machine/common.chyp` has short names for diagrams that many programs repeat, such as `branch`: choose one of two programs and run it.
 - Chyp accepts the proofs in `examples/`, without any code of ours: `tools/upstream_check.py`.
 
 **What is proved, and what is trusted**
