@@ -12,7 +12,7 @@ if int(setuptools.__version__.split('.')[0]) < 77:
     sys.exit('The pip of this system can only install byssus in an environment. Make one and install there:\n'
              '    python3 -m venv .venv && . .venv/bin/activate && pip install .')
 here = Path(__file__).resolve().parent
-tag = 'v' + re.sub(r'rc(\d+)$', r'-rc.\1', re.search(r'^version = "(.*)"', (here / 'pyproject.toml').read_text(encoding='utf-8'), re.M)[1])
+tag = 'pypi-rc1'                 # there is no release 1.0.0rc1 on GitHub: the links go to this branch
 text = (here / 'README.md').read_text(encoding='utf-8')
 text = re.sub(r'(!\[[^]]*\]\()(?!https?:|#)', rf'\1https://raw.githubusercontent.com/widip/byssus/{tag}/', text)
 text = re.sub(r'(\]\()(?!https?:|#)', rf'\1https://github.com/widip/byssus/blob/{tag}/', text)
