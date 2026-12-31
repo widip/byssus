@@ -1,0 +1,122 @@
+# Theorem: a number is known by the exponents of its primes, and gcd, lcm and products are min, max and + of them
+# Says: for whole numbers above 0, x = y exactly if each prime has the same exponent in both. The exponent of a prime in x y is the sum of its exponents in x and y, in gcd(x, y) the smaller one, in
+#   lcm(x, y) the larger one, in 1 it is 0, and in x / y, where y divides x, the difference.
+# Here: so an equation between expressions made of gcd, lcm, product, one and over (dividing, where there is no rest) holds for all numbers 1, 2, 3 ... exactly if the equation with min, max, +, 0 and - holds
+#   for all exponents. Each rule below is one such equation, and tests/test_granted.py decides each: it goes through all orders in which the exponents can stand.
+# Source: the fundamental theorem of arithmetic. Every book on number theory has it, for example G. H. Hardy and E. M. Wright, An Introduction to the Theory of Numbers
+# Formal: mathlib, Nat.eq_of_factorization_eq, Nat.factorization_mul, Nat.factorization_gcd, Nat.factorization_lcm, Nat.factorization_div, Nat.factorization_one, in Mathlib/Data/Nat/Factorization
+# Original: not read
+# Checked: all six in mathlib's text. Hardy and Wright was not opened.
+# Proof: yes, of nearly all: `numbers/divisors` and `granted/gcd_lcm` in `known/` of the proofs download
+# Kind: proved
+import granted.positive_numbers
+gen gcd : 2 -> 1
+gen over : 2 -> 1
+# lcm(x, y) = product(x, over(y, gcd(x, y)))
+def lcm = copy * copy ; id * sw * id ; id * id * gcd ; id * over ; product
+
+# gcd(x, y) = gcd(y, x)
+rule gcd_turn : gcd = sw ; gcd
+
+# gcd(gcd(x, y), z) = gcd(x, gcd(y, z))
+rule gcd_group : gcd * id ; gcd = id * gcd ; gcd
+
+# gcd(x, one) = one
+rule gcd_one : id * one ; gcd = one * del
+
+# product(x, gcd(y, z)) = gcd(product(x, y), product(x, z))
+rule product_gcd : id * gcd ; product = copy * id * id ; id * sw * id ; product * product ; gcd
+
+# over(product(x, y), y) = x
+rule over_mul : id * copy ; product * id ; over = id * del
+
+# product(over(x, gcd(x, y)), gcd(x, y)) = x
+rule over_gcd : copy * copy ; id * copy * id * id ; id * id * sw * id ; id * gcd * gcd ; over * id ; product = id * del
+
+# gcd(x, x) = x
+rule gcd_same : copy ; gcd
+  = id
+
+# gcd(x, product(x, y)) = x
+rule gcd_part : copy * id ; id * product ; gcd
+  = id * del
+
+# gcd(x, gcd(x, y)) = gcd(x, y)
+rule gcd_twice : copy * id ; id * gcd ; gcd
+  = gcd
+
+# gcd(x, product(y, z)) = gcd(x, product(gcd(x, y), z))
+rule gcd_mul : id * product ; gcd
+  = copy * id * id ; id * gcd * id ; id * product ; gcd
+
+# gcd(over(x, gcd(x, y)), over(y, gcd(x, y))) = one
+rule gcd_apart : copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * gcd * id * gcd ; over * over ; gcd
+  = one * del * del
+
+# product(gcd(x, y), lcm(x, y)) = product(x, y)
+rule gcd_times_lcm : copy * copy ; id * sw * id ; gcd * lcm ; product
+  = product
+
+# lcm(x, y) = lcm(y, x)
+rule lcm_turn : lcm
+  = sw ; lcm
+
+# lcm(x, x) = x
+rule lcm_same : copy ; lcm
+  = id
+
+# lcm(x, one) = x
+rule lcm_one : id * one ; lcm
+  = id
+
+# gcd(x, lcm(x, y)) = x
+rule lcm_multiple : copy * id ; id * lcm ; gcd
+  = id * del
+
+# lcm(x, gcd(x, y)) = x
+rule lcm_divisor : copy * id ; id * gcd ; lcm
+  = id * del
+
+# product(gcd(x, y), product(over(x, gcd(x, y)), z)) = product(x, z)
+rule common_times : copy * copy * id ; id * sw * id * id ; gcd * copy * id * id ; id * id * gcd * id ; id * over * id ; id * product ; product
+  = id * sw ; product * del
+
+# product(gcd(x, y), over(y, gcd(x, y))) = y
+rule whole_part : copy * copy ; id * sw * id ; gcd * id * copy ; id * sw * id ; id * id * gcd ; id * over ; product
+  = del * id
+
+# gcd(gcd(x, y), product(y, z)) = gcd(x, y)
+rule common_part : id * copy * id ; gcd * product ; gcd
+  = gcd * del
+
+# gcd(lcm(x, y), z) = lcm(gcd(x, z), gcd(y, z))
+rule lcm_divides : lcm * id ; gcd
+  = id * id * copy ; id * sw * id ; gcd * gcd ; lcm
+
+# over(x, x) = one
+rule over_self : copy ; over
+  = one * del
+
+# over(product(x, y), x) = y
+rule cancel_left : copy * id ; id * sw ; product * id ; over
+  = del * id
+
+# product(x, product(y, z)) = product(y, product(x, z))
+rule product_swap : id * product ; product
+  = sw * id ; id * product ; product
+
+# gcd(x, lcm(y, z)) = lcm(gcd(x, y), gcd(x, z))
+rule gcd_lcm : id * lcm ; gcd
+  = copy * id * id ; id * sw * id ; gcd * gcd ; lcm
+
+# lcm(x, gcd(y, z)) = gcd(lcm(x, y), lcm(x, z))
+rule lcm_gcd : id * gcd ; lcm
+  = copy * id * id ; id * sw * id ; lcm * lcm ; gcd
+
+# product(x, lcm(y, z)) = lcm(product(x, y), product(x, z))
+rule product_lcm : id * lcm ; product
+  = copy * id * id ; id * sw * id ; product * product ; lcm
+
+# lcm(lcm(x, y), z) = lcm(x, lcm(y, z))
+rule lcm_group : lcm * id ; lcm
+  = id * lcm ; lcm

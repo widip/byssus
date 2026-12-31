@@ -5,7 +5,7 @@ programs import (`byssus/prelude`), and it needs no byssus, except to test two t
 
     pip install lark
     git clone https://github.com/akissinger/chyp /tmp/chyp && git -C /tmp/chyp checkout 3d2848361e261b07a86daaacf70b2b4b018affcf
-    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it, less than 10 minutes on 4 cores
+    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it, about 10 minutes on 4 cores
     PYTHONPATH=/tmp/chyp python tools/check.py sets.russell --rules   # one theory, and what it assumes
 
 ## What to read, and what not
@@ -39,13 +39,19 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 
 | Theory | What it is about | Steps |
 |---|---|---|
-| `logic/boolean` | "and", "or", "not", from Huntington's axioms | 108 |
+| `core/operations` | any operation, commutative or not, with a unit, with inverses: semigroups, monoids and groups | 45 |
+| `core/maps` | maps that take one operation into another. Between groups they keep the unit and inverses | 37 |
+| `core/rings` | any sum and product that go together, and rings. If X X = X for all X, the product is commutative (Stone) | 174 |
+| `core/lattices` | any lattice. One distributive law gives the other | 50 |
+| `logic/boolean` | "and", "or", "not", from Huntington's axioms | 116 |
 | `logic/copies` | copies whose ends are turned: they put the copies of any wires in another order in two steps. Only proofs use them | 4 |
-| `logic/when` | "if x = y, then", for values, as one box with a question | 10 |
-| `order/choice` | the larger of two values, for any order: maximum and minimum, also of a sequence | 186 |
-| `order/distributive`, `order/absorption` | lattices | 46 |
-| `algebra/groups`, `algebra/squares`, `algebra/boolean_rings`, `algebra/bands`, `algebra/eckmann_hilton` | groups from fewer axioms, and four classic theorems about one or two operations | 155 |
-| `relations/basics` | relations, from Tarski's axioms | 97 |
+| `logic/when` | "if x = y, then", for values, as one box with a question, from the known axioms of "if then else" with a test for equality | 34 |
+| `order/choice` | the larger of two values, for any order: maximum and minimum, also of a sequence | 224 |
+| `core/categories` | categories, functors, and arrows with an inverse. A monoid is a category with one thing | 147 |
+| `core/orders` | any partial order, and any adjunction between two (Galois connection). In a lattice, the join is the least thing above both | 309 |
+| `order/absorption` | in a lattice, X and X is X, from the two absorption laws alone | 8 |
+| `algebra/groups`, `algebra/squares`, `algebra/bands`, `algebra/eckmann_hilton` | groups from fewer axioms, and three classic theorems about one or two operations | 84 |
+| `relations/basics` | relations, from Tarski's axioms | 106 |
 | `relations/inside` | "all that is related to x is related to y", for any relation | 130 |
 | `relations/single` | relations that give one value at most, made from any relation | 82 |
 | `relations/solutions` | where two relations give the same, for any two: solving an equation | 69 |
@@ -62,14 +68,19 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `relations/trees` | programs that do the same on both halves of a pair: one step | 131 |
 | `relations/tree_induction` | induction for them: what one step keeps, the program keeps | 31 |
 | `relations/diagonal` | no column of a relation is the set of all x that are not related to themselves | 11 |
+| `mirror/wires` | running a relation backwards by bending its wires, for any relation. A wire is a thing here, not a relation | 36 |
+| `mirror/append` | `append`, from its two clauses in Prolog: how it takes a list apart | 13 |
+| `computer/laws` | the laws of a computer (Pavlovic's monoidal computer), without saying how many answers a run gives. One proof each of partial evaluation, composition and Kleene's fixed points, for every language that keeps the laws | 49 |
+| `computer/clauses` | lists of clauses, as in Prolog, keep those laws: every relation that clauses define has a program, and the evaluator is made of clauses itself | 58 |
+| `computer/one_direction`, `computer/always` | what can't be added: one answer for each run and running backwards leave only one thing in the world, and if every run ends with one answer, true is false | 21 |
 | `programs/run` | the relation that a program computes, where programs are data | 22 |
 | `programs/values` | programs that are written down are values: a wire can carry them | 22 |
-| `programs/compose` | programs made from programs, in three rules | 30 |
+| `programs/compose` | programs made from programs, which is known to be possible | 30 |
 | `programs/recursion` | the recursion theorem: a program can use its own text | 26 |
 | `programs/fixed_point` | Kleene's second recursion theorem for any program, and Rogers's fixed points, from ours and a granted universal program | 43 |
 | `programs/rogers` | the other way round: the recursion theorem from Rogers's and the s-m-n theorem, both granted | 25 |
 | `programs/loops` | a choice between two programs, and a program that repeats: it does its rounds and nothing else | 82 |
-| `programs/yields` | programs as sets: a program lets out what it gives on any input. Programs for the empty set, a pair and a union | 276 |
+| `programs/yields` | programs as sets: a program lets out what it gives on any input. Programs for the empty set, a pair and a union | 278 |
 | `programs/invariants` | what every round of a program keeps, the program keeps | 49 |
 | `programs/halting` | no program ends on exactly the programs that don't end on themselves | 2 |
 | `terms/clue` | what solves an equation solves the first difference between its two sides | 151 |
@@ -87,34 +98,37 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `algebra/folds` | folds of any length, with any associative operation. The length is a wire and induction is one equation, so one theorem holds for every length | 110 |
 | `bilinear/tensor`, `bilinear/products` | what a list of products computes depends only on its sum in the tensor product, for any product that is linear on both sides | 68 |
 | `algebra/scalars`, `algebra/totals` | numbers that multiply values, and sums of 1 to 16 values as one box | 96 |
-| `algebra/sums` | sums of any length: the folds with addition, so the laws of `algebra/folds` hold for them | 70 |
+| `algebra/sums` | sums of any length: the folds with addition, so the laws of `algebra/folds` hold for them | 90 |
 | `algebra/additive` | a map that keeps the sum of two values keeps sums of any length. Taking a factor out and turning a double sum around are the same theorem | 40 |
 | `matrices/products`, `matrices/three` | (A B) C = A (B C), for matrices of any size over any ring | 52 |
 | `arrays/cells` | arrays with any number of axes: a value at each place, where a place is one wire. Broadcast, slices and all reshaping are one notion, a change of places | 99 |
 | `arrays/ranks` | rank, as in APL and J: a map done along some axes. It is a functor, and a rank inside a rank is one rank | 121 |
 | `arrays/numbered` | the number of axes as a number: ranks add up, and N + 1 axes are a loop over the first with N axes inside | 70 |
-| `arrays/tensors` | sums over any shape, for any pair of operations like plus and times: the axes of a product of tensors can be added in any order | 259 |
+| `arrays/tensors` | sums over any shape, for any pair of operations like plus and times: the axes of a product of tensors can be added in any order | 274 |
 | `arrays/jagged` | rows of any lengths in one long row, at any depth: D loops one inside the other give what one flat loop gives, for any operation with a unit | 65 |
 | `arrays/loops` | loops with any program in them. A loop in a loop over rows of any lengths is one loop that keeps nothing of the rows, and with one operation that has a unit it is one flat loop | 43 |
 | `matrices/strassen` | Strassen, 1969: two 2×2 matrices with 7 products, also when the entries are matrices | 139 |
-| `mersenne/trial_P`, `mersenne/lucas_P` | 2^P - 1 is prime: for P = 3, 7 and 13 by trying every divisor, and for the same and 127 with one granted theorem | 2,229 |
-| `numbers/divisors` | gcd and lcm from the laws of gcd and product, and gcd(x, y z) = gcd(x, gcd(x, y) z), which is Euclid's lemma | 116 |
-| `numbers/primes` | Euclid's lemma for primes, two primes are apart or the same, and for any number there is a prime that doesn't divide it | 136 |
+| `mersenne/trial_P`, `mersenne/lucas_P` | 2^P - 1 is prime: for P = 3, 7 and 13 by trying every divisor, and for the same and 127 with one granted theorem | 677 |
+| `numbers/divisors` | "divides", gcd and lcm for 1, 2, 3 ... Their laws are granted, by the exponents of primes (`granted/exponents`) | 5 |
+| `numbers/primes` | Euclid's lemma for primes, two primes are apart or the same, and for any number there is a prime that doesn't divide it | 105 |
 | `numbers/induction` | induction over 1, 2, 3 ... for any function, as two equations | 30 |
-| `numbers/powers` | Fermat's little theorem, and gcd(2^a - 1, 2^b - 1) = 2^gcd(a, b) - 1, by induction | 185 |
-| `weights/flows` | tables of weights: a flow that no step changes passes a set that no way meets twice at most once | 145 |
+| `numbers/powers` | Fermat's little theorem, and gcd(2^a - 1, 2^b - 1) = 2^gcd(a, b) - 1, by induction | 125 |
+| `numbers/whole` | the numbers 1, 2, 3 ... among the whole numbers, so that theories about both stand in one | 65 |
+| `weights/flows` | tables of weights: a flow that no step changes passes a set that no way meets twice at most once | 196 |
 | `primes/primitive_sets` | Erdos problem 1196: sums over sets of numbers of which none divides another | 78 |
-| `primes/mersenne` | a prime that divides 2^p - 1 is 2 k p + 1, for an odd prime p, and it is 1 or 7 modulo 8 | 211 |
-| `primes/factorization` | what follows from unique factorization, which is granted: x divides y if it does so at every prime, and no square is a prime times a square | 46 |
-| `primes/lucas_lehmer` | what the Lucas-Lehmer test finds, which is granted, are primes in the sense of `numbers/primes` | 50 |
-| `primes/perfect` | the even perfect numbers are exactly 2^k (2^(k + 1) - 1) with the second factor prime (Euclid and Euler) | 273 |
+| `primes/mersenne` | a prime that divides 2^p - 1 is 2 k p + 1, for an odd prime p, and it is 1 or 7 modulo 8 | 191 |
+| `primes/factorization` | what follows from unique factorization, which is granted: x divides y if it does so at every prime, and no square is a prime times a square | 32 |
+| `primes/lucas_lehmer` | if 2^p - 1 passes the Lucas-Lehmer test, which is granted, it is prime in the sense of `numbers/primes`, and 2^(p - 1) (2^p - 1) is perfect | 38 |
+| `primes/perfect` | the even perfect numbers are exactly 2^k (2^(k + 1) - 1) with the second factor prime (Euclid and Euler) | 245 |
+| `primes/proth` | Proth's test for n = 2^e k + 1 with k < 2^e, from Pocklington's criterion, which is granted; and that 2 is prime | 371 |
+| `primes/proth_test` | the same as a program runs it, for whole numbers: if k < 2^e and a^((n - 1) / 2) mod n is n - 1, then `is_prime(n)` is 1 | 107 |
 | `lenses/laws` | reading a part of a whole, and replacing it: what follows from three laws | 30 |
 | `lenses/fitted` | lenses that give back what was put, cut to size, and running a program on the part | 28 |
 | `lenses/inside` | a lens inside a lens is a lens | 45 |
 | `lenses/apart` | two lenses that are apart: neither changes what the other reads, and together they are one lens | 85 |
 | `lenses/pairs` | the two halves of a pair are lenses, and they are apart | 27 |
-| `numbers/sizes` | numbers cut to N bits, for any N, with a sign and without. Two's complement is a definition here, and its laws are theorems about remainders | 122 |
-| `numbers/division` | three laws about remainders that `numbers/sizes` assumes, from division with remainder, which is granted | 100 |
+| `numbers/sizes` | numbers cut to N bits, for any N, with a sign and without. Two's complement is a definition here, and its laws are theorems about remainders | 127 |
+| `numbers/division` | three laws about remainders, from known theorems about whole numbers | 27 |
 | `numbers/cuts` | 175 rules of byssus about numbers cut to 8, 16, 32 and 64 bits, from `numbers/sizes` and four laws about "and" of bits, from which "or" and "exclusive or" are defined | 531 |
 | `lenses/processor` | memory, registers and arrays of byssus are lenses: 50 of its rules follow | 173 |
 | `worlds/steps` | a wire that carries a state through a program: one step after another, with something beside it, and programs that don't touch the state | 16 |
@@ -123,7 +137,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `worlds/inside` | going into a part of a part is going in once | 3 |
 | `worlds/apart` | steps on two parts that are apart can change order, and neither sees the other, whatever programs they are | 43 |
 | `worlds/imitates` | a world that gives the same answers as another can take its place | 23 |
-| `worlds/printing` | what was printed only grows at its end, and what was there before changes nothing | 6 |
+| `worlds/printing` | what was printed only grows at its end, and what was there before changes nothing | 19 |
 | `worlds/files` | saving and loading, if files are lenses that give back what was put | 27 |
 | `worlds/talk` | a program and the world in turns: a small world that a larger one imitates can stand for it | 8 |
 | `computability/truths`, `computability/halting`, `computability/rice` | no program tells which programs end (Turing), nor any other thing about what programs do (Rice) | 130 |
@@ -134,6 +148,23 @@ The theorems about sets are short because the work is in theories that are not a
 (`inside_use` and `inside_make`): before it, the prover did not find in 40 seconds that "is a subset of" is transitive; with it, 10 steps.
 
 `computability/substitutions` was the opposite: 4,215 steps, because each induction started from the bottom. With one theorem about trees, `by_halves`, for any claim, it has 143.
+
+## The core
+
+`core/` has the definitions that the rest of algebra starts from, each one once. An operation is a value on a wire: `with(K, X, Y)` puts X and Y together with K, and
+K is any associative operation. So one theorem holds for sums, products, "or", composition and joining texts. A theory about one of them says which it is and
+assumes nothing: in `algebra/group`, `numbers` is any ring, `adding` is `sum.of(numbers)`, and `add` is `with(adding, X, Y)`. The laws of sums are theorems there.
+
+What is known of an operation is said by a box in front of it: `full(K)` is any operation with a unit, `grouped(K)` any group. The head of each file says what
+such a box gives for a K that isn't one, so that no law is false, and `tests/test_core.py` tries all of them on 13 operations, 10 rings, 4 lattices, 9 maps,
+2 more categories, 13 functors, 6 orders and 4 adjunctions with 16 elements, among them some that are none, on purpose. A law is added when a proof needs it.
+
+`core/categories` has a law with a condition: a functor keeps F and then G if G starts where F ends. Without the condition it is false, and the test shows it.
+
+The definitions follow those of mathlib (Apache 2.0). Which ones come first was read from a published graph of what depends on what in mathlib:
+X. Li et al., The Network Structure of Mathlib, arXiv 2604.24797, for mathlib of 2 February 2026. In its ranking by PageRank (table 18) the first are categories, then orders.
+
+Four theories say themselves what they assume, because they are about axioms: `logic/boolean` (Huntington), `algebra/groups`, `algebra/eckmann_hilton` (a unit on one side, or no associative law) and `order/absorption`.
 
 ## Unification
 
@@ -161,7 +192,9 @@ The theorems about sets are short because the work is in theories that are not a
 | `unification/variables` | which variables a term has, and how many | 126 |
 | `unification/loop` | the rounds of the program: theta solves what comes out of any number of rounds exactly when it solves what went in, and one round more than there are variables is enough | 755 |
 | `unification/answer` | the theorems above, about `unify` itself | 178 |
-| `unification/robinson` | the answer of `unify` and the one of Robinson's theorem, which is granted, go through each other | 293 |
+| `unification/robinson` | the answer of `unify` and the one of Robinson's theorem, which is granted, go through each other | 95 |
+| `rewriting/table`, `rewriting/meet`, `rewriting/answer` | the 11 rules by which terms of Martin-Löf's type theory are evaluated give one result, in whatever order they are used. No left side overlaps another, and that this is enough is granted | 600 |
+| `rewriting/typed`, `rewriting/ends` | every typed program of our lambda calculus ends if it doesn't use `fix`, with one result, whatever is done first: functions, pairs, sums, numbers and lists. Its 19 rules are data, and each is checked to call its function only on something smaller. That this is enough is granted. That our evaluator follows the 19 rules is tested, not proved | 339 |
 
 The textbook part is granted and not proved here: what the first difference says about the solutions (`granted/first_difference`), how two substitutions make one, the occurs check, and that
 filling in uses a variable up. Proved here is that our program does it right: the rounds, when they stop, and the answer.
@@ -241,18 +274,28 @@ states of three kinds, and shows that the laws of `worlds/apart` are false for o
 
 ## Primes
 
-"x divides y" is the equation gcd(x, y) = x, on the numbers 1, 2, 3 ... Then divisibility needs no "if": the law that a product goes into a gcd carries `numbers/divisors`.
+"x divides y" is the equation gcd(x, y) = x, on the numbers 1, 2, 3 ... Then divisibility needs no "if": the laws of gcd, lcm and products are those of min, max and + for the exponents of primes (`granted/exponents`).
 A prime is `factor(N)`, the smallest prime that divides N. Every prime p is factor(p), so a theorem about factor(N) is one about all primes. That a number has a prime factor is
 assumed.
 
 Unique factorization is granted, as "two numbers with the same part at every prime are the same". `where(x, y)` is a prime at which x and y differ, if there is one, so "for all primes" is one
 equation, about that prime. `primes/factorization` has what follows.
 
-The numbers of `primes/lucas_lehmer` are others: 0 and those below it too, as in the known theorem. So it can't be imported together with `numbers/divisors`, whose laws fail for 0. It says that 2^p - 1
-is a prime factor of itself if it passes the test, and for p > 1 that means the same in both.
+These laws are about 1, 2, 3 ... and many fail for 0, as x y / y = x does. So the boxes for them have their own names: `product`, `plus`, `one`, `power`, `remainder`. `mul`, `add`, `mod`, `n_1` are for whole
+numbers with 0 and below. `numbers/whole` puts the two together: `whole(x)` is the number x as a whole number, `mul(whole(x), whole(y))` is `whole(product(x, y))`, and so on. That way `primes/lucas_lehmer`
+takes the known theorem about whole numbers and says that 2^p - 1 is a prime in our sense, and that it gives a perfect number.
+
+None of these numbers is a machine word: there is no largest one. On words of 3 bits, 35 of the 87 laws about gcd, primes and powers that were tried are false without any 0, because a product is cut. The Lucas-Lehmer
+test with products cut to 64 bits and the remainder of x86's `idiv` calls 2^35 - 1 prime, and 11 more up to p = 59 (`test_lucas_lehmer_on_a_machine`). So a program on words has to stop where a product doesn't fit,
+as byssus's compiled programs do, or prove that all of them fit.
 
 Induction over 1, 2, 3 ... needs no rule for each claim: `numbers/induction` has it for any function F, where `last(F, v)` is the one place at which the step has to be known. So Fermat's little theorem follows
-from (x + y)^p = x^p + y^p modulo p, which is granted, and the gcd of 2^a - 1 and 2^b - 1 from Bezout's identity, which is granted too.
+from (x + y)^p = x^p + y^p modulo p, which is granted, and the gcd of 2^a - 1 and 2^b - 1 from Bezout's identity. That one is proved too: the least combination of x and y divides both, by division with remainder, which is granted.
+
+`primes/proth` has Proth's test: if n = 2^e k + 1 with k < 2^e, and n divides a^((n - 1) / 2) + 1 for some a, then n is prime. Only Pocklington's criterion is granted. What it asks for follows: the square of
+-1 is 1, so a^(n - 1) is 1; k < 2^e says that n <= (2^e)^2; and 2 is the only prime that divides 2^e, while n is odd, so a^((n - 1) / 2) - 1, which is -2, has no factor in common with n. That 2 is prime is
+proved too. Pocklington speaks of every prime that divides a number: `bad(a, q, r)` leads to one that fails, if there is one.
+`primes/proth_test` says it with the boxes of a program, `lt`, `is_prime` and `power_mod`, where `power_mod(a, x, n)` is a^x mod n by definition.
 
 `primes/perfect` proves the theorem of Euclid and Euler from four known facts about the sum of the divisors. Euler's half has two theorems: if 2^k m is perfect, with k > 0 and m odd, then
 m = 2^(k + 1) - 1 (`euler_form`), and that number is prime (`euler_prime`). Whether there is an odd perfect number is not known.
@@ -277,15 +320,28 @@ Lambek and Scott. There is one object, so no types, and no law for the unit type
 Induction is an equation here: `star(inside(X, X)) = inside(X, X)`. No rule with a program inside is needed, and no "if ... then".
 
 `programs/halting` and `sets/russell` are the same theorem, `relations/diagonal`, once for "ends on" and once for "is a member of".
-`programs/compose` has three rules on trust: do p and then q, do both, and fix the first input of p. With them and programs for the two halves of
+`programs/compose` rests on known theorems for three rules (`granted/program_operations`): do p and then q, do both, and fix the first input of p. With them and programs for the two halves of
 a pair and for `pev`, `programs/recursion` proves Kleene's recursion theorem: for every program `goal` there is a program that does what `goal`
 does on the pair of that program and the input. The tests run these rules on programs. One of them makes a program that gives its own text, and
 another a factorial that calls itself through its text.
 
-`programs/loops` adds two rules on trust: a choice, and a program that repeats its body until the body says stop.
+`programs/loops` adds two more, also granted (`granted/program_control`): a choice, and a program that repeats its body until the body says stop.
 
 `programs/run` assumes one thing about running a program: it gives one value at most. `relations/pairs` assumes that all things have a pair, so
 its world is infinite; `tests/test_check.py` runs it on 4 programs, 4 inputs and their pairs, for theorems where that is enough.
+
+## One computer, two languages
+
+`computer/laws` assumes nine laws about copying, pairs, `run` and `pev`, and that the computations a theorem names have programs, as chapter 2 of "Programs as Diagrams" does. It doesn't assume that a run
+gives one answer. Programs of byssus are one case: `computability/truths` has the nine laws. Lists of clauses are another: `computer/clauses` proves them. `tests/test_computer.py` compares the laws
+with both, box by box. That a theorem holds for a case because the laws do is an argument about Chyp, not a proof in it.
+
+For clauses a wire is a thing, a box a relation, copying is `split` and erasing `stop`, and a program is a list of clauses written as data. What is assumed there: the laws of relations
+(`granted/spiders`), what the clauses of the evaluator say, that a clause with a new name doesn't change the others, and that the evaluator, run on its own text, does what it does (`later_means`).
+The last one is an induction over derivations, done by hand and tested, not in Chyp. An evaluator in eleven clauses, written in the test, runs all of it.
+
+The book also asks that the equality of programs can be decided. With clauses that needs a world made from finitely many constants. If there are more constants than a list of clauses names, no list says
+"x and y are different": take a proof of that for two constants that it doesn't name, and write the first in place of the second. It is still a proof, now that the first differs from itself.
 
 ## Sets
 
@@ -306,7 +362,7 @@ find x and y in the pairs of 4 sets. The axiom of pairs itself needs infinitely 
   and "there is no" is about `not` and `all`. That is why sets start from relations here (Tarski and Givant, 1987).
 - **For every property**, as in replacement or induction: no. Each use is a rule of its own, and `check.py` lists it.
 
-A theory chooses its own foundation. Here a wire is a value in `algebra/`, `arrays/`, `numbers/`, `lenses/` and `worlds/`, a program in `computability/`, a term or an arrow in `categories/`, and a relation in `relations/`, `programs/`, `terms/` and `sets/`. Rules of one are
+A theory chooses its own foundation. Here a wire is a value in `algebra/`, `arrays/`, `numbers/`, `lenses/`, `mirror/`, `computer/` and `worlds/`, a program in `computability/`, a term or an arrow in `categories/`, and a relation in `relations/`, `programs/`, `terms/` and `sets/`. Rules of one are
 not true in the others, so theories that mix them need a proof that they may.
 
 ## Known theorems
@@ -334,16 +390,24 @@ definition with the program that byssus runs, on random terms.
 
 | Granted | What it validates |
 |---|---|
-| `granted/division` (known since Euclid, who uses it without stating it) | `rem_add`, `rem_mul` and `rem_low`, which `numbers/sizes` assumes (`numbers/division`) |
+| `granted/division` (known since Euclid, who uses it without stating it). x mod 0 is x, as in Lean, so no law needs a condition | `rem_add`, `rem_mul` and `rem_low`, which `numbers/sizes` uses (`numbers/division`) |
+| `granted/sums`, `whole_numbers`, `powers_of_two`, `division`, `extension` | everything in `numbers/division` and `numbers/sizes`, which assume no law of our own any more |
+| `granted/if_then_else` (Jackson and Stokes) | the eight laws of `logic/when` |
+| `granted/program_operations`, `program_control`, `basic_programs`, `enumeration` | that programs can be put together by a program: 20 laws that `programs/` assumed in our own words |
+| `granted/positive_numbers`, `exponents`, `common_divisor`, `induction`, `least_number` | 20 laws that `numbers/divisors`, `primes`, `powers` and `induction` assumed in our own words |
 | `granted/enumeration` (after Turing, 1937) | our recursion theorem gives Rogers's, for any program (`programs/fixed_point`) |
 | `granted/rogers` (1967), `granted/smn` (Kleene, 1938) | the recursion theorem, without our own way to it (`programs/rogers`) |
 | `granted/unification` (Robinson, 1965) | `unify` gives a most general answer (`unification/robinson`) |
 | `granted/power_of_sum` | Fermat's little theorem (`numbers/powers`) |
-| `granted/bezout` (1779) | gcd(2^a - 1, 2^b - 1) = 2^gcd(a, b) - 1 (`numbers/powers`) |
+| `granted/bezout` (Bezout, 1779) | gcd(2^a - 1, 2^b - 1) = 2^gcd(a, b) - 1 (`numbers/powers`). Our own proof, from division with remainder, is in `known/` of the proofs download |
+| `granted/pocklington` (1914) | Proth's test (`primes/proth`) |
 | `granted/square_of_two` | a prime that divides 2^p - 1 is 1 or 7 modulo 8, for an odd p (`primes/mersenne`) |
 | `granted/factorization`, `granted/square_part` | divisibility at every prime, and no square is a prime times a square (`primes/factorization`) |
 | `granted/lucas_lehmer` (Lucas, 1876; Lehmer) | 2^p - 1 is prime in our sense if it passes (`primes/lucas_lehmer`) |
+| `granted/confluence` (Nipkow, 1993; Klop, 1980) | the order of evaluation doesn't matter for the rules of Martin-Löf's type theory (`rewriting/answer`). Our own proof, about programs and for functions only, has 271,514 steps |
+| `granted/ending` (Blanqui, 2018) | typed programs without `fix` end (`rewriting/ends`) |
 | `granted/sum_of_divisors` | what the even perfect numbers are (`primes/perfect`) |
+| `granted/spiders`: relations are a Frobenius algebra (Carboni and Walters, 1987) | the mirror of a relation, and `append` backwards (`mirror/wires`, `mirror/append`), and clauses as programs (`computer/clauses`) |
 | `granted/mangoldt_sum`, `granted/invariant_weight`, `granted/weight_size` (Alexeev and others, 2026) | Erdos problem 1196 (`primes/primitive_sets`) |
 
 The others are there to make proofs shorter:
@@ -351,7 +415,8 @@ The others are there to make proofs shorter:
 | Granted | What it shortens |
 |---|---|
 | `granted/star`: three laws of star (Kozen, 1994, for two of them) | `relations/repeat` and `relations/loops` |
-| `granted/gcd_lcm`: gcd and lcm are a distributive lattice, and products respect it | `numbers/divisors` |
+| `granted/exponents`: a number is known by the exponents of its primes, so an equation of gcd, lcm and products holds if it holds for min, max and + | `numbers/divisors` and all above it |
+| `granted/polynomials`: polynomials that are equal have equal values | `numbers/powers`, `primes/mersenne` and `primes/perfect` |
 | `granted/elimination` (Martelli and Montanari, 1982): a solution of x = t gives the same after x is replaced by t | `terms/rounds` |
 | `granted/truth_tables` (Post, 1921): what holds in every row of its truth table can be proved | the theorems about "if" and nothing else, in `unification/` and `computability/substitutions` |
 | `granted/presburger` (1929): the same for whole numbers with sums and order | the order of whole numbers in `unification/` |
@@ -362,7 +427,7 @@ The others are there to make proofs shorter:
 
 `granted/README.md` lists all of them, with the ones that we have a proof of. `tools/granted.py` writes it.
 
-A shorter proof is not a proof of more: what rests on these is proved up to them. Our longer proofs, without them, are in `known/` of byssus-proofs, a download beside each release. `numbers/sizes` still assumes its laws, because `numbers/division` needs more small laws about sums, products and choices than the three it gives.
+A shorter proof is not a proof of more: what rests on these is proved up to them. Our longer proofs, without them, are in `known/` of byssus-proofs, a download beside each release.
 `tests/test_granted.py` tries each granted theorem on numbers, finite relations, programs and terms, as a wrong copy of a true theorem would prove anything.
 
 `mersenne/` shows what a granted theorem saves. To prove that 2^P - 1 is prime,
@@ -370,13 +435,13 @@ A shorter proof is not a proof of more: what rests on these is proved up to them
 
 | P | steps, nothing granted | steps, one theorem granted |
 |---|---|---|
-| 3 | 29 | 41 |
-| 7 | 110 | 73 |
-| 13 | 822 | 121 |
-| 31 | 418,169, 43 minutes to check | 265, 1.5 seconds |
-| 127 | about 10^20, not run | 1,033, 6 seconds |
+| 3 | 22 | 35 |
+| 7 | 40 | 43 |
+| 13 | 199 | 55 |
+| 31 | 93,796 | 91 |
+| 127 | about 10^20, not run | 283 |
 
-Neither kind is the shortest: proofs for 31 with 93,796 steps and with 91 are known to us, and this version doesn't write them yet. The two proofs for 31 are not in the library: `tools/mersenne.py` writes them, and those for other exponents. Both kinds of proof have arithmetic on constants on trust, such as 14 mod 7 = 0, one rule for each fact
+The two proofs for 31 are not in the library: `tools/mersenne.py` writes them, and those for other exponents. Both kinds of proof have arithmetic on constants on trust, such as 14 mod 7 = 0, one rule for each fact
 (632 for P = 127). Python works them out, and `tests/test_mersenne.py` does it again.
 
 The price is that nobody questions a granted theorem. Without its condition 1 < p this one looks as good, is false for p = 1, and Chyp accepts a proof of 0 = 1 in 29 steps:
@@ -394,7 +459,7 @@ and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two side
 
 ## What is missing
 
-- **Size.** 128 theories and 2,762 theorems, with 13,165 steps and 26 granted theorems. mathlib's page says 301,380 theorems.
+- **Size.** 146 theories and 3,090 theorems, with 13,615 steps and 44 granted theorems. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.

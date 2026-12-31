@@ -6,40 +6,36 @@ rule drop.odd : odd ; del = del
 rule dup.even : even ; copy = copy * copy ; sw[0, 2, 1, 3] ; even * even
 rule drop.even : even ; del = del * del
 
-# add(odd(x), n_1) = mul(two, x)
-rule odd_next : odd * n_1 ; add
-  = two * id ; mul
+# plus(odd(x), one) = product(two, x)
+rule odd_next : odd * one ; plus
+  = two * id ; product
 
-# over(x, x) = n_1
-rule over_self : copy ; over
-  = n_1 * del
-
-# gcd(two, odd(x)) = n_1
+# gcd(two, odd(x)) = one
 rule odd_apart_two : two * odd ; gcd
-  = n_1 * del
+  = one * del
 
-# gcd(pow(two, k), odd(x)) = n_1
-rule odd_apart : two * id * odd ; pow * id ; gcd
-  = n_1 * del * del
+# gcd(power(two, k), odd(x)) = one
+rule odd_apart : two * id * odd ; power * id ; gcd
+  = one * del * del
 
-# sigma(even(k, x)) = mul(mers(add(k, n_1)), sigma(odd(x)))
+# sigma(even(k, x)) = product(mers(plus(k, one)), sigma(odd(x)))
 rule sigma_even : even ; sigma
-  = id * n_1 * odd ; add * sigma ; mers * id ; mul
+  = id * one * odd ; plus * sigma ; mers * id ; product
 
-# add(mers(add(k, n_1)), n_1) = mul(two, pow(two, k))
-rule mers_next : id * n_1 * n_1 ; add * id ; mers * id ; add
-  = two * two * id ; id * pow ; mul
+# plus(mers(plus(k, one)), one) = product(two, power(two, k))
+rule mers_next : id * one * one ; plus * id ; mers * id ; plus
+  = two * two * id ; id * power ; product
 
-# mul(two, even(k, x)) = mul(add(mers(add(k, n_1)), n_1), odd(x))
-rule twice_even : two * even ; mul
-  = id * n_1 * n_1 * odd ; add * id * id ; mers * id * id ; add * id ; mul
+# product(two, even(k, x)) = product(plus(mers(plus(k, one)), one), odd(x))
+rule twice_even : two * even ; product
+  = id * one * one * odd ; plus * id * id ; mers * id * id ; plus * id ; product
 
-# mers(add(k, n_1)) = add(add(mers(k), mers(k)), n_1)
-rule mers_twice : id * n_1 ; add ; mers
-  = n_1 * copy ; sw * id ; mers * id * mers ; id * sw ; add * id ; add
+# mers(plus(k, one)) = plus(plus(mers(k), mers(k)), one)
+rule mers_twice : id * one ; plus ; mers
+  = one * copy ; sw * id ; mers * id * mers ; id * sw ; plus * id ; plus
 
-# when(mers(add(k, n_1)), n_1, x, y) = y
-rule mers_not_one : id * n_1 * n_1 * id * id ; add * id * id * id ; mers * id * id * id ; when
+# when(mers(plus(k, one)), one, x, y) = y
+rule mers_not_one : id * one * one * id * id ; plus * id * id * id ; mers * id * id * id ; when
   = del * del * id
 
 # when(x, y, y, z) = when(x, y, x, z)
@@ -50,126 +46,122 @@ rule known : id * copy * id ; when
 rule gcd_known : copy * id * id * id ; id * sw * id * id ; id * id * gcd * id ; when
   = id * copy * id * id ; id * id * gcd * id ; when
 
-# gcd(mul(add(x, n_1), y), mul(x, y)) = y
-rule next_times : n_1 * copy * copy ; sw * sw * id ; add * id * mul ; mul * id ; gcd
+# gcd(product(plus(x, one), y), product(x, y)) = y
+rule next_times : one * copy * copy ; sw * sw * id ; plus * id * product ; product * id ; gcd
   = del * id
 
-# when(mul(x, y), mul(add(x, n_1), z), mul(x, gcd(y, z)), z) = z
-rule balance : copy * n_1 * copy * copy ; id * sw[2, 1, 0] * sw * id ; mul * id * copy * id * id * copy ; id * sw * sw * id * id * id ; id * add * id * id * gcd * id ; id * mul * mul * id ; when
+# when(product(x, y), product(plus(x, one), z), product(x, gcd(y, z)), z) = z
+rule balance : copy * one * copy * copy ; id * sw[2, 1, 0] * sw * id ; product * id * copy * id * id * copy ; id * sw * sw * id * id * id ; id * plus * id * id * gcd * id ; id * product * product * id ; when
   = del * del * id
 
 # over(when(x, y, z, w), v) = when(x, y, over(z, v), over(w, v))
 rule over_when_one : when * id ; over
   = id * id * id * id * copy ; id * id * id * sw * id ; id * id * over * over ; when
 
-# when(mul(x, y), mul(z, y), x, v) = when(mul(x, y), mul(z, y), z, v)
-rule cancel_known : copy * copy * id * id ; id * sw[1, 3, 2, 0] * id ; mul * mul * id * id ; when
-  = id * copy * copy * id ; id * id * sw * id * id ; mul * mul * id * id ; when
+# when(product(x, y), product(z, y), x, v) = when(product(x, y), product(z, y), z, v)
+rule cancel_known : copy * copy * id * id ; id * sw[1, 3, 2, 0] * id ; product * product * id * id ; when
+  = id * copy * copy * id ; id * id * sw * id * id ; product * product * id * id ; when
 
-# when(mul(x, y), mul(z, y), when(x, z, u, v), u) = u
-rule cancel_if : copy * copy * copy * copy * id ; id * sw[1, 3, 2, 0] * id * id * sw ; mul * mul * when * id ; when
+# when(product(x, y), product(z, y), when(x, z, u, v), u) = u
+rule cancel_if : copy * copy * copy * copy * id ; id * sw[1, 3, 2, 0] * id * id * sw ; product * product * when * id ; when
   = del * del * del * id * del
 
-# when(y, mul(mers(add(k, n_1)), y), u, v) = v
-rule times_not_same : copy * id * n_1 * id * id ; id * sw[1, 2, 0] * id * id ; id * add * id * id * id ; id * mers * id * id * id ; id * mul * id * id ; when
+# when(y, product(mers(plus(k, one)), y), u, v) = v
+rule times_not_same : copy * id * one * id * id ; id * sw[1, 2, 0] * id * id ; id * plus * id * id * id ; id * mers * id * id * id ; id * product * id * id ; when
   = del * del * del * id
 
-# when(mul(x, y), mul(add(x, n_1), z), mul(x, gcd(y, z)), w) = when(mul(x, y), mul(add(x, n_1), z), z, w)
-rule balance_in : copy * n_1 * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id ; mul * id * copy * id * gcd * id ; id * sw * sw * id * id ; id * add * id * mul * id ; id * mul * id * id ; when
-  = copy * id * n_1 * copy * id ; id * sw * id * id * id * id ; mul * add * id * id * id ; id * mul * id * id ; when
+# when(product(x, y), product(plus(x, one), z), product(x, gcd(y, z)), w) = when(product(x, y), product(plus(x, one), z), z, w)
+rule balance_in : copy * one * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id ; product * id * copy * id * gcd * id ; id * sw * sw * id * id ; id * plus * id * product * id ; id * product * id * id ; when
+  = copy * id * one * copy * id ; id * sw * id * id * id * id ; product * plus * id * id * id ; id * product * id * id ; when
 
-# mul(x, add(mul(x, w), w)) = mul(add(x, n_1), mul(x, w))
-rule times_sum : copy * copy ; id * mul * id ; id * add ; mul
-  = n_1 * copy * id ; sw * id * id ; add * mul ; mul
+# when(product(x, y), product(plus(x, one), z), product(x, plus(product(x, gcd(y, z)), gcd(y, z))), w) = when(product(x, y), product(plus(x, one), z), product(x, y), w)
+rule sum_in_times : copy * one * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id ; product * id * copy * id * copy * copy * id ; id * sw * sw * id * sw * id * id ; id * plus * id * copy * gcd * gcd * id ; id * product * id * product * id * id ; id * id * id * plus * id ; id * id * product * id ; when
+  = copy * one * copy * id * id ; id * sw[2, 1, 0] * sw * id ; product * id * copy * id * id * id ; id * sw * sw * id * id ; id * plus * id * product * id ; id * product * id * id ; when
 
-# when(mul(x, y), mul(add(x, n_1), z), mul(x, add(mul(x, gcd(y, z)), gcd(y, z))), w) = when(mul(x, y), mul(add(x, n_1), z), mul(x, y), w)
-rule sum_in_times : copy * n_1 * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id ; mul * id * copy * id * copy * copy * id ; id * sw * sw * id * sw * id * id ; id * add * id * copy * gcd * gcd * id ; id * mul * id * mul * id * id ; id * id * id * add * id ; id * id * mul * id ; when
-  = copy * n_1 * copy * id * id ; id * sw[2, 1, 0] * sw * id ; mul * id * copy * id * id * id ; id * sw * sw * id * id ; id * add * id * mul * id ; id * mul * id * id ; when
+# when(product(x, y), product(plus(x, one), z), plus(product(x, gcd(y, z)), gcd(y, z)), w) = when(product(x, y), product(plus(x, one), z), y, w)
+rule sum_known_in : copy * one * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id ; product * id * copy * id * copy * copy * id ; id * sw * id * id * id * sw * id * id ; id * plus * id * id * gcd * gcd * id ; id * id * sw * id * id * id ; id * product * product * id * id ; id * id * plus * id ; when
+  = copy * one * copy * id * id ; id * sw[2, 0, 1] * sw * id ; product * plus * id * id * id ; id * product * id * id ; when
 
-# when(mul(x, y), mul(add(x, n_1), z), add(mul(x, gcd(y, z)), gcd(y, z)), w) = when(mul(x, y), mul(add(x, n_1), z), y, w)
-rule sum_known_in : copy * n_1 * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id ; mul * id * copy * id * copy * copy * id ; id * sw * id * id * id * sw * id * id ; id * add * id * id * gcd * gcd * id ; id * id * sw * id * id * id ; id * mul * mul * id * id ; id * id * add * id ; when
-  = copy * n_1 * copy * id * id ; id * sw[2, 0, 1] * sw * id ; mul * add * id * id * id ; id * mul * id * id ; when
+# when(product(x, y), product(plus(x, one), z), plus(z, gcd(y, z)), w) = when(product(x, y), product(plus(x, one), z), y, w)
+rule sum_known : copy * one * copy * copy * id ; id * sw[2, 0, 1] * sw * id * id ; product * plus * id * id * copy * id ; id * id * id * sw * id * id ; id * product * id * gcd * id ; id * id * plus * id ; when
+  = copy * one * copy * id * id ; id * sw[2, 0, 1] * sw * id ; product * plus * id * id * id ; id * product * id * id ; when
 
-# when(mul(x, y), mul(add(x, n_1), z), add(z, gcd(y, z)), w) = when(mul(x, y), mul(add(x, n_1), z), y, w)
-rule sum_known : copy * n_1 * copy * copy * id ; id * sw[2, 0, 1] * sw * id * id ; mul * add * id * id * copy * id ; id * id * id * sw * id * id ; id * mul * id * gcd * id ; id * id * add * id ; when
-  = copy * n_1 * copy * id * id ; id * sw[2, 0, 1] * sw * id ; mul * add * id * id * id ; id * mul * id * id ; when
-
-# when(mul(x, y), mul(add(x, n_1), z), when(y, add(z, gcd(y, z)), u, v), u) = u
-rule sum_asked : copy * n_1 * copy * copy * copy * id ; id * sw[2, 0, 1] * sw * id * id * sw ; mul * add * id * copy * copy * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * mul * id * id * gcd * id * id * id ; id * id * id * add * id * id * id ; id * id * when * id ; when
+# when(product(x, y), product(plus(x, one), z), when(y, plus(z, gcd(y, z)), u, v), u) = u
+rule sum_asked : copy * one * copy * copy * copy * id ; id * sw[2, 0, 1] * sw * id * id * sw ; product * plus * id * copy * copy * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * product * id * id * gcd * id * id * id ; id * id * id * plus * id * id * id ; id * id * when * id ; when
   = del * del * del * id * del
 
-# when(mul(x, y), mul(add(x, n_1), z), when(y, add(z, gcd(y, z)), u, v), w) = when(mul(x, y), mul(add(x, n_1), z), u, w)
-rule sum_through : copy * n_1 * copy * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id * id * id ; mul * add * id * copy * copy * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * mul * id * id * gcd * id * id * id ; id * id * id * add * id * id * id ; id * id * when * id ; when
-  = id * id * sw[2, 0, 1] * id ; copy * id * del * n_1 * id * id * id ; id * sw * id * id * id * id ; mul * add * id * id * id ; id * mul * id * id ; when
+# when(product(x, y), product(plus(x, one), z), when(y, plus(z, gcd(y, z)), u, v), w) = when(product(x, y), product(plus(x, one), z), u, w)
+rule sum_through : copy * one * copy * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id * id * id ; product * plus * id * copy * copy * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * product * id * id * gcd * id * id * id ; id * id * id * plus * id * id * id ; id * id * when * id ; when
+  = id * id * sw[2, 0, 1] * id ; copy * id * del * one * id * id * id ; id * sw * id * id * id * id ; product * plus * id * id * id ; id * product * id * id ; when
 
-# when(mul(x, sigma(z)), mul(add(x, n_1), z), when(gcd(sigma(z), z), z, n_1, gcd(sigma(z), z)), v) = when(mul(x, sigma(z)), mul(add(x, n_1), z), n_1, v)
-rule divisor_asked : n_1 * copy * n_1 * copy * id ; id * id * add * sigma * copy * id ; id * id * sw * id * id * id ; id * mul * mul * copy * id ; sw * id * id * id * id ; id * id * id * sigma * copy * id ; id * id * id * gcd * copy * id ; id * id * id * id * id * copy * id ; id * sw * id * id * id * id * id ; id * id * id * id * id * sigma * id * id ; id * id * sw * id * id * id * id ; id * id * id * id * id * gcd * id ; id * id * id * sw * id * id ; id * id * when * id ; when
-  = copy * n_1 * n_1 * copy * id ; id * id * id * sw * id * id ; id * add * sigma * id * id * id ; id * sw * sw * id ; mul * mul * id * id ; when
+# when(product(x, sigma(z)), product(plus(x, one), z), when(gcd(sigma(z), z), z, one, gcd(sigma(z), z)), v) = when(product(x, sigma(z)), product(plus(x, one), z), one, v)
+rule divisor_asked : one * copy * one * copy * id ; id * id * plus * sigma * copy * id ; id * id * sw * id * id * id ; id * product * product * copy * id ; sw * id * id * id * id ; id * id * id * sigma * copy * id ; id * id * id * gcd * copy * id ; id * id * id * id * id * copy * id ; id * sw * id * id * id * id * id ; id * id * id * id * id * sigma * id * id ; id * id * sw * id * id * id * id ; id * id * id * id * id * gcd * id ; id * id * id * sw * id * id ; id * id * when * id ; when
+  = copy * one * one * copy * id ; id * id * id * sw * id * id ; id * plus * sigma * id * id * id ; id * sw * sw * id ; product * product * id * id ; when
 
 # when(v, when(x, y, z, v), u, w) = when(x, y, when(v, z, u, w), u)
 rule ask_right : sw * id * id * id * id ; id * copy * id * id * id * id ; sw * sw[1, 2, 0] * id * id ; id * when * id * id ; when
   = sw * id * id * id * id ; id * id * id * id * copy * id ; id * sw * id * id * sw ; id * id * when * id ; when
 
-# when(mul(x, y), mul(add(x, n_1), z), when(gcd(y, z), z, u, v), u) = when(mul(x, y), mul(add(x, n_1), z), when(gcd(y, z), mul(x, gcd(y, z)), u, v), u)
-rule same_asked : copy * n_1 * copy * copy * copy * id ; id * sw[2, 0, 1] * sw * id * id * sw ; mul * add * id * id * copy * id * id * id ; id * mul * gcd * id * id * id * id ; id * id * when * id ; when
-  = copy * n_1 * copy * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id * sw ; mul * id * copy * id * copy * copy * id * id * id ; id * sw * sw[1, 2, 4, 0, 3] * id * id * id * id ; id * add * id * gcd * id * gcd * id * id * id ; id * mul * id * mul * id * id * id ; id * id * when * id ; when
+# when(product(x, y), product(plus(x, one), z), when(gcd(y, z), z, u, v), u) = when(product(x, y), product(plus(x, one), z), when(gcd(y, z), product(x, gcd(y, z)), u, v), u)
+rule same_asked : copy * one * copy * copy * copy * id ; id * sw[2, 0, 1] * sw * id * id * sw ; product * plus * id * id * copy * id * id * id ; id * product * gcd * id * id * id * id ; id * id * when * id ; when
+  = copy * one * copy * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id * sw ; product * id * copy * id * copy * copy * id * id * id ; id * sw * sw[1, 2, 4, 0, 3] * id * id * id * id ; id * plus * id * gcd * id * gcd * id * id * id ; id * product * id * product * id * id * id ; id * id * when * id ; when
 
-# when(mul(x, y), mul(add(x, n_1), z), when(gcd(y, z), z, u, v), w) = when(mul(x, y), mul(add(x, n_1), z), when(gcd(y, z), mul(x, gcd(y, z)), u, v), w)
-rule same_through : copy * n_1 * copy * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id * id * id ; mul * add * id * id * copy * id * id * id ; id * mul * gcd * id * id * id * id ; id * id * when * id ; when
-  = copy * n_1 * copy * copy * id * id * id ; id * sw[2, 1, 0] * sw * id * id * id * id ; mul * id * copy * id * copy * copy * id * id * id ; id * sw * sw[1, 2, 4, 0, 3] * id * id * id * id ; id * add * id * gcd * id * gcd * id * id * id ; id * mul * id * mul * id * id * id ; id * id * when * id ; when
+# when(product(x, y), product(plus(x, one), z), when(gcd(y, z), z, u, v), w) = when(product(x, y), product(plus(x, one), z), when(gcd(y, z), product(x, gcd(y, z)), u, v), w)
+rule same_through : copy * one * copy * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id * id * id ; product * plus * id * id * copy * id * id * id ; id * product * gcd * id * id * id * id ; id * id * when * id ; when
+  = copy * one * copy * copy * id * id * id ; id * sw[2, 1, 0] * sw * id * id * id * id ; product * id * copy * id * copy * copy * id * id * id ; id * sw * sw[1, 2, 4, 0, 3] * id * id * id * id ; id * plus * id * gcd * id * gcd * id * id * id ; id * product * id * product * id * id * id ; id * id * when * id ; when
 
-# when(mul(mers(add(k, n_1)), sigma(z)), mul(add(mers(add(k, n_1)), n_1), z), gcd(sigma(z), z), v) = when(mul(mers(add(k, n_1)), sigma(z)), mul(add(mers(add(k, n_1)), n_1), z), n_1, v)
-rule divisor_one : n_1 * copy * n_1 * n_1 * copy * id ; sw * id * id * sw * id * id ; add * add * sigma * id * copy * id ; id * sw * id * id * id * id ; mers * id * mers * id * id * copy * id ; mul * add * id * sigma * id * id ; id * mul * gcd * id ; when
-  = n_1 * n_1 * copy * n_1 * n_1 * copy * id ; sw[2, 0, 1] * sw[3, 0, 1, 2] * id * id ; add * id * sigma * add * id * id * id ; id * sw * id * id * id * id ; mers * id * id * mers * id * id * id ; id * id * sw * id * id * id ; mul * add * id * id * id ; id * id * sw * id ; id * mul * id * id ; when
+# when(product(mers(plus(k, one)), sigma(z)), product(plus(mers(plus(k, one)), one), z), gcd(sigma(z), z), v) = when(product(mers(plus(k, one)), sigma(z)), product(plus(mers(plus(k, one)), one), z), one, v)
+rule divisor_one : one * copy * one * one * copy * id ; sw * id * id * sw * id * id ; plus * plus * sigma * id * copy * id ; id * sw * id * id * id * id ; mers * id * mers * id * id * copy * id ; product * plus * id * sigma * id * id ; id * product * gcd * id ; when
+  = one * one * copy * one * one * copy * id ; sw[2, 0, 1] * sw[3, 0, 1, 2] * id * id ; plus * id * sigma * plus * id * id * id ; id * sw * id * id * id * id ; mers * id * id * mers * id * id * id ; id * id * sw * id * id * id ; product * plus * id * id * id ; id * id * sw * id ; id * product * id * id ; when
 
-# when(mul(mers(add(k, n_1)), sigma(z)), mul(add(mers(add(k, n_1)), n_1), z), mers(add(k, n_1)), v) = when(mul(mers(add(k, n_1)), sigma(z)), mul(add(mers(add(k, n_1)), n_1), z), z, v)
-rule odd_part : n_1 * n_1 * copy * n_1 * n_1 * copy * id ; sw[2, 0, 1] * sw * sw * id * id ; add * id * id * copy * sigma * id * id * id ; id * sw[2, 0, 4, 1, 3] * id * id * id ; mers * add * id * id * add * id * id ; id * sw * id * sw * id ; mul * mers * id * id * mers * id ; id * add * id * id * id ; id * mul * id * id ; when
-  = n_1 * copy * n_1 * n_1 * copy * id ; sw * id * id * sw * id * id ; add * add * sigma * id * copy * id ; id * sw * id * id * id * id ; mers * id * mers * id * id * id * id ; mul * add * id * id * id ; id * mul * id * id ; when
+# when(product(mers(plus(k, one)), sigma(z)), product(plus(mers(plus(k, one)), one), z), mers(plus(k, one)), v) = when(product(mers(plus(k, one)), sigma(z)), product(plus(mers(plus(k, one)), one), z), z, v)
+rule odd_part : one * one * copy * one * one * copy * id ; sw[2, 0, 1] * sw * sw * id * id ; plus * id * id * copy * sigma * id * id * id ; id * sw[2, 0, 4, 1, 3] * id * id * id ; mers * plus * id * id * plus * id * id ; id * sw * id * sw * id ; product * mers * id * id * mers * id ; id * plus * id * id * id ; id * product * id * id ; when
+  = one * copy * one * one * copy * id ; sw * id * id * sw * id * id ; plus * plus * sigma * id * copy * id ; id * sw * id * id * id * id ; mers * id * mers * id * id * id * id ; product * plus * id * id * id ; id * product * id * id ; when
 
-# when(mul(mers(add(k, n_1)), sigma(z)), mul(add(mers(add(k, n_1)), n_1), z), add(z, n_1), v) = when(mul(mers(add(k, n_1)), sigma(z)), mul(add(mers(add(k, n_1)), n_1), z), sigma(z), v)
-rule sum_next : n_1 * copy * n_1 * n_1 * n_1 * copy * id ; sw * id * id * sw[2, 0, 1] * id * id ; add * add * sigma * id * id * copy * id ; id * sw * id * sw[1, 2, 0] * id ; mers * id * mers * id * id * add * id ; mul * add * id * id * id ; id * mul * id * id ; when
-  = n_1 * copy * n_1 * n_1 * copy * id ; sw * id * id * sw * id * id ; add * add * sigma * id * copy * id ; id * sw * id * id * id * id ; mers * id * mers * id * id * sigma * id ; mul * add * id * id * id ; id * mul * id * id ; when
+# when(product(mers(plus(k, one)), sigma(z)), product(plus(mers(plus(k, one)), one), z), plus(z, one), v) = when(product(mers(plus(k, one)), sigma(z)), product(plus(mers(plus(k, one)), one), z), sigma(z), v)
+rule sum_next : one * copy * one * one * one * copy * id ; sw * id * id * sw[2, 0, 1] * id * id ; plus * plus * sigma * id * id * copy * id ; id * sw * id * sw[1, 2, 0] * id ; mers * id * mers * id * id * plus * id ; product * plus * id * id * id ; id * product * id * id ; when
+  = one * copy * one * one * copy * id ; sw * id * id * sw * id * id ; plus * plus * sigma * id * copy * id ; id * sw * id * id * id * id ; mers * id * mers * id * id * sigma * id ; product * plus * id * id * id ; id * product * id * id ; when
 
-# when(mul(mers(add(k, n_1)), sigma(z)), mul(add(mers(add(k, n_1)), n_1), z), when(sigma(z), add(z, n_1), u, v), u) = u
-rule next_through : n_1 * copy * n_1 * n_1 * n_1 * copy * copy * id ; sw * id * id * id * sw * id * id * sw ; add * add * id * sigma * id * copy * id * id * id ; id * id * sw * sw * id * id * id * id ; mers * mers * id * id * id * id * copy * id * id * id ; id * sw * id * id * sw[1, 2, 0] * id * id * id ; mul * add * id * sigma * add * id * id * id ; id * mul * when * id ; when
+# when(product(mers(plus(k, one)), sigma(z)), product(plus(mers(plus(k, one)), one), z), when(sigma(z), plus(z, one), u, v), u) = u
+rule next_through : one * copy * one * one * one * copy * copy * id ; sw * id * id * id * sw * id * id * sw ; plus * plus * id * sigma * id * copy * id * id * id ; id * id * sw * sw * id * id * id * id ; mers * mers * id * id * id * id * copy * id * id * id ; id * sw * id * id * sw[1, 2, 0] * id * id * id ; product * plus * id * sigma * plus * id * id * id ; id * product * when * id ; when
   = del * del * id * del
 
-# when(mul(mers(add(k, n_1)), sigma(z)), mul(add(mers(add(k, n_1)), n_1), z), factor(z), z) = z
-rule odd_part_prime : n_1 * copy * n_1 * n_1 * copy ; sw * id * id * sw * id ; add * add * sigma * id * copy ; id * sw * id * id * id ; mers * id * mers * id * id * copy ; mul * add * id * factor * id ; id * mul * id * id ; when
+# when(product(mers(plus(k, one)), sigma(z)), product(plus(mers(plus(k, one)), one), z), factor(z), z) = z
+rule odd_part_prime : one * copy * one * one * copy ; sw * id * id * sw * id ; plus * plus * sigma * id * copy ; id * sw * id * id * id ; mers * id * mers * id * id * copy ; product * plus * id * factor * id ; id * product * id * id ; when
   = del * id
 
-# when(sigma(even(k, x)), mul(two, even(k, x)), y, z) = when(mul(mers(add(k, n_1)), sigma(odd(x))), mul(add(mers(add(k, n_1)), n_1), odd(x)), y, z)
-rule even_as_hypothesis : copy * two * copy * id * id ; id * sw[2, 1, 0] * id * id * id ; even * id * even * id * id ; sigma * mul * id * id ; when
-  = n_1 * copy * n_1 * n_1 * copy * id * id ; sw * sw[3, 0, 1, 2] * id * id * id ; add * odd * add * id * odd * id * id ; mers * sigma * mers * id * id * id * id ; mul * add * id * id * id ; id * mul * id * id ; when
+# when(sigma(even(k, x)), product(two, even(k, x)), y, z) = when(product(mers(plus(k, one)), sigma(odd(x))), product(plus(mers(plus(k, one)), one), odd(x)), y, z)
+rule even_as_hypothesis : copy * two * copy * id * id ; id * sw[2, 1, 0] * id * id * id ; even * id * even * id * id ; sigma * product * id * id ; when
+  = one * copy * one * one * copy * id * id ; sw * sw[3, 0, 1, 2] * id * id * id ; plus * odd * plus * id * odd * id * id ; mers * sigma * mers * id * id * id * id ; product * plus * id * id * id ; id * product * id * id ; when
 
-# when(sigma(even(k, x)), mul(two, even(k, x)), mers(add(k, n_1)), odd(x)) = odd(x)
-rule euler_form : two * copy * n_1 * copy ; id * id * sw[2, 0, 1] * id ; id * even * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * sigma * even * add * odd ; sw * id * id * id ; id * mul * mers * id ; when
+# when(sigma(even(k, x)), product(two, even(k, x)), mers(plus(k, one)), odd(x)) = odd(x)
+rule euler_form : two * copy * one * copy ; id * id * sw[2, 0, 1] * id ; id * even * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * sigma * even * plus * odd ; sw * id * id * id ; id * product * mers * id ; when
   = del * odd
 
-# when(sigma(even(k, x)), mul(two, even(k, x)), factor(mers(add(k, n_1))), mers(add(k, n_1))) = mers(add(k, n_1))
-rule euler_prime : two * n_1 * copy * n_1 * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * even * copy * id * id ; id * sw * id * sw[2, 0, 1] ; id * sigma * id * even * copy * id ; sw * sw[1, 2, 0] * id * id ; id * mul * add * add ; id * id * mers * mers ; id * id * factor * id ; when
-  = id * del * n_1 ; add ; mers
+# when(sigma(even(k, x)), product(two, even(k, x)), factor(mers(plus(k, one))), mers(plus(k, one))) = mers(plus(k, one))
+rule euler_prime : two * one * copy * one * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * even * copy * id * id ; id * sw * id * sw[2, 0, 1] ; id * sigma * id * even * copy * id ; sw * sw[1, 2, 0] * id * id ; id * product * plus * plus ; id * id * mers * mers ; id * id * factor * id ; when
+  = id * del * one ; plus ; mers
 
-# gcd(two, mers(x)) = n_1
+# gcd(two, mers(x)) = one
 rule mers_apart_two : two * mers ; gcd
-  = n_1 * del
+  = one * del
 
-# gcd(pow(two, k), mers(x)) = n_1
-rule mers_apart_power : two * id * mers ; pow * id ; gcd
-  = n_1 * del * del
+# gcd(power(two, k), mers(x)) = one
+rule mers_apart_power : two * id * mers ; power * id ; gcd
+  = one * del * del
 
-# sigma(mul(pow(two, k), mers(add(k, n_1)))) = mul(mers(add(k, n_1)), sigma(mers(add(k, n_1))))
-rule sigma_times : two * copy * n_1 ; pow * add ; id * mers ; mul ; sigma
-  = n_1 * copy * n_1 ; sw * id * id ; add * add ; mers * mers ; id * sigma ; mul
+# sigma(product(power(two, k), mers(plus(k, one)))) = product(mers(plus(k, one)), sigma(mers(plus(k, one))))
+rule sigma_times : two * copy * one ; power * plus ; id * mers ; product ; sigma
+  = one * copy * one ; sw * id * id ; plus * plus ; mers * mers ; id * sigma ; product
 
-# when(factor(y), y, sigma(y), w) = when(factor(y), y, add(y, n_1), w)
+# when(factor(y), y, sigma(y), w) = when(factor(y), y, plus(y, one), w)
 rule sigma_known : copy * id ; factor * copy * id ; id * id * sigma * id ; when
-  = copy * n_1 * id ; factor * copy * id * id ; id * id * add * id ; when
+  = copy * one * id ; factor * copy * id * id ; id * id * plus * id ; when
 
-# mul(two, mul(pow(two, k), mers(add(k, n_1)))) = mul(mers(add(k, n_1)), add(mers(add(k, n_1)), n_1))
-rule twice_times : two * two * copy * n_1 ; id * pow * add ; id * id * mers ; id * mul ; mul
-  = n_1 * copy * n_1 * n_1 ; sw * id * id * id ; add * add * id ; mers * mers * id ; id * add ; mul
+# product(two, product(power(two, k), mers(plus(k, one)))) = product(mers(plus(k, one)), plus(mers(plus(k, one)), one))
+rule twice_times : two * two * copy * one ; id * power * plus ; id * id * mers ; id * product ; product
+  = one * copy * one * one ; sw * id * id * id ; plus * plus * id ; mers * mers * id ; id * plus ; product
 
-# when(factor(mers(add(k, n_1))), mers(add(k, n_1)), sigma(mul(pow(two, k), mers(add(k, n_1)))), mul(two, mul(pow(two, k), mers(add(k, n_1))))) = mul(two, mul(pow(two, k), mers(add(k, n_1))))
-rule euclid_perfect : n_1 * two * n_1 * copy * n_1 * two * two * n_1 ; sw[3, 0, 1, 2] * sw[1, 2, 3, 0] * id ; add * id * id * id * id * id * copy * id ; id * id * sw[4, 0, 1, 2, 3] * id * id ; mers * id * add * id * id * id * copy * id ; id * sw * sw[3, 0, 1, 2] * id * id ; factor * mers * pow * id * id * id * copy * id ; id * id * id * sw[3, 0, 1, 2] * id * id ; id * id * id * add * id * id * copy * id ; id * id * id * mers * id * pow * add ; id * id * mul * id * id * mers ; id * id * sigma * id * mul ; id * id * id * mul ; when
-  = two * two * copy * n_1 ; id * pow * add ; id * id * mers ; id * mul ; mul
+# when(factor(mers(plus(k, one))), mers(plus(k, one)), sigma(product(power(two, k), mers(plus(k, one)))), product(two, product(power(two, k), mers(plus(k, one))))) = product(two, product(power(two, k), mers(plus(k, one))))
+rule euclid_perfect : one * two * one * copy * one * two * two * one ; sw[3, 0, 1, 2] * sw[1, 2, 3, 0] * id ; plus * id * id * id * id * id * copy * id ; id * id * sw[4, 0, 1, 2, 3] * id * id ; mers * id * plus * id * id * id * copy * id ; id * sw * sw[3, 0, 1, 2] * id * id ; factor * mers * power * id * id * id * copy * id ; id * id * id * sw[3, 0, 1, 2] * id * id ; id * id * id * plus * id * id * copy * id ; id * id * id * mers * id * power * plus ; id * id * product * id * id * mers ; id * id * sigma * id * product ; id * id * id * product ; when
+  = two * two * copy * one ; id * power * plus ; id * id * mers ; id * product ; product

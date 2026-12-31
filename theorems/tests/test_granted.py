@@ -2,6 +2,7 @@
 computed on real numbers, relations, programs and terms. This reads the files themselves. Needs Chyp in PYTHONPATH, and byssus for `unify`."""
 import functools
 import itertools
+import math
 import os
 import random
 import re
@@ -60,42 +61,31 @@ def holds(rule, given, box, known, same=lambda a, b: a == b):
     return all(map(same, a, b))
 
 
-# ------------------------------------------------------------ division with remainder
-NUMBERS = {'add': lambda a, b: a + b, 'mul': lambda a, b: a * b, 'lt': lambda a, b: int(a < b), 'ite': lambda c, x, y: x if c else y, 'n_0': lambda: 0, 'n_1': lambda: 1,
-           'quot': lambda a, b: a // b if b else 7, 'rest': lambda a, b: a % b if b else 5, 'pow': lambda n: 2 ** n if n >= 0 else 0}     # for b = 0 the theorem says nothing
+# ------------------------------------------------------------ whole numbers and division with remainder. x mod 0 is x, as in Lean, and x / 0 is 0
+WHOLE = {'add': lambda a, b: a + b, 'mul': lambda a, b: a * b, 'sub': lambda a, b: a - b, 'n_0': lambda: 0, 'n_1': lambda: 1, 'n_8': lambda: 8, 'pow': lambda n: 2 ** n if n >= 0 else 0,
+         'quot': lambda a, b: a // b if b else 0, 'mod': lambda a, b: a % b if b else a}
 
 
-@pytest.mark.parametrize('module', ['granted.division', 'numbers.division.given', 'numbers.division.says'])
-def test_division(module):
-    known, r = rules('numbers.division.given', 'numbers.division.says'), random.Random(module)
-    for name in stated(module):
-        rule = known[name]
-        n = len(rule.lhs.inputs())
-        few = itertools.product(range(-4, 5), repeat=n) if n < 5 else ()
-        for given in itertools.chain(few, ([r.randrange(-40, 40) for _ in range(n)] for _ in range(1500))):
-            assert holds(rule, list(given), NUMBERS, known), (name, given)
+@pytest.mark.parametrize('module', ['granted.sums', 'granted.whole_numbers', 'granted.powers_of_two', 'granted.division', 'numbers.division.says', 'granted.extension', 'numbers.sizes.says'])
+def test_whole_numbers(module):
+    """for every number: also below 0, and for sizes of 0 and less. No law has an exception"""
+    known, r = rules(module), random.Random(module)
+    for name in (n for n in stated(module) if not n.startswith(('dup.', 'drop.', 'copy_'))):
+        n = len(known[name].lhs.inputs())
+        few = itertools.product(range(-9, 10) if n < 4 else range(-3, 4), repeat=n) if n < 6 else ()
+        for given in itertools.chain(few, ([r.choice((r.randrange(-3, 9), r.randrange(-300, 300))) for _ in range(n)] for _ in range(600))):
+            assert holds(known[name], list(given), WHOLE, known), (name, given)
 
 
-def test_the_granted_division_is_not_empty():
-    """a wrong remainder breaks it: one from -n + 1 to 0, and one that is rounded to 0 as in C"""
-    known = rules('numbers.division.given', 'numbers.division.says')
-    for quot in (lambda a, b: -(-a // b) if b else 0, lambda a, b: int(a / b) if b else 0):
-        box = {**NUMBERS, 'quot': quot, 'rest': lambda a, b, quot=quot: a - b * quot(a, b)}
-        assert not all(holds(known[n], [x, y, z], box, known) for n in stated('granted.division') for x, y, z in itertools.product(range(-6, 7), repeat=3))
-
-
-def test_the_three_laws_are_those_of_sizes():
-    """euclid_add, euclid_mul and euclid_low, about any N, are rem_add, rem_mul and rem_low of numbers/sizes when N is pow(N)"""
-    class Names(dict):                                           # every box gives the term that says what was done
-        def __contains__(self, name): return True
-        def __missing__(self, name): return lambda *a: (name, *a)
-    known, sizes = rules('numbers.division.says'), rules('numbers.sizes.given')
-    for ours, theirs in (('euclid_add', 'rem_add'), ('euclid_mul', 'rem_mul'), ('euclid_low', 'rem_low')):
-        cut = 'n' if ours == 'euclid_low' else ('pow', 'n')
-        for side in ('lhs', 'rhs'):
-            [a] = value(getattr(known[ours], side), ['x', cut, 'y'][:len(known[ours].lhs.inputs())], Names(), {})
-            [b] = value(getattr(sizes[theirs], side), ['x', 'n', 'y'][:len(sizes[theirs].lhs.inputs())], Names(), {})
-            assert a == b, (ours, side)
+def test_whole_numbers_are_not_empty():
+    """boxes with a mistake break the laws: byssus's x mod 0 = 0, a remainder rounded as in C, one that is too large, and a power that is one step behind"""
+    def broken(module, law, box, given):
+        known = rules(module)
+        return not holds(known[law], given, {**WHOLE, **box}, known)
+    assert broken('granted.division', 'division_sum', {'mod': lambda a, b: a % b if b else 0}, [5, 0])
+    assert broken('granted.division', 'division_one', {'mod': lambda a, b: int(math.fmod(a, b))}, [-5, 3, 4])
+    assert broken('granted.extension', 'fits', {'mod': lambda a, b: a % b + b if b else a}, [3, 5])
+    assert broken('granted.powers_of_two', 'pow_twice', {'pow': lambda n: 2 ** max(n - 1, 0)}, [3])
 
 
 # ------------------------------------------------------------ Kleene algebra, on relations between 4 things
@@ -399,6 +389,98 @@ def test_a_wrong_truth_table_is_seen():
     assert not state.errors, state.errors
     good = {n: rows(state.rules[n].lhs) == rows(state.rules[n].rhs) for n in ('same', 'bit', 'first')}
     assert good == {'same': True, 'bit': False, 'first': False}  # a wire that is not 0 need not be 1
+
+
+# ------------------------------------------------------------ the exponents of the primes
+def possible(rows):
+    """is there an x >= 0 with r x >= 0 for all rows, and r x > 0 for those that ask it? Fourier and Motzkin: one variable goes at a time"""
+    rows = {(r, more) for r, more in rows}
+    n = len(next(iter(rows))[0])
+    rows |= {(tuple(int(i == k) for i in range(n)), False) for k in range(n)}
+    for k in range(n):
+        up, down = [x for x in rows if x[0][k] > 0], [x for x in rows if x[0][k] < 0]
+        rows = {x for x in rows if x[0][k] == 0} | {(tuple(-b[k] * u + a[k] * d for u, d in zip(a, b)), s or t) for a, s in up for b, t in down}
+    return not any(more for _, more in rows)        # what is left says 0 >= 0 or 0 > 0
+
+
+def exponents(g):
+    """what a diagram does to the exponent of a prime, for all exponents at once: (which of two is less, each time it matters; the results as sums of the inputs)"""
+    n, order, todo, ready = len(g.inputs()), [], list(g.edges()), set(g.inputs())
+    while todo:
+        e = next(e for e in todo if ready.issuperset(g.edge_data(e).s))
+        todo.remove(e), order.append(g.edge_data(e)), ready.update(g.edge_data(e).t)
+    ways = [((), {v: tuple(int(i == k) for i in range(n)) for k, v in enumerate(g.inputs())})]
+    less = lambda a, b: tuple(y - x for x, y in zip(a, b))
+    for d in order:
+        new = []
+        for said, val in ways:
+            if d.value in ('copy', 'del'): new.append((said, {**val, **dict.fromkeys(d.t, val[d.s[0]])})); continue
+            if d.value == 'one': new.append((said, {**val, d.t[0]: (0,) * n})); continue
+            a, b = (val[v] for v in d.s)
+            if d.value == 'product': new.append((said, {**val, d.t[0]: tuple(x + y for x, y in zip(a, b))}))
+            elif d.value == 'over':
+                assert not possible([*((s, False) for s in said), (less(a, b), True)]), 'over is only known where it leaves no rest'
+                new.append((said, {**val, d.t[0]: less(b, a)}))
+            else:
+                assert d.value in ('gcd', 'lcm'), f'{d.value} is not about exponents'
+                for low, high in ((a, b), (b, a)):
+                    if possible([(s, False) for s in (*said, less(low, high))]): new.append(((*said, less(low, high)), {**val, d.t[0]: low if d.value == 'gcd' else high}))
+        ways = new
+    return [(said, [val[v] for v in g.outputs()]) for said, val in ways]
+
+
+def same_exponents(rule):
+    """do both sides give the same exponent, whatever those of the inputs are? This decides it"""
+    for (said, xs), (too, ys) in itertools.product(exponents(rule.lhs), exponents(rule.rhs)):
+        for x, y in zip(xs, ys):
+            for a, b in ((x, y), (y, x)):
+                if a != b and possible([*((s, False) for s in said + too), (tuple(q - p for p, q in zip(a, b)), True)]): return False
+    return True
+
+
+def test_common_divisors():
+    known, names = rules('granted.exponents'), [n for n in stated('granted.exponents')]
+    assert len(names) > 25
+    for n in names: assert same_exponents(known[n]), n
+
+
+def test_a_wrong_law_of_divisors_is_seen():
+    state = parser.parse('gen copy : 1 -> 2\ngen del : 1 -> 0\ngen gcd : 2 -> 1\ngen lcm : 2 -> 1\ngen product : 2 -> 1\ngen one : 0 -> 1\ngen over : 2 -> 1\n'
+                         'rule turn : lcm = sw ; lcm\nrule both : gcd * id ; lcm = id * lcm ; gcd\nrule square : copy * id ; product * id ; gcd = gcd\nrule some : gcd = id * del\n'
+                         'rule rest : over = id * del\n', os.path.join(HERE, 'x.chyp'))
+    assert not state.errors, state.errors
+    assert [n for n in ('turn', 'both', 'square', 'some') if same_exponents(state.rules[n])] == ['turn']
+    with pytest.raises(AssertionError): same_exponents(state.rules['rest'])
+
+
+# ------------------------------------------------------------ polynomials
+def multiplied_out(g):
+    """the coefficients of what comes out, as a polynomial in the inputs: a product of them, as how often each stands in it -> how often"""
+    n = len(g.inputs())
+    unit = tuple([0] * n)
+
+    def times(a, b):
+        out = {}
+        for (x, i), (y, j) in itertools.product(a.items(), b.items()):
+            xy = tuple(map(sum, zip(x, y)))
+            out[xy] = out.get(xy, 0) + i * j
+        return out
+    box = {'one': lambda: {unit: 1}, 'product': times, 'plus': lambda a, b: {x: a.get(x, 0) + b.get(x, 0) for x in {**a, **b}}}
+    return value(g, [{tuple(int(i == k) for i in range(n)): 1} for k in range(n)], box, {})
+
+
+def test_polynomials():
+    known, names = rules('granted.polynomials'), stated('granted.polynomials')
+    assert len(names) > 15
+    for n in names: assert multiplied_out(known[n].lhs) == multiplied_out(known[n].rhs), n
+
+
+def test_a_wrong_polynomial_is_seen():
+    state = parser.parse('gen copy : 1 -> 2\ngen product : 2 -> 1\ngen plus : 2 -> 1\n'
+                         'rule twice : copy ; plus = copy ; product\n', os.path.join(HERE, 'x.chyp'))
+    assert not state.errors, state.errors
+    assert multiplied_out(state.rules['twice'].lhs) != multiplied_out(state.rules['twice'].rhs)
+
 
 
 def test_the_list_is_the_one_of_the_files():

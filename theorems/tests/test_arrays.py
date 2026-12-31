@@ -151,9 +151,10 @@ BOXES = {
     'across': lambda x, a: arr(lambda p: a(x.get(p))), 'slice': part,
     'along': along, 'idle': lambda: Fun('give', same), 'chain': lambda k, l: Fun('give', lambda a: k(l(a))), 'working': lambda x, l: Fun('give', lambda a: along(x, l, a)),
     'whole': lambda: every(1, 0), 'nest': nest,
-    'adding': adding, 'multiply': multiply, 'size': len, 'nth': lambda s, i: s[i % len(s)] if s else (), 'visit': visit, 'sum': total,
+    'sum.of': adding, 'product.of': multiply, 'adding': adding, 'multiply': multiply, 'size': len, 'nth': lambda s, i: s[i % len(s)] if s else (), 'visit': visit, 'sum': total,
     'on_left': lambda r, x: Fun('send', lambda y: put_together(multiply(r), x, y), source=adding(r), target=adding(r)),
     'on_right_of': lambda r, x: Fun('send', lambda y: put_together(multiply(r), y, x), source=adding(r), target=adding(r)),
+    'by.left': lambda r, x: BOXES['on_left'](r, x), 'by.right': lambda r, x: BOXES['on_right_of'](r, x),
     'spot': lambda k, p: Fun('send', lambda a: a(p), source=arr(lambda q: k), target=k),
     'sum_over': lambda r, s: Fun('send', lambda a: total(r, s, a), source=arr(lambda q: adding(r)), target=adding(r)),
     'ever': lambda c, a: arr(lambda p: c(a(p))), 'contract': lambda r, x, s, a: arr(lambda p: total(r, s, part(x, p, a))), 'steady': lambda x, a: arr(lambda p: a(x.put((), p))),
@@ -173,10 +174,10 @@ BOXES['follows'] = lambda k, h, f, i: alike(h(i + 1), put_together(k, h(i), f(i)
 
 
 # ------------------------------------------------------------ random values. What a variable stands for is told by the places where it stands: the first of these
-WHERE = [(kind, [(box, int(i)) for box, i in (x.split('.') for x in at.split())]) for kind, at in (
+WHERE = [(kind, [(box, int(i)) for box, i in (x.rsplit('.', 1) for x in at.split())]) for kind, at in (
     ('apart', 'one.0 other.0'),
     ('lens', 'axes.0 across.0 along.0 contract.1 get.0 nest.0 nest.1 planes.0 planes.1 put.0 reader.0 slice.0 steady.0 working.0 writer.0'),
-    ('ring', 'adding.0 contract.0 multiply.0 on_left.0 on_right_of.0 sum.0 sum_over.0'),
+    ('ring', 'adding.0 sum.of.0 product.of.0 by.left.0 by.right.0 contract.0 multiply.0 on_left.0 on_right_of.0 sum.0 sum_over.0'),
     ('monoid', 'full.0 row_folds.0 shrunk.0'),
     ('joins', 'after.0 by_rows.0'),
     ('program', 'loop.0 loops.0 moved_by.0 row_loops.0 by_rows.1 goes.0 does.0'),
@@ -194,7 +195,7 @@ WHERE = [(kind, [(box, int(i)) for box, i in (x.split('.') for x in at.split())]
     ('planes', 'ever.1'),
     ('array', 'across.1 along.2 cell.0 contract.3 every.1 give.1 move.1 row.1 slice.2 steady.1 sum.2 visit.1'),
     ('sequence', 'at.0 fold.2 folds.2 past.0 picked.0 row_folds.1 shrunk.1 table.0 tables.2 after.1 folding.1 goes.1 side.0 side.1'),
-    ('value', 'filled.0 flat.0 fold.1 folds.1 on_left.1 on_right_of.1 send.1 with.1 with.2 loop.1 loops.1 row_loops.1 by_rows.2 does.1 does.2'))]
+    ('value', 'filled.0 flat.0 fold.1 folds.1 on_left.1 on_right_of.1 by.left.1 by.right.1 send.1 with.1 with.2 loop.1 loops.1 row_loops.1 by_rows.2 does.1 does.2'))]
 ARRAY = {('ever', 1): 'array'}
 ROWS = {('fold', 2): 'rows'}
 OTHER = {                                                  # the laws where a place holds something else
@@ -280,7 +281,7 @@ def true(theory, name, left, right, times=120):
 def laws():
     for theory in THEORIES:
         for name, (left, right) in CASES[theory].equations.items():
-            if not name.endswith('_make') and name not in ('only_loop', 'goes'):
+            if not name.endswith('_make') and name not in ('only_loop', 'goes', 'on_left', 'on_right_of'):          # the last two are maps of core/rings with another name
                 yield theory, name, left, right
 
 

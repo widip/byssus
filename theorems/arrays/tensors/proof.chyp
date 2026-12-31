@@ -1,9 +1,69 @@
 import arrays.tensors.given
-import lenses.laws.says
-import lenses.fitted.says
+import core.operations.says
+import core.maps.says
+import core.rings.says
 import algebra.folds.says
-import lenses.apart.says
+import lenses.laws.says
 import arrays.cells.says
+import lenses.fitted.says
+import lenses.apart.says
+
+rewrite dup.adding : adding ; copy
+  = copy ; adding * adding by simp(+nodefs, +nobound, adding_def, dup.sum.of)
+rewrite drop.adding : adding ; del
+  = del by simp(+nodefs, +nobound, adding_def, drop.sum.of, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.multiply : multiply ; copy
+  = copy ; multiply * multiply by simp(+nodefs, +nobound, multiply_def, dup.product.of)
+rewrite drop.multiply : multiply ; del
+  = del by simp(+nodefs, +nobound, multiply_def, drop.product.of, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.on_left : on_left ; copy
+  = copy * copy ; id * sw * id ; on_left * on_left by simp(+nodefs, +nobound, on_left_def, dup.by.left)
+rewrite drop.on_left : on_left ; del
+  = del * del by simp(+nodefs, +nobound, on_left_def, drop.by.left, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.on_right_of : on_right_of ; copy
+  = copy * copy ; id * sw * id ; on_right_of * on_right_of by simp(+nodefs, +nobound, on_right_of_def, dup.by.right)
+rewrite drop.on_right_of : on_right_of ; del
+  = del * del by simp(+nodefs, +nobound, on_right_of_def, drop.by.right, copy_assoc, copy_del_l, copy_del_r)
+
+# turning(adding(x)) = adding(x)
+rewrite adding_turns : adding ; turning
+  = adding by simp(+nodefs, +nobound, adding_def, sum_turns)
+
+# full(adding(x)) = adding(x)
+rewrite adding_full : adding ; full
+  = adding by simp(+nodefs, +nobound, adding_def, sum_full)
+
+# source(on_left(x, y)) = adding(x)
+rewrite from_left : on_left ; source
+  = adding * del by simp(+nodefs, +nobound, on_left_def, adding_def, left_source)
+
+# target(on_left(x, y)) = adding(x)
+rewrite to_left : on_left ; target
+  = adding * del by simp(+nodefs, +nobound, on_left_def, adding_def, left_target)
+
+# send(on_left(x, y), z) = with(multiply(x), y, z)
+rewrite send_left : on_left * id ; send
+  = multiply * id * id ; with by simp(+nodefs, +nobound, on_left_def, multiply_def, send_by_left)
+
+# with(multiply(x), y, unit(adding(x))) = unit(adding(x))
+rewrite left_none : copy * id ; id * sw ; multiply * id * adding ; id * id * unit ; with
+  = adding * del ; unit by simp(+nodefs, +nobound, multiply_def, adding_def, times_none)
+
+# source(on_right_of(x, y)) = adding(x)
+rewrite from_right : on_right_of ; source
+  = adding * del by simp(+nodefs, +nobound, on_right_of_def, adding_def, right_source)
+
+# target(on_right_of(x, y)) = adding(x)
+rewrite to_right : on_right_of ; target
+  = adding * del by simp(+nodefs, +nobound, on_right_of_def, adding_def, right_target)
+
+# send(on_right_of(x, y), z) = with(multiply(x), z, y)
+rewrite send_right : on_right_of * id ; send
+  = id * sw ; multiply * id * id ; with by simp(+nodefs, +nobound, on_right_of_def, multiply_def, send_by_right)
+
+# with(multiply(x), unit(adding(x)), y) = unit(adding(x))
+rewrite none_right : copy * id ; multiply * adding * id ; id * unit * id ; with
+  = adding * del ; unit by simp(+nodefs, +nobound, multiply_def, adding_def, none_times)
 
 # A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
 def copy.turned = copy ; sw
@@ -351,8 +411,7 @@ rewrite contract_turn : copy * copy * id * id * id ; id * sw * sw * id * id ; id
 # cell(slice(x, y, steady(x, z)), w) = cell(filled(cell(steady(x, z), y)), w)
 rewrite step.slice_steady : copy * id * id * id ; id * sw * id * id ; id * id * steady * id ; slice * id ; cell
   = sw[2, 0, 1] * id ; id * nothing * copy.turned * id * id ; id * sw[2, 0, 1] * sw ; id * id * id * put ; id * put ; cell by simp(+nodefs, +nobound, cell_slice, copy.turned_is, cell_steady, copy_assoc)
-  = id * sw * id ; copy * nothing * id * id * id ; id * sw[2, 1, 0] * sw ; id * id * id * put ; sw * id * id ; id * put ; cell by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = id * sw * id ; steady * id * id ; cell * id ; filled * id ; cell by simp(+nodefs, +nobound, cell_steady, put_last, cell_filled)
+  = id * sw * id ; steady * id * id ; cell * id ; filled * id ; cell by simp(+nodefs, +nobound, copy.turned_def, cell_steady, put_last, cell_filled)
 # slice_steady.l(x, y, z) = slice(x, y, steady(x, z))
 def slice_steady.l = copy * id * id ; id * sw * id ; id * id * steady ; slice
 rewrite dup.slice_steady.l : slice_steady.l ; copy
@@ -444,8 +503,7 @@ rewrite contract_group : copy * copy * id * id * id * id * id ; id * copy * one 
 # cell(steady(one(x), across(other(x), y)), z) = cell(across(other(x), y), z)
 rewrite step.across_steady : copy * id * id ; one * other * id * id ; id * across * id ; steady * id ; cell
   = sw * id ; id * copy.turned * nothing * id ; id * sw * id * id ; id * other * one * id * id ; id * id * put ; id * get ; cell by simp(+nodefs, +nobound, cell_steady, copy.turned_is, cell_across, copy_assoc)
-  = sw * id ; id * nothing * copy * id ; id * sw * id * id ; id * other * id * one * id ; id * id * sw * id ; id * id * put ; id * get ; cell by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = other * id * id ; across * id ; cell by simp(+nodefs, +nobound, cell_across, get_past_one, drop.nothing)
+  = other * id * id ; across * id ; cell by simp(+nodefs, +nobound, copy.turned_def, cell_across, get_past_one, drop.nothing)
 # across_steady.l(x, y) = steady(one(x), across(other(x), y))
 def across_steady.l = copy * id ; one * other * id ; id * across ; steady
 rewrite dup.across_steady.l : across_steady.l ; copy
@@ -472,8 +530,7 @@ rewrite across_steady : copy * id ; one * other * id ; id * across ; steady
 # cell(steady(other(x), across(one(x), y)), z) = cell(across(one(x), y), z)
 rewrite step.steady_across : copy * id * id ; other * one * id * id ; id * across * id ; steady * id ; cell
   = sw * id ; id * copy.turned * nothing * id ; id * sw * id * id ; id * one * other * id * id ; id * id * put ; id * get ; cell by simp(+nodefs, +nobound, cell_steady, copy.turned_is, cell_across, copy_assoc)
-  = sw * id ; id * nothing * copy * id ; id * sw * id * id ; id * one * id * other * id ; id * id * sw * id ; id * id * put ; id * get ; cell by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = one * id * id ; across * id ; cell by simp(+nodefs, +nobound, cell_across, get_past, drop.nothing)
+  = one * id * id ; across * id ; cell by simp(+nodefs, +nobound, copy.turned_def, cell_across, get_past, drop.nothing)
 # steady_across.l(x, y) = steady(other(x), across(one(x), y))
 def steady_across.l = copy * id ; other * one * id ; id * across ; steady
 rewrite dup.steady_across.l : steady_across.l ; copy

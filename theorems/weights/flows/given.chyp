@@ -2,20 +2,37 @@
 #
 # A wire is a table of weights from 0 to infinity, one for each two things. A set is a table too, with 1 for (x, x) if x is in it, and so are a flow, which has one row,
 # and what leaves, which has one column. sum(X, Y) adds them, high(X, Y) takes the larger at each place, and "X is at most Y" is high(X, Y) = Y.
-#   join(X, Y)     first X and then Y: the weights of the two parts are multiplied, and all ways are added up. unit is no step, nothing has no way
-#   paths(P)       all ways of any number of steps of P: unit + P + PP + ...
+#   join(X, Y)     first X and then Y: the weights of the two parts are multiplied, and all ways are added up. stay is no step, nothing has no way
+#   paths(P)       all ways of any number of steps of P: stay + P + PP + ...
 #   on(A), off(A)  the set of the things that A relates to themselves with a weight above 0, and the set of all others
+import core.rings.given
 import logic.when.given
-gen sum : 2 -> 1
-gen join : 2 -> 1
-gen high : 2 -> 1
-gen unit : 0 -> 1
-gen nothing : 0 -> 1
+
 gen paths : 1 -> 1
 gen on : 1 -> 1
 gen off : 1 -> 1
+gen some_weights : 0 -> 1
+gen some_high : 0 -> 1
 
 # ------------------------------------------------------------ definitions
+# weights = one.in(some_weights)
+def weights = some_weights ; one.in
+# summing = sum.of(weights)
+def summing = weights ; sum.of
+# joining = product.of(weights)
+def joining = weights ; product.of
+# highest = settled(turning(some_high))
+def highest = some_high ; turning ; settled
+# sum(x, y) = with(summing, x, y)
+def sum = summing * id * id ; with
+# join(x, y) = with(joining, x, y)
+def join = joining * id * id ; with
+# high(x, y) = with(highest, x, y)
+def high = highest * id * id ; with
+# nothing = unit(summing)
+def nothing = summing ; unit
+# stay = unit(joining)
+def stay = joining ; unit
 # kept(V, P): V if a step of P doesn't change it, and else nothing. So it is any flow that P keeps
 # kept(x, y) = when(join(x, y), x, x, nothing)
 def kept = copy * id * nothing ; id * sw * id ; join * copy * id ; when
@@ -25,38 +42,10 @@ def again = copy * copy ; id * sw * id ; on * paths * on * id ; id * id * sw ; i
 # apart(A, P): the set A if no steps lead from it to it, and else nothing. So it is any set that no way meets twice. others(A, P) is what is not in it
 # apart(x, y) = when(again(x, y), nothing, on(x), nothing)
 def apart = nothing * copy * id * nothing ; id * id * sw * id ; id * again * on * id ; sw * id * id ; when
-# others(x, y) = when(again(x, y), nothing, off(x), unit)
-def others = nothing * copy * id * unit ; id * id * sw * id ; id * again * off * id ; sw * id * id ; when
+# others(x, y) = when(again(x, y), nothing, off(x), stay)
+def others = nothing * copy * id * stay ; id * id * sw * id ; id * again * off * id ; sw * id * id ; when
 
 # ------------------------------------------------------------ axioms
-rule dup.sum : sum ; copy = copy * copy ; sw[0, 2, 1, 3] ; sum * sum
-rule drop.sum : sum ; del = del * del
-# sum(x, y) = sum(y, x)
-rule sum_turn : sum = sw ; sum
-# sum(sum(x, y), z) = sum(x, sum(y, z))
-rule sum_group : sum * id ; sum = id * sum ; sum
-# sum(x, nothing) = x
-rule sum_nothing : id * nothing ; sum = id
-# join(join(x, y), z) = join(x, join(y, z))
-rule join_group : join * id ; join = id * join ; join
-# join(x, unit) = x
-rule join_unit : id * unit ; join = id
-# join(unit, x) = x
-rule unit_join : unit * id ; join = id
-# join(x, nothing) = nothing
-rule join_nothing : id * nothing ; join = nothing * del
-# join(nothing, x) = nothing
-rule nothing_join : nothing * id ; join = nothing * del
-# join(x, sum(y, z)) = sum(join(x, y), join(x, z))
-rule join_sum : id * sum ; join = copy * id * id ; id * sw * id ; join * join ; sum
-# join(sum(x, y), z) = sum(join(x, z), join(y, z))
-rule sum_join : sum * id ; join = id * id * copy ; id * sw * id ; join * join ; sum
-# high(x, x) = x
-rule high_same : copy ; high = id
-# high(x, y) = high(y, x)
-rule high_turn : high = sw ; high
-# high(high(x, y), z) = high(x, high(y, z))
-rule high_group : high * id ; high = id * high ; high
 # high(x, sum(x, y)) = sum(x, y)
 rule high_sum : copy * id ; id * sum ; high = sum
 # high(join(x, z), join(high(x, y), z)) = join(high(x, y), z)
@@ -65,14 +54,14 @@ rule high_join : copy * copy * id ; id * sw * sw ; join * high * id ; id * join 
 rule join_high : copy * copy * id ; id * sw * id * id ; join * id * high ; id * join ; high = id * high ; join
 # high(sum(z, x), sum(z, high(x, y))) = sum(z, high(x, y))
 rule sum_high : copy * copy * id ; id * sw * id * id ; sum * id * high ; id * sum ; high = id * high ; sum
-# sum(on(x), off(x)) = unit
-rule on_off : copy ; on * off ; sum = unit * del
+# sum(on(x), off(x)) = stay
+rule on_off : copy ; on * off ; sum = stay * del
 # on(on(x)) = on(x)
 rule on_on : on ; on = on
 # on(nothing) = nothing
 rule on_nothing : nothing ; on = nothing
-# paths(x) = sum(unit, join(paths(x), x))
-rule paths_open : paths = unit * copy ; id * paths * id ; id * join ; sum
+# paths(x) = sum(stay, join(paths(x), x))
+rule paths_open : paths = stay * copy ; id * paths * id ; id * join ; sum
 # if b + x p is at most x, then b paths(p) is at most x: induction over the number of steps
 # when(high(sum(y, join(x, z)), x), x, high(join(y, paths(z)), x), x) = x
 rule paths_least : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * join * id * copy * paths ; id * id * sw * sw ; sum * id * join * copy ; high * id * id * copy ; id * sw * id * id ; id * id * high * id ; when = del * id * del
@@ -87,17 +76,13 @@ rule when_sum : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * 
 rule on_when : when ; on = id * id * on * on ; when
 
 # ------------------------------------------------------------ values can be copied and erased
-rule dup.join : join ; copy = copy * copy ; sw[0, 2, 1, 3] ; join * join
-rule drop.join : join ; del = del * del
-rule dup.high : high ; copy = copy * copy ; sw[0, 2, 1, 3] ; high * high
-rule drop.high : high ; del = del * del
-rule dup.unit : unit ; copy = unit * unit
-rule drop.unit : unit ; del = id0
-rule dup.nothing : nothing ; copy = nothing * nothing
-rule drop.nothing : nothing ; del = id0
 rule dup.paths : paths ; copy = copy ; paths * paths
 rule drop.paths : paths ; del = del
 rule dup.on : on ; copy = copy ; on * on
 rule drop.on : on ; del = del
 rule dup.off : off ; copy = copy ; off * off
 rule drop.off : off ; del = del
+rule dup.some_weights : some_weights ; copy = some_weights * some_weights
+rule drop.some_weights : some_weights ; del = id0
+rule dup.some_high : some_high ; copy = some_high * some_high
+rule drop.some_high : some_high ; del = id0

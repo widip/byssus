@@ -62,19 +62,21 @@ BOXES = {
     'past': lambda f, n: (lambda i, *s: f(i + n, *s),), 'back': lambda f, n: (lambda i, *s: f(n - 1 - i, *s),),
     'backs': lambda k, a, f: (lambda n, *s: fold(k, a, lambda i, *r: f(n - 1 - i, *r), n)(*s),),
     'turning': only(('add', 'low', 'high')), 'settled': only(('low', 'high', 'first')), 'full': only(('add', 'mul')), 'unit': lambda k: (lambda *s: UNITS.get(k(*s), NIL),),
-    'send': lambda c, f: (lambda *s: c(*s)[2](f(*s)),), 'source': lambda c: (lambda *s: c(*s)[0],), 'target': lambda c: (lambda *s: c(*s)[1],),
+    'send': lambda c, f: (c[1](f) if isinstance(c, tuple) else lambda *s: c(*s)[2](f(*s)),), 'source': lambda c: (lambda *s: c(*s)[0],), 'target': lambda c: (lambda *s: c(*s)[1],),
     'copy': lambda x: (x, x), 'del': lambda x: (), 'zero': lambda: (lambda *s: (0, 0, 0, 0),), 'add': lambda f, g: (lambda *s: ad(f(*s), g(*s)),),
     'neg': lambda f: (lambda *s: tuple(-x for x in f(*s)),), 'mul': lambda f, g: (mul(f, g),), 'at': lambda f, i: (at(f, i),),
     'flat': lambda f: (lambda i, *s: f(*s),), 'later': lambda f: (lambda i, *s: f(i + 1, *s),), 'next': lambda n: (n + 1,), 'none': lambda: (0,),
     'total': lambda f, n: (total(f, n),), 'totals': lambda f: (lambda n, *s: total(f, n)(*s),), 'same': lambda x, y: (equal(x, y),), 'yes': lambda: (True,),
-    'pick': lambda b, x, y: (x if b else y,), 'apart': lambda f, g: (apart(f, g),), 'on': lambda m, f: (m[1](f),),
+    'pick': lambda b, x, y: (x if b else y,), 'apart': lambda f, g: (apart(f, g),), 'on': lambda m, f: (m[1](f),), 'endo': lambda k, m: (m,), 'inverse': lambda k, f: BOXES['neg'](f),
+    'some_numbers': lambda: ('numbers',), 'numbers': lambda: ('numbers',), 'ring': lambda r: (r,), 'sum.of': lambda r: BOXES['adding'](), 'product.of': lambda r: ((lambda *s: 'mul'),), 'multiplying': lambda: ((lambda *s: 'mul'),),
+    'by.left': lambda r, a: BOXES['times'](a), 'by.right': lambda r, a: BOXES['timed'](a),
     'each': lambda m, f: (lambda i, *s: m[1](at(f, i))(*s),), 'times': lambda a: (additive(lambda f: mul(a, f)),),
     'timed': lambda a: (additive(lambda f: mul(f, a)),), 'place': lambda i: (additive(lambda f: at(f, i)),), 'sum_to': lambda n: (additive(lambda f: total(f, n)),),
     'spread': lambda f: (spread(f),), 'blend': lambda n, u, b: (blend(n, u, b),),
     'product': lambda n, a, b: (lambda i, *s: blend(n, at(a, i), b)(*s),), 'blend_by': lambda n, c: (additive(lambda u: blend(n, u, c)),)}
 INDEX = {('at', 1), ('next', 0), ('total', 1), ('place', 0), ('sum_to', 0), ('blend', 0), ('product', 0), ('blend_by', 0), ('fold', 3), ('follows', 3), ('plus', 0), ('plus', 1), ('past', 1), ('back', 1)}
 OPERATION = {(b, 0) for b in ('with', 'fold', 'folds', 'follows', 'stray', 'backs', 'turning', 'settled', 'full', 'unit')}
-MAP = {('on', 0), ('each', 0)}
+MAP = {('on', 0), ('each', 0), ('endo', 1)}
 
 
 def value():
@@ -132,9 +134,10 @@ def run(g, args, boxes=BOXES):
 
 
 def rules(name):
-    st = CP.parse(f'import {name}\n', os.path.join(ROOT, 'x.chyp'))
+    """without those of core/, which tests/test_core.py tries"""
+    st, core = (CP.parse(f'import {x}\n', os.path.join(ROOT, 'x.chyp')) for x in (name, 'core.rings.given'))
     assert all(e[2].endswith('already defined.') for e in st.errors)
-    return st.rules
+    return {n: r for n, r in st.rules.items() if n not in core.rules}
 
 
 def holds(rule, times=60, boxes=BOXES):

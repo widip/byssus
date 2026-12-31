@@ -1,0 +1,94 @@
+# Theorem: polynomials that are equal have equal values
+# Says: an equation between two polynomials in x, y, z ... whose coefficients are whole numbers holds for all numbers exactly if both have the same coefficients.
+# Here: for the numbers 1, 2, 3 ..., so for polynomials made of plus, product and one. Each rule below is one such equation, and tests/test_granted.py multiplies both sides out and compares.
+# Source: every book on algebra has it. The tactic `ring` of Lean and Coq decides equations this way: B. Gregoire and A. Mahboubi, Proving equalities in a commutative ring done right in Coq (2005)
+# Formal: mathlib, MvPolynomial.funext_iff, Mathlib/Algebra/MvPolynomial/Funext.lean, for an infinite domain
+# Original: not read
+# Checked: funext_iff in mathlib's text, and what its tactic `ring` says of itself there. The paper of 2005 was not opened.
+# Proof: yes: `numbers/bezout`, `numbers/powers` and `primes/perfect` in `known/` of the proofs download
+# Kind: proved
+import granted.positive_numbers
+
+# product(one, x) = x
+rule times_one : one * id ; product
+  = id
+
+# product(plus(x, y), z) = plus(product(x, z), product(y, z))
+rule plus_times : plus * id ; product
+  = id * id * copy ; id * sw * id ; product * product ; plus
+
+# plus(product(x, plus(one, one)), product(y, z)) = plus(plus(product(x, one), product(y, z)), x)
+rule first_sum : id * one * one * product ; id * plus * id ; product * id ; plus
+  = one * copy * product ; sw * sw ; product * id * id ; plus * id ; plus
+
+# plus(product(x, z), product(y, plus(one, one))) = plus(plus(product(x, z), product(y, one)), y)
+rule second_sum : product * one * id * one ; id * sw * id ; id * id * plus ; id * product ; plus
+  = product * one * copy ; id * sw * id ; id * product * id ; plus * id ; plus
+
+# plus(x, plus(y, z)) = plus(y, plus(x, z))
+rule plus_swap : id * plus ; plus
+  = sw * id ; id * plus ; plus
+
+# plus(plus(x, y), plus(z, w)) = plus(plus(x, z), plus(y, w))
+rule plus_four : plus * plus ; plus
+  = id * sw * id ; plus * plus ; plus
+
+# plus(product(x, plus(a, product(z, c))), product(y, plus(b, product(z, e)))) = plus(plus(product(x, a), product(y, b)), product(z, plus(product(x, c), product(y, e))))
+rule sides : id * id * sw * id * id * id ; id * id * id * copy * id * id * id ; id * id * sw * sw[1, 2, 0] * id ; id * id * product * id * id * product ; id * plus * id * plus ; product * product ; plus
+  = sw * id * sw[2, 1, 0] * id ; id * copy * id * id * copy * id * id ; sw * sw[3, 2, 1, 0] * sw * id ; product * product * id * product * product ; plus * id * plus ; id * product ; plus
+
+# plus(product(x, plus(one, a)), b) = plus(x, plus(product(x, a), b))
+rule one_more : id * one * id * id ; id * plus * id ; product * id ; plus
+  = copy * id * id ; id * product * id ; id * plus ; plus
+
+# plus(b, product(x, plus(one, a))) = plus(x, plus(b, product(x, a)))
+rule one_more_too : id * id * one * id ; id * id * plus ; id * product ; plus
+  = id * copy * id ; sw * id * id ; id * id * product ; id * plus ; plus
+
+# product(x, product(plus(y, y), z)) = product(y, product(plus(x, x), z))
+rule double_turn : id * copy * id ; id * plus * id ; id * product ; product
+  = sw * id ; id * copy * id ; id * plus * id ; id * product ; product
+
+# plus(x, plus(y, plus(z, w))) = plus(y, plus(z, plus(x, w)))
+rule plus_in : id * id * plus ; id * plus ; plus
+  = sw[1, 2, 0] * id ; id * id * plus ; id * plus ; plus
+
+# plus(x, plus(y, z)) = plus(y, plus(z, x))
+rule plus_end : id * plus ; plus
+  = sw[1, 2, 0] ; id * plus ; plus
+
+# plus(plus(x, y), plus(z, w)) = plus(z, plus(w, plus(x, y)))
+rule plus_over : plus * plus ; plus
+  = sw[2, 3, 0, 1] ; id * id * plus ; id * plus ; plus
+
+# plus(plus(e, plus(b, plus(c, d))), m) = plus(c, plus(b, plus(plus(d, e), m)))
+rule sum_in : id * id * plus * id ; id * plus * id ; plus * id ; plus
+  = sw[2, 1, 3, 0] * id ; id * id * plus * id ; id * id * plus ; id * plus ; plus
+
+# plus(plus(x, one), plus(y, z)) = plus(plus(z, one), plus(x, y))
+rule sum_moved : id * one * plus ; plus * id ; plus
+  = sw[2, 0, 1] ; one * id * plus ; sw * id ; plus * id ; plus
+
+# product(x, plus(product(x, w), w)) = product(plus(x, one), product(x, w))
+rule times_next : copy * copy ; id * product * id ; id * plus ; product
+  = one * copy * id ; sw * id * id ; plus * product ; product
+
+# plus(plus(x, plus(l, m)), product(t, l)) = plus(plus(x, m), plus(l, product(t, l)))
+rule sums_moved : id * (copy) * id * id ; sw[0, 1, 3, 4, 2] ; ((id * (id * id ; plus) ; plus) * (id * id ; product) ; plus)
+  = id * (copy) * id * id ; sw[0, 3, 1, 4, 2] ; ((id * id ; plus) * (id * (id * id ; product) ; plus) ; plus)
+
+# plus(plus(product(m, t), r), plus(l, product(t, l))) = plus(plus(l, product(t, plus(l, m))), r)
+rule sums_back : id * (copy) * id * (copy) ; sw[0, 1, 3, 4, 2, 5] ; (((id * id ; product) * id ; plus) * (id * (id * id ; product) ; plus) ; plus)
+  = id * id * id * (copy) ; sw[3, 1, 4, 0, 2] ; ((id * (id * (id * id ; plus) ; product) ; plus) * id ; plus)
+
+# product(plus(a, one), plus(b, one)) = plus(plus(product(a, b), plus(a, b)), one)
+rule one_and_one : ((id * one ; plus) * (id * one ; plus) ; product)
+  = (copy) * (copy) ; sw[0, 2, 1, 3] ; (((id * id ; product) * (id * id ; plus) ; plus) * one ; plus)
+
+# plus(plus(x, one), product(l, plus(z, one))) = plus(plus(l, one), plus(x, product(l, z)))
+rule next_and_next : ((id * one ; plus) * (id * (id * one ; plus) ; product) ; plus)
+  = id * (copy) * id ; sw[1, 0, 2, 3] ; ((id * one ; plus) * (id * (id * id ; product) ; plus) ; plus)
+
+# plus(product(x, plus(m, one)), product(x, l)) = product(x, plus(m, plus(l, one)))
+rule twice_and : (copy) * id * id ; sw[0, 2, 1, 3] ; ((id * (id * one ; plus) ; product) * (id * id ; product) ; plus)
+  = (id * (id * (id * one ; plus) ; plus) ; product)

@@ -1,6 +1,31 @@
 import relations.basics.given
-import logic.copies.says
+import core.operations.says
 import logic.boolean.says
+import logic.copies.says
+
+rewrite dup.composing : composing ; copy
+  = composing * composing by simp(+nodefs, +nobound, composing_def, dup.full, dup.some_composing)
+rewrite drop.composing : composing ; del
+  = id0 by simp(+nodefs, +nobound, composing_def, drop.full, drop.some_composing, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.then : then ; copy
+  = copy * copy ; id * sw * id ; then * then by simp(+nodefs, +nobound, then_def, dup.composing, dup.with)
+rewrite drop.then : then ; del
+  = del * del by simp(+nodefs, +nobound, then_def, drop.composing, drop.with, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.same : same ; copy
+  = same * same by simp(+nodefs, +nobound, same_def, dup.composing, dup.unit)
+rewrite drop.same : same ; del
+  = id0 by simp(+nodefs, +nobound, same_def, drop.composing, drop.unit, copy_assoc, copy_del_l, copy_del_r)
+
+# then(then(x, y), z) = then(x, then(y, z))
+rewrite then_assoc : then * id ; then
+  = composing * id * id * id ; copy * id * id * id ; id * with * id ; with by simp(+nodefs, +nobound, then_def, dup.composing)
+  = composing * id * id * id ; copy * id * id * id ; id * sw * id * id ; id * id * with ; with by with_group
+  = id * then ; then by simp(+nodefs, +nobound, then_def, dup.composing)
+
+# then(x, same) = x
+rewrite then_same : id * same ; then
+  = some_composing * id ; copy * id ; id * sw ; full * id * unit ; with by simp(+nodefs, +nobound, same_def, composing_def, then_def, unit_full, dup.some_composing)
+  = id by simp(+nodefs, +nobound, unit_right, drop.some_composing)
 
 let c3 = copy ; id * copy
 let c4 = copy ; id * c3
@@ -46,8 +71,7 @@ rewrite turn_up : copy;((turn;not)*(not;turn);or)
 
 # turn(not(x)) = not(turn(x))
 rewrite turn_not : not ; turn
-  = copy;((turn;not)*(not;turn);or) by simp(+nodefs, +nobound, turn_up)
-  = copy.turned;((turn;not)*(not;turn);or.turned) by simp(+nodefs, +nobound, copy.turned_is, or.turned_is)
+  = copy.turned;((turn;not)*(not;turn);or.turned) by simp(+nodefs, +nobound, turn_up, copy.turned_is, or.turned_is)
   = (copy;id*del);turn;copy;(((turn;not)*(not;turn);or);turn) by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, turn_or, turn_turn, dup.turn, or.turned_def)
   = (turn;not) by simp(+nodefs, +nobound, copy_del_r, turn_up, turn_turn)
 # or(all, x) = all
@@ -144,8 +168,7 @@ rewrite on_itself : same * id * same * all ; id * and * id ; id * then ; and
   = same * same * same * same * same * same * copy * same * same * same * same * same ; id * id * id * sw[3, 0, 1, 2] * sw[1, 2, 3, 0] * id * id ; id * id * id * and * id * id * id * id * id * copy * id * id ; id * id * sw * id * sw[4, 0, 1, 2, 3] * id * id * id ; id * then * id * id * and * id * id * id * copy * id * id ; id * id * id * sw * sw[3, 0, 1, 2] * id * id * id ; id * id * then * id * and * id * id * and * id ; id * id * id * then * id * then * id ; id * id * id * and * copy * id ; id * id * and * id * and ; id * id * id * or ; id * id * id * not ; id * id * or ; id * id * turn ; id * then ; and by simp(+nodefs, +nobound, copy.turned_def, dup.and, dup.same, dup.then, copy_assoc)
   = same * same * same * same * same * copy * same * same * same ; id * id * id * sw[2, 0, 1] * sw[1, 2, 0] * id ; id * id * id * and * id * id * id * copy * id ; id * id * sw * sw[3, 0, 1, 2] * id * id ; id * then * id * and * id * id * and ; id * id * then * id * then ; id * id * copy * id * not ; id * id * and * id * id ; id * id * and * id ; id * id * or ; id * id * turn ; id * then ; and by simp(+nodefs, +nobound, or_and, and_assoc, drop.same, dup.and, dup.same, dup.then, copy_assoc)
   = same * same * same * same * same * copy * same * same * same ; id * id * id * sw[2, 0, 1] * sw[1, 2, 0] * id ; id * id * id * and * id * id * id * copy.turned * id ; id * id * sw * sw[3, 0, 1, 2] * id * id ; id * then * id * and * id * id * and ; id * id * then * id * then ; id * id * and.turned * not ; id * id * or.turned ; id * id * turn ; id * then ; and by simp(+nodefs, +nobound, copy.turned_is, and_same, and.turned_is, or.turned_is)
-  = same * same * same * same * same * copy * same * same * same ; id * id * id * sw[2, 0, 1] * sw[1, 2, 0] * id ; id * id * id * and * id * id * id * copy * id ; id * id * sw * sw[3, 0, 1, 2] * id * id ; id * then * id * and * id * id * and ; id * id * then * id * then ; id * id * not * and ; id * id * or ; id * id * turn ; id * then ; and by simp(+nodefs, +nobound, copy.turned_def, and.turned_def, or.turned_def)
-  = same * same * same * same * same * copy * same * same * same ; id * id * id * sw[2, 0, 1] * sw[1, 2, 0] * id ; id * id * id * and * id * id * id * copy * id ; id * id * sw * sw[3, 0, 1, 2] * id * id ; id * then * id * and * id * id * and ; id * id * then * id * then ; id * id * not * id * not ; id * id * or * copy ; id * id * id * id * not ; id * id * id * or ; id * id * and ; id * id * turn ; id * then ; and by simp(+nodefs, +nobound, not_not, over_and, dup.and, dup.not, dup.same, dup.then, copy_assoc)
+  = same * same * same * same * same * copy * same * same * same ; id * id * id * sw[2, 0, 1] * sw[1, 2, 0] * id ; id * id * id * and * id * id * id * copy * id ; id * id * sw * sw[3, 0, 1, 2] * id * id ; id * then * id * and * id * id * and ; id * id * then * id * then ; id * id * not * id * not ; id * id * or * copy ; id * id * id * id * not ; id * id * id * or ; id * id * and ; id * id * turn ; id * then ; and by simp(+nodefs, +nobound, and.turned_def, or.turned_def, copy.turned_def, dup.same, dup.then, not_not, over_and, dup.and, dup.not, copy_assoc)
   = same * same * same * copy * same * same * same ; id * id * sw * sw * id * id ; id * id * and * id * and * id ; id * then * then * id ; id * id * not * id ; id * id * turn * id ; id * id * or ; id * then ; and.turned by simp(+nodefs, +nobound, copy_del_r, excluded, and_all, turn_or, turn_same, drop.and, drop.not, drop.same, drop.then, and.turned_is)
   = same * same * same * same * copy * same * same * same * same ; id * id * sw[2, 0, 1] * sw[1, 2, 0] * id * id ; id * id * and * id * id * copy * copy * id * id ; id * sw * sw[4, 0, 1, 2, 3] * sw * id ; then * id * and * id * id * id * id * and ; id * then * id * id * id * then ; id * not * id * id * or ; id * turn * id * and ; id * or * id ; then * id ; and by simp(+nodefs, +nobound, copy_del_r, and_or, drop.and, drop.same, drop.then, and.turned_def)
   = same * same * same * same * same * same * copy.turned * same * same * same * same ; id * id * id * id * sw[2, 0, 1] * sw * id * id * id ; id * id * id * id * copy * id * id * id * and * id * id ; sw[2, 1, 0] * sw[2, 0, 1] * sw[2, 1, 0] * id * id * id ; id * id * id * and * copy.turned * id * id * then * id * id ; id * sw[3, 0, 1, 2] * sw * id * sw[1, 2, 0] ; id * and * then * id * and * id * or.turned ; then * not * then * and ; id * turn * id * id ; then * id * id ; or.turned * id ; and.turned by simp(+nodefs, +nobound, then_or_right, then_same, copy.turned_is, dup.and, dup.same, dup.then, and.turned_is, or.turned_is, copy_assoc)

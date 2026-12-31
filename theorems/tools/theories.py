@@ -20,6 +20,18 @@ def statements(path):
         return re.findall(STATED, f.read())
 
 
+def known(text, seen):
+    """the statements of the known theorems that this text imports, and the rules of those that they build on"""
+    out = []
+    for m in re.findall(r'(?m)^import granted\.(\S+)', text):
+        if m not in seen:
+            seen.add(m)
+            with open(os.path.join(ROOT, 'granted', m + '.chyp')) as f:
+                inside = f.read()
+            out += [x for x in known(inside, seen) if x[0] != 'def'] + re.findall(STATED, inside)
+    return out
+
+
 class NoTerm(Exception):
     pass
 
@@ -71,7 +83,7 @@ class Theory(dict):
         for f in 'given', 'says':
             with open(path(f)) as x:
                 text = x.read()
-            mine[f] = [s for m in re.findall(r'(?m)^import granted\.(\S+)', text) for s in statements(os.path.join(ROOT, 'granted', m + '.chyp'))] + re.findall(STATED, text)
+            mine[f] = known(text, set()) + re.findall(STATED, text)
             if f == 'given':
                 on = [m.replace('.', '/') for m in re.findall(r'(?m)^import (\S+)\.given', text)]
                 about = re.findall(r'(?m)\A(?:#.*\n)*', text)[0]

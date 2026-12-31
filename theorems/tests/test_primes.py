@@ -50,22 +50,30 @@ def last(f, v):
     return next((n for n in good if at(f, n + 1) != v), min(good, default=1))
 
 
+def least(f, v):
+    """the least number where f is v, or any number"""
+    return next((n for n in range(1, 200) if at(f, n) == v), 1)
+
+
+def rest(x, y):
+    return x % y or y
+
+
 def bezout(x, y):
     """u and v above 0 with x u = y v + gcd(x, y)"""
-    u = next(u for u in range(1, y + 1) if (x * u - math.gcd(x, y)) % y == 0)
-    while x * u <= math.gcd(x, y): u += y
-    return u, (x * u - math.gcd(x, y)) // y
+    return next((u, v) for u in range(1, 2 * y + 1) if (v := (x * u - math.gcd(x, y)) // y) > 0 and x * u == y * v + math.gcd(x, y))
 
 
-NUMBERS = {'at': at, 'last': last, 'up': lambda x, y: bezout(x, y)[0], 'down': lambda x, y: bezout(x, y)[1], 'multiple_at': lambda x, z: lambda y: math.gcd(x, x * y + z),
-           'part_at': lambda x: lambda y: math.gcd(x, x ** y), 'mers_at': lambda x: lambda y: math.gcd(2 ** x - 1, 2 ** (x * y) - 1),
+# a test is 1 for yes and 2 for no, and choice takes everything else for no
+NUMBERS = {'choice': lambda a, x, y: x if a == 1 else y, 'alike': lambda x, y: 1 if x == y else 2, 'holds': lambda: 1, 'fails': lambda: 2, 'at': at, 'last': last, 'least': least, 'times': lambda x, y: (x + y - rest(x, y)) // y, 'remainder': rest, 'short': lambda x, y: y - x % y,
+           'up': lambda x, y: bezout(x, y)[0], 'down': lambda x, y: bezout(x, y)[1], 'part_at': lambda x: lambda y: math.gcd(x, x ** y), 'mers_at': lambda x: lambda y: math.gcd(2 ** x - 1, 2 ** (x * y) - 1),
            'fermat_at': lambda n: lambda x: math.gcd(factor(n), x ** factor(n) + (factor(n) - 1) * x), 'apart_at': lambda x, y: lambda z: when(math.gcd(x, y), 1, math.gcd(x ** z, y), 1),
-           'mul': lambda a, b: a * b, 'gcd': math.gcd, 'over': lambda a, b: a // b if a % b == 0 else 9, 'n_1': lambda: 1, 'add': lambda a, b: a + b, 'when': when, 'factor': factor,
-           'pow': lambda a, b: a ** b, 'less': lambda a: max(a - 1, 1), 'mers': lambda n: 2 ** n - 1, 'two': lambda: 2, 'seven': lambda: 7, 'eighth': lambda n: n % 8 or 8, 'part': part, 'where': where, 'core': core}
+           'product': lambda a, b: a * b, 'gcd': math.gcd, 'over': lambda a, b: a // b if a % b == 0 else 9, 'one': lambda: 1, 'plus': lambda a, b: a + b, 'when': when, 'factor': factor,
+           'power': lambda a, b: a ** b, 'less': lambda a: max(a - 1, 1), 'mers': lambda n: 2 ** n - 1, 'two': lambda: 2, 'seven': lambda: 7, 'eighth': lambda n: n % 8 or 8, 'part': part, 'where': where, 'core': core}
 
 
-@pytest.mark.parametrize('module', ['logic.when.given', 'logic.when.says', 'numbers.divisors.given', 'numbers.divisors.says', 'numbers.primes.given', 'numbers.primes.says',
-                                    'granted.gcd_lcm', 'numbers.induction.given', 'numbers.induction.says', 'granted.bezout', 'granted.power_of_sum', 'numbers.powers.given', 'numbers.powers.says',
+@pytest.mark.parametrize('module', ['granted.if_then_else', 'logic.when.says', 'granted.positive_numbers', 'granted.common_divisor', 'granted.induction', 'granted.least_number', 'numbers.divisors.given', 'numbers.divisors.says', 'numbers.primes.given', 'numbers.primes.says',
+                                    'granted.exponents', 'granted.polynomials', 'numbers.induction.says', 'granted.remainder', 'granted.bezout', 'granted.power_of_sum', 'numbers.powers.given', 'numbers.powers.says',
                                     'granted.square_of_two', 'primes.mersenne.given', 'primes.mersenne.says',
                                     'granted.factorization', 'granted.square_part', 'primes.factorization.given', 'primes.factorization.says'])
 def test_numbers(module):
@@ -77,20 +85,113 @@ def test_numbers(module):
             assert holds(known[name], list(given), NUMBERS, known), (name, given)
 
 
+def rounds(m, k, s):
+    while k > 0: k, s = k - 1, (s * s - 2) % m if m else 0
+    return s
+
+
+# the boxes for whole numbers, 0 and those below it too. whole(x) is the number x itself
+WHOLE = {'whole': lambda x: x, 'mul': lambda a, b: a * b, 'add': lambda a, b: a + b, 'sub': lambda a, b: a - b, 'mod': lambda a, b: a % b if b else 0, 'lt': lambda a, b: int(a < b),
+         'ite': lambda c, x, y: x if c else y, 'n_0': lambda: 0, 'n_1': lambda: 1, 'n_2': lambda: 2, 'n_4': lambda: 4, 'pow': lambda p: 2 ** p, 'rounds': rounds,
+         'is_prime': lambda n: int(n > 1 and all(n % d for d in range(2, n)))}
+
+
 def test_lucas_lehmer():
-    """on whole numbers, 0 and some below it too, with the test really done; and the primes 2^p - 1 that it finds are the known ones"""
-    def rounds(m, k, s):
-        while k > 0: k, s = k - 1, (s * s - 2) % m if m else 0
-        return s
-    box = {**NUMBERS, 'factor': lambda n: factor(n) if n > 1 else 2, 'n_0': lambda: 0, 'n_2': lambda: 2, 'n_4': lambda: 4, 'ite': lambda c, x, y: x if c else y, 'lt': lambda a, b: int(a < b),
-           'sub': lambda a, b: a - b, 'mod': lambda a, b: a % b if b else 0, 'pow': lambda p: 2 ** p, 'is_prime': lambda n: int(n > 1 and all(n % d for d in range(2, n))), 'rounds': rounds}
-    known = rules('primes.lucas_lehmer.given', 'primes.lucas_lehmer.says')
-    for name in tried('granted.lucas_lehmer') + tried('primes.lucas_lehmer.given') + tried('primes.lucas_lehmer.says'):
-        n = len(known[name].lhs.inputs())
-        for given in itertools.product(range(-1 if n < 2 else 0, 14 if n < 3 else 5), repeat=n):
-            if n > 0 and given[0] < 0 and any('mersenne' == known[name].lhs.edge_data(e).value for e in known[name].lhs.edges()): continue
-            assert holds(known[name], list(given), box, known), (name, given)
+    """the known theorem on whole numbers, 0 too, with the test really done; what is said of 1, 2, 3 ... on those; and the primes 2^p - 1 that it finds are the known ones"""
+    box = {**NUMBERS, **WHOLE, 'sigma': functools.cache(sigma), 'factor': functools.cache(factor)}
+    for modules, first in ((('granted.lucas_lehmer',), 0), (('numbers.whole.given', 'numbers.whole.says', 'primes.lucas_lehmer.given', 'primes.lucas_lehmer.says'), 1)):
+        known = rules(*modules)
+        for name in itertools.chain(*map(tried, modules)):
+            n = len(known[name].lhs.inputs())
+            for given in itertools.product(range(first, {0: 2, 1: 13, 2: 9}.get(n, 5)), repeat=n):
+                assert holds(known[name], list(given), box, known), (name, given)
     assert [p for p in range(2, 32) if value(known['lucas_def'].rhs, [p], box, known) == [0]] == [3, 5, 7, 13, 17, 19, 31]          # 2 is the known exception of the other half
+
+
+# ------------------------------------------------------------ Pocklington and Proth
+def bad(a, q, r):
+    """a prime that divides q for which a^((n - 1) / p) - 1 has a factor in common with n = q r + 1, or any prime"""
+    n = q * r + 1
+    return next((p for p in range(2, q + 1) if q % p == 0 and factor(p) == p and math.gcd(a ** (q * r // p) - 1, n) != 1), 2)
+
+
+PROTH = {**NUMBERS, 'bad': bad, 'factor': functools.cache(factor)}
+
+
+def test_pocklington():
+    """for every n below 90, however n - 1 is cut in two, and some a. It says of numbers that they are prime, and without n <= q^2 it would be wrong"""
+    known, found = rules('granted.pocklington'), set()
+    rule = known['pocklington']
+    for n in range(2, 90):
+        for q in (q for q in range(1, n) if (n - 1) % q == 0):
+            r = (n - 1) // q
+            for a in range(1, 14):
+                passes = a ** (n - 1) % n == 1 and math.gcd(a ** ((n - 1) // factor(bad(a, q, r))) - 1, n) == 1 and q > r
+                found |= {n} if passes else set()
+                assert holds(rule, [q, r, max(q - r, 1), a], PROTH, known), (n, q, a)
+    assert found == {n for n in range(3, 90) if factor(n) == n}
+    assert any(a ** (n - 1) % n == 1 and math.gcd(a ** ((n - 1) // 2) - 1, n) == 1 and factor(n) != n for n in range(3, 2000, 4) for a in range(2, 14))           # q = 2
+
+
+def test_proth():
+    known = rules('primes.proth.given', 'primes.proth.says')
+    r = random.Random(3)
+    for name in tried('primes.proth.given') + tried('primes.proth.says'):
+        n = len(known[name].lhs.inputs())
+        few = itertools.product(range(1, {0: 2, 1: 40, 2: 12, 3: 6, 4: 4}.get(n, 3)), repeat=n) if n < 7 else ()
+        for given in itertools.chain(few, ([r.randrange(1, 4) for _ in range(n)] for _ in range(100))):
+            assert holds(known[name], list(given), PROTH, known), (name, given)
+    is_prime = lambda n: all(n % d for d in range(2, math.isqrt(n) + 1))
+    for e, k in ((e, k) for e in range(1, 8) for k in range(1, 2 ** e, 2)):
+        n = 2 ** e * k + 1
+        assert any(pow(a, n // 2, n) == n - 1 for a in range(2, 60)) == is_prime(n), n
+
+
+def test_proth_as_a_program_runs_it():
+    """the theorem with is_prime, lt and power_mod, on numbers, and that it says "prime" of 13 and not only "nothing to say\""""
+    known, r = rules('primes.proth_test.given', 'primes.proth_test.says'), random.Random(4)
+    box = {**PROTH, **WHOLE, 'power_mod': pow, 'gap': lambda x, y: max(y - x, 1)}
+    for name in tried('primes.proth_test.given') + tried('primes.proth_test.says'):
+        n = len(known[name].lhs.inputs())
+        few = itertools.product(range(1, {0: 2, 1: 40, 2: 12, 3: 6, 4: 4}.get(n, 3)), repeat=n) if n < 7 else ()
+        for given in itertools.chain(few, ([r.randrange(1, 4) for _ in range(n)] for _ in range(100))):
+            assert holds(known[name], list(given), box, known), (name, given)
+    rule = known['proth_test']
+    no = {**box, 'is_prime': lambda n: 0}
+    says = {k * 2 ** e + 1 for e in range(1, 5) for k in range(1, 2 ** e) for a in range(2, 12)
+            if not all(holds(rule, list(g), no, known) for g in itertools.permutations((k, e, a)) if value(rule.lhs, list(g), {**box, 'is_prime': lambda n: n}, known) == [k * 2 ** e + 1])}
+    assert {3, 5, 13, 17, 41, 97} <= says and all(factor(n) == n for n in says)
+
+
+# ------------------------------------------------------------ not for machine words
+def test_these_numbers_have_no_largest_one():
+    """The laws are about numbers of any size. On words, where sums and products are cut to some bits, many are false without any 0 in sight, so nobody may take them for `mul` and `add` of a
+    processor. And no granted rule of these theories needs the answer of a division by 0"""
+    known = rules('numbers.divisors.given', 'numbers.divisors.says', 'numbers.primes.given', 'numbers.primes.says')
+    words = {**NUMBERS, 'product': lambda a, b: a * b % 8, 'plus': lambda a, b: (a + b) % 8, 'over': lambda a, b: a // b if b else 0}
+    for name in 'product_gcd', 'over_mul', 'gcd_part', 'euclid', 'next_apart', 'gcd_add':
+        n = len(known[name].lhs.inputs())
+        assert not all(holds(known[name], list(g), words, known) for g in itertools.product(range(1, 8), repeat=n)), name
+    for by_zero in 0, 1, 7:         # over(x, 0) can be anything
+        assert all(holds(known['over_mul'], [x, y], {**NUMBERS, 'over': lambda a, b, z=by_zero: a // b if b else z}, known) for x in range(1, 9) for y in range(1, 9))
+
+
+def test_lucas_lehmer_on_a_machine():
+    """what the test says if its arithmetic is that of 64-bit words. With whole numbers it doesn't matter which sign a remainder has. With products that are cut to 64 bits, without a warning, and
+    the remainder of `idiv`, which has the sign of the number that is divided, it calls numbers prime that are not. byssus's compiled programs stop at such a product"""
+    known = rules('granted.lucas_lehmer')
+    cut = lambda x: (x + 2 ** 63) % 2 ** 64 - 2 ** 63
+    floor, idiv = (lambda a, b: a % b if b else 0), (lambda a, b: a % b if a >= 0 else -(-a % b))
+
+    def passed(keep, mod):
+        def go(m, k, s):
+            while k > 0: k, s = k - 1, mod(keep(keep(s * s) - 2), m)
+            return s
+        return {p for p in range(3, 62) if value(known['lucas_def'].rhs, [p], {**WHOLE, 'mod': mod, 'rounds': go}, known)[0] < 1}
+    primes = {3, 5, 7, 13, 17, 19, 31, 61}
+    assert passed(lambda x: x, floor) == passed(lambda x: x, idiv) == primes
+    assert passed(cut, floor) == primes - {61}
+    assert passed(cut, idiv) - primes == {35, 37, 39, 41, 44, 45, 46, 49, 51, 52, 53, 59}
 
 
 def sigma(n):
@@ -152,7 +253,7 @@ def tables(n):
             p = table(lambda i, j, p=p, loop=loop, k=k: plus(p[i][j], times(times(p[i][k], loop), p[k][j])))
         return table(lambda i, j: plus(p[i][j], unit[i][j]))
     return {'sum': lambda a, b: table(lambda i, j: plus(a[i][j], b[i][j])), 'high': lambda a, b: table(lambda i, j: max(a[i][j], b[i][j])),
-            'join': lambda a, b: table(lambda i, j: functools.reduce(plus, (times(a[i][k], b[k][j]) for k in R))), 'unit': lambda: unit, 'nothing': lambda: table(lambda i, j: 0),
+            'join': lambda a, b: table(lambda i, j: functools.reduce(plus, (times(a[i][k], b[k][j]) for k in R))), 'stay': lambda: unit, 'nothing': lambda: table(lambda i, j: 0),
             'paths': paths, 'on': lambda a: table(lambda i, j: int(i == j and a[i][i] > 0)), 'off': lambda a: table(lambda i, j: int(i == j and a[i][i] == 0)), 'when': when}, table
 
 

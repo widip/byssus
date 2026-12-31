@@ -1,6 +1,6 @@
 # Powers, and 2^n - 1. Fermat's little theorem, and gcd(2^a - 1, 2^b - 1) = 2^gcd(a, b) - 1.
 #
-# pow(X, N) is X^N, less(N) is N - 1 for N > 1, mers(N) is 2^N - 1. Each proof by induction (numbers/induction) has a box ending in _at, a function: at(fermat_at(N), X) is the
+# power(X, N) is X^N, less(N) is N - 1 for N > 1, mers(N) is 2^N - 1. Each proof by induction (numbers/induction) has a box ending in _at, a function: at(fermat_at(N), X) is the
 # claim of Fermat's theorem for the prime factor(N) and the number X.
 import numbers.primes.given
 import numbers.induction.given
@@ -9,62 +9,37 @@ import granted.power_of_sum
 gen less : 1 -> 1
 gen mers : 1 -> 1
 gen two : 0 -> 1
-gen multiple_at : 2 -> 1
 gen part_at : 1 -> 1
 gen mers_at : 1 -> 1
 gen fermat_at : 1 -> 1
 gen apart_at : 2 -> 1
 
 # ------------------------------------------------------------ axioms
-rule dup.pow : pow ; copy = copy * copy ; sw[0, 2, 1, 3] ; pow * pow
-rule drop.pow : pow ; del = del * del
-rule dup.up : up ; copy = copy * copy ; sw[0, 2, 1, 3] ; up * up
-rule drop.up : up ; del = del * del
-rule dup.down : down ; copy = copy * copy ; sw[0, 2, 1, 3] ; down * down
-rule drop.down : down ; del = del * del
-# add(x, y) = add(y, x)
-rule add_turn : add = sw ; add
-# add(add(x, y), z) = add(x, add(y, z))
-rule add_group : add * id ; add = id * add ; add
-# mul(x, add(y, z)) = add(mul(x, y), mul(x, z))
-rule mul_add : id * add ; mul = copy * id * id ; id * sw * id ; mul * mul ; add
-# less(add(x, n_1)) = x
-rule less_add : id * n_1 ; add ; less = id
-# add(less(factor(x)), n_1) = factor(x)
-rule less_prime : factor * n_1 ; less * id ; add = factor
-# pow(x, n_1) = x
-rule pow_one : id * n_1 ; pow = id
-# pow(n_1, x) = n_1
-rule one_pow : n_1 * id ; pow = n_1 * del
-# pow(x, add(y, n_1)) = mul(x, pow(x, y))
-rule pow_next : id * id * n_1 ; id * add ; pow = copy * id ; id * pow ; mul
-# pow(x, add(y, z)) = mul(pow(x, y), pow(x, z))
-rule pow_add : id * add ; pow = copy * id * id ; id * sw * id ; pow * pow ; mul
-# add(mers(x), n_1) = pow(two, x)
-rule mers_add : mers * n_1 ; add = two * id ; pow
-# mers(n_1) = n_1
-rule mers_one : n_1 ; mers = n_1
+rule dup.power : power ; copy = copy * copy ; sw[0, 2, 1, 3] ; power * power
+rule drop.power : power ; del = del * del
+# less(plus(x, one)) = x
+rule less_add : id * one ; plus ; less = id
+# when(x, one, one, plus(less(x), one)) = x
+rule less_is : one * one * one * copy ; id * id * sw * id ; id * id * id * id * less ; id * sw * sw ; id * id * id * plus ; sw * id * id ; when = id
+# plus(mers(x), one) = power(two, x)
+rule mers_add : mers * one ; plus = two * id ; power
+# mers(one) = one
+rule mers_one : one ; mers = one
 # the claims that are proved by induction
-# at(multiple_at(x, z), y) = gcd(x, add(mul(x, y), z))
-rule multiple_is : multiple_at * id ; at = id * sw ; copy * id * id ; id * mul * id ; id * add ; gcd
-# at(part_at(x), y) = gcd(x, pow(x, y))
-rule part_is : part_at * id ; at = copy * id ; id * pow ; gcd
-# at(mers_at(x), y) = gcd(mers(x), mers(mul(x, y)))
-rule mers_is : mers_at * id ; at = copy * id ; mers * mul ; id * mers ; gcd
-# at(apart_at(x, y), z) = when(gcd(x, y), n_1, gcd(pow(x, z), y), n_1)
-rule apart_is : apart_at * id ; at = n_1 * copy * n_1 * copy * id ; id * id * sw[2, 1, 0] * sw ; id * gcd * id * pow * id ; sw * id * id * id ; id * id * id * gcd ; id * id * sw ; when
-# at(fermat_at(n), x) = gcd(factor(n), add(pow(x, factor(n)), mul(less(factor(n)), x)))
-rule fermat_is : fermat_at * id ; at = copy * copy ; factor * copy * id * id ; id * id * sw * id ; id * factor * id * factor * id ; id * sw * id * id ; id * pow * less * id ; id * id * mul ; id * add ; gcd
+# at(part_at(x), y) = gcd(x, power(x, y))
+rule part_is : part_at * id ; at = copy * id ; id * power ; gcd
+# at(mers_at(x), y) = gcd(mers(x), mers(product(x, y)))
+rule mers_is : mers_at * id ; at = copy * id ; mers * product ; id * mers ; gcd
+# at(apart_at(x, y), z) = when(gcd(x, y), one, gcd(power(x, z), y), one)
+rule apart_is : apart_at * id ; at = one * copy * one * copy * id ; id * id * sw[2, 1, 0] * sw ; id * gcd * id * power * id ; sw * id * id * id ; id * id * id * gcd ; id * id * sw ; when
+# at(fermat_at(n), x) = gcd(factor(n), plus(power(x, factor(n)), product(less(factor(n)), x)))
+rule fermat_is : fermat_at * id ; at = copy * copy ; factor * copy * id * id ; id * id * sw * id ; id * factor * id * factor * id ; id * sw * id * id ; id * power * less * id ; id * id * product ; id * plus ; gcd
 
 # ------------------------------------------------------------ values can be copied and erased
-rule dup.less : less ; copy = copy ; less * less
-rule drop.less : less ; del = del
 rule dup.mers : mers ; copy = copy ; mers * mers
 rule drop.mers : mers ; del = del
 rule dup.two : two ; copy = two * two
 rule drop.two : two ; del = id0
-rule dup.multiple_at : multiple_at ; copy = copy * copy ; sw[0, 2, 1, 3] ; multiple_at * multiple_at
-rule drop.multiple_at : multiple_at ; del = del * del
 rule dup.part_at : part_at ; copy = copy ; part_at * part_at
 rule drop.part_at : part_at ; del = del
 rule dup.mers_at : mers_at ; copy = copy ; mers_at * mers_at
@@ -73,3 +48,5 @@ rule dup.fermat_at : fermat_at ; copy = copy ; fermat_at * fermat_at
 rule drop.fermat_at : fermat_at ; del = del
 rule dup.apart_at : apart_at ; copy = copy * copy ; sw[0, 2, 1, 3] ; apart_at * apart_at
 rule drop.apart_at : apart_at ; del = del * del
+rule dup.less : less ; copy = copy ; less * less
+rule drop.less : less ; del = del

@@ -4,50 +4,68 @@
 A theorem with no proof of ours is open work. The groups say who has read the original source, a paper or a book. Where nobody has, the statement
 comes from a formal proof elsewhere, or from another text: the line `Checked` of the file says which.
 
-## The original source was read (4)
+## The original source was read (7)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
-| [`division`](division.chyp) | division with remainder | 4 | proved | none | yes |
+| [`division`](division.chyp) | division with remainder | 2 | proved | none | yes |
+| [`ending`](ending.chyp) | a typed lambda calculus with rules ends, if each rule calls its function only on something smaller (Blanqui, 2018, Theorem 1) | 1 | proved | none | none named |
+| [`extension`](extension.chyp) | sign extension and zero extension keep the number | 2 | proved | none | yes |
 | [`invariant_weight`](invariant_weight.chyp) | the von Mangoldt weight is not changed by the von Mangoldt chain | 2 | proved | none | none named |
 | [`mangoldt_sum`](mangoldt_sum.chyp) | the von Mangoldt function adds up to the logarithm | 1 | proved | none | yes |
+| [`remainder`](remainder.chyp) | division with remainder, for the numbers 1, 2, 3 ... | 2 | proved | none | yes |
 | [`weight_size`](weight_size.chyp) | the von Mangoldt weight is close to 1/(n log n) | 3 | proved | none | none named |
 
-## The original source was only read through a summary (8)
+## The original source was only read through a summary (7)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
 | [`elimination`](elimination.chyp) | variable elimination | 1 | proved | only of what terms/rounds takes from it (next_same), from ten other laws about substitutions: `known/` in the proofs download | none named |
 | [`fewer_variables`](fewer_variables.chyp) | filling in a term for a variable uses the variable up | 2 | proved | yes: `unification/variables`, about 170 steps, in `known/` of the proofs download | yes |
 | [`first_difference`](first_difference.chyp) | the first difference of two terms (Robinson's disagreement set) | 6 | proved | yes, of all six: `unification/first`, 450 steps, in `known/` of the proofs download | none named |
-| [`gcd_lcm`](gcd_lcm.chyp) | the numbers with "divides" are a distributive lattice, and products respect it | 4 | proved | ours, from the laws of numbers/divisors, 272 steps: `known/` in the proofs download | yes |
 | [`occurs_check`](occurs_check.chyp) | the occurs check | 1 | proved | yes: `unification/filling`, about 100 steps, in `known/` of the proofs download | yes |
 | [`presburger`](presburger.chyp) | Presburger's theorem (the arithmetic of whole numbers with sums and order, without products) | 14 | proved | yes, of all of them, from three laws and those of adding and taking away: `unification/order`, 152 steps, in `known/` of the proofs download | none named |
 | [`solved_form`](solved_form.chyp) | a solution goes through the equations that it solves | 1 | proved | yes: `unification/filling`, about 100 steps, in `known/` of the proofs download | yes |
 | [`unification`](unification.chyp) | the unification theorem | 2 | proved | none | yes |
 
-## Nobody has read the original source for this (12)
+## Nobody has read the original source for this (19)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
-| [`bezout`](bezout.chyp) | Bezout's identity | 1 | proved | none | yes |
+| [`bezout`](bezout.chyp) | Bezout's identity | 1 | proved | yes: `numbers/bezout` in `known/` of the proofs download | yes |
 | [`composition`](composition.chyp) | composition of substitutions | 1 | proved | yes: `unification/substitutions`, about 300 steps, in `known/` of the proofs download | yes |
+| [`confluence`](confluence.chyp) | orthogonal higher-order rewrite systems are confluent (Nipkow, 1993; for combinatory reduction systems Klop, 1980) | 1 | proved | none | none named |
 | [`enumeration`](enumeration.chyp) | the enumeration theorem (there is a universal program) | 1 | proved | none | yes |
-| [`factorization`](factorization.chyp) | the fundamental theorem of arithmetic | 3 | proved | none | yes |
+| [`exponents`](exponents.chyp) | a number is known by the exponents of its primes, and gcd, lcm and products are min, max and + of them | 28 | proved | yes, of nearly all: `numbers/divisors` and `granted/gcd_lcm` in `known/` of the proofs download | yes |
+| [`factorization`](factorization.chyp) | the fundamental theorem of arithmetic | 6 | proved | none | yes |
+| [`if_then_else`](if_then_else.chyp) | the axioms of "if a then x else y" with a test for equality are complete (Jackson and Stokes) | 15 | proved | none | none named |
 | [`lucas_lehmer`](lucas_lehmer.chyp) | the Lucas-Lehmer test, the half that says "is prime" | 2 | proved | none | yes |
 | [`no_occurrence`](no_occurrence.chyp) | a variable that is not in a term | 2 | proved | yes: `unification/filling` and `unification/variables`, in `known/` of the proofs download | yes |
+| [`pocklington`](pocklington.chyp) | Pocklington's criterion | 1 | proved | none | yes |
+| [`polynomials`](polynomials.chyp) | polynomials that are equal have equal values | 21 | proved | yes: `numbers/bezout`, `numbers/powers` and `primes/perfect` in `known/` of the proofs download | yes |
+| [`program_operations`](program_operations.chyp) | programs can be put together by a program | 9 | proved | none | yes |
 | [`rogers`](rogers.chyp) | Rogers's fixed-point theorem | 1 | proved | none | yes |
 | [`smn`](smn.chyp) | the s-m-n theorem, for one parameter and one input | 3 | proved | none | yes |
+| [`spiders`](spiders.chyp) | relations are a special commutative Frobenius algebra | 9 | proved | none | none named |
 | [`square_of_two`](square_of_two.chyp) | when 2 is a square modulo a prime (the second supplement to quadratic reciprocity) | 1 | proved | none | yes |
 | [`star`](star.chyp) | three laws of star, from regular expressions and relations | 3 | proved | ours, from the axioms of relations/repeat, 795 steps: `known/` in the proofs download (turn_star, star_open, denesting) | yes |
 | [`sum_of_divisors`](sum_of_divisors.chyp) | the sum of the divisors of a number | 5 | proved | none | yes |
 | [`truth_tables`](truth_tables.chyp) | completeness of propositional logic (truth tables) | 77 | proved | yes, of all of them, in `known/` of the proofs download, by asking one condition after another | none named |
 
-## No original source is named: it follows from another theorem (2)
+## No original source is named: it follows from another theorem (11)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
+| [`basic_programs`](basic_programs.chyp) | some functions are computable | 4 | proved | none | yes |
+| [`common_divisor`](common_divisor.chyp) | the step of Euclid's algorithm | 2 | proved | none | yes |
+| [`induction`](induction.chyp) | induction over the numbers 1, 2, 3 ... | 2 | proved | none | yes |
+| [`least_number`](least_number.chyp) | the least number principle | 2 | proved | none | yes |
+| [`positive_numbers`](positive_numbers.chyp) | laws of sums, products and powers of the numbers 1, 2, 3 ... | 10 | proved | none | yes |
 | [`power_of_sum`](power_of_sum.chyp) | the power p of a sum, modulo a prime p | 1 | proved | none | yes |
+| [`powers_of_two`](powers_of_two.chyp) | 2^(m + n) = 2^m 2^n | 1 | proved | none | yes |
+| [`program_control`](program_control.chyp) | programs with a choice and programs that repeat can be made by a program | 6 | proved | none | yes |
 | [`square_part`](square_part.chyp) | every number is a square times a number without square factors, in only one way | 3 | proved | none | yes |
+| [`sums`](sums.chyp) | laws of sums and products | 6 | proved | none | yes |
+| [`whole_numbers`](whole_numbers.chyp) | the whole numbers are a ring | 6 | proved | none | yes |
 
-26 files with 145 rules. 11 have a proof of ours, at least in part.
+44 files with 270 rules. 13 have a proof of ours, at least in part.

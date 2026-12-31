@@ -6,6 +6,55 @@ rewrite copy.turned_is : copy.turned
   = copy ; sw by copy.turned_def
   = copy by copy_comm
 
+rewrite dup.when : when ; copy
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; when * when by simp(+nodefs, +nobound, when_def, dup.alike, dup.choice)
+rewrite drop.when : when ; del
+  = del * del * del * del by simp(+nodefs, +nobound, when_def, drop.alike, drop.choice, copy_assoc, copy_del_l, copy_del_r)
+
+# when(x, x, y, z) = y
+rewrite when_same : copy * id * id ; when
+  = del * id * del by simp(+nodefs, +nobound, when_def, alike_same, choice_holds)
+
+# when(x, y, z, z) = z
+rewrite when_both : id * id * copy ; when
+  = del * del * id by simp(+nodefs, +nobound, when_def, choice_both, drop.alike)
+
+# when(x, y, x, z) = when(x, y, y, z)
+rewrite when_use : copy * id * id ; id * sw * id ; when
+  = copy * id * id ; id * sw * id ; alike * id * id ; choice by when_def
+  = sw * id ; id * copy * id ; alike * id * id ; choice by -alike_turn
+  = sw * id ; copy * copy * id ; id * sw * id * id ; alike * id * id * id ; copy * id * id * id ; id * choice * id ; choice by simp(+nodefs, +nobound, copy_del_r, alike_use, dup.alike, copy_assoc)
+  = id * copy * id ; sw * id * id ; alike * id * id ; choice by simp(+nodefs, +nobound, copy_del_r, choice_yes)
+  = id * copy * id ; alike * id * id ; choice by alike_turn
+  = id * copy * id ; when by -when_def
+
+# when(x, y, when(x, y, z, w), v) = when(x, y, z, v)
+rewrite when_yes : copy * copy * id * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = alike * id * id * id ; copy * id * id * id ; id * choice * id ; choice by simp(+nodefs, +nobound, when_def, dup.alike)
+  = id * id * id * sw ; when * del by simp(+nodefs, +nobound, when_def, choice_yes)
+
+# when(x, y, z, when(x, y, w, v)) = when(x, y, z, v)
+rewrite when_no : copy * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * id * when ; when
+  = alike * id * id * id ; copy * id * id * id ; id * sw * id * id ; id * id * choice ; choice by simp(+nodefs, +nobound, when_def, dup.alike)
+  = id * id * id * sw ; when * del by simp(+nodefs, +nobound, when_def, choice_no)
+
+# when(x, y, z, w) = when(y, x, z, w)
+rewrite when_turn : when
+  = alike * id * id ; choice by when_def
+  = sw * id * id ; alike * id * id ; choice by -alike_turn
+  = sw * id * id ; when by -when_def
+
+# when(x, y, when(z, w, v, a), when(z, w, b, c)) = when(z, w, when(x, y, v, b), when(x, y, a, c))
+rewrite when_when : id * id * id * sw * id * id * id ; id * id * copy * id * copy * id * id * id ; id * id * id * sw[2, 1, 4, 0, 3] * id * id ; id * id * when * when ; when
+  = alike * alike * id * id * id * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * choice * choice ; choice by simp(+nodefs, +nobound, when_def, dup.alike)
+  = sw[2, 3, 0, 1] * id * sw * id ; alike * alike * id * id * id * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * choice * choice ; choice by choice_turn
+  = sw[2, 3, 0, 1] * id * sw * id ; id * id * copy * copy * id * id * id * id ; id * id * id * sw[1, 3, 4, 0, 2] * id * id ; id * id * when * when ; when by simp(+nodefs, +nobound, when_def, dup.alike)
+
+# when(when(x, y, z, w), when(x, y, v, a), b, c) = when(x, y, when(z, v, b, c), when(w, a, b, c))
+rewrite when_asked : id * sw * id * id * id * id * id ; copy * id * copy * id * id * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id * id * id ; when * when * id * id ; when
+  = alike * id * id * id * id * id * id ; copy * id * id * id * id * id * id ; id * sw[1, 2, 0] * id * id * id * id ; choice * choice * id * id ; alike * id * id ; choice by simp(+nodefs, +nobound, when_def, dup.alike)
+  = id * id * id * sw * sw * id ; id * id * id * id * id * copy * id * copy ; id * id * id * id * sw[1, 4, 0, 3, 2] * id ; id * id * when * when ; when by simp(+nodefs, +nobound, when_def, alike_choice, choice_asked)
+
 # when(x, y, y, z) = when(y, x, x, z)
 rewrite when_turned : id * copy * id ; when
   = copy * id * id ; id * sw * id ; when by -when_use
@@ -13,10 +62,12 @@ rewrite when_turned : id * copy * id ; when
 
 # when(when(x, y, z, w), w, v, a) = when(x, y, when(z, w, v, a), v)
 rewrite when_else : id * id * id * copy * id * id ; when * id * id * id ; when
-  = id * sw * id * id * id ; copy * id * copy * copy * id * id ; id * sw[2, 1, 4, 0, 3] * id * id * id ; when * id * id * copy * id * id ; id * when * id * id ; when by simp(+nodefs, +nobound, copy_del_r, when_both)
-  = id * id * id * copy * copy * copy ; id * id * id * id * sw[1, 3, 0, 2] * id ; id * id * id * copy.turned * id * id * id * id * id ; id * id * id * sw[1, 2, 3, 0] * id * id * id ; id * id * when * when ; when by simp(+nodefs, +nobound, copy.turned_is, when_asked, copy_assoc)
-  = id * id * id * copy * copy * copy ; id * id * id * id * sw[1, 3, 0, 2] * id ; id * id * when * copy * id * id ; id * id * id * when ; when by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = id * id * id * id * copy * id ; id * id * id * id * id * sw ; id * id * when * id ; when by simp(+nodefs, +nobound, copy_del_r, when_same)
+  = id * id * sw * id * id ; id * id * copy * id * id * id ; sw[3, 0, 1, 4, 2] * id * id ; id * when * id * id ; when by when_turn
+  = alike * id * copy.turned * id * id ; sw[3, 0, 1, 2] * id * id ; id * choice * id * id ; alike * id * id ; choice by simp(+nodefs, +nobound, when_def, copy.turned_is, copy_assoc)
+  = id * id * sw * id * id ; copy * copy * copy * id * id * id ; id * sw[1, 3, 0, 2] * sw * id * id ; alike * copy * alike * id * id * id * id ; choice * choice * id * id ; alike * id * id ; choice by simp(+nodefs, +nobound, copy.turned_def, copy_del_l, choice_both, drop.alike, copy_assoc)
+  = alike * id * copy * id * id ; id * sw * id * id * id ; copy * id * id * copy * id * id ; id * sw[1, 3, 0, 2] * id * id * id ; choice * choice * id * id ; alike * id * id ; choice by simp(+nodefs, +nobound, dup.alike, copy_assoc)
+  = id * id * sw * id * id ; id * id * id * id * copy * id ; id * id * id * id * id * sw ; id * id * when * id ; when by simp(+nodefs, +nobound, when_def, copy_del_r, alike_choice, alike_same, choice_asked, choice_holds)
+  = id * id * id * id * copy * id ; id * id * id * id * id * sw ; id * id * when * id ; when by when_turn
 
 # when(x, y, y, x) = x
 rewrite when_back : copy * copy ; id * sw[1, 2, 0] ; when

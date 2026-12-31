@@ -1,0 +1,65 @@
+# Terms with holes, and when the left sides of a table of rules get in each other's way. All of it is definitions.
+#
+# hole is a place for any term. app(F, A) is F on A, lam(A, B) is a function: its input's type, and its body. con(C) is a constant.
+# like(P, Q): some term has both forms. As no hole has a name, this is so when they agree wherever neither has a hole.
+# inside(P, Q): P is like some part of Q that is not a hole. below(P, Q): the same, for the parts of Q other than all of it.
+# alone(P, R): P gets in the way of no left side of R, nor they of it. orthogonal(R): no left side gets in the way of another, or of itself further in.
+import logic.boolean.given
+
+gen hole : 0 -> 1
+gen app : 2 -> 1
+gen lam : 2 -> 1
+gen con : 1 -> 1
+gen is : 2 -> 1
+gen like : 2 -> 1
+gen inside : 2 -> 1
+gen below : 2 -> 1
+
+rule like_hole : hole * id ; like = del ; all
+rule like_any : id * hole ; like = del ; all
+rule like_app : app * app ; like = id * sw * id ; like * like ; and
+rule like_lam : lam * lam ; like = id * sw * id ; like * like ; and
+rule like_con : con * con ; like = is
+rule like_app_lam : app * lam ; like = del * del * del * del ; all ; not
+rule like_lam_app : lam * app ; like = del * del * del * del ; all ; not
+rule like_app_con : app * con ; like = del * del * del ; all ; not
+rule like_con_app : con * app ; like = del * del * del ; all ; not
+rule like_lam_con : lam * con ; like = del * del * del ; all ; not
+rule like_con_lam : con * lam ; like = del * del * del ; all ; not
+
+# inside(P, app(A, B)) = or(like(P, app(A, B)), or(inside(P, A), inside(P, B)))
+rule inside_hole : id * hole ; inside = del ; all ; not
+rule inside_con : id * con ; inside = id * con ; like
+rule inside_app : id * app ; inside = (copy ; id * copy) * copy * copy ; sw[0, 3, 5, 1, 4, 2, 6] ; id * app * inside * inside ; like * or ; or
+rule inside_lam : id * lam ; inside = (copy ; id * copy) * copy * copy ; sw[0, 3, 5, 1, 4, 2, 6] ; id * lam * inside * inside ; like * or ; or
+rule below_app : id * app ; below = copy * id * id ; id * sw * id ; inside * inside ; or
+
+# a table of rules is a list. rule(L, R) has the left side L, and R says what it makes of what is in the holes
+gen rule : 2 -> 1
+gen none : 0 -> 1
+gen more : 2 -> 1
+gen alone : 2 -> 1
+gen orthogonal : 1 -> 1
+
+rule alone_none : id * none ; alone = del ; all
+# alone(P, more(rule(L, R), T)) = and(and(not(inside(P, L)), not(inside(L, P))), alone(P, T))
+rule alone_more : id * (rule * id ; more) ; alone = (copy ; id * copy) * copy * del * id ; sw[0, 3, 4, 1, 2, 5] ; (inside ; not) * (inside ; not) * alone ; and * id ; and
+rule orthogonal_none : none ; orthogonal = all
+# orthogonal(more(rule(L, R), T)) = and(and(not(below(L, L)), alone(L, T)), orthogonal(T))
+rule orthogonal_more : rule * id ; more ; orthogonal = (copy ; id * copy) * del * copy ; id * id * id * id * id ; (below ; not) * alone * orthogonal ; and * id ; and
+
+# values can be copied and erased
+rule dup.hole : hole ; copy = hole * hole
+rule drop.hole : hole ; del = id0
+rule dup.app : app ; copy = copy * copy ; sw[0, 2, 1, 3] ; app * app
+rule drop.app : app ; del = del * del
+rule dup.lam : lam ; copy = copy * copy ; sw[0, 2, 1, 3] ; lam * lam
+rule drop.lam : lam ; del = del * del
+rule dup.con : con ; copy = copy ; con * con
+rule drop.con : con ; del = del
+rule drop.like : like ; del = del * del
+rule dup.rule : rule ; copy = copy * copy ; sw[0, 2, 1, 3] ; rule * rule
+rule dup.none : none ; copy = none * none
+rule dup.more : more ; copy = copy * copy ; sw[0, 2, 1, 3] ; more * more
+rule dup.orthogonal : orthogonal ; copy = copy ; orthogonal * orthogonal
+rule drop.orthogonal : orthogonal ; del = del

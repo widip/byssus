@@ -1,6 +1,78 @@
 import weights.flows.given
 
 # ------------------------------------------------------------ values can be copied and erased
+rule dup.weights : weights ; copy = weights * weights
+rule drop.weights : weights ; del = id0
+rule dup.summing : summing ; copy = summing * summing
+rule drop.summing : summing ; del = id0
+rule dup.joining : joining ; copy = joining * joining
+rule drop.joining : joining ; del = id0
+rule dup.highest : highest ; copy = highest * highest
+rule drop.highest : highest ; del = id0
+rule dup.sum : sum ; copy = copy * copy ; sw[0, 2, 1, 3] ; sum * sum
+rule drop.sum : sum ; del = del * del
+rule dup.join : join ; copy = copy * copy ; sw[0, 2, 1, 3] ; join * join
+rule drop.join : join ; del = del * del
+rule dup.high : high ; copy = copy * copy ; sw[0, 2, 1, 3] ; high * high
+rule drop.high : high ; del = del * del
+rule dup.nothing : nothing ; copy = nothing * nothing
+rule drop.nothing : nothing ; del = id0
+rule dup.stay : stay ; copy = stay * stay
+rule drop.stay : stay ; del = id0
+
+# sum(x, y) = sum(y, x)
+rule sum_turn : sum
+  = sw ; sum
+
+# sum(sum(x, y), z) = sum(x, sum(y, z))
+rule sum_group : sum * id ; sum
+  = id * sum ; sum
+
+# sum(x, nothing) = x
+rule sum_nothing : id * nothing ; sum
+  = id
+
+# join(join(x, y), z) = join(x, join(y, z))
+rule join_group : join * id ; join
+  = id * join ; join
+
+# join(x, stay) = x
+rule join_unit : id * stay ; join
+  = id
+
+# join(stay, x) = x
+rule unit_join : stay * id ; join
+  = id
+
+# join(x, nothing) = nothing
+rule join_nothing : id * nothing ; join
+  = nothing * del
+
+# join(nothing, x) = nothing
+rule nothing_join : nothing * id ; join
+  = nothing * del
+
+# join(x, sum(y, z)) = sum(join(x, y), join(x, z))
+rule join_sum : id * sum ; join
+  = copy * id * id ; id * sw * id ; join * join ; sum
+
+# join(sum(x, y), z) = sum(join(x, z), join(y, z))
+rule sum_join : sum * id ; join
+  = id * id * copy ; id * sw * id ; join * join ; sum
+
+# high(x, x) = x
+rule high_same : copy ; high
+  = id
+
+# high(x, y) = high(y, x)
+rule high_turn : high
+  = sw ; high
+
+# high(high(x, y), z) = high(x, high(y, z))
+rule high_group : high * id ; high
+  = id * high ; high
+
+# ------------------------------------------------------------ values can be copied and erased
 rule dup.kept : kept ; copy = copy * copy ; sw[0, 2, 1, 3] ; kept * kept
 rule drop.kept : kept ; del = del * del
 rule dup.again : again ; copy = copy * copy ; sw[0, 2, 1, 3] ; again * again
@@ -22,9 +94,9 @@ rule nothing_high : nothing * id ; high
 rule kept_step : id * copy ; kept * id ; join
   = kept
 
-# sum(apart(x, y), others(x, y)) = unit
+# sum(apart(x, y), others(x, y)) = stay
 rule apart_others : copy * copy ; id * sw * id ; apart * others ; sum
-  = unit * del * del
+  = stay * del * del
 
 # join(apart(x, y), join(join(paths(y), y), apart(x, y))) = nothing
 rule apart_once : copy * copy ; id * sw * id ; apart * id * copy ; id * sw * id ; id * paths * id * copy ; id * id * sw * id ; id * join * apart ; id * join ; join
@@ -38,8 +110,8 @@ rule split : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * apart * id * o
 rule others_less : copy * others ; id * sw ; join * id ; high
   = id * del * del
 
-# high(sum(unit, join(paths(high(x, y)), x)), paths(high(x, y))) = paths(high(x, y))
-rule paths_grow_step : unit * copy * copy ; id * id * sw * id ; id * high * copy * id ; id * paths * id * high ; id * join * paths ; sum * id ; high
+# high(sum(stay, join(paths(high(x, y)), x)), paths(high(x, y))) = paths(high(x, y))
+rule paths_grow_step : stay * copy * copy ; id * id * sw * id ; id * high * copy * id ; id * paths * id * high ; id * join * paths ; sum * id ; high
   = high ; paths
 
 # high(paths(x), paths(high(x, y))) = paths(high(x, y))

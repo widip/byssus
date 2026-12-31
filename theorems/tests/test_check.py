@@ -166,18 +166,18 @@ def test_rules_on_trust_come_through(tmp_path):
 def test_breaking_the_long_proof(tmp_path):
     """Drop one step of a real proof, or change one box in it: refused each time, unless the step was not needed"""
     rng = random.Random(1)
-    lines = open(os.path.join(HERE, 'order/distributive/proof.chyp')).read().split('\n')
+    lines = open(os.path.join(HERE, 'algebra/squares/proof.chyp')).read().split('\n')
     steps = [i for i, l in enumerate(lines) if ' by ' in l and 'copy_swap' not in l]
     refused = 0
     for k in range(12):
         folder = tmp_path / str(k)
-        shutil.copytree(os.path.join(HERE, 'order/distributive'), folder / 'order/distributive')
+        shutil.copytree(os.path.join(HERE, 'algebra/squares'), folder / 'algebra/squares')
         new, i = list(lines), rng.choice(steps)
         changed = re.sub(r'meet|join', lambda m: {'meet': 'join', 'join': 'meet'}[m[0]], new[i].split(' by ')[0], count=1)
         if changed == new[i].split(' by ')[0]:
             changed += ' ; id' if False else ' * id0 ; e'
         new[i] = changed + ' by ' + new[i].split(' by ')[1]
-        (folder / 'order/distributive/proof.chyp').write_text('\n'.join(new))
+        (folder / 'algebra/squares/proof.chyp').write_text('\n'.join(new))
         refused += subprocess.run([sys.executable, TOOL, '--root', str(folder), '--jobs', '1'], capture_output=True).returncode != 0
     assert refused == 12
 
@@ -201,12 +201,13 @@ def test_relations_are_a_model_of_the_axioms():
     from theories import CASES
     rng = random.Random(2)
     pick = lambda: frozenset(p for p in ALL if rng.random() < .5)
-    ops = {**OPS, 'all': lambda: ALL, 'star': star}
+    ops = {**OPS, 'all': lambda: ALL, 'star': star, 'some_joining': lambda: OPS['or'], 'some_composing': lambda: OPS['then'], 'turning': lambda k: k, 'full': lambda k: k, 'unit': lambda k: OPS['same'](),
+           'with': lambda k, a, b: k(a, b)}
 
     def value(text, env):
         text = re.sub(r'\b([a-z_]+)\b(?!\()', r'\1()', text)
-        text = re.sub(r'\b(or|and|not)\b', r'\1_', text)
-        return eval(text, {**{k + '_' * (k in ('or', 'and', 'not')): v for k, v in ops.items()}, **env})
+        text = re.sub(r'\b(or|and|not|with)\b', r'\1_', text)
+        return eval(text, {**{k + '_' * (k in ('or', 'and', 'not', 'with')): v for k, v in ops.items()}, **env})
     lines = lambda t: [l.split(' : ')[1].replace('.', '_').split(' = ') for l in t.split('\n')] if t else []
     for name in CASES.names():
         if not name.startswith(('logic/boolean', 'relations/', 'sets/russell')) or name in ('relations/pairs', 'relations/fixed', 'relations/seen', 'relations/trees', 'relations/tree_induction'):      # see the next tests
@@ -245,7 +246,7 @@ def test_products_with_numbers():
     env = dict(on=lambda m, x: m * x, zero=Fraction(0), add=lambda x, y: x + y, neg=lambda x: -x, halve=lambda x: x / 2, outer=lambda x, y: x * y, at=lambda a, x: a * x,
                use=lambda t, a, b: t * a * b, mul=lambda x, y: x * y)
     for name in 'algebra/group', 'algebra/halving', 'bilinear/tensor', 'bilinear/products':
-        assert not CASES[name].get('defs')
+        assert name == 'algebra/group' or not CASES[name].get('defs')           # its boxes are cases of core/, and here they are the ones below
         for l in (CASES[name]['axioms'].strip() + '\n' + CASES[name]['goals'].strip()).strip().split('\n'):
             a, b = l.split(' : ')[1].split(' = ')
             for _ in range(100):
@@ -278,10 +279,10 @@ def test_axioms_of_sets_on_real_sets():
             out[x].append(y)
         return out
     member = {(i, j) for i, x in enumerate(world) for j, y in enumerate(world) if x in y}
-    env = {**{k + '_' * (k in ('or', 'and', 'not')): v for k, v in ops.items()}, 'all': every, 'member': member}
+    env = {**{k + '_' * (k in ('or', 'and', 'not', 'with')): v for k, v in ops.items()}, 'all': every, 'member': member}
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     from theories import CASES
-    value = lambda text, **more: eval(re.sub(r'\b(or|and|not)\b', r'\1_', text), {**env, **more})
+    value = lambda text, **more: eval(re.sub(r'\b(or|and|not|with)\b', r'\1_', text), {**env, **more})
     # some names are also Python's or the test's: definitions are read in order
     for name in ('relations/inside', 'relations/single', 'sets/extensionality', 'sets/pairs'):
         case = CASES[name]
@@ -319,7 +320,7 @@ def test_pairs_and_programs():
     env['then'] = then
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     from theories import CASES
-    value = lambda text, **more: eval(re.sub(r'\b(or|and|not)\b', r'\1_', text), {**env, **more})
+    value = lambda text, **more: eval(re.sub(r'\b(or|and|not|with)\b', r'\1_', text), {**env, **more})
 
     def define(name):
         for l in CASES[name]['defs'].strip().split('\n'):
@@ -355,7 +356,7 @@ def run(p, x, fuel=400):
     """what the program p gives on x, or None. Programs are 'left', 'right', 'pev', 'same', 'fact', 'twice' and what is made from them"""
     if fuel == 0:
         return None
-    if p in ('left', 'right', 'pev', 'fact') and not isinstance(x, tuple):
+    if p == 'silent' or p in ('left', 'right', 'pev', 'fact') and not isinstance(x, tuple):
         return None
     if p in ('left', 'right'):
         return x[p == 'right']
@@ -413,7 +414,7 @@ def test_programs_from_programs():
            'run': lambda q: {run(*q)} - {None} if isinstance(q, tuple) else set(),
            'then': lambda a, b: lambda x: {z for y in a(x) for z in b(y)}, 'fork': lambda a, b: lambda x: {(u, v) for u in a(x) for v in b(x)},
            'written': lambda p: lambda x: {p}, 'with_first': lambda p, q: (('PEV', p), q), 'then_after': lambda p, q: (('SEQ', p), q), 'side_by_side': lambda p, q: (('BOTH', p), q),
-           'left_code_text': 'left', 'right_code_text': 'right', 'pev_code_text': 'pev'}
+           'left_code_text': 'left', 'right_code_text': 'right', 'pev_code_text': 'pev', 'silent_text': 'silent'}
     env['computes'] = lambda a: env['then'](env['fork'](a, env['same']), env['run'])
     lines = lambda text: dict(l.replace('.', '_').split(' : ') for l in text.split('\n'))
     compose, recursion = CASES['programs/compose'], CASES['programs/recursion']
@@ -552,7 +553,7 @@ def rows(world):
            'all': [full] * size, 'same': [1 << i for i in range(size)], 'left': relation(lambda w: [w[0]] if two(w) else []), 'right': relation(lambda w: [w[1]] if two(w) else [])}
 
     def value(text, **more):
-        return eval(re.sub(r'\b(or|and|not)\b', r'\1_', text), {**env, **more})
+        return eval(re.sub(r'\b(or|and|not|with)\b', r'\1_', text), {**env, **more})
 
     def define(*names):
         for name in names:

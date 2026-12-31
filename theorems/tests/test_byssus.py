@@ -78,7 +78,7 @@ def array(r):
     return r.choice((x, x, x, 7))
 
 
-CUTS = {f'{theory} {law}': e for theory, part in (('numbers/sizes', 'axioms'), ('numbers/sizes', 'defs'), ('numbers/cuts', 'axioms'))
+CUTS = {f'{theory} {law}': e for theory, part in (('numbers/sizes', 'axioms'), ('numbers/sizes', 'defs'), ('numbers/sizes', 'goals'), ('numbers/cuts', 'axioms'))
         for law, e in equations(theory, part).items()}
 
 

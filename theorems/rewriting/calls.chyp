@@ -1,0 +1,224 @@
+# When each rule of a table of typed rules calls its function only on something smaller. All of it is definitions, each by the form of a term.
+#
+# A term is var(N), con(N), app(F, X), and again(N): the constant N once more, on a value that is inside the one it got. kind(N): the type
+# of a constant or a variable. makes(N): no rule starts with N, it is a constructor. before(M, N): M is before N in some fixed order of all names.
+# fair(L, R): the rule L = R is typed, L is a function on variables and at most one constructor, R has only variables of L, constructors, and
+# the function itself, on a smaller value. safe(T): every rule of T is fair. ordered(T): no two rules of T have the same function and constructor.
+import rewriting.patterns
+
+gen in : 1 -> 1
+gen to : 2 -> 1
+gen by : 2 -> 1
+gen out : 1 -> 1
+gen smaller : 1 -> 1
+gen less : 1 -> 1
+gen fits : 2 -> 1
+gen once : 1 -> 1
+gen flat : 1 -> 1
+gen picks : 1 -> 1
+gen end : 1 -> 1
+gen builds : 2 -> 1
+gen part : 2 -> 1
+gen type : 1 -> 1
+gen var : 1 -> 1
+gen kind : 1 -> 1
+gen again : 1 -> 1
+gen well : 1 -> 1
+gen head : 1 -> 1
+gen mark : 1 -> 1
+gen maker : 1 -> 1
+gen makes : 1 -> 1
+gen starts : 1 -> 1
+gen holds : 2 -> 1
+gen known : 2 -> 1
+gen fair : 2 -> 1
+gen safe : 1 -> 1
+gen later : 2 -> 1
+gen before : 2 -> 1
+gen ordered : 1 -> 1
+gen holes : 1 -> 1
+gen drawn : 1 -> 1
+gen put : 0 -> 1
+
+# ---- types. to(A, B): from A to B. by(A, B): the same, and its input is the one whose constructor decides. less(A): a value inside another one of type A
+# in(to(A, B)) = A
+rule in_to : to ; in = id * del
+# in(by(A, B)) = A
+rule in_by : by ; in = id * del
+# out(to(A, B)) = B
+rule out_to : to ; out = del * id
+# out(by(A, B)) = B
+rule out_by : by ; out = del * id
+# smaller(by(A, B)) = to(less(A), B)
+rule smaller_by : by ; smaller = less * id ; to
+# smaller(to(A, B)) = to(A, smaller(B))
+rule smaller_to : to ; smaller = id * smaller ; to
+# fits(A, A) = all
+rule fits_same : copy ; fits = all * del
+# fits(less(A), A) = all
+rule fits_less : copy ; less * id ; fits = all * del
+# is(A, A) = all
+rule is_same : copy ; is = all * del
+# once(to(A, B)) = once(B)
+rule once_to : to ; once = del * once
+# once(by(A, B)) = flat(B)
+rule once_by : by ; once = del * flat
+# flat(to(A, B)) = flat(B)
+rule flat_to : to ; flat = del * flat
+# picks(by(A, B)) = all
+rule picks_by : by ; picks = all * del * del
+# ---- a constructor's inputs: each is of the type that it makes, or of a type that this one is made from
+# end(to(A, B)) = end(B)
+rule end_to : to ; end = del * end
+# builds(to(A, B), S) = and(part(A, S), builds(B, S))
+rule builds_to : to * id ; builds = id * id * copy ; id * sw * id ; part * builds ; and
+# part(A, A) = all
+rule part_same : copy ; part = all * del
+# ---- the type of a term, and if every function in it gets an input that fits
+# type(var(N)) = kind(N)
+rule type_var : var ; type = kind
+# type(con(N)) = kind(N)
+rule type_con : con ; type = kind
+# type(again(N)) = smaller(kind(N))
+rule type_again : again ; type = kind ; smaller
+# type(app(F, X)) = out(type(F))
+rule type_app : app ; type = type * del ; out
+# well(var(N)) = all
+rule well_var : var ; well = all * del
+# well(con(N)) = all
+rule well_con : con ; well = all * del
+# well(again(N)) = all
+rule well_again : again ; well = all * del
+# well(app(F, X)) = and(and(well(F), well(X)), fits(type(X), in(type(F))))
+rule well_app : app ; well = copy * copy ; id * sw * id ; well * well * type * type ; id * id * sw ; and * id * in ; id * fits ; and
+# ---- a left side: a function on variables, and on one constructor on variables, where its type says by
+# head(con(N)) = N
+rule head_con : con ; head = id
+# head(app(F, X)) = head(F)
+rule head_app : app ; head = head * del
+# mark(app(F, var(N))) = mark(F)
+rule mark_var : id * var ; app ; mark = mark * del
+# mark(app(F, con(N))) = N
+rule mark_con : id * con ; app ; mark = del * id
+# mark(app(F, app(P, X))) = head(P)
+rule mark_app : id * app ; app ; mark = del * head * del
+# maker(con(N)) = and(makes(N), builds(kind(N), end(kind(N))))
+rule maker_con : con ; maker = copy ; makes * copy ; id * kind * kind ; id * id * end ; id * builds ; and
+# maker(app(P, var(N))) = maker(P)
+rule maker_app : id * var ; app ; maker = maker * del
+# starts(con(N)) = and(not(makes(N)), once(kind(N)))
+rule starts_con : con ; starts = copy ; makes * kind ; not * once ; and
+# starts(app(F, var(N))) = and(starts(F), is(kind(N), in(type(F))))
+rule starts_var : id * var ; app ; starts = copy * kind ; id * sw ; starts * id * type ; id * id * in ; id * is ; and
+# starts(app(F, con(N))) = and(starts(F), and(picks(type(F)), maker(con(N))))
+rule starts_on_con : id * con ; app ; starts = copy * con ; starts * type * maker ; id * picks * id ; id * and ; and
+# starts(app(F, app(P, X))) = and(starts(F), and(picks(type(F)), maker(app(P, X))))
+rule starts_on_app : id * app ; app ; starts = copy * app ; starts * type * maker ; id * picks * id ; id * and ; and
+# ---- a right side: variables of the left side, constructors, and the function of the left side again
+# holds(con(M), N) = not(all)
+rule holds_con : con * id ; holds = all * del * del ; not
+# holds(var(M), N) = is(M, N)
+rule holds_var : var * id ; holds = is
+# holds(app(F, X), N) = or(holds(F, N), holds(X, N))
+rule holds_app : app * id ; holds = id * id * copy ; id * sw * id ; holds * holds ; or
+# known(L, var(N)) = holds(L, N)
+rule known_var : id * var ; known = holds
+# known(L, con(N)) = maker(con(N))
+rule known_con : id * con ; known = del * con ; maker
+# known(L, again(N)) = is(head(L), N)
+rule known_again : id * again ; known = head * id ; is
+# known(L, app(F, X)) = and(known(L, F), known(L, X))
+rule known_app : id * app ; known = copy * id * id ; id * sw * id ; known * known ; and
+# ---- a table
+# fair(L, R) = and(and(starts(L), well(L)), and(and(well(R), known(L, R)), fits(type(R), type(L))))
+rule fair_is : fair = copy * copy ; starts * copy * well * copy ; id * id * sw * id * id ; id * well * id * copy * id * type ; id * id * id * id * sw * id ; and * id * known * type * id ; id * id * id * sw ; id * and * fits ; id * and ; and
+# safe(none) = all
+rule safe_none : none ; safe = all
+# safe(more(rule(L, R), T)) = and(fair(L, R), safe(T))
+rule safe_more : rule * id ; more ; safe = fair * safe ; and
+# later(L, M) = or(before(head(L), head(M)), and(is(head(L), head(M)), before(mark(L), mark(M))))
+rule later_is : later = copy * copy ; id * sw * id ; head * head * copy * copy ; id * id * id * sw * id ; before * head * head * mark * mark ; id * is * before ; id * and ; or
+# ordered(more(rule(L, R), none)) = all
+rule ordered_one : rule * none ; more ; ordered = all * del * del
+# ordered(more(rule(L, R), more(rule(M, S), T))) = and(later(L, M), ordered(more(rule(M, S), T)))
+rule ordered_more : rule * rule * id ; id * more ; more ; ordered = id * del * copy * id * id ; later * rule * id ; id * more ; id * ordered ; and
+# ---- the same table for rewriting/patterns.chyp, with one more rule: a function on its input
+# holes(var(N)) = hole
+rule holes_var : var ; holes = hole * del
+# holes(con(N)) = con(N)
+rule holes_con : con ; holes = con
+# holes(app(F, X)) = app(holes(F), holes(X))
+rule holes_app : app ; holes = holes * holes ; app
+# drawn(none) = more(rule(app(lam(hole, hole), hole), put), none)
+rule drawn_none : none ; drawn = hole * hole * hole * put * none ; lam * id * id * id ; app * id * id ; rule * id ; more
+# drawn(more(rule(L, R), T)) = more(rule(holes(L), R), drawn(T))
+rule drawn_more : rule * id ; more ; drawn = holes * id * drawn ; rule * id ; more
+
+# values can be copied and erased
+rule dup.in : in ; copy = copy ; in * in
+rule drop.in : in ; del = del
+rule dup.to : to ; copy = copy * copy ; sw[0, 2, 1, 3] ; to * to
+rule drop.to : to ; del = del * del
+rule dup.by : by ; copy = copy * copy ; sw[0, 2, 1, 3] ; by * by
+rule drop.by : by ; del = del * del
+rule dup.out : out ; copy = copy ; out * out
+rule drop.out : out ; del = del
+rule dup.smaller : smaller ; copy = copy ; smaller * smaller
+rule drop.smaller : smaller ; del = del
+rule dup.less : less ; copy = copy ; less * less
+rule drop.less : less ; del = del
+rule dup.fits : fits ; copy = copy * copy ; sw[0, 2, 1, 3] ; fits * fits
+rule drop.fits : fits ; del = del * del
+rule dup.once : once ; copy = copy ; once * once
+rule drop.once : once ; del = del
+rule dup.flat : flat ; copy = copy ; flat * flat
+rule drop.flat : flat ; del = del
+rule dup.picks : picks ; copy = copy ; picks * picks
+rule drop.picks : picks ; del = del
+rule dup.end : end ; copy = copy ; end * end
+rule drop.end : end ; del = del
+rule dup.builds : builds ; copy = copy * copy ; sw[0, 2, 1, 3] ; builds * builds
+rule drop.builds : builds ; del = del * del
+rule dup.part : part ; copy = copy * copy ; sw[0, 2, 1, 3] ; part * part
+rule drop.part : part ; del = del * del
+rule dup.type : type ; copy = copy ; type * type
+rule drop.type : type ; del = del
+rule dup.var : var ; copy = copy ; var * var
+rule drop.var : var ; del = del
+rule dup.kind : kind ; copy = copy ; kind * kind
+rule drop.kind : kind ; del = del
+rule dup.again : again ; copy = copy ; again * again
+rule drop.again : again ; del = del
+rule dup.well : well ; copy = copy ; well * well
+rule drop.well : well ; del = del
+rule dup.head : head ; copy = copy ; head * head
+rule drop.head : head ; del = del
+rule dup.mark : mark ; copy = copy ; mark * mark
+rule drop.mark : mark ; del = del
+rule dup.maker : maker ; copy = copy ; maker * maker
+rule drop.maker : maker ; del = del
+rule dup.makes : makes ; copy = copy ; makes * makes
+rule drop.makes : makes ; del = del
+rule dup.starts : starts ; copy = copy ; starts * starts
+rule drop.starts : starts ; del = del
+rule dup.holds : holds ; copy = copy * copy ; sw[0, 2, 1, 3] ; holds * holds
+rule drop.holds : holds ; del = del * del
+rule dup.known : known ; copy = copy * copy ; sw[0, 2, 1, 3] ; known * known
+rule drop.known : known ; del = del * del
+rule dup.fair : fair ; copy = copy * copy ; sw[0, 2, 1, 3] ; fair * fair
+rule drop.fair : fair ; del = del * del
+rule dup.safe : safe ; copy = copy ; safe * safe
+rule drop.safe : safe ; del = del
+rule dup.later : later ; copy = copy * copy ; sw[0, 2, 1, 3] ; later * later
+rule drop.later : later ; del = del * del
+rule dup.before : before ; copy = copy * copy ; sw[0, 2, 1, 3] ; before * before
+rule drop.before : before ; del = del * del
+rule dup.ordered : ordered ; copy = copy ; ordered * ordered
+rule drop.ordered : ordered ; del = del
+rule dup.holes : holes ; copy = copy ; holes * holes
+rule drop.holes : holes ; del = del
+rule dup.drawn : drawn ; copy = copy ; drawn * drawn
+rule drop.drawn : drawn ; del = del
+rule dup.put : put ; copy = put * put
+rule drop.put : put ; del = id0
+rule drop.is : is ; del = del * del

@@ -1,0 +1,41 @@
+# Theorem: programs with a choice and programs that repeat can be made by a program
+# Says: if f and g are partial computable, so is the function that is f(x) on (yes, x) and g(x) on (no, x), and so is the one that does f again and again: f gives (yes, the next state) to go on, or (no, the answer) to
+#   stop. A program for them is found from programs for f and g by a total computable function.
+# Here: pick and repeat are those two total functions, as relations, with _one, _some and _run as in granted/program_operations. yes.text and no.text are two things that are marks. when(yes) goes from (yes, x) to x.
+#   round and leave go from a program and a state to the program and the next state, or to the answer. loop(round, leave) is any number of rounds and then a way out.
+# Source: it follows from the enumeration theorem and the s-m-n theorem, for both of which see G. A. Kavvos, On the Semantics of Intensionality and Intensional Recursion (2017), section 2.1.1, https://arxiv.org/pdf/1712.09302, since both functions are partial computable in x, f and g together
+# Formal: mathlib, Partrec.sumCasesOn_left, sumCasesOn_right and Partrec.fix, Mathlib/Computability/Partrec.lean, with PFun.fix, Mathlib/Data/PFun.lean, for functions; for programs, with Nat.Partrec.Code.eval_part and smn
+# Original: none named
+# Checked: Partrec.fix, the two about cases and the definition of PFun.fix in mathlib's text, and the two theorems that it follows from. That the program can be found from the others is the usual use of s-m-n, and was not looked up in this form.
+# Kind: proved
+import programs.values.given
+import relations.loops.given
+import granted.program_operations
+
+gen pick : 0 -> 1
+gen repeat : 0 -> 1
+gen yes.text : 0 -> 1
+gen no.text : 0 -> 1
+
+# yes = written(yes.text)
+def yes = yes.text ; written
+# no = written(no.text)
+def no = no.text ; written
+# when(x) = and(right, then(left, then(turn(x), all)))
+def when = right * left * turn * all ; id * id * then ; id * then ; and
+# round = fork(left, then(run, when(yes)))
+def round = left * run * yes ; id * id * when ; id * then ; fork
+# leave = then(run, when(no))
+def leave = run * no ; id * when ; then
+# only(pick) = pick
+rule pick_one : pick ; only = pick
+# then(pick, all) = paired
+rule pick_some : pick * all ; then = paired
+# computes(then(fork(x, y), pick)) = or(and(then(fork(x, when(yes)), run), then(y, all)), and(then(fork(y, when(no)), run), then(x, all)))
+rule pick_run : fork * pick ; then ; computes = yes * run * all * no * copy * run * copy * all ; id * id * sw[2, 5, 0, 1, 4, 6, 3] * id ; when * id * id * then * when * id * id * then ; sw[2, 0, 1] * id * sw[2, 0, 1] * id ; fork * id * id * fork * id * id ; then * id * then * id ; and * and ; or
+# only(repeat) = repeat
+rule repeat_one : repeat ; only = repeat
+# then(repeat, all) = all
+rule repeat_some : repeat * all ; then = all
+# computes(then(x, repeat)) = then(fork(x, same), loop(round, leave))
+rule repeat_run : id * repeat ; then ; computes = id * same * round * leave ; fork * loop ; then

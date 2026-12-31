@@ -103,7 +103,7 @@ def programs():
            'pev_code': constant('pev'), 'repeat': lambda x: {(('REPEAT', x), 0)}}
     env['written'] = constant
     env.update(with_first=lambda p, q: (('PEV', p), q), then_after=lambda p, q: (('SEQ', p), q), side_by_side=lambda p, q: (('BOTH', p), q), either=lambda p, q: (('PICK', p), q),
-               over_and_over=lambda p: (('REPEAT', p), 0), **{k + '_code_text': k for k in ('left', 'right', 'run', 'pev')}, silent_text='silent')
+               over_and_over=lambda p: (('REPEAT', p), 0), **{k + '_code_text': k for k in ('left', 'right', 'run', 'pev')}, silent_text='silent', universal_text='run')
     env['computes'] = lambda a: env['then'](env['fork'](a, env['same']), env['run'])
     return env
 

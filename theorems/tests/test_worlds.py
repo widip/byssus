@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(HERE, 'tools'))
 from theories import CASES, VARIABLES, places
 
 WORLDS = [n for n in CASES.names() if n.startswith('worlds/')]
-lines = lambda t: [l.split(' : ', 1) for l in t.split('\n') if l and '.' not in l]
+lines = lambda t: [l.replace('with(', 'with_(').split(' : ', 1) for l in t.split('\n') if l and '.' not in l]            # with is a word of Python
 
 
 def below(name):
@@ -52,7 +52,7 @@ through = lambda l, p: lambda x: (put(l, first(p((get(l, first(x)), second(x))))
 kept = lambda l: lambda x: (fit(l, first(x)), second(x))
 say = lambda x: (join(first(x), second(x)), None)
 round_ = lambda p, q: lambda x: through(('half', 1), q)(through(('half', 0), p)(x))
-OPS = dict(pair=lambda a, b: (a, b), first=first, second=second, get=get, put=put, fit=fit, join=join, empty='', nothing=None,
+OPS = dict(with_=lambda k, a, b: k(a, b), pair=lambda a, b: (a, b), first=first, second=second, get=get, put=put, fit=fit, join=join, empty='', some_joining=join, joining=join, full=lambda k: k, unit=lambda k: '', nothing=None,
     do=lambda f, a: f(a), after=lambda f, g: lambda a: g(f(a)), stay=lambda a: a, fitted=lambda l: lambda a: fit(l, a),
     pure=lambda f: lambda x: (first(x), f(second(x))), neat=neat, through=through, kept=kept, say=say,
     beside=lambda p: lambda x: (first(p((first(x), first(second(x))))), (second(p((first(x), first(second(x))))), second(second(x)))),
@@ -126,7 +126,7 @@ def told(name):
     for x in [*below(name), name]:
         for name, l in lines(CASES[x]['defs']):
             a, b = l.split(' = ')
-            out[name] = eval(f'lambda {", ".join(re.findall(r"[A-Z]", a))}: {b}', out)
+            out[name] = eval(f'lambda {", ".join(re.findall(r"[A-Z]", a))}: {b}' if '(' in a else b, out)
     return out
 
 
@@ -134,6 +134,7 @@ def told(name):
 def test_axioms_and_theorems_hold_of_real_programs(name):
     rng = random.Random(name)
     for theory in dict.fromkeys([*below(name), name]):
+        if theory.startswith('core/'): continue           # tests/test_core.py has these
         if theory == 'lenses/pairs' and name != 'worlds/steps': continue
         ops = told(theory)
         for law, l in lines(CASES[theory]['axioms']) + lines(CASES[theory]['goals']):

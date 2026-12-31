@@ -128,6 +128,12 @@ class Chain:
         self.now, self.steps = t, self.steps + 1
         self.lines.append(f'  = {t if isinstance(t, str) else draw(t, ())} by {by}')
 
+    def join(self, start):
+        """the steps after the first `start` lines as one step: simp, with all of their rules, those that erase first"""
+        used = [r for l in self.lines[start:] for r in re.sub(r'^simp\(\+nodefs, |\)$', '', l.rsplit(' by ', 1)[1]).split(', ')]
+        self.steps -= len(self.lines) - start - 1
+        self.lines[start:] = [self.lines[-1].rsplit(' by ', 1)[0] + ' by ' + simp(*sorted(used, key=lambda r: r.startswith('dup')))]
+
     def text(self):
         return '\n'.join(self.lines) + '\n'
 
@@ -213,6 +219,7 @@ def trial(p):
             rest = lambda m: ('ite', ('lt', 'n_0', m), more, 'n_0')
             square = f('mul', end, end)
             q.to(f'{D} ; {draw(T, ("d",))}', 'try_round')
+            begun = len(q.lines)
             q.to(('ite', ('lt', N, ('mul', D, D)), 'n_1', rest(('mod', N, D))), simp('dup.' + D))
             q.to(('ite', ('lt', N, n(square)), 'n_1', rest(('mod', N, D))), f.name('mul', end, end))
             past = f('lt', M, square)
@@ -230,6 +237,7 @@ def trial(p):
             q.to(more, 'yes_0')
             f('add', end, 1)
             q.to(('try', n(end + 1)), f.name('add', end, 1))
+            q.join(begun)
             end += 1
         parts.append((q, start, None if done else end))
         if done:
@@ -315,6 +323,7 @@ def lucas(p):
         after = lambda x: ('do', ('sub', K, 'n_1'), x)
         step = ('mod', ('sub', ('mul', S, S), 'n_2'), N)
         c.to(f'{K} * {S} ; {draw(D, ("k", "s"))}', 'do_round')
+        begun = len(c.lines)
         c.to(('ite', ('lt', 'n_0', K), after(step), S), simp('dup.' + S, 'dup.' + K))
         go = f('lt', 0, k)
         c.to(('ite', n(go), after(step), S), f.name('lt', 0, k))
@@ -329,6 +338,7 @@ def lucas(p):
         c.to(('do', n(k2), ('mod', n(less), N)), f.name('sub', sq, 2))
         k, s = k2, f('mod', less, M)
         c.to(('do', n(k), n(s)), f.name('mod', less, M))
+        c.join(begun)
     assert s == 0, f'the test says nothing about 2^{p} - 1'
     lines.append(c.text())
     c = Chain(f'prime_{M}', ('is_prime', N))

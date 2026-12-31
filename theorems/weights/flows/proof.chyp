@@ -1,5 +1,120 @@
 import weights.flows.given
+import core.operations.says
+import core.maps.says
+import core.rings.says
 import logic.when.says
+
+rewrite dup.weights : weights ; copy
+  = weights * weights by simp(+nodefs, +nobound, weights_def, dup.one.in, dup.some_weights)
+rewrite drop.weights : weights ; del
+  = id0 by simp(+nodefs, +nobound, weights_def, drop.one.in, drop.some_weights, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.summing : summing ; copy
+  = summing * summing by simp(+nodefs, +nobound, summing_def, dup.weights, dup.sum.of)
+rewrite drop.summing : summing ; del
+  = id0 by simp(+nodefs, +nobound, summing_def, drop.sum.of, drop.weights, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.joining : joining ; copy
+  = joining * joining by simp(+nodefs, +nobound, joining_def, dup.weights, dup.product.of)
+rewrite drop.joining : joining ; del
+  = id0 by simp(+nodefs, +nobound, joining_def, drop.product.of, drop.weights, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.highest : highest ; copy
+  = highest * highest by simp(+nodefs, +nobound, highest_def, dup.settled, dup.some_high, dup.turning)
+rewrite drop.highest : highest ; del
+  = id0 by simp(+nodefs, +nobound, highest_def, drop.settled, drop.some_high, drop.turning, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.sum : sum ; copy
+  = copy * copy ; id * sw * id ; sum * sum by simp(+nodefs, +nobound, sum_def, dup.summing, dup.with)
+rewrite drop.sum : sum ; del
+  = del * del by simp(+nodefs, +nobound, sum_def, drop.summing, drop.with, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.join : join ; copy
+  = copy * copy ; id * sw * id ; join * join by simp(+nodefs, +nobound, join_def, dup.joining, dup.with)
+rewrite drop.join : join ; del
+  = del * del by simp(+nodefs, +nobound, join_def, drop.joining, drop.with, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.high : high ; copy
+  = copy * copy ; id * sw * id ; high * high by simp(+nodefs, +nobound, high_def, dup.highest, dup.with)
+rewrite drop.high : high ; del
+  = del * del by simp(+nodefs, +nobound, high_def, drop.highest, drop.with, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.nothing : nothing ; copy
+  = nothing * nothing by simp(+nodefs, +nobound, nothing_def, dup.summing, dup.unit)
+rewrite drop.nothing : nothing ; del
+  = id0 by simp(+nodefs, +nobound, nothing_def, drop.summing, drop.unit, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.stay : stay ; copy
+  = stay * stay by simp(+nodefs, +nobound, stay_def, dup.joining, dup.unit)
+rewrite drop.stay : stay ; del
+  = id0 by simp(+nodefs, +nobound, stay_def, drop.joining, drop.unit, copy_assoc, copy_del_l, copy_del_r)
+
+# sum(x, y) = sum(y, x)
+rewrite sum_turn : sum
+  = weights * id * id ; sum.of * id * id ; with by simp(+nodefs, +nobound, sum_def, summing_def)
+  = sw ; weights * id * id ; sum.of * id * id ; with by sum.turn
+  = sw ; sum by simp(+nodefs, +nobound, sum_def, summing_def)
+
+# sum(sum(x, y), z) = sum(x, sum(y, z))
+rewrite sum_group : sum * id ; sum
+  = summing * id * id * id ; copy * id * id * id ; id * with * id ; with by simp(+nodefs, +nobound, sum_def, dup.summing)
+  = summing * id * id * id ; copy * id * id * id ; id * sw * id * id ; id * id * with ; with by with_group
+  = id * sum ; sum by simp(+nodefs, +nobound, sum_def, dup.summing)
+
+# sum(x, nothing) = x
+rewrite sum_nothing : id * nothing ; sum
+  = weights * id ; copy * id ; id * sw ; sum.of * id * sum.of ; id * id * unit ; with by simp(+nodefs, +nobound, nothing_def, summing_def, sum_def, dup.weights)
+  = id by simp(+nodefs, +nobound, unit.sum, drop.weights)
+
+# join(join(x, y), z) = join(x, join(y, z))
+rewrite join_group : join * id ; join
+  = joining * id * id * id ; copy * id * id * id ; id * with * id ; with by simp(+nodefs, +nobound, join_def, dup.joining)
+  = joining * id * id * id ; copy * id * id * id ; id * sw * id * id ; id * id * with ; with by with_group
+  = id * join ; join by simp(+nodefs, +nobound, join_def, dup.joining)
+
+# join(x, stay) = x
+rewrite join_unit : id * stay ; join
+  = joining * id ; copy * id ; id * sw ; full * id * unit ; with by simp(+nodefs, +nobound, stay_def, join_def, joining_def, weights_def, one_full, dup.one.in, dup.product.of, dup.some_weights)
+  = id by simp(+nodefs, +nobound, unit_right, drop.joining)
+
+# join(stay, x) = x
+rewrite unit_join : stay * id ; join
+  = joining * id ; copy * id ; full * unit * id ; with by simp(+nodefs, +nobound, stay_def, join_def, joining_def, weights_def, one_full, dup.one.in, dup.product.of, dup.some_weights)
+  = id by simp(+nodefs, +nobound, unit_left, drop.joining)
+
+# join(x, nothing) = nothing
+rewrite join_nothing : id * nothing ; join
+  = weights * id ; copy * id ; id * sw ; product.of * id * sum.of ; id * id * unit ; with by simp(+nodefs, +nobound, nothing_def, summing_def, join_def, joining_def, dup.weights)
+  = nothing * del by simp(+nodefs, +nobound, nothing_def, summing_def, times_none)
+
+# join(nothing, x) = nothing
+rewrite nothing_join : nothing * id ; join
+  = weights * id ; copy * id ; product.of * sum.of * id ; id * unit * id ; with by simp(+nodefs, +nobound, nothing_def, summing_def, join_def, joining_def, dup.weights)
+  = nothing * del by simp(+nodefs, +nobound, nothing_def, summing_def, none_times)
+
+# join(x, sum(y, z)) = sum(join(x, y), join(x, z))
+rewrite join_sum : id * sum ; join
+  = weights * id * id * id ; copy * id * id * id ; id * sw * id * id ; product.of * id * sum.of * id * id ; id * id * with ; with by simp(+nodefs, +nobound, sum_def, summing_def, join_def, joining_def, dup.weights)
+  = weights * copy * id * id ; id * id * sw * id ; copy * id * id * id * id ; sum.of * copy * id * id * id * id ; id * id * sw * id * id * id ; id * product.of * id * product.of * id * id * id ; id * id * id * sw * id * id ; id * with * with ; with by over_left
+  = copy * id * id ; id * sw * id ; join * join ; sum by simp(+nodefs, +nobound, sum_def, summing_def, join_def, joining_def, dup.weights)
+
+# join(sum(x, y), z) = sum(join(x, z), join(y, z))
+rewrite sum_join : sum * id ; join
+  = weights * id * id * id ; copy * id * id * id ; product.of * sum.of * id * id * id ; id * with * id ; with by simp(+nodefs, +nobound, sum_def, summing_def, join_def, joining_def, dup.weights)
+  = weights * id * id * copy ; id * id * sw * id ; copy * id * id * id * id ; sum.of * copy * id * id * id * id ; id * id * sw * id * id * id ; id * product.of * id * product.of * id * id * id ; id * id * id * sw * id * id ; id * with * with ; with by over_right
+  = id * id * copy ; id * sw * id ; join * join ; sum by simp(+nodefs, +nobound, sum_def, summing_def, join_def, joining_def, dup.weights)
+
+# high(x, x) = x
+rewrite high_same : copy ; high
+  = id by simp(+nodefs, +nobound, high_def, highest_def, settled_same, drop.some_high, drop.turning)
+
+# turning(highest) = highest
+rewrite high_turn.1 : highest ; turning
+  = highest by simp(+nodefs, +nobound, highest_def, settled_turning)
+
+# high(x, y) = high(y, x)
+rewrite high_turn : high
+  = highest * id * id ; turning * id * id ; with by simp(+nodefs, +nobound, high_def, high_turn.1)
+  = sw ; highest * id * id ; turning * id * id ; with by turning_turns
+  = sw ; high by simp(+nodefs, +nobound, high_def, high_turn.1)
+
+# high(high(x, y), z) = high(x, high(y, z))
+rewrite high_group : high * id ; high
+  = highest * id * id * id ; copy * id * id * id ; id * with * id ; with by simp(+nodefs, +nobound, high_def, dup.highest)
+  = highest * id * id * id ; copy * id * id * id ; id * sw * id * id ; id * id * with ; with by with_group
+  = id * high ; high by simp(+nodefs, +nobound, high_def, dup.highest)
 
 # A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
 def copy.turned = copy ; sw
@@ -28,10 +143,10 @@ rewrite dup.apart : apart ; copy
 rewrite drop.apart : apart ; del
   = del * del by simp(+nodefs, +nobound, apart_def, drop.again, drop.nothing, drop.on, drop.when, copy_assoc, copy_del_l, copy_del_r)
 rewrite dup.others : others ; copy
-  = nothing * unit * nothing * copy * unit * copy ; id * id * id * id * sw[2, 1, 0] * id ; id * id * id * copy * id * id * off * id ; id * id * sw[1, 3, 0, 2] * id * sw ; id * id * again * id * copy.turned * id * id * id ; id * sw * sw[2, 0, 1] * sw * id ; id * id * id * off * id * again * id * id ; sw * sw * sw * sw ; when * when by simp(+nodefs, +nobound, others_def, copy.turned_is, dup.again, dup.nothing, dup.off, dup.unit, dup.when, copy_assoc)
+  = nothing * stay * nothing * copy * stay * copy ; id * id * id * id * sw[2, 1, 0] * id ; id * id * id * copy * id * id * off * id ; id * id * sw[1, 3, 0, 2] * id * sw ; id * id * again * id * copy.turned * id * id * id ; id * sw * sw[2, 0, 1] * sw * id ; id * id * id * off * id * again * id * id ; sw * sw * sw * sw ; when * when by simp(+nodefs, +nobound, others_def, copy.turned_is, dup.again, dup.nothing, dup.off, dup.stay, dup.when, copy_assoc)
   = copy * copy ; id * sw * id ; others * others by simp(+nodefs, +nobound, copy.turned_def, others_def, copy_assoc)
 rewrite drop.others : others ; del
-  = del * del by simp(+nodefs, +nobound, others_def, drop.again, drop.nothing, drop.off, drop.unit, drop.when, copy_assoc, copy_del_l, copy_del_r)
+  = del * del by simp(+nodefs, +nobound, others_def, drop.again, drop.nothing, drop.off, drop.stay, drop.when, copy_assoc, copy_del_l, copy_del_r)
 
 # sum(nothing, x) = x
 rewrite nothing_sum : nothing * id ; sum
@@ -49,12 +164,12 @@ rewrite kept_step : id * copy ; kept * id ; join
   = copy * id * nothing ; id * sw * id ; join * id * id ; copy * id * id ; id * sw * id ; when by simp(+nodefs, +nobound, copy.turned_def, dup.join, copy_assoc)
   = kept by simp(+nodefs, +nobound, kept_def, when_use)
 
-# sum(apart(x, y), others(x, y)) = unit
+# sum(apart(x, y), others(x, y)) = stay
 rewrite apart_others : copy * copy ; id * sw * id ; apart * others ; sum
-  = nothing * nothing * nothing * copy * unit * copy ; id * id * id * id * sw[2, 1, 0] * id ; id * id * id * copy * id * id * off * id ; id * id * sw[1, 3, 0, 2] * id * sw ; id * id * again * id * copy.turned * id * id * id ; id * sw * sw * id * sw * id ; id * id * id * on * id * again * id * id ; sw * sw * sw * sw ; when * when ; sum by simp(+nodefs, +nobound, apart_def, others_def, copy.turned_is, copy_assoc)
-  = nothing * nothing * copy * unit * id ; id * id * id * sw[2, 1, 0] ; id * copy * again * id * copy ; sw * sw[3, 1, 0, 2] * id ; id * id * on * copy * id * id * off ; sw[3, 0, 2, 1] * id * id * sw ; when * when ; sum by simp(+nodefs, +nobound, copy.turned_def, dup.again, dup.nothing, copy_assoc)
-  = nothing * again * unit ; id * id * copy ; sw * id * id ; when by simp(+nodefs, +nobound, copy_del_r, when_sum, on_off, nothing_sum, dup.unit)
-  = unit * del * del by simp(+nodefs, +nobound, when_both, drop.again, drop.nothing)
+  = nothing * nothing * nothing * copy * stay * copy ; id * id * id * id * sw[2, 1, 0] * id ; id * id * id * copy * id * id * off * id ; id * id * sw[1, 3, 0, 2] * id * sw ; id * id * again * id * copy.turned * id * id * id ; id * sw * sw * id * sw * id ; id * id * id * on * id * again * id * id ; sw * sw * sw * sw ; when * when ; sum by simp(+nodefs, +nobound, apart_def, others_def, copy.turned_is, copy_assoc)
+  = nothing * nothing * copy * stay * id ; id * id * id * sw[2, 1, 0] ; id * copy * again * id * copy ; sw * sw[3, 1, 0, 2] * id ; id * id * on * copy * id * id * off ; sw[3, 0, 2, 1] * id * id * sw ; when * when ; sum by simp(+nodefs, +nobound, copy.turned_def, dup.again, dup.nothing, copy_assoc)
+  = nothing * again * stay ; id * id * copy ; sw * id * id ; when by simp(+nodefs, +nobound, copy_del_r, when_sum, on_off, nothing_sum, dup.stay)
+  = stay * del * del by simp(+nodefs, +nobound, when_both, drop.again, drop.nothing)
 
 # join(apart(x, y), join(join(paths(y), y), apart(x, y))) = nothing
 rewrite apart_once : copy * copy ; id * sw * id ; apart * id * copy ; id * sw * id ; id * paths * id * copy ; id * id * sw * id ; id * join * apart ; id * join ; join
@@ -87,25 +202,25 @@ rewrite others_less : copy * others ; id * sw ; join * id ; high
   = copy.turned * copy.turned * copy.turned ; sw * sw[1, 3, 0, 2] ; id * id * apart * others ; id * sw * id ; join * join ; sum by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
   = id * del * del by simp(+nodefs, +nobound, copy.turned_def, split)
 
-# high(sum(unit, join(paths(high(x, y)), x)), paths(high(x, y))) = paths(high(x, y))
-rewrite paths_grow_step : unit * copy * copy ; id * id * sw * id ; id * high * copy * id ; id * paths * id * high ; id * join * paths ; sum * id ; high
-  = unit * copy * unit * copy ; id * id * sw[2, 0, 1] * id ; id * high * copy * id * id ; id * id * id * sw * id ; id * paths * id * id * high ; id * join * id * copy ; sum * id * paths * id ; id * id * join ; id * sum ; high by paths_open
-  = unit * copy * unit * copy ; id * sw * sw * id ; id * copy * high * id * copy ; id * id * sw * sw * id ; id * id * paths * copy * id * id * id ; id * sw * id * sw * id * id ; id * join * high * copy * id * id ; id * id * sw * sw * id ; sum * id * paths * id * high ; id * id * copy * id * id ; id * sw * sw * id ; id * join * id * join ; id * sw * id ; id * id * high ; id * sum ; high by simp(+nodefs, +nobound, join_high, dup.high)
-  = unit * copy * unit * copy ; id * id * sw[2, 1, 0] * id ; id * copy * id * id * id * copy ; id * id * sw[1, 2, 0] * sw * id ; id * copy * id * id * copy.turned * id * id * copy ; id * id * sw * id * sw[1, 2, 0] * sw * id ; id * high * copy.turned * id * id * id * high * high ; id * id * id * sw * sw * id * id ; id * paths * id * id * high * id * paths * id ; id * join * id * paths * id * join ; sum * id * join * id ; id * id * high ; id * sum ; high by simp(+nodefs, +nobound, copy.turned_is, dup.high, dup.paths, copy_assoc)
-  = unit * copy * copy ; id * id * sw * id ; copy * high * copy * copy ; id * id * paths * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * join * high * high ; id * id * copy * paths * id ; id * sw * id * id * id ; sum * id * id * join ; id * id * high ; id * sum ; high by simp(+nodefs, +nobound, copy.turned_def, dup.high, dup.join, dup.paths, dup.unit, copy_assoc)
-  = unit * copy * copy ; id * id * sw * id ; id * copy * id * id * copy ; id * id * sw * sw * id ; id * high * copy.turned * id * high ; id * paths * id * high * id ; id * join * paths * id ; id * id * join ; id * high ; sum by simp(+nodefs, +nobound, copy.turned_is, sum_high, copy_assoc)
-  = unit * copy * copy ; id * id * sw * id ; id * high * copy * id ; id * paths * id * high ; id * copy * id * id ; id * id * sw * id ; id * join * join ; id * high ; sum by simp(+nodefs, +nobound, copy.turned_def, dup.high, dup.paths, copy_assoc)
-  = unit * high ; id * copy ; id * paths * id ; id * join ; sum by simp(+nodefs, +nobound, join_high, dup.high)
+# high(sum(stay, join(paths(high(x, y)), x)), paths(high(x, y))) = paths(high(x, y))
+rewrite paths_grow_step : stay * copy * copy ; id * id * sw * id ; id * high * copy * id ; id * paths * id * high ; id * join * paths ; sum * id ; high
+  = stay * copy * stay * copy ; id * id * sw[2, 0, 1] * id ; id * high * copy * id * id ; id * id * id * sw * id ; id * paths * id * id * high ; id * join * id * copy ; sum * id * paths * id ; id * id * join ; id * sum ; high by paths_open
+  = stay * copy * stay * copy ; id * sw * sw * id ; id * copy * high * id * copy ; id * id * sw * sw * id ; id * id * paths * copy * id * id * id ; id * sw * id * sw * id * id ; id * join * high * copy * id * id ; id * id * sw * sw * id ; sum * id * paths * id * high ; id * id * copy * id * id ; id * sw * sw * id ; id * join * id * join ; id * sw * id ; id * id * high ; id * sum ; high by simp(+nodefs, +nobound, join_high, dup.high)
+  = stay * copy * stay * copy ; id * id * sw[2, 1, 0] * id ; id * copy * id * id * id * copy ; id * id * sw[1, 2, 0] * sw * id ; id * copy * id * id * copy.turned * id * id * copy ; id * id * sw * id * sw[1, 2, 0] * sw * id ; id * high * copy.turned * id * id * id * high * high ; id * id * id * sw * sw * id * id ; id * paths * id * id * high * id * paths * id ; id * join * id * paths * id * join ; sum * id * join * id ; id * id * high ; id * sum ; high by simp(+nodefs, +nobound, copy.turned_is, dup.high, dup.paths, copy_assoc)
+  = stay * copy * copy ; id * id * sw * id ; copy * high * copy * copy ; id * id * paths * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * join * high * high ; id * id * copy * paths * id ; id * sw * id * id * id ; sum * id * id * join ; id * id * high ; id * sum ; high by simp(+nodefs, +nobound, copy.turned_def, dup.high, dup.join, dup.paths, dup.stay, copy_assoc)
+  = stay * copy * copy ; id * id * sw * id ; id * copy * id * id * copy ; id * id * sw * sw * id ; id * high * copy.turned * id * high ; id * paths * id * high * id ; id * join * paths * id ; id * id * join ; id * high ; sum by simp(+nodefs, +nobound, copy.turned_is, sum_high, copy_assoc)
+  = stay * copy * copy ; id * id * sw * id ; id * high * copy * id ; id * paths * id * high ; id * copy * id * id ; id * id * sw * id ; id * join * join ; id * high ; sum by simp(+nodefs, +nobound, copy.turned_def, dup.high, dup.paths, copy_assoc)
+  = stay * high ; id * copy ; id * paths * id ; id * join ; sum by simp(+nodefs, +nobound, join_high, dup.high)
   = high ; paths by -paths_open
 
 # high(paths(x), paths(high(x, y))) = paths(high(x, y))
 rewrite paths_grow : copy * id ; paths * high ; id * paths ; high
-  = unit * copy * copy ; id * id * sw * id ; id * high * copy * copy ; sw * id * id * id * id ; paths * id * paths * copy * id * id ; id * id * id * id * sw * id ; copy * join * high * high ; id * id * id * paths * paths ; id * id * high * id ; when by simp(+nodefs, +nobound, copy_del_l, copy_del_r, unit_join, when_same, drop.high, drop.paths)
-  = unit * unit * copy * copy ; id * id * id * sw * id ; id * id * copy * copy * copy * copy ; id * id * sw * id * id * sw * id * id ; id * id * copy * high * id * copy * high * copy ; id * sw[1, 3, 0, 2] * id * id * sw * id * id ; id * id * paths * id * high * paths * paths * copy * id * id ; id * sw * sw * id * id * id * sw * id ; id * join * paths * join * id * high * high ; sum * id * id * id * paths * paths ; id * id * sw * id * id ; high * id * high * id ; when by simp(+nodefs, +nobound, paths_grow_step, dup.high, dup.paths, copy_assoc)
-  = unit * unit * copy.turned * copy ; id * id * id * sw * id ; id * id * high * copy * copy ; id * sw[2, 1, 0] * id * id * id ; id * id * paths * id * copy.turned * id * copy ; id * sw * id * id * sw * id * id ; id * join * id * copy.turned * id * copy * id * copy ; id * id * sw[1, 3, 0, 2] * sw[2, 0, 1] * id * id ; sum * high * id * high * paths * copy.turned * id * id ; id * id * sw * id * id * sw * id ; id * paths * paths * join * high * high ; high * id * id * paths * paths ; id * id * high * id ; when by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = unit * unit * copy.crossed * copy ; id * id * sw[1, 2, 0] * id ; id * id * high * copy.crossed * copy ; id * id * paths * copy.crossed * high * copy ; id * id * id * id * id * sw * id ; id * id * id * copy.crossed * high * paths * copy ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * copy.crossed * paths * id * high * id ; id * sw * id * sw[1, 2, 3, 0] * id ; id * id * id * copy * id * id * paths * high ; id * id * sw * sw * id * id * id ; id * join * id * id * paths * id * id * paths ; id * id * sw * id * id * id * id ; sum * id * join * id * id * id ; id * sw[2, 0, 1] * id * id ; high * id * high * id ; when by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
-  = unit * copy * id ; id * id * sw ; copy * high * copy ; id * sw * id * id ; id * paths * id * id * paths ; id * id * sw * id ; id * copy * id * join ; id * id * sw * id ; id * join * copy * id ; sum * id * copy * id ; id * id * id * sw ; high * id * id * copy ; id * id * high * id ; when by simp(+nodefs, +nobound, copy.crossed_def, dup.high, dup.paths, dup.unit, copy_assoc)
-  = high ; paths by simp(+nodefs, +nobound, copy_del_r, paths_least, drop.unit)
+  = stay * copy * copy ; id * id * sw * id ; id * high * copy * copy ; sw * id * id * id * id ; paths * id * paths * copy * id * id ; id * id * id * id * sw * id ; copy * join * high * high ; id * id * id * paths * paths ; id * id * high * id ; when by simp(+nodefs, +nobound, copy_del_l, copy_del_r, unit_join, when_same, drop.high, drop.paths)
+  = stay * stay * copy * copy ; id * id * id * sw * id ; id * id * copy * copy * copy * copy ; id * id * sw * id * id * sw * id * id ; id * id * copy * high * id * copy * high * copy ; id * sw[1, 3, 0, 2] * id * id * sw * id * id ; id * id * paths * id * high * paths * paths * copy * id * id ; id * sw * sw * id * id * id * sw * id ; id * join * paths * join * id * high * high ; sum * id * id * id * paths * paths ; id * id * sw * id * id ; high * id * high * id ; when by simp(+nodefs, +nobound, paths_grow_step, dup.high, dup.paths, copy_assoc)
+  = stay * stay * copy.turned * copy ; id * id * id * sw * id ; id * id * high * copy * copy ; id * sw[2, 1, 0] * id * id * id ; id * id * paths * id * copy.turned * id * copy ; id * sw * id * id * sw * id * id ; id * join * id * copy.turned * id * copy * id * copy ; id * id * sw[1, 3, 0, 2] * sw[2, 0, 1] * id * id ; sum * high * id * high * paths * copy.turned * id * id ; id * id * sw * id * id * sw * id ; id * paths * paths * join * high * high ; high * id * id * paths * paths ; id * id * high * id ; when by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = stay * stay * copy.crossed * copy ; id * id * sw[1, 2, 0] * id ; id * id * high * copy.crossed * copy ; id * id * paths * copy.crossed * high * copy ; id * id * id * id * id * sw * id ; id * id * id * copy.crossed * high * paths * copy ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * copy.crossed * paths * id * high * id ; id * sw * id * sw[1, 2, 3, 0] * id ; id * id * id * copy * id * id * paths * high ; id * id * sw * sw * id * id * id ; id * join * id * id * paths * id * id * paths ; id * id * sw * id * id * id * id ; sum * id * join * id * id * id ; id * sw[2, 0, 1] * id * id ; high * id * high * id ; when by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = stay * copy * id ; id * id * sw ; copy * high * copy ; id * sw * id * id ; id * paths * id * id * paths ; id * id * sw * id ; id * copy * id * join ; id * id * sw * id ; id * join * copy * id ; sum * id * copy * id ; id * id * id * sw ; high * id * id * copy ; id * id * high * id ; when by simp(+nodefs, +nobound, copy.crossed_def, dup.high, dup.paths, dup.stay, copy_assoc)
+  = high ; paths by simp(+nodefs, +nobound, copy_del_r, paths_least, drop.stay)
 
 # high(x, join(x, others(y, z))) = x
 rewrite paths_part.1 : copy * others ; id * join ; high
@@ -169,7 +284,7 @@ rewrite last_step : copy * copy ; id * sw * id ; apart * id * copy ; id * id * i
 # sum(apart(x, y), join(join(apart(x, y), paths(join(y, others(x, y)))), y)) = join(apart(x, y), paths(join(y, others(x, y))))
 rewrite apart_paths_open : copy * copy ; id * sw * id ; apart * copy * copy ; id * id * sw * id ; id * apart * id * copy ; id * id * id * id * copy ; id * id * sw * id * id ; id * id * id * others * id ; id * id * join * id ; id * id * paths * id ; id * join * id ; id * join ; sum
   = copy * copy ; id * copy * copy * id ; id * id * sw * id * id ; id * id * copy * copy * copy.turned * id ; id * id * id * id * id * sw[1, 2, 0] * id ; id * id * copy * id * others * id * others ; id * sw * id * id * id * id * id ; apart * apart * join * join ; id * id * paths * id ; id * id * join ; id * join ; sum by simp(+nodefs, +nobound, copy.turned_is, last_step, join_group, copy_assoc)
-  = copy * unit * copy ; id * sw[2, 1, 0] * id ; apart * id * id * copy ; id * id * sw * id ; id * id * id * others ; id * id * join ; id * id * copy ; id * id * paths * id ; id * id * join ; id * sum ; join by simp(+nodefs, +nobound, copy.turned_def, join_unit, dup.apart, join_sum, dup.others, dup.join, copy_assoc)
+  = copy * stay * copy ; id * sw[2, 1, 0] * id ; apart * id * id * copy ; id * id * sw * id ; id * id * id * others ; id * id * join ; id * id * copy ; id * id * paths * id ; id * id * join ; id * sum ; join by simp(+nodefs, +nobound, copy.turned_def, join_unit, dup.apart, join_sum, dup.others, dup.join, copy_assoc)
   = copy * copy ; id * sw * id ; apart * id * copy ; id * sw * id ; id * id * others ; id * join ; id * paths ; join by -paths_open
 
 # high(join(apart(x, y), paths(y)), join(apart(x, y), paths(join(y, others(x, y))))) = join(apart(x, y), paths(join(y, others(x, y))))
@@ -226,4 +341,3 @@ rewrite flow_out : copy * copy * id * copy ; id * sw[1, 3, 0, 2] * id * id ; kep
   = copy * copy * copy * copy ; id * sw * id * id * id * id * id ; kept * copy * copy.crossed * id * id * id * id ; id * id * sw[1, 2, 3, 0] * id * id * id ; id * id * copy.crossed * copy * id * id * id * id * id ; id * sw * sw[1, 3, 2, 4, 5, 0] * id * id ; id * copy.crossed * kept * apart * id * apart * id * id ; id * sw[1, 3, 2, 0] * id * id * id * id ; id * paths * id * id * copy.crossed * id * id * id * id ; id * sw * id * sw[1, 4, 3, 2, 0] * id ; id * join * id * paths * id * id * kept * id ; id * id * id * sw[1, 2, 0] * id * id ; join * id * id * join * id * id ; id * sw * id * id * id ; join * join * id * id ; id * high * id ; id * join ; high by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
   = copy * copy * id * copy ; id * sw[1, 3, 0, 2] * id * id ; kept * id * id * copy * id * id ; id * id * sw * id * id * id ; id * apart * id * copy * id * id ; id * id * sw * id * id * id ; id * id * paths * kept * id * id ; id * id * id * sw * id ; id * join * id * id * id ; join * id * id * id ; copy * id * id * id ; id * sw * id * id ; join * high * id ; id * join ; high by simp(+nodefs, +nobound, copy.crossed_def, dup.kept, dup.apart, dup.join, dup.paths, copy_assoc)
   = kept * del * id ; join by simp(+nodefs, +nobound, flow_once, high_join)
-

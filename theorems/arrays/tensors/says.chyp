@@ -1,5 +1,55 @@
 import arrays.tensors.given
 
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.adding : adding ; copy = copy ; adding * adding
+rule drop.adding : adding ; del = del
+rule dup.multiply : multiply ; copy = copy ; multiply * multiply
+rule drop.multiply : multiply ; del = del
+rule dup.on_left : on_left ; copy = copy * copy ; sw[0, 2, 1, 3] ; on_left * on_left
+rule drop.on_left : on_left ; del = del * del
+rule dup.on_right_of : on_right_of ; copy = copy * copy ; sw[0, 2, 1, 3] ; on_right_of * on_right_of
+rule drop.on_right_of : on_right_of ; del = del * del
+
+# turning(adding(x)) = adding(x)
+rule adding_turns : adding ; turning
+  = adding
+
+# full(adding(x)) = adding(x)
+rule adding_full : adding ; full
+  = adding
+
+# source(on_left(x, y)) = adding(x)
+rule from_left : on_left ; source
+  = adding * del
+
+# target(on_left(x, y)) = adding(x)
+rule to_left : on_left ; target
+  = adding * del
+
+# send(on_left(x, y), z) = with(multiply(x), y, z)
+rule send_left : on_left * id ; send
+  = multiply * id * id ; with
+
+# with(multiply(x), y, unit(adding(x))) = unit(adding(x))
+rule left_none : copy * id ; id * sw ; multiply * id * adding ; id * id * unit ; with
+  = adding * del ; unit
+
+# source(on_right_of(x, y)) = adding(x)
+rule from_right : on_right_of ; source
+  = adding * del
+
+# target(on_right_of(x, y)) = adding(x)
+rule to_right : on_right_of ; target
+  = adding * del
+
+# send(on_right_of(x, y), z) = with(multiply(x), z, y)
+rule send_right : on_right_of * id ; send
+  = id * sw ; multiply * id * id ; with
+
+# with(multiply(x), unit(adding(x)), y) = unit(adding(x))
+rule none_right : copy * id ; multiply * adding * id ; id * unit * id ; with
+  = adding * del ; unit
+
 # with(adding(x), unit(adding(x)), y) = y
 rule adding_left : copy * id ; adding * adding * id ; id * unit * id ; with
   = del * id

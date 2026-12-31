@@ -1,0 +1,70 @@
+# Categories and functors (mathlib: Category, in Mathlib/CategoryTheory/Category/Basic.lean, and Functor, in Mathlib/CategoryTheory/Functor/Basic.lean).
+#
+# A category is an operation on arrows: with(K, F, G) is F and then G. Where F doesn't end where G starts, it is an arrow "nothing", and nothing put
+# together with anything is nothing. So composition is defined for any two arrows and is associative, and no types are needed.
+# start.of(K, F) is the identity of the thing where F starts, end.of(K, F) the one where it ends. category(K) is any category. A monoid is a category
+# with one thing: there both ends are unit(K).
+#   carried(F, X)      any functor F on the arrow X, from the category carried.from(F) to the category carried.to(F)
+#   iso(K, I)        any arrow with an inverse, undo(K, I)
+# mathlib has the two ends in the type of an arrow, and then composes only what fits. Here "fits" is an equation, end.of(K, X) = start.of(K, Y), and
+# carry_two asks for it, with the box of logic/when. Without it the law is false: a functor that makes one thing of two sends arrows that don't fit to
+# arrows that do. So a functor is no map of core/maps, unless every two arrows fit, as in a monoid.
+#
+# Why no law is false for a K that is no category: there category gives one fixed commutative monoid. For an F that is no functor, both categories are that monoid
+# and carried gives its unit, and for an I that has no inverse, iso gives start.of(K, I), which is its own inverse.
+import core.operations.given
+import logic.when.given
+gen category : 1 -> 1
+gen start.of : 2 -> 1
+gen end.of : 2 -> 1
+gen carried.from : 1 -> 1
+gen carried.to : 1 -> 1
+gen carried : 2 -> 1
+gen iso : 2 -> 1
+gen undo : 2 -> 1
+
+# ------------------------------------------------------------ axioms
+# with(category(x), start.of(category(x), y), y) = y
+rule start_with : copy * copy ; category * category * id * id ; id * start.of * id ; with = del * id
+# with(category(x), y, end.of(category(x), y)) = y
+rule with_end : copy * copy ; id * sw * id ; category * id * category * id ; id * id * end.of ; with = del * id
+# end.of(category(x), start.of(category(x), y)) = start.of(category(x), y)
+rule end_start : copy * id ; category * category * id ; id * start.of ; end.of = category * id ; start.of
+# start.of(category(x), end.of(category(x), y)) = end.of(category(x), y)
+rule start_end : copy * id ; category * category * id ; id * end.of ; start.of = category * id ; end.of
+# category(carried.from(x)) = carried.from(x)
+rule category_before : carried.from ; category = carried.from
+# category(carried.to(x)) = carried.to(x)
+rule category_after : carried.to ; category = carried.to
+# carried(x, start.of(carried.from(x), y)) = start.of(carried.to(x), carried(x, y))
+rule carry_start : copy * id ; id * carried.from * id ; id * start.of ; carried = copy * id ; carried.to * carried ; start.of
+# carried(x, end.of(carried.from(x), y)) = end.of(carried.to(x), carried(x, y))
+rule carry_end : copy * id ; id * carried.from * id ; id * end.of ; carried = copy * id ; carried.to * carried ; end.of
+# when(end.of(carried.from(x), y), start.of(carried.from(x), z), carried(x, with(carried.from(x), y, z)), w) = when(end.of(carried.from(x), y), start.of(carried.from(x), z), with(carried.to(x), carried(x, y), carried(x, z)), w)
+rule carry_two : copy * copy * copy * id ; id * sw * sw * id * id ; carried.from * id * copy * id * id * id * id ; end.of * carried.from * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * id * carried.from * id * id * id ; id * id * id * with * id ; id * id * carried * id ; when = copy * copy * copy * id ; id * sw * sw * id * id ; carried.from * id * copy * id * id * id * id ; end.of * carried.from * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * carried.to * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * carried * carried * id ; id * id * with * id ; when
+# with(category(x), iso(category(x), y), undo(category(x), y)) = start.of(category(x), iso(category(x), y))
+rule iso_undo : copy * copy ; category * copy * id * id ; id * id * sw * id ; id * category * id * category * id ; id * iso * undo ; with = copy * id ; category * category * id ; id * iso ; start.of
+# with(category(x), undo(category(x), y), iso(category(x), y)) = end.of(category(x), iso(category(x), y))
+rule undo_iso : copy * copy ; category * copy * id * id ; id * id * sw * id ; id * category * id * category * id ; id * undo * iso ; with = copy * id ; category * category * id ; id * iso ; end.of
+# start.of(category(x), undo(category(x), y)) = end.of(category(x), iso(category(x), y))
+rule undo_starts : copy * id ; category * category * id ; id * undo ; start.of = copy * id ; category * category * id ; id * iso ; end.of
+# end.of(category(x), undo(category(x), y)) = start.of(category(x), iso(category(x), y))
+rule undo_ends : copy * id ; category * category * id ; id * undo ; end.of = copy * id ; category * category * id ; id * iso ; start.of
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.category : category ; copy = copy ; category * category
+rule drop.category : category ; del = del
+rule dup.start.of : start.of ; copy = copy * copy ; sw[0, 2, 1, 3] ; start.of * start.of
+rule drop.start.of : start.of ; del = del * del
+rule dup.end.of : end.of ; copy = copy * copy ; sw[0, 2, 1, 3] ; end.of * end.of
+rule drop.end.of : end.of ; del = del * del
+rule dup.carried.from : carried.from ; copy = copy ; carried.from * carried.from
+rule drop.carried.from : carried.from ; del = del
+rule dup.carried.to : carried.to ; copy = copy ; carried.to * carried.to
+rule drop.carried.to : carried.to ; del = del
+rule dup.carried : carried ; copy = copy * copy ; sw[0, 2, 1, 3] ; carried * carried
+rule drop.carried : carried ; del = del * del
+rule dup.iso : iso ; copy = copy * copy ; sw[0, 2, 1, 3] ; iso * iso
+rule drop.iso : iso ; del = del * del
+rule dup.undo : undo ; copy = copy * copy ; sw[0, 2, 1, 3] ; undo * undo
+rule drop.undo : undo ; del = del * del

@@ -1,0 +1,56 @@
+# The rules of Martin-Löf, "Constructive Mathematics and Computer Programming", as data. tools/rules.py writes rules.chyp from this file.
+#   name : its type                formation, introduction and elimination rules
+#   name on name = term            an equality rule: what the first does with a value made by the second. The term gets all the arguments of the
+#                                  first one but the last, and then those of the second one
+# U1, U2 are any two universes, given with the constant: sig[0], split[0 1]. With none given they are U0.
+
+# products (pi, \ and application are not constants)
+
+# disjoint union of a family of types
+sig   : Pi A:U1. (A -> U1) -> U1
+pair  : Pi A:U1. Pi B:A -> U1. Pi a:A. B a -> sig[1] A B
+split : Pi A:U1. Pi B:A -> U1. Pi C:sig[1] A B -> U2. (Pi a:A. Pi b:B a. C (pair[1] A B a b)) -> Pi c:sig[1] A B. C c
+split on pair = \A:U1. \B:A -> U1. \C:sig[1] A B -> U2. \d:(Pi a:A. Pi b:B a. C (pair[1] A B a b)). \A':U1. \B':A -> U1. \a:A. \b:B a. d a b
+
+# disjoint union of two types
+or    : U1 -> U1 -> U1
+left  : Pi A:U1. Pi B:U1. A -> or[1] A B
+right : Pi A:U1. Pi B:U1. B -> or[1] A B
+when  : Pi A:U1. Pi B:U1. Pi C:or[1] A B -> U2. (Pi a:A. C (left[1] A B a)) -> (Pi b:B. C (right[1] A B b)) -> Pi c:or[1] A B. C c
+when on left = \A:U1. \B:U1. \C:or[1] A B -> U2. \d:(Pi a:A. C (left[1] A B a)). \e:(Pi b:B. C (right[1] A B b)). \A':U1. \B':U1. \a:A. d a
+when on right = \A:U1. \B:U1. \C:or[1] A B -> U2. \d:(Pi a:A. C (left[1] A B a)). \e:(Pi b:B. C (right[1] A B b)). \A':U1. \B':U1. \b:B. e b
+
+# identity. The paper lets a proof of same A a b make a and b equal for the checker; then no program can check every proof. This is the usual
+# rule that a program can check: what holds for a and refl holds for every b that is the same as a
+same  : Pi A:U1. A -> A -> U1
+refl  : Pi A:U1. Pi a:A. same[1] A a a
+path  : Pi A:U1. Pi a:A. Pi C:(Pi b:A. same[1] A a b -> U2). C a (refl[1] A a) -> Pi b:A. Pi c:same[1] A a b. C b c
+path on refl = \A:U1. \a:A. \C:(Pi b:A. same[1] A a b -> U2). \d:C a (refl[1] A a). \b:A. \A':U1. \a':A. d
+
+# finite types with 0, 1 and 2 values. or makes the others
+empty : U0
+never : Pi C:empty -> U1. Pi c:empty. C c
+one   : U0
+unit  : one
+only  : Pi C:one -> U1. C unit -> Pi c:one. C c
+only on unit = \C:one -> U1. \d:C unit. d
+bool  : U0
+true  : bool
+false : bool
+if    : Pi C:bool -> U1. C true -> C false -> Pi c:bool. C c
+if on true = \C:bool -> U1. \d:C true. \e:C false. d
+if on false = \C:bool -> U1. \d:C true. \e:C false. e
+
+# natural numbers
+nat   : U0
+zero  : nat
+next  : nat -> nat
+rec   : Pi C:nat -> U1. C zero -> (Pi n:nat. C n -> C (next n)) -> Pi c:nat. C c
+rec on zero = \C:nat -> U1. \d:C zero. \e:(Pi n:nat. C n -> C (next n)). d
+rec on next = \C:nat -> U1. \d:C zero. \e:(Pi n:nat. C n -> C (next n)). \n:nat. e n (rec[1] C d e n)
+
+# wellorderings: trees where a node with label a has a branch for each value of B a
+wel   : Pi A:U1. (A -> U1) -> U1
+sup   : Pi A:U1. Pi B:A -> U1. Pi a:A. (B a -> wel[1] A B) -> wel[1] A B
+walk  : Pi A:U1. Pi B:A -> U1. Pi C:wel[1] A B -> U2. (Pi a:A. Pi b:B a -> wel[1] A B. (Pi v:B a. C (b v)) -> C (sup[1] A B a b)) -> Pi c:wel[1] A B. C c
+walk on sup = \A:U1. \B:A -> U1. \C:wel[1] A B -> U2. \d:(Pi a:A. Pi b:B a -> wel[1] A B. (Pi v:B a. C (b v)) -> C (sup[1] A B a b)). \A':U1. \B':A -> U1. \a:A. \b:B a -> wel[1] A B. d a b (\v:B a. walk[1 2] A B C d (b v))

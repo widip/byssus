@@ -1,5 +1,41 @@
 import logic.when.given
 
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.when : when ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; when * when
+rule drop.when : when ; del = del * del * del * del
+
+# when(x, x, y, z) = y
+rule when_same : copy * id * id ; when
+  = del * id * del
+
+# when(x, y, z, z) = z
+rule when_both : id * id * copy ; when
+  = del * del * id
+
+# when(x, y, x, z) = when(x, y, y, z)
+rule when_use : copy * id * id ; id * sw * id ; when
+  = id * copy * id ; when
+
+# when(x, y, when(x, y, z, w), v) = when(x, y, z, v)
+rule when_yes : copy * copy * id * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = id * id * id * sw ; when * del
+
+# when(x, y, z, when(x, y, w, v)) = when(x, y, z, v)
+rule when_no : copy * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * id * when ; when
+  = id * id * id * sw ; when * del
+
+# when(x, y, z, w) = when(y, x, z, w)
+rule when_turn : when
+  = sw * id * id ; when
+
+# when(x, y, when(z, w, u, v), when(z, w, s, t)) = when(z, w, when(x, y, u, s), when(x, y, v, t))
+rule when_when : id * id * id * sw * id * id * id ; id * id * copy * id * copy * id * id * id ; id * id * id * sw[2, 1, 4, 0, 3] * id * id ; id * id * when * when ; when
+  = sw[2, 3, 0, 1] * id * sw * id ; id * id * copy * copy * id * id * id * id ; id * id * id * sw[1, 3, 4, 0, 2] * id * id ; id * id * when * when ; when
+
+# when(when(x, y, z, w), when(x, y, u, v), s, t) = when(x, y, when(z, u, s, t), when(w, v, s, t))
+rule when_asked : id * sw * id * id * id * id * id ; copy * id * copy * id * id * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id * id * id ; when * when * id * id ; when
+  = id * id * id * sw * sw * id ; id * id * id * id * id * copy * id * copy ; id * id * id * id * sw[1, 4, 0, 3, 2] * id ; id * id * when * when ; when
+
 # when(x, y, y, z) = when(y, x, x, z)
 rule when_turned : id * copy * id ; when
   = sw * id ; id * copy * id ; when

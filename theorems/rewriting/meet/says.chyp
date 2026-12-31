@@ -1,0 +1,19 @@
+import rewriting.meet.given
+
+# and(and(x, and(y, z)), and(w, v)) = and(x, and(and(w, y), and(v, z)))
+rule push : id * and * and ; and * id ; and
+  = id * sw[2, 0, 3, 1] ; id * and * and ; id * and ; and
+
+# and(and(x, y), and(z, w)) = and(and(x, z), and(y, w))
+rule four : and * and ; and
+  = id * sw * id ; and * and ; and
+
+# and(and(same(x, y), same(z, y)), same(x, z)) = and(same(x, y), same(z, y))
+rule joined : copy * copy * copy ; id * sw[1, 3, 2, 0] * id ; same * same * same ; and * id ; and
+  = id * copy * id ; id * id * sw ; same * same ; and
+
+
+# if S reaches T and U, and no rule can be used in either, then T and U are the same: whatever the order, there is one result
+# as X = and(X, same(T, U)), where X = and(orthogonal(R), and(reach(R, S, T), reach(R, S, U)), and(ready(R, T), ready(R, U)))
+rule one_result : copy * copy * copy * copy ; id * id * id * sw * sw * id ; orthogonal * copy * id * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id * id ; id * reach * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * reach * copy * id * id ; id * id * id * id * sw * id ; id * and * ready * ready ; and * and ; and
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; orthogonal * copy * id * id * id * id * copy * copy ; id * id * sw[1, 2, 0] * id * id * id * sw * id ; id * reach * copy * id * id * id * id * same ; id * id * id * sw[1, 2, 0] * id * id * id ; id * id * reach * copy * id * id * id ; id * id * id * id * sw * id * id ; id * and * ready * ready * id ; and * and * id ; and * id ; and

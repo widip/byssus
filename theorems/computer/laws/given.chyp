@@ -1,0 +1,95 @@
+# The laws of a computer, and nothing else: a monoidal computer after chapter 2 of "Programs as Diagrams" (D. Pavlovic, arXiv 2208.03817v4, sections 2.2 and 2.5.1).
+#
+# A box may give no answer, one, or many, and no law here says which. So whatever follows holds for programs, and for relations that are given by clauses.
+#
+#   copy, del    two of a value, and none
+#   cons         two values on one wire, and unpair takes them apart. Nothing is said about what unpair does with a value that isn't a pair
+#   run          the evaluator: program, input -> output
+#   pev          the partial evaluator: program, first input -> the program that is left. One program, always, for every two values
+#
+# Two laws one could expect are NOT here:
+#   run ; copy = (two copies of everything) ; run * run      each run gives one answer. True for byssus, false for clauses (computer/one_answer)
+#   run ; del = del * del                                    every run gives an answer. False for both
+# The book also asks that the equality of programs can be decided. No theorem here needs it.
+
+gen copy : 1 -> 2
+gen del : 1 -> 0
+gen cons : 2 -> 1
+gen unpair : 1 -> 2
+gen run : 2 -> 1
+gen pev : 2 -> 1
+
+# ------------------------------------------------------------ axioms
+rule copy_assoc : copy ; copy * id = copy ; id * copy
+rule copy_comm : copy ; sw = copy
+rule copy_del_l : copy ; del * id = id
+rule unpair_cons : cons ; unpair = id * id
+rule copy_cons : cons ; copy = copy * copy ; id * sw * id ; cons * cons
+rule del_cons : cons ; del = del * del
+# equation 2.5 of the book
+rule run_pev : pev * id ; run = id * cons ; run
+rule copy_pev : pev ; copy = copy * copy ; id * sw * id ; pev * pev
+rule del_pev : pev ; del = del * del
+
+# ------------------------------------------------------------ any computations, and their programs
+# Equation 2.4: every computation has a program. Chyp can't say "every", so g, e and t are boxes about which nothing is said, and what a theorem needs a program for is
+# named: X.text is one value, and running it does X.
+gen g : 2 -> 1
+gen e : 1 -> 1
+gen t : 1 -> 1
+gen c : 0 -> 1
+rule del_c : c ; del = id0
+
+def g.pair = unpair ; g
+gen g.text : 0 -> 1
+rule run_g : g.text * id ; run = g.pair
+rule copy_g : g.text ; copy = g.text * g.text
+rule del_g : g.text ; del = id0
+
+gen t.text : 0 -> 1
+rule run_t : t.text * id ; run = t
+
+def first = unpair ; id * del
+gen first.text : 0 -> 1
+rule run_first : first.text * id ; run = first
+rule copy_first : first.text ; copy = first.text * first.text
+rule del_first : first.text ; del = id0
+
+def then = unpair ; unpair * id ; sw * id ; id * run ; run
+gen then.text : 0 -> 1
+rule run_then : then.text * id ; run = then
+rule copy_then : then.text ; copy = then.text * then.text
+rule del_then : then.text ; del = id0
+
+def both = unpair ; unpair * unpair ; id * sw * id ; run * run ; cons
+gen both.text : 0 -> 1
+rule run_both : both.text * id ; run = both
+rule copy_both : both.text ; copy = both.text * both.text
+rule del_both : both.text ; del = id0
+
+def self = copy ; pev
+def omega = copy ; run ; e
+gen omega.text : 0 -> 1
+rule run_omega : omega.text * id ; run = omega
+rule copy_omega : omega.text ; copy = omega.text * omega.text
+
+def step = unpair ; id * unpair ; id * self * id ; id * cons ; run
+gen step.text : 0 -> 1
+rule run_step : step.text * id ; run = step
+rule copy_step : step.text ; copy = step.text * step.text
+rule del_step : step.text ; del = id0
+
+# ------------------------------------------------------------ what the theorems speak of
+# g with its first input filled in: one program for each
+def g.at = g.text * id ; pev
+# a program that gives this value, whatever comes in
+def code = first.text * id ; pev
+def decode = id * c ; run
+# one program and then another, and two side by side
+def comp = then.text * cons ; pev
+def beside = both.text * cons ; pev
+# a value that e leaves as it is
+def fixpoint = omega.text ; copy ; run
+# from a program p to a program that does what p does on that program itself and the input
+def fix = step.text * id ; pev ; self
+def fixed = g.text ; fix

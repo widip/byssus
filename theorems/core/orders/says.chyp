@@ -1,0 +1,61 @@
+import core.orders.given
+
+# at.most(left.side(x), y, right.map(x, left.map(x, y))) = all
+rule right_left : copy * copy ; id * sw * id ; left.side * id * copy * id ; id * id * id * left.map ; id * id * right.map ; at.most
+  = all * del * del
+
+# at.most(right.side(x), left.map(x, right.map(x, y)), y) = all
+rule left_of_right : copy * copy ; right.side * copy * id * id ; id * id * right.map * id ; id * left.map * id ; at.most
+  = all * del * del
+
+# or(at.most(left.side(x), y, z), at.most(right.side(x), left.map(x, y), left.map(x, z))) = at.most(right.side(x), left.map(x, y), left.map(x, z))
+rule left_keeps : copy * copy * copy ; id * id * id * sw * id ; left.side * copy * id * id * id * id ; sw * sw[1, 2, 0] * id * id ; right.side * at.most * copy * id * id ; id * id * id * sw * id ; id * id * left.map * left.map ; sw * id * id ; id * at.most ; or
+  = copy * id * id ; right.side * copy * id * id ; id * id * sw * id ; id * left.map * left.map ; at.most
+
+# or(at.most(right.side(x), y, z), at.most(left.side(x), right.map(x, y), right.map(x, z))) = at.most(left.side(x), right.map(x, y), right.map(x, z))
+rule right_keeps : copy * copy * copy ; id * id * id * sw * id ; right.side * copy * id * id * id * id ; sw * sw[1, 2, 0] * id * id ; left.side * at.most * copy * id * id ; id * id * id * sw * id ; id * id * right.map * right.map ; sw * id * id ; id * at.most ; or
+  = copy * id * id ; left.side * copy * id * id ; id * id * sw * id ; id * right.map * right.map ; at.most
+
+# at.most(right.side(x), left.map(x, y), left.map(x, right.map(x, left.map(x, y)))) = all
+rule left_up : copy * copy ; right.side * copy * id * id ; id * sw * id * id ; id * copy * left.map * id ; id * id * sw * id ; id * id * id * copy * id ; id * id * id * id * left.map ; id * sw * id * id ; id * id * id * right.map ; id * id * left.map ; at.most
+  = all * del * del
+
+# at.most(left.side(x), right.map(x, left.map(x, right.map(x, y))), right.map(x, y)) = all
+rule right_down : copy * copy ; left.side * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * right.map * right.map ; id * id * left.map * id ; id * right.map * id ; at.most
+  = all * del * del
+
+# left.map(x, right.map(x, left.map(x, y))) = left.map(x, y)
+rule left_thrice : copy * id ; id * copy * id ; id * id * left.map ; id * right.map ; left.map
+  = left.map
+
+# right.map(x, left.map(x, right.map(x, y))) = right.map(x, y)
+rule right_thrice : copy * id ; id * copy * id ; id * id * right.map ; id * left.map ; right.map
+  = right.map
+
+# at.most(order.of(x), y, with(join.of(x), y, z)) = all
+rule join_above : copy * copy * id ; id * sw * id * id ; order.of * id * join.of * id * id ; id * id * with ; at.most
+  = all * del * del * del
+
+# at.most(order.of(x), with(meet.of(x), y, z), y) = all
+rule meet_below : copy * copy * id ; id * id * id * sw ; order.of * meet.of * id * id * id ; id * with * id ; at.most
+  = all * del * del * del
+
+# at.most(order.of(x), z, with(join.of(x), y, z)) = all
+rule join_above_too : copy * copy * id ; id * sw * sw ; order.of * id * join.of * id * id ; id * id * with ; at.most
+  = all * del * del * del
+
+# at.most(order.of(x), with(meet.of(x), y, z), z) = all
+rule meet_below_too : copy * id * copy ; order.of * meet.of * id * id * id ; id * with * id ; at.most
+  = all * del * del * del
+
+# when(at.most(order.of(x), y, z), all, with(join.of(x), y, z), z) = z
+rule join_of_below : all * copy * copy * copy ; sw[1, 3, 0, 5, 2, 4] * id ; order.of * id * id * id * join.of * id * copy ; id * id * sw * id * id * id * id ; at.most * id * with * id ; when
+  = del * del * id
+
+# when(at.most(order.of(x), y, z), all, with(meet.of(x), y, z), y) = y
+rule meet_of_below : all * copy * copy * copy ; sw[1, 3, 0, 5, 2, 4] * id ; order.of * id * id * id * meet.of * copy * id ; id * id * sw * id * id * sw ; at.most * id * with * id ; when
+  = del * id * del
+
+# at.most(dual(dual(x)), y, z) = at.most(x, y, z)
+rule dual_twice : dual * id * id ; dual * id * id ; at.most
+  = at.most

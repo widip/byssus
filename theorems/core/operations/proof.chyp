@@ -1,0 +1,78 @@
+import core.operations.given
+
+# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
+def copy.turned = copy ; sw
+rewrite copy.turned_is : copy.turned
+  = copy ; sw by copy.turned_def
+  = copy by copy_comm
+
+# with(turning(x), with(turning(x), y, z), with(turning(x), w, v)) = with(turning(x), with(turning(x), y, w), with(turning(x), z, v))
+rewrite turning_four : copy * id * id * id * id ; turning * copy * id * id * id * id ; id * id * sw * id * id * id ; id * turning * id * turning * id * id * id ; id * id * id * sw * id * id ; id * with * with ; with
+  = copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; turning * id * id * turning * id * id ; copy * id * id * with ; id * with * id ; with by simp(+nodefs, dup.turning, copy_assoc)
+  = copy * id * id * id * id ; turning * copy * id * id * id * id ; id * id * sw * id * id * id ; id * turning * id * turning * id * id * id ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by simp(+nodefs, +nobound, with_group, dup.turning, copy_assoc)
+  = id * id * id * sw ; copy * id * id * id * id ; turning * copy * id * id * id * id ; id * id * sw * id * id * id ; id * turning * id * turning * id * id * id ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by -turning_turns
+  = id * id * id * sw ; copy * id * id * id * id ; id * sw * id * id * id ; turning * id * turning * id * id * id ; id * id * copy * id * id * id ; id * id * id * with * id ; id * id * with ; with by simp(+nodefs, +nobound, with_group, dup.turning)
+  = id * id * id * sw ; copy * id * id * id * id ; turning * copy * id * id * id * id ; id * id * sw * id * id * id ; id * turning * id * turning * id * id * id ; id * sw * id * id * id * id ; id * id * id * with * id ; id * id * with ; with by simp(+nodefs, dup.turning)
+  = id * id * sw * id ; copy * id * id * id * id ; turning * copy * id * id * id * id ; id * id * sw * id * id * id ; id * turning * id * turning * id * id * id ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by turning_turns
+  = id * id * sw * id ; copy * id * id * id * id ; id * sw * id * id * id ; turning * id * turning * id * id * id ; id * id * sw * id * id ; copy * id * id * with ; id * with * id ; with by simp(+nodefs, +nobound, with_group, dup.turning, copy_assoc)
+  = id * id * sw * id ; copy * id * id * id * id ; turning * copy * id * id * id * id ; id * id * sw * id * id * id ; id * turning * id * turning * id * id * id ; id * id * id * sw * id * id ; id * with * with ; with by simp(+nodefs, dup.turning, copy_assoc)
+
+# with(grouped(x), unit(grouped(x)), y) = y
+rewrite group_unit_left : copy * id ; grouped * grouped * id ; id * unit * id ; with
+  = grouped * id ; copy * id ; full * unit * id ; with by simp(+nodefs, +nobound, grouped_full, dup.grouped)
+  = del * id by simp(+nodefs, +nobound, unit_left, drop.grouped)
+
+# with(grouped(x), y, unit(grouped(x))) = y
+rewrite group_unit_right : copy * id ; id * sw ; grouped * id * grouped ; id * id * unit ; with
+  = grouped * id ; copy * id ; id * sw ; full * id * unit ; with by simp(+nodefs, +nobound, grouped_full, dup.grouped)
+  = del * id by simp(+nodefs, +nobound, unit_right, drop.grouped)
+
+# with(grouped(x), inverse(grouped(x), y), with(grouped(x), y, z)) = z
+rewrite inverse_back : copy * copy * id ; grouped * copy * id * id * id ; id * id * sw * id * id ; id * grouped * id * grouped * id * id ; id * inverse * with ; with
+  = copy * copy * id ; grouped * copy.turned * id * id * id ; id * id * sw * id * id ; id * grouped * id * grouped * id * id ; id * inverse * with ; with by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy * id ; grouped * grouped * id * id * id ; copy * inverse * id * id ; id * with * id ; with by simp(+nodefs, +nobound, copy.turned_def, with_group, dup.grouped, copy_assoc)
+  = del * del * id by simp(+nodefs, +nobound, inverse_left, group_unit_left, dup.grouped, copy_assoc)
+
+# with(grouped(x), y, inverse(grouped(x), y)) = unit(grouped(x))
+rewrite inverse_right : copy * copy ; id * sw * id ; grouped * id * grouped * id ; id * id * inverse ; with
+  = copy * copy ; grouped * copy * id * copy ; id * copy * copy * id * id * id ; id * id * id * id * sw * id * id ; id * grouped * copy * grouped * id * grouped * id * id ; id * id * id * id * id * id * sw * id ; id * id * grouped * grouped * inverse * id * inverse ; id * id * id * id * copy * id * id ; id * id * id * sw * id * id * id ; id * id * inverse * with * id ; id * with * id ; with by simp(+nodefs, +nobound, copy_del_l, inverse_back, drop.grouped, drop.inverse)
+  = copy * copy ; id * sw * id ; copy * id * grouped * copy ; id * id * id * sw * id ; copy * grouped * id * id * id * copy ; id * id * sw * id * sw * id ; copy * copy.turned * id * inverse * id * inverse ; id * id * sw * id * id * id * id ; copy * grouped * grouped * grouped * id * id * id * id ; id * id * id * id * sw * id * id * id ; grouped * grouped * id * inverse * with * id ; id * id * inverse * id * id ; id * with * id ; with by simp(+nodefs, +nobound, copy.turned_is, dup.grouped, dup.inverse, copy_assoc)
+  = copy * copy ; grouped * copy * id * copy ; id * grouped * copy * id * copy * id ; id * id * grouped * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * grouped * id * copy * id * id * id ; id * id * id * id * id * id * sw * id * id ; id * id * id * inverse * copy * id * grouped * id * id ; id * id * id * id * id * id * id * sw * id ; id * id * inverse * grouped * grouped * id * id * inverse ; id * id * id * id * inverse * id * id ; id * id * id * with * id ; id * with * id ; with by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = copy * copy ; id * sw * id ; copy * id * grouped * id ; copy * copy.turned * id * inverse ; id * id * id * sw * id ; grouped * grouped * copy * id * grouped * id ; id * id * grouped * grouped * id * unit * id ; id * id * id * inverse * id * id ; id * id * inverse * id * id ; id * with * id ; with by simp(+nodefs, +nobound, copy_del_l, copy.turned_is, inverse_left, copy_assoc)
+  = copy * copy ; grouped * copy * id * id ; id * copy * copy * id * id ; id * id * sw * id * id * id ; id * grouped * grouped * grouped * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * unit * grouped * id * grouped * id ; id * id * id * id * inverse * inverse ; id * id * id * sw * id ; id * id * inverse * id * id ; id * with * id ; with by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = copy * id ; copy * grouped * id ; grouped * grouped * inverse ; id * id * copy ; id * inverse * id ; with by simp(+nodefs, +nobound, copy_del_l, group_unit_right, dup.grouped, dup.inverse, copy_assoc)
+  = grouped * del ; unit by simp(+nodefs, +nobound, copy_del_r, inverse_left, drop.grouped, drop.inverse)
+
+# with(grouped(x), y, with(grouped(x), inverse(grouped(x), y), z)) = z
+rewrite inverse_on : copy * copy * id ; grouped * copy * id * id * id ; id * id * sw * id * id ; id * grouped * id * grouped * id * id ; id * sw * id * id * id ; id * id * id * inverse * id ; id * id * with ; with
+  = copy * copy * id ; id * sw * id * id ; grouped * id * grouped * id * id ; copy * id * inverse * id ; id * with * id ; with by simp(+nodefs, +nobound, with_group, dup.grouped, copy_assoc)
+  = del * del * id by simp(+nodefs, +nobound, inverse_right, group_unit_left, dup.grouped, copy_assoc)
+
+# inverse(grouped(x), unit(grouped(x))) = unit(grouped(x))
+rewrite inverse_unit : copy ; grouped * grouped ; id * unit ; inverse
+  = copy ; copy * copy ; id * sw * id ; grouped * grouped * grouped * grouped ; id * id * unit * unit ; id * id * sw ; id * inverse * id ; with by simp(+nodefs, +nobound, copy_del_l, group_unit_right)
+  = copy ; grouped * copy.turned ; id * grouped * copy ; id * sw * id ; id * grouped * unit * grouped ; id * id * id * unit ; id * id * sw ; id * inverse * id ; with by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy ; copy * grouped ; grouped * grouped * unit ; id * id * copy ; id * inverse * id ; with by simp(+nodefs, +nobound, copy.turned_def, dup.grouped, dup.unit, copy_assoc)
+  = grouped ; unit by simp(+nodefs, +nobound, copy_del_r, inverse_left, drop.grouped, drop.unit)
+
+# inverse(grouped(x), inverse(grouped(x), y)) = y
+rewrite inverse_twice : copy * id ; grouped * grouped * id ; id * inverse ; inverse
+  = copy * id ; copy * copy * id ; id * sw * id * id ; grouped * grouped * grouped * grouped * id ; id * id * unit * inverse ; id * id * sw ; id * inverse * id ; with by simp(+nodefs, +nobound, copy_del_l, group_unit_right)
+  = copy * id ; grouped * copy.turned * id ; id * grouped * copy * id ; id * sw * id * id ; id * grouped * unit * grouped * id ; id * id * id * inverse ; id * id * sw ; id * inverse * id ; with by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy ; grouped * copy * id * copy ; id * grouped * copy * id * id * id ; id * id * id * sw * id * id ; id * id * grouped * id * copy * id * id ; id * id * inverse * grouped * grouped * id * id ; id * inverse * id * inverse * id ; id * id * with ; with by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, inverse_left, copy_assoc)
+  = copy * copy ; id * sw * id ; copy * id * grouped * copy ; copy * copy.turned * id * inverse * id ; grouped * grouped * grouped * grouped * id * id * id ; id * id * id * sw * id * id ; id * id * inverse * with ; id * inverse * id ; with by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy ; copy * grouped * id * id ; grouped * copy * inverse * id ; id * grouped * grouped * copy * id ; id * id * sw * id * id ; id * inverse * with ; with by simp(+nodefs, +nobound, copy.turned_def, dup.grouped, dup.inverse, copy_assoc)
+  = del * id by simp(+nodefs, +nobound, copy_del_l, inverse_back, drop.grouped, drop.inverse)
+
+# inverse(grouped(x), with(grouped(x), y, z)) = with(grouped(x), inverse(grouped(x), z), inverse(grouped(x), y))
+rewrite inverse_with : copy * id * id ; grouped * grouped * id * id ; id * with ; inverse
+  = copy * id * copy ; id * id * sw * id ; copy * copy * copy * id * id ; id * id * id * sw * id * id * id ; grouped * copy * grouped * id * grouped * id * id * id ; id * id * id * sw * sw * id * id ; id * grouped * grouped * id * id * id * with ; id * id * sw * sw * id ; id * inverse * id * id * inverse ; id * id * with ; with by simp(+nodefs, +nobound, copy_del_l, inverse_back)
+  = copy * copy * copy ; id * sw * sw * id ; grouped * del * copy * id * id * copy ; id * grouped * copy * id * id * id * id ; id * sw * sw * sw * id ; id * del * inverse * copy * id * id * id ; id * id * grouped * copy * id * id * id ; id * id * id * grouped * grouped * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * with ; id * id * id * sw * id ; id * id * id * id * inverse ; id * id * with ; with by simp(+nodefs, +nobound, copy_del_l, copy_assoc)
+  = copy * copy * copy ; id * id * id * sw * id ; grouped * copy * copy * id * id * copy ; id * id * id * sw[2, 0, 1] * id * sw ; id * grouped * copy * id * id * id * id * id * id ; id * sw * sw * id * id * id * id * id ; id * copy * inverse * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * grouped * copy * id * grouped * id * copy * id * id * id * id ; id * id * id * sw * id * id * id * id * id * id * id * id ; id * id * grouped * id * grouped * id * id * grouped * grouped * id * id * id * id ; id * id * sw * sw[2, 0, 1] * id * sw * id * id * id ; id * id * id * inverse * id * id * id * id * with * id ; id * id * id * id * id * id * sw * id * id ; id * id * id * id * id * id * id * inverse * id ; id * id * id * id * id * sw * sw ; id * id * id * id * id * id * with ; id * id * id * id * with ; id * sw * id * id ; id * id * with ; with by -inverse_back
+  = copy * copy * copy ; grouped * copy * id * copy * id * copy ; id * sw * id * id * sw * id * id ; id * copy * grouped * id * id * id * id * id * id ; id * id * id * sw * sw * id * id * id ; id * grouped * copy * id * inverse * id * id * id * id ; id * id * id * sw * id * id * sw * id ; id * id * grouped * id * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * inverse * grouped * id * copy * id * id * id * id ; id * id * id * id * id * sw[2, 0, 1] * id * id * id ; id * id * id * copy * id * id * grouped * grouped * id * id * id ; id * id * id * sw[2, 0, 1] * id * sw[2, 0, 1] * id * id ; id * id * id * id * id * with * id * with ; id * id * sw * id * id * id * id ; id * id * id * id * id * id * inverse ; id * id * id * id * with ; id * sw * id * id ; id * id * with ; with by simp(+nodefs, +nobound, with_group, dup.grouped, copy_assoc)
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; copy * id * id * grouped * copy * copy ; id * id * sw * sw * id * sw ; copy * copy.turned * id * id * id * with * id ; id * id * sw[2, 0, 3, 4, 1] * sw ; copy * grouped * id * grouped * id * id * grouped * id * id ; id * id * sw * sw * id * sw * id ; copy * grouped * id * id * id * with * inverse ; id * id * sw * sw * id * id ; copy * grouped * id * inverse * with ; id * id * sw * id * id ; grouped * grouped * id * with ; id * inverse * id ; with by simp(+nodefs, +nobound, copy.turned_is, dup.grouped, copy_assoc)
+  = copy * copy * copy ; id * id * id * sw * id ; grouped * copy * id * id * id * id ; id * sw * id * id * id * id ; id * copy * grouped * id * id * id * id ; id * id * id * id * sw * id * id ; id * grouped * copy * inverse * id * id * id ; id * id * id * sw * id * id * id ; id * id * grouped * id * copy * id * id * id ; id * id * sw[2, 1, 0] * sw * id * id ; id * id * copy * id * inverse * grouped * id * id ; id * id * id * sw[1, 2, 0] * id * id * id ; id * id * grouped * id * id * grouped * with ; id * id * sw * id * id * id ; id * id * id * id * id * id * copy ; id * id * id * sw * sw * id ; id * id * id * id * id * id * inverse ; id * id * id * id * with ; id * sw * id * id ; id * id * with ; with by simp(+nodefs, +nobound, copy.turned_def, dup.grouped, dup.with, copy_assoc)
+  = id * sw ; copy * id * id ; copy * copy.turned * id * id ; id * id * id * sw[1, 2, 0] ; copy * grouped * grouped * id * id * grouped ; id * id * id * sw * id * id ; grouped * grouped * id * id * inverse * unit ; id * id * sw * id * id ; id * inverse * with ; with by simp(+nodefs, +nobound, copy_del_r, copy.turned_is, inverse_right, drop.grouped, drop.with, copy_assoc)
+  = id * sw ; copy * id * id ; grouped * copy * id * id ; id * grouped * copy * id * id ; id * sw * sw * id ; id * copy * inverse * grouped * id ; id * id * sw * id * id ; id * grouped * id * grouped * inverse ; id * id * id * unit * id ; id * sw * sw ; id * id * with ; with by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = id * sw ; copy * id * id ; grouped * copy * id * id ; id * grouped * grouped * id * id ; id * id * sw * id ; id * inverse * inverse ; with by simp(+nodefs, +nobound, copy_del_l, group_unit_right)
+

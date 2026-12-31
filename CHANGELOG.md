@@ -49,19 +49,19 @@ with proofs for the steps that changed it.
   `--page` in the browser with the mouse. Every step goes through `byssus check` like any other.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
   can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
-- `theorems/`: a library of pure mathematics in Chyp, 128 theories and 2,762 theorems, in 13,165 steps. New: sums of any length, (A B) C = A (B C) for matrices of any size over any ring, prime
-  numbers, and arrays with any number of axes.
-- **26 known theorems are granted there: assumed, not proved by us.** Each has a file in `theorems/granted` with its source, what we have read of it, and a proof in another prover if there is one. All of
-  them are proved elsewhere; none is a conjecture. Together they are 145 rules. `tools/check.py` in `theorems/` says which theorems rest on which of them, and our tests try them on real values.
-  For 11 we have a proof of our own, at least in part. byssus uses none of them to change a program.
-- What a granted theorem saves: that 2^127 - 1 is prime takes 1,033 steps with the test of Lucas and Lehmer granted. By trying divisors it would take more steps than any computer can write. Erdos problem 1196 is stated and derived from three granted facts
+- `theorems/`: a library of pure mathematics in Chyp, 146 theories and 3,090 theorems, in 13,614 steps. New: sums of any length, (A B) C = A (B C) for matrices of any size over any ring, prime
+  numbers, arrays with any number of axes, groups, rings, lattices and categories from one definition each, and the laws of a computer, kept by two languages: byssus's programs and lists of clauses as in Prolog.
+- **44 known theorems are granted there: assumed, not proved by us.** Each has a file in `theorems/granted` with its source, what we have read of it, and a proof in another prover if there is one. All of
+  them are proved elsewhere; none is a conjecture. Together they are 270 rules. `tools/check.py` in `theorems/` says which theorems rest on which of them, and our tests try them on real values.
+  For 13 we have a proof of our own, at least in part. byssus uses none of them: they are only in `theorems/`, which the package doesn't import.
+- What a granted theorem saves: that 2^31 - 1 is prime takes 93,796 steps by trying divisors, and 91 with the test of Lucas and Lehmer granted. Erdos problem 1196 is stated and derived from three granted facts
   of the paper that solved it.
   `tools/shorten.py` there shortens proofs that mostly copy and reorder.
 - `theorems/worlds`: programs that carry a state, such as memory, files or what was printed. A step on a part is a step on the whole, and steps on
   separate parts can change order. That Linux keeps the laws about files is assumed: they are tested on real files, not proved.
-- `theorems/unification` proves that `unify` gives the most general answer, in 2,317 steps, up to eight of the granted theorems, such as Robinson's about the first difference of two terms. That
+- `theorems/unification` proves that `unify` gives the most general answer, in 2,119 steps, up to eight of the granted theorems, such as Robinson's about the first difference of two terms. That
   12 of the programs in it end is taken on trust, one rule for each one that calls itself. A proof without granted theorems, where the text of a program is a box, is in `byssus-proofs`.
-  Chyp accepts every theory in `theorems/`, in less than 10 minutes on 4 cores.
+  Chyp accepts every theory in `theorems/`, in about 10 minutes on 4 cores.
 - `byssus-proofs`, attached to this release, has the proof about sharing work, and those of eleven library theorems that byssus uses as rules: about unification, 5,218 steps, and about
   products of matrices, 1,424 steps. Chyp accepts them, and the README there says how to check. It also has AlphaEvolve's 4×4 matrix
   product with 48 multiplications, and the rational version by Dumas, Pernet and Sedoglavic, derived from the general theorem in `theorems/bilinear`, also for matrices

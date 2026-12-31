@@ -1,0 +1,41 @@
+import core.categories.given
+
+# start.of(category(x), start.of(category(x), y)) = start.of(category(x), y)
+rule start_twice : copy * id ; category * category * id ; id * start.of ; start.of
+  = category * id ; start.of
+
+# end.of(category(x), end.of(category(x), y)) = end.of(category(x), y)
+rule end_twice : copy * id ; category * category * id ; id * end.of ; end.of
+  = category * id ; end.of
+
+# with(category(x), start.of(category(x), y), start.of(category(x), y)) = start.of(category(x), y)
+rule start_same : copy * copy ; category * copy * id * id ; id * id * sw * id ; id * category * id * category * id ; id * start.of * start.of ; with
+  = category * id ; start.of
+
+# with(category(x), end.of(category(x), y), end.of(category(x), y)) = end.of(category(x), y)
+rule end_same : copy * copy ; category * copy * id * id ; id * id * sw * id ; id * category * id * category * id ; id * end.of * end.of ; with
+  = category * id ; end.of
+
+# with(category(x), start.of(category(x), y), with(category(x), y, z)) = with(category(x), y, z)
+rule start_more : copy * copy * id ; category * copy * id * id * id ; id * id * sw * id * id ; id * category * id * category * id * id ; id * start.of * with ; with
+  = category * id * id ; with
+
+# with(category(x), undo(category(x), y), with(category(x), iso(category(x), y), z)) = with(category(x), end.of(category(x), iso(category(x), y)), z)
+rule undo_back : copy * copy * id ; category * copy * id * id * id ; id * id * sw * id * id ; id * category * id * copy * id * id ; id * undo * category * category * id * id ; id * id * id * iso * id ; id * id * with ; with
+  = copy * id * id ; category * copy * id * id ; id * category * category * id * id ; id * id * iso * id ; id * end.of * id ; with
+
+# with(category(x), iso(category(x), y), with(category(x), undo(category(x), y), z)) = with(category(x), start.of(category(x), iso(category(x), y)), z)
+rule undo_on : copy * copy * id ; category * copy * id * id * id ; id * id * sw * id * id ; id * category * id * copy * id * id ; id * iso * category * category * id * id ; id * id * id * undo * id ; id * id * with ; with
+  = copy * id * id ; category * copy * id * id ; id * category * category * id * id ; id * id * iso * id ; id * start.of * id ; with
+
+# with(category(x), undo(category(x), y), with(category(x), iso(category(x), y), end.of(category(x), iso(category(x), y)))) = end.of(category(x), iso(category(x), y))
+rule iso_cancel : copy * copy ; category * copy * id * copy ; id * id * sw * id * id ; id * category * id * copy * id * id ; id * undo * category * copy * id * id ; id * id * id * id * sw * id ; id * id * id * category * id * copy * id ; id * id * id * iso * category * category * id ; id * id * id * id * id * iso ; id * id * id * id * end.of ; id * id * with ; with
+  = copy * id ; category * category * id ; id * iso ; end.of
+
+# with(carried.to(x), carried(x, iso(carried.from(x), y)), carried(x, undo(carried.from(x), y))) = start.of(carried.to(x), carried(x, iso(carried.from(x), y)))
+rule carry_iso : copy * copy ; carried.to * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * carried.from * id * copy * id ; id * id * iso * id * carried.from * id ; id * carried * id * undo ; id * id * carried ; with
+  = copy * id ; carried.to * copy * id ; id * id * carried.from * id ; id * id * iso ; id * carried ; start.of
+
+# with(carried.to(x), carried(x, undo(carried.from(x), y)), carried(x, iso(carried.from(x), y))) = end.of(carried.to(x), carried(x, iso(carried.from(x), y)))
+rule carry_undo : copy * copy ; carried.to * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * carried.from * id * copy * id ; id * id * undo * id * carried.from * id ; id * carried * id * iso ; id * id * carried ; with
+  = copy * id ; carried.to * copy * id ; id * id * carried.from * id ; id * id * iso ; id * carried ; end.of

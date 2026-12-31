@@ -36,7 +36,8 @@ def run(theory, box, A, B, N=F):
                 assert len(later) < len(todo); todo = later
             return [val[v] for v in g.outputs()]
         if name == 'mul': count[0] += 1
-        return {'copy': lambda x: [x, x], 'del': lambda x: [], 'add': lambda x, y: [ad(x, y)], 'neg': lambda x: [sc(-1, x)], 'halve': lambda x: [sc(N(1) / 2, x)], 'turn': lambda x: [sc(1j, x)], 'zero': lambda: [sc(0, ONE)],
+        return {'some_numbers': lambda: [None], 'ring': lambda r: [r], 'sum.of': lambda r: ['add'], 'product.of': lambda r: ['mul'], 'inverse': lambda k, x: [sc(-1, x)], 'unit': lambda k: [sc(0, ONE)],
+                'with': lambda k, x, y: [{'add': ad, 'mul': mm}[k](x, y)], 'copy': lambda x: [x, x], 'del': lambda x: [], 'add': lambda x, y: [ad(x, y)], 'neg': lambda x: [sc(-1, x)], 'halve': lambda x: [sc(N(1) / 2, x)], 'turn': lambda x: [sc(1j, x)], 'zero': lambda: [sc(0, ONE)],
                 'one': lambda: [ONE], 'i': lambda: [sc(1j, ONE)], 'half': lambda: [sc(N(1) / 2, ONE)], 'mul': lambda x, y: [mm(x, y)]}[name](*args)
     return go(box, [A, B]), count[0]
 ONE = ((F(1), F(0)), (F(0), F(1)))
@@ -64,7 +65,7 @@ def test_right_on_matrices():
 
 def verdict(change):
     with tempfile.TemporaryDirectory() as d:
-        for x in ('algebra', 'bilinear', 'logic', 'relations', 'order', 'matrices/strassen'): shutil.copytree(os.path.join(ROOT, x), os.path.join(d, x))
+        for x in ('core', 'algebra', 'bilinear', 'logic', 'relations', 'order', 'matrices/strassen'): shutil.copytree(os.path.join(ROOT, x), os.path.join(d, x))
         p = os.path.join(d, 'matrices/strassen/given.chyp'); t = open(p).read(); new = change(t); assert new != t; open(p, 'w').write(new)
         return subprocess.run([sys.executable, os.path.join(ROOT, 'tools/check.py'), '--root', d, 'matrices.strassen'], capture_output=True, text=True).returncode
 

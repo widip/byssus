@@ -1,0 +1,193 @@
+"""core/: every law and every theorem, on real operations, maps, rings and lattices with 16 elements, and on laws that are false on purpose.
+
+    PYTHONPATH=FOLDER_OF_CHYP python -m pytest tests/test_core.py
+
+An operation is a table. A box such as full or ring does what the head of its theory says: it gives back what is such a thing already, and one fixed thing for all others."""
+import functools
+import itertools
+import os
+import random
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from theories import CASES                                                                          # noqa: E402
+
+N = range(16)
+table = lambda f: tuple(tuple(f(a, b) for b in N) for a in N)
+bits = lambda x: (x >> 3 & 1, x >> 2 & 1, x >> 1 & 1, x & 1)
+number = lambda b: b[0] << 3 | b[1] << 2 | b[2] << 1 | b[3]
+
+
+def squares(plus):
+    """the product of two 2x2 matrices of bits, with a given sum of bits"""
+    def f(a, b):
+        a, b = bits(a), bits(b)
+        return number((plus(a[0] & b[0], a[1] & b[2]), plus(a[0] & b[1], a[1] & b[3]), plus(a[2] & b[0], a[3] & b[2]), plus(a[2] & b[1], a[3] & b[3])))
+    return table(f)
+
+
+def turns(a, b):
+    """the turns and mirrorings of a polygon with 8 corners"""
+    (m, i), (n, j) = divmod(a, 8), divmod(b, 8)
+    return (m ^ n) * 8 + ((j - i if n else j + i) % 8)
+
+
+XOR, AND, OR, MIN, MAX = table(lambda a, b: a ^ b), table(lambda a, b: a & b), table(lambda a, b: a | b), table(min), table(max)
+ADD, MUL, EVEN, ODD = table(lambda a, b: (a + b) % 16), table(lambda a, b: a * b % 16), squares(lambda a, b: a ^ b), squares(lambda a, b: a | b)
+NIL, TURNS, FIRST, ROAD = table(lambda a, b: 0), table(turns), table(lambda a, b: a), table(lambda a, b: min(a + b, 15))
+OPERATIONS = [XOR, AND, OR, MIN, MAX, ADD, MUL, EVEN, ODD, NIL, TURNS, FIRST, ROAD]
+
+
+def one_of(k):
+    return next((e for e in N if all(k[e][x] == x == k[x][e] for x in N)), None)
+
+
+turned = lambda k: all(k[a][b] == k[b][a] for a in N for b in N)
+same = lambda k: all(k[a][a] == a for a in N)
+group = lambda k: one_of(k) is not None and all(any(k[b][a] == one_of(k) == k[a][b] for b in N) for a in N)
+known = {}
+
+
+def box(test, other):
+    def f(k):
+        if (test, k) not in known: known[test, k] = k if test(k) else other
+        return known[test, k]
+    return f
+
+
+turning, settled, full, grouped = box(turned, MIN), box(same, MIN), box(lambda k: one_of(k) is not None, MIN), box(group, XOR)
+inverse = lambda k, x: next((b for b in N if k[b][x] == one_of(k)), 0)
+# a map is (from, to, what it gives)
+endo = lambda k, c: c if c[0] == c[1] == k else (k, k, tuple(N))
+between = lambda c: c if group(c[0]) and group(c[1]) else (XOR, XOR, (0,) * 16)
+MAPS = [(XOR, XOR, tuple(a & 5 for a in N)), (ADD, ADD, tuple(a * 6 % 16 for a in N)), (ADD, XOR, tuple(a & 1 for a in N)), (AND, OR, tuple(15 - a for a in N)), (MIN, MAX, tuple(15 - a for a in N)),
+        (TURNS, ADD, tuple(a // 8 * 8 for a in N)), (FIRST, FIRST, tuple(a * 7 % 5 for a in N)), (TURNS, TURNS, tuple(turns(turns(3, a), 5) for a in N)), (MUL, MUL, tuple(a * a % 16 for a in N))]
+# a ring is (sum, product)
+STONE = XOR, AND
+RINGS = [STONE, (ADD, MUL), (XOR, EVEN), (OR, ODD), (MAX, MIN), (MIN, ROAD), (ADD, NIL), (OR, AND), (AND, OR), (XOR, NIL)]
+ring, one_in, commuting = box(lambda r: group(r[0]), STONE), box(lambda r: one_of(r[1]) is not None, STONE), box(lambda r: turned(r[1]), STONE)
+stone = box(lambda r: group(r[0]) and same(r[1]), STONE)
+
+
+def lattice(below):
+    """from the pairs a, b with a at most b and nothing between them: (join, meet)"""
+    le = {(a, a) for a in N} | set(below)
+    while le != (more := le | {(a, d) for a, b in le for c, d in le if b == c}): le = more
+    best = lambda what, way: next(c for c in what if all(way(c, d) for d in what))
+    return (table(lambda a, b: best([c for c in N if (a, c) in le and (b, c) in le], lambda c, d: (c, d) in le)),
+            table(lambda a, b: best([c for c in N if (c, a) in le and (c, b) in le], lambda c, d: (d, c) in le)))
+
+
+chain = lambda a, b: [(i, i + 1) for i in range(a, b)]
+CHAIN = lattice(chain(0, 15))
+LATTICES = [CHAIN, (OR, AND), lattice([(0, i) for i in range(1, 15)] + [(i, 15) for i in range(1, 15)]), lattice([(0, 1), (1, 2), (2, 4), (0, 3), (3, 4)] + chain(4, 15))]
+even = box(lambda l: all(l[1][a][l[0][b][c]] == l[0][l[1][a][b]][l[1][a][c]] for a in N for b in N for c in N), CHAIN)
+
+
+def category(arrows):
+    """15 arrows, each a pair of things, and nothing, which is 15"""
+    assert len(arrows) == 15 and all((a, d) in arrows for a, b in arrows for c, d in arrows if b == c)
+    return table(lambda f, g: arrows.index((arrows[f][0], arrows[g][1])) if f < 15 > g and arrows[f][1] == arrows[g][0] else 15)
+
+
+# ways up a chain of 5 things, and 3 things all the same next to a chain of 3
+WAYS = [(a, b) for a in range(5) for b in range(a, 5)]
+PAIRS = [(a, b) for a in range(3) for b in range(3)] + [(a, b) for a in range(3, 6) for b in range(a, 6)]
+UP, BESIDE = category(WAYS), category(PAIRS)
+CATEGORIES = [*OPERATIONS, UP, BESIDE]
+
+
+@functools.lru_cache(None)
+def ends(k):
+    """(the starts, the ends) of the arrows of a category, or None"""
+    if one_of(k) is not None: return ((one_of(k),) * 16,) * 2
+    still = [e for e in N if k[e][e] == e and all(k[e][x] in (x, 15) and k[x][e] in (x, 15) for x in N)]
+    if not all(k[15][x] == 15 == k[x][15] for x in N): return None
+    start, end = (tuple(next((e for e in still if way(e, x) == x), None) if x < 15 else 15 for x in N) for way in (lambda e, x: k[e][x], lambda e, x: k[x][e]))
+    return None if None in start or None in end else (start, end)
+
+
+typed = box(lambda k: ends(k) is not None, MIN)
+start, end = (lambda k, x: (ends(k) or ends(MIN))[0][x]), (lambda k, x: (ends(k) or ends(MIN))[1][x])
+undoing = lambda k, x: next((b for b in N if k[x][b] == start(k, x) and k[b][x] == end(k, x) and start(k, b) == end(k, x) and end(k, b) == start(k, x)), None)
+iso, undo = (lambda k, x: start(k, x) if undoing(k, x) is None else x), (lambda k, x: start(k, x) if undoing(k, x) is None else undoing(k, x))
+along = lambda f, a, b: tuple(b.index((f[a[i][0]], f[a[i][1]])) if i < 15 else 15 for i in N)
+FUNCTORS = [*MAPS, (UP, UP, along([0, 0, 2, 3, 3], WAYS, WAYS)), (UP, BESIDE, along([3, 3, 4, 5, 5], WAYS, PAIRS)), (BESIDE, BESIDE, along([1, 2, 0, 0, 1, 1], PAIRS, PAIRS)), (UP, BESIDE, (15,) * 16)]
+functor = box(lambda c: all(ends(k) for k in c[:2]) and all(c[2][start(c[0], x)] == start(c[1], c[2][x]) and c[2][end(c[0], x)] == end(c[1], c[2][x]) for x in N), (MIN, MIN, (15,) * 16))
+# an order is the pairs a, b with a at most b. EQUAL stands for what is no order
+order = lambda f: frozenset((a, b) for a in N for b in N if f(a, b))
+EQUAL, STEPS, INSIDE = order(lambda a, b: a == b), order(lambda a, b: a <= b), order(lambda a, b: a & b == a)
+ORDERS = [EQUAL, STEPS, INSIDE, order(lambda a, b: (b + 1) % (a + 1) == 0), order(lambda a, b: a // 2 <= b // 2), order(lambda a, b: b in (a, (a + 1) % 16))]
+partial = box(lambda p: EQUAL <= p and all(a == b or (b, a) not in p for a, b in p) and all((a, d) in p for a, b in p for c, d in p if b == c), EQUAL)
+total = box(lambda p: partial(p) == p and all((a, b) in p or (b, a) in p for a in N for b in N), STEPS)
+ADJOINT = [(STEPS, STEPS, tuple((a + 1) // 2 for a in N), tuple(min(2 * a, 15) for a in N)), (INSIDE, INSIDE, tuple(a & 5 for a in N), tuple(a | 10 for a in N)), (STEPS, STEPS, tuple(N), (0,) * 16),
+           (INSIDE, frozenset((b, a) for a, b in INSIDE), tuple(15 - a for a in N), tuple(15 - a for a in N))]
+adjoint = box(lambda g: all(((g[2][a], b) in g[1]) == ((a, g[3][b]) in g[0]) for a in N for b in N), (EQUAL, EQUAL, tuple(N), tuple(N)))
+BOXES = {'with': lambda k, x, y: k[x][y], 'turning': turning, 'settled': settled, 'full': full, 'unit': lambda k: 15 if one_of(k) is None else one_of(k), 'grouped': grouped, 'inverse': inverse,
+         'send': lambda c, x: c[2][x], 'source': lambda c: c[0], 'target': lambda c: c[1], 'endo': endo, 'between': between,
+         'sum.of': lambda r: r[0], 'product.of': lambda r: r[1], 'ring': ring, 'one.in': one_in, 'commuting': commuting, 'stone': stone,
+         'by.left': lambda r, x: (r[0], r[0], r[1][x]), 'by.right': lambda r, x: (r[0], r[0], tuple(r[1][y][x] for y in N)),
+         'join.of': lambda l: l[0], 'meet.of': lambda l: l[1], 'even': even,
+         'category': typed, 'start.of': start, 'end.of': end, 'iso': iso, 'undo': undo, 'carried': lambda c, x: functor(c)[2][x], 'carried.from': lambda c: functor(c)[0], 'carried.to': lambda c: functor(c)[1], 'when': lambda a, b, c, d: c if a == b else d,
+         'all': lambda: 15, 'or': lambda a, b: a | b, 'and': lambda a, b: a & b, 'not': lambda a: 15 - a,
+         'at.most': lambda p, a, b: 15 * ((a, b) in partial(p)), 'chain.of': total, 'dual': lambda p: frozenset((b, a) for a, b in partial(p)),
+         'order.of': lambda l: order(lambda a, b: l[0][a][b] == b),
+         'left.side': lambda g: adjoint(g)[0], 'right.side': lambda g: adjoint(g)[1], 'left.map': lambda g, a: adjoint(g)[2][a], 'right.map': lambda g, a: adjoint(g)[3][a]}
+PLACES = {**{(b, 0): OPERATIONS for b in ('with', 'turning', 'settled', 'full', 'unit', 'grouped', 'inverse', 'endo')}, **{(b, 0): MAPS for b in ('send', 'source', 'target', 'between')}, ('endo', 1): MAPS,
+          **{(b, 0): RINGS for b in ('sum.of', 'product.of', 'ring', 'one.in', 'commuting', 'stone', 'by.left', 'by.right')}, **{(b, 0): LATTICES for b in ('join.of', 'meet.of', 'even', 'order.of')},
+          **{(b, 0): CATEGORIES for b in ('category', 'start.of', 'end.of', 'iso', 'undo')}, **{(b, 0): FUNCTORS for b in ('carried', 'carried.from', 'carried.to')}, **{(b, 0): ORDERS for b in ('at.most', 'chain.of', 'dual')},
+          **{(b, 0): ADJOINT for b in ('left.side', 'right.side', 'left.map', 'right.map')}}
+
+
+def kinds(t, out, here=N):
+    if t[0] == 'v': out.setdefault(t[1], here)
+    for i, x in enumerate(t[1:] if t[0] != 'v' else ()): kinds(x, out, PLACES.get((t[0], i), N))
+    return out
+
+
+def value(t, env, boxes):
+    return env[t[1]] if t[0] == 'v' else boxes[t[0]](*(value(x, env, boxes) for x in t[1:]))
+
+
+def holds(sides, boxes=BOXES, times=300):
+    left, right = sides
+    what = kinds(right, kinds(left, {}))
+    big = [v for v in what if what[v] is not N]
+    for some in itertools.product(*(what[v] for v in big)):
+        for _ in range(times):
+            env = {**dict(zip(big, some)), **{v: random.randrange(16) for v in what if v not in big}}
+            if value(left, env, boxes) != value(right, env, boxes): return False
+    return True
+
+
+@pytest.mark.parametrize('theory', ['core/operations', 'core/maps', 'core/rings', 'core/lattices', 'core/categories', 'core/orders'])
+def test_all_that_is_assumed_and_said(theory):
+    random.seed(theory)
+    assert len(CASES[theory].equations) >= 10
+    for name, sides in CASES[theory].equations.items():
+        assert holds(sides), name
+
+
+def test_the_examples_are_what_they_say():
+    of_three = lambda k: all(k[k[a][b]][c] == k[a][k[b][c]] for a in N for b in N for c in N)
+    assert all(map(of_three, OPERATIONS)) and all(of_three(k) for x in (*RINGS, *LATTICES) for k in x)
+    assert [sum(f(k) == k for k in OPERATIONS) for f in (turning, settled, full, grouped)] == [9, 5, 11, 3]
+    assert [sum(f(r) == r for r in RINGS) for f in (ring, one_in, commuting, stone)] == [5, 8, 8, 1]
+    assert [even(l) == l for l in LATTICES] == [True, True, False, False]
+    assert sum(typed(k) == k for k in CATEGORIES) == 13 and [functor(c) == c for c in FUNCTORS].count(True) >= 8
+    assert [partial(p) == p for p in ORDERS] == [True, True, True, True, False, False]
+    assert [adjoint(g) == g for g in ADJOINT] == [True, True, False, True]
+
+
+@pytest.mark.parametrize('theory, law, box, wrong', [
+    ('core/operations', 'turning_turns', 'turning', lambda k: k), ('core/operations', 'unit_left', 'full', lambda k: k), ('core/operations', 'inverse_right', 'grouped', full),
+    ('core/maps', 'send_unit', 'between', lambda c: c), ('core/rings', 'stone_turn', 'stone', ring), ('core/rings', 'one_full', 'one.in', lambda r: r), ('core/rings', 'times_minus', 'ring', lambda r: r),
+    ('core/lattices', 'even_join', 'even', lambda l: l),
+    ('core/categories', 'carry_two', 'when', lambda a, b, c, d: c), ('core/categories', 'start_with', 'category', lambda k: k), ('core/categories', 'carry_start', 'carried', lambda c, x: c[2][x]), ('core/categories', 'iso_undo', 'iso', lambda k, x: x),
+    ('core/orders', 'chain_all', 'chain.of', lambda p: p), ('core/orders', 'below_through', 'at.most', lambda p, a, b: 15 * ((a, b) in p)), ('core/orders', 'left_right', 'right.map', lambda g, a: g[3][a])])
+def test_no_box_can_be_left_out(theory, law, box, wrong):
+    random.seed(1)
+    assert not holds(CASES[theory].equations[law], {**BOXES, box: wrong})

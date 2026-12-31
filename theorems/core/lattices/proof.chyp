@@ -1,0 +1,84 @@
+import core.lattices.given
+import core.operations.says
+
+# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
+def copy.turned = copy ; sw
+rewrite copy.turned_is : copy.turned
+  = copy ; sw by copy.turned_def
+  = copy by copy_comm
+
+# with(join.of(x), y, z) = with(join.of(x), z, y)
+rewrite join_turn : join.of * id * id ; with
+  = join.of * id * id ; turning * id * id ; with by -join_turns
+  = id * sw ; join.of * id * id ; turning * id * id ; with by turning_turns
+  = id * sw ; join.of * id * id ; with by join_turns
+
+# with(meet.of(x), y, z) = with(meet.of(x), z, y)
+rewrite meet_turn : meet.of * id * id ; with
+  = meet.of * id * id ; turning * id * id ; with by -meet_turns
+  = id * sw ; meet.of * id * id ; turning * id * id ; with by turning_turns
+  = id * sw ; meet.of * id * id ; with by meet_turns
+
+# with(join.of(x), y, y) = y
+rewrite join_same : join.of * copy ; with
+  = copy * copy ; join.of * copy * id * copy ; id * id * sw * id * id ; id * copy * id * id * id * id ; id * id * sw * sw * id ; id * meet.of * id * join.of * id * id * id ; id * id * id * sw * sw ; id * id * id * id * with ; id * sw * id * id ; id * id * with ; with by simp(+nodefs, +nobound, copy_del_l, copy_del_r, absorb_meet)
+  = copy * copy ; id * sw * id ; copy * copy * copy * id ; id * id * id * sw * id * id ; join.of * meet.of * id * join.of * id * id * id ; id * id * id * sw * sw ; id * id * id * id * with ; id * sw * id * id ; id * id * with ; with by simp(+nodefs, +nobound, copy_assoc)
+  = del * id by simp(+nodefs, +nobound, copy_del_l, copy_del_r, absorb_join, drop.join.of, drop.with)
+
+# with(meet.of(x), y, y) = y
+rewrite meet_same : meet.of * copy ; with
+  = copy * copy ; meet.of * copy * id * copy ; id * id * sw * id * id ; id * copy * id * id * id * id ; id * id * sw * sw * id ; id * join.of * id * meet.of * id * id * id ; id * id * id * sw * sw ; id * id * id * id * with ; id * sw * id * id ; id * id * with ; with by simp(+nodefs, +nobound, copy_del_l, copy_del_r, absorb_join)
+  = copy * copy ; id * sw * id ; copy * copy * copy * id ; id * id * id * sw * id * id ; meet.of * join.of * id * meet.of * id * id * id ; id * id * id * sw * sw ; id * id * id * id * with ; id * sw * id * id ; id * id * with ; with by simp(+nodefs, +nobound, copy_assoc)
+  = del * id by simp(+nodefs, +nobound, copy_del_l, copy_del_r, absorb_meet, drop.meet.of, drop.with)
+
+# with(meet.of(even(x)), with(join.of(even(x)), y, z), w) = with(join.of(even(x)), with(meet.of(even(x)), y, w), with(meet.of(even(x)), z, w))
+rewrite meet_join : copy * id * id * id ; even * even * id * id * id ; meet.of * join.of * id * id * id ; id * with * id ; with
+  = id * id * sw ; copy * id * id * id ; even * even * id * id * id ; id * id * sw * id ; meet.of * join.of * id * id * id ; id * sw * id * id ; id * id * with ; with by meet_turn
+  = copy * id * id * copy ; id * id * id * sw * id ; even * copy * id * id * id * id ; id * id * sw * id * id * id ; join.of * even * id * even * id * id * id ; id * id * id * sw * id * id ; id * meet.of * id * id * meet.of * id * id ; id * id * sw * id * sw ; id * with * with ; with by even_meet
+  = copy * id * id * copy ; id * id * id * sw * id ; even * copy * id * id * id * id ; id * id * sw * id * id * id ; join.of * even * id * even * id * id * id ; id * meet.of * id * meet.of * id * id * id ; id * id * id * sw * sw ; id * with * with ; with by meet_turn
+  = copy * id * id * copy ; id * id * id * sw * id ; even * copy * id * id * id * id ; id * id * sw * id * id * id ; join.of * even * id * even * id * id * id ; id * meet.of * id * meet.of * id * id * id ; id * id * id * sw * id * id ; id * with * with ; with by meet_turn
+
+# with(join.of(even(x)), y, with(meet.of(even(x)), z, w)) = with(meet.of(even(x)), with(join.of(even(x)), y, z), with(join.of(even(x)), y, w))
+rewrite even_join : copy * id * id * id ; id * sw * id * id ; even * id * even * id * id ; join.of * id * meet.of * id * id ; id * id * with ; with
+  = id * id * sw ; copy * id * id * id ; id * sw * id * id ; even * id * even * id * id ; join.of * id * meet.of * id * id ; id * id * with ; with by -meet_turn
+  = copy * copy * copy * id ; id * id * id * id * id * sw ; even * copy * id * id * id * id * id ; id * id * sw * id * id * id * id ; join.of * even * id * even * id * id * id * id ; id * id * id * sw * id * id * id ; id * copy * id * id * meet.of * id * id * id ; id * id * sw * id * sw * id * id ; id * join.of * id * meet.of * id * id * with ; id * id * id * with * id ; id * with * id ; with by simp(+nodefs, +nobound, copy_del_l, absorb_join, drop.even)
+  = copy * copy * copy * id ; id * id * id * id * id * sw ; even * copy * id * id * id * id * id ; id * id * sw * id * id * id * id ; join.of * even * id * even * id * id * id * id ; id * id * id * sw * id * id * id ; copy * meet.of * id * id * meet.of * id * id * id ; id * id * sw * id * sw * id * id ; id * id * id * with * with ; id * with * id ; with by simp(+nodefs, +nobound, dup.even, dup.join.of, copy_assoc)
+  = id * id * sw ; copy * copy * id * id ; even * copy * id * id * id * id ; id * id * sw * id * id * id ; join.of * even * id * even * id * id * id ; id * meet.of * id * join.of * id * id * id ; id * sw * id * id * id * id ; id * id * id * with * id ; id * id * with ; with by simp(+nodefs, +nobound, with_group, meet_join, dup.even, dup.join.of, copy_assoc)
+  = copy * copy * id * id ; id * id * id * sw * id ; even * copy * id * id * id * id ; id * id * sw * id * id * id ; join.of * even * id * even * id * id * id ; id * meet.of * id * join.of * id * id * id ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by meet_turn
+  = copy * copy * id * copy ; id * id * id * sw[2, 1, 0] * id ; even * copy * copy * id * id * id * id ; id * id * sw * id * id * id * id * id ; join.of * even * id * copy * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * copy * id * even * id * even * id * id * id * id ; id * id * id * id * sw * sw * id * id * id ; id * meet.of * join.of * id * id * meet.of * id * join.of * id * id * id ; id * id * sw * id * sw * sw * id * id ; id * id * id * with * id * id * with ; id * with * with ; with by simp(+nodefs, +nobound, copy_del_l, absorb_meet, drop.even)
+  = copy * copy * id * copy ; id * sw * id * sw * id ; copy * id * even * copy * id * id * id ; id * id * id * sw * sw[1, 2, 0] * id ; copy * copy.turned * id * id * join.of * id * id * id * id ; id * id * id * sw * id * sw[1, 2, 0] * id * id ; even * even * even * id * even * id * id * id * with ; id * id * id * id * sw * id * id * id ; join.of * meet.of * join.of * id * id * meet.of * id * id * id ; id * id * sw * id * sw * id * id ; id * id * id * with * with ; id * with * id ; with by simp(+nodefs, +nobound, copy.turned_is, dup.even, copy_assoc)
+  = copy * copy * id * id ; id * sw * sw * id ; copy * id * even * id * id * id ; even * even * id * join.of * id * id * id ; id * id * id * sw * id * id ; meet.of * join.of * id * id * with ; id * with * id ; with by simp(+nodefs, +nobound, copy.turned_def, meet_join, dup.even, dup.join.of, dup.with, copy_assoc)
+  = copy * copy * id * id ; id * id * id * sw * id ; even * copy * id * id * id * id ; id * id * sw * id * id * id ; meet.of * even * id * even * id * id * id ; id * join.of * id * join.of * id * id * id ; id * id * id * sw * id * id ; id * with * with ; with by simp(+nodefs, copy_assoc)
+
+# with(join.of(x), y, with(join.of(x), y, z)) = with(join.of(x), y, z)
+rewrite join_least.1 : copy * copy * id ; id * sw * id * id ; join.of * id * join.of * id * id ; id * id * with ; with
+  = join.of * copy * id ; copy * id * id * id ; id * with * id ; with by simp(+nodefs, +nobound, with_group, dup.join.of)
+  = join.of * id * id ; with by simp(+nodefs, +nobound, copy_del_r, join_same, dup.join.of)
+
+# with(join.of(x), y, with(join.of(x), z, w)) = with(join.of(x), z, with(join.of(x), y, w))
+rewrite join_least.2 : copy * id * id * id ; id * sw * id * id ; join.of * id * join.of * id * id ; id * id * with ; with
+  = id * sw * id ; copy * id * id * id ; join.of * join.of * id * id * id ; id * id * id * sw ; id * with * id ; with by -join_turn
+  = id * sw * id ; join.of * id * id * id ; copy * id * id * id ; id * id * id * sw ; id * with * id ; with by simp(+nodefs, dup.join.of)
+  = id * sw * id ; copy * id * id * id ; join.of * join.of * id * id * id ; id * sw * sw ; id * id * with ; with by simp(+nodefs, +nobound, with_group, dup.join.of)
+  = id * sw * id ; copy * id * id * id ; join.of * join.of * id * id * id ; id * sw * id * id ; id * id * with ; with by join_turn
+
+# with(join.of(x), with(join.of(x), y, z), with(join.of(x), with(join.of(x), y, w), with(join.of(x), z, w))) = with(join.of(x), with(join.of(x), y, z), w)
+rewrite join_least : copy * copy * copy * copy ; id * id * id * sw * sw * id ; join.of * copy * id * id * id * id * id * id ; id * join.of * copy * id * id * id * id * id * id ; id * sw * sw[1, 2, 0] * id * id * id * id ; id * join.of * with * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * join.of * id * join.of * id * id * id ; id * sw * id * id * sw * id * id ; id * id * id * with * with ; id * id * with ; with
+  = copy * copy * copy * copy ; id * sw * sw * sw * id ; join.of * id * copy * id * id * id * id * id ; id * id * id * sw * id * id * id * id ; copy * id * join.of * id * copy * id * id * id * id ; id * id * id * sw * id * sw * id * id * id ; id * with * id * join.of * id * join.of * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * with * with ; id * id * with ; with by simp(+nodefs, dup.join.of, copy_assoc)
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; join.of * copy * id * id * id * id * id * id ; id * join.of * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * id * join.of * id * copy * id * id * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * join.of * id * id * join.of * id * id * id ; id * id * sw * sw * id * sw * id * id ; id * id * id * id * id * with * with ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by simp(+nodefs, +nobound, with_group, dup.join.of, copy_assoc)
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; join.of * copy * id * id * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * join.of * id * copy * id * id * id * id * id ; id * id * sw * sw[1, 2, 0] * id * id * id ; id * id * join.of * id * id * id * join.of * id * id * id ; id * id * sw * id * id * sw * id * id ; id * id * id * copy * id * id * id * with ; id * id * id * id * sw * id * id * id ; id * id * id * id * id * with * id ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by simp(+nodefs, dup.join.of, copy_assoc)
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; join.of * copy * id * id * id * id * id * id ; id * join.of * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * id * join.of * id * join.of * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * copy * id * id * id * id ; id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * id * with * id ; id * id * sw * id * sw * id * id ; id * id * id * id * id * id * with ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by simp(+nodefs, +nobound, with_group, dup.join.of, copy_assoc)
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; join.of * copy * id * id * id * id * id * id ; id * join.of * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * id * join.of * id * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * join.of * id * join.of * id * id * id * id ; id * id * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * id * with * id ; id * id * sw * id * sw * id * id ; id * id * id * id * id * id * with ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by simp(+nodefs, dup.join.of)
+  = copy * copy * copy * copy ; id * id * id * sw * id * sw ; join.of * copy * id * id * id * id * id * id ; id * join.of * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * id * join.of * id * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * join.of * id * join.of * id * id * id * id ; id * id * id * id * sw * sw * sw * id ; id * id * id * id * id * id * id * with * id ; id * id * sw * id * sw * id * id ; id * id * id * id * id * id * with ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by copy_comm
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; join.of * copy * id * id * id * id * id * id ; id * join.of * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * id * join.of * id * copy * id * id * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * join.of * id * id * join.of * id * id * id ; id * id * id * id * sw * id * sw * sw ; id * id * id * id * id * id * id * id * with ; id * id * sw * id * sw * id * id ; id * id * id * id * id * id * with ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by -join_turn
+  = copy * copy * copy * id ; id * id * id * sw * sw ; join.of * copy * id * id * id * id * id ; id * join.of * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * id ; id * id * join.of * id * id * join.of * id * id * id ; id * id * sw * id * sw * id * id ; id * id * id * id * id * id * with ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by join_least.1
+  = copy * copy * copy * id ; id * id * id * sw * id * id ; join.of * copy * id * id * id * id * id ; id * join.of * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * id ; id * id * join.of * id * id * join.of * id * id * id ; id * id * sw * id * sw * id * id ; id * id * id * id * id * id * with ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by join_turn
+  = copy * copy * copy * id ; id * id * id * sw * id * id ; join.of * copy * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id ; id * copy * id * id * join.of * id * id * id ; id * id * sw * id * sw * id * id ; id * join.of * id * join.of * id * id * with ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by simp(+nodefs, copy_assoc)
+  = copy * copy * copy * id ; join.of * copy * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id ; id * copy * id * id * join.of * id * id * id ; id * id * sw * id * sw * id * id ; id * join.of * id * join.of * id * id * with ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by -join_least.2
+  = copy * copy * id * id ; join.of * copy * id * id * id * id ; id * id * sw * id * id * id ; id * join.of * id * join.of * id * id * id ; id * sw * sw * id * id ; id * id * id * id * with ; id * id * with ; with by simp(+nodefs, +nobound, join_least.1, copy_assoc)
+  = copy * copy * id * id ; id * sw * id * id * id ; copy * id * join.of * id * id * id ; id * sw * sw * id * id ; join.of * id * join.of * id * with ; id * id * with ; with by simp(+nodefs, copy_assoc)
+  = copy * id * id * id ; id * sw * id * id ; join.of * id * join.of * id * id ; id * id * with ; with by join_least.1
+  = id * id * sw ; copy * id * id * id ; id * sw * id * id ; join.of * id * join.of * id * id ; id * id * with ; with by -join_turn
+  = id * id * sw ; copy * id * id * id ; id * id * sw * id ; join.of * join.of * id * id * id ; id * sw * id * id ; id * id * with ; with by join_least.2
+  = copy * id * id * id ; join.of * join.of * id * id * id ; id * with * id ; with by -join_turn
+
