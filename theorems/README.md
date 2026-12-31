@@ -5,7 +5,7 @@ programs import (`byssus/prelude`), and it needs no byssus, except to test two t
 
     pip install lark
     git clone https://github.com/akissinger/chyp /tmp/chyp && git -C /tmp/chyp checkout 3d2848361e261b07a86daaacf70b2b4b018affcf
-    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it, about half an hour on 4 cores, nearly all for unification/
+    PYTHONPATH=/tmp/chyp python tools/check.py               # all of it, about 13 minutes on 4 cores, nearly all for unification/
     PYTHONPATH=/tmp/chyp python tools/check.py sets.russell --rules   # one theory, and what it assumes
 
 ## What to read, and what not
@@ -39,57 +39,60 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 
 | Theory | What it is about | Steps |
 |---|---|---|
-| `logic/boolean` | "and", "or", "not", from Huntington's axioms | 1,191 |
-| `relations/basics` | relations, from Tarski's axioms | 640 |
-| `relations/inside` | "all that is related to x is related to y", for any relation | 417 |
-| `relations/single` | relations that give one value at most, made from any relation | 240 |
-| `relations/solutions` | where two relations give the same, for any two: solving an equation | 307 |
+| `logic/boolean` | "and", "or", "not", from Huntington's axioms | 564 |
+| `relations/basics` | relations, from Tarski's axioms | 615 |
+| `relations/inside` | "all that is related to x is related to y", for any relation | 399 |
+| `relations/single` | relations that give one value at most, made from any relation | 231 |
+| `relations/solutions` | where two relations give the same, for any two: solving an equation | 291 |
 | `relations/most_general` | solving part of an equation first, and then what is left, gives the most general solution | 5 |
-| `relations/repeat` | doing R again and again, with induction as an equation (Pratt, 1990) | 215 |
-| `relations/loops` | rounds and a way out: what every round keeps, the loop keeps | 227 |
-| `relations/until` | a loop with rounds that give one value gives one value | 126 |
-| `relations/pairs` | pairs from two projections | 216 |
-| `relations/fixed` | constants, and maps made from maps | 274 |
-| `relations/graphs` | when two maps give the same | 280 |
-| `relations/seen` | from what holds of a pair to a relation between its halves | 104 |
-| `relations/trees` | programs that do the same on both halves of a pair: one step | 485 |
+| `relations/repeat` | doing R again and again, with induction as an equation (Pratt, 1990) | 195 |
+| `relations/loops` | rounds and a way out: what every round keeps, the loop keeps | 222 |
+| `relations/until` | a loop with rounds that give one value gives one value | 124 |
+| `relations/pairs` | pairs from two projections | 201 |
+| `relations/fixed` | constants, and maps made from maps | 261 |
+| `relations/graphs` | when two maps give the same | 259 |
+| `relations/seen` | from what holds of a pair to a relation between its halves | 103 |
+| `relations/trees` | programs that do the same on both halves of a pair: one step | 462 |
 | `relations/tree_induction` | induction for them: what one step keeps, the program keeps | 92 |
 | `relations/diagonal` | no column of a relation is the set of all x that are not related to themselves | 25 |
 | `programs/run` | the relation that a program computes, where programs are data | 79 |
 | `programs/compose` | programs made from programs, in three rules | 75 |
 | `programs/recursion` | the recursion theorem: a program can use its own text | 230 |
 | `programs/loops` | a choice between two programs, and a program that repeats: it does its rounds and nothing else | 162 |
-| `programs/yields` | programs as sets: a program lets out what it gives on any input. Programs for the empty set, a pair and a union | 1,045 |
+| `programs/yields` | programs as sets: a program lets out what it gives on any input. Programs for the empty set, a pair and a union | 1,032 |
 | `programs/invariants` | what every round of a program keeps, the program keeps | 77 |
 | `programs/halting` | no program ends on exactly the programs that don't end on themselves | 3 |
-| `terms/filling` | filling in a variable changes nothing for a substitution that is a solution already | 519 |
-| `terms/clue` | what solves an equation solves the first difference between its two sides | 341 |
-| `terms/rounds` | a round of unification keeps the solutions | 511 |
+| `terms/filling` | filling in a variable changes nothing for a substitution that is a solution already | 517 |
+| `terms/clue` | what solves an equation solves the first difference between its two sides | 339 |
+| `terms/rounds` | a round of unification keeps the solutions | 502 |
 | `terms/unification` | so does any number of rounds | 44 |
 | `sets/russell` | the same for "is a member of" | 3 |
 | `sets/extensionality` | axiom: sets with the same members are the same. There is at most one empty set, and one {x} | 99 |
-| `sets/processes` | sets as processes that let things out, with Turchin's equality (1987). For them the axiom of extensionality is a theorem | 893 |
-| `sets/programs` | the axioms of the empty set, pairs and union hold for these programs, with Turchin's equality, and they are regular | 331 |
+| `sets/processes` | sets as processes that let things out, with Turchin's equality (1987). For them the axiom of extensionality is a theorem | 885 |
+| `sets/programs` | the axioms of the empty set, pairs and union hold for these programs, with Turchin's equality, and they are regular | 323 |
 | `sets/replacement` | for the same programs, replacement when a program finds y from x (Turchin's limited form), and separation | 945 |
-| `sets/infinity` | a program lets out 0, 1, 2 ..., nothing else, and it is a regular set. So the axiom of infinity | 1,493 |
-| `sets/power` | the set of the parts that a program can find, and no program gives the full power set: that needs an answer from outside | 1,456 |
+| `sets/infinity` | a program lets out 0, 1, 2 ..., nothing else, and it is a regular set. So the axiom of infinity | 1,492 |
+| `sets/power` | the set of the parts that a program can find, and no program gives the full power set: that needs an answer from outside | 1,454 |
 | `sets/pairs` | axiom: all x and y have an ordered pair. First and second give one value | 39 |
 | `algebra/group`, `algebra/halving` | values that can be added, and that have a half | 62 |
-| `bilinear/tensor`, `bilinear/products`, `bilinear/lists` | what a list of products computes depends only on its sum in the tensor product, for any product that is linear on both sides | 411 |
+| `bilinear/tensor`, `bilinear/products`, `bilinear/lists` | what a list of products computes depends only on its sum in the tensor product, for any product that is linear on both sides | 409 |
 | `algebra/multiples`, `algebra/vectors` | multiples by whole numbers, and sums of up to 48 values: one theorem for each number, because Chyp can't say "for every n" | 5,115 |
-| `matrices/strassen` | Strassen, 1969: two 2×2 matrices with 7 products, also when the entries are matrices | 773 |
+| `algebra/sums` | sums of any length. The length is a wire and induction is one equation, so one theorem holds for every length | 332 |
+| `algebra/additive` | a map that keeps the sum of two values keeps sums of any length. Taking a factor out and turning a double sum around are the same theorem | 209 |
+| `matrices/products`, `matrices/three` | (A B) C = A (B C), for matrices of any size over any ring | 322 |
+| `matrices/strassen` | Strassen, 1969: two 2×2 matrices with 7 products, also when the entries are matrices | 719 |
 | `lenses/laws` | reading a part of a whole, and replacing it: what follows from three laws | 53 |
-| `lenses/fitted` | lenses that give back what was put, cut to size, and running a program on the part | 79 |
-| `lenses/inside` | a lens inside a lens is a lens | 94 |
-| `lenses/apart` | two lenses that are apart: neither changes what the other reads, and together they are one lens | 254 |
+| `lenses/fitted` | lenses that give back what was put, cut to size, and running a program on the part | 77 |
+| `lenses/inside` | a lens inside a lens is a lens | 87 |
+| `lenses/apart` | two lenses that are apart: neither changes what the other reads, and together they are one lens | 234 |
 | `lenses/pairs` | the two halves of a pair are lenses, and they are apart | 54 |
 | `numbers/cuts` | numbers cut to 8, 16, 32 and 64 bits: 175 rules of byssus from 41 laws | 2,612 |
 | `lenses/processor` | memory, registers and arrays of byssus are lenses: 50 of its rules follow | 1,698 |
 | `worlds/steps` | a wire that carries a state through a program: one step after another, with something beside it, and programs that don't touch the state | 94 |
 | `worlds/looks` | steps that only look: they can change order, be done once instead of twice, or be left out | 80 |
-| `worlds/through` | a step on a part of the state is a step on the whole | 181 |
+| `worlds/through` | a step on a part of the state is a step on the whole | 171 |
 | `worlds/inside` | going into a part of a part is going in once | 29 |
-| `worlds/apart` | steps on two parts that are apart can change order, and neither sees the other, whatever programs they are | 227 |
+| `worlds/apart` | steps on two parts that are apart can change order, and neither sees the other, whatever programs they are | 214 |
 | `worlds/imitates` | a world that gives the same answers as another can take its place | 218 |
 | `worlds/printing` | what was printed only grows at its end, and what was there before changes nothing | 47 |
 | `worlds/files` | saving and loading, if files are lenses that give back what was put | 457 |
@@ -98,7 +101,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 The theorems about sets are short because the work is in theories that are not about sets. In `relations/inside` the notion is an adjunction
 (`inside_use` and `inside_make`): before it, the prover did not find in 40 seconds that "is a subset of" is transitive; with it, 10 steps.
 
-`computability/substitutions` is the opposite: 4,215 steps, because each induction starts from the bottom. A notion is missing there.
+`computability/substitutions` was the opposite: 4,215 steps, because each induction started from the bottom. With one theorem about trees, `by_halves`, for any claim, it has 326.
 
 ## Unification
 
@@ -111,21 +114,27 @@ The theorems about sets are short because the work is in theories that are not a
 
 | | What it is about | Steps |
 |---|---|---|
-| `unification/copies` | the copies of a wire may come in any order | 19,378 |
-| `unification/choices` | choices inside choices: a condition that is known may be asked again, and conditions may change places | 4,433 |
-| `unification/filling` | filling in what solves an equation changes nothing, and a variable never equals a term that has it inside | 3,185 |
-| `unification/substitutions` | one more binding in front of a substitution, and what it does to a term | 5,146 |
+| `unification/copies` | the copies of a wire may come in any order | 1,123 |
+| `unification/ends` | the programs below end, if the 10 that call themselves do | 217 |
+| `unification/choices` | choices inside choices: a condition that is known may be asked again, and conditions may change places | 92 |
+| `unification/guards` | a condition that was asked further out can be left out further in | 41 |
+| `unification/filling` | filling in what solves an equation changes nothing, and a variable never equals a term that has it inside | 1,948 |
+| `unification/substitutions` | one more binding in front of a substitution, and what it does to a term | 1,294 |
 | `unification/variables` | which variables a term has, and how many. Filling one in uses it up, so the rounds end | 2,904 |
-| `unification/difference` | the first difference between two terms, and when nothing can make it equal | 5,418 |
-| `unification/rounds` | theta solves what comes out of any number of rounds exactly when it solves what went in | 2,118 |
-| `unification/answer` | the theorems above, about `unify` itself | 5,184 |
+| `unification/difference` | the first difference between two terms, and when nothing can make it equal | 889 |
+| `unification/known` | how to use a fact where its conditions are known | 162 |
+| `unification/one_round` | one round of the program, with one formula for both directions | 41 |
+| `unification/rounds` | theta solves what comes out of any number of rounds exactly when it solves what went in | 477 |
+| `unification/answer` | the theorems above, about `unify` itself | 967 |
 
-Read `unification/program.chyp` and `unification/answer/says.chyp`. A first proof had 204 MB, and this one has 13. Two things made it short: one induction over the
-rounds for both halves at once, "theta solves the answer when it solves the question" and the converse, and using a fact only where its conditions are known.
+Read `unification/program.chyp` and `unification/answer/says.chyp`. A first proof had 204 MB, and this one has 6. Four things made it short: one induction over the
+rounds for both halves at once, "theta solves the answer when it solves the question" and the converse; using a fact only where its conditions are known;
+proving a step about bits and numbers alone, before the terms are filled in; and letting whole blocks of copies change places instead of two neighbours at a time (`tools/shorten.py` does that to any proof).
 
 What to judge here, besides the rules of `program.chyp`: a file `programs.chyp` in each theory gives names to programs that the proof uses, and assumes that
-running `quote.p` does what p does, that its text and its answers can be copied, and that an answer nobody uses can be left out, for programs that always end.
-That they end is not proved here.
+running `quote.p` does what p does, and that its text can be copied. That a program ends is assumed for 10 of them, one rule each, in `unification/ends/given.chyp`:
+those that call themselves, on a part of what came in or on one round less. For the 35 others that the proofs need it is proved. Equations can't prove it for the 10, because they
+also hold where both sides run for ever.
 
 `computability/substitutions` uses `unify_general_all` from there.
 
@@ -233,15 +242,16 @@ not true in the others, so theories that mix them need a proof that they may.
 ## How to add a theorem
 
 Write `given.chyp` and `says.chyp`, find the proof in any way, and run `check.py`. `tools/from_twee.py` asks the prover Twee and writes its
-answer as a theory, with `python tools/from_twee.py TWEE sets/pairs`; the questions are in `tools/theories.py`. Asked again, Twee may find another proof. `tools/split.py` makes a theory out of one file with everything in it.
+answer as a theory, with `python tools/from_twee.py TWEE sets/pairs`; the questions are in `tools/theories.py`. Asked again, Twee may find another proof. `tools/split.py` makes a theory out of one file with everything in it,
+and `tools/shorten.py` shortens a proof of which most steps only copy and reorder.
 
 ## What is missing
 
-- **Size.** 88 theories and 4,834 theorems. 1,365 of these are the tables of `algebra/multiples`, `algebra/vectors` and `bilinear/lists`, and 1,233 are small steps about wires and choices in `unification/copies` and `unification/choices`. mathlib's page says 301,380 theorems.
+- **Size.** 96 theories and 4,064 theorems. 1,365 of these are the tables of `algebra/multiples`, `algebra/vectors` and `bilinear/lists`, and 351 are small steps about wires, choices and ends in `unification/copies`, `unification/choices` and `unification/ends`. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.
-- **Fewer rules on trust.** Lean's proofs usually rest on 3 axioms. Here a theory rests on 5 to 141 rules, the ones about `unify` on up to 2,011 (nearly all of them say that a quoted program runs as the program and can be copied), and in some theories several of them follow from others.
+- **Fewer rules on trust.** Lean's proofs usually rest on 3 axioms. Here a theory rests on 5 to 141 rules, the ones about `unify` on up to 1,015 (nearly all of them say that a quoted program runs as the program and can be copied), and in some theories several of them follow from others.
 - `check.py` starts from zero each time.
 
 ## Licence

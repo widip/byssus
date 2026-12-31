@@ -24,11 +24,18 @@ product it is a ring, and that is the notion which makes the diagonal argument s
         and_or      : and(X, or(X, Y)) = X
         over_or     : and(X, or(Y, Z)) = or(and(X, Y), and(X, Z))
         not_or      : not(or(X, Y)) = and(not(X), not(Y))
+        not_and     : not(and(X, Y)) = or(not(X), not(Y))
+        and_not     : and(X, not(X)) = not(all)
+        and_never   : and(X, not(all)) = not(all)
+        or_never    : or(X, not(all)) = X
+        and_within  : and(and(X, Y), not(X)) = not(all)
+        and_but     : and(and(X, Y), not(and(X, Z))) = and(X, and(Y, not(Z)))
         over_differ : and(X, differ(Y, Z)) = differ(and(X, Y), and(X, Z))
         differ_not  : differ(X, not(X)) = all
         over_and    : or(X, and(Y, Z)) = and(or(X, Y), or(X, Z))
-        or_none     : or(X, not(all)) = X
-        not_and     : not(and(X, Y)) = or(not(X), not(Y))'''),
+        or_none     : or(X, not(all)) = X''', use_for={
+        'not_and': 'not_or not_not and_def', 'and_not': 'and_def excluded not_not or_turn', 'and_never': 'and_def or_all not_not or_turn', 'or_never': 'or_and and_never or_turn',
+        'and_within': 'and_assoc and_turn and_not and_never', 'and_but': 'not_and over_or and_within or_never or_turn and_assoc', 'over_differ': 'differ_def over_or and_but and_turn', 'or_none': 'or_never'}),
     'relations/basics': dict(constant='all', on=['logic/boolean'], about='''Relations, with Tarski's axioms (1941). A wire is a relation, not a program.
 
   or(R, S), not(R)   as in logic           then(R, S)  x R y and y S z for some y
@@ -3558,3 +3565,112 @@ stands for: a file, a person, or a computer on the other side of a network.''', 
         round_same  : do(round(P, small(X)), pair(do(on_right(seen(X)), T), A)) = pair(do(on_right(seen(X)), first(do(round(P, large(X)), pair(T, A)))), second(do(round(P, large(X)), pair(T, A))))
         round_answer : answer(round(P, small(X)), do(on_right(seen(X)), T), A) = answer(round(P, large(X)), T, A)
         round_program : first(state_after(round(P, small(X)), do(on_right(seen(X)), T), A)) = first(state_after(round(P, large(X)), T, A))''', use_for={'round_steps': 'do_after do_stay do_pure do_beside do_aside do_neat first_pair second_pair do_round do_right do_through get_mine get_theirs put_mine put_theirs', 'round_same': 'do_after do_stay do_pure do_beside do_aside do_neat first_pair second_pair do_round do_right imitates', 'round_answer': 'round_same answer_def state_after_def first_pair second_pair do_right', 'round_program': 'round_same answer_def state_after_def first_pair second_pair do_right'})
+
+CASES['algebra/sums'] = dict(constant='zero', on=['algebra/group'], about='''Sums of any length. The length is a wire, so one theorem holds for every length.
+
+A function of whole numbers is a value like any other: at(F, I) is its value at I, and total(F, N) is at(F, 0) + ... + at(F, N - 1). Functions are added and
+multiplied place by place. A matrix is a function that gives rows, and a row is a function too, so total(M, N) is a sum of rows. mul need not commute.
+
+Induction is an equation here (steps_make): a function is its first value and the sum of its steps, F(N) = F(0) + (F(1) - F(0)) + ... + (F(N) - F(N - 1)).
+Two functions with the same first value and the same steps are the same. places_make says that a function is known by its values: apart(F, G) is a place
+where F and G differ, if there is one.''', axioms='''
+        mul_group   : mul(mul(A, B), C) = mul(A, mul(B, C))
+        mul_add     : mul(A, add(B, C)) = add(mul(A, B), mul(A, C))
+        add_mul     : mul(add(A, B), C) = add(mul(A, C), mul(B, C))
+        at_add      : at(add(F, G), I) = add(at(F, I), at(G, I))
+        at_mul      : at(mul(F, G), I) = mul(at(F, I), at(G, I))
+        at_flat     : at(flat(A), I) = A
+        at_later    : at(later(F), I) = at(F, next(I))
+        total_none  : total(F, none) = zero
+        total_next  : total(F, next(N)) = add(total(F, N), at(F, N))
+        at_totals   : at(totals(F), N) = total(F, N)
+        steps_make  : at(F, N) = add(at(F, none), total(add(later(F), neg(F)), N))
+        same_self   : same(A, A) = yes
+        pick_yes    : pick(yes, A, B) = A
+        places_make : pick(same(at(F, apart(F, G)), at(G, apart(F, G))), G, F) = F''', defs='''''', goals='''
+        at_zero     : at(zero, I) = zero
+        at_neg      : at(neg(F), I) = neg(at(F, I))
+        mul_zero    : mul(A, zero) = zero
+        zero_mul    : mul(zero, A) = zero
+        later_add   : later(add(F, G)) = add(later(F), later(G))
+        later_totals : later(totals(F)) = add(totals(F), F)
+        flat_mul    : flat(mul(A, B)) = mul(flat(A), flat(B))
+        flat_add    : flat(add(A, B)) = add(flat(A), flat(B))
+        add_twice_neg : add(add(A, B), neg(A)) = B
+        zero_later  : later(zero) = zero
+        total_zero  : total(zero, N) = zero
+        both_none   : at(add(totals(F), totals(G)), none) = zero
+        both_steps  : add(later(add(totals(F), totals(G))), neg(add(totals(F), totals(G)))) = add(F, G)
+        total_add   : total(add(F, G), N) = add(total(F, N), total(G, N))''', use_for={
+        'at_zero': 'at_add add_zero add_neg add_assoc add_turn', 'at_neg': 'at_add at_zero add_neg add_assoc add_zero add_turn zero_add',
+        'mul_zero': 'mul_add add_zero add_neg add_assoc add_turn', 'zero_mul': 'add_mul add_zero add_neg add_assoc add_turn',
+        'later_add': 'places_make same_self pick_yes at_later at_add', 'later_totals': 'places_make same_self pick_yes at_later at_add at_totals total_next',
+        'flat_mul': 'places_make same_self pick_yes at_flat at_mul', 'flat_add': 'places_make same_self pick_yes at_flat at_add',
+        'both_none': 'at_add at_totals total_none zero_add', 'both_steps': 'later_add later_totals neg_add add_four add_neg add_zero add_assoc add_turn zero_add add_twice_neg',
+        'add_twice_neg': 'add_assoc add_turn add_neg add_zero zero_add',
+        'total_zero': 'steps_make at_zero zero_later add_neg zero_add add_zero neg_zero', 'zero_later': 'places_make same_self pick_yes at_zero at_later',
+        'total_add': 'steps_make at_add at_totals both_none both_steps zero_add'})
+CASES['algebra/additive'] = dict(constant='zero', on=['algebra/sums'], about='''Additive maps and sums: a map that keeps the sum of two values keeps a sum of any length (on_total).
+
+L is a wire that stands for any additive map, and on(L, A) is what it gives. This is the only induction: that a factor can be taken out of a sum, that a sum of
+rows is summed place by place, and that two sums can change places are the same theorem for four maps. That sum_to(N) is an additive map is
+total_add, which algebra/sums proves.''', axioms='''
+        on_add      : on(L, add(A, B)) = add(on(L, A), on(L, B))
+        at_each     : at(each(L, F), I) = on(L, at(F, I))
+        on_times    : on(times(C), A) = mul(C, A)
+        on_timed    : on(timed(C), A) = mul(A, C)
+        on_place    : on(place(I), F) = at(F, I)
+        on_sum_to   : on(sum_to(N), F) = total(F, N)''', defs='''''', goals='''
+        on_zero     : on(L, zero) = zero
+        each_add    : each(L, add(F, G)) = add(each(L, F), each(L, G))
+        later_each  : later(each(L, F)) = each(L, later(F))
+        each_times_at : at(each(times(C), F), I) = at(mul(flat(C), F), I)
+        each_times  : each(times(C), F) = mul(flat(C), F)
+        each_timed_at : at(each(timed(C), F), I) = at(mul(F, flat(C)), I)
+        each_timed  : each(timed(C), F) = mul(F, flat(C))
+        sums_none   : at(each(L, totals(F)), none) = zero
+        sums_steps  : add(later(each(L, totals(F))), neg(each(L, totals(F)))) = each(L, F)
+        on_total    : on(L, total(F, N)) = total(each(L, F), N)
+        times_total : mul(C, total(F, N)) = total(mul(flat(C), F), N)
+        total_times : mul(total(F, N), C) = total(mul(F, flat(C)), N)
+        at_total    : at(total(M, N), I) = total(each(place(I), M), N)
+        total_turn  : total(total(M, N), K) = total(each(sum_to(K), M), N)''', use_for={
+        'on_zero': 'on_add add_zero add_neg add_assoc add_turn', 'each_add': 'places_make same_self pick_yes on_add at_each at_add', 'later_each': 'places_make same_self pick_yes at_later at_each',
+        'sums_none': 'at_each at_totals total_none on_zero', 'sums_steps': 'later_each later_totals each_add add_twice_neg', 'on_total': 'steps_make at_each at_totals sums_none sums_steps zero_add',
+        'each_times_at': 'at_each on_times at_mul at_flat', 'each_times': 'places_make same_self pick_yes each_times_at', 'each_timed_at': 'at_each on_timed at_mul at_flat', 'each_timed': 'places_make same_self pick_yes each_timed_at',
+        'times_total': 'on_total on_times each_times', 'total_times': 'on_total on_timed each_timed', 'at_total': 'on_total on_place', 'total_turn': 'on_total on_sum_to'})
+CASES['matrices/products'] = dict(constant='zero', on=['algebra/additive'], about='''The product of two matrices, of any size, with entries from any ring. The entries may be matrices.
+
+blend(N, U, B) is the row U times the matrix B: U(0) times row 0 of B, and so on up to row N - 1, added. Row I of a product is row I of the first matrix times
+the second (at_product). product_cell is the formula of the textbooks for one entry.''', axioms='''
+        at_spread   : at(spread(U), I) = flat(at(U, I))
+        at_product  : at(product(N, A, B), I) = blend(N, at(A, I), B)''', defs='''
+        blend       : blend(N, U, B) = total(mul(spread(U), B), N)''', goals='''
+        spread_add  : spread(add(U, V)) = add(spread(U), spread(V))
+        spread_flat_at : at(spread(mul(flat(C), U)), I) = at(mul(flat(flat(C)), spread(U)), I)
+        spread_flat : spread(mul(flat(C), U)) = mul(flat(flat(C)), spread(U))
+        blend_add   : blend(N, add(U, V), B) = add(blend(N, U, B), blend(N, V, B))
+        blend_flat  : blend(N, mul(flat(C), U), B) = mul(flat(C), blend(N, U, B))
+        spread_place_at : at(each(place(J), mul(spread(U), B)), I) = at(mul(U, each(place(J), B)), I)
+        spread_place : each(place(J), mul(spread(U), B)) = mul(U, each(place(J), B))
+        blend_cell  : at(blend(N, U, B), J) = total(mul(U, each(place(J), B)), N)
+        product_cell : at(at(product(N, A, B), I), J) = total(mul(at(A, I), each(place(J), B)), N)
+        blend_add_to : blend(N, U, add(B, C)) = add(blend(N, U, B), blend(N, U, C))
+        product_add_at : at(product(N, A, add(B, C)), I) = at(add(product(N, A, B), product(N, A, C)), I)
+        product_add : product(N, A, add(B, C)) = add(product(N, A, B), product(N, A, C))
+        add_product_at : at(product(N, add(A, B), C), I) = at(add(product(N, A, C), product(N, B, C)), I)
+        add_product : product(N, add(A, B), C) = add(product(N, A, C), product(N, B, C))''', use_for={
+        'spread_add': 'places_make same_self pick_yes at_spread at_add flat_add', 'spread_flat_at': 'at_spread at_mul at_flat flat_mul', 'spread_flat': 'places_make same_self pick_yes spread_flat_at', 'blend_add': 'blend_def spread_add add_mul total_add',
+        'blend_flat': 'blend_def spread_flat mul_group times_total', 'spread_place_at': 'at_each on_place at_mul at_spread at_flat', 'spread_place': 'places_make same_self pick_yes spread_place_at', 'blend_cell': 'blend_def at_total spread_place',
+        'product_cell': 'at_product blend_cell', 'blend_add_to': 'blend_def mul_add total_add', 'product_add_at': 'at_product at_add blend_add_to', 'product_add': 'places_make same_self pick_yes product_add_at', 'add_product_at': 'at_product at_add blend_add', 'add_product': 'places_make same_self pick_yes add_product_at'})
+CASES['matrices/three'] = dict(constant='zero', on=['matrices/products'], about='''(A B) C = A (B C), for matrices of any size over any ring.
+
+blend_by(N, C) is the map from a row U to U times C. That it is additive is blend_add, which matrices/products proves. So a row
+of A times B times C is on_total once more, and there is no induction here.''', axioms='''
+        on_blend_by : on(blend_by(N, C), U) = blend(N, U, C)''', defs='''''', goals='''
+        each_blend_at : at(each(blend_by(N, C), mul(spread(U), B)), I) = at(mul(spread(U), product(N, B, C)), I)
+        each_blend  : each(blend_by(N, C), mul(spread(U), B)) = mul(spread(U), product(N, B, C))
+        blend_blend : blend(N, blend(K, U, B), C) = blend(K, U, product(N, B, C))
+        product_group_at : at(product(N, product(K, A, B), C), I) = at(product(K, A, product(N, B, C)), I)
+        product_group : product(N, product(K, A, B), C) = product(K, A, product(N, B, C))''', use_for={
+        'each_blend_at': 'at_each on_blend_by at_mul at_spread blend_flat at_product', 'each_blend': 'places_make same_self pick_yes each_blend_at', 'blend_blend': 'blend_def on_blend_by on_total each_blend', 'product_group_at': 'at_product blend_blend', 'product_group': 'places_make same_self pick_yes product_group_at'})

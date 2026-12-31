@@ -1,0 +1,135 @@
+"""algebra/sums, algebra/additive, matrices/products and matrices/three: every rule and every theorem, on random functions whose values are 2x2 matrices
+(so mul doesn't commute), and the product of matrices against the formula of the textbooks.
+
+    PYTHONPATH=FOLDER_OF_CHYP python -m pytest tests/test_sums.py"""
+import itertools
+import os
+import random
+
+import pytest
+
+import chyp.parser as CP
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+THEORIES = 'algebra.sums', 'algebra.additive', 'matrices.products', 'matrices.three'
+R3 = range(3)
+
+# A value is a function of a row of indexes: F(i, j, k, ...). One that doesn't depend on an index is an entry, a row, a matrix ... all at once.
+# Python functions are values, numbers are indexes and lengths, and an additive map is ('map', a function from values to values).
+PLACES = [(*s, *s) for s in itertools.product(R3, R3, R3)] + [(5, 4, 3, 5, 1, 4), (3, 5, 4, 2, 4, 5)]
+mm = lambda a, b: (a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3])
+ad = lambda *a: tuple(map(sum, zip((0, 0, 0, 0), *a)))
+total = lambda f, n: lambda *s: ad(*(f(i, *s) for i in range(n)))
+at = lambda f, i: lambda *s: f(i, *s)
+mul = lambda f, g: lambda *s: mm(f(*s), g(*s))
+spread = lambda f: lambda i, j, *s: f(i, *s)
+blend = lambda n, u, b: total(mul(spread(u), b), n)
+additive = lambda f: ('map', f)
+
+
+def equal(x, y):
+    if callable(x) and callable(y): return all(x(*s) == y(*s) for s in PLACES)
+    if isinstance(x, tuple):
+        f = value(); return equal(x[1](f), y[1](f))
+    return x == y
+
+
+def apart(f, g):
+    """these two repeat after 3 in every index, and use 3 indexes"""
+    return next((i for i in R3 if any(f(i, *s, 0, 0, 0) != g(i, *s, 0, 0, 0) for s in itertools.product(R3, R3))), 0)
+
+
+BOXES = {
+    'copy': lambda x: (x, x), 'del': lambda x: (), 'zero': lambda: (lambda *s: (0, 0, 0, 0),), 'add': lambda f, g: (lambda *s: ad(f(*s), g(*s)),),
+    'neg': lambda f: (lambda *s: tuple(-x for x in f(*s)),), 'mul': lambda f, g: (mul(f, g),), 'at': lambda f, i: (at(f, i),),
+    'flat': lambda f: (lambda i, *s: f(*s),), 'later': lambda f: (lambda i, *s: f(i + 1, *s),), 'next': lambda n: (n + 1,), 'none': lambda: (0,),
+    'total': lambda f, n: (total(f, n),), 'totals': lambda f: (lambda n, *s: total(f, n)(*s),), 'same': lambda x, y: (equal(x, y),), 'yes': lambda: (True,),
+    'pick': lambda b, x, y: (x if b else y,), 'apart': lambda f, g: (apart(f, g),), 'on': lambda m, f: (m[1](f),),
+    'each': lambda m, f: (lambda i, *s: m[1](at(f, i))(*s),), 'times': lambda a: (additive(lambda f: mul(a, f)),),
+    'timed': lambda a: (additive(lambda f: mul(f, a)),), 'place': lambda i: (additive(lambda f: at(f, i)),), 'sum_to': lambda n: (additive(lambda f: total(f, n)),),
+    'spread': lambda f: (spread(f),), 'blend': lambda n, u, b: (blend(n, u, b),),
+    'product': lambda n, a, b: (lambda i, *s: blend(n, at(a, i), b)(*s),), 'blend_by': lambda n, c: (additive(lambda u: blend(n, u, c)),)}
+INDEX = {('at', 1), ('next', 0), ('total', 1), ('place', 0), ('sum_to', 0), ('blend', 0), ('product', 0), ('blend_by', 0)}
+MAP = {('on', 0), ('each', 0)}
+
+
+def value():
+    t = [[random.randrange(-4, 5) for _ in range(4)] for _ in range(27)]
+    return lambda i, j, k, *s: tuple(t[i % 3 * 9 + j % 3 * 3 + k % 3])
+
+
+def a_map():
+    a, b, c, d = value(), value(), random.randrange(4), random.randrange(4)
+    return random.choice((additive(lambda f: mul(a, f)), additive(lambda f: mul(mul(a, f), b)), additive(lambda f: at(f, c)), additive(lambda f: total(f, d)),
+                          additive(lambda f: blend(d, f, b))))
+
+
+def sort(graphs, k):
+    """what the k-th input is: an index, a map or a value"""
+    for g in graphs:
+        todo = [g.inputs()[k]]
+        while todo:
+            v = todo.pop()
+            for e in g.edges():
+                d = g.edge_data(e)
+                for i, w in enumerate(d.s):
+                    if w == v and d.value == 'copy': todo += d.t
+                    elif w == v and (d.value, i) in INDEX: return 'index'
+                    elif w == v and (d.value, i) in MAP: return 'map'
+    return 'value'
+
+
+def run(g, args, boxes=BOXES):
+    val, todo = dict(zip(g.inputs(), args)), list(g.edges())
+    while todo:
+        later = []
+        for e in todo:
+            d = g.edge_data(e)
+            if all(v in val for v in d.s): val.update(zip(d.t, boxes[d.value](*(val[v] for v in d.s))))
+            else: later.append(e)
+        assert len(later) < len(todo)
+        todo = later
+    return [val[v] for v in g.outputs()]
+
+
+def rules(name):
+    st = CP.parse(f'import {name}\n', os.path.join(ROOT, 'x.chyp'))
+    assert all(e[2].endswith('already defined.') for e in st.errors)
+    return st.rules
+
+
+def holds(rule, times=60, boxes=BOXES):
+    a, b = rule.lhs, rule.rhs
+    sorts = [sort((a, b), k) for k in range(len(a.inputs()))]
+    for _ in range(times):
+        args = [{'index': lambda: random.randrange(4), 'map': a_map, 'value': value}[s]() for s in sorts]
+        if random.random() < .3: args = [args[0] if s == sorts[0] else x for s, x in zip(sorts, args)]          # two that are the same
+        elif sorts == ['value', 'value']: args[1] = lambda i, *s, f=args[0], g=args[1]: (g if i % 3 == 2 else f)(i, *s)          # or only in part
+        if not all(equal(x, y) for x, y in zip(run(a, args, boxes), run(b, args, boxes), strict=True)): return False
+    return True
+
+
+@pytest.mark.parametrize('theory', THEORIES)
+def test_all_that_is_assumed_and_said(theory):
+    random.seed(theory)
+    all_rules = {**rules(theory + '.given'), **rules(theory + '.says')}
+    assert len(all_rules) > 40
+    for name, rule in all_rules.items():
+        assert holds(rule), name
+
+
+def test_a_false_rule_is_seen():
+    random.seed(1)
+    sums, products = rules('algebra.sums.given'), rules('matrices.products.says')
+    assert not holds(sums['mul_add'], boxes={**BOXES, 'mul': lambda f, g: BOXES['add'](mul(f, g), f)})
+    assert not holds(sums['total_next'], boxes={**BOXES, 'total': lambda f, n: (total(f, n + 1),)})
+    assert not holds(sums['places_make'], boxes={**BOXES, 'apart': lambda f, g: (0,)})
+    assert not holds(products['blend_add'], boxes={**BOXES, 'blend': lambda n, u, b: BOXES['add'](blend(n, u, b), b)})
+
+
+def test_the_product_of_the_textbooks():
+    random.seed(2)
+    for n, i, j in itertools.product(range(5), R3, R3):
+        a, b = value(), value()
+        entry = at(at(BOXES['product'](n, a, b)[0], i), j)
+        assert entry(0, 0, 0) == ad(*(mm(a(i, k, 0), b(k, j, 0)) for k in range(n)))

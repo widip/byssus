@@ -1,0 +1,78 @@
+# Sums of any length. The length is a wire, so one theorem holds for every length.
+#
+# A function of whole numbers is a value like any other: at(F, I) is its value at I, and total(F, N) is at(F, 0) + ... + at(F, N - 1). Functions are added and
+# multiplied place by place. A matrix is a function that gives rows, and a row is a function too, so total(M, N) is a sum of rows. mul need not commute.
+#
+# Induction is an equation here (steps_make): a function is its first value and the sum of its steps, F(N) = F(0) + (F(1) - F(0)) + ... + (F(N) - F(N - 1)).
+# Two functions with the same first value and the same steps are the same. places_make says that a function is known by its values: apart(F, G) is a place
+# where F and G differ, if there is one.
+import algebra.group.given
+
+gen mul : 2 -> 1
+gen at : 2 -> 1
+gen flat : 1 -> 1
+gen later : 1 -> 1
+gen next : 1 -> 1
+gen total : 2 -> 1
+gen none : 0 -> 1
+gen totals : 1 -> 1
+gen same : 2 -> 1
+gen yes : 0 -> 1
+gen pick : 3 -> 1
+gen apart : 2 -> 1
+
+# ------------------------------------------------------------ axioms
+# mul(mul(x, y), z) = mul(x, mul(y, z))
+rule mul_group : mul * id ; mul = id * mul ; mul
+# mul(x, add(y, z)) = add(mul(x, y), mul(x, z))
+rule mul_add : id * add ; mul = copy * id * id ; id * sw * id ; mul * mul ; add
+# mul(add(x, y), z) = add(mul(x, z), mul(y, z))
+rule add_mul : add * id ; mul = id * id * copy ; id * sw * id ; mul * mul ; add
+# at(add(x, y), z) = add(at(x, z), at(y, z))
+rule at_add : add * id ; at = id * id * copy ; id * sw * id ; at * at ; add
+# at(mul(x, y), z) = mul(at(x, z), at(y, z))
+rule at_mul : mul * id ; at = id * id * copy ; id * sw * id ; at * at ; mul
+# at(flat(x), y) = x
+rule at_flat : flat * id ; at = id * del
+# at(later(x), y) = at(x, next(y))
+rule at_later : later * id ; at = id * next ; at
+# total(x, none) = zero
+rule total_none : id * none ; total = zero * del
+# total(x, next(y)) = add(total(x, y), at(x, y))
+rule total_next : id * next ; total = copy * copy ; id * sw * id ; total * at ; add
+# at(totals(x), y) = total(x, y)
+rule at_totals : totals * id ; at = total
+# at(x, y) = add(at(x, none), total(add(later(x), neg(x)), y))
+rule steps_make : at = none * copy * id ; sw * id * id ; at * copy * id ; id * later * neg * id ; id * add * id ; id * total ; add
+# same(x, x) = yes
+rule same_self : copy ; same = yes * del
+# pick(yes, x, y) = x
+rule pick_yes : yes * id * id ; pick = id * del
+# pick(same(at(x, apart(x, y)), at(y, apart(x, y))), y, x) = x
+rule places_make : copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * apart * id * copy * copy ; id * id * id * id * sw * id ; at * id * apart * id * id ; id * at * id * id ; id * id * sw ; same * id * id ; pick = id * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.mul : mul ; copy = copy * copy ; sw[0, 2, 1, 3] ; mul * mul
+rule drop.mul : mul ; del = del * del
+rule dup.at : at ; copy = copy * copy ; sw[0, 2, 1, 3] ; at * at
+rule drop.at : at ; del = del * del
+rule dup.flat : flat ; copy = copy ; flat * flat
+rule drop.flat : flat ; del = del
+rule dup.later : later ; copy = copy ; later * later
+rule drop.later : later ; del = del
+rule dup.next : next ; copy = copy ; next * next
+rule drop.next : next ; del = del
+rule dup.total : total ; copy = copy * copy ; sw[0, 2, 1, 3] ; total * total
+rule drop.total : total ; del = del * del
+rule dup.none : none ; copy = none * none
+rule drop.none : none ; del = id0
+rule dup.totals : totals ; copy = copy ; totals * totals
+rule drop.totals : totals ; del = del
+rule dup.same : same ; copy = copy * copy ; sw[0, 2, 1, 3] ; same * same
+rule drop.same : same ; del = del * del
+rule dup.yes : yes ; copy = yes * yes
+rule drop.yes : yes ; del = id0
+rule dup.pick : pick ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; pick * pick
+rule drop.pick : pick ; del = del * del * del
+rule dup.apart : apart ; copy = copy * copy ; sw[0, 2, 1, 3] ; apart * apart
+rule drop.apart : apart ; del = del * del

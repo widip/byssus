@@ -40,11 +40,12 @@ with proofs for the steps that changed it.
   `--page` in the browser with the mouse. Every step goes through `byssus check` like any other.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
   can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
-- `theorems/`: a library of pure mathematics in Chyp, 88 theories and 4,834 theorems.
+- `theorems/`: a library of pure mathematics in Chyp, 96 theories and 4,064 theorems. New: sums of any length, and (A B) C = A (B C) for matrices of any size over any ring.
+  `tools/shorten.py` there shortens proofs that mostly copy and reorder.
 - `theorems/worlds`: programs that carry a state, such as memory, files or what was printed. A step on a part is a step on the whole, and steps on
   separate parts can change order. That Linux keeps the laws about files is assumed: they are tested on real files, not proved.
-- `theorems/unification` proves that `unify` gives the most general answer, with 48,000 steps in place of 115,000. That the
-  programs in it always end is taken on trust. Chyp accepts every theory in `theorems/`, which takes about half an hour on 4 cores.
+- `theorems/unification` proves that `unify` gives the most general answer, with 10,155 steps in place of 115,000. That
+  10 of the programs in it end is taken on trust, one rule for each one that calls itself. Chyp accepts every theory in `theorems/`, which takes about 13 minutes on 4 cores.
 - `byssus-proofs`, attached to this release, has the proof about sharing work, and those of eleven library theorems that are too long for the repository. Its
   README says which of them were checked again in this form: the longest was not, to the end. It also has AlphaEvolve's 4×4 matrix
   product with 48 multiplications, and the rational version by Dumas, Pernet and Sedoglavic, derived from the general theorem in `theorems/bilinear`, also for matrices

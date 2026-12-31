@@ -174,7 +174,7 @@ def test_the_library(name, proved, tmp_path):
     assert len({p.name for p in r.proofs}) == proved
 
 
-@pytest.mark.parametrize('name, proved', [('meaning_proof', 26), ('swap_proof', 3)])
+@pytest.mark.parametrize('name, proved', [('meaning_proof', 41), ('swap_proof', 3)])
 def test_the_proofs(name, proved):
     r = check_file(f'{EXAMPLE}/{name}.chyp')
     assert r.ok, r.errors

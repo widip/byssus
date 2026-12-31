@@ -1,0 +1,61 @@
+import matrices.products.given
+
+# spread(add(x, y)) = add(spread(x), spread(y))
+rule spread_add : add ; spread
+  = spread * spread ; add
+
+# at(spread(mul(flat(x), y)), z) = at(mul(flat(flat(x)), spread(y)), z)
+rule spread_flat_at : flat * id * id ; mul * id ; spread * id ; at
+  = flat * spread * id ; flat * id * id ; mul * id ; at
+
+# spread(mul(flat(x), y)) = mul(flat(flat(x)), spread(y))
+rule spread_flat : flat * id ; mul ; spread
+  = flat * spread ; flat * id ; mul
+
+# blend(x, add(y, z), w) = add(blend(x, y, w), blend(x, z, w))
+rule blend_add : id * add * id ; blend
+  = copy * id * id * copy ; id * sw[1, 3, 0, 2] * id ; blend * blend ; add
+
+# blend(x, mul(flat(y), z), w) = mul(flat(y), blend(x, z, w))
+rule blend_flat : id * flat * id * id ; id * mul * id ; blend
+  = sw * id * id ; flat * blend ; mul
+
+# at(each(place(x), mul(spread(y), z)), w) = at(mul(y, each(place(x), z)), w)
+rule spread_place_at : place * spread * id * id ; id * mul * id ; each * id ; at
+  = sw * id * id ; id * place * id * id ; id * each * id ; mul * id ; at
+
+# each(place(x), mul(spread(y), z)) = mul(y, each(place(x), z))
+rule spread_place : place * spread * id ; id * mul ; each
+  = sw * id ; id * place * id ; id * each ; mul
+
+# at(blend(x, y, z), w) = total(mul(y, each(place(w), z)), x)
+rule blend_cell : blend * id ; at
+  = sw[1, 3, 0, 2] ; id * place * id * id ; id * id * sw ; id * each * id ; mul * id ; total
+
+# at(at(product(x, y, z), w), v) = total(mul(at(y, w), each(place(v), z)), x)
+rule product_cell : product * id * id ; at * id ; at
+  = sw[1, 3, 4, 2, 0] ; at * place * id * id ; id * each * id ; mul * id ; total
+
+# blend(x, y, add(z, w)) = add(blend(x, y, z), blend(x, y, w))
+rule blend_add_to : id * id * add ; blend
+  = copy * copy * id * id ; id * sw[1, 3, 0, 2] * id ; blend * blend ; add
+
+# at(product(x, y, add(z, w)), v) = at(add(product(x, y, z), product(x, y, w)), v)
+rule product_add_at : id * id * add * id ; product * id ; at
+  = copy * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * id ; product * product * id ; add * id ; at
+
+# product(x, y, add(z, w)) = add(product(x, y, z), product(x, y, w))
+rule product_add : id * id * add ; product
+  = copy * copy * id * id ; id * sw[1, 3, 0, 2] * id ; product * product ; add
+
+# at(product(x, add(y, z), w), v) = at(add(product(x, y, w), product(x, z, w)), v)
+rule add_product_at : id * add * id * id ; product * id ; at
+  = copy * id * id * copy * id ; id * sw[1, 3, 0, 2] * id * id ; product * product * id ; add * id ; at
+
+# product(x, add(y, z), w) = add(product(x, y, w), product(x, z, w))
+rule add_product : id * add * id ; product
+  = copy * id * id * copy ; id * sw[1, 3, 0, 2] * id ; product * product ; add
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.blend : blend ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; blend * blend
+rule drop.blend : blend ; del = del * del * del
