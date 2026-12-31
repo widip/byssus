@@ -1,0 +1,145 @@
+# Places, sizes, digits and halves of words, and powers of 2: laws about whole numbers, proved from those about sums, products and order.
+#
+# These are the laws that the proofs about words rest on. A program wrote the proofs: it opens a definition, splits a proof into two cases (x < y or not), puts in
+# what a remainder or a quotient of a small number is, and leaves the rest to sums (linear.chyp). What is left of powers of 2 and shifts comes from machine/sizes.
+import lib.category.products.copies
+import lib.category.numbers.derived.linear
+import lib.machine.sizes
+import lib.machine.results
+
+gen n.32769 : 0 -> 1
+rule copy_n32769 : n.32769 ; copy = n.32769 * n.32769
+rule del_n32769 : n.32769 ; del = id0
+rule copy_n32768 : n.32768 ; copy = n.32768 * n.32768
+rule del_n32768 : n.32768 ; del = id0
+# --- the copies of a value in another order
+rewrite numbers.turn_0_2_1_3 :
+  copies.4
+  = copies.4 ; sw[0, 2, 1, 3] by -copy_swap
+rewrite numbers.turn_0_3_1_4_2_5 :
+  copies.6
+  = copies.6 ; id * id * id * sw * id by -copy_swap
+  = copies.4 ; id * sw * id ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * sw * id by -copy_swap
+  = copies.6 ; sw[0, 3, 1, 4, 2, 5] by -copy_swap
+rewrite numbers.turn_0_4_1_5_2_6_3_7 :
+  copies.8
+  = copy ; id * (copy ; (copy ; id * id) * (copy ; id * (copy ; id * (copy ; id * (copy ; id * id))))) by simp(+nodefs, copy_assoc)
+  = copy ; id * (copy ; (copy ; id * id) * (copy ; id * (copy ; id * (copy ; id * (copy ; id * id))))) ; sw[0, 2, 1, 3, 4, 5, 6, 7] by copy_comm
+  = copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; (copy ; id * id) * (copy ; id * id))))) ; sw[0, 2, 1, 3, 4, 5, 6, 7] by simp(+nodefs, copy_assoc)
+  = copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; (copy ; id * id) * (copy ; id * id))))) ; sw[0, 2, 1, 3, 5, 4, 6, 7] by copy_comm
+  = copy ; id * (copy ; id * (copy ; (copy ; (copy ; id * (copy ; id * id)) * (copy ; id * id)) * id)) ; sw[0, 2, 1, 3, 5, 4, 6, 7] by simp(+nodefs, copy_assoc)
+  = copy ; id * (copy ; id * (copy ; (copy ; (copy ; id * id) * (copy ; id * (copy ; id * id))) * id)) ; sw[0, 4, 1, 5, 2, 6, 3, 7] by copy_comm
+  = copies.8 ; sw[0, 4, 1, 5, 2, 6, 3, 7] by simp(+nodefs, copy_assoc)
+rewrite numbers.turn_0_5_1_6_2_7_3_8_4_9 :
+  copies.10
+  = copy ; id * (copy ; (copy ; id * id) * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * id))))))) by simp(+nodefs, copy_assoc)
+  = copy ; id * (copy ; (copy ; id * id) * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * id))))))) ; sw[0, 2, 1, 3, 4, 5, 6, 7, 8, 9] by copy_comm
+  = copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; (copy ; id * id) * (copy ; id * (copy ; id * (copy ; id * id))))))) ; sw[0, 2, 1, 3, 4, 5, 6, 7, 8, 9] by simp(+nodefs, copy_assoc)
+  = copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; (copy ; id * id) * (copy ; id * (copy ; id * (copy ; id * id))))))) ; sw[0, 2, 1, 3, 5, 4, 6, 7, 8, 9] by copy_comm
+  = copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; (copy ; id * id) * id))))))) ; sw[0, 2, 1, 3, 5, 4, 6, 7, 8, 9] by simp(+nodefs, copy_assoc)
+  = copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; (copy ; id * id) * id))))))) ; sw[0, 2, 1, 3, 5, 4, 6, 8, 7, 9] by copy_comm
+  = copy ; id * (copy ; id * (copy ; (copy ; (copy ; id * (copy ; id * id)) * (copy ; id * (copy ; id * id))) * (copy ; id * id))) ; sw[0, 2, 1, 3, 5, 4, 6, 8, 7, 9] by simp(+nodefs, copy_assoc)
+  = copy ; id * (copy ; id * (copy ; (copy ; (copy ; id * (copy ; id * id)) * (copy ; id * (copy ; id * id))) * (copy ; id * id))) ; sw[0, 5, 1, 6, 2, 7, 3, 8, 4, 9] by copy_comm
+  = copies.10 ; id * sw[4, 0, 5, 1, 6, 2, 7, 3] * id by simp(+nodefs, copy_assoc)
+# --- the definitions, each with its copies
+def word.sized = copy ; (n.1 * id ; lt) * (id * n.32769 ; lt) ; mul     # n is a size that a word can have: `shl` gives 0 beyond 65,536 places, and a product has 2*n bits
+rewrite copy_word.sized :
+  word.sized ; copy
+  = copies.4 ; id * sw * id ; ((n.1 * id ; lt) * (id * n.32769 ; lt) ; mul) * ((n.1 * id ; lt) * (id * n.32769 ; lt) ; mul) by simp(+nodefs, word.sized_def, copy_assoc, copy_mul, copy_lt, copy_n1, copy_n32769)
+  = copies.4 ; ((n.1 * id ; lt) * (id * n.32769 ; lt) ; mul) * ((n.1 * id ; lt) * (id * n.32769 ; lt) ; mul) by copy_swap
+  = copy ; word.sized * word.sized by simp(+nodefs, word.sized_def, copy_assoc, copy_mul, copy_lt, copy_n1, copy_n32769)
+rewrite del_word.sized :
+  word.sized ; del
+  = del by simp(+nodefs, word.sized_def, copy_del_l, del_mul, del_lt, del_n1, del_n32769)
+def whole.power = n.1 * id ; shl                                        # 2^s
+rewrite copy_whole.power :
+  whole.power ; copy
+  = copy ; whole.power * whole.power by simp(+nodefs, whole.power_def, copy_n1, copy_shl)
+rewrite del_whole.power :
+  whole.power ; del
+  = del by simp(+nodefs, whole.power_def, del_n1, del_shl)
+def word.count = copy * copy ; sw[0, 2, 3, 1] ; word.sized * ((n.0 * id ; whole.le) * lt ; mul) ; mul # s is a number of places in a word of n bits
+rewrite copy_word.count :
+  word.count ; copy
+  = copies.4 * copies.4 ; id * sw[3, 5, 1, 0, 4, 6, 2] ; (word.sized * ((n.0 * id ; whole.le) * lt ; mul) ; mul) * (word.sized * ((n.0 * id ; whole.le) * lt ; mul) ; mul) by simp(+nodefs, word.count_def, copy_assoc, copy_mul, copy_lt, copy_n0, copy_whole.le, copy_word.sized)
+  = copies.4 * copies.4 ; id * sw[3, 4, 1, 0, 5, 6, 2] ; (word.sized * ((n.0 * id ; whole.le) * lt ; mul) ; mul) * (word.sized * ((n.0 * id ; whole.le) * lt ; mul) ; mul) by copy_swap
+  = copies.4 * copies.4 ; id * sw[3, 4, 0, 1, 5, 6, 2] ; (word.sized * ((n.0 * id ; whole.le) * lt ; mul) ; mul) * (word.sized * ((n.0 * id ; whole.le) * lt ; mul) ; mul) by copy_swap
+  = copy * copy ; id * sw * id ; word.count * word.count by simp(+nodefs, word.count_def, copy_assoc, copy_mul, copy_lt, copy_n0, copy_whole.le, copy_word.sized)
+rewrite del_word.count :
+  word.count ; del
+  = del * del by simp(+nodefs, word.count_def, copy_del_l, del_mul, del_lt, del_n0, del_whole.le, del_word.sized)
+def whole.places = copy ; (n.0 * id ; whole.le) * (id * n.65537 ; lt) ; mul # a number of places that `shl` and `shr` can go
+rewrite copy_whole.places :
+  whole.places ; copy
+  = copies.4 ; id * sw * id ; ((n.0 * id ; whole.le) * (id * n.65537 ; lt) ; mul) * ((n.0 * id ; whole.le) * (id * n.65537 ; lt) ; mul) by simp(+nodefs, whole.places_def, copy_assoc, copy_mul, copy_lt, copy_n0, copy_whole.le, copy_n65537)
+  = copies.4 ; ((n.0 * id ; whole.le) * (id * n.65537 ; lt) ; mul) * ((n.0 * id ; whole.le) * (id * n.65537 ; lt) ; mul) by copy_swap
+  = copy ; whole.places * whole.places by simp(+nodefs, whole.places_def, copy_assoc, copy_mul, copy_lt, copy_n0, copy_whole.le, copy_n65537)
+rewrite del_whole.places :
+  whole.places ; del
+  = del by simp(+nodefs, whole.places_def, copy_del_l, del_mul, del_lt, del_n0, del_whole.le, del_n65537)
+def whole.signed = copy3 * id ; id * id * copy * id ; sw[4, 0, 1, 2, 3] ; (add * add ; mod) * id ; sub # x cut to the numbers from -h to h - 1
+rewrite copy_whole.signed :
+  whole.signed ; copy
+  = copies.8 * copy ; sw[8, 0, 2, 4, 6, 9, 1, 3, 5, 7] ; ((add * add ; mod) * id ; sub) * ((add * add ; mod) * id ; sub) by simp(+nodefs, whole.signed_def, copy_assoc, copy_add, copy_sub, copy_mod)
+  = copies.8 * copy ; sw[8, 0, 1, 2, 3, 9, 4, 5, 6, 7] ; ((add * add ; mod) * id ; sub) * ((add * add ; mod) * id ; sub) by numbers.turn_0_4_1_5_2_6_3_7
+  = copy * copy ; id * sw * id ; whole.signed * whole.signed by simp(+nodefs, whole.signed_def, copy_assoc, copy_add, copy_sub, copy_mod)
+rewrite del_whole.signed :
+  whole.signed ; del
+  = del * del by simp(+nodefs, whole.signed_def, copy_del_l, copy_del_r, del_add, del_sub, del_mod)
+def whole.sign = (id * n.0 ; lt) * n.m1 * n.1 ; ite                     # -1 or 1
+rewrite copy_whole.sign :
+  whole.sign ; copy
+  = copy ; whole.sign * whole.sign by simp(+nodefs, whole.sign_def, copy_lt, copy_ite, copy_n0, copy_n1, dup_n.m1)
+rewrite del_whole.sign :
+  whole.sign ; del
+  = del by simp(+nodefs, whole.sign_def, del_lt, del_ite, del_n0, del_n1, drop_n.m1)
+def whole.size = copy ; whole.sign * id ; mul                           # x without its sign
+rewrite copy_whole.size :
+  whole.size ; copy
+  = copy ; whole.sign * copy ; id * whole.sign * copy ; id * sw * id ; mul * mul by simp(+nodefs, whole.size_def, copy_assoc, copy_mul, copy_whole.sign)
+  = copy ; whole.sign * copy ; mul * copy ; id * whole.sign * id ; id * mul by copy_swap
+  = copy ; whole.size * whole.size by simp(+nodefs, whole.size_def, copy_assoc, copy_mul, copy_whole.sign)
+rewrite del_whole.size :
+  whole.size ; del
+  = del by simp(+nodefs, whole.size_def, copy_del_l, del_mul, del_whole.sign)
+def whole.rest = copy * id ; whole.sign * (whole.size * whole.size ; mod) ; mul # what is left over has the sign of x
+rewrite copy_whole.rest :
+  whole.rest ; copy
+  = copies.4 * copy ; id * sw[1, 3, 0, 2] * id ; (whole.sign * (whole.size * whole.size ; mod) ; mul) * (whole.sign * (whole.size * whole.size ; mod) ; mul) by simp(+nodefs, whole.rest_def, copy_assoc, copy_mul, copy_mod, copy_whole.sign, copy_whole.size)
+  = copies.4 * copy ; id * id * sw[2, 0, 1] * id ; (whole.sign * (whole.size * whole.size ; mod) ; mul) * (whole.sign * (whole.size * whole.size ; mod) ; mul) by copy_swap
+  = copy * copy ; id * sw * id ; whole.rest * whole.rest by simp(+nodefs, whole.rest_def, copy_assoc, copy_mul, copy_mod, copy_whole.sign, copy_whole.size)
+rewrite del_whole.rest :
+  whole.rest ; del
+  = del * del by simp(+nodefs, whole.rest_def, copy_del_l, del_mul, del_mod, del_whole.sign, del_whole.size)
+def whole.digit = id * copy ; sw[1, 2, 0] ; (n.0 * id ; whole.le) * lt ; mul # v is a digit, for numbers written with m digits
+rewrite copy_whole.digit :
+  whole.digit ; copy
+  = copy * copies.4 ; sw[2, 4, 0, 3, 5, 1] ; ((n.0 * id ; whole.le) * lt ; mul) * ((n.0 * id ; whole.le) * lt ; mul) by simp(+nodefs, whole.digit_def, copy_assoc, copy_mul, copy_lt, copy_n0, copy_whole.le)
+  = copy * copies.4 ; sw[2, 3, 0, 4, 5, 1] ; ((n.0 * id ; whole.le) * lt ; mul) * ((n.0 * id ; whole.le) * lt ; mul) by copy_swap
+  = copy * copy ; id * sw * id ; whole.digit * whole.digit by simp(+nodefs, whole.digit_def, copy_assoc, copy_mul, copy_lt, copy_n0, copy_whole.le)
+rewrite del_whole.digit :
+  whole.digit ; del
+  = del * del by simp(+nodefs, whole.digit_def, copy_del_l, del_mul, del_lt, del_n0, del_whole.le)
+def whole.digits = copy3 * id * id * id * id ; id * id * copy3 * id * id * id * id ; sw[0, 1, 5, 2, 6, 3, 7, 4, 8] ; (n.0 * id ; lt) * ((whole.digit * whole.digit ; mul) * (whole.digit * whole.digit ; mul) ; mul) ; mul # four digits
+rewrite copy_whole.digits :
+  whole.digits ; copy
+  = copies.10 * copy * copy * copy * copy ; id * sw[1, 9, 3, 11, 5, 13, 7, 15, 0, 2, 10, 4, 12, 6, 14, 8] * id ; ((n.0 * id ; lt) * ((whole.digit * whole.digit ; mul) * (whole.digit * whole.digit ; mul) ; mul) ; mul) * ((n.0 * id ; lt) * ((whole.digit * whole.digit ; mul) * (whole.digit * whole.digit ; mul) ; mul) ; mul) by simp(+nodefs, whole.digits_def, copy_assoc, copy_mul, copy_lt, copy_n0, copy_whole.digit)
+  = copies.10 * copy * copy * copy * copy ; id * id * sw[8, 0, 10, 1, 12, 2, 14, 3, 4, 9, 5, 11, 6, 13, 7] * id ; ((n.0 * id ; lt) * ((whole.digit * whole.digit ; mul) * (whole.digit * whole.digit ; mul) ; mul) ; mul) * ((n.0 * id ; lt) * ((whole.digit * whole.digit ; mul) * (whole.digit * whole.digit ; mul) ; mul) ; mul) by numbers.turn_0_5_1_6_2_7_3_8_4_9
+  = copy * copy * copy * copy * copy ; sw[0, 2, 4, 6, 8, 1, 3, 5, 7, 9] ; whole.digits * whole.digits by simp(+nodefs, whole.digits_def, copy_assoc, copy_mul, copy_lt, copy_n0, copy_whole.digit)
+rewrite del_whole.digits :
+  whole.digits ; del
+  = del * del * del * del * del by simp(+nodefs, whole.digits_def, copy_del_l, del_mul, del_lt, del_n0, del_whole.digit)
+def word.halves = copy * copy3 ; sw[0, 2, 1, 3, 4] ; word.sized * ((n.0 * id ; lt) * (id * add ; eq) ; mul) ; mul # a word of n bits has two halves of h bits
+rewrite copy_word.halves :
+  word.halves ; copy
+  = copies.4 * copies.6 ; id * sw[3, 1, 5, 7, 0, 4, 2, 6] * id ; (word.sized * ((n.0 * id ; lt) * (id * add ; eq) ; mul) ; mul) * (word.sized * ((n.0 * id ; lt) * (id * add ; eq) ; mul) ; mul) by simp(+nodefs, word.halves_def, copy_assoc, copy_add, copy_mul, copy_lt, copy_eq, copy_n0, copy_word.sized)
+  = copies.4 * copies.6 ; id * sw[3, 1, 4, 5, 0, 6, 2] * id * id ; (word.sized * ((n.0 * id ; lt) * (id * add ; eq) ; mul) ; mul) * (word.sized * ((n.0 * id ; lt) * (id * add ; eq) ; mul) ; mul) by numbers.turn_0_3_1_4_2_5
+  = copies.4 * copies.6 ; id * sw[3, 0, 4, 5, 1, 6, 2] * id * id ; (word.sized * ((n.0 * id ; lt) * (id * add ; eq) ; mul) ; mul) * (word.sized * ((n.0 * id ; lt) * (id * add ; eq) ; mul) ; mul) by numbers.turn_0_2_1_3
+  = copy * copy ; id * sw * id ; word.halves * word.halves by simp(+nodefs, word.halves_def, copy_assoc, copy_add, copy_mul, copy_lt, copy_eq, copy_n0, copy_word.sized)
+rewrite del_word.halves :
+  word.halves ; del
+  = del * del by simp(+nodefs, word.halves_def, copy_del_l, del_add, del_mul, del_lt, del_eq, del_n0, del_word.sized)
+rule pick_shl_2 : sw[1, 0, 2, 3] ; id * ite ; shl = id * copy * id * id ; sw[0, 1, 3, 2, 4] ; id * shl * shl ; ite
+rule sizes_fit : n.32769 * n.65537 ; whole.le = n.1                     # the largest sizes: three closed facts
+rule sizes_fit_twice : (n.32769 * n.32769 ; add) * (n.65537 * n.1 ; add) ; whole.le = n.1
+rule below_32768 : n.0 * n.32768 ; whole.le = n.1

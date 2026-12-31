@@ -62,12 +62,14 @@ BOXES = {
     'past': lambda f, n: (lambda i, *s: f(i + n, *s),), 'back': lambda f, n: (lambda i, *s: f(n - 1 - i, *s),),
     'backs': lambda k, a, f: (lambda n, *s: fold(k, a, lambda i, *r: f(n - 1 - i, *r), n)(*s),),
     'turning': only(('add', 'low', 'high')), 'settled': only(('low', 'high', 'first')), 'full': only(('add', 'mul')), 'unit': lambda k: (lambda *s: UNITS.get(k(*s), NIL),),
-    'send': lambda c, f: (c[1](f) if isinstance(c, tuple) else lambda *s: c(*s)[2](f(*s)),), 'source': lambda c: (lambda *s: c(*s)[0],), 'target': lambda c: (lambda *s: c(*s)[1],),
+    'send': lambda c, f: ((lambda i, *s: c[1][1](at(f, i))(*s)) if isinstance(c, tuple) and c[0] == 'each' else c[1](f) if isinstance(c, tuple) else lambda *s: c(*s)[2](f(*s)),), 'source': lambda c: (lambda *s: c(*s)[0],), 'target': lambda c: (lambda *s: c(*s)[1],),
     'copy': lambda x: (x, x), 'del': lambda x: (), 'zero': lambda: (lambda *s: (0, 0, 0, 0),), 'add': lambda f, g: (lambda *s: ad(f(*s), g(*s)),),
     'neg': lambda f: (lambda *s: tuple(-x for x in f(*s)),), 'mul': lambda f, g: (mul(f, g),), 'at': lambda f, i: (at(f, i),),
-    'flat': lambda f: (lambda i, *s: f(*s),), 'later': lambda f: (lambda i, *s: f(i + 1, *s),), 'next': lambda n: (n + 1,), 'none': lambda: (0,),
+    'flat': lambda f: (('each', f) if isinstance(f, tuple) else lambda i, *s: f(*s),), 'later': lambda f: (lambda i, *s: f(i + 1, *s),), 'next': lambda n: (n + 1,), 'none': lambda: (0,),
     'total': lambda f, n: (total(f, n),), 'totals': lambda f: (lambda n, *s: total(f, n)(*s),), 'same': lambda x, y: (equal(x, y),), 'yes': lambda: (True,),
-    'pick': lambda b, x, y: (x if b else y,), 'apart': lambda f, g: (apart(f, g),), 'on': lambda m, f: (m[1](f),), 'endo': lambda k, m: (m,), 'inverse': lambda k, f: BOXES['neg'](f),
+    'pick': lambda b, x, y: (x if b else y,), 'choice': lambda b, x, y: (x if b else y,), 'alike': lambda x, y: (equal(x, y),), 'holds': lambda: (True,), 'when': lambda a, b, x, y: (x if equal(a, b) else y,),
+    'some_sequences': lambda: ('sequences',), 'value.at': lambda v, f, i: (at(f, i),), 'constant': lambda v, f: BOXES['flat'](f), 'apart.at': lambda v, f, g: (apart(f, g),),
+     'apart': lambda f, g: (apart(f, g),), 'on': lambda m, f: (m[1](f),), 'endo': lambda k, m: (m,), 'inverse': lambda k, f: BOXES['neg'](f),
     'some_numbers': lambda: ('numbers',), 'numbers': lambda: ('numbers',), 'ring': lambda r: (r,), 'sum.of': lambda r: BOXES['adding'](), 'product.of': lambda r: ((lambda *s: 'mul'),), 'multiplying': lambda: ((lambda *s: 'mul'),),
     'by.left': lambda r, a: BOXES['times'](a), 'by.right': lambda r, a: BOXES['timed'](a),
     'each': lambda m, f: (lambda i, *s: m[1](at(f, i))(*s),), 'times': lambda a: (additive(lambda f: mul(a, f)),),
@@ -135,7 +137,7 @@ def run(g, args, boxes=BOXES):
 
 def rules(name):
     """without those of core/, which tests/test_core.py tries"""
-    st, core = (CP.parse(f'import {x}\n', os.path.join(ROOT, 'x.chyp')) for x in (name, 'core.rings.given'))
+    st, core = (CP.parse(''.join(f'import {y}\n' for y in x), os.path.join(ROOT, 'x.chyp')) for x in ([name], ['core.rings.given', 'core.functions.given']))
     assert all(e[2].endswith('already defined.') for e in st.errors)
     return {n: r for n, r in st.rules.items() if n not in core.rules}
 
@@ -165,7 +167,7 @@ def test_a_false_rule_is_seen():
     sums, products = rules('algebra.sums.says'), rules('matrices.products.says')
     assert not holds(sums['mul_add'], boxes={**BOXES, 'mul': lambda f, g: BOXES['add'](mul(f, g), f)})
     assert not holds(sums['total_next'], boxes={**BOXES, 'total': lambda f, n: (total(f, n + 1),)})
-    assert not holds(rules('algebra.sums.given')['places_make'], boxes={**BOXES, 'apart': lambda f, g: (0,)})
+    assert not holds(sums['places_make'], boxes={**BOXES, 'apart': lambda f, g: (0,)})
     assert not holds(products['blend_add'], boxes={**BOXES, 'blend': lambda n, u, b: BOXES['add'](blend(n, u, b), b)})
 
 

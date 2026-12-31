@@ -7,32 +7,13 @@
 #   on(A), off(A)  the set of the things that A relates to themselves with a weight above 0, and the set of all others
 import core.rings.given
 import logic.when.given
+import granted.inductive_semirings
+import granted.function_of_choice
 
-gen paths : 1 -> 1
 gen on : 1 -> 1
 gen off : 1 -> 1
-gen some_weights : 0 -> 1
-gen some_high : 0 -> 1
 
 # ------------------------------------------------------------ definitions
-# weights = one.in(some_weights)
-def weights = some_weights ; one.in
-# summing = sum.of(weights)
-def summing = weights ; sum.of
-# joining = product.of(weights)
-def joining = weights ; product.of
-# highest = settled(turning(some_high))
-def highest = some_high ; turning ; settled
-# sum(x, y) = with(summing, x, y)
-def sum = summing * id * id ; with
-# join(x, y) = with(joining, x, y)
-def join = joining * id * id ; with
-# high(x, y) = with(highest, x, y)
-def high = highest * id * id ; with
-# nothing = unit(summing)
-def nothing = summing ; unit
-# stay = unit(joining)
-def stay = joining ; unit
 # kept(V, P): V if a step of P doesn't change it, and else nothing. So it is any flow that P keeps
 # kept(x, y) = when(join(x, y), x, x, nothing)
 def kept = copy * id * nothing ; id * sw * id ; join * copy * id ; when
@@ -46,43 +27,15 @@ def apart = nothing * copy * id * nothing ; id * id * sw * id ; id * again * on 
 def others = nothing * copy * id * stay ; id * id * sw * id ; id * again * off * id ; sw * id * id ; when
 
 # ------------------------------------------------------------ axioms
-# high(x, sum(x, y)) = sum(x, y)
-rule high_sum : copy * id ; id * sum ; high = sum
-# high(join(x, z), join(high(x, y), z)) = join(high(x, y), z)
-rule high_join : copy * copy * id ; id * sw * sw ; join * high * id ; id * join ; high = id * sw ; high * id ; join
-# high(join(z, x), join(z, high(x, y))) = join(z, high(x, y))
-rule join_high : copy * copy * id ; id * sw * id * id ; join * id * high ; id * join ; high = id * high ; join
-# high(sum(z, x), sum(z, high(x, y))) = sum(z, high(x, y))
-rule sum_high : copy * copy * id ; id * sw * id * id ; sum * id * high ; id * sum ; high = id * high ; sum
 # sum(on(x), off(x)) = stay
 rule on_off : copy ; on * off ; sum = stay * del
 # on(on(x)) = on(x)
 rule on_on : on ; on = on
 # on(nothing) = nothing
 rule on_nothing : nothing ; on = nothing
-# paths(x) = sum(stay, join(paths(x), x))
-rule paths_open : paths = stay * copy ; id * paths * id ; id * join ; sum
-# if b + x p is at most x, then b paths(p) is at most x: induction over the number of steps
-# when(high(sum(y, join(x, z)), x), x, high(join(y, paths(z)), x), x) = x
-rule paths_least : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * join * id * copy * paths ; id * id * sw * sw ; sum * id * join * copy ; high * id * id * copy ; id * sw * id * id ; id * id * high * id ; when = del * id * del
-# what is done after a choice can be done inside it
-# join(when(x, y, z, w), v) = when(x, y, join(z, v), join(w, v))
-rule when_join : when * id ; join = id * id * id * id * copy ; id * id * id * sw * id ; id * id * join * join ; when
-# join(v, when(x, y, z, w)) = when(x, y, join(v, z), join(v, w))
-rule join_when : id * when ; join = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * join * join ; when
-# sum(when(x, y, z, w), when(x, y, u, v)) = when(x, y, sum(z, u), sum(w, v))
-rule when_sum : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; when * when ; sum = id * id * id * sw * id ; id * id * sum * sum ; when
-# on(when(x, y, z, w)) = when(x, y, on(z), on(w))
-rule on_when : when ; on = id * id * on * on ; when
 
 # ------------------------------------------------------------ values can be copied and erased
-rule dup.paths : paths ; copy = copy ; paths * paths
-rule drop.paths : paths ; del = del
 rule dup.on : on ; copy = copy ; on * on
 rule drop.on : on ; del = del
 rule dup.off : off ; copy = copy ; off * off
 rule drop.off : off ; del = del
-rule dup.some_weights : some_weights ; copy = some_weights * some_weights
-rule drop.some_weights : some_weights ; del = id0
-rule dup.some_high : some_high ; copy = some_high * some_high
-rule drop.some_high : some_high ; del = id0

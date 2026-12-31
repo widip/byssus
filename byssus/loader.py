@@ -8,7 +8,7 @@ import os
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Collection, Iterator, NamedTuple, Optional
+from typing import Any, Callable, Collection, Iterator, NamedTuple, Optional
 
 from lark import UnexpectedInput, v_args
 
@@ -51,6 +51,7 @@ proofs_of: dict[str, tuple[float, dict[str, Piece]]] = {}      # imported file -
 trees: dict[bytes, tuple[Any, dict[str, Piece]]] = {}         # text of a file -> its tree without proofs, and those proofs. Copies of the library share it
 hashes: dict[str, tuple[tuple[int, int, int], bytes]] = {}  # file -> when it was written, its size and which one it is, and the hash of its text
 MANY = 200                                                   # of each that are remembered
+RULES = 40_000                                               # and so many rules in all
 
 
 def text_hash(path: str) -> bytes:
@@ -130,6 +131,13 @@ class Before:
         st.imported |= {(os.path.realpath(path), '') for path in st.reading.values()}
 
 
+def forget(kept: dict[Any, Any], rules: Callable[[Any], int]) -> None:
+    """The oldest go when too much is remembered. A file with long proofs has 100 times the rules of a small one, so the rules are counted, not the files."""
+    size = sum(map(rules, kept.values()))
+    while len(kept) > MANY or size > RULES and len(kept) > 1:
+        size -= rules(kept.pop(next(iter(kept))))
+
+
 befores: dict[tuple[str, ...], list[Before]] = {}          # by the names that were imported
 IMPORT = re.compile(r'import\s+([\w.]+)[ \t]*(?:\n|$)')
 
@@ -173,9 +181,9 @@ class Beginning:
             self.all = None
             return None
         self.new, self.parts = False, self.all[2]
-        if len(beginnings) >= MANY:
-            beginnings.clear()
+        beginnings.pop(path, None)                # the newest is the last one
         beginnings[path] = self.all
+        forget(beginnings, lambda b: len(b[0].shared['rules']))
         return moved
 
     def keep(self, st: ProgramState) -> None:
@@ -363,10 +371,9 @@ class ProgramState(State):
         self.reading[name], self.asked = path, asked
         self.only_imports = not self.errors and not self.tangled
         if self.only_imports:
-            if sum(map(len, befores.values())) >= MANY:
-                befores.clear()
             self.before = Before(self)
-            befores.setdefault(asked, []).append(self.before)
+            befores[asked] = [*befores.pop(asked, []), self.before]
+            forget(befores, lambda bs: sum(len(b.shared['rules']) for b in bs))
 
     def import_now(self, meta: Any, items: list[Any]) -> None:
         namespace = items[1] or ''

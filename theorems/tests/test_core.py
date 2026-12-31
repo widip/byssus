@@ -5,6 +5,7 @@
 An operation is a table. A box such as full or ring does what the head of its theory says: it gives back what is such a thing already, and one fixed thing for all others."""
 import functools
 import itertools
+import math
 import os
 import random
 import sys
@@ -191,3 +192,45 @@ def test_the_examples_are_what_they_say():
 def test_no_box_can_be_left_out(theory, law, box, wrong):
     random.seed(1)
     assert not holds(CASES[theory].equations[law], {**BOXES, box: wrong})
+
+
+# core/functions and core/pairs need more than 16 values: here a value is any whole number from 0 on
+bend = lambda f: 2 * f if f >= 0 else -2 * f - 1                                                    # whole numbers with a sign, as numbers from 0 on
+line = lambda n: -(n + 1) // 2 if n % 2 else n // 2
+#   'one': 0 gives back what it gets, and N + 1 gives N for all.      'shift': 2 T is "T for all", and 2 T + 1 adds T, with T and what goes in read as numbers with a sign
+WAYS_TO_READ = {
+    'one': (lambda f, x: f - 1 if f else x, lambda x: x + 1, lambda f, g: f if f else g, 0),
+    'shift': (lambda f, x: bend(line(f // 2) + line(x)) if f % 2 else f // 2, lambda x: 2 * x,
+              lambda f, g: f if f % 2 == 0 else 2 * bend(line(f // 2) + line(g // 2)) + g % 2, 1)}
+two = lambda x, y: (x + y) * (x + y + 1) // 2 + y                                                   # Cantor's pairs
+half = lambda z: next((n - z + n * (n + 1) // 2, z - n * (n + 1) // 2) for n in [(math.isqrt(8 * z + 1) - 1) // 2])
+VALUES = {'value.at': lambda v, f, x: WAYS_TO_READ[v][0](f, x), 'constant': lambda v, x: WAYS_TO_READ[v][1](x), 'chaining': lambda v: WAYS_TO_READ[v][2:], 'chained': lambda v, f, g: WAYS_TO_READ[v][2](f, g),
+          'still': lambda v: WAYS_TO_READ[v][3], 'with': lambda k, x, y: k[0](x, y), 'unit': lambda k: k[1], 'when': lambda a, b, x, y: x if a == b else y,
+          'apart.at': lambda v, f, g: next((x for x in range(40) if WAYS_TO_READ[v][0](f, x) != WAYS_TO_READ[v][0](g, x)), 0),
+          'pair.of': lambda p, x, y: two(x, y), 'left.of': lambda p, z: half(z)[0], 'right.of': lambda p, z: half(z)[1], 'tidy.of': lambda p, z: two(*half(z))}
+
+
+def tried(sides, boxes=VALUES):
+    what = kinds(sides[1], kinds(sides[0], {}))
+    for way in WAYS_TO_READ:
+        for _ in range(1500):
+            env = {v: random.randrange(random.choice((3, 12, 40))) for v in what}
+            env[0] = way                                                                          # the way to read is always the first input
+            if value(sides[0], env, boxes) != value(sides[1], env, boxes): return False
+    return True
+
+
+@pytest.mark.parametrize('theory', ['core/functions', 'core/pairs'])
+def test_functions_and_pairs(theory):
+    random.seed(theory)
+    assert len(CASES[theory].equations) >= 5
+    for name, sides in CASES[theory].equations.items():
+        assert tried(sides), name
+
+
+@pytest.mark.parametrize('theory, law, box, wrong', [
+    ('core/functions', 'value_apart', 'apart.at', lambda v, f, g: 0), ('core/functions', 'value_chained', 'chaining', lambda v: (lambda f, g: WAYS_TO_READ[v][2](g, f), 0)),
+    ('core/functions', 'value_constant', 'constant', lambda v, x: x), ('core/pairs', 'right_of_pair', 'pair.of', lambda p, x, y: two(y, x))])
+def test_false_laws_of_functions_and_pairs(theory, law, box, wrong):
+    random.seed(2)
+    assert not tried(CASES[theory].equations[law], {**VALUES, box: wrong})

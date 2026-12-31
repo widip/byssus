@@ -1,0 +1,73 @@
+# The evaluator, written as clauses: eleven of them, as a list that is data. Here is what this list says, clause by clause. That nothing else follows from it is in computer/evaluator.
+import granted.least_model
+
+# ------------------------------------------------------------ the clauses, as texts
+def text.2 = is.variable * (next * next * zero ; id * pair ; pair) ; pair
+def text.3 = is.variable * (next * next * next * zero ; id * id * pair ; id * pair ; pair) ; pair
+def text.4 = is.variable * (next * next * next * next * zero ; id * id * id * pair ; id * id * pair ; id * pair ; pair) ; pair
+# later((P . Y), A, B) :- prove(P, (go . ((Y . A) . B))).
+def c.later = ((n.later ; text.thing) * (((text.0 * text.1 ; text.pair) * text.2 ; text.pair) * text.3 ; text.pair) ; text.pair) * (((n.prove ; text.thing) * (text.0 * ((go ; text.thing) * ((text.1 * text.2 ; text.pair) * text.3 ; text.pair) ; text.pair) ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair) ; text.pair
+# prove(P, G) :- in(C, P), inst(S, C, (G . B)), all(P, B).
+def c.prove = ((n.prove ; text.thing) * (text.0 * text.1 ; text.pair) ; text.pair) * (((n.in ; text.thing) * (text.2 * text.0 ; text.pair) ; text.pair) * (((n.inst ; text.thing) * ((text.3 * text.2 ; text.pair) * (text.1 * text.4 ; text.pair) ; text.pair) ; text.pair) * (((n.all ; text.thing) * (text.0 * text.4 ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair) ; text.pair) ; text.pair) ; text.pair
+# all(P, nil).
+def c.all_none = ((n.all ; text.thing) * (text.0 * (nil ; text.thing) ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair
+# all(P, (G . B)) :- prove(P, G), all(P, B).
+def c.all_more = ((n.all ; text.thing) * (text.0 * (text.1 * text.2 ; text.pair) ; text.pair) ; text.pair) * (((n.prove ; text.thing) * (text.0 * text.1 ; text.pair) ; text.pair) * (((n.all ; text.thing) * (text.0 * text.2 ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair) ; text.pair) ; text.pair
+# in(C, (C . P)).
+def c.in_first = ((n.in ; text.thing) * (text.0 * (text.0 * text.1 ; text.pair) ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair
+# in(C, (D . P)) :- in(C, P).
+def c.in_more = ((n.in ; text.thing) * (text.0 * (text.1 * text.2 ; text.pair) ; text.pair) ; text.pair) * (((n.in ; text.thing) * (text.0 * text.2 ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair) ; text.pair
+# inst(S, (is.variable . N), T) :- at(S, N, T).
+def c.inst_variable = ((n.inst ; text.thing) * ((text.0 * ((is.variable ; text.thing) * text.1 ; text.pair) ; text.pair) * text.2 ; text.pair) ; text.pair) * (((n.at ; text.thing) * ((text.0 * text.1 ; text.pair) * text.2 ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair) ; text.pair
+# inst(S, (is.thing . C), C).
+def c.inst_thing = ((n.inst ; text.thing) * ((text.0 * ((is.thing ; text.thing) * text.1 ; text.pair) ; text.pair) * text.1 ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair
+# inst(S, (is.pair . (A . B)), (X . Y)) :- inst(S, A, X), inst(S, B, Y).
+def c.inst_pair = ((n.inst ; text.thing) * ((text.0 * ((is.pair ; text.thing) * (text.1 * text.2 ; text.pair) ; text.pair) ; text.pair) * (text.3 * text.4 ; text.pair) ; text.pair) ; text.pair) * (((n.inst ; text.thing) * ((text.0 * text.1 ; text.pair) * text.3 ; text.pair) ; text.pair) * (((n.inst ; text.thing) * ((text.0 * text.2 ; text.pair) * text.4 ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair) ; text.pair) ; text.pair
+# at((T . S), zero, T).
+def c.at_zero = ((n.at ; text.thing) * (((text.0 * text.1 ; text.pair) * (zero ; text.thing) ; text.pair) * text.0 ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair
+# at((U . S), (next . N), T) :- at(S, N, T).
+def c.at_next = ((n.at ; text.thing) * (((text.0 * text.1 ; text.pair) * ((next ; text.thing) * text.2 ; text.pair) ; text.pair) * text.3 ; text.pair) ; text.pair) * (((n.at ; text.thing) * ((text.1 * text.2 ; text.pair) * text.3 ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair) ; text.pair
+# the list. from.X is the part that starts with c.X
+def from.at_next = c.at_next * nil ; pair
+def from.at_zero = c.at_zero * from.at_next ; pair
+def from.inst_pair = c.inst_pair * from.at_zero ; pair
+def from.inst_thing = c.inst_thing * from.inst_pair ; pair
+def from.inst_variable = c.inst_variable * from.inst_thing ; pair
+def from.in_more = c.in_more * from.inst_variable ; pair
+def from.in_first = c.in_first * from.in_more ; pair
+def from.all_more = c.all_more * from.in_first ; pair
+def from.all_none = c.all_none * from.all_more ; pair
+def from.prove = c.prove * from.all_none ; pair
+def from.later = c.later * from.prove ; pair
+def own.text = from.later
+
+# ------------------------------------------------------------ what follows from it, for each relation
+def own = own.text * id ; prove
+def own.prove = pair ; n.prove * id ; pair ; own
+def own.all = pair ; n.all * id ; pair ; own
+def own.in = pair ; n.in * id ; pair ; own
+def own.inst = pair * id ; pair ; n.inst * id ; pair ; own
+def own.at = pair * id ; pair ; n.at * id ; pair ; own
+def own.later = pair * id ; pair ; n.later * id ; pair ; own
+
+# the set of the goals that follow from the list has a name too
+gen c.own : 0 -> 1
+rule c.own_one : c.own ; split = c.own * c.own
+rule c.own_some : c.own ; stop = id0
+rule c.own_holds : c.own * id ; holds = own
+
+# ------------------------------------------------------------ what should follow from it: true(G) says what the goal G is for
+# The set of the goals that are true has a name, c.true. The names of the relations are six constants, so a goal has one of these forms at most. Other goals are not in the set.
+gen c.true : 0 -> 1
+rule c.true_one : c.true ; split = c.true * c.true
+rule c.true_some : c.true ; stop = id0
+def true = c.true * id ; holds
+def every.true = c.true * id ; every
+rule true_prove : (n.prove * (id * id ; pair) ; pair) ; true = prove
+rule true_all : (n.all * (id * id ; pair) ; pair) ; true = all
+rule true_in : (n.in * (id * id ; pair) ; pair) ; true = in
+rule true_inst : (n.inst * ((id * id ; pair) * id ; pair) ; pair) ; true = inst * id ; unbend
+rule true_at : (n.at * ((id * id ; pair) * id ; pair) ; pair) ; true = at * id ; unbend
+# later((P . Y), A, B) says that P gives B for the input (Y . A)
+def later = apart * id ; id * pair ; run
+rule true_later : (n.later * ((id * id ; pair) * id ; pair) ; pair) ; true = later * id ; unbend

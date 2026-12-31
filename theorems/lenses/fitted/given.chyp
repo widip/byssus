@@ -1,36 +1,33 @@
 # Lenses where what is read back depends only on what was put, and not on the whole: fit(L, A).
 #
 # A place of an array is no such lens, because it may be outside of the array. change(L, F, S) runs the program F on the part.
+import core.functions.given
 import lenses.laws.given
 
 gen fit : 2 -> 1
-gen do : 2 -> 1
-gen after : 2 -> 1
 gen fitted : 1 -> 1
-gen stay : 0 -> 1
+gen some_changes : 0 -> 1
 
 # ------------------------------------------------------------ definitions
+# do(x, y) = value.at(some_changes, x, y)
+def do = some_changes * id * id ; value.at
+# after(x, y) = chained(some_changes, y, x)
+def after = sw ; some_changes * id * id ; chained
+# stay = still(some_changes)
+def stay = some_changes ; still
 # change(x, y, z) = put(x, do(y, get(x, z)), z)
 def change = copy * id * copy ; id * sw * id * id ; id * id * get * id ; id * do * id ; put
 
 # ------------------------------------------------------------ axioms
 # get(x, put(x, y, z)) = fit(x, y)
 rule get_put : copy * id * id ; id * put ; get = fit * del
-# do(after(x, y), z) = do(y, do(x, z))
-rule do_after : after * id ; do = sw * id ; id * do ; do
 # do(fitted(x), y) = fit(x, y)
 rule do_fitted : fitted * id ; do = fit
-# do(stay, x) = x
-rule do_stay : stay * id ; do = id
 
 # ------------------------------------------------------------ values can be copied and erased
 rule dup.fit : fit ; copy = copy * copy ; sw[0, 2, 1, 3] ; fit * fit
 rule drop.fit : fit ; del = del * del
-rule dup.do : do ; copy = copy * copy ; sw[0, 2, 1, 3] ; do * do
-rule drop.do : do ; del = del * del
-rule dup.after : after ; copy = copy * copy ; sw[0, 2, 1, 3] ; after * after
-rule drop.after : after ; del = del * del
 rule dup.fitted : fitted ; copy = copy ; fitted * fitted
 rule drop.fitted : fitted ; del = del
-rule dup.stay : stay ; copy = stay * stay
-rule drop.stay : stay ; del = id0
+rule dup.some_changes : some_changes ; copy = some_changes * some_changes
+rule drop.some_changes : some_changes ; del = id0

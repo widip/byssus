@@ -126,6 +126,7 @@ def told(name):
     for x in [*below(name), name]:
         for name, l in lines(CASES[x]['defs']):
             a, b = l.split(' = ')
+            if name in OPS and 'some_' in b: continue           # a case of core/, which has it for any way to read a value
             out[name] = eval(f'lambda {", ".join(re.findall(r"[A-Z]", a))}: {b}' if '(' in a else b, out)
     return out
 
@@ -134,7 +135,7 @@ def told(name):
 def test_axioms_and_theorems_hold_of_real_programs(name):
     rng = random.Random(name)
     for theory in dict.fromkeys([*below(name), name]):
-        if theory.startswith('core/'): continue           # tests/test_core.py has these
+        if theory.startswith(('core/', 'logic/when')): continue           # tests/test_core.py and test_primes.py have these
         if theory == 'lenses/pairs' and name != 'worlds/steps': continue
         ops = told(theory)
         for law, l in lines(CASES[theory]['axioms']) + lines(CASES[theory]['goals']):

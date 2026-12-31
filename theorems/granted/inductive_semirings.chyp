@@ -1,0 +1,59 @@
+# Theorem: tables of weights from 0 to infinity are a symmetric inductive *-semiring
+# Says: an ordered semiring is a semiring with a partial order that sum and product keep. It is an inductive *-semiring if a a* + 1 <= a*, and a x + b <= x gives a* b <= x; and a symmetric one if also x a + b <= x
+#   gives b a* <= x. Every continuous *-semiring, where a* is the least upper bound of 1 + a + ... + a^n, is an inductive one (Proposition 2.5), and the tables over an inductive one are one too (Theorem 5.6).
+# Here: for the tables, with rows and columns for the same things. sum(X, Y) and join(X, Y) are sum and product, paths(P) is P*, and "X is at most Y" is high(X, Y) = Y, where high takes the larger at each place.
+#   That sum and product keep the order is said of X and high(X, Y), on each side. The least element is 0, so X is at most X + Y. Of the star only the second side is here, and the first law as the equation
+#   P* = 1 + P* P, which follows from it. "If ... then" is a when.
+# Source: Z. Ésik, W. Kuich, Inductive *-semirings, Theoretical Computer Science 324 (2004), 3-33; the numbers are those of the report BRICS RS-00-27 (2000)
+# Original: through a summary
+# Checked: the definitions in arXiv 0712.1337, section 8, (17) to (19), by the same authors. The two theorems only in a summary of the report. That the weights from 0 to infinity are continuous, with 0 times
+#   infinity = 0, is common knowledge that was not looked up; the tests try each rule on tables with exact numbers.
+# Kind: proved
+import core.rings.given
+import logic.when.given
+
+gen paths : 1 -> 1
+gen some_weights : 0 -> 1
+gen some_high : 0 -> 1
+
+# ------------------------------------------------------------ definitions
+# weights = one.in(some_weights)
+def weights = some_weights ; one.in
+# summing = sum.of(weights)
+def summing = weights ; sum.of
+# joining = product.of(weights)
+def joining = weights ; product.of
+# highest = settled(turning(some_high))
+def highest = some_high ; turning ; settled
+# sum(x, y) = with(summing, x, y)
+def sum = summing * id * id ; with
+# join(x, y) = with(joining, x, y)
+def join = joining * id * id ; with
+# high(x, y) = with(highest, x, y)
+def high = highest * id * id ; with
+# nothing = unit(summing)
+def nothing = summing ; unit
+# stay = unit(joining)
+def stay = joining ; unit
+
+# ------------------------------------------------------------ the theorem
+# high(x, sum(x, y)) = sum(x, y)
+rule high_sum : copy * id ; id * sum ; high = sum
+# high(join(x, z), join(high(x, y), z)) = join(high(x, y), z)
+rule high_join : copy * copy * id ; id * sw * sw ; join * high * id ; id * join ; high = id * sw ; high * id ; join
+# high(join(z, x), join(z, high(x, y))) = join(z, high(x, y))
+rule join_high : copy * copy * id ; id * sw * id * id ; join * id * high ; id * join ; high = id * high ; join
+# high(sum(z, x), sum(z, high(x, y))) = sum(z, high(x, y))
+rule sum_high : copy * copy * id ; id * sw * id * id ; sum * id * high ; id * sum ; high = id * high ; sum
+# paths(x) = sum(stay, join(paths(x), x))
+rule paths_open : paths = stay * copy ; id * paths * id ; id * join ; sum
+# when(high(sum(y, join(x, z)), x), x, high(join(y, paths(z)), x), x) = x
+rule paths_least : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * join * id * copy * paths ; id * id * sw * sw ; sum * id * join * copy ; high * id * id * copy ; id * sw * id * id ; id * id * high * id ; when = del * id * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.paths : paths ; copy = copy ; paths * paths
+rule drop.paths : paths ; del = del
+rule dup.some_weights : some_weights ; copy = some_weights * some_weights
+rule drop.some_weights : some_weights ; del = id0
+rule dup.some_high : some_high ; copy = some_high * some_high
+rule drop.some_high : some_high ; del = id0

@@ -3,6 +3,7 @@
 # `ite (c, u, v)` picks a program. The one for yes may be given `ite (c, p, q)` for p, and the one for no `ite (c, p, q)` for q. The value is written into the text of the
 # program (`text.const`), because a text can be left out where it is not picked, and a run can't: it may never end. x86/flags/derived/paths.chyp uses this for comparisons of registers.
 import lib.pure.texts
+import lib.machine.derived.choices
 import lib.category.numbers.whole
 
 # ------------------------------------------------------------ assumed: what is made from a choice is a choice, and a test is asked once
@@ -10,13 +11,7 @@ import lib.category.numbers.whole
 rule cons_choice : copy * id * id * id * id ; sw[0, 2, 3, 1, 4, 5] ; ite * ite ; cons = sw[0, 1, 3, 2, 4] ; id * cons * cons ; ite
 rewrite asked_no : copy * id * id * id ; sw[0, 4, 1, 2, 3] ; id * id * ite ; ite
   = id * del * id * id ; sw[0, 2, 1] ; ite by ite_else_else
-rule equal_same : copy * copy ; sw[0, 2, 1, 3] ; eq * id * id ; ite = del * id
 # --- two numbers after x < y was asked: which is less, and that they differ
-rule kept_less : copy * copy ; id * copy * id * copy ; sw[0, 3, 1, 2, 4, 5] ; (lt * id * n.0 ; ite) * (lt * id * n.1 ; ite) ; lt = del * del ; n.1
-rule kept_not_less : copy * copy ; id * copy * id * copy ; sw[0, 3, 1, 2, 4, 5] ; (lt * n.0 * id ; ite) * (lt * n.0 * id ; ite) ; lt = del * del ; n.0
-rule kept_more : copy * copy ; id * copy * id * copy ; sw[0, 3, 4, 1, 5, 2] ; (lt * id * n.1 ; ite) * (lt * id * n.0 ; ite) ; lt = del * del ; n.0
-rule kept_apart : copy * copy ; id * copy * id * copy ; sw[0, 3, 1, 2, 4, 5] ; (lt * id * n.0 ; ite) * (lt * id * n.1 ; ite) ; eq = del * del ; n.0
-rule kept_apart_turned : copy * copy ; id * copy * id * copy ; sw[0, 3, 4, 1, 5, 2] ; (lt * id * n.1 ; ite) * (lt * id * n.0 ; ite) ; eq = del * del ; n.0
 # ------------------------------------------------------------ proved
 rewrite cons_shown :                                                    # a pair with a choice in front
   ite * id ; cons
@@ -25,26 +20,15 @@ rewrite cons_shown :                                                    # a pair
   = id * id * id * copy ; id * id * sw * id ; id * cons * cons ; ite by cons_choice
 rewrite const_choice :                                                  # the program that always gives a choice
   ite ; text.const
-  = s.const * ite ; cons by text.const_def
-  = copy * id * id ; (id * s.const ; del * id) * ite ; cons by simp(+nodefs, copy_del_l)
+  = copy * id * id ; (id * s.const ; del * id) * ite ; cons by simp(+nodefs, +nobound, text.const_def, copy_del_l, copy_assoc)
   = copy * id * id ; (id * s.const ; id * copy ; ite) * ite ; cons by -ite_same
-  = id * s.const * id * id ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; ite by cons_choice
-  = id * (s.const * id ; cons) * (s.const * id ; cons) ; ite by simp(+nodefs, copy_s.const)
-  = id * text.const * text.const ; ite by simp(+nodefs, text.const_def)
+  = id * text.const * text.const ; ite by simp(+nodefs, +nobound, text.const_def, cons_choice, copy_s.const, copy_assoc)
 rewrite by_const :                                                      # a program that takes its input from its text
   sw ; (text.const * id ; comp) * n.0 ; run
-  = id * text.const * n.0 ; id * run ; run by run_comp
-  = n.0 * run ; del * id by run_text.const
-  = run by simp(+nodefs, del_n0)
+  = run by simp(+nodefs, +nobound, run_text.const, run_comp, del_n0, copy_assoc)
 rewrite shown_yes :                                                     # the program for yes may be given the choice
   copy * id * id * id * id ; sw[0, 1, 3, 4, 2, 5] ; id * ((ite ; text.const) * id ; comp) * id ; ite
-  = id * sw * id * id ; copy * text.const * id * text.const * id ; id * id * id * sw * id ; id * ite * id * id ; id * comp * id ; ite by const_choice
-  = id * sw * id * id ; copy * text.const * copy * text.const * id ; id * id * id * id * sw * id ; id * id * comp * comp * id ; id * ite * id ; ite by ite_comp
-  = id * sw * sw ; id * text.const * copy * id * text.const ; id * id * id * sw[1, 2, 0] ; id * comp * id * comp ; ite * del by ite_then_then
-  = id * id * id * del * id ; sw[0, 2, 1, 3] ; id * (text.const * id ; comp) * id ; ite by simp(+nodefs, copy_del_r, del_comp, del_text.const)
+  = id * id * id * del * id ; sw[0, 2, 1, 3] ; id * (text.const * id ; comp) * id ; ite by simp(+nodefs, +nobound, copy_del_r, ite_comp, del_comp, ite_then_then, del_text.const, const_choice, copy_assoc)
 rewrite shown_no :                                                      # and the one for no
   copy * id * id * id * id ; sw[0, 5, 1, 3, 4, 2] ; id * id * ((ite ; text.const) * id ; comp) ; ite
-  = id * sw[3, 1, 0, 2] ; copy * id * text.const * id * text.const ; id * sw * id * sw ; id * id * ite * id ; id * id * comp ; ite by const_choice
-  = id * sw[1, 3, 0, 2] ; copy * text.const * id * copy * text.const ; id * id * sw * id * sw ; id * id * id * comp * comp ; id * sw * id * id ; id * id * ite ; ite by ite_comp
-  = sw[2, 0, 1] * sw ; text.const * id * copy * id * text.const ; id * sw * sw[1, 2, 0] ; comp * id * id * comp ; del * ite by asked_no
-  = id * id * del * id * id ; sw[0, 3, 2, 1] ; id * id * (text.const * id ; comp) ; ite by simp(+nodefs, copy_del_l, del_comp, del_text.const)
+  = id * id * del * id * id ; sw[0, 3, 2, 1] ; id * id * (text.const * id ; comp) ; ite by simp(+nodefs, +nobound, copy_del_l, ite_comp, del_comp, del_text.const, const_choice, asked_no, copy_assoc)

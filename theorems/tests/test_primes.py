@@ -50,11 +50,6 @@ def last(f, v):
     return next((n for n in good if at(f, n + 1) != v), min(good, default=1))
 
 
-def least(f, v):
-    """the least number where f is v, or any number"""
-    return next((n for n in range(1, 200) if at(f, n) == v), 1)
-
-
 def rest(x, y):
     return x % y or y
 
@@ -64,16 +59,41 @@ def bezout(x, y):
     return next((u, v) for u in range(1, 2 * y + 1) if (v := (x * u - math.gcd(x, y)) // y) > 0 and x * u == y * v + math.gcd(x, y))
 
 
+@functools.cache
+def totient(n):
+    """by the primes that divide n; test_totient counts"""
+    out = n
+    while n > 1:
+        p = factor(n); out -= out // p
+        while n % p == 0: n //= p
+    return out
+
+
+@functools.cache
+def order(a, n):
+    """the smallest k > 0 with a^k = 1 modulo n, if there is one"""
+    return next((k for k in range(1, n) if pow(a, k, n) == 1), 1)
+
+
+@functools.cache
+def root(a, n):
+    """an x above 0 with x^2 = a modulo n, if there is one"""
+    return next((x for x in range(1, n + 1) if (x * x - a) % n == 0), 1)
+
+
+def square(a, n): return math.gcd(n, root(a, n) ** 2 + max(n - 1, 1) * a)
+
+
 # a test is 1 for yes and 2 for no, and choice takes everything else for no
-NUMBERS = {'choice': lambda a, x, y: x if a == 1 else y, 'alike': lambda x, y: 1 if x == y else 2, 'holds': lambda: 1, 'fails': lambda: 2, 'at': at, 'last': last, 'least': least, 'times': lambda x, y: (x + y - rest(x, y)) // y, 'remainder': rest, 'short': lambda x, y: y - x % y,
+NUMBERS = {'choice': lambda a, x, y: x if a == 1 else y, 'alike': lambda x, y: 1 if x == y else 2, 'holds': lambda: 1, 'fails': lambda: 2, 'at': at, 'last': last, 'times': lambda x, y: (x + y - rest(x, y)) // y, 'remainder': rest, 'short': lambda x, y: y - x % y,
            'up': lambda x, y: bezout(x, y)[0], 'down': lambda x, y: bezout(x, y)[1], 'part_at': lambda x: lambda y: math.gcd(x, x ** y), 'mers_at': lambda x: lambda y: math.gcd(2 ** x - 1, 2 ** (x * y) - 1),
-           'fermat_at': lambda n: lambda x: math.gcd(factor(n), x ** factor(n) + (factor(n) - 1) * x), 'apart_at': lambda x, y: lambda z: when(math.gcd(x, y), 1, math.gcd(x ** z, y), 1),
+           'totient': totient, 'order': order, 'root': root, 'square': square, 'three': lambda: 3, 'factorial': math.factorial, 'apart_at': lambda x, y: lambda z: when(math.gcd(x, y), 1, math.gcd(x ** z, y), 1),
            'product': lambda a, b: a * b, 'gcd': math.gcd, 'over': lambda a, b: a // b if a % b == 0 else 9, 'one': lambda: 1, 'plus': lambda a, b: a + b, 'when': when, 'factor': factor,
            'power': lambda a, b: a ** b, 'less': lambda a: max(a - 1, 1), 'mers': lambda n: 2 ** n - 1, 'two': lambda: 2, 'seven': lambda: 7, 'eighth': lambda n: n % 8 or 8, 'part': part, 'where': where, 'core': core}
 
 
-@pytest.mark.parametrize('module', ['granted.if_then_else', 'logic.when.says', 'granted.positive_numbers', 'granted.common_divisor', 'granted.induction', 'granted.least_number', 'numbers.divisors.given', 'numbers.divisors.says', 'numbers.primes.given', 'numbers.primes.says',
-                                    'granted.exponents', 'granted.polynomials', 'numbers.induction.says', 'granted.remainder', 'granted.bezout', 'granted.power_of_sum', 'numbers.powers.given', 'numbers.powers.says',
+@pytest.mark.parametrize('module', ['granted.if_then_else', 'logic.when.says', 'granted.positive_numbers', 'granted.common_divisor', 'granted.induction', 'numbers.divisors.given', 'numbers.divisors.says', 'numbers.primes.given', 'numbers.primes.says',
+                                    'granted.exponents', 'granted.polynomials', 'numbers.induction.says', 'granted.remainder', 'granted.bezout', 'granted.totient', 'granted.wilson', 'granted.order', 'granted.prime_power', 'granted.euler_criterion', 'granted.quadratic_reciprocity', 'numbers.powers.given', 'numbers.powers.says',
                                     'granted.square_of_two', 'primes.mersenne.given', 'primes.mersenne.says',
                                     'granted.factorization', 'granted.square_part', 'primes.factorization.given', 'primes.factorization.says'])
 def test_numbers(module):
@@ -106,6 +126,76 @@ def test_lucas_lehmer():
             for given in itertools.product(range(first, {0: 2, 1: 13, 2: 9}.get(n, 5)), repeat=n):
                 assert holds(known[name], list(given), box, known), (name, given)
     assert [p for p in range(2, 32) if value(known['lucas_def'].rhs, [p], box, known) == [0]] == [3, 5, 7, 13, 17, 19, 31]          # 2 is the known exception of the other half
+
+
+# ------------------------------------------------------------ Wilson, and RSA
+def test_totient(): assert all(totient(n) == sum(math.gcd(k, n) == 1 for k in range(1, n + 1)) for n in range(1, 300))
+
+
+def test_wilson():
+    known = rules('primes.wilson.given', 'primes.wilson.says')
+    for name in tried('primes.wilson.says'):
+        n = len(known[name].lhs.inputs())
+        for given in itertools.product(range(1, {1: 60, 2: 12, 3: 8, 4: 5}[n]), repeat=n):
+            assert holds(known[name], list(given), {**NUMBERS, **WHOLE}, known), (name, given)
+    assert [m + 1 for m in range(1, 40) if value(known['wilson_test'].rhs, [m], {**NUMBERS, **WHOLE}, known) == [1]] == [n for n in range(2, 41) if factor(n) == n]
+
+
+def test_rsa():
+    """all of its lemmas on small numbers; and the theorem where e d is 1 modulo totient(p q), so that it says something: there x^(e d) is x again, and with another d it is not"""
+    known, r = rules('primes.rsa.given', 'primes.rsa.says'), random.Random(5)
+    for name in tried('primes.rsa.says'):
+        n = len(known[name].lhs.inputs())
+        for given in [[r.randrange(1, 5) for _ in range(n)] for _ in range(300)]:
+            assert holds(known[name], given, NUMBERS, known), (name, given)
+    for p, q, e in (2, 3, 1), (3, 5, 3), (5, 11, 7), (7, 13, 5), (11, 17, 3):
+        d = pow(e, -1, (p - 1) * (q - 1)) if p > 2 else 3
+        t = (e * d - 1) // ((p - 1) * (q - 1))
+        for x in range(1, p * q + 1):
+            assert pow(pow(x, e, p * q), d, p * q) == x % (p * q)
+            if x < 30 and t: assert holds(known['rsa'], [p, q, e, d, t, x, p * q - x % (p * q)], NUMBERS, known), (p, q, e, d, x)
+    assert any(pow(x, 3 * 5, 55) != x for x in range(55))
+
+
+def test_orders():
+    """where -1 is a power. Every lemma on small numbers, and each theorem where its question is answered with yes, so that it says something"""
+    known, r, yes = rules('primes.minus_one.given', 'primes.minus_one.says'), random.Random(6), 0
+    box = {**NUMBERS, 'bad': bad, 'factor': functools.cache(factor)}
+    for name in tried('primes.minus_one.says'):
+        n = len(known[name].lhs.inputs())
+        for given in [[r.randrange(1, 4) for _ in range(n)] for _ in range(150)]:
+            assert holds(known[name], given, box, known), (name, given)
+    for m, j, a in itertools.product(range(2, 60, 2), range(1, 4), range(1, 12)):           # n = m + 1 is odd
+        if (a ** 2 ** j + 1) % (m + 1) == 0:
+            yes += 1
+            assert order(a, m + 1) == 2 ** (j + 1) and totient(m + 1) % 2 ** (j + 1) == 0
+            for w in 1, 7: assert holds(known['order_is'], [m, a, j, w], box, known) and holds(known['divides_totient'], [m, a, j], box, known)
+    assert yes == 20 and not holds(known['order_is'], [4, 2, 1, 7], {**box, 'order': lambda a, n: 2}, known)             # n = 5, a = 2: the order is 4
+    # the factors of x^2 + 1, and those of the Fermat numbers 5, 17, 257, 65537 and 641 * 6700417
+    assert all(p % 4 == 1 for x in range(1, 200) for p in range(3, 200, 2) if factor(p) == p and (x * x + 1) % p == 0)
+    assert all((q - 1) % 2 ** (j + 1) == 0 for j, q in ((1, 5), (2, 17), (3, 257), (4, 65537), (5, 641), (5, 6700417)))
+    # Pepin's test finds the primes 2^e + 1, and says nothing of the others
+    assert [e for e in range(1, 17) if any(pow(a, 2 ** (e - 1), 2 ** e + 1) == 2 ** e for a in range(1, 12))] == [1, 2, 4, 8, 16]
+
+
+def test_residues():
+    """every lemma on small numbers; the granted theorems for all odd primes below 60, where a wrong copy would show; and Pepin's test"""
+    known, r = rules('primes.residues.given', 'primes.residues.says'), random.Random(7)
+    box = {**NUMBERS, 'bad': bad, 'factor': functools.cache(factor)}
+    for name in tried('primes.residues.says'):
+        n = len(known[name].lhs.inputs())
+        for given in [[r.randrange(1, 4) for _ in range(n)] for _ in range(150)]:
+            assert holds(known[name], given, box, known), (name, given)
+    primes = [p for p in range(3, 60) if factor(p) == p]
+    squares = lambda p: {x * x % p for x in range(1, p)}
+    for p in primes:
+        for a in range(1, 40): assert (square(a, p) == p) == (a % p in squares(p) | {0})
+        for a in range(1, 24): assert holds(known['euler_criterion'], [p, a, 1, 2, 3], box, known) and holds(known['middle_two'], [p, a], box, known)
+        for q in primes: assert holds(known['reciprocity'], [q, p, 1, 2, 3], box, known), (p, q)
+    # without "p = 1 modulo 4" it would be wrong, and the numbers come in this order
+    assert (square(3, 7) == 7) != (square(7, 3) == 3)
+    for k in range(1, 5): assert holds(known['pepin_test'], [k, 1, 2], box, known)
+    assert [k for k in range(1, 12) if pow(3, 2 ** (2 * k - 1), 4 ** k + 1) == 4 ** k] == [k for k in range(1, 12) if factor(4 ** k + 1) == 4 ** k + 1] == [1, 2, 4, 8]
 
 
 # ------------------------------------------------------------ Pocklington and Proth
@@ -164,6 +254,64 @@ def test_proth_as_a_program_runs_it():
 
 
 # ------------------------------------------------------------ not for machine words
+# ------------------------------------------------------------ Goldbach's conjecture, with boxes that search for the primes
+@functools.cache
+def pair(n):
+    """the primes p <= q with p + q = 2 (n + 1) and the smallest p"""
+    return next((p, 2 * n + 2 - p) for p in range(2, n + 2) if factor(p) == p and factor(2 * n + 2 - p) == 2 * n + 2 - p)
+
+
+@functools.cache
+def triple(n):
+    return next((p, q, 2 * n + 5 - p - q) for p in range(2, 2 * n + 2) for q in range(2, 2 * n + 4 - p) if factor(p) == p and factor(q) == q and factor(2 * n + 5 - p - q) == 2 * n + 5 - p - q)
+
+
+@functools.cache
+def almost(n):
+    """a prime p, and the primes of 2 (n + 1) - p, which are one or two. Two where that can be, so that both ways of Chen's theorem are used"""
+    ways = [(p, factor(m), m // factor(m)) for p in range(2, 2 * n + 1) if factor(p) == p and (m := 2 * n + 2 - p) > 1 and m // factor(m) in (1, factor(m // factor(m)))]
+    return max(ways, key=lambda w: w[2] > 1)
+
+
+GOLDBACH = {**NUMBERS, 'factor': functools.cache(factor), 'goldbach_first': lambda n: pair(n)[0], 'goldbach_second': lambda n: pair(n)[1], 'checked_first': lambda n: pair(n)[0],
+            'checked_second': lambda n: pair(n)[1], 'checked_end': lambda: 2 * 10 ** 18, 'three_first': lambda n: triple(n)[0], 'three_second': lambda n: triple(n)[1], 'three_third': lambda n: triple(n)[2],
+            'chen_from': lambda: 1, 'chen_prime': lambda n: almost(n)[0], 'chen_first': lambda n: almost(n)[1], 'chen_second': lambda n: max(almost(n)[2], 2), 'chen_one': lambda n: almost(n)[2]}
+
+
+@pytest.mark.parametrize('module', ['granted.goldbach', 'granted.goldbach_checked', 'granted.three_primes', 'granted.chen', 'primes.sums_of_primes.says', 'primes.goldbach_follows.says'])
+def test_goldbach(module):
+    """for the first numbers; that the conjecture holds for all is not known. n + k is the end of the computation in half of the cases with a k"""
+    known = rules(module)
+    for name in tried(module):
+        free = len(known[name].lhs.inputs())
+        for n in range(1, 60):
+            for k in (1, 2 * 10 ** 18 - n):
+                assert holds(known[name], [n, k, 3, 5, 7][:free], GOLDBACH, known), (name, n)
+    assert module != 'granted.chen' or {almost(n)[2] > 1 for n in range(1, 60)} == {False, True}
+
+
+def test_goldbach_is_not_for_odd_numbers():
+    """the box for "2 (n + 1)" can't be read as any number: 11 is not the sum of two primes"""
+    assert not any(factor(p) == p and factor(11 - p) == 11 - p for p in range(2, 10))
+    known = rules('granted.goldbach')
+    assert not holds(known['goldbach'], [3], {**GOLDBACH, 'goldbach_second': lambda n: pair(n)[1] + 1}, known)
+
+
+def test_two_and_three_primes():
+    """all lemmas on random numbers; and three_to_two wherever three primes add up to an even number: two of them add up to 2 less, whatever stands where none of them is 2"""
+    known, r, seen = rules('primes.goldbach.given', 'primes.goldbach.says'), random.Random(7), 0
+    for name in tried('primes.goldbach.says'):
+        for _ in range(300): assert holds(known[name], [r.choice((1, 2, 3, r.randrange(1, 14))) for _ in known[name].lhs.inputs()], GOLDBACH, known), name
+    for x, y, z in itertools.product(range(1, 14), repeat=3):
+        total = factor(x) + factor(y) + factor(z)
+        if total % 2: continue
+        seen += 1
+        # the inputs stand in the order of the rule's comment: x, y, z, m, w
+        assert holds(known['three_to_two'], [x, y, z, total // 2 - 1, 1000], GOLDBACH, known)
+        assert 2 in (factor(x), factor(y), factor(z))
+    assert seen > 100
+
+
 def test_these_numbers_have_no_largest_one():
     """The laws are about numbers of any size. On words, where sums and products are cut to some bits, many are false without any 0 in sight, so nobody may take them for `mul` and `add` of a
     processor. And no granted rule of these theories needs the answer of a division by 0"""
@@ -257,7 +405,7 @@ def tables(n):
             'paths': paths, 'on': lambda a: table(lambda i, j: int(i == j and a[i][i] > 0)), 'off': lambda a: table(lambda i, j: int(i == j and a[i][i] == 0)), 'when': when}, table
 
 
-@pytest.mark.parametrize('module', ['weights.flows.given', 'weights.flows.says'])
+@pytest.mark.parametrize('module', ['granted.inductive_semirings', 'weights.flows.given', 'weights.flows.says'])
 def test_tables(module):
     known, r = rules('weights.flows.given', module), random.Random(module)
     box, table = tables(3)
@@ -270,6 +418,21 @@ def test_tables(module):
     for name in tried(module):
         for _ in range(250):
             assert holds(known[name], [some() for _ in known[name].lhs.inputs()], box, known), name
+
+
+def test_a_function_of_a_choice():
+    """the granted rules for each box on its own values: numbers, whole numbers, tables, and with() as any operation, also one that is not associative"""
+    module = 'granted.function_of_choice'
+    known, r, (box, table) = rules(module), random.Random(module), tables(2)
+    box = {**box, **{k: v for k, v in NUMBERS.items() if k not in box}, 'whole': WHOLE['whole'], 'sigma': sigma, 'with': lambda k, x, y: k(x, y)}
+    operations = [lambda x, y: x + y, lambda x, y: x * y, lambda x, y: 2 * x + 3 * y, max]
+    for name in tried(module):
+        n = len(known[name].lhs.inputs())
+        for _ in range(400):
+            if name.startswith('on_'): given = [r.randrange(1, 3) for _ in range(2)] + [table(lambda i, j: r.randrange(3)) for _ in range(2)]
+            else: given = [r.randrange(1, 6) for _ in range(n)]
+            if name.startswith('with_'): given[0] = r.choice(operations)
+            assert holds(known[name], given, box, known), (name, given)
 
 
 def test_a_flow_that_goes_round():

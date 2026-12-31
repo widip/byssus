@@ -1,0 +1,44 @@
+# Functions as values (mathlib: DFunLike, in Mathlib/Data/FunLike/Basic.lean, Function.comp, funext, and Function.End). By number of uses, DFunLike.coe is among the first definitions of mathlib.
+#
+# value.at(V, F, X) is the function F at X. V says how a value is read as a function, because one value may be read in more than one way: a sequence at a number, an
+# array at a place, a change of places at a place. Each V has these functions:
+#   constant(V, X)     gives X for all
+#   still(V)           gives back what it gets
+#   chained(V, F, G)   first G, then F. This is an operation, chaining(V), with the unit still(V), so it is associative
+# A function is known by its values: apart.at(V, F, G) is an X where F and G differ, if there is one. So if they agree there, they are the same (funext).
+#
+# Why no law is false for a V that is no such way: there value.at reads 0 as "gives back what it gets" and N + 1 as "gives N for all", with all values counted.
+# Here is a law that must not be added: that every operation goes value by value, value.at(V, with(K, F, G), X) = with(value.at(V, K, X), value.at(V, F, X), value.at(V, G, X)).
+# It is false for K = chaining(V), and with it all values would be the same.
+import core.operations.given
+import logic.when.given
+gen value.at : 3 -> 1
+gen constant : 2 -> 1
+gen chaining : 1 -> 1
+gen apart.at : 3 -> 1
+
+# ------------------------------------------------------------ definitions
+# chained(x, y, z) = with(chaining(x), y, z)
+def chained = chaining * id * id ; with
+# still(x) = unit(chaining(x))
+def still = chaining ; unit
+
+# ------------------------------------------------------------ axioms
+# value.at(x, constant(x, y), z) = y
+rule value_constant : copy * id * id ; id * constant * id ; value.at = del * id * del
+# value.at(x, with(chaining(x), y, z), w) = value.at(x, y, value.at(x, z, w))
+rule value_chained : copy * id * id * id ; id * chaining * id * id * id ; id * with * id ; value.at = copy * id * id * id ; id * sw * id * id ; id * id * value.at ; value.at
+# value.at(x, unit(chaining(x)), y) = y
+rule value_still : copy * id ; id * chaining * id ; id * unit * id ; value.at = del * id
+# when(value.at(x, y, apart.at(x, y, z)), value.at(x, z, apart.at(x, y, z)), y, z) = z
+rule value_apart : copy * copy * copy ; id * sw * sw * id ; id * id * copy * id * copy * copy ; id * id * id * sw[2, 1, 0] * sw * id ; id * id * apart.at * copy * id * copy * copy ; id * id * id * id * sw * id * sw * id ; value.at * id * id * apart.at * id * id ; id * value.at * id * id ; when = del * del * id
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.value.at : value.at ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; value.at * value.at
+rule drop.value.at : value.at ; del = del * del * del
+rule dup.constant : constant ; copy = copy * copy ; sw[0, 2, 1, 3] ; constant * constant
+rule drop.constant : constant ; del = del * del
+rule dup.chaining : chaining ; copy = copy ; chaining * chaining
+rule drop.chaining : chaining ; del = del
+rule dup.apart.at : apart.at ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; apart.at * apart.at
+rule drop.apart.at : apart.at ; del = del * del * del

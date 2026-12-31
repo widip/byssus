@@ -1,0 +1,131 @@
+# Lists of clauses, as in Prolog, are the programs of a monoidal computer. Here is what a clause means; that the laws of computer/laws follow is proved
+# in computer/clauses.
+#
+# A wire is a thing: a constant, or a pair of things. A box is a relation between things, so it may give no answer, one, or many. `split` and `stop` stand for the book's
+# copying and erasing. Answers are not counted: a relation holds or not.
+#
+# A program is itself a thing: a list of clauses, written with constants and pairs only, so that programs are data. The text of a clause (head :- goals) is the text of the pair
+# (head . goals), and a text is one of
+#     (is.variable . zero), (is.variable . (next . zero)) ...   the first variable of the clause, the second ...
+#     (is.thing . C)                 the thing C itself, whatever it is
+#     (is.pair . (A . B))                 the pair of what A and B say
+# A goal is (name . arguments). The program P does on x what its goal (go . (x . y)) says:
+#     run(P, X, Y) :- prove(P, (go . (X . Y))).
+#
+#     prove(P, G)    G follows from the clauses P. That is: some clause of P, with things for its variables, is (G . B), and all goals of B follow from P
+#     all(P, B)      every goal in the list B follows from P
+#     inst(S, A, T)  T is what the text A says, if the variables are the things in the list S
+#     at(S, N, T)    T is the thing number N of the list S
+#     in(C, P)       C is one of the list P
+# These can be written as clauses too. They are the evaluator, written in its own language: computer/own_text has the text, and computer/evaluator proves that it is right.
+import mirror.wires.given
+
+gen pair : 2 -> 1
+gen apart : 1 -> 2
+gen nil : 0 -> 1
+gen go : 0 -> 1
+gen is.variable : 0 -> 1
+gen is.thing : 0 -> 1
+gen is.pair : 0 -> 1
+gen zero : 0 -> 1
+gen next : 0 -> 1
+
+# ------------------------------------------------------------ axioms: things
+rule pair_one : pair ; split = split * split ; id * sw * id ; pair * pair
+rule pair_some : pair ; stop = stop * stop
+rule apart_pair : pair ; apart = id * id
+# apart is pair, asked backwards
+rule apart_back : pair * id ; unbend = id * id * apart ; id * sw * id ; unbend * unbend
+rule apart_one : apart ; split * split ; id * sw * id = split ; apart * apart
+# there are things, and any two have a pair
+rule any_stop : any ; stop = id0
+rule any_apart : any ; apart = any * any
+# a constant is one thing
+rule nil_one : nil ; split = nil * nil
+rule nil_some : nil ; stop = id0
+rule go_one : go ; split = go * go
+rule go_some : go ; stop = id0
+rule is.variable_one : is.variable ; split = is.variable * is.variable
+rule is.variable_some : is.variable ; stop = id0
+rule is.thing_one : is.thing ; split = is.thing * is.thing
+rule is.thing_some : is.thing ; stop = id0
+rule is.pair_one : is.pair ; split = is.pair * is.pair
+rule is.pair_some : is.pair ; stop = id0
+rule zero_one : zero ; split = zero * zero
+rule zero_some : zero ; stop = id0
+rule next_one : next ; split = next * next
+rule next_some : next ; stop = id0
+
+# ------------------------------------------------------------ six more constants: names for the relations below, so that a goal about them is a thing
+gen n.later : 0 -> 1
+rule n.later_one : n.later ; split = n.later * n.later
+rule n.later_some : n.later ; stop = id0
+gen n.prove : 0 -> 1
+rule n.prove_one : n.prove ; split = n.prove * n.prove
+rule n.prove_some : n.prove ; stop = id0
+gen n.all : 0 -> 1
+rule n.all_one : n.all ; split = n.all * n.all
+rule n.all_some : n.all ; stop = id0
+gen n.in : 0 -> 1
+rule n.in_one : n.in ; split = n.in * n.in
+rule n.in_some : n.in ; stop = id0
+gen n.inst : 0 -> 1
+rule n.inst_one : n.inst ; split = n.inst * n.inst
+rule n.inst_some : n.inst ; stop = id0
+gen n.at : 0 -> 1
+rule n.at_one : n.at ; split = n.at * n.at
+rule n.at_some : n.at ; stop = id0
+
+# ------------------------------------------------------------ axioms: what the clauses of the evaluator say
+gen at : 2 -> 1
+gen inst : 2 -> 1
+gen all : 2 -> 0
+gen in : 2 -> 0
+gen prove : 2 -> 0
+rule at_zero : id * zero ; at = apart ; id * stop
+rule at_next : id * next * id ; id * pair ; at = apart * id ; stop * id * id ; at
+rule inst_variable : id * is.variable * id ; id * pair ; inst = at
+rule inst_constant : id * is.thing * id ; id * pair ; inst = stop * id
+rule inst_pair : id * is.pair * pair ; id * pair ; inst = split * id * id ; id * sw * id ; inst * inst ; pair
+rule all_none : id * nil ; all = stop
+rule all_more : id * pair ; all = split * id * id ; id * sw * id ; prove * all
+# C is in (C . P), and in (D . P) if it is in P
+rule in_first : split * id ; id * pair ; in = stop * stop
+rule in_more : id * stop * id ; in = split * id * split ; sw[0, 3, 1, 2, 4] ; in * (id * pair ; in)
+# things S for the variables of a clause C of P give (G . B): if all of B follows from P, so does G. The two sides give G and B
+rule prove_clause : id * split * split ; (inst ; apart) * in * id ; id * split * id ; id * id * (sw ; all)
+  = id * split * (split ; id * split) ; (inst ; apart) * in * id * id ; split * split * id * id ; sw[0, 2, 4, 3, 5, 1] ; id * id * all * prove
+# run : program, input -> output
+def run = id * id * bend ; id * go * pair * id ; id * pair * id ; prove * id
+
+# ------------------------------------------------------------ definitions: texts, and a program made from another
+def text.pair = is.pair * pair ; pair
+def text.thing = is.thing * id ; pair
+def text.0 = is.variable * zero ; pair
+def text.1 = is.variable * next * zero ; id * pair ; pair
+def text.goal = text.pair * id ; text.pair            # name, input, output, all as texts
+def text.goal3 = id * text.pair ; text.pair
+# A wire i stands for a relation that clauses define: any list of clauses, clauses(i), where no head and no goal can have the name go, and the name in it that is asked for,
+# name(i), which isn't go either
+gen clauses : 1 -> 1
+gen name : 1 -> 1
+rule clauses_one : clauses ; split = split ; clauses * clauses
+rule clauses_some : clauses ; stop = stop
+rule name_one : name ; split = split ; name * name
+rule name_some : name ; stop = stop
+# means(i, a, b): the goal (name(i) . (a . b)) follows from clauses(i)
+def means = split * id * id ; clauses * name * pair ; id * pair ; prove
+# the clause       go(A, B) :- name(i)((x . A), B).
+def clause.head = (go ; text.thing) * text.0 * text.1 ; text.goal3
+def clause.goal = name * id ; text.thing * text.thing * text.0 * text.1 ; id * text.pair * id ; text.goal3
+def clause = clause.head * clause.goal * (nil ; text.thing) ; id * text.pair ; text.pair
+# that clause in front of clauses(i)
+def call = split * id ; id * sw ; clause * clauses ; pair
+
+# ------------------------------------------------------------ axioms: which clauses a goal can use
+# only the first clause of call(i, x) has the name go, and it can only be used with things for its variables
+rule go_first : call * id ; id * go * id ; id * pair ; prove
+  = split * split * id ; id * sw * id * id ; call * clause * go * id ; id * any * id * pair ; id * inst * id ; id * apart * id ; id * id * sw ; id * unbend * id ; all
+# and it can't be used for any other name that a relation has
+rule name_later : split * id * id ; id * sw * id ; call * name * id ; id * pair ; prove
+  = split * stop * id ; clauses * name * id ; id * pair ; prove

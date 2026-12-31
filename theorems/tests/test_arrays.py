@@ -4,7 +4,7 @@
 
 A place is a stream of coordinates that is 0 from some point on, so it has room for any number of axes, and a choice of axes is a choice of coordinates, the evens or
 the odds for example. An array is a function of places, a sequence is a function of numbers. The operations are plus and times, "the shorter" and plus,
-"or" and "and", and products of 2 by 2 matrices, which don't commute. The three rules X_make, only_loop and the definition of goes are not tried: differing, apart, moved and breaks are choices
+"or" and "and", and products of 2 by 2 matrices, which don't commute. The rules X_make, only_loop and the definition of goes are not tried: differing, apart, moved and breaks are choices
 that no program makes. They are true here: two functions that are the same wherever they could differ are the same."""
 import os
 import random
@@ -170,6 +170,10 @@ BOXES |= {
     'row_loops': lambda g, e, w: seq(lambda i: loop(moved_by(g, start(w, i)), e, w(i))), 'side': lambda a, b: seq(lambda i: (a(i), b(i))),
     'goes': lambda g, h, i: alike(h(i + 1), g(h(i), i), random.Random(i)),
 }
+BOXES |= {                                                 # a value is read as a function in four ways
+    'some_sequences': lambda: seq, 'some_arrays': lambda: arr, 'some_moves': lambda: go, 'some_doings': lambda: (lambda f: Fun('give', f)),
+    'value.at': lambda way, f, x: f(x), 'constant': lambda way, x: way(lambda p: x), 'chaining': lambda way: composing, 'still': lambda way: way(same), 'chained': lambda way, f, g: way(lambda x: f(g(x))),
+}
 BOXES['follows'] = lambda k, h, f, i: alike(h(i + 1), put_together(k, h(i), f(i)), random.Random(i))
 
 
@@ -281,7 +285,7 @@ def true(theory, name, left, right, times=120):
 def laws():
     for theory in THEORIES:
         for name, (left, right) in CASES[theory].equations.items():
-            if not name.endswith('_make') and name not in ('only_loop', 'goes', 'on_left', 'on_right_of'):          # the last two are maps of core/rings with another name
+            if not name.endswith('_make') and name not in ('only_loop', 'goes', 'on_left', 'on_right_of', 'apart', 'differing', 'moved', 'chain', 'idle'):          # the last two are maps of core/rings with another name
                 yield theory, name, left, right
 
 

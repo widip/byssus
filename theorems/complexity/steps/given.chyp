@@ -1,0 +1,60 @@
+# How many steps a program takes, for any processor: a count in the pure core, for the texts of computability/truths.
+#
+# work(P, x) is the pair of wires (y, e): the answer y of P on x, and the effort e that it took. If P has no answer on x, work has none either.
+# The time is the effort and the size of the answer. So no program can give a large answer in a short time, and repeated squaring or copying isn't cheap.
+#
+# What each text costs: 1, and the size of what comes in, and for a program made of others what they cost. That is all that is assumed here about steps: one rule for each text.
+#   text.then    p, then q: the effort of both, and the size of what goes from p to q
+#   text.both    p and q side by side: the time of both, and the size of what comes in, which is copied
+#   text.run     a program that runs another pays for it in full
+# size(x) is the number of digits of a number (base 2, at least 1), the number of letters of a name (at least 1), and 1 more than its halves for a pair. So there are finitely many
+#   values of each size. The texts of programs are values too.
+#
+# add and mul are for the numbers 0, 1, 2 ... in all of complexity/. Don't use it together with laws about numbers below 0: within_add would be false.
+#
+# Nothing here says that a run has one answer. Read for relations, work counts the steps of one derivation.
+import computability.truths.given
+import granted.sums
+
+gen size : 1 -> 1
+gen work : 2 -> 2
+
+# time, beside the answer: timed(P, x) = (y, size(y) + e)
+def timed = work ; copy * id ; id * size * id ; id * add
+# what a text pays for its input: size(x) + 1
+def look = size * n_1 ; add
+
+# two texts more, for numbers
+gen text.add : 0 -> 1      # (a . b) -> a + b
+rule run_text.add : text.add * id ; run = unpair ; add
+gen text.mul : 0 -> 1      # (a . b) -> a b
+rule run_text.mul : text.mul * id ; run = unpair ; mul
+
+# ------------------------------------------------------------ axioms
+# the count changes no answer
+rule work_run : work ; id * del = run
+rule size_cons : cons ; size = size * size * n_1 ; add * id ; add
+rule work_then : text.then * id ; work = sw * id ; id * work ; id * copy * id ; work * size * id ; id * id * add ; id * add * n_1 ; id * add
+rule work_both : text.both * id ; work = id * id * copy ; id * id * id * copy ; id * sw * id * id ; timed * timed * look ; id * sw * id * id ; cons * add * id ; id * add
+rule work_always : text.always * id ; work = id * look
+rule work_same : text.same * id ; work = copy ; id * look
+rule work_fst : text.fst * id ; work = copy ; fst * look
+rule work_snd : text.snd * id ; work = copy ; snd * look
+rule work_equal : text.equal * id ; work = copy ; (unpair ; equal) * look
+rule work_add : text.add * id ; work = copy ; (unpair ; add) * look
+rule work_mul : text.mul * id ; work = copy ; (unpair ; mul) * look
+rule work_of_run : text.run * id ; work = copy ; (unpair ; work) * look ; id * add
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.size : size ; copy = copy ; size * size
+rule drop.size : size ; del = del
+rule dup.add : add ; copy = copy * copy ; sw[0, 2, 1, 3] ; add * add
+rule drop.add : add ; del = del * del
+rule dup.mul : mul ; copy = copy * copy ; sw[0, 2, 1, 3] ; mul * mul
+rule drop.mul : mul ; del = del * del
+rule dup.n_1 : n_1 ; copy = n_1 * n_1
+rule drop.n_1 : n_1 ; del = id0
+rule dup.text.add : text.add ; copy = text.add * text.add
+rule drop.text.add : text.add ; del = id0
+rule dup.text.mul : text.mul ; copy = text.mul * text.mul
+rule drop.text.mul : text.mul ; del = id0

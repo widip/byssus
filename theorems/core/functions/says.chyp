@@ -1,0 +1,55 @@
+import core.functions.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.chained : chained ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; chained * chained
+rule drop.chained : chained ; del = del * del * del
+rule dup.still : still ; copy = copy ; still * still
+rule drop.still : still ; del = del
+
+# chained(x, chained(x, y, z), w) = chained(x, y, chained(x, z, w))
+rule chained_group : copy * id * id * id ; id * chained * id ; chained
+  = copy * id * id * id ; id * sw * id * id ; id * id * chained ; chained
+
+# value.at(x, still(x), value.at(x, y, z)) = value.at(x, y, z)
+rule still_twice : copy * id * id ; id * copy * id * id ; id * still * value.at ; value.at
+  = value.at
+
+# value.at(x, chained(x, y, z), w) = value.at(x, y, value.at(x, z, w))
+rule value_chained_is : copy * id * id * id ; id * chained * id ; value.at
+  = copy * id * id * id ; id * sw * id * id ; id * id * value.at ; value.at
+
+# value.at(x, still(x), y) = y
+rule value_still_is : copy * id ; id * still * id ; value.at
+  = del * id
+
+# value.at(x, chained(x, constant(x, y), z), w) = value.at(x, constant(x, y), w)
+rule constant_chained_at : copy * id * id * id ; id * copy * id * id * id ; id * id * constant * id * id ; id * chained * id ; value.at
+  = id * sw * id ; copy * del * id * id ; id * constant * id ; value.at
+
+# value.at(x, chained(x, y, constant(x, z)), w) = value.at(x, constant(x, value.at(x, y, z)), w)
+rule chained_constant_at : copy * id * id * id ; id * copy * id * id * id ; id * id * sw * id * id ; id * id * id * constant * id ; id * chained * id ; value.at
+  = copy * id * id * id ; id * copy * id * id * id ; id * id * value.at * id ; id * constant * id ; value.at
+
+# value.at(x, chained(x, y, still(x)), z) = value.at(x, y, z)
+rule chained_still_at : copy * id * id ; id * copy * id * id ; id * id * sw * id ; id * id * id * still * id ; id * chained * id ; value.at
+  = value.at
+
+# value.at(x, chained(x, still(x), y), z) = value.at(x, y, z)
+rule still_chained_at : copy * id * id ; id * copy * id * id ; id * id * still * id * id ; id * chained * id ; value.at
+  = value.at
+
+# chained(x, constant(x, y), z) = constant(x, y)
+rule constant_chained : copy * id * id ; id * constant * id ; chained
+  = constant * del
+
+# chained(x, y, constant(x, z)) = constant(x, value.at(x, y, z))
+rule chained_constant : copy * id * id ; id * sw * id ; id * id * constant ; chained
+  = copy * id * id ; id * value.at ; constant
+
+# chained(x, y, still(x)) = y
+rule chained_still : copy * id ; id * sw ; id * id * still ; chained
+  = del * id
+
+# chained(x, still(x), y) = y
+rule still_chained : copy * id ; id * still * id ; chained
+  = del * id

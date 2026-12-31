@@ -3,6 +3,7 @@ import core.operations.says
 import core.maps.says
 import core.rings.says
 import logic.when.says
+import logic.copies.says
 
 rewrite dup.weights : weights ; copy
   = weights * weights by simp(+nodefs, +nobound, weights_def, dup.one.in, dup.some_weights)
@@ -40,6 +41,28 @@ rewrite dup.stay : stay ; copy
   = stay * stay by simp(+nodefs, +nobound, stay_def, dup.joining, dup.unit)
 rewrite drop.stay : stay ; del
   = id0 by simp(+nodefs, +nobound, stay_def, drop.joining, drop.unit, copy_assoc, copy_del_l, copy_del_r)
+
+# join(v, when(x, y, z, w)) = when(x, y, join(v, z), join(v, w))
+rewrite join_when : id * when ; join
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * join * join ; when by simp(+nodefs, +nobound, join_def, dup.joining, with_when)
+
+# join(when(x, y, z, w), v) = when(x, y, join(z, v), join(w, v))
+rewrite when_join : when * id ; join
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * join * join ; when by simp(+nodefs, +nobound, join_def, dup.joining, with_when_first)
+
+# sum(v, when(x, y, z, w)) = when(x, y, sum(v, z), sum(v, w))
+rewrite when_sum.1 : id * when ; sum
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * sum * sum ; when by simp(+nodefs, +nobound, sum_def, dup.summing, with_when)
+
+# sum(when(x, y, z, w), v) = when(x, y, sum(z, v), sum(w, v))
+rewrite when_sum.2 : when * id ; sum
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * sum * sum ; when by simp(+nodefs, +nobound, sum_def, dup.summing, with_when_first)
+
+# sum(when(x, y, z, w), when(x, y, u, v)) = when(x, y, sum(z, u), sum(w, v))
+rewrite when_sum : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; when * when ; sum
+  = id * id * id * sw * id ; copy.turned * copy.turned * copy * copy * copy * copy ; sw[1, 3, 0, 2] * id * sw[1, 3, 2, 0] * sw * id ; id * id * copy * copy * sum * sum * sum * sum ; id * id * id * sw[1, 3, 4, 0, 2] * id * id ; id * id * when * when ; when by simp(+nodefs, +nobound, copy.turned_is, when_sum.1, when_sum.2, dup.when, copy_assoc)
+  = id * id * id * sw * id ; copy * copy * copy * copy * copy * copy ; id * sw * sw[1, 3, 5, 4, 0, 2] * sw * id ; copy * copy * id * sum * sum * id * sum * sum ; id * sw * id * sw[1, 2, 0] * id * id * id ; id * id * when * when ; when by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = id * id * id * sw * id ; id * id * sum * sum ; when by simp(+nodefs, +nobound, copy_del_l, copy_del_r, when_yes, when_no, drop.sum)
 
 # sum(x, y) = sum(y, x)
 rewrite sum_turn : sum
@@ -115,16 +138,6 @@ rewrite high_group : high * id ; high
   = highest * id * id * id ; copy * id * id * id ; id * with * id ; with by simp(+nodefs, +nobound, high_def, dup.highest)
   = highest * id * id * id ; copy * id * id * id ; id * sw * id * id ; id * id * with ; with by with_group
   = id * high ; high by simp(+nodefs, +nobound, high_def, dup.highest)
-
-# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
-def copy.turned = copy ; sw
-rewrite copy.turned_is : copy.turned
-  = copy ; sw by copy.turned_def
-  = copy by copy_comm
-def copy.crossed = copy ; sw
-rewrite copy.crossed_is : copy.crossed
-  = copy ; sw by copy.crossed_def
-  = copy by copy_comm
 
 rewrite dup.kept : kept ; copy
   = nothing * nothing * copy * copy ; id * id * id * sw * id ; id * id * join * copy.turned * id ; id * sw * sw * id ; id * id * id * copy * join ; sw * sw[1, 2, 0] * id ; id * id * id * copy.turned * id * id ; id * sw * sw * sw ; id * id * id * copy * id * id * id ; id * id * sw * sw[2, 1, 0] * id ; when * when by simp(+nodefs, +nobound, kept_def, copy.turned_is, dup.join, dup.nothing, dup.when, copy_assoc)

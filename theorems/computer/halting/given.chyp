@@ -1,0 +1,47 @@
+# No program tells which programs end, for any computer that keeps the laws of computer/laws: byssus's programs, and lists of clauses. Section 5.3 of "Programs as Diagrams".
+#
+# "P ends on x" means that a run of P on x gives an answer. For clauses: the goal has an answer.
+# h is any program that claims to tell, on (p . x), if p ends on x. `unlike` makes from h one program P with {P}(x) = contrary({h}(P . x), x), so
+#     if h says yes, P does what the liar does. The liar gives the opposite of what it gives, and no truth value is its own opposite: a liar with one answer can't be
+#     if h says no, P answers yes
+import computer.laws.given
+
+# ------------------------------------------------------------ truth values
+gen yes : 0 -> 1
+gen no : 0 -> 1
+rule copy_yes : yes ; copy = yes * yes
+rule del_yes : yes ; del = id0
+rule copy_no : no ; copy = no * no
+rule del_no : no ; del = id0
+# opposite(yes, no). opposite(no, yes).
+gen opposite : 1 -> 1
+rule opposite_yes : yes ; opposite = no
+rule opposite_no : no ; opposite = yes
+# what is yes or no goes through `truth`. An opposite is one of them, and never the same as what came in
+gen truth : 1 -> 1
+gen equal : 2 -> 1
+rule opposite_truth : opposite ; truth = opposite
+rule equal_self : copy ; equal = del ; yes
+rule equal_opposite : truth ; copy ; opposite * id ; equal = truth ; del ; no
+
+# ------------------------------------------------------------ the liar: L(x) = opposite({x}(x)), run on its own text
+def liar.does = copy ; run ; opposite
+gen liar.text : 0 -> 1
+rule run_liar : liar.text * id ; run = liar.does
+rule copy_liar : liar.text ; copy = liar.text * liar.text
+rule del_liar : liar.text ; del = id0
+def liar = liar.text ; copy ; run
+
+# ------------------------------------------------------------ after yes the liar, after no an answer
+# contrary(yes, X, Y) :- run(liar.text, liar.text, Y).
+# contrary(no, X, yes).
+gen contrary : 2 -> 1
+rule contrary_yes : yes * id ; contrary = del ; liar
+rule contrary_no : no * id ; contrary = del ; yes
+# (h . (P . x)) -> contrary({h}(P . x), x)
+def unlike.does = unpair ; id * copy ; run * unpair ; id * del * id ; contrary
+gen unlike.text : 0 -> 1
+rule run_unlike : unlike.text * id ; run = unlike.does
+rule copy_unlike : unlike.text ; copy = unlike.text * unlike.text
+rule del_unlike : unlike.text ; del = id0
+def unlike = unlike.text * id ; pev ; fix        # h -> P

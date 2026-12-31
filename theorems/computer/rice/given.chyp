@@ -1,0 +1,52 @@
+# Rice's theorem, for any computer that keeps the laws of computer/laws: byssus's programs, and lists of clauses. Section 5.4 of "Programs as Diagrams".
+#
+# Supposed: a program q that always gives one answer, yes or no, says yes of the program a, no of the program b, and says the same of any two programs that do the same.
+# Then yes = no. So a q like that can't be: if it always answers, it speaks of how programs are written and not of what they do, or it says the same of all.
+# The program that q is wrong about: {P}(x) = {b}(x) if q says yes of P, and {a}(x) if it says no.
+import computer.halting.given
+
+# ------------------------------------------------------------ the programs a and b, and q
+gen a : 0 -> 1
+rule copy_a : a ; copy = a * a
+rule del_a : a ; del = id0
+gen b : 0 -> 1
+rule copy_b : b ; copy = b * b
+rule del_b : b ; del = id0
+gen q : 0 -> 1
+rule copy_q : q ; copy = q * q
+rule del_q : q ; del = id0
+def told = q * id ; run
+
+# ------------------------------------------------------------ b after yes, a after no
+# other(yes, X, Y) :- run(b, X, Y).
+# other(no, X, Y) :- run(a, X, Y).
+gen other : 2 -> 1
+rule other_yes : yes * id ; other = b * id ; run
+rule other_no : no * id ; other = a * id ; run
+def other.pair = unpair ; other
+gen other.text : 0 -> 1
+rule run_other : other.text * id ; run = other.pair
+rule copy_other : other.text ; copy = other.text * other.text
+rule del_other : other.text ; del = id0
+# the program that is left after a truth value
+def swap = other.text * id ; pev
+# (P . x) -> other({q}(P), x)
+def wrong.does = unpair ; told * id ; other
+gen wrong.text : 0 -> 1
+rule run_wrong : wrong.text * id ; run = wrong.does
+rule copy_wrong : wrong.text ; copy = wrong.text * wrong.text
+rule del_wrong : wrong.text ; del = id0
+def P = wrong.text ; fix
+
+# ------------------------------------------------------------ supposed: q always gives one answer, yes or no, and it is yes for a and no for b
+rule supposed_one : told ; copy = copy ; told * told
+rule supposed_some : told ; del = del
+rule supposed_truth : told ; truth = told
+rule supposed_a : a ; told = yes
+rule supposed_b : b ; told = no
+# ------------------------------------------------------------ supposed: q says the same of programs that do the same. The theorems same_P, same_yes and same_no say that these do
+rule supposed_same_P : P ; told = P ; told ; swap ; told
+rule supposed_same_yes : yes ; swap ; told = b ; told
+rule supposed_same_no : no ; swap ; told = a ; told
+# two boxes that agree on yes (swap_yes, opposite_yes) and on no (swap_no, opposite_no) agree on what is yes or no
+rule by_cases : truth ; swap ; told = truth ; opposite
