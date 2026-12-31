@@ -5,10 +5,12 @@
 import numbers.sizes.given
 
 gen band : 2 -> 1
-gen bor : 2 -> 1
-gen bxor : 2 -> 1
 
 # ------------------------------------------------------------ definitions
+# bor(x, y) = sub(add(x, y), band(x, y))
+def bor = copy * copy ; id * sw * id ; add * band ; sub
+# bxor(x, y) = sub(bor(x, y), band(x, y))
+def bxor = copy * copy ; id * sw * id ; bor * band ; sub
 # x86_add64(x, y) = wrap(n_64, add(x, y))
 def x86_add64 = n_64 * add ; wrap
 # x86_leaq_sum(x, y) = x86_add64(x, y)
@@ -69,29 +71,13 @@ def x86_zero8 = id * n_256 ; mod
 # ------------------------------------------------------------ axioms
 # wrap(x, band(wrap(x, y), z)) = wrap(x, band(y, z))
 rule cut_and : copy * id * id ; id * wrap * id ; id * band ; wrap = id * band ; wrap
-# wrap(x, bor(wrap(x, y), z)) = wrap(x, bor(y, z))
-rule cut_or : copy * id * id ; id * wrap * id ; id * bor ; wrap = id * bor ; wrap
-# wrap(x, bxor(wrap(x, y), z)) = wrap(x, bxor(y, z))
-rule cut_xor : copy * id * id ; id * wrap * id ; id * bxor ; wrap = id * bxor ; wrap
 # band(x, y) = band(y, x)
 rule and_turn : band = sw ; band
-# bor(x, y) = bor(y, x)
-rule or_turn : bor = sw ; bor
-# bxor(x, y) = bxor(y, x)
-rule xor_turn : bxor = sw ; bxor
 # band(x, x) = x
 rule and_self : copy ; band = id
-# bor(x, x) = x
-rule or_self : copy ; bor = id
-# bor(x, n_0) = x
-rule or_none : id * n_0 ; bor = id
-# bxor(x, n_0) = x
-rule xor_none : id * n_0 ; bxor = id
+# band(x, n_0) = n_0
+rule and_none : id * n_0 ; band = n_0 * del
 
 # ------------------------------------------------------------ values can be copied and erased
 rule dup.band : band ; copy = copy * copy ; sw[0, 2, 1, 3] ; band * band
 rule drop.band : band ; del = del * del
-rule dup.bor : bor ; copy = copy * copy ; sw[0, 2, 1, 3] ; bor * bor
-rule drop.bor : bor ; del = del * del
-rule dup.bxor : bxor ; copy = copy * copy ; sw[0, 2, 1, 3] ; bxor * bxor
-rule drop.bxor : bxor ; del = del * del

@@ -1,0 +1,61 @@
+import relations.antichains.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.on : on ; copy = copy ; on * on
+rule drop.on : on ; del = del
+rule dup.steps : steps ; copy = copy ; steps * steps
+rule drop.steps : steps ; del = del
+rule dup.lowest : lowest ; copy = copy * copy ; sw[0, 2, 1, 3] ; lowest * lowest
+rule drop.lowest : lowest ; del = del * del
+
+# or(lowest(x, y), on(x)) = on(x)
+rule lowest_less : copy * id ; id * sw ; lowest * on ; or
+  = on * del
+
+# turn(on(x)) = on(x)
+rule on_turn : on ; turn
+  = on
+
+# and(lowest(x, y), same) = lowest(x, y)
+rule lowest_on : lowest * same ; and
+  = lowest
+
+# turn(lowest(x, y)) = lowest(x, y)
+rule lowest_turn : lowest ; turn
+  = lowest
+
+# then(lowest(x, y), then(steps(y), on(x))) = not(all)
+rule lowest_none : copy * copy ; id * sw[1, 2, 0] ; lowest * steps * on ; id * then ; then
+  = all * del * del ; not
+
+# or(then(z, lowest(x, y)), then(z, on(x))) = then(z, on(x))
+rule less_after : copy * copy * id ; id * sw[1, 3, 0, 2] ; id * lowest * id * on ; then * then ; or
+  = id * sw ; id * del * on ; then
+
+# or(x, not(all)) = x
+rule nothing_less : id * all ; id * not ; or
+  = id
+
+# then(lowest(x, y), then(steps(y), lowest(x, y))) = not(all)
+rule lowest_once : copy * copy ; id * sw * id ; lowest * id * copy ; id * sw * id ; id * steps * lowest ; id * then ; then
+  = all * del * del ; not
+
+# or(and(x, y), y) = y
+rule and_part : id * copy ; and * id ; or
+  = del * id
+
+# or(star(and(x, y)), star(y)) = star(y)
+rule star_part_of : id * copy ; and * star ; star * id ; or
+  = del * star
+
+# or(steps(and(x, y)), steps(y)) = steps(y)
+rule steps_part : id * copy ; and * steps ; steps * id ; or
+  = del * steps
+
+# or(then(steps(and(x, y)), z), then(steps(y), z)) = then(steps(y), z)
+rule steps_less_after : id * copy * copy ; id * id * sw * id ; and * id * steps * id ; steps * id * then ; then * id ; or
+  = del * steps * id ; then
+
+# then(lowest(x, y), then(steps(and(z, y)), lowest(x, y))) = not(all)
+rule walk_once : copy * copy * id ; id * sw[1, 3, 0, 2] ; lowest * id * id * copy ; id * id * sw * id ; id * and * lowest ; id * steps * id ; id * then ; then
+  = all * del * del * del ; not

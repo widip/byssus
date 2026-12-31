@@ -1,0 +1,125 @@
+import arrays.tensors.given
+
+# with(adding(x), unit(adding(x)), y) = y
+rule adding_left : copy * id ; adding * adding * id ; id * unit * id ; with
+  = del * id
+
+# with(adding(x), fold(adding(x), y, z, w), fold(adding(x), v, a, w)) = fold(adding(x), with(adding(x), y, v), with(flat(adding(x)), z, a), w)
+rule adding_pair : copy * id * id * copy * id * id ; id * id * id * id * id * sw * id ; adding * copy * id * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id * id ; id * adding * id * id * adding * id * id * id * id ; id * id * id * id * sw * id * sw ; id * fold * fold ; with
+  = id * id * id * sw * id ; copy * id * id * id * id * id ; adding * copy * id * id * id * id * id ; id * id * sw * sw * id * id ; id * adding * id * adding * id * id * id * id ; id * id * id * sw * id * sw ; id * with * flat * id * id * id ; id * id * with * id ; fold
+
+# fold(adding(x), y, flat(unit(adding(x))), z) = y
+rule adding_units : copy * id * id ; id * sw * id ; adding * id * adding * id ; id * id * unit * id ; id * id * flat * id ; fold
+  = del * id * del
+
+# visit(x, with(filled(y), z, w)) = with(flat(y), visit(x, z), visit(x, w))
+rule visit_with : id * filled * id * id ; id * with ; visit
+  = sw * id * id ; flat * copy * id * id ; id * id * sw * id ; id * visit * visit ; with
+
+# visit(x, filled(y)) = flat(y)
+rule visit_filled : id * filled ; visit
+  = del * flat
+
+# visit(x, ever(y, z)) = send(flat(y), visit(x, z))
+rule visit_ever : id * ever ; visit
+  = sw * id ; flat * visit ; send
+
+# sum(x, y, with(filled(adding(x)), z, w)) = with(adding(x), sum(x, y, z), sum(x, y, w))
+rule sum_with : copy * id * id * id ; id * sw * id * id ; id * id * adding * id * id ; id * id * filled * id * id ; id * id * with ; sum
+  = copy * copy * id * id ; id * id * id * sw * id ; adding * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * sum * sum ; with
+
+# sum(x, y, filled(unit(adding(x)))) = unit(adding(x))
+rule sum_none : copy * id ; id * sw ; id * id * adding ; id * id * unit ; id * id * filled ; sum
+  = adding * del ; unit
+
+# with(multiply(x), y, fold(adding(x), z, w, v)) = fold(adding(x), with(multiply(x), y, z), send(flat(on_left(x, y)), w), v)
+rule fold_left : copy * id * id * id * id ; id * sw * id * id * id ; multiply * id * adding * id * id * id ; id * id * fold ; with
+  = copy * copy * id * id * id ; id * id * id * sw * id * id ; adding * copy * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id ; id * multiply * id * id * on_left * id * id ; id * with * flat * id * id ; id * id * send * id ; fold
+
+# with(multiply(x), fold(adding(x), y, z, w), v) = fold(adding(x), with(multiply(x), y, v), send(flat(on_right_of(x, v)), z), w)
+rule fold_right : copy * id * id * id * id ; multiply * adding * id * id * id * id ; id * fold * id ; with
+  = id * id * id * sw ; copy * id * id * copy * id ; id * id * id * sw * id * id ; adding * copy * id * id * id * id * id ; id * id * sw[1, 2, 0] * sw * id ; id * multiply * id * id * on_right_of * id * id ; id * with * flat * id * id ; id * id * send * id ; fold
+
+# cell(fold(filled(x), y, z, w), v) = fold(x, cell(y, v), send(flat(spot(x, v)), z), w)
+rule fold_spot : filled * id * id * id * id ; fold * id ; cell
+  = sw * id * sw ; id * copy * id * copy * id ; sw * sw[2, 1, 0] * id * id ; id * cell * id * spot * id ; id * id * id * flat * id ; id * id * sw * id ; id * id * send * id ; fold
+
+# sum(x, y, fold(filled(adding(x)), z, w, v)) = fold(adding(x), sum(x, y, z), send(flat(sum_over(x, y)), w), v)
+rule fold_sum : copy * id * id * id * id ; id * sw * id * id * id ; id * id * adding * id * id * id ; id * id * filled * id * id * id ; id * id * fold ; sum
+  = copy * copy * id * id * id ; id * id * id * sw * id * id ; adding * copy * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id ; id * sum * sum_over * id * id ; id * id * flat * id * id ; id * id * send * id ; fold
+
+# ever(on_left(x, y), z) = with(filled(multiply(x)), filled(y), z)
+rule ever_left : on_left * id ; ever
+  = multiply * filled * id ; filled * id * id ; with
+
+# ever(on_right_of(x, y), z) = with(filled(multiply(x)), z, filled(y))
+rule ever_right : on_right_of * id ; ever
+  = id * sw ; multiply * id * filled ; filled * id * id ; with
+
+# with(multiply(x), y, sum(x, z, w)) = sum(x, z, with(filled(multiply(x)), filled(y), w))
+rule times_sum : copy * id * id * id ; id * sw * id * id ; multiply * id * sum ; with
+  = id * sw * id ; copy * id * filled * id ; id * multiply * id * id * id ; id * filled * id * id * id ; id * sw * id * id ; id * id * with ; sum
+
+# with(multiply(x), sum(x, y, z), w) = sum(x, y, with(filled(multiply(x)), z, filled(w)))
+rule sum_times : copy * id * id * id ; multiply * sum * id ; with
+  = copy * id * id * filled ; id * sw * id * id ; id * id * multiply * id * id ; id * id * filled * id * id ; id * id * with ; sum
+
+# cell(sum(filled(x), y, z), w) = sum(x, y, ever(spot(adding(x), w), z))
+rule cell_sum : filled * id * id * id ; sum * id ; cell
+  = id * id * sw ; copy * id * id * id ; id * sw * id * id ; id * id * adding * id * id ; id * id * spot * id ; id * id * ever ; sum
+
+# sum(x, y, sum(filled(x), z, w)) = sum(x, z, ever(sum_over(x, y), w))
+rule sum_turn : copy * id * id * id ; id * sw * id * id ; id * id * filled * id * id ; id * id * sum ; sum
+  = id * sw * id ; copy * id * id * id ; id * sw * id * id ; id * id * sum_over * id ; id * id * ever ; sum
+
+# contract(x, y, z, with(filled(adding(x)), w, v)) = with(filled(adding(x)), contract(x, y, z, w), contract(x, y, z, v))
+rule contract_with : copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; id * id * id * adding * id * id ; id * id * id * filled * id * id ; id * id * id * with ; contract
+  = copy * copy * copy * id * id ; id * sw * sw[1, 3, 0, 2] * id ; adding * id * copy * id * id * id * id * id ; id * sw * sw[1, 2, 0] * id * id * id ; filled * contract * contract ; with
+
+# ever(spot(x, y), planes(one(z), other(z), w, v)) = slice(other(z), put(one(z), y, w), v)
+rule planes_spot : spot * copy * id * id ; id * one * other * id * id ; id * planes ; ever
+  = del * id * copy * id * id ; sw * id * id * id ; other * id * one * id * id ; id * sw * id * id ; id * put * id ; slice
+
+# slice(one(x), y, contract(z, other(x), w, v)) = sum(filled(z), w, planes(one(x), other(x), y, v))
+rule planes_sum : copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; one * id * id * other * id * id ; id * id * contract ; slice
+  = sw[2, 0, 3, 1] * id ; filled * copy * id * id * id ; id * id * sw * id * id ; id * one * id * other * id * id ; id * sw * id * id * id ; id * id * planes ; sum
+
+# ever(sum_over(x, y), planes(z, w, v, a)) = slice(w, v, contract(x, z, y, a))
+rule planes_over : sum_over * planes ; ever
+  = sw[3, 4, 0, 2, 1] * id ; id * id * contract ; slice
+
+# contract(x, one(y), z, contract(x, other(y), w, v)) = contract(x, other(y), w, contract(x, one(y), z, v))
+rule contract_turn : copy * copy * id * id * id ; id * sw * sw * id * id ; id * one * id * id * other * id * id ; id * id * sw * id * id * id ; id * id * id * contract ; contract
+  = id * id * sw * id ; copy * copy * id * id * id ; id * sw * sw * id * id ; id * other * id * id * one * id * id ; id * id * sw * id * id * id ; id * id * id * contract ; contract
+
+# slice(x, y, steady(x, z)) = filled(cell(steady(x, z), y))
+rule slice_steady : copy * id * id ; id * sw * id ; id * id * steady ; slice
+  = id * sw ; steady * id ; cell ; filled
+
+# contract(x, y, z, with(filled(multiply(x)), steady(y, w), v)) = with(filled(multiply(x)), steady(y, w), contract(x, y, z, v))
+rule steady_contract : copy * copy * id * id * id ; id * sw * sw * id * id ; id * id * multiply * id * steady * id ; id * id * filled * id * id * id ; id * id * sw * id * id ; id * id * id * with ; contract
+  = id * id * sw * id ; copy * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * id ; multiply * steady * contract ; filled * id * id ; with
+
+# contract(x, y, z, with(filled(multiply(x)), w, steady(y, v))) = with(filled(multiply(x)), contract(x, y, z, w), steady(y, v))
+rule contract_steady : copy * copy * id * id * id ; id * sw * sw[1, 2, 0] * id ; id * id * multiply * id * id * steady ; id * id * sw * id * id ; id * id * id * filled * id * id ; id * id * id * with ; contract
+  = copy * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id ; multiply * contract * steady ; filled * id * id ; with
+
+# contract(x, one(y), z, with(filled(multiply(x)), contract(x, other(y), w, with(filled(multiply(x)), steady(one(y), v), a)), steady(other(y), b))) = contract(x, other(y), w, with(filled(multiply(x)), steady(one(y), v), contract(x, one(y), z, with(filled(multiply(x)), a, steady(other(y), b)))))
+rule contract_group : copy * copy * id * id * id * id * id ; id * copy * one * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * multiply * copy * id * other * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * sw[1, 2, 0] * id * id ; id * filled * id * id * id * multiply * id * one * id * id * other * id * id ; id * id * sw * id * sw * sw * id * sw * id ; id * id * id * id * id * id * filled * id * steady * id * steady ; id * id * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * id * with * id ; id * sw * sw * id * id * id * id ; id * id * id * id * contract * id ; id * id * sw * id * id ; id * id * id * with ; contract
+  = id * id * sw[2, 1, 0] * id * id ; copy * copy * id * id * id * id * id ; id * copy * other * copy * id * id * id * id * id ; id * id * sw * id * sw * id * id * id * id ; id * multiply * id * copy * one * id * copy * id * id * id * id ; id * id * id * id * sw[1, 2, 3, 0] * sw[1, 2, 0] * id * id ; id * filled * id * id * steady * one * multiply * id * id * other * id * id ; id * id * id * id * id * id * sw * id * sw * id ; id * id * id * id * id * id * id * filled * id * id * steady ; id * id * id * id * id * sw * sw * id * id ; id * id * id * id * id * id * id * id * with ; id * sw * sw[2, 1, 0] * id * id * id ; id * id * id * id * id * contract ; id * id * sw * id * id ; id * id * id * with ; contract
+
+# steady(one(x), across(other(x), y)) = across(other(x), y)
+rule across_steady : copy * id ; one * other * id ; id * across ; steady
+  = other * id ; across
+
+# steady(other(x), across(one(x), y)) = across(one(x), y)
+rule steady_across : copy * id ; other * one * id ; id * across ; steady
+  = one * id ; across
+
+# contract(x, axes(y), z, across(axes(y), w)) = filled(sum(x, z, w))
+rule contract_across : id * copy * id * id ; id * id * sw * id ; id * axes * id * axes * id ; id * id * id * across ; contract
+  = sw * id * id ; del * sum ; filled
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.sum : sum ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; sum * sum
+rule drop.sum : sum ; del = del * del * del

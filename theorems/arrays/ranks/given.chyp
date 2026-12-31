@@ -1,0 +1,45 @@
+# Rank, as APL and J have it: doing something to an array along some of its axes, and for each place along the others.
+#
+# along(X, L, A) is L done to each part of A along the axes X. L is any map from arrays to arrays: a sum, a sort, a scan. nest(X, Y) are the axes Y of the part along X.
+# The theorem that does the work is slice_along: a part of the result is L of that part. From it, along is a functor (along_idle, along_chain), and a rank inside a
+# rank is one rank (along_working). None of them needs an induction, or knows how many axes there are.
+import arrays.cells.given
+
+gen along : 3 -> 1
+gen idle : 0 -> 1
+gen chain : 2 -> 1
+gen working : 2 -> 1
+gen whole : 0 -> 1
+gen nest : 2 -> 1
+
+# ------------------------------------------------------------ axioms
+# cell(along(x, y, z), w) = cell(give(y, slice(x, w, z)), get(x, w))
+rule cell_along : along * id ; cell = sw * id * id ; id * copy * id * copy ; id * id * sw[2, 1, 0] * id ; id * slice * get ; give * id ; cell
+# give(idle, x) = x
+rule give_idle : idle * id ; give = id
+# give(chain(x, y), z) = give(x, give(y, z))
+rule give_chain : chain * id ; give = id * give ; give
+# give(working(x, y), z) = along(x, y, z)
+rule give_working : working * id ; give = along
+# get(axes(whole), x) = x
+rule get_whole : whole * id ; axes * id ; get = id
+# put(axes(whole), x, y) = x
+rule put_whole : whole * id * id ; axes * id * id ; put = id * del
+# get(nest(x, y), z) = get(y, get(x, z))
+rule get_nest : nest * id ; get = sw * id ; id * get ; get
+# put(nest(x, y), z, w) = put(x, put(y, z, get(x, w)), w)
+rule put_nest : nest * id * id ; put = copy * id * id * copy ; id * sw[1, 2, 0] * id * id ; id * id * id * get * id ; id * put * id ; put
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.along : along ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; along * along
+rule drop.along : along ; del = del * del * del
+rule dup.idle : idle ; copy = idle * idle
+rule drop.idle : idle ; del = id0
+rule dup.chain : chain ; copy = copy * copy ; sw[0, 2, 1, 3] ; chain * chain
+rule drop.chain : chain ; del = del * del
+rule dup.working : working ; copy = copy * copy ; sw[0, 2, 1, 3] ; working * working
+rule drop.working : working ; del = del * del
+rule dup.whole : whole ; copy = whole * whole
+rule drop.whole : whole ; del = id0
+rule dup.nest : nest ; copy = copy * copy ; sw[0, 2, 1, 3] ; nest * nest
+rule drop.nest : nest ; del = del * del

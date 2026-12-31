@@ -1,80 +1,109 @@
 import algebra.sums.given
+import logic.copies.says
 import algebra.group.says
+import algebra.folds.says
 
+let i2 = id * id
+
+let c3 = copy ; id * copy
+let c4 = copy ; id * c3
+let c5 = copy ; id * c4
+let c6 = copy ; id * c5
+let c7 = copy ; id * c6
+let i2 = id * id
+let i3 = id * id * id
+let i4 = id * id * id * id
+
+let i2 = id * id
+
+# mul(x, add(y, z)) = add(mul(x, y), mul(x, z))
+rewrite mul_add : id * add ; mul
+  = (times*add;on) by simp(+nodefs, +nobound, on_times)
+  = copy*i2;id*sw*id;(mul*mul;add) by simp(+nodefs, +nobound, on_add, on_times, dup.times)
+
+# mul(add(x, y), z) = add(mul(x, z), mul(y, z))
+rewrite add_mul : add * id ; mul
+  = sw[2,0,1];(timed*add;on) by simp(+nodefs, +nobound, on_timed)
+  = i2*copy;id*sw*id;(mul*mul;add) by simp(+nodefs, +nobound, on_add, on_timed, dup.timed)
+
+# at(adding, x) = adding
+rewrite at_adding : (adding*id;at)
+  = ((adding;flat)*id;at) by simp(+nodefs, +nobound, flat_adding)
+  = del;adding by at_flat
+
+# at(add(x, y), z) = add(at(x, z), at(y, z))
+rewrite at_add : add * id ; at
+  = ((adding*i2;with)*id;at) by simp(+nodefs, +nobound, with_adding)
+  = i2*copy;id*sw*id;(at*at;add) by simp(+nodefs, +nobound, copy_del_l, at_with, with_adding, at_adding)
+
+# total(x, none) = zero
+rewrite total_none : id * none ; total
+  = del;zero by simp(+nodefs, +nobound, total_def, fold_none, drop.adding)
+
+# total(x, next(y)) = add(total(x, y), at(x, y))
+rewrite total_next : id * next ; total
+  = copy*copy;id*sw*id;(total*at;add) by simp(+nodefs, +nobound, total_def, fold_next, with_adding, dup.adding)
+
+# at(totals(x), y) = total(x, y)
+rewrite at_totals : totals * id ; at
+  = total by simp(+nodefs, +nobound, totals_def, total_def, at_folds)
+
+rewrite dup.total : total ; copy
+  = copy * copy ; sw[0, 2, 1, 3] ; total * total by simp(+nodefs, +nobound, total_def, dup.fold, dup.adding, dup.zero)
+rewrite drop.total : total ; del
+  = del * del by simp(+nodefs, +nobound, total_def, drop.fold, drop.adding, drop.zero)
+rewrite dup.totals : totals ; copy
+  = copy ; totals * totals by simp(+nodefs, +nobound, totals_def, dup.folds, dup.adding, dup.zero)
+rewrite drop.totals : totals ; del
+  = del by simp(+nodefs, +nobound, totals_def, drop.folds, drop.adding, drop.zero)
+
+# add with its ends turned, and it is add: one step to marked ones and one from them put what is joined in another order.
+def add.turned = sw ; add
+rewrite add.turned_is : add.turned
+  = sw ; add by add.turned_def
+  = add by -add_turn
 # A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
-def copy.turned = copy ; sw
-rewrite copy.turned_is : copy.turned
-  = copy ; sw by copy.turned_def
-  = copy by copy_comm
-def copy.crossed = copy ; sw
-rewrite copy.crossed_is : copy.crossed
-  = copy ; sw by copy.crossed_def
-  = copy by copy_comm
 
 # at(zero, x) = zero
 rewrite at_zero : zero * id ; at
-  = zero * id * zero ; at * id ; add by -add_zero
-  = zero * zero * id ; id * at ; add by add_turn
-  = zero * copy ; sw * id ; id * id * copy ; id * sw * id ; at * at ; copy * id ; id * neg * id ; add * id ; add by simp(+nodefs, +nobound, copy_del_l, add_neg, drop.at)
-  = zero * copy ; id * sw ; at * copy ; id * copy * id ; sw * id * id ; id * id * copy.turned * id ; id * sw[2, 0, 1] * id ; at * id * at ; id * id * neg ; id * sw ; id * add ; add by simp(+nodefs, +nobound, copy.turned_is, add_assoc, dup.at, copy_assoc)
-  = zero * copy ; sw * id ; copy * id * copy.crossed ; id * id * sw * id ; at * copy * at ; id * at * id ; id * neg * id ; id * add ; add by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
-  = zero * copy ; sw * id ; id * id * copy ; id * sw * id ; at * id * copy ; id * at * copy ; id * id * at ; id * id * neg ; id * sw ; id * add ; add by simp(+nodefs, +nobound, copy.crossed_def, copy_assoc)
-  = zero * copy ; sw * id ; id * id * copy ; id * sw * id ; at * id * copy ; id * at * copy ; id * id * at ; id * id * neg ; id * add ; add by -add_turn
-  = zero * copy ; sw * id ; add * copy ; at * copy ; id * at ; id * neg ; add by simp(+nodefs, +nobound, add_assoc, at_add, copy_assoc)
-  = zero * copy ; sw * id ; add * copy ; sw[2, 0, 1] ; copy * at ; at * id ; neg * id ; add by add_turn
-  = copy.turned ; sw ; copy * copy ; at * at ; neg * id ; add by simp(+nodefs, +nobound, add_zero, copy.turned_is, copy_assoc)
-  = copy ; id * copy ; at * copy ; neg * at ; add by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = copy ; id * copy ; sw[2, 0, 1] ; copy * at ; at * neg ; add by add_turn
-  = copy ; copy.turned * id ; id * copy * id ; sw[2, 3, 0, 1] ; at * at ; id * neg ; add by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = copy.crossed ; sw ; copy * id ; copy * id * id ; id * sw * id ; at * at ; id * neg ; add by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
-  = copy ; at ; copy ; id * neg ; add by simp(+nodefs, +nobound, copy.crossed_def, dup.at, copy_assoc)
-  = zero * del by simp(+nodefs, +nobound, copy_del_l, add_neg, drop.at)
+  = (place*zero;on) by simp(+nodefs, +nobound, on_place)
+  = del;zero by simp(+nodefs, +nobound, on_zero, drop.place)
 # at(neg(x), y) = neg(at(x, y))
 rewrite at_neg : neg * id ; at
-  = copy * copy ; id * sw * id ; at * neg * id ; copy * at ; id * neg * id ; add * id ; add by simp(+nodefs, +nobound, copy_del_l, zero_add, add_neg, drop.at)
-  = copy * copy ; id * sw * id ; at * copy.turned * copy.turned ; id * id * sw * id ; id * at * neg * id ; id * neg * at ; id * add ; add by simp(+nodefs, +nobound, copy.turned_is, add_assoc, dup.at, copy_assoc)
-  = copy * copy ; id * sw * id ; at * copy * copy ; id * sw[1, 3, 0, 2] ; id * at * neg * id ; id * neg * at ; id * add ; add by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = copy * copy ; id * sw * id ; at * copy * copy ; id * id * sw * id ; id * neg * id * at ; id * at * neg ; id * add ; add by -add_turn
-  = copy * copy ; id * copy * id * id ; id * id * sw * id ; id * neg * id * at ; add * id * neg ; at * id ; add by simp(+nodefs, +nobound, add_assoc, at_add, copy_assoc)
-  = copy * copy ; id * id * sw ; id * copy * id * id ; id * sw[1, 2, 0] * id ; id * at * neg * id ; sw * id * id ; neg * add * id ; id * at ; add by add_turn
-  = copy.turned * copy.turned ; id * id * sw ; copy * at * id ; id * sw * id ; id * neg * neg * id ; sw * id * id ; id * add * id ; id * at ; add by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = at ; neg by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, add_neg, at_zero, add_zero)
-# add(zero, x) = x
-rewrite step.1 : zero * id ; add
-  = id * zero ; add by -add_turn
-  = id by add_zero
+  = sw;(place*neg;on) by simp(+nodefs, +nobound, on_place)
+  = (at;neg) by simp(+nodefs, +nobound, on_neg, on_place)
+
+# add(x, add(y, neg(x))) = y
+rewrite add_there : copy*id;id*sw;(id*(id*neg;add);add)
+  = copy*id;id*sw;(add.turned*neg;add) by simp(+nodefs, +nobound, add_assoc, add.turned_is)
+  = copy*id;sw[2,0,1];(id*(id*neg;add);add) by simp(+nodefs, +nobound, add.turned_def, add_assoc)
+  = del*id by simp(+nodefs, +nobound, add_neg, add_zero)
+
+# follows(adding, x, add(later(x), neg(x)), y) = yes
+rewrite follows_adding : c3*id;(adding*id*(later*neg;add)*id;follows)
+  = (copy.turned;id*(copy;id*copy.turned))*(copy.turned;id*(copy;id*copy.turned));id*sw[3,0,4,1,5,2]*id;((id*next;at)*(at*((id*next;at)*(at;neg);add);add);same) by simp(+nodefs, +nobound, follows_def, with_adding, at_add, at_later, at_neg, copy.turned_is, copy_assoc)
+  = c3*c3;id*sw[2,0,3,1]*id;at*(id*next;at)*(id*next;at);copy*i2;sw[3,0,2,1];(id*(id*(id*neg;add);add);same) by simp(+nodefs, +nobound, copy.turned_def, dup.at, copy_assoc)
+  = copy.turned*copy.turned;sw[1,3,0,2];((id*next;at)*(id*next;at);same) by simp(+nodefs, +nobound, copy_del_l, copy.turned_is, add_there, drop.at)
+  = (copy;id*del)*(copy;id*del);(id*next;at);copy;same by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, dup.at, dup.next, copy_assoc)
+  = del*del;yes by simp(+nodefs, +nobound, copy_del_r, same_self, drop.at, drop.next)
+
+# at(x, y) = add(at(x, none), total(add(later(x), neg(x)), y))
+rewrite steps_make : at
+  = (copy;c4*(copy;id*(copy;id*del)))*id;i2*(id*none;at)*id*(later*neg;add)*id*adding;i4*c3*id*c3;sw[8,0,4,9,1,5,10,2,6,3,7];(((i3*stray;follows)*folds*id;pick)*id;at) by simp(+nodefs, +nobound, copy_del_l, copy_del_r, only_fold, drop.add, drop.adding, drop.later, drop.neg)
+  = (copy;id*(copy;id*(copy.turned;id*(copy;id*(copy.turned;(copy;(copy.turned;copy*copy)*id)*id)))))*id;id*sw[3,6,0,4,7,1,5,8,2]*id;(((adding*id*(later*neg;add)*(adding*id*(later*neg;add);stray);follows)*(adding*(id*none;at)*(later*neg;add);folds)*id;pick)*id;at) by simp(+nodefs, +nobound, copy_del_r, copy.turned_is, dup.add, dup.adding, dup.later, dup.neg, copy_assoc)
+  = (copy.crossed;id*(copy;id*(copy.crossed;(copy;(copy.crossed;copy.crossed*id)*copy)*(copy;copy*id))))*id;id*sw[5,4,0,6,7,8,3,2,1]*id;(((adding*id*(later*neg;add)*(adding*id*(later*neg;add);stray);follows)*(adding*(id*none;at)*(later*neg;add);folds)*id;pick)*id;at) by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = (copy.turned;(copy.turned;(copy.turned;(copy;(copy;(copy;(copy;(copy;copy*id)*id)*id)*id)*id)*id)*id)*id)*id;sw[9,8,7,0,1,2,3,4,5,6]*id;(((adding*id*(later*neg;add)*(adding*id*(later*neg;add);stray);follows)*(adding*(id*none;at)*(later*neg;add);folds)*id;pick)*id;at) by simp(+nodefs, +nobound, copy.crossed_def, copy.turned_is, copy_assoc)
+  = (copy;c3*c7)*id;(((adding*id*(later*neg;add)*(adding*id*(later*neg;add);stray);follows)*(adding*(id*none;at)*(later*neg;add);folds)*id;pick)*id;at) by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = (copy;id*(copy;id*(copy;id*del)))*(copy;id*del);(id*none;at)*(later*neg;add)*id*adding;i3*c3;sw[3,0,4,5,1,2];(full*id*(full*unit*i2;fold);with) by simp(+nodefs, +nobound, copy_del_l, copy_del_r, follows_adding, pick_yes, at_folds, full_adding, fold_unit, drop.add, drop.adding, drop.later, drop.neg, drop.stray)
+  = c3*id;((id*none;at)*((later*neg;add)*id;total);add) by simp(+nodefs, +nobound, total_def, copy_del_r, full_adding, unit_adding, with_adding, dup.adding)
 # mul(x, zero) = zero
 rewrite mul_zero : id * zero ; mul
-  = zero * copy * zero ; sw * id * id ; mul * mul ; copy * id ; id * neg * id ; add * id ; add by simp(+nodefs, +nobound, copy_del_l, step.1, add_neg, drop.mul, drop.zero)
-  = zero * copy * zero * zero ; sw * id * id * id ; mul * copy * id * id ; id * id * sw * id ; id * mul * mul ; id * neg * id ; id * add ; add by simp(+nodefs, +nobound, add_assoc, dup.mul, dup.zero, copy_assoc)
-  = zero * copy * zero * zero ; sw * id * id * id ; mul * copy * id * id ; id * sw[1, 2, 0] * id ; id * mul * mul ; id * neg * id ; id * add ; add by copy_comm
-  = zero * copy * zero * zero ; sw * id * id * id ; mul * copy * id * id ; id * id * sw * id ; id * mul * mul ; id * id * neg ; id * add ; add by -add_turn
-  = zero * copy * zero * zero ; sw * sw * id ; id * add * mul ; mul * neg ; add by simp(+nodefs, +nobound, add_assoc, mul_add, copy_assoc)
-  = zero * copy * zero * zero ; sw[2, 0, 1] * id * id ; mul * id * add ; neg * mul ; add by add_turn
-  = zero * zero * copy * zero ; sw[2, 0, 1] * sw ; mul * add * id ; id * sw ; neg * mul ; add by copy_comm
-  = zero * copy * zero ; sw * id * id ; mul * mul ; neg * id ; add by step.1
-  = zero * copy * zero ; sw[2, 0, 1] * id ; mul * mul ; id * neg ; add by add_turn
-  = zero * copy * zero ; sw * id * id ; mul * mul ; id * neg ; add by copy_comm
-  = id * zero ; mul ; copy ; id * neg ; add by simp(+nodefs, dup.mul, dup.zero)
-  = zero * del by simp(+nodefs, +nobound, add_neg, drop.mul, drop.zero)
+  = (times*zero;on) by simp(+nodefs, +nobound, on_times)
+  = del;zero by simp(+nodefs, +nobound, on_zero, drop.times)
 # mul(zero, x) = zero
 rewrite zero_mul : zero * id ; mul
-  = zero * id * zero ; mul * id ; add by -add_zero
-  = zero * zero * id ; id * mul ; add by add_turn
-  = zero * copy ; sw * id ; id * id * copy ; id * sw * id ; mul * mul ; copy * id ; id * neg * id ; add * id ; add by simp(+nodefs, +nobound, copy_del_l, add_neg, drop.mul)
-  = zero * copy ; id * sw ; mul * copy ; id * copy * id ; sw * id * id ; id * id * copy.turned * id ; id * sw[2, 0, 1] * id ; mul * id * mul ; id * id * neg ; id * sw ; id * add ; add by simp(+nodefs, +nobound, copy.turned_is, add_assoc, dup.mul, copy_assoc)
-  = zero * copy ; sw * id ; copy * id * copy.crossed ; id * id * sw * id ; mul * copy * mul ; id * mul * id ; id * neg * id ; id * add ; add by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
-  = zero * copy ; sw * id ; id * id * copy ; id * sw * id ; mul * id * copy ; id * mul * copy ; id * id * mul ; id * id * neg ; id * sw ; id * add ; add by simp(+nodefs, +nobound, copy.crossed_def, copy_assoc)
-  = zero * copy ; sw * id ; id * id * copy ; id * sw * id ; mul * id * copy ; id * mul * copy ; id * id * mul ; id * id * neg ; id * add ; add by -add_turn
-  = zero * copy ; sw * id ; add * copy ; mul * copy ; id * mul ; id * neg ; add by simp(+nodefs, +nobound, add_assoc, add_mul, copy_assoc)
-  = zero * copy ; sw * id ; add * copy ; sw[2, 0, 1] ; copy * mul ; mul * id ; neg * id ; add by add_turn
-  = copy.turned ; sw ; copy * copy ; mul * mul ; neg * id ; add by simp(+nodefs, +nobound, add_zero, copy.turned_is, copy_assoc)
-  = copy ; id * copy ; mul * copy ; neg * mul ; add by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = copy ; id * copy ; sw[2, 0, 1] ; copy * mul ; mul * neg ; add by add_turn
-  = copy ; copy.turned * id ; id * copy * id ; sw[2, 3, 0, 1] ; mul * mul ; id * neg ; add by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = copy.crossed ; sw ; copy * id ; copy * id * id ; id * sw * id ; mul * mul ; id * neg ; add by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
-  = copy ; mul ; copy ; id * neg ; add by simp(+nodefs, +nobound, copy.crossed_def, dup.mul, copy_assoc)
-  = zero * del by simp(+nodefs, +nobound, copy_del_l, add_neg, drop.mul)
+  = (timed*zero;on) by simp(+nodefs, +nobound, on_timed)
+  = del;zero by simp(+nodefs, +nobound, on_zero, drop.timed)
 # later(add(x, y)) = add(later(x), later(y))
 rewrite later_add : add ; later
   = copy * copy ; id * sw * id ; add * later * later ; later * add ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * apart * id * copy * copy ; id * id * id * id * sw * id ; at * id * apart * id * id ; id * at * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, copy_del_r, places_make, drop.add, drop.later)
@@ -104,13 +133,8 @@ rewrite flat_add : add ; flat
   = flat * flat ; add by simp(+nodefs, +nobound, copy_del_l, copy_del_r, same_self, pick_yes, drop.add, drop.flat)
 # add(add(x, y), neg(x)) = y
 rewrite add_twice_neg : copy * id ; id * sw ; add * neg ; add
-  = copy * id ; sw * id ; neg * add ; add by add_turn
-  = copy * id ; neg * add ; add by copy_comm
-  = copy * id ; id * sw ; neg * add ; add by -add_turn
-  = copy * id ; id * sw ; neg * id * id ; add * id ; add by -add_assoc
-  = copy * id ; sw * id ; id * neg * id ; id * add ; add by add_turn
-  = copy * id ; id * neg * id ; id * add ; add by copy_comm
-  = copy * id ; id * neg * id ; add * id ; add by -add_assoc
+  = copy * id ; id * sw ; id * id * neg ; id * add.turned ; add by simp(+nodefs, +nobound, add.turned_is, add_assoc)
+  = copy * id ; id * neg * id ; add * id ; add by simp(+nodefs, +nobound, add.turned_def, add_assoc)
   = del * id by simp(+nodefs, +nobound, add_neg, zero_add)
 # later(zero) = zero
 rewrite zero_later : zero ; later
@@ -122,60 +146,7 @@ rewrite total_zero : zero * id ; total
   = zero * none * id ; copy * id * id ; sw * id * id ; copy * at * id ; id * sw * id ; later * id * neg * id ; sw * id * id ; id * add * id ; id * total ; add by simp(+nodefs, +nobound, neg_zero, zero_add, at_zero, zero_later, drop.none, dup.zero)
   = zero * id ; at by -steps_make
   = zero * del by at_zero
-# at(add(totals(x), totals(y)), none) = zero
-rewrite both_none : totals * totals * none ; add * id ; at
-  = zero * del * del by simp(+nodefs, +nobound, at_add, at_totals, total_none, zero_add, dup.none)
-# add(x, add(y, neg(x))) = y
-rewrite step.2 : copy * id ; id * sw ; id * id * neg ; id * add ; add
-  = copy * id ; id * sw ; add * neg ; add by -add_assoc
-  = del * id by add_twice_neg
-# add(x, add(y, totals(x))) = add(y, later(totals(x)))
-rewrite step.3 : copy * id ; id * sw ; id * id * totals ; id * add ; add
-  = copy * id ; id * totals * id ; id * add ; add by -add_turn
-  = copy * id ; id * totals * id ; add * id ; add by -add_assoc
-  = copy * id ; sw * id ; id * totals * id ; add * id ; add by copy_comm
-  = copy * id ; totals * id * id ; add * id ; add by -add_turn
-  = totals * id ; later * id ; add by -later_totals
-  = sw ; id * totals ; id * later ; add by add_turn
-# add(x, add(neg(x), y)) = y
-rewrite step.4 : copy * id ; id * neg * id ; id * add ; add
-  = copy * id ; id * sw ; id * id * neg ; id * add ; add by -add_turn
-  = del * id by step.2
-# add(x, neg(add(x, y))) = neg(y)
-rewrite step.5 : copy * id ; id * add ; id * neg ; add
-  = copy * id ; id * sw ; id * add ; id * neg ; add by -add_turn
-  = del * neg by simp(+nodefs, +nobound, neg_add, step.2)
-# add(later(add(totals(x), totals(y))), neg(add(totals(x), totals(y)))) = add(x, y)
-rewrite both_steps : copy * copy ; id * sw * id ; totals * totals * totals * totals ; add * add ; later * neg ; add
-  = copy * copy ; id * sw * id ; totals * totals * totals * totals ; later * later * add ; id * id * neg ; id * add ; add by simp(+nodefs, +nobound, later_add, add_assoc)
-  = copy * copy ; id * sw * id ; totals * totals * totals * totals ; id * id * sw ; later * later * add ; id * id * neg ; id * add ; add by -add_turn
-  = copy * copy ; id * sw[2, 1, 0] ; totals * totals * totals * totals ; later * later * add ; id * id * neg ; id * add ; add by copy_comm
-  = copy * copy ; id * sw * id ; totals * totals * totals * totals ; later * add * later ; id * neg * id ; id * add ; add by -add_turn
-  = copy * copy ; id * id * sw ; totals * totals * totals * totals ; id * sw * id ; later * add * later ; id * neg * id ; id * add ; add by copy_comm
-  = copy * copy ; totals * totals * copy * totals ; id * sw[1, 3, 0, 2] ; later * id * add * totals ; id * id * neg * id ; id * id * add ; id * add ; add by -step.3
-  = copy * copy ; id * sw * id ; totals * id * totals * copy ; id * id * id * sw ; later * id * id * totals * totals ; id * id * sw * id ; id * id * add * id ; id * id * neg * id ; id * id * add ; id * add ; add by simp(+nodefs, copy_assoc)
-  = copy * copy ; id * sw * id ; totals * id * totals * copy ; later * id * id * totals * totals ; id * id * sw * id ; id * id * add * id ; id * id * neg * id ; id * id * add ; id * add ; add by copy_comm
-  = copy * copy ; id * sw[1, 2, 0] ; totals * id * copy * totals ; id * id * sw * id ; later * id * totals * totals * id ; id * id * id * add ; id * id * id * neg ; id * id * add ; id * add ; add by add_turn
-  = copy * copy ; id * sw * id ; totals * id * totals * copy ; id * id * sw * id ; later * id * totals * id * totals ; id * id * id * sw ; id * id * id * add ; id * id * id * neg ; id * id * add ; id * add ; add by copy_comm
-  = copy * copy ; id * sw * id ; totals * id * totals * totals ; id * id * sw ; later * id * copy * id ; id * id * id * add ; id * id * id * neg ; id * id * add ; id * add ; add by simp(+nodefs, dup.totals)
-  = copy * id ; id * sw ; totals * id * totals ; later * id * neg ; id * add ; add by simp(+nodefs, +nobound, copy_del_r, step.5, drop.totals)
-  = copy * id ; sw * id ; totals * totals * id ; later * neg * id ; id * sw ; id * add ; add by copy_comm
-  = copy * id ; id * sw ; totals * id * totals ; neg * id * later ; sw * id ; add * id ; add by -add_turn
-  = copy * id ; id * sw ; totals * id * totals ; neg * id * later ; sw * id ; id * add ; add by add_assoc
-  = sw ; id * copy ; id * sw ; id * totals * totals ; id * later * neg ; id * add ; add by add_turn
-  = sw ; id * copy.turned ; id * sw ; id * totals * totals ; id * later * neg ; id * add ; add by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = copy * id ; totals * copy * id ; id * id * sw ; later * copy * id * totals ; id * id * neg * id * id ; id * id * sw * id ; id * id * id * add ; id * sw * id ; id * id * add ; id * id * neg ; sw * id ; id * add ; add by simp(+nodefs, +nobound, copy.turned_def, copy_del_l, step.4, copy_assoc)
-  = copy * id ; copy * copy.turned * id ; id * id * id * sw ; totals * id * neg * id * totals ; id * id * sw * id ; later * id * id * add ; id * sw * id ; id * id * add ; id * id * neg ; sw * id ; id * add ; add by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = copy * id ; totals * copy * id ; id * id * sw ; later * copy * id * neg ; id * id * sw[1, 2, 0] ; id * id * id * id * totals ; id * id * id * add ; id * sw * id ; id * id * add ; id * id * neg ; sw * id ; id * add ; add by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = copy * id ; id * sw ; totals * id * copy ; id * id * sw ; later * id * neg * totals ; id * id * id * later ; id * id * add ; id * id * neg ; sw * id ; id * add ; add by step.3
-  = copy * id ; totals * copy * id ; id * id * sw ; later * totals * id * neg ; id * later * id * id ; id * sw * id ; id * id * add ; id * id * neg ; sw * id ; id * add ; add by -add_turn
-  = copy * id ; id * sw ; totals * id * neg ; later * id * id ; copy * id * id ; id * sw * id ; id * id * add ; id * id * neg ; sw * id ; id * add ; add by simp(+nodefs, dup.later, dup.totals, copy_assoc)
-  = copy * id ; id * sw ; copy * id * neg ; id * neg * id * neg ; id * sw * id ; id * id * add ; sw * id ; id * add ; add by simp(+nodefs, +nobound, copy_del_l, step.5, step.4, drop.later, drop.totals)
-  = copy * id ; id * neg * id ; id * copy * id ; id * id * sw ; id * id * id * neg ; id * sw * id ; id * id * add ; sw * id ; id * add ; add by simp(+nodefs, copy_assoc, dup.neg)
-  = sw ; add by simp(+nodefs, +nobound, copy_del_r, add_neg, add_zero, drop.neg)
-  = add by add_turn
 # total(add(x, y), z) = add(total(x, z), total(y, z))
 rewrite total_add : add * id ; total
-  = totals * totals * none * id ; add * id * id ; copy * id * id ; sw * id * id ; copy * at * id ; id * sw * id ; later * id * neg * id ; sw * id * id ; id * add * id ; id * total ; add by simp(+nodefs, +nobound, copy_del_l, zero_add, both_none, both_steps, dup.add, dup.totals)
-  = totals * totals * id ; add * id ; at by -steps_make
-  = id * id * copy ; id * sw * id ; total * total ; add by simp(+nodefs, +nobound, at_add, at_totals)
+  = (copy;id*del)*(copy;id*del)*(copy;copy*del);i4*adding*zero*zero;i4*c3*i2;sw[4,5,7,0,2,6,8,1,3];(turning*(turning*i3;fold)*(turning*i3;fold);with) by simp(+nodefs, +nobound, total_def, copy_del_r, turning_adding, flat_adding, with_adding, add_zero, fold_pair, dup.adding)
+  = i2*copy;id*sw*id;(total*total;add) by simp(+nodefs, +nobound, total_def, copy_del_r, turning_adding, with_adding, dup.adding)

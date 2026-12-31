@@ -1,0 +1,137 @@
+import numbers.powers.given
+
+# mul(n_1, x) = x
+rule times_one : n_1 * id ; mul
+  = id
+
+# mul(add(x, y), z) = add(mul(x, z), mul(y, z))
+rule add_times : add * id ; mul
+  = id * id * copy ; id * sw * id ; mul * mul ; add
+
+# at(multiple_at(x, z), n_1) = gcd(x, z)
+rule multiple_one : multiple_at * n_1 ; at
+  = gcd
+
+# at(multiple_at(x, z), add(y, n_1)) = at(multiple_at(x, z), y)
+rule multiple_step : multiple_at * n_1 * id ; id * sw ; id * add ; at
+  = multiple_at * id ; at
+
+# gcd(x, add(mul(x, y), z)) = gcd(x, z)
+rule add_multiples : copy * id * id ; id * mul * id ; id * add ; gcd
+  = id * sw ; gcd * del
+
+# at(part_at(x), n_1) = x
+rule part_first : part_at * n_1 ; at
+  = id
+
+# at(part_at(x), add(y, n_1)) = x
+rule part_step : part_at * id * n_1 ; id * add ; at
+  = id * del
+
+# gcd(x, pow(x, y)) = x
+rule pow_part : copy * id ; id * pow ; gcd
+  = id * del
+
+# mers(add(x, y)) = add(mul(mers(x), mers(y)), add(mers(x), mers(y)))
+rule mers_sum : add ; mers
+  = copy * copy ; id * sw * id ; mers * mers * mers * mers ; mul * add ; add
+
+# at(mers_at(x), n_1) = mers(x)
+rule mers_first : mers_at * n_1 ; at
+  = mers
+
+# at(mers_at(x), add(y, n_1)) = at(mers_at(x), y)
+rule mers_step : mers_at * id * n_1 ; id * add ; at
+  = mers_at * id ; at
+
+# gcd(mers(x), mers(mul(x, y))) = mers(x)
+rule mers_multiple : copy * id ; mers * mul ; id * mers ; gcd
+  = mers * del
+
+# mul(gcd(x, y), mul(over(x, gcd(x, y)), z)) = mul(x, z)
+rule common_times : copy * copy * id ; id * sw * id * id ; gcd * copy * id * id ; id * id * gcd * id ; id * over * id ; id * mul ; mul
+  = id * sw ; mul * del
+
+# gcd(gcd(x, y), add(mul(x, w), z)) = gcd(gcd(x, y), z)
+rule add_common : copy * id * id * id ; id * sw * id * id ; gcd * mul * id ; id * add ; gcd
+  = gcd * del * id ; gcd
+
+# gcd(gcd(mers(x), mers(y)), mers(mul(x, u))) = gcd(mers(x), mers(y))
+rule mers_down : copy * mers * id ; id * sw * id ; mers * id * mul ; gcd * mers ; gcd
+  = id * sw ; mers * del * mers ; gcd
+
+# gcd(gcd(mers(x), mers(y)), mers(mul(y, u))) = gcd(mers(x), mers(y))
+rule mers_down_too : mers * copy * id ; id * mers * mul ; gcd * mers ; gcd
+  = id * sw ; mers * del * mers ; gcd
+
+# gcd(gcd(x, y), add(mul(y, z), w)) = gcd(gcd(x, y), w)
+rule add_divided : id * copy * id * id ; gcd * mul * id ; id * add ; gcd
+  = gcd * del * id ; gcd
+
+# mul(gcd(x, y), over(y, gcd(x, y))) = y
+rule whole_part : copy * copy ; id * sw * id ; gcd * id * copy ; id * sw * id ; id * id * gcd ; id * over ; mul
+  = del * id
+
+# gcd(gcd(mers(x), mers(y)), mers(add(mul(y, u), z))) = gcd(gcd(mers(x), mers(y)), mers(z))
+rule mers_add_down : mers * copy * id * id ; id * mers * mul * id ; gcd * add ; id * mers ; gcd
+  = id * sw * id ; mers * del * mers * mers ; gcd * id ; gcd
+
+# gcd(gcd(mers(x), mers(y)), mers(gcd(x, y))) = gcd(mers(x), mers(y))
+rule power_gcd_down : copy * copy ; id * sw * id ; mers * mers * gcd ; gcd * mers ; gcd
+  = mers * mers ; gcd
+
+# gcd(mers(gcd(x, y)), mers(x)) = mers(gcd(x, y))
+rule power_gcd_up_one : copy * id ; id * sw ; gcd * mers ; mers * id ; gcd
+  = gcd ; mers
+
+# gcd(mers(gcd(x, y)), mers(y)) = mers(gcd(x, y))
+rule power_gcd_up_two : id * copy ; gcd * mers ; mers * id ; gcd
+  = gcd ; mers
+
+# gcd(gcd(mers(x), mers(y)), mers(gcd(x, y))) = mers(gcd(x, y))
+rule power_gcd_up : copy * copy ; id * sw * id ; mers * mers * gcd ; gcd * mers ; gcd
+  = gcd ; mers
+
+# gcd(mers(x), mers(y)) = mers(gcd(x, y))
+rule power_gcd : mers * mers ; gcd
+  = gcd ; mers
+
+# at(fermat_at(n), n_1) = factor(n)
+rule fermat_first : fermat_at * n_1 ; at
+  = factor
+
+# add(add(x, n_1), add(y, z)) = add(add(z, n_1), add(x, y))
+rule sum_moved : id * n_1 * add ; add * id ; add
+  = sw[2, 0, 1] ; n_1 * id * add ; sw * id ; add * id ; add
+
+# add(add(y, n_1), mul(less(factor(n)), add(x, n_1))) = add(factor(n), add(y, mul(less(factor(n)), x)))
+rule fermat_sum_next : id * n_1 * factor * n_1 * id ; id * id * id * sw ; add * less * add ; id * mul ; add
+  = id * copy * id ; sw * id * id ; factor * id * factor * id ; id * id * less * id ; id * id * mul ; id * add ; add
+
+# at(fermat_at(n), add(x, n_1)) = gcd(factor(n), add(add(pow(x, factor(n)), n_1), mul(less(factor(n)), add(x, n_1))))
+rule fermat_power : fermat_at * id * n_1 ; id * add ; at
+  = n_1 * copy * copy * n_1 ; sw * id * id * id * id ; factor * id * copy * id * add ; id * id * id * sw * id ; id * id * factor * id * factor * id ; id * id * sw * id * id ; id * id * pow * less * id ; id * sw * id * id ; id * add * mul ; id * add ; gcd
+
+# at(fermat_at(n), add(x, n_1)) = at(fermat_at(n), x)
+rule fermat_step : fermat_at * id * n_1 ; id * add ; at
+  = fermat_at * id ; at
+
+# gcd(factor(n), add(pow(x, factor(n)), mul(less(factor(n)), x))) = factor(n)
+rule fermat : copy * copy ; factor * copy * id * id ; id * id * sw * id ; id * factor * id * factor * id ; id * sw * id * id ; id * pow * less * id ; id * id * mul ; id * add ; gcd
+  = factor * del
+
+# at(apart_at(x, y), n_1) = n_1
+rule apart_first : apart_at * n_1 ; at
+  = n_1 * del * del
+
+# when(gcd(x, y), n_1, gcd(mul(x, z), y), n_1) = when(gcd(x, y), n_1, gcd(z, y), n_1)
+rule apart_times : n_1 * copy * n_1 * copy * id ; id * id * sw[2, 1, 0] * sw ; id * gcd * id * mul * id ; sw * id * id * id ; id * id * id * gcd ; id * id * sw ; when
+  = id * n_1 * n_1 * copy * id ; id * sw[2, 0, 1] * sw ; gcd * id * id * gcd ; id * id * sw ; when
+
+# at(apart_at(x, y), add(z, n_1)) = at(apart_at(x, y), z)
+rule apart_step : apart_at * n_1 * id ; id * sw ; id * add ; at
+  = apart_at * id ; at
+
+# when(gcd(x, y), n_1, gcd(pow(x, z), y), n_1) = n_1
+rule pow_apart : n_1 * copy * n_1 * copy * id ; id * id * sw[2, 1, 0] * sw ; id * gcd * id * pow * id ; sw * id * id * id ; id * id * id * gcd ; id * id * sw ; when
+  = n_1 * del * del * del

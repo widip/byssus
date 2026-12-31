@@ -1,0 +1,22 @@
+# Theorem: the unification theorem
+# Says: if some substitution makes the terms a and b equal, then there is one, sigma, that does it and through which all others go: for every theta with
+#   theta(a) = theta(b) there is a lambda with theta = lambda after sigma. That sigma is called a most general unifier.
+# Here: robinson(a, b) is sigma and robinson.through(a, b, theta) is lambda, boxes apart from our unify. Two substitutions are the same if they do the same to every term u.
+#   term.apply.from(cons(t, u)) is u with t filled in. ite(c, x, n.1) = n.1 says "if c then x". A term is a value of byssus: a number below 0 is a variable, a pair
+#   is a function of two terms, and all else is a constant.
+# Source: J. A. Robinson, A machine-oriented logic based on the resolution principle, Journal of the ACM 12 (1965) 23-41, section 5, https://web.stanford.edu/class/linguist289/robinson65.pdf. He has it for any finite set of expressions; here it is for two.
+# Formal: Isabelle, unify_eq_Some_if_Unifier and unify_computes_MGU, HOL/ex/Unification.thy (Coen, Slind and Krauss, after Manna and Waldinger, 1981)
+# Original: through a summary
+# Checked: the definition and both lemmas in the text of Isabelle. Robinson's paper through a summary of its pages, which agrees; nobody has compared it word by word.
+# Kind: proved
+import unification.program
+
+gen robinson : 2 -> 1
+gen robinson.through : 3 -> 1
+
+# if t makes a and b equal, then robinson(a, b) does
+# ite(eq(t(a), t(b)), eq((robinson(a, b))(a), (robinson(a, b))(b)), n.1) = n.1
+rule robinson_unifies : n.1 * copy * copy * copy ; id * id * sw * sw * id ; id * cons * cons * copy * copy ; sw * id * id * sw * id ; term.apply.from * id * term.apply.from * robinson * copy * copy ; id * sw * id * id * id * id * id ; eq * id * cons * robinson * id ; id * sw * id * id ; id * term.apply.from * id * cons ; id * id * id * term.apply.from ; id * id * sw ; id * eq * id ; ite = n.1 * del * del * del
+# and t goes through it
+# ite(eq(t(a), t(b)), eq((through(a, b, t))((robinson(a, b))(u)), t(u)), n.1) = n.1
+rule robinson_most_general : n.1 * copy * copy * copy * copy ; id * id * sw * sw * id * id * id ; id * cons * copy * id * copy * copy * id * id ; sw * id * sw[1, 2, 4, 0, 3] * id * id * id ; term.apply.from * id * cons * id * id * copy * robinson * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id ; id * id * term.apply.from * robinson.through * cons * cons ; id * sw * id * id * id ; eq * id * id * term.apply.from * term.apply.from ; id * id * cons * id ; id * sw * id ; id * term.apply.from * id * id ; id * id * sw ; id * eq * id ; ite = n.1 * del * del * del * del

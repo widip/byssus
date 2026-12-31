@@ -1,0 +1,262 @@
+import arrays.ranks.given
+import lenses.laws.says
+import algebra.folds.says
+import arrays.cells.says
+
+# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
+def copy.turned = copy ; sw
+rewrite copy.turned_is : copy.turned
+  = copy ; sw by copy.turned_def
+  = copy by copy_comm
+def copy.crossed = copy ; sw
+rewrite copy.crossed_is : copy.crossed
+  = copy ; sw by copy.crossed_def
+  = copy by copy_comm
+
+# cell(slice(axes(x), y, along(axes(x), z, w)), v) = cell(give(z, slice(axes(x), y, w)), v)
+rewrite step.slice_along : copy * id * id * id * id ; id * sw * id * id * id ; axes * id * axes * id * id * id ; id * id * along * id ; slice * id ; cell
+  = id * sw * id * id ; copy * id * copy * id * copy ; id * id * id * id * sw[2, 0, 1] * id ; axes * copy.turned * id * id * id * id * id * id ; sw[2, 3, 0, 5, 4, 1] * sw * id ; copy * id * put * axes * id * id * id ; id * sw[1, 2, 0] * sw * sw ; axes * id * id * axes * id * put ; sw * id * sw * id ; id * slice * get ; give * id ; cell by simp(+nodefs, +nobound, cell_slice, copy.turned_is, cell_along, dup.axes, dup.put, copy_assoc)
+  = id * sw * sw ; copy * id * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id ; copy * id * id * axes * id * id * id * id ; id * sw[2, 1, 0] * sw * sw * id ; copy.crossed * id * id * axes * id * put * id ; sw * id * id * sw * id * id ; axes * axes * id * id * id * get * id ; id * sw * sw * id * id ; id * id * put * id * id ; sw * id * sw ; id * slice * id ; give * id ; cell by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = id * sw * id * id ; copy * id * copy * id * copy ; id * sw * id * sw[2, 0, 1] * id ; axes * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw * id ; copy * id * axes * id * id * axes * id * id * id ; id * sw * sw[2, 1, 0] * sw * sw ; id * id * put * id * id * put ; sw * id * sw * id ; id * slice * get ; give * id ; cell by simp(+nodefs, +nobound, copy.crossed_def, dup.axes, copy_assoc)
+  = id * sw * id * id ; axes * id * id * id * id ; sw * id * id * id ; id * slice * id ; give * id ; cell by simp(+nodefs, +nobound, copy_del_l, copy_del_r, slice_put, axes_read)
+# slice_along.l(x, y, z, w) = slice(axes(x), y, along(axes(x), z, w))
+def slice_along.l = copy * id * id * id ; id * sw * id * id ; axes * id * axes * id * id ; id * id * along ; slice
+rewrite dup.slice_along.l : slice_along.l ; copy
+  = copy * copy * copy * copy ; id * sw[1, 3, 2, 0] * sw * id ; copy * id * id * id * axes * id * id * id ; id * sw * id * id * sw * id * id ; axes * id * copy.turned * id * id * id * along ; id * id * sw * id * sw * id ; id * id * axes * axes * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * along * slice ; slice * id by simp(+nodefs, +nobound, slice_along.l_def, copy.turned_is, dup.along, dup.axes, dup.slice, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_along.l * slice_along.l by simp(+nodefs, +nobound, copy.turned_def, slice_along.l_def, copy_assoc)
+rewrite drop.slice_along.l : slice_along.l ; del
+  = del * del * del * del by simp(+nodefs, slice_along.l_def, drop.slice, drop.axes, drop.along, copy_del_l)
+# slice_along.r(x, y, z, w) = give(z, slice(axes(x), y, w))
+def slice_along.r = id * sw * id ; axes * id * id * id ; sw * id * id ; id * slice ; give
+rewrite dup.slice_along.r : slice_along.r ; copy
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_along.r * slice_along.r by simp(+nodefs, +nobound, slice_along.r_def, dup.axes, dup.give, dup.slice)
+rewrite drop.slice_along.r : slice_along.r ; del
+  = del * del * del * del by simp(+nodefs, slice_along.r_def, drop.give, drop.slice, drop.axes)
+# cell(slice_along.l(x, y, z, w), v) = cell(slice_along.r(x, y, z, w), v)
+rewrite step.slice_along.both : slice_along.l * id ; cell
+  = slice_along.r * id ; cell by simp(+nodefs, +nobound, slice_along.l_def, slice_along.r_def, step.slice_along)
+# slice(axes(x), y, along(axes(x), z, w)) = give(z, slice(axes(x), y, w))
+rewrite slice_along : copy * id * id * id ; id * sw * id * id ; axes * id * axes * id * id ; id * id * along ; slice
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_along.l * slice_along.r ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, slice_along.l_def, copy_del_r, drop.slice_along.r, cells_make, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_along.r * copy * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * sw * id ; id * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned ; id * id * sw * id * sw[1, 7, 0, 2, 4, 8, 10, 6, 3, 5, 9] * id ; id * copy * copy * slice_along.r * copy * slice_along.r * copy * slice_along.r ; id * id * sw * sw[1, 2, 0] * sw[2, 0, 1] * id * id ; id * copy * copy * copy.turned * id * copy * copy.turned * copy * copy.turned * id * copy.turned * id ; id * id * sw[1, 6, 10, 4, 9, 13, 16, 5, 0, 2, 7, 11, 14, 3, 8, 12, 15] * id ; id * slice_along.l * slice_along.r * id * slice_along.l * id * slice_along.l * id ; id * differing * id * differing * id * id ; id * id * id * id * sw ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.slice_along.l, dup.slice_along.r, step.slice_along.both, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 5, 2, 4] * id ; copy * copy * copy * copy.crossed * copy * copy.crossed * copy.crossed * copy.crossed ; id * sw * id * sw[1, 5, 0, 4, 2, 3] * sw[1, 3, 5, 0, 2, 4] ; copy * copy * slice_along.r * copy * copy * copy.crossed * slice_along.r * copy.crossed * copy.crossed * copy.crossed ; id * sw[1, 4, 3, 6, 0, 2, 5] * id * sw[2, 0, 3, 5, 7, 1, 4, 6] * id ; copy * copy * copy * id * copy * slice_along.l * id * slice_along.l * slice_along.r ; id * sw * id * sw[1, 4, 2, 0, 3] * id * id * id * id ; copy * copy * slice_along.l * id * copy * copy * differing * id * id ; id * sw[1, 5, 7, 3, 4, 0, 2, 6] * id * id * id * id ; slice_along.r * differing * slice_along.r * id * id * id ; cell * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_along.r * copy * copy * copy * copy ; id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * slice_along.l * copy * copy * copy * copy ; id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * slice_along.r * copy * copy * copy * copy ; id * id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * differing * slice_along.r * slice_along.l ; cell * id * id ; copy * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.slice_along.l, dup.slice_along.r, dup.cell, dup.differing, copy_assoc)
+  = id * sw * id ; axes * id * id * id ; sw * id * id ; id * slice ; give by simp(+nodefs, +nobound, slice_along.r_def, copy_del_l, copy_del_r, same_self, drop.slice_along.l, pick_yes, drop.axes, drop.cell, drop.give, drop.slice, drop.differing)
+# cell(along(axes(x), idle, y), z) = cell(y, z)
+rewrite step.along_idle : axes * idle * id * id ; along * id ; cell
+  = del * cell by simp(+nodefs, +nobound, cell_along, give_idle, slice_here, dup.axes)
+# along_idle.l(x, y) = along(axes(x), idle, y)
+def along_idle.l = axes * idle * id ; along
+rewrite dup.along_idle.l : along_idle.l ; copy
+  = copy * copy ; id * sw * id ; along_idle.l * along_idle.l by simp(+nodefs, +nobound, along_idle.l_def, dup.along, dup.axes, dup.idle)
+rewrite drop.along_idle.l : along_idle.l ; del
+  = del * del by simp(+nodefs, along_idle.l_def, drop.along, drop.axes, drop.idle)
+# along_idle.r(x, y) = y
+def along_idle.r = del * id
+rewrite dup.along_idle.r : along_idle.r ; copy
+  = copy * copy ; id * sw * id ; along_idle.r * along_idle.r by simp(+nodefs, +nobound, along_idle.r_def, copy_del_l)
+rewrite drop.along_idle.r : along_idle.r ; del
+  = del * del by simp(+nodefs, along_idle.r_def)
+# cell(along_idle.l(x, y), z) = cell(along_idle.r(x, y), z)
+rewrite step.along_idle.both : along_idle.l * id ; cell
+  = along_idle.r * id ; cell by simp(+nodefs, +nobound, along_idle.l_def, along_idle.r_def, step.along_idle)
+# along(axes(x), idle, y) = y
+rewrite along_idle : axes * idle * id ; along
+  = copy * copy ; id * sw * id ; along_idle.l * along_idle.r ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, along_idle.l_def, copy_del_r, drop.along_idle.r, cells_make)
+  = copy * copy ; id * sw * id ; along_idle.r * copy * copy ; id * id * sw * id ; id * copy.turned * copy.turned * copy.turned * copy.turned ; id * id * id * sw[1, 2, 4, 0, 3] * id ; id * copy * along_idle.r * along_idle.r * copy * along_idle.r ; id * id * sw * sw * id * id ; id * copy * id * copy.turned * copy * id * copy.turned * id ; id * id * sw[4, 3, 8, 1, 0, 5, 6, 2, 7] * id ; id * along_idle.l * along_idle.r * id * along_idle.l * id * along_idle.l * id ; id * id * id * id * id * id * sw ; id * differing * id * differing * id * id ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.along_idle.l, dup.along_idle.r, step.along_idle.both, copy_assoc)
+  = copy * copy ; id * sw * id ; copy * copy * copy.crossed * copy.crossed ; id * id * sw * sw[1, 3, 0, 2] ; copy * along_idle.r * copy * along_idle.r * copy.crossed * copy.crossed ; id * sw[1, 2, 0] * id * id * sw[1, 3, 0, 2] ; copy * id * copy * along_idle.l * id * along_idle.r * along_idle.l ; id * id * sw[2, 0, 1] * id * id * id * id ; copy * along_idle.l * id * copy * differing * id * id ; id * sw[3, 1, 2, 0] * id * id * id * id ; along_idle.r * differing * along_idle.r * id * id * id ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy ; id * sw * id ; along_idle.r * copy * copy ; id * id * sw * id ; id * along_idle.l * copy * copy ; id * id * id * sw * id ; id * id * along_idle.r * copy * copy ; id * id * id * id * sw * id ; id * differing * along_idle.r * along_idle.l ; cell * id * id ; copy * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.along_idle.l, dup.along_idle.r, dup.cell, dup.differing, copy_assoc)
+  = del * id by simp(+nodefs, +nobound, along_idle.r_def, copy_del_l, copy_del_r, same_self, drop.along_idle.l, pick_yes, drop.cell, drop.differing)
+# cell(along(axes(x), chain(y, z), w), v) = cell(along(axes(x), y, along(axes(x), z, w)), v)
+rewrite step.along_chain : axes * chain * id * id ; along * id ; cell
+  = sw * id * id * id ; id * copy * id * id * copy ; sw * sw[1, 2, 0] * id * id ; copy * id * id * id * axes * id * id ; id * sw * id * id * sw * id ; axes * id * axes * id * id * id * get ; sw * id * id * id * id * id ; id * id * along * id * id ; id * id * sw * id ; id * slice * id ; give * id ; cell by simp(+nodefs, +nobound, cell_along, give_chain, slice_along, dup.axes)
+  = copy * id * id * id * copy ; id * sw * id * sw * id ; axes * id * copy.turned * id * id * id * id ; id * id * id * sw[2, 1, 0] * id * id ; id * id * axes * id * id * axes * id * id ; sw * sw * id * sw * id ; id * id * id * along * get ; id * slice * id ; give * id ; cell by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * id * id * id * id ; id * sw * id * id * id ; axes * id * axes * id * id * id ; id * id * along * id ; along * id ; cell by simp(+nodefs, +nobound, copy.turned_def, cell_along, dup.axes, copy_assoc)
+# along_chain.l(x, y, z, w) = along(axes(x), chain(y, z), w)
+def along_chain.l = axes * chain * id ; along
+rewrite dup.along_chain.l : along_chain.l ; copy
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_chain.l * along_chain.l by simp(+nodefs, +nobound, along_chain.l_def, dup.along, dup.axes, dup.chain)
+rewrite drop.along_chain.l : along_chain.l ; del
+  = del * del * del * del by simp(+nodefs, along_chain.l_def, drop.along, drop.axes, drop.chain)
+# along_chain.r(x, y, z, w) = along(axes(x), y, along(axes(x), z, w))
+def along_chain.r = copy * id * id * id ; id * sw * id * id ; axes * id * axes * id * id ; id * id * along ; along
+rewrite dup.along_chain.r : along_chain.r ; copy
+  = copy * copy * copy * copy ; id * sw[1, 3, 2, 0] * sw * id ; copy * id * id * id * axes * id * id * id ; id * sw * id * id * sw * id * id ; axes * id * copy.turned * id * id * id * along ; id * id * sw * id * sw * id ; id * id * axes * axes * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * along * along ; along * id by simp(+nodefs, +nobound, along_chain.r_def, copy.turned_is, dup.along, dup.axes, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_chain.r * along_chain.r by simp(+nodefs, +nobound, along_chain.r_def, copy.turned_def, copy_assoc)
+rewrite drop.along_chain.r : along_chain.r ; del
+  = del * del * del * del by simp(+nodefs, along_chain.r_def, drop.along, drop.axes, copy_del_l)
+# cell(along_chain.l(x, y, z, w), v) = cell(along_chain.r(x, y, z, w), v)
+rewrite step.along_chain.both : along_chain.l * id ; cell
+  = along_chain.r * id ; cell by simp(+nodefs, +nobound, along_chain.l_def, along_chain.r_def, step.along_chain)
+# along(axes(x), chain(y, z), w) = along(axes(x), y, along(axes(x), z, w))
+rewrite along_chain : axes * chain * id ; along
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_chain.l * along_chain.r ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, along_chain.l_def, copy_del_r, drop.along_chain.r, cells_make)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_chain.r * copy * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * sw * id ; id * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned ; id * id * sw * id * sw[1, 7, 0, 2, 4, 8, 10, 6, 3, 5, 9] * id ; id * copy * copy * along_chain.r * copy * along_chain.r * copy * along_chain.r ; id * id * sw * sw[1, 2, 0] * sw[2, 0, 1] * id * id ; id * copy * copy * copy.turned * id * copy * copy.turned * copy * copy.turned * id * copy.turned * id ; id * id * sw[1, 6, 10, 4, 9, 13, 16, 5, 0, 2, 7, 11, 14, 3, 8, 12, 15] * id ; id * along_chain.l * along_chain.r * id * along_chain.l * id * along_chain.l * id ; id * differing * id * differing * id * id ; id * id * id * id * sw ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.along_chain.l, dup.along_chain.r, step.along_chain.both, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 5, 2, 4] * id ; copy * copy * copy * copy.crossed * copy * copy.crossed * copy.crossed * copy.crossed ; id * sw * id * sw[1, 5, 0, 4, 2, 3] * sw[1, 3, 5, 0, 2, 4] ; copy * copy * along_chain.r * copy * copy * copy.crossed * along_chain.r * copy.crossed * copy.crossed * copy.crossed ; id * sw[1, 4, 3, 6, 0, 2, 5] * id * sw[2, 0, 3, 5, 7, 1, 4, 6] * id ; copy * copy * copy * id * copy * along_chain.l * id * along_chain.l * along_chain.r ; id * sw * id * sw[1, 4, 2, 0, 3] * id * id * id * id ; copy * copy * along_chain.l * id * copy * copy * differing * id * id ; id * sw[1, 5, 7, 3, 4, 0, 2, 6] * id * id * id * id ; along_chain.r * differing * along_chain.r * id * id * id ; cell * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_chain.r * copy * copy * copy * copy ; id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * along_chain.l * copy * copy * copy * copy ; id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * along_chain.r * copy * copy * copy * copy ; id * id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * differing * along_chain.r * along_chain.l ; cell * id * id ; copy * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.along_chain.l, dup.along_chain.r, dup.cell, dup.differing, copy_assoc)
+  = copy * id * id * id ; id * sw * id * id ; axes * id * axes * id * id ; id * id * along ; along by simp(+nodefs, +nobound, along_chain.r_def, copy_del_l, copy_del_r, same_self, drop.along_chain.l, pick_yes, drop.along, drop.axes, drop.cell, drop.differing, copy_assoc)
+# cell(along(axes(x), y, across(axes(x), z)), w) = cell(across(axes(x), give(y, z)), w)
+rewrite step.along_across : copy * id * id * id ; id * sw * id * id ; axes * id * axes * id * id ; id * id * across * id ; along * id ; cell
+  = copy * id * id * copy ; id * sw * sw * id ; axes * id * copy.turned * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * id * axes * id * axes * id * id ; id * id * sw * sw * id ; id * id * id * across * get ; sw * id * id * id ; id * slice * id ; give * id ; cell by simp(+nodefs, +nobound, cell_along, copy.turned_is, dup.axes, copy_assoc)
+  = copy * id * id * copy ; id * sw[1, 2, 0] * id * id ; copy * id * id * axes * id * id ; id * sw * id * sw * id ; axes * id * axes * id * id * get ; sw * id * id * id * id ; id * id * across * id * id ; id * id * sw * id ; id * slice * id ; give * id ; cell by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = axes * give * id ; across * id ; cell by simp(+nodefs, +nobound, copy_del_l, slice_across, cell_across)
+# along_across.l(x, y, z) = along(axes(x), y, across(axes(x), z))
+def along_across.l = copy * id * id ; id * sw * id ; axes * id * axes * id ; id * id * across ; along
+rewrite dup.along_across.l : along_across.l ; copy
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; copy * id * id * axes * id * id ; id * sw * id * sw * id ; axes * id * copy.turned * id * id * across ; id * id * sw * id * id * id ; id * id * axes * axes * id * id * id ; id * id * id * sw * id * id ; id * id * across * along ; along * id by simp(+nodefs, +nobound, along_across.l_def, copy.turned_is, dup.across, dup.along, dup.axes, copy_assoc)
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; along_across.l * along_across.l by simp(+nodefs, +nobound, along_across.l_def, copy.turned_def, copy_assoc)
+rewrite drop.along_across.l : along_across.l ; del
+  = del * del * del by simp(+nodefs, along_across.l_def, drop.along, drop.axes, drop.across, copy_del_l)
+# along_across.r(x, y, z) = across(axes(x), give(y, z))
+def along_across.r = axes * give ; across
+rewrite dup.along_across.r : along_across.r ; copy
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; along_across.r * along_across.r by simp(+nodefs, +nobound, along_across.r_def, dup.across, dup.axes, dup.give)
+rewrite drop.along_across.r : along_across.r ; del
+  = del * del * del by simp(+nodefs, along_across.r_def, drop.across, drop.axes, drop.give)
+# cell(along_across.l(x, y, z), w) = cell(along_across.r(x, y, z), w)
+rewrite step.along_across.both : along_across.l * id ; cell
+  = along_across.r * id ; cell by simp(+nodefs, +nobound, along_across.l_def, along_across.r_def, step.along_across)
+# along(axes(x), y, across(axes(x), z)) = across(axes(x), give(y, z))
+rewrite along_across : copy * id * id ; id * sw * id ; axes * id * axes * id ; id * id * across ; along
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; along_across.l * along_across.r ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, along_across.l_def, copy_del_r, drop.along_across.r, cells_make, copy_assoc)
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; along_across.r * copy * copy * copy ; id * id * sw * sw * id ; id * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned ; id * id * sw * id * sw[3, 0, 4, 6, 2, 1, 5] * id ; id * copy * copy * along_across.r * along_across.r * copy * along_across.r ; id * id * sw * sw * sw * id * id ; id * copy * copy * copy.turned * id * copy.turned * copy * id * copy.turned * id ; id * id * sw[1, 8, 4, 7, 12, 5, 0, 2, 9, 10, 3, 6, 11] * id ; id * along_across.l * along_across.r * id * along_across.l * id * along_across.l * id ; id * differing * id * differing * id * id ; cell * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.along_across.l, dup.along_across.r, step.along_across.both, copy_assoc)
+  = copy * copy * copy ; id * sw * sw * id ; copy * copy * copy.crossed * copy * copy.crossed * copy.crossed ; id * id * sw[1, 5, 0, 4, 2, 3] * sw[1, 3, 0, 2] ; copy * along_across.r * copy * copy * copy.crossed * along_across.r * copy.crossed * copy.crossed ; id * sw[2, 1, 4, 0, 3] * id * sw[2, 1, 4, 6, 0, 3, 5] ; copy * copy * id * copy * along_across.l * id * along_across.r * along_across.l ; id * sw * id * sw[2, 0, 1] * id * id * id * id ; copy * copy * along_across.l * id * copy * differing * id * id ; id * sw[1, 5, 3, 4, 0, 2] * id * id * id * id ; along_across.r * differing * along_across.r * id * id * id ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; along_across.r * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * along_across.l * copy * copy * copy ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * along_across.r * copy * copy * copy ; id * id * id * id * sw[1, 3, 0, 2] * id ; id * differing * along_across.r * along_across.l ; cell * id * id ; copy * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.along_across.l, dup.along_across.r, dup.cell, dup.differing, copy_assoc)
+  = axes * give ; across by simp(+nodefs, +nobound, along_across.r_def, copy_del_l, copy_del_r, same_self, drop.along_across.l, pick_yes, drop.across, drop.axes, drop.cell, drop.give, drop.differing)
+# cell(slice(axes(whole), x, y), z) = cell(y, z)
+rewrite step.slice_whole : whole * id * id * id ; axes * id * id * id ; slice * id ; cell
+  = del * cell by simp(+nodefs, +nobound, cell_slice, put_whole)
+# slice_whole.l(x, y) = slice(axes(whole), x, y)
+def slice_whole.l = whole * id * id ; axes * id * id ; slice
+rewrite dup.slice_whole.l : slice_whole.l ; copy
+  = copy * copy ; id * sw * id ; slice_whole.l * slice_whole.l by simp(+nodefs, +nobound, slice_whole.l_def, dup.axes, dup.slice, dup.whole)
+rewrite drop.slice_whole.l : slice_whole.l ; del
+  = del * del by simp(+nodefs, slice_whole.l_def, drop.slice, drop.axes, drop.whole)
+# slice_whole.r(x, y) = y
+def slice_whole.r = del * id
+rewrite dup.slice_whole.r : slice_whole.r ; copy
+  = copy * copy ; id * sw * id ; slice_whole.r * slice_whole.r by simp(+nodefs, +nobound, slice_whole.r_def, copy_del_l)
+rewrite drop.slice_whole.r : slice_whole.r ; del
+  = del * del by simp(+nodefs, slice_whole.r_def)
+# cell(slice_whole.l(x, y), z) = cell(slice_whole.r(x, y), z)
+rewrite step.slice_whole.both : slice_whole.l * id ; cell
+  = slice_whole.r * id ; cell by simp(+nodefs, +nobound, slice_whole.l_def, slice_whole.r_def, step.slice_whole)
+# slice(axes(whole), x, y) = y
+rewrite slice_whole : whole * id * id ; axes * id * id ; slice
+  = copy * copy ; id * sw * id ; slice_whole.l * slice_whole.r ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, slice_whole.l_def, copy_del_r, drop.slice_whole.r, cells_make)
+  = copy * copy ; id * sw * id ; slice_whole.r * copy * copy ; id * id * sw * id ; id * copy.turned * copy.turned * copy.turned * copy.turned ; id * id * id * sw[1, 2, 4, 0, 3] * id ; id * copy * slice_whole.r * slice_whole.r * copy * slice_whole.r ; id * id * sw * sw * id * id ; id * copy * id * copy.turned * copy * id * copy.turned * id ; id * id * sw[4, 3, 8, 1, 0, 5, 6, 2, 7] * id ; id * slice_whole.l * slice_whole.r * id * slice_whole.l * id * slice_whole.l * id ; id * id * id * id * id * id * sw ; id * differing * id * differing * id * id ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.slice_whole.l, dup.slice_whole.r, step.slice_whole.both, copy_assoc)
+  = copy * copy ; id * sw * id ; copy * copy * copy.crossed * copy.crossed ; id * id * sw * sw[1, 3, 0, 2] ; copy * slice_whole.r * copy * slice_whole.r * copy.crossed * copy.crossed ; id * sw[1, 2, 0] * id * id * sw[1, 3, 0, 2] ; copy * id * copy * slice_whole.l * id * slice_whole.r * slice_whole.l ; id * id * sw[2, 0, 1] * id * id * id * id ; copy * slice_whole.l * id * copy * differing * id * id ; id * sw[3, 1, 2, 0] * id * id * id * id ; slice_whole.r * differing * slice_whole.r * id * id * id ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy ; id * sw * id ; slice_whole.r * copy * copy ; id * id * sw * id ; id * slice_whole.l * copy * copy ; id * id * id * sw * id ; id * id * slice_whole.r * copy * copy ; id * id * id * id * sw * id ; id * differing * slice_whole.r * slice_whole.l ; cell * id * id ; copy * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.slice_whole.l, dup.slice_whole.r, dup.cell, dup.differing, copy_assoc)
+  = del * id by simp(+nodefs, +nobound, slice_whole.r_def, copy_del_l, copy_del_r, same_self, drop.slice_whole.l, pick_yes, drop.cell, drop.differing)
+# cell(along(axes(whole), x, y), z) = cell(give(x, y), z)
+rewrite step.along_whole : whole * id * id * id ; axes * id * id * id ; along * id ; cell
+  = give * id ; cell by simp(+nodefs, +nobound, copy_del_l, cell_along, slice_whole, get_whole, dup.axes, dup.whole)
+# along_whole.l(x, y) = along(axes(whole), x, y)
+def along_whole.l = whole * id * id ; axes * id * id ; along
+rewrite dup.along_whole.l : along_whole.l ; copy
+  = copy * copy ; id * sw * id ; along_whole.l * along_whole.l by simp(+nodefs, +nobound, along_whole.l_def, dup.along, dup.axes, dup.whole)
+rewrite drop.along_whole.l : along_whole.l ; del
+  = del * del by simp(+nodefs, along_whole.l_def, drop.along, drop.axes, drop.whole)
+# along_whole.r(x, y) = give(x, y)
+def along_whole.r = give
+rewrite dup.along_whole.r : along_whole.r ; copy
+  = copy * copy ; id * sw * id ; along_whole.r * along_whole.r by simp(+nodefs, +nobound, along_whole.r_def, dup.give)
+rewrite drop.along_whole.r : along_whole.r ; del
+  = del * del by simp(+nodefs, along_whole.r_def, drop.give)
+# cell(along_whole.l(x, y), z) = cell(along_whole.r(x, y), z)
+rewrite step.along_whole.both : along_whole.l * id ; cell
+  = along_whole.r * id ; cell by simp(+nodefs, +nobound, along_whole.l_def, along_whole.r_def, step.along_whole)
+# along(axes(whole), x, y) = give(x, y)
+rewrite along_whole : whole * id * id ; axes * id * id ; along
+  = copy * copy ; id * sw * id ; along_whole.l * along_whole.r ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, along_whole.l_def, copy_del_r, drop.along_whole.r, cells_make)
+  = copy * copy ; id * sw * id ; along_whole.r * copy * copy ; id * id * sw * id ; id * copy.turned * copy.turned * copy.turned * copy.turned ; id * id * id * sw[1, 2, 4, 0, 3] * id ; id * copy * along_whole.r * along_whole.r * copy * along_whole.r ; id * id * sw * sw * id * id ; id * copy * id * copy.turned * copy * id * copy.turned * id ; id * id * sw[4, 3, 8, 1, 0, 5, 6, 2, 7] * id ; id * along_whole.l * along_whole.r * id * along_whole.l * id * along_whole.l * id ; id * id * id * id * id * id * sw ; id * differing * id * differing * id * id ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.along_whole.l, dup.along_whole.r, step.along_whole.both, copy_assoc)
+  = copy * copy ; id * sw * id ; copy * copy * copy.crossed * copy.crossed ; id * id * sw * sw[1, 3, 0, 2] ; copy * along_whole.r * copy * along_whole.r * copy.crossed * copy.crossed ; id * sw[1, 2, 0] * id * id * sw[1, 3, 0, 2] ; copy * id * copy * along_whole.l * id * along_whole.r * along_whole.l ; id * id * sw[2, 0, 1] * id * id * id * id ; copy * along_whole.l * id * copy * differing * id * id ; id * sw[3, 1, 2, 0] * id * id * id * id ; along_whole.r * differing * along_whole.r * id * id * id ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy ; id * sw * id ; along_whole.r * copy * copy ; id * id * sw * id ; id * along_whole.l * copy * copy ; id * id * id * sw * id ; id * id * along_whole.r * copy * copy ; id * id * id * id * sw * id ; id * differing * along_whole.r * along_whole.l ; cell * id * id ; copy * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.along_whole.l, dup.along_whole.r, dup.cell, dup.differing, copy_assoc)
+  = give by simp(+nodefs, +nobound, along_whole.r_def, copy_del_l, copy_del_r, same_self, drop.along_whole.l, pick_yes, drop.cell, drop.give, drop.differing)
+# cell(slice(nest(x, y), z, w), v) = cell(slice(y, get(x, z), slice(x, z, w)), v)
+rewrite step.slice_nest : nest * id * id * id ; slice * id ; cell
+  = id * id * sw * id ; copy.turned * id * id * copy * id ; id * sw[1, 2, 0] * id * sw ; id * id * id * get * id * id ; id * sw * sw * id ; id * id * put * id ; sw * id * id ; id * put ; cell by simp(+nodefs, +nobound, cell_slice, copy.turned_is, put_nest, copy_assoc)
+  = sw * id * id * id ; id * copy * copy * id * id ; id * id * sw * id * id * id ; id * get * slice * id ; slice * id ; cell by simp(+nodefs, +nobound, copy.turned_def, cell_slice, copy_assoc)
+# slice_nest.l(x, y, z, w) = slice(nest(x, y), z, w)
+def slice_nest.l = nest * id * id ; slice
+rewrite dup.slice_nest.l : slice_nest.l ; copy
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_nest.l * slice_nest.l by simp(+nodefs, +nobound, slice_nest.l_def, dup.nest, dup.slice)
+rewrite drop.slice_nest.l : slice_nest.l ; del
+  = del * del * del * del by simp(+nodefs, slice_nest.l_def, drop.slice, drop.nest)
+# slice_nest.r(x, y, z, w) = slice(y, get(x, z), slice(x, z, w))
+def slice_nest.r = sw * id * id ; id * copy * copy * id ; id * id * sw * id * id ; id * get * slice ; slice
+rewrite dup.slice_nest.r : slice_nest.r ; copy
+  = sw * id * id ; copy * copy * copy * copy ; id * sw * sw[1, 3, 0, 2] * id ; id * copy * id * copy * id * slice ; id * id * sw[2, 0, 1] * id * id * id ; id * get * copy.turned * id * copy.turned * id * id ; id * id * sw[1, 4, 5, 2, 0, 3] * id ; id * id * slice * id * get * id ; slice * slice by simp(+nodefs, +nobound, slice_nest.r_def, copy.turned_is, dup.get, dup.slice, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_nest.r * slice_nest.r by simp(+nodefs, +nobound, copy.turned_def, slice_nest.r_def, copy_assoc)
+rewrite drop.slice_nest.r : slice_nest.r ; del
+  = del * del * del * del by simp(+nodefs, slice_nest.r_def, drop.slice, drop.get, copy_del_l)
+# cell(slice_nest.l(x, y, z, w), v) = cell(slice_nest.r(x, y, z, w), v)
+rewrite step.slice_nest.both : slice_nest.l * id ; cell
+  = slice_nest.r * id ; cell by simp(+nodefs, +nobound, slice_nest.l_def, slice_nest.r_def, step.slice_nest)
+# slice(nest(x, y), z, w) = slice(y, get(x, z), slice(x, z, w))
+rewrite slice_nest : nest * id * id ; slice
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_nest.l * slice_nest.r ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, slice_nest.l_def, copy_del_r, drop.slice_nest.r, cells_make)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_nest.r * copy * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * sw * id ; id * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned ; id * id * sw * id * sw[1, 7, 0, 2, 4, 8, 10, 6, 3, 5, 9] * id ; id * copy * copy * slice_nest.r * copy * slice_nest.r * copy * slice_nest.r ; id * id * sw * sw[1, 2, 0] * sw[2, 0, 1] * id * id ; id * copy * copy * copy.turned * id * copy * copy.turned * copy * copy.turned * id * copy.turned * id ; id * id * sw[1, 6, 10, 4, 9, 13, 16, 5, 0, 2, 7, 11, 14, 3, 8, 12, 15] * id ; id * slice_nest.l * slice_nest.r * id * slice_nest.l * id * slice_nest.l * id ; id * differing * id * differing * id * id ; id * id * id * id * sw ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.slice_nest.l, dup.slice_nest.r, step.slice_nest.both, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 5, 2, 4] * id ; copy * copy * copy * copy.crossed * copy * copy.crossed * copy.crossed * copy.crossed ; id * sw * id * sw[1, 5, 0, 4, 2, 3] * sw[1, 3, 5, 0, 2, 4] ; copy * copy * slice_nest.r * copy * copy * copy.crossed * slice_nest.r * copy.crossed * copy.crossed * copy.crossed ; id * sw[1, 4, 3, 6, 0, 2, 5] * id * sw[2, 0, 3, 5, 7, 1, 4, 6] * id ; copy * copy * copy * id * copy * slice_nest.l * id * slice_nest.l * slice_nest.r ; id * sw * id * sw[1, 4, 2, 0, 3] * id * id * id * id ; copy * copy * slice_nest.l * id * copy * copy * differing * id * id ; id * sw[1, 5, 7, 3, 4, 0, 2, 6] * id * id * id * id ; slice_nest.r * differing * slice_nest.r * id * id * id ; cell * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; slice_nest.r * copy * copy * copy * copy ; id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * slice_nest.l * copy * copy * copy * copy ; id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * slice_nest.r * copy * copy * copy * copy ; id * id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * differing * slice_nest.r * slice_nest.l ; cell * id * id ; copy * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.slice_nest.l, dup.slice_nest.r, dup.cell, dup.differing, copy_assoc)
+  = sw * id * id ; id * copy * copy * id ; id * id * sw * id * id ; id * get * slice ; slice by simp(+nodefs, +nobound, slice_nest.r_def, copy_del_l, copy_del_r, same_self, drop.slice_nest.l, pick_yes, drop.cell, drop.get, drop.slice, drop.differing, copy_assoc)
+# cell(along(x, working(y, z), w), v) = cell(along(nest(x, y), z, w), v)
+rewrite step.along_working : id * working * id * id ; along * id ; cell
+  = sw[2, 1, 0] * id * id ; id * copy * copy * id * copy ; sw * sw[1, 4, 0, 3, 2] * id ; id * id * copy.turned * copy.turned * id * id * get ; sw * sw[1, 3, 0, 2] * sw * id ; id * id * get * slice * get ; id * slice * id ; give * id ; cell by simp(+nodefs, +nobound, cell_along, copy.turned_is, give_working, dup.get, copy_assoc)
+  = nest * id * id * id ; along * id ; cell by simp(+nodefs, +nobound, copy.turned_def, cell_along, get_nest, slice_nest, dup.nest, copy_assoc)
+# along_working.l(x, y, z, w) = along(x, working(y, z), w)
+def along_working.l = id * working * id ; along
+rewrite dup.along_working.l : along_working.l ; copy
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_working.l * along_working.l by simp(+nodefs, +nobound, along_working.l_def, dup.along, dup.working)
+rewrite drop.along_working.l : along_working.l ; del
+  = del * del * del * del by simp(+nodefs, along_working.l_def, drop.along, drop.working)
+# along_working.r(x, y, z, w) = along(nest(x, y), z, w)
+def along_working.r = nest * id * id ; along
+rewrite dup.along_working.r : along_working.r ; copy
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_working.r * along_working.r by simp(+nodefs, +nobound, along_working.r_def, dup.along, dup.nest)
+rewrite drop.along_working.r : along_working.r ; del
+  = del * del * del * del by simp(+nodefs, along_working.r_def, drop.along, drop.nest)
+# cell(along_working.l(x, y, z, w), v) = cell(along_working.r(x, y, z, w), v)
+rewrite step.along_working.both : along_working.l * id ; cell
+  = along_working.r * id ; cell by simp(+nodefs, +nobound, along_working.l_def, along_working.r_def, step.along_working)
+# along(x, working(y, z), w) = along(nest(x, y), z, w)
+rewrite along_working : id * working * id ; along
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_working.l * along_working.r ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, along_working.l_def, copy_del_r, drop.along_working.r, cells_make)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_working.r * copy * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * sw * id ; id * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned ; id * id * sw * id * sw[1, 7, 0, 2, 4, 8, 10, 6, 3, 5, 9] * id ; id * copy * copy * along_working.r * copy * along_working.r * copy * along_working.r ; id * id * sw * sw[1, 2, 0] * sw[2, 0, 1] * id * id ; id * copy * copy * copy.turned * id * copy * copy.turned * copy * copy.turned * id * copy.turned * id ; id * id * sw[1, 6, 10, 4, 9, 13, 16, 5, 0, 2, 7, 11, 14, 3, 8, 12, 15] * id ; id * along_working.l * along_working.r * id * along_working.l * id * along_working.l * id ; id * differing * id * differing * id * id ; id * id * id * id * sw ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.along_working.l, dup.along_working.r, step.along_working.both, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 5, 2, 4] * id ; copy * copy * copy * copy.crossed * copy * copy.crossed * copy.crossed * copy.crossed ; id * sw * id * sw[1, 5, 0, 4, 2, 3] * sw[1, 3, 5, 0, 2, 4] ; copy * copy * along_working.r * copy * copy * copy.crossed * along_working.r * copy.crossed * copy.crossed * copy.crossed ; id * sw[1, 4, 3, 6, 0, 2, 5] * id * sw[2, 0, 3, 5, 7, 1, 4, 6] * id ; copy * copy * copy * id * copy * along_working.l * id * along_working.l * along_working.r ; id * sw * id * sw[1, 4, 2, 0, 3] * id * id * id * id ; copy * copy * along_working.l * id * copy * copy * differing * id * id ; id * sw[1, 5, 7, 3, 4, 0, 2, 6] * id * id * id * id ; along_working.r * differing * along_working.r * id * id * id ; cell * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; along_working.r * copy * copy * copy * copy ; id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * along_working.l * copy * copy * copy * copy ; id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * along_working.r * copy * copy * copy * copy ; id * id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * differing * along_working.r * along_working.l ; cell * id * id ; copy * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.along_working.l, dup.along_working.r, dup.cell, dup.differing, copy_assoc)
+  = nest * id * id ; along by simp(+nodefs, +nobound, along_working.r_def, copy_del_l, copy_del_r, same_self, drop.along_working.l, pick_yes, drop.along, drop.cell, drop.nest, drop.differing)
+# get(nest(axes(x), axes(y)), put(nest(axes(x), axes(y)), z, w)) = z
+rewrite nest_read : copy * copy * id * id ; id * sw * id * id * id ; axes * axes * axes * axes * id * id ; nest * nest * id * id ; id * put ; get
+  = copy * copy * id * copy ; id * sw[1, 2, 0] * id * id * id ; copy * axes * axes * axes * id * id * id ; id * sw * id * sw * id * id ; axes * id * axes * id * id * get * id ; sw * id * id * id * id * id ; id * id * id * put * id ; id * id * put ; id * get ; get by simp(+nodefs, +nobound, put_nest, get_nest, dup.axes, copy_assoc)
+  = del * del * id * del by simp(+nodefs, +nobound, copy_del_l, axes_read, drop.axes, drop.get)
+# put(nest(axes(x), axes(y)), get(nest(axes(x), axes(y)), z), z) = z
+rewrite nest_back : copy * copy * copy ; id * sw * id * id * id ; axes * axes * axes * axes * id * id ; nest * nest * id * id ; id * get * id ; put
+  = copy * copy * copy ; id * sw * id * id * id ; axes * axes * copy.turned * axes * id * copy ; id * id * sw[1, 2, 0] * id * id * id ; id * id * axes * id * axes * id * id * id ; id * id * sw * sw * id * id ; id * id * id * get * get * id ; id * id * get * id * id ; id * put * id ; put by simp(+nodefs, +nobound, copy.turned_is, get_nest, put_nest, dup.axes, copy_assoc)
+  = copy * copy * copy ; id * sw[1, 2, 0] * id * id ; axes * axes * axes * axes * id * id ; id * id * id * get * id ; id * id * id * copy * id ; id * id * get * id * id ; id * put * id ; put by simp(+nodefs, +nobound, copy.turned_def, dup.axes, dup.get, copy_assoc)
+  = del * del * id by simp(+nodefs, +nobound, axes_back)
+# cell(across(nest(x, y), z), w) = cell(across(x, across(y, z)), w)
+rewrite step.across_nest : nest * id * id ; across * id ; cell
+  = id * across * id ; across * id ; cell by simp(+nodefs, +nobound, cell_across, get_nest)
+# across_nest.l(x, y, z) = across(nest(x, y), z)
+def across_nest.l = nest * id ; across
+rewrite dup.across_nest.l : across_nest.l ; copy
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; across_nest.l * across_nest.l by simp(+nodefs, +nobound, across_nest.l_def, dup.across, dup.nest)
+rewrite drop.across_nest.l : across_nest.l ; del
+  = del * del * del by simp(+nodefs, across_nest.l_def, drop.across, drop.nest)
+# across_nest.r(x, y, z) = across(x, across(y, z))
+def across_nest.r = id * across ; across
+rewrite dup.across_nest.r : across_nest.r ; copy
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; across_nest.r * across_nest.r by simp(+nodefs, +nobound, across_nest.r_def, dup.across)
+rewrite drop.across_nest.r : across_nest.r ; del
+  = del * del * del by simp(+nodefs, across_nest.r_def, drop.across)
+# cell(across_nest.l(x, y, z), w) = cell(across_nest.r(x, y, z), w)
+rewrite step.across_nest.both : across_nest.l * id ; cell
+  = across_nest.r * id ; cell by simp(+nodefs, +nobound, across_nest.l_def, across_nest.r_def, step.across_nest)
+# across(nest(x, y), z) = across(x, across(y, z))
+rewrite across_nest : nest * id ; across
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; across_nest.l * across_nest.r ; copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, across_nest.l_def, copy_del_r, drop.across_nest.r, cells_make)
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; across_nest.r * copy * copy * copy ; id * id * sw * sw * id ; id * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned * copy.turned ; id * id * sw * id * sw[3, 0, 4, 6, 2, 1, 5] * id ; id * copy * copy * across_nest.r * across_nest.r * copy * across_nest.r ; id * id * sw * sw * sw * id * id ; id * copy * copy * copy.turned * id * copy.turned * copy * id * copy.turned * id ; id * id * sw[1, 8, 4, 7, 12, 5, 0, 2, 9, 10, 3, 6, 11] * id ; id * across_nest.l * across_nest.r * id * across_nest.l * id * across_nest.l * id ; id * differing * id * differing * id * id ; cell * cell * id * id ; id * id * sw ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.across_nest.l, dup.across_nest.r, step.across_nest.both, copy_assoc)
+  = copy * copy * copy ; id * sw * sw * id ; copy * copy * copy.crossed * copy * copy.crossed * copy.crossed ; id * id * sw[1, 5, 0, 4, 2, 3] * sw[1, 3, 0, 2] ; copy * across_nest.r * copy * copy * copy.crossed * across_nest.r * copy.crossed * copy.crossed ; id * sw[2, 1, 4, 0, 3] * id * sw[2, 1, 4, 6, 0, 3, 5] ; copy * copy * id * copy * across_nest.l * id * across_nest.r * across_nest.l ; id * sw * id * sw[2, 0, 1] * id * id * id * id ; copy * copy * across_nest.l * id * copy * differing * id * id ; id * sw[1, 5, 3, 4, 0, 2] * id * id * id * id ; across_nest.r * differing * across_nest.r * id * id * id ; cell * cell * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; across_nest.r * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * across_nest.l * copy * copy * copy ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * across_nest.r * copy * copy * copy ; id * id * id * id * sw[1, 3, 0, 2] * id ; id * differing * across_nest.r * across_nest.l ; cell * id * id ; copy * id * id ; same * id * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.across_nest.l, dup.across_nest.r, dup.cell, dup.differing, copy_assoc)
+  = id * across ; across by simp(+nodefs, +nobound, across_nest.r_def, copy_del_l, copy_del_r, same_self, drop.across_nest.l, pick_yes, drop.across, drop.cell, drop.differing)

@@ -1,0 +1,77 @@
+import primes.primitive_sets.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.primitive : primitive ; copy = copy ; primitive * primitive
+rule drop.primitive : primitive ; del = del
+
+# join(paths(mangoldt), leaves) = ones
+rule all_arrive : mangoldt * leaves ; paths * id ; join
+  = ones
+
+# high(join(sum(unit, below), mangoldt), below) = below
+rule one_step_more : unit * below * mangoldt * below ; sum * id * id ; join * id ; high
+  = below
+
+# high(sum(unit, join(sum(unit, below), mangoldt)), sum(unit, below)) = sum(unit, below)
+rule walks_step : unit * unit * below * mangoldt * unit * below ; id * sum * id * sum ; id * join * id ; sum * id ; high
+  = unit * below ; sum
+
+# high(paths(mangoldt), sum(unit, below)) = sum(unit, below)
+rule walks_below : mangoldt * unit * below ; paths * sum ; high
+  = unit * below ; sum
+
+# high(join(paths(mangoldt), mangoldt), join(sum(unit, below), mangoldt)) = join(sum(unit, below), mangoldt)
+rule walks_part : mangoldt * mangoldt * unit * below * mangoldt ; paths * id * sum * id ; join * join ; high
+  = unit * below * mangoldt ; sum * id ; join
+
+# high(join(paths(mangoldt), mangoldt), below) = below
+rule steps_below : mangoldt * mangoldt * below ; paths * id * id ; join * id ; high
+  = below
+
+# on(primitive(x)) = primitive(x)
+rule primitive_on : primitive ; on
+  = primitive
+
+# join(primitive(x), join(below, primitive(x))) = nothing
+rule primitive_apart : below * copy ; sw * id ; primitive * id * primitive ; id * join ; join
+  = nothing * del
+
+# high(join(z, join(join(paths(mangoldt), mangoldt), y)), join(z, join(below, y))) = join(z, join(below, y))
+rule primitive_less : mangoldt * mangoldt * copy * below * copy ; id * sw * sw[2, 0, 1] * id ; paths * id * id * id * id * join ; sw * id * id * id * id ; id * join * id * join ; id * join * id ; join * id ; high
+  = id * below * id ; id * join ; join
+
+# join(primitive(x), join(join(paths(mangoldt), mangoldt), primitive(x))) = nothing
+rule primitive_steps : copy * mangoldt * mangoldt ; id * sw * id ; primitive * paths * primitive * id ; id * id * sw ; id * join * id ; id * join ; join
+  = nothing * del
+
+# apart(primitive(x), mangoldt) = primitive(x)
+rule primitive_is_apart : primitive * mangoldt ; apart
+  = primitive
+
+# kept(nu, mangoldt) = nu
+rule nu_is_kept : nu * mangoldt ; kept
+  = nu
+
+# join(join(nu, join(primitive(x), paths(mangoldt))), leaves) = join(join(nu, primitive(x)), ones)
+rule passes : nu * primitive * mangoldt * leaves ; id * id * paths * id ; id * join * id ; join * id ; join
+  = nu * primitive * ones ; join * id ; join
+
+# high(join(join(nu, primitive(x)), ones), corner) = corner
+rule primitive_flow : nu * primitive * ones * corner ; join * id * id ; join * id ; high
+  = corner * del
+
+# high(join(join(join(weight, from(x)), primitive(y)), ones), join(loss(x), join(join(nu, primitive(y)), ones))) = join(loss(x), join(join(nu, primitive(y)), ones))
+rule scaled : ones * weight * nu * copy * ones * copy ; id * id * sw * sw[2, 0, 1] * id ; id * id * from * id * primitive * loss * id * primitive ; id * id * id * sw[1, 2, 0] * sw ; id * join * id * id * join * id ; id * join * id * join ; sw * id * id ; join * join ; high
+  = loss * nu * ones * primitive ; id * id * sw ; id * join * id ; id * join ; join
+
+# high(join(loss(x), join(join(nu, primitive(y)), ones)), loss(x)) = loss(x)
+rule scaled_flow : nu * copy * ones * primitive ; sw * sw[2, 1, 0] ; loss * join * id * loss ; id * join * id ; join * id ; high
+  = loss * del
+
+# high(join(join(join(weight, from(x)), primitive(y)), ones), loss(x)) = loss(x)
+rule bounded : weight * copy * ones * primitive ; id * id * sw[2, 1, 0] ; id * from * id * id * loss ; join * id * id * id ; join * id * id ; join * id ; high
+  = loss * del
+
+# high(join(join(join(weight, from(far(x))), primitive(y)), ones), sum(corner, positive(x))) = sum(corner, positive(x))
+rule erdos_1196 : weight * ones * corner * copy * primitive ; id * id * sw * sw ; id * id * far * id * id * positive ; id * sw * sw * id ; id * from * id * id * sum ; join * id * id * id ; id * sw * id ; join * id * id ; join * id ; high
+  = sw ; corner * del * positive ; sum

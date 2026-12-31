@@ -1,0 +1,87 @@
+# Arrays with any number of axes. An array is a value at each place, and a place is one wire, however many axes it has: a number, a pair, a list.
+#
+# Chyp has no diagrams with n wires for a variable n, so the number of axes is never seen in a diagram. A choice of axes is a lens on places: get(X, P) is where P is
+# along the axes X, and put(X, Q, P) goes to Q along them and stays where it was along the others. axes(X) is a choice that gives back exactly what was put.
+#
+# There is one notion, a change of places: cell(move(S, A), P) = cell(A, via(S, P)). To transpose, reverse, reshape, drop, repeat and take a row are changes of
+# places. So one theorem says for all of them that they can change order with what is done cell by cell (move_every, move_with).
+#
+#   with(filled(K), A, B)   the operation K, cell by cell      onto(S, T)   T, and then S
+#   across(X, A)     A, repeated along all axes but X (broadcast, or scalar extension)
+#   slice(X, P, A)   the part of A along the axes X that goes through the place P
+import algebra.folds.given
+import lenses.laws.given
+
+gen cell : 2 -> 1
+gen filled : 1 -> 1
+gen every : 2 -> 1
+gen give : 2 -> 1
+gen move : 2 -> 1
+gen via : 2 -> 1
+gen unmoved : 0 -> 1
+gen onto : 2 -> 1
+gen reader : 1 -> 1
+gen writer : 2 -> 1
+gen axes : 1 -> 1
+gen differing : 2 -> 1
+gen apart : 2 -> 1
+
+# ------------------------------------------------------------ definitions
+# across(x, y) = move(reader(x), y)
+def across = reader * id ; move
+# slice(x, y, z) = move(writer(x, y), z)
+def slice = writer * id ; move
+
+# ------------------------------------------------------------ axioms
+# cell(with(x, y, z), w) = with(cell(x, w), cell(y, w), cell(z, w))
+rule cell_with : with * id ; cell = id * id * id * copy ; id * sw[2, 0, 1] * id ; cell * id * id * copy ; id * id * sw * id ; id * cell * cell ; with
+# cell(filled(x), y) = x
+rule cell_filled : filled * id ; cell = id * del
+# cell(every(x, y), z) = give(x, cell(y, z))
+rule cell_every : every * id ; cell = id * cell ; give
+# cell(move(x, y), z) = cell(y, via(x, z))
+rule cell_move : move * id ; cell = sw * id ; id * via ; cell
+# via(unmoved, x) = x
+rule via_unmoved : unmoved * id ; via = id
+# via(onto(x, y), z) = via(x, via(y, z))
+rule via_onto : onto * id ; via = id * via ; via
+# via(reader(x), y) = get(x, y)
+rule via_reader : reader * id ; via = get
+# via(writer(x, y), z) = put(x, z, y)
+rule via_writer : writer * id ; via = id * sw ; put
+# get(axes(x), put(axes(x), y, z)) = y
+rule axes_read : copy * id * id ; axes * axes * id * id ; id * put ; get = del * id * del
+# put(axes(x), get(axes(x), y), y) = y
+rule axes_back : copy * copy ; axes * axes * id * id ; id * get * id ; put = del * id
+# pick(same(cell(x, differing(x, y)), cell(y, differing(x, y))), y, x) = x
+rule cells_make : copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differing * id * copy * copy ; id * id * id * id * sw * id ; cell * id * differing * id * id ; id * cell * id * id ; id * id * sw ; same * id * id ; pick = id * del
+# pick(same(at(x, apart(x, y)), at(y, apart(x, y))), y, x) = x
+rule places_make : copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * apart * id * copy * copy ; id * id * id * id * sw * id ; at * id * apart * id * id ; id * at * id * id ; id * id * sw ; same * id * id ; pick = id * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.cell : cell ; copy = copy * copy ; sw[0, 2, 1, 3] ; cell * cell
+rule drop.cell : cell ; del = del * del
+rule dup.filled : filled ; copy = copy ; filled * filled
+rule drop.filled : filled ; del = del
+rule dup.every : every ; copy = copy * copy ; sw[0, 2, 1, 3] ; every * every
+rule drop.every : every ; del = del * del
+rule dup.give : give ; copy = copy * copy ; sw[0, 2, 1, 3] ; give * give
+rule drop.give : give ; del = del * del
+rule dup.move : move ; copy = copy * copy ; sw[0, 2, 1, 3] ; move * move
+rule drop.move : move ; del = del * del
+rule dup.via : via ; copy = copy * copy ; sw[0, 2, 1, 3] ; via * via
+rule drop.via : via ; del = del * del
+rule dup.unmoved : unmoved ; copy = unmoved * unmoved
+rule drop.unmoved : unmoved ; del = id0
+rule dup.onto : onto ; copy = copy * copy ; sw[0, 2, 1, 3] ; onto * onto
+rule drop.onto : onto ; del = del * del
+rule dup.reader : reader ; copy = copy ; reader * reader
+rule drop.reader : reader ; del = del
+rule dup.writer : writer ; copy = copy * copy ; sw[0, 2, 1, 3] ; writer * writer
+rule drop.writer : writer ; del = del * del
+rule dup.axes : axes ; copy = copy ; axes * axes
+rule drop.axes : axes ; del = del
+rule dup.differing : differing ; copy = copy * copy ; sw[0, 2, 1, 3] ; differing * differing
+rule drop.differing : differing ; del = del * del
+rule dup.apart : apart ; copy = copy * copy ; sw[0, 2, 1, 3] ; apart * apart
+rule drop.apart : apart ; del = del * del

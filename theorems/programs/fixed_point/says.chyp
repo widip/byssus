@@ -1,0 +1,63 @@
+import programs.fixed_point.given
+
+# computes(written(then_after(x, y))) = then(computes(written(x)), computes(written(y)))
+rule after_run : then_after ; written ; computes
+  = written * written ; computes * computes ; then
+
+# computes(written(side_by_side(x, y))) = fork(computes(written(x)), computes(written(y)))
+rule beside_run : side_by_side ; written ; computes
+  = written * written ; computes * computes ; fork
+
+# only(fork(written(x), same)) = fork(written(x), same)
+rule input_one : written * same ; fork ; only
+  = written * same ; fork
+
+# then(fork(written(x), same), right) = same
+rule input_right : written * same * right ; fork * id ; then
+  = same * del
+
+# then(fork(written(x), same), left) = written(x)
+rule input_left : written * same * left ; fork * id ; then
+  = written
+
+# then(fork(written(x), same), then(fork(left, left), pev)) = written(with_first(x, x))
+rule input_twin : written * same * left * left * pev ; fork * fork * id ; id * then ; then
+  = copy ; with_first ; written
+
+# computes(written(doubled(x))) = then(fork(then(fork(left, left), pev), right), computes(written(x)))
+rule doubled_run : doubled ; written ; computes
+  = left * left * pev * right * written ; fork * id * id * computes ; then * id * id ; fork * id ; then
+
+# computes(written(fixed(x))) = then(fork(written(doubled(x)), same), computes(written(doubled(x))))
+rule fixed_open : fixed ; written ; computes
+  = copy * same ; id * sw ; doubled * id * doubled ; written * id * written ; fork * computes ; then
+
+# then(fork(written(doubled(x)), same), fork(then(fork(left, left), pev), right)) = fork(written(fixed(x)), same)
+rule fixed_input : doubled * same * left * left * pev * right ; written * id * fork * id * id ; fork * then * id ; id * fork ; then
+  = fixed * same ; written * id ; fork
+
+# computes(written(fixed(x))) = then(fork(written(fixed(x)), same), computes(written(x)))
+rule kleene_second : fixed ; written ; computes
+  = same * copy ; sw * id ; fixed * id * written ; written * id * computes ; fork * id ; then
+
+# computes(written(turning(x))) = then(fork(then(left, computes(written(x))), right), run)
+rule turning_run : turning ; written ; computes
+  = left * written * right * run ; id * computes * id * id ; then * id * id ; fork * id ; then
+
+# then(fork(written(x), same), fork(then(left, y), right)) = fork(then(written(x), y), same)
+rule turning_input : written * same * left * right * id ; id * id * id * sw ; fork * then * id ; id * fork ; then
+  = written * id * same ; then * id ; fork
+
+# computes(written(moved(x))) = computes(then(written(moved(x)), computes(written(x))))
+rule fixed_points : moved ; written ; computes
+  = copy ; moved * written ; written * computes ; then ; computes
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.doubled : doubled ; copy = copy ; doubled * doubled
+rule drop.doubled : doubled ; del = del
+rule dup.fixed : fixed ; copy = copy ; fixed * fixed
+rule drop.fixed : fixed ; del = del
+rule dup.turning : turning ; copy = copy ; turning * turning
+rule drop.turning : turning ; del = del
+rule dup.moved : moved ; copy = copy ; moved * moved
+rule drop.moved : moved ; del = del

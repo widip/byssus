@@ -156,7 +156,7 @@ computed address, 14 are too large or carry large tables, and 7 have an instruct
 | | |
 |---|---|
 | **Proved**, step by step, from the rules | An optimized, specialized or looped program equals its source, when byssus writes a `_proof.chyp` for it. The choice of each instruction in `compile` |
-| **Tested**, not proved | The rules that proofs start from: `check` tries nearly all of them, each on about 2,000 inputs, and names the few that it can't run; z3 proves many of those about numbers. Reading and writing assembly. How `compile` takes a program apart into instructions; registers, the stack and memory, though it reads its assembly back and compares it with the diagrams. `jit`, `--release`, `specialize --whole`, the file searcher and the native `byssus` |
+| **Tested**, not proved | The rules that proofs start from: `check` tries nearly all of them, each on about 2,000 inputs, and names the few that it can't run; z3 proves many of those about numbers. Reading and writing assembly. How `compile` takes a program apart into instructions; registers, the stack and memory, though for each program it compares its diagrams with the source, and its assembly with the diagrams. `jit`, `--release`, `specialize --whole`, the file searcher and the native `byssus` |
 | **Assumed** | The proof checker, Python, the assembler, Linux and the processor. What C libraries and other programs do. That a program stops, where a proof doesn't need it: proofs are equations |
 
 Eleven theorems stand in the library as rules without their proofs: seven about unification (`unify_laws.chyp`) and four about products of matrices

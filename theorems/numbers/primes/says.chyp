@@ -1,0 +1,65 @@
+import numbers.primes.given
+
+# mul(when(x, y, z, w), v) = when(x, y, mul(z, v), mul(w, v))
+rule when_mul : when * id ; mul
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * mul * mul ; when
+
+# mul(gcd(factor(n), x), y) = when(gcd(factor(n), x), n_1, y, mul(factor(n), y))
+rule prime_times : factor * id * id ; gcd * id ; mul
+  = n_1 * copy * id * copy ; sw * sw * id * id ; factor * id * id * factor * id * id ; id * sw * sw * id ; gcd * id * id * mul ; when
+
+# gcd(factor(n), mul(x, y)) = when(gcd(factor(n), x), n_1, gcd(factor(n), y), factor(n))
+rule euclid : factor * mul ; gcd
+  = n_1 * copy * id * id ; id * id * sw * id ; id * factor * id * copy * id ; id * id * id * id * sw ; id * gcd * factor * id * factor ; sw * id * id * id ; id * id * gcd * id ; when
+
+# gcd(factor(n), mul(x, y)) = lcm(gcd(factor(n), x), gcd(factor(n), y))
+rule euclid_lcm : factor * mul ; gcd
+  = copy * id * id ; id * sw * id ; factor * id * factor * id ; gcd * gcd ; lcm
+
+# gcd(factor(n), mul(x, x)) = gcd(factor(n), x)
+rule euclid_square : factor * copy ; id * mul ; gcd
+  = factor * id ; gcd
+
+# factor(factor(n)) = factor(n)
+rule factor_factor : factor ; factor
+  = factor
+
+# when(gcd(factor(n), factor(m)), n_1, x, when(factor(n), factor(m), x, y)) = x
+rule apart_or_same : n_1 * copy * copy * copy * id ; sw * sw * sw * id * id ; factor * id * factor * factor * id * factor * id * id ; id * sw * sw * id * id * id ; gcd * id * id * when ; when
+  = del * del * id * del
+
+# when(gcd(factor(n), factor(m)), n_1, z, when(factor(n), factor(m), x, y)) = when(gcd(factor(n), factor(m)), n_1, z, x)
+rule apart_or_same_in : n_1 * copy * copy * id * id * id ; sw * sw * sw * id * id ; factor * id * factor * factor * id * factor * id * id ; id * sw * sw * id * id * id ; gcd * id * id * when ; when
+  = id * id * sw[2, 0, 1] ; factor * factor * n_1 * del * id * id ; gcd * id * id * id ; when
+
+# when(factor(n), factor(m), x, gcd(factor(n), factor(m))) = when(factor(n), factor(m), x, n_1)
+rule same_or_apart : copy * copy * id ; id * sw * sw ; factor * factor * factor * id * factor ; id * id * sw * id ; id * id * id * gcd ; when
+  = factor * factor * n_1 * id ; id * id * sw ; when
+
+# when(x, y, x, gcd(x, y)) = gcd(x, y)
+rule gcd_if_same : copy * copy ; id * sw * id ; id * id * copy * id ; id * id * id * gcd ; when
+  = gcd
+
+# gcd(factor(n), factor(m)) = when(factor(n), factor(m), factor(n), n_1)
+rule two_primes : factor * factor ; gcd
+  = copy * n_1 * factor ; id * sw[2, 1, 0] ; factor * id * id * factor ; id * id * sw ; when
+
+# gcd(x, add(x, n_1)) = n_1
+rule next_apart : copy * n_1 ; id * add ; gcd
+  = n_1 * del
+
+# gcd(factor(add(x, n_1)), add(x, n_1)) = factor(add(x, n_1))
+rule next_factor : n_1 * copy * n_1 ; sw * id * id ; add * add ; factor * id ; gcd
+  = id * n_1 ; add ; factor
+
+# gcd(factor(add(x, n_1)), x) = n_1
+rule another_prime : n_1 * copy ; sw * id ; add * id ; factor * id ; gcd
+  = n_1 * del
+
+# when(factor(add(mul(factor(n), x), n_1)), factor(n), factor(n), n_1) = n_1
+rule new_prime_if : copy * n_1 * n_1 * id ; id * id * id * sw ; factor * copy * id * id * id ; sw * sw[2, 1, 0] * id ; factor * mul * id * factor * id ; id * add * id * id ; id * factor * id * id ; sw * id * id ; when
+  = n_1 * del * del
+
+# when(factor(add(mul(factor(n), x), n_1)), factor(n), y, z) = z
+rule new_prime : n_1 * copy * id * id * id ; sw * sw * id * id ; factor * id * id * factor * id * id ; id * sw * id * id * id ; mul * id * id * id * id ; add * id * id * id ; factor * id * id * id ; when
+  = del * del * del * id

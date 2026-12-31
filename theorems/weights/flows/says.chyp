@@ -1,0 +1,87 @@
+import weights.flows.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.kept : kept ; copy = copy * copy ; sw[0, 2, 1, 3] ; kept * kept
+rule drop.kept : kept ; del = del * del
+rule dup.again : again ; copy = copy * copy ; sw[0, 2, 1, 3] ; again * again
+rule drop.again : again ; del = del * del
+rule dup.apart : apart ; copy = copy * copy ; sw[0, 2, 1, 3] ; apart * apart
+rule drop.apart : apart ; del = del * del
+rule dup.others : others ; copy = copy * copy ; sw[0, 2, 1, 3] ; others * others
+rule drop.others : others ; del = del * del
+
+# sum(nothing, x) = x
+rule nothing_sum : nothing * id ; sum
+  = id
+
+# high(nothing, x) = x
+rule nothing_high : nothing * id ; high
+  = id
+
+# join(kept(x, y), y) = kept(x, y)
+rule kept_step : id * copy ; kept * id ; join
+  = kept
+
+# sum(apart(x, y), others(x, y)) = unit
+rule apart_others : copy * copy ; id * sw * id ; apart * others ; sum
+  = unit * del * del
+
+# join(apart(x, y), join(join(paths(y), y), apart(x, y))) = nothing
+rule apart_once : copy * copy ; id * sw * id ; apart * id * copy ; id * sw * id ; id * paths * id * copy ; id * id * sw * id ; id * join * apart ; id * join ; join
+  = nothing * del * del
+
+# sum(join(z, apart(x, y)), join(z, others(x, y))) = z
+rule split : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * apart * id * others ; join * join ; sum
+  = id * del * del
+
+# high(join(z, others(x, y)), z) = z
+rule others_less : copy * others ; id * sw ; join * id ; high
+  = id * del * del
+
+# high(sum(unit, join(paths(high(x, y)), x)), paths(high(x, y))) = paths(high(x, y))
+rule paths_grow_step : unit * copy * copy ; id * id * sw * id ; id * high * copy * id ; id * paths * id * high ; id * join * paths ; sum * id ; high
+  = high ; paths
+
+# high(paths(x), paths(high(x, y))) = paths(high(x, y))
+rule paths_grow : copy * id ; paths * high ; id * paths ; high
+  = high ; paths
+
+# high(paths(join(y, others(x, y))), paths(y)) = paths(y)
+rule paths_part : copy * id ; id * sw ; id * id * copy ; id * others * paths ; join * id ; paths * id ; high
+  = paths * del
+
+# high(join(w, join(join(paths(join(y, others(x, y))), y), v)), join(w, join(join(paths(y), y), v))) = join(w, join(join(paths(y), y), v))
+rule less_joined : copy * copy * id * copy ; id * sw * sw * id * id ; id * id * id * id * copy * id * id ; id * id * id * others * copy * id * id ; id * id * sw * id * id * id * id ; id * join * id * id * copy * id * id ; id * id * id * id * id * sw * id ; id * paths * id * id * paths * id * id * id ; id * id * sw * sw * id * id ; id * join * id * id * join * id ; id * id * sw * id * id ; id * join * id * join ; join * join ; high
+  = id * sw * id ; id * del * copy * id ; id * paths * id * id ; id * join * id ; id * join ; join
+
+# join(apart(x, y), join(join(paths(join(y, others(x, y))), y), apart(x, y))) = nothing
+rule none_back : copy * copy ; id * sw * id ; apart * copy * copy ; id * id * sw * id ; id * id * id * id * copy ; id * sw * sw * id ; id * id * others * id * copy ; id * id * id * sw * id ; id * join * id * apart ; id * paths * id * id ; id * join * id ; id * join ; join
+  = nothing * del * del
+
+# join(join(apart(x, y), paths(join(y, others(x, y)))), y) = join(join(apart(x, y), paths(join(y, others(x, y)))), join(y, others(x, y)))
+rule last_step : copy * copy ; id * sw * id ; apart * id * copy ; id * sw * id ; id * id * id * copy ; id * id * others * id ; id * join * id ; id * paths * id ; join * id ; join
+  = copy * copy ; id * sw * id ; apart * copy * copy ; id * id * sw * id ; id * id * id * id * copy ; id * sw * sw * id ; id * id * others * id * copy ; id * id * id * sw * id ; id * join * id * others ; id * paths * join ; join * id ; join
+
+# sum(apart(x, y), join(join(apart(x, y), paths(join(y, others(x, y)))), y)) = join(apart(x, y), paths(join(y, others(x, y))))
+rule apart_paths_open : copy * copy ; id * sw * id ; apart * copy * copy ; id * id * sw * id ; id * apart * id * copy ; id * id * sw * id ; id * id * id * id * copy ; id * id * id * others * id ; id * id * join * id ; id * id * paths * id ; id * join * id ; id * join ; sum
+  = copy * copy ; id * sw * id ; apart * id * copy ; id * sw * id ; id * id * others ; id * join ; id * paths ; join
+
+# high(join(apart(x, y), paths(y)), join(apart(x, y), paths(join(y, others(x, y))))) = join(apart(x, y), paths(join(y, others(x, y))))
+rule paths_apart : copy * copy ; id * sw * id ; apart * copy * copy ; id * id * sw * id ; id * id * paths * id * copy ; id * sw * sw * id ; join * apart * id * copy ; id * id * sw * id ; id * id * id * others ; id * id * join ; id * id * paths ; id * join ; high
+  = copy * copy ; id * sw * id ; apart * id * copy ; id * sw * id ; id * id * others ; id * join ; id * paths ; join
+
+# sum(join(kept(z, y), apart(x, y)), join(kept(z, y), join(y, others(x, y)))) = kept(z, y)
+rule kept_split : copy * copy * copy ; id * sw * sw * id ; kept * id * id * copy * id ; id * id * apart * copy * id ; id * sw * id * id * id ; join * kept * copy * id ; id * id * id * sw ; id * id * id * others ; id * id * join ; id * join ; sum
+  = kept * del
+
+# high(join(join(kept(z, y), apart(x, y)), paths(join(y, others(x, y)))), kept(z, y)) = kept(z, y)
+rule kept_paths : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; kept * id * id * copy * id ; id * id * sw * id * id ; id * apart * id * copy * id ; id * id * sw * sw ; join * id * id * id * copy ; id * id * sw[1, 2, 0] * id ; id * id * others * kept ; id * join * id ; id * paths * id ; join * id ; high
+  = kept * del
+
+# high(join(kept(z, y), join(apart(x, y), paths(y))), kept(z, y)) = kept(z, y)
+rule flow_once : copy * copy * id ; id * sw[1, 3, 0, 2] ; kept * id * id * copy ; id * id * sw * id ; id * apart * id * copy ; id * id * sw * id ; id * id * paths * kept ; id * join * id ; join * id ; high
+  = kept * del
+
+# high(join(join(kept(z, y), join(apart(x, y), paths(y))), w), join(kept(z, y), w)) = join(kept(z, y), w)
+rule flow_out : copy * copy * id * copy ; id * sw[1, 3, 0, 2] * id * id ; kept * id * id * copy * id * id ; id * id * sw * id * id * id ; id * apart * id * copy * id * id ; id * id * sw * id * id * id ; id * id * paths * kept * id * id ; id * id * id * sw * id ; id * join * id * join ; join * id * id ; join * id ; high
+  = kept * del * id ; join

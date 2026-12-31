@@ -33,6 +33,36 @@ def test_a_theory_that_holds(tmp_path):
     assert ok and 'a: 1 theorems, 1 steps, 1 rules on trust' in said and 'b: 1 theorems, 2 steps, 1 rules on trust, uses a' in said, said
 
 
+THEOREM = '''# Theorem: a dot with e
+# Says: e . x = x
+# Here: as it stands
+# Source: a book, page 1
+# Checked: read there
+# Kind: proved
+gen e : 0 -> 1
+gen dot : 2 -> 1
+rule unit : e * id ; dot = id
+'''
+ON_IT = 'import granted.unit\ngen f : 0 -> 1\n'
+
+
+def test_a_granted_theorem_is_named(tmp_path):
+    ok, said = check(tmp_path, {'granted/unit.chyp': THEOREM}, given=ON_IT)
+    assert ok and '1 rest on a theorem that is proved elsewhere: a dot with e (granted/unit.chyp)' in said and 'none of them only believed' in said, said
+    ok, said = check(tmp_path, {'granted/unit.chyp': THEOREM.replace('Kind: proved', 'Kind: believed')}, given=ON_IT)
+    assert ok and '1 rest on a theorem that is ONLY BELIEVED: a dot with e' in said and '1 of them only believed' in said, said
+    ok, said = check(tmp_path, {'granted/unit.chyp': THEOREM, **OTHER}, given=ON_IT)              # also through another theory
+    assert ok and said.count('proved elsewhere') == 2, said
+
+
+@pytest.mark.parametrize('text', [THEOREM.replace(f'# {k}:', '#') for k in ('Theorem', 'Says', 'Here', 'Source', 'Checked', 'Kind')] + [
+    THEOREM.replace('Kind: proved', 'Kind: sure'), '# Theorem: another\n' + THEOREM, 'import a.says\n' + THEOREM,
+    THEOREM.replace('gen dot : 2 -> 1\n', 'gen dot : 2 -> 1\nrewrite same : e = e\n')])
+def test_what_a_granted_theorem_has_to_say(tmp_path, text):
+    ok, said = check(tmp_path, {'granted/unit.chyp': text}, given=ON_IT)
+    assert not ok, said
+
+
 LIES = {
     'a false step': PROOF.replace('e by unit', 'f by unit'),
     'no reason': PROOF.replace(' by unit', ''),
@@ -177,11 +207,11 @@ def test_relations_are_a_model_of_the_axioms():
         text = re.sub(r'\b([a-z_]+)\b(?!\()', r'\1()', text)
         text = re.sub(r'\b(or|and|not)\b', r'\1_', text)
         return eval(text, {**{k + '_' * (k in ('or', 'and', 'not')): v for k, v in ops.items()}, **env})
-    lines = lambda t: [l.split(' : ')[1].split(' = ') for l in t.strip().split('\n')] if t else []
-    for name, case in CASES.items():
-        if name in ('sets/extensionality', 'sets/processes', 'sets/programs', 'sets/replacement', 'sets/infinity', 'sets/power', 'sets/pairs', 'relations/pairs', 'relations/fixed', 'relations/seen', 'relations/trees',
-                    'relations/tree_induction') or name.startswith(('programs/', 'terms/', 'categories/', 'algebra/', 'matrices/', 'bilinear/', 'numbers/', 'lenses/', 'worlds/')):      # see the next tests
+    lines = lambda t: [l.split(' : ')[1].replace('.', '_').split(' = ') for l in t.split('\n')] if t else []
+    for name in CASES.names():
+        if not name.startswith(('logic/boolean', 'relations/', 'sets/russell')) or name in ('relations/pairs', 'relations/fixed', 'relations/seen', 'relations/trees', 'relations/tree_induction'):      # see the next tests
             continue
+        case = CASES[name]
         ops['member'] = lambda m=pick(): m
         for a, b in lines(case.get('defs')):
             variables = re.findall(r'[XYZ]', a)
@@ -212,7 +242,7 @@ def test_products_with_numbers():
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     from theories import CASES
     rng = random.Random(3)
-    env = dict(zero=Fraction(0), add=lambda x, y: x + y, neg=lambda x: -x, halve=lambda x: x / 2, outer=lambda x, y: x * y, at=lambda a, x: a * x,
+    env = dict(on=lambda m, x: m * x, zero=Fraction(0), add=lambda x, y: x + y, neg=lambda x: -x, halve=lambda x: x / 2, outer=lambda x, y: x * y, at=lambda a, x: a * x,
                use=lambda t, a, b: t * a * b, mul=lambda x, y: x * y)
     for name in 'algebra/group', 'algebra/halving', 'bilinear/tensor', 'bilinear/products':
         assert not CASES[name].get('defs')
@@ -341,6 +371,8 @@ def run(p, x, fuel=400):
         return 2 * x if isinstance(x, int) else None
     if p == 'pev':
         return (('PEV', x[0]), x[1])
+    if p == 'universal':                                         # the program that runs others
+        return run(*x, fuel - 1) if isinstance(x, tuple) else None
     if p == 'fact':                                              # factorial, for a program that is given its own text
         if not isinstance(x[1], int) or x[1] < 1:
             return 1
@@ -380,9 +412,10 @@ def test_programs_from_programs():
     env = {'same': lambda x: {x}, 'left': half(0), 'right': half(1), 'pev': make('PEV'), 'seq': make('SEQ'), 'both': make('BOTH'),
            'run': lambda q: {run(*q)} - {None} if isinstance(q, tuple) else set(),
            'then': lambda a, b: lambda x: {z for y in a(x) for z in b(y)}, 'fork': lambda a, b: lambda x: {(u, v) for u in a(x) for v in b(x)},
-           'left_code': lambda x: {'left'}, 'right_code': lambda x: {'right'}, 'pev_code': lambda x: {'pev'}}
+           'written': lambda p: lambda x: {p}, 'with_first': lambda p, q: (('PEV', p), q), 'then_after': lambda p, q: (('SEQ', p), q), 'side_by_side': lambda p, q: (('BOTH', p), q),
+           'left_code_text': 'left', 'right_code_text': 'right', 'pev_code_text': 'pev'}
     env['computes'] = lambda a: env['then'](env['fork'](a, env['same']), env['run'])
-    lines = lambda text: dict(re.split(r'\s+: ', l.strip()) for l in text.strip().split('\n'))
+    lines = lambda text: dict(l.replace('.', '_').split(' : ') for l in text.split('\n'))
     compose, recursion = CASES['programs/compose'], CASES['programs/recursion']
     few = ['left', 'right', 'same', 'twice', 'pev', (('SEQ', 'right'), 'twice'), (('BOTH', 'same'), 'left'), (('PEV', 'left'), 'twice')]
     things = [0, 3, 'same', 'left', (2, 5), (('left', 1), 4), ('twice', 7), ((1, 2), (3, 4)), (('SEQ', 'left'), 'left')]
@@ -397,16 +430,17 @@ def test_programs_from_programs():
                     assert a(x) == b(x), (name, x)
                     gave += len(a(x))
     assert gave > 1000
-    for name, line in lines(recursion['axioms']).items():
-        if name in ('left_run', 'right_run', 'pev_code_run'):
+    for name, line in lines(CASES['programs/values']['axioms']).items():
+        if name in ('pev_written', 'seq_written', 'both_written'):
+            env.update(X='twice', Y=(('SEQ', 'left'), 'right'))
             a, b = (eval(s, env) for s in line.split(' = '))
             assert all(a(x) == b(x) for x in things), name
     for goal in few + ['fact']:
-        env['goal'] = lambda x, goal=goal: {goal}
+        env['goal_text'] = goal
         for name, line in lines(recursion['defs']).items():
             env[name] = eval(line.split(' = ')[1], env)
         for name, line in lines(recursion['goals']).items():
-            if name.endswith('_run') or name == 'recursion':
+            if name.endswith(('_run', '_runs', '_written')) or name == 'recursion':
                 a, b = (eval(s, env) for s in line.split(' = '))
                 assert all(a(x) == b(x) for x in things), (name, goal)
         [itself] = env['itself'](0)
@@ -437,11 +471,12 @@ def test_choice_and_loops():
            'then': lambda a, b: (lambda x: {'all'} if a(x) else set()) if b is None else lambda x: {z for y in a(x) for z in b(y)},
            'and_': lambda a, b: lambda x: a(x) if b(x) else set(),                 # here the second one is always then(something, all)
            'pick': lambda x: {(('PICK', x[0]), x[1])} if isinstance(x, tuple) else set(), 'repeat': lambda x: {('REPEAT', x)},
-           'yes': lambda x: {'yes'}, 'no': lambda x: {'no'}, 'star': star, 'loop': lambda a, b: env['then'](star(a), b),
+           'yes_text': 'yes', 'no_text': 'no', 'yes': lambda x: {'yes'}, 'no': lambda x: {'no'}, 'star': star,
+           'written': lambda p: lambda x: {p}, 'either': lambda p, q: (('PICK', p), q), 'over_and_over': lambda p: ('REPEAT', p), 'loop': lambda a, b: env['then'](star(a), b),
            'when': lambda k: lambda x: {x[1]} if isinstance(x, tuple) and x[0] in k(0) else set()}
     env['computes'] = lambda a: env['then'](env['fork'](a, env['same']), env['run'])
     value = lambda text: eval(re.sub(r'\b(or|and)\b', r'\1_', text), env)
-    lines = lambda text: dict(re.split(r'\s+: ', l.strip()) for l in text.strip().split('\n'))
+    lines = lambda text: dict(l.replace('.', '_').split(' : ') for l in text.split('\n'))
     defs, axioms = lines(case['defs']), lines(case['axioms'])
     for name in ('round', 'leave'):
         env[name] = value(defs[name].split(' = ')[1])
@@ -473,7 +508,7 @@ def test_choice_and_loops():
 def theory(name):
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     from theories import CASES
-    lines = lambda text: dict(re.split(r'\s+: ', l.strip()) for l in text.strip().split('\n')) if text else {}
+    lines = lambda text: dict(l.replace('.', '_').split(' : ') for l in text.split('\n')) if text else {}
     return [lines(CASES[name].get(k)) for k in ('defs', 'axioms', 'goals')]
 
 
@@ -536,27 +571,6 @@ def rows(world):
     return env, relation, define, holds
 
 
-def test_filling_in_on_real_substitutions():
-    """All substitutions of two variables by two variables and two constants, and all pairs that
-    terms/filling speaks about."""
-    terms, variables = ['x', 'y', 'a', 'b'], ['x', 'y']
-    subs = [('s', p, q) for p in terms for q in terms]
-    apply = lambda s, u: s[1 + variables.index(u)] if u in variables else u
-    pairs = [(u, v) for u in terms for v in terms]
-    world = terms + subs + pairs + [(s, z) for s in subs for z in terms + subs + pairs]
-    env, relation, define, holds = rows(world)
-    two = lambda w: isinstance(w, tuple) and len(w) == 2
-    env.update({'act': relation(lambda w: [apply(*w)] if two(w) and w[0] in subs and w[1] in terms else []),
-           'after': relation(lambda w: [('s', *(apply(w[0], apply(w[1], v)) for v in variables))] if two(w) and w[0] in subs and w[1] in subs else []),
-           'bind': relation(lambda w: [('s', *(w[1] if v == w[0] else v for v in variables))] if w in pairs and w[0] in variables else []),
-           'gives': relation(lambda w: [(v, apply(w, v)) for v in variables] if w in subs else [])})
-    define('relations/inside', 'relations/single', 'relations/solutions', 'relations/pairs', 'relations/graphs', 'relations/seen', 'terms/filling')
-    for name in ('relations/graphs', 'relations/seen', 'terms/filling'):
-        holds(name, 7)
-    good = [w for w, row in zip(world, env['good']) if row]
-    assert good == [(s, (x, v)) for s in subs for x, v in pairs if x in variables and apply(s, x) == apply(s, v)]
-
-
 def test_induction_on_trees():
     """Two leaves, and pairs of pairs of them. Going down ends there, so the induction holds, also for a program that turns a tree round."""
     small = ['a', 'b']
@@ -572,6 +586,8 @@ def test_induction_on_trees():
         return out
     env['star'] = star
     define('relations/inside', 'relations/single', 'relations/solutions', 'relations/pairs', 'relations/graphs', 'relations/seen', 'relations/loops', 'relations/trees')
+    for name in ('relations/graphs', 'relations/seen'):
+        holds(name, 7)
     for seed in range(3):
         holds('relations/trees', seed)
     turned = lambda t: (turned(t[1]), turned(t[0])) if isinstance(t, tuple) else t

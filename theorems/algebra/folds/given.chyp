@@ -1,0 +1,138 @@
+# Folds of any length, with any associative operation.
+#
+# An operation is a value: with(K, X, Y) is X and Y put together with the operation K, and K is any operation that is associative. A sequence is a function of
+# whole numbers, and also a value: at(F, I) is its value at I. fold(K, S, F, N) starts with S and puts at(F, 0), ..., at(F, N - 1) behind it, and folds(K, S, F) is
+# the sequence of all these, for every N: a scan. The number N is a wire, so one theorem holds for every length.
+# Some operations have more laws. turning(K) is any that is commutative, settled(K) any with X with X = X, and full(K) any that has a unit, unit(K). A map that takes
+# one operation into another is a value C: send(C, X) is its value at X, and it goes from source(C) to target(C). Operations and maps work on sequences place by place.
+#
+# follows(K, H, F, I) says that the sequence H does at I what a fold does: its next value is with(K, at(H, I), at(F, I)). Induction is an equation here (only_fold):
+# stray(K, H, F) is a place where H does not follow, if there is one. So a sequence that follows there is the fold. No operation needs an inverse, as the induction for sums in algebra/sums does.
+
+gen copy : 1 -> 2
+gen del : 1 -> 0
+gen with : 3 -> 1
+gen fold : 4 -> 1
+gen none : 0 -> 1
+gen next : 1 -> 1
+gen at : 2 -> 1
+gen pick : 3 -> 1
+gen stray : 3 -> 1
+gen folds : 3 -> 1
+gen same : 2 -> 1
+gen yes : 0 -> 1
+gen flat : 1 -> 1
+gen later : 1 -> 1
+gen plus : 2 -> 1
+gen past : 2 -> 1
+gen turning : 1 -> 1
+gen settled : 1 -> 1
+gen full : 1 -> 1
+gen unit : 1 -> 1
+gen send : 2 -> 1
+gen source : 1 -> 1
+gen target : 1 -> 1
+gen back : 2 -> 1
+gen backs : 3 -> 1
+
+# ------------------------------------------------------------ definitions
+# follows(x, y, z, w) = same(at(y, next(w)), with(x, at(y, w), at(z, w)))
+def follows = id * copy * id * copy ; sw * sw[2, 0, 1] * id ; id * id * next * id * id * copy ; id * sw * id * sw * id ; at * id * at * at ; id * with ; same
+
+# ------------------------------------------------------------ axioms
+# with(x, with(x, y, z), w) = with(x, y, with(x, z, w))
+rule with_group : copy * id * id * id ; id * with * id ; with = copy * id * id * id ; id * sw * id * id ; id * id * with ; with
+# fold(x, y, z, none) = y
+rule fold_none : id * id * none * id ; id * id * sw ; fold = del * id * del
+# fold(x, y, z, next(w)) = with(x, fold(x, y, z, w), at(z, w))
+rule fold_next : id * id * id * next ; fold = copy * id * copy * copy ; id * id * id * id * sw * id ; id * fold * at ; with
+# pick(follows(x, y, z, stray(x, y, z)), folds(x, at(y, none), z), y) = y
+rule only_fold : copy * none * copy * copy ; id * sw[2, 4, 0, 1, 3] * id ; id * id * id * copy * id * copy * copy ; id * id * id * id * sw[2, 4, 0, 1, 3] * id ; id * id * id * stray * id * id * copy * id ; id * id * id * id * id * sw * sw ; follows * id * at * id * id ; id * folds * id ; pick = del * id * del
+# same(x, x) = yes
+rule same_self : copy ; same = yes * del
+# pick(yes, x, y) = x
+rule pick_yes : yes * id * id ; pick = id * del
+# at(folds(x, y, z), w) = fold(x, y, z, w)
+rule at_folds : folds * id ; at = fold
+# at(flat(x), y) = x
+rule at_flat : flat * id ; at = id * del
+# at(later(x), y) = at(x, next(y))
+rule at_later : later * id ; at = id * next ; at
+# at(with(x, y, z), w) = with(at(x, w), at(y, w), at(z, w))
+rule at_with : with * id ; at = id * id * id * copy ; id * sw[2, 0, 1] * id ; at * id * id * copy ; id * id * sw * id ; id * at * at ; with
+# plus(x, none) = x
+rule plus_none : id * none ; plus = id
+# plus(x, next(y)) = next(plus(x, y))
+rule plus_next : id * next ; plus = plus ; next
+# at(past(x, y), z) = at(x, plus(y, z))
+rule at_past : past * id ; at = id * plus ; at
+# with(turning(x), y, z) = with(turning(x), z, y)
+rule turning_turns : turning * id * id ; with = id * sw ; turning * id * id ; with
+# with(settled(x), y, y) = y
+rule settled_same : settled * copy ; with = del * id
+# with(full(x), unit(x), y) = y
+rule unit_left : copy * id ; full * unit * id ; with = del * id
+# with(full(x), y, unit(x)) = y
+rule unit_right : copy * id ; id * sw ; full * id * unit ; with = del * id
+# send(x, with(source(x), y, z)) = with(target(x), send(x, y), send(x, z))
+rule send_with : copy * id * id ; id * source * id * id ; id * with ; send = copy * id * id ; target * copy * id * id ; id * id * sw * id ; id * send * send ; with
+# at(send(x, y), z) = send(at(x, z), at(y, z))
+rule at_send : send * id ; at = id * id * copy ; id * sw * id ; at * at ; send
+# at(back(x, next(y)), none) = at(x, y)
+rule back_first : id * next * none ; back * id ; at = at
+# later(back(x, next(y))) = back(x, y)
+rule back_later : id * next ; back ; later = back
+# at(backs(x, y, z), w) = fold(x, y, back(z, w), w)
+rule at_backs : backs * id ; at = id * id * id * copy ; id * id * back * id ; fold
+
+# ------------------------------------------------------------ values can be copied and erased
+rule copy_assoc : copy ; copy * id = copy ; id * copy
+rule copy_comm : copy ; sw = copy
+rule copy_del_l : copy ; del * id = id
+rule copy_del_r : copy ; id * del = id
+rule dup.with : with ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; with * with
+rule drop.with : with ; del = del * del * del
+rule dup.fold : fold ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; fold * fold
+rule drop.fold : fold ; del = del * del * del * del
+rule dup.none : none ; copy = none * none
+rule drop.none : none ; del = id0
+rule dup.next : next ; copy = copy ; next * next
+rule drop.next : next ; del = del
+rule dup.at : at ; copy = copy * copy ; sw[0, 2, 1, 3] ; at * at
+rule drop.at : at ; del = del * del
+rule dup.pick : pick ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; pick * pick
+rule drop.pick : pick ; del = del * del * del
+rule dup.stray : stray ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; stray * stray
+rule drop.stray : stray ; del = del * del * del
+rule dup.folds : folds ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; folds * folds
+rule drop.folds : folds ; del = del * del * del
+rule dup.same : same ; copy = copy * copy ; sw[0, 2, 1, 3] ; same * same
+rule drop.same : same ; del = del * del
+rule dup.yes : yes ; copy = yes * yes
+rule drop.yes : yes ; del = id0
+rule dup.flat : flat ; copy = copy ; flat * flat
+rule drop.flat : flat ; del = del
+rule dup.later : later ; copy = copy ; later * later
+rule drop.later : later ; del = del
+rule dup.plus : plus ; copy = copy * copy ; sw[0, 2, 1, 3] ; plus * plus
+rule drop.plus : plus ; del = del * del
+rule dup.past : past ; copy = copy * copy ; sw[0, 2, 1, 3] ; past * past
+rule drop.past : past ; del = del * del
+rule dup.turning : turning ; copy = copy ; turning * turning
+rule drop.turning : turning ; del = del
+rule dup.settled : settled ; copy = copy ; settled * settled
+rule drop.settled : settled ; del = del
+rule dup.full : full ; copy = copy ; full * full
+rule drop.full : full ; del = del
+rule dup.unit : unit ; copy = copy ; unit * unit
+rule drop.unit : unit ; del = del
+rule dup.send : send ; copy = copy * copy ; sw[0, 2, 1, 3] ; send * send
+rule drop.send : send ; del = del * del
+rule dup.source : source ; copy = copy ; source * source
+rule drop.source : source ; del = del
+rule dup.target : target ; copy = copy ; target * target
+rule drop.target : target ; del = del
+rule dup.back : back ; copy = copy * copy ; sw[0, 2, 1, 3] ; back * back
+rule drop.back : back ; del = del * del
+rule dup.backs : backs ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; backs * backs
+rule drop.backs : backs ; del = del * del * del

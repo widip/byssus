@@ -1,0 +1,77 @@
+import order.choice.given
+
+# le(x, x) = all
+rule le_self : copy ; le
+  = all * del
+
+# le(larger(x, y), z) = and(le(x, z), le(y, z))
+rule le_larger : larger * id ; le
+  = id * id * copy ; id * sw * id ; le * le ; and
+
+# le(smaller(x, y), z) = or(le(x, z), le(y, z))
+rule le_smaller : smaller * id ; le
+  = id * id * copy ; id * sw * id ; le * le ; or
+
+# larger(x, y) = larger(y, x)
+rule larger_turn : larger
+  = sw ; larger
+
+# larger(larger(x, y), z) = larger(x, larger(y, z))
+rule larger_group : larger * id ; larger
+  = id * larger ; larger
+
+# larger(x, x) = x
+rule larger_same : copy ; larger
+  = id
+
+# smaller(x, y) = smaller(y, x)
+rule smaller_turn : smaller
+  = sw ; smaller
+
+# smaller(smaller(x, y), z) = smaller(x, smaller(y, z))
+rule smaller_group : smaller * id ; smaller
+  = id * smaller ; smaller
+
+# smaller(x, x) = x
+rule smaller_same : copy ; smaller
+  = id
+
+# larger(x, smaller(x, y)) = x
+rule larger_smaller : copy * id ; id * smaller ; larger
+  = id * del
+
+# smaller(x, larger(x, y)) = x
+rule smaller_larger : copy * id ; id * larger ; smaller
+  = id * del
+
+# larger(x, smaller(y, z)) = smaller(larger(x, y), larger(x, z))
+rule larger_over : id * smaller ; larger
+  = copy * id * id ; id * sw * id ; larger * larger ; smaller
+
+# smaller(x, larger(y, z)) = larger(smaller(x, y), smaller(x, z))
+rule smaller_over : id * larger ; smaller
+  = copy * id * id ; id * sw * id ; smaller * smaller ; larger
+
+# rise(x, larger(y, z)) = larger(rise(x, y), rise(x, z))
+rule rise_larger : id * larger ; rise
+  = copy * id * id ; id * sw * id ; rise * rise ; larger
+
+# rise(x, smaller(y, z)) = smaller(rise(x, y), rise(x, z))
+rule rise_smaller : id * smaller ; rise
+  = copy * id * id ; id * sw * id ; rise * rise ; smaller
+
+# fall(x, larger(y, z)) = smaller(fall(x, y), fall(x, z))
+rule fall_larger : id * larger ; fall
+  = copy * id * id ; id * sw * id ; fall * fall ; smaller
+
+# fall(x, smaller(y, z)) = larger(fall(x, y), fall(x, z))
+rule fall_smaller : id * smaller ; fall
+  = copy * id * id ; id * sw * id ; fall * fall ; larger
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.less : less ; copy = copy * copy ; sw[0, 2, 1, 3] ; less * less
+rule drop.less : less ; del = del * del
+rule dup.larger : larger ; copy = copy * copy ; sw[0, 2, 1, 3] ; larger * larger
+rule drop.larger : larger ; del = del * del
+rule dup.smaller : smaller ; copy = copy * copy ; sw[0, 2, 1, 3] ; smaller * smaller
+rule drop.smaller : smaller ; del = del * del

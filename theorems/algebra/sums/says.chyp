@@ -1,5 +1,34 @@
 import algebra.sums.given
 
+# mul(x, add(y, z)) = add(mul(x, y), mul(x, z))
+rule mul_add : id * add ; mul
+  = copy * id * id ; id * sw * id ; mul * mul ; add
+
+# mul(add(x, y), z) = add(mul(x, z), mul(y, z))
+rule add_mul : add * id ; mul
+  = id * id * copy ; id * sw * id ; mul * mul ; add
+
+# at(add(x, y), z) = add(at(x, z), at(y, z))
+rule at_add : add * id ; at
+  = id * id * copy ; id * sw * id ; at * at ; add
+
+# total(x, none) = zero
+rule total_none : id * none ; total
+  = zero * del
+
+# total(x, next(y)) = add(total(x, y), at(x, y))
+rule total_next : id * next ; total
+  = copy * copy ; id * sw * id ; total * at ; add
+
+# at(totals(x), y) = total(x, y)
+rule at_totals : totals * id ; at
+  = total
+
+rule dup.total : total ; copy = copy * copy ; sw[0, 2, 1, 3] ; total * total
+rule drop.total : total ; del = del * del
+rule dup.totals : totals ; copy = copy ; totals * totals
+rule drop.totals : totals ; del = del
+
 # at(zero, x) = zero
 rule at_zero : zero * id ; at
   = zero * del
@@ -7,6 +36,10 @@ rule at_zero : zero * id ; at
 # at(neg(x), y) = neg(at(x, y))
 rule at_neg : neg * id ; at
   = at ; neg
+
+# at(x, y) = add(at(x, none), total(add(later(x), neg(x)), y))
+rule steps_make : at
+  = none * copy * id ; sw * id * id ; at * copy * id ; id * later * neg * id ; id * add * id ; id * total ; add
 
 # mul(x, zero) = zero
 rule mul_zero : id * zero ; mul
@@ -43,14 +76,6 @@ rule zero_later : zero ; later
 # total(zero, x) = zero
 rule total_zero : zero * id ; total
   = zero * del
-
-# at(add(totals(x), totals(y)), none) = zero
-rule both_none : totals * totals * none ; add * id ; at
-  = zero * del * del
-
-# add(later(add(totals(x), totals(y))), neg(add(totals(x), totals(y)))) = add(x, y)
-rule both_steps : copy * copy ; id * sw * id ; totals * totals * totals * totals ; add * add ; later * neg ; add
-  = add
 
 # total(add(x, y), z) = add(total(x, z), total(y, z))
 rule total_add : add * id ; total

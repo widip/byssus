@@ -1,0 +1,59 @@
+import arrays.jagged.given
+
+# start(x, none) = none
+rule start_none : id * none ; start
+  = none * del
+
+# start(x, next(y)) = plus(start(x, y), at(x, y))
+rule start_next : id * next ; start
+  = copy * copy ; id * sw * id ; start * at ; plus
+
+# start(x, plus(y, z)) = plus(start(x, y), start(past(x, y), z))
+rule start_cut : id * plus ; start
+  = copy * copy * id ; id * sw * id * id ; start * past * id ; id * start ; plus
+
+# start(flat(x), next(y)) = plus(start(flat(x), y), x)
+rule stride_next : flat * next ; start
+  = copy * id ; id * sw ; flat * id * id ; start * id ; plus
+
+# fold(full(x), y, z, start(w, v)) = fold(full(x), y, row_folds(x, z, w), v)
+rule jagged_fold : full * id * id * start ; fold
+  = copy * id * id * id * id ; id * sw * id * id * id ; full * id * row_folds * id ; fold
+
+# onto(x, unmoved) = x
+rule onto_unmoved : id * unmoved ; onto
+  = id
+
+# onto(table(folds(full(x), y, z)), starts(w)) = table(folds(full(x), y, row_folds(x, z, w)))
+rule table_starts : full * id * id * starts ; folds * id ; table * id ; onto
+  = copy * id * id * id ; id * sw * id * id ; full * id * row_folds ; folds ; table
+
+# table(folds(full(x), y, shrunk(x, z, w, v))) = fold(composing, table(folds(full(x), y, z)), levels(w), v)
+rule tables_fold : copy * id * id * id * id ; id * sw * id * id * id ; full * id * shrunk ; folds ; table
+  = composing * full * id * id * levels * id ; id * folds * id * id ; id * table * id * id ; fold
+
+# table(folds(full(x), y, shrunk(x, z, w, v))) = onto(table(folds(full(x), y, z)), deep(w, v))
+rule tables_deep : copy * id * id * id * id ; id * sw * id * id * id ; full * id * shrunk ; folds ; table
+  = full * id * id * deep ; folds * id ; table * id ; onto
+
+# fold(full(x), y, z, via(deep(w, v), a)) = fold(full(x), y, shrunk(x, z, w, v), a)
+rule any_depth : full * id * id * deep * id ; id * id * id * via ; fold
+  = copy * id * id * id * id * id ; id * sw * id * id * id * id ; full * id * shrunk * id ; fold
+
+# via(deep(x, none), y) = y
+rule deep_none : id * none * id ; deep * id ; via
+  = del * id
+
+# via(deep(x, next(y)), z) = via(deep(x, y), start(at(x, y), z))
+rule deep_next : id * next * id ; deep * id ; via
+  = copy * copy * id ; id * sw * id * id ; deep * at * id ; id * start ; via
+
+# via(deep(x, next(next(none))), y) = start(at(x, none), start(at(x, next(none)), y))
+rule deep_twice : id * none * id ; id * next * id ; id * next * id ; deep * id ; via
+  = none * copy * none * id ; sw * id * id * id ; at * id * next * id ; id * at * id ; id * start ; start
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.start : start ; copy = copy * copy ; sw[0, 2, 1, 3] ; start * start
+rule drop.start : start ; del = del * del
+rule dup.deep : deep ; copy = copy * copy ; sw[0, 2, 1, 3] ; deep * deep
+rule drop.deep : deep ; del = del * del

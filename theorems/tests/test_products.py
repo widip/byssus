@@ -64,7 +64,7 @@ def test_right_on_matrices():
 
 def verdict(change):
     with tempfile.TemporaryDirectory() as d:
-        for x in ('algebra', 'bilinear', 'matrices/strassen'): shutil.copytree(os.path.join(ROOT, x), os.path.join(d, x))
+        for x in ('algebra', 'bilinear', 'logic', 'relations', 'order', 'matrices/strassen'): shutil.copytree(os.path.join(ROOT, x), os.path.join(d, x))
         p = os.path.join(d, 'matrices/strassen/given.chyp'); t = open(p).read(); new = change(t); assert new != t; open(p, 'w').write(new)
         return subprocess.run([sys.executable, os.path.join(ROOT, 'tools/check.py'), '--root', d, 'matrices.strassen'], capture_output=True, text=True).returncode
 

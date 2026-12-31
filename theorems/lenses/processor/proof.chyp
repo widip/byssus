@@ -1,833 +1,301 @@
 import lenses.processor.given
+import logic.copies.says
 import numbers.sizes.says
 import numbers.cuts.says
 import lenses.laws.says
 
-# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
-def copy.turned = copy ; sw
-rewrite copy.turned_is : copy.turned
-  = copy ; sw by copy.turned_def
-  = copy by copy_comm
-def copy.crossed = copy ; sw
+let c3 = copy ; id * copy
+let i2 = id * id
+let i3 = id * id * id
 
-rewrite dup.x86_load64 : x86_load64 ; copy
-  = copy * copy ; id * sw * id ; x86_load64 * x86_load64 by simp(+nodefs, +nobound, x86_load64_def, dup.cons, dup.n_8, dup.peek)
-rewrite drop.x86_load64 : x86_load64 ; del
-  = del * del by simp(+nodefs, drop.cons, drop.n_8, drop.peek, x86_load64_def)
-rewrite dup.x86_store64 : x86_store64 ; copy
-  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; x86_store64 * x86_store64 by simp(+nodefs, +nobound, x86_store64_def, dup.cons, dup.n_8, dup.poke)
-rewrite drop.x86_store64 : x86_store64 ; del
-  = del * del * del by simp(+nodefs, drop.cons, drop.n_8, drop.poke, x86_store64_def)
-rewrite dup.x86_load8 : x86_load8 ; copy
-  = copy * copy ; id * sw * id ; x86_load8 * x86_load8 by simp(+nodefs, +nobound, x86_load8_def, dup.cons, dup.n_1, dup.peek)
-rewrite drop.x86_load8 : x86_load8 ; del
-  = del * del by simp(+nodefs, drop.cons, drop.n_1, drop.peek, x86_load8_def)
-rewrite dup.x86_load16 : x86_load16 ; copy
-  = copy * copy ; id * sw * id ; x86_load16 * x86_load16 by simp(+nodefs, +nobound, x86_load16_def, dup.cons, dup.n_2, dup.peek)
-rewrite drop.x86_load16 : x86_load16 ; del
-  = del * del by simp(+nodefs, drop.cons, drop.n_2, drop.peek, x86_load16_def)
-rewrite dup.x86_load32 : x86_load32 ; copy
-  = copy * copy ; id * sw * id ; x86_load32 * x86_load32 by simp(+nodefs, +nobound, x86_load32_def, dup.cons, dup.n_4, dup.peek)
-rewrite drop.x86_load32 : x86_load32 ; del
-  = del * del by simp(+nodefs, drop.cons, drop.n_4, drop.peek, x86_load32_def)
-rewrite dup.x86_store8 : x86_store8 ; copy
-  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; x86_store8 * x86_store8 by simp(+nodefs, +nobound, x86_store8_def, dup.cons, dup.n_1, dup.poke)
-rewrite drop.x86_store8 : x86_store8 ; del
-  = del * del * del by simp(+nodefs, drop.cons, drop.n_1, drop.poke, x86_store8_def)
-rewrite dup.x86_store16 : x86_store16 ; copy
-  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; x86_store16 * x86_store16 by simp(+nodefs, +nobound, x86_store16_def, dup.cons, dup.n_2, dup.poke)
-rewrite drop.x86_store16 : x86_store16 ; del
-  = del * del * del by simp(+nodefs, drop.cons, drop.n_2, drop.poke, x86_store16_def)
-rewrite dup.x86_store32 : x86_store32 ; copy
-  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; x86_store32 * x86_store32 by simp(+nodefs, +nobound, x86_store32_def, dup.cons, dup.n_4, dup.poke)
-rewrite drop.x86_store32 : x86_store32 ; del
-  = del * del * del by simp(+nodefs, drop.cons, drop.n_4, drop.poke, x86_store32_def)
-rewrite dup.x86_memory : x86_memory ; copy
-  = n_0 * n_8 * n_0 * n_8 * n_0 * copy * n_8 * n_0 * n_8 ; id * id * id * id * sw * sw * id * id ; cons * cons * copy * cons * id * cons ; id * sw[1, 3, 0, 2] * id * id ; peek * id * id * copy.turned * id * id ; sw * sw[2, 0, 1] * sw ; cons * id * peek * id * id ; id * id * sw * id ; poke * cons * id ; id * poke by simp(+nodefs, +nobound, x86_load64_def, x86_memory_def, x86_store64_def, copy.turned_is, dup.cons, dup.n_0, dup.n_8, dup.peek, dup.poke, copy_assoc)
-  = copy ; x86_memory * x86_memory by simp(+nodefs, +nobound, copy.turned_def, x86_load64_def, x86_memory_def, x86_store64_def, copy_assoc)
-rewrite drop.x86_memory : x86_memory ; del
-  = del by simp(+nodefs, copy_del_l, copy_del_r, drop.cons, drop.n_0, drop.n_8, drop.peek, drop.poke, x86_load64_def, x86_memory_def, x86_store64_def)
-# peek(cons(x, n_8), poke(cons(cons(x, n_8), y), z)) = wrap(n_64, y)
-rewrite word_put_get : n_8 * copy * n_8 * id * id ; sw * id * id * id * id ; cons * cons * id * id ; id * cons * id ; id * poke ; peek
-  = id * sw ; n_64 * del * del * id ; wrap by simp(+nodefs, +nobound, poke_is, peek_is, read_8)
-# poke(cons(cons(x, n_8), y), poke(cons(cons(x, n_8), z), w)) = poke(cons(cons(x, n_8), y), w)
-rewrite word_put_put : n_8 * copy * id * n_8 * id * id ; sw * sw * id * id * id ; cons * id * cons * id * id ; cons * cons * id ; id * poke ; poke
-  = id * n_8 * id * id * id ; place * id * id * id ; copy * id * id * id ; id * sw * id * id ; id * id * put ; put by simp(+nodefs, +nobound, poke_is, dup.n_8, dup.place)
-  = id * sw * id ; id * n_8 * del * id * id ; cons * id * id ; cons * id ; poke by simp(+nodefs, +nobound, poke_is, put_last)
-# clean(place(x, n_8), y) = tidied(y)
-rewrite step.1 : id * n_8 * id ; place * id ; clean
-  = del * tidied by simp(+nodefs, +nobound, clean_def, tidy_8, dup.n_8, dup.place)
-# poke(cons(cons(x, n_8), peek(cons(x, n_8), poke(cons(cons(y, n_8), z), w))), poke(cons(cons(y, n_8), z), w)) = poke(cons(cons(y, n_8), z), w)
-rewrite word_get_put : n_8 * copy * n_8 * n_8 * copy * n_8 * copy * copy ; sw * id * id * sw * sw[2, 0, 1] * sw * id ; cons * cons * cons * id * cons * id * id * id ; id * id * id * id * sw * id * id ; id * id * cons * id * cons * id ; id * id * poke * poke ; id * peek * id ; cons * id ; poke
-  = id * n_8 * id * n_8 * id * id ; place * place * id * id ; id * put ; clean by simp(+nodefs, +nobound, clean_def, poke_is, peek_is, dup.n_8, dup.place, dup.put)
-  = del * id * n_8 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy_del_l, step.1, dup.n_8, dup.place)
-  = del * id * n_8 * id * id ; cons * id * id ; cons * id ; poke by simp(+nodefs, +nobound, poke_is, clean_put)
-# x86_store64(x86_load64(x, y), x, y) = tidied(y)
-rewrite step.2 : copy * copy ; id * sw * id ; x86_load64 * id * id ; x86_store64
-  = copy.turned * n_8 * n_8 * copy ; sw[1, 2, 0] * id * id * id ; place * place * id * id ; id * get * id ; put by simp(+nodefs, +nobound, x86_load64_def, x86_store64_def, copy.turned_is, peek_is, poke_is, copy_assoc)
-  = del * tidied by simp(+nodefs, +nobound, copy.turned_def, tidy_8)
-# x86_store64(x86_load64(x, y), x, y) = x86_memory(y)
-rewrite store_back : copy * copy ; id * sw * id ; x86_load64 * id * id ; x86_store64
-  = n_0 * del * copy ; copy * id * id ; id * sw * id ; x86_load64 * id * id ; x86_store64 by simp(+nodefs, +nobound, step.2, drop.n_0)
-  = del * x86_memory by simp(+nodefs, +nobound, x86_memory_def, dup.n_0)
-# x86_load8(x, x86_memory(y)) = x86_load8(x, y)
-rewrite memory_read8 : id * x86_memory ; x86_load8
-  = n_0 * n_8 * id * n_8 * copy ; copy * id * id * id * id * id ; id * sw[1, 2, 0] * id * id * id ; place * id * place * id * id ; sw * id * id * id ; id * id * get * id ; id * put ; x86_load8 by simp(+nodefs, +nobound, x86_memory_def, x86_load64_def, x86_store64_def, peek_is, poke_is, dup.n_0)
-  = id * n_1 * id ; place * id ; copy * id ; id * clean ; get by simp(+nodefs, +nobound, x86_load8_def, clean_def, copy_del_r, peek_is, tidy_8, tidy_1, drop.n_0, dup.n_1, dup.place)
-  = x86_load8 by simp(+nodefs, +nobound, x86_load8_def, peek_is, get_clean)
-# x86_load16(x, x86_memory(y)) = x86_load16(x, y)
-rewrite memory_read16 : id * x86_memory ; x86_load16
-  = n_0 * n_8 * id * n_8 * copy ; copy * id * id * id * id * id ; id * sw[1, 2, 0] * id * id * id ; place * id * place * id * id ; sw * id * id * id ; id * id * get * id ; id * put ; x86_load16 by simp(+nodefs, +nobound, x86_memory_def, x86_load64_def, x86_store64_def, peek_is, poke_is, dup.n_0)
-  = id * n_2 * id ; place * id ; copy * id ; id * clean ; get by simp(+nodefs, +nobound, x86_load16_def, clean_def, copy_del_r, peek_is, tidy_8, tidy_2, drop.n_0, dup.n_2, dup.place)
-  = x86_load16 by simp(+nodefs, +nobound, x86_load16_def, peek_is, get_clean)
-# x86_load32(x, x86_memory(y)) = x86_load32(x, y)
-rewrite memory_read32 : id * x86_memory ; x86_load32
-  = n_0 * n_8 * id * n_8 * copy ; copy * id * id * id * id * id ; id * sw[1, 2, 0] * id * id * id ; place * id * place * id * id ; sw * id * id * id ; id * id * get * id ; id * put ; x86_load32 by simp(+nodefs, +nobound, x86_memory_def, x86_load64_def, x86_store64_def, peek_is, poke_is, dup.n_0)
-  = id * n_4 * id ; place * id ; copy * id ; id * clean ; get by simp(+nodefs, +nobound, x86_load32_def, clean_def, copy_del_r, peek_is, tidy_8, tidy_4, drop.n_0, dup.n_4, dup.place)
-  = x86_load32 by simp(+nodefs, +nobound, x86_load32_def, peek_is, get_clean)
-# put(place(x, n_8), y, z) = x86_store64(y, x, z)
-rewrite step.3 : id * n_8 * id * id ; place * id * id ; put
-  = sw * id ; x86_store64 by simp(+nodefs, +nobound, x86_store64_def, poke_is)
-# x86_store64(x86_load64(x, y), x, y) = tidied(y)
-rewrite step.4 : copy * copy ; id * sw * id ; x86_load64 * id * id ; x86_store64
-  = n_8 * copy.turned * copy ; sw * sw * id ; place * id * id * id ; get * id * id ; x86_store64 by simp(+nodefs, +nobound, x86_load64_def, copy.turned_is, peek_is, copy_assoc)
-  = n_8 * copy * n_8 * copy ; sw * id * id * id * id ; place * place * id * id ; id * get * id ; put by simp(+nodefs, +nobound, copy.turned_def, step.3, copy_assoc)
-  = del * tidied by tidy_8
-# x86_load64(x, x86_memory(y)) = x86_load64(x, y)
-rewrite memory_read : id * x86_memory ; x86_load64
-  = id * n_8 * n_0 * copy ; place * copy * id * id ; id * id * sw * id ; id * x86_load64 * id * id ; id * x86_store64 ; get by simp(+nodefs, +nobound, x86_load64_def, x86_memory_def, peek_is, dup.n_0)
-  = n_8 * copy * copy ; sw * id * id * id ; place * copy * id * id ; id * id * sw * id ; id * x86_load64 * id * id ; id * x86_store64 ; get by simp(+nodefs, +nobound, copy_del_r, step.4, drop.n_0)
-  = n_8 * copy * n_8 * copy ; sw * sw * id * id ; place * id * copy.turned * id * id ; id * sw * sw * id ; id * place * id * id * id ; id * get * id * id ; id * x86_store64 ; get by simp(+nodefs, +nobound, x86_load64_def, copy.turned_is, peek_is, copy_assoc)
-  = id * n_8 * id ; place * id ; copy * id ; id * clean ; get by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.3, dup.n_8, dup.place, copy_assoc)
-  = x86_load64 by simp(+nodefs, +nobound, x86_load64_def, peek_is, get_clean)
-# x86_memory(x) = tidied(x)
-rewrite step.5 : x86_memory
-  = n_0 * n_8 * n_8 * copy ; copy * id * id * id * id ; id * sw * id * id * id ; place * place * id * id ; id * get * id ; put by simp(+nodefs, +nobound, x86_memory_def, x86_load64_def, x86_store64_def, peek_is, poke_is, dup.n_0)
-  = tidied by simp(+nodefs, +nobound, tidy_8, drop.n_0)
-# clean(place(x, n_1), y) = tidied(y)
-rewrite step.6 : id * n_1 * id ; place * id ; clean
-  = del * tidied by simp(+nodefs, +nobound, clean_def, tidy_1, dup.n_1, dup.place)
-# x86_memory(x86_memory(x)) = x86_memory(x)
-rewrite memory_twice : x86_memory ; x86_memory
-  = n_1 * copy ; sw * id ; place * id ; copy * id ; id * clean ; clean by simp(+nodefs, +nobound, copy_del_l, step.5, step.6, dup.n_1, dup.place, copy_assoc)
-  = x86_memory by simp(+nodefs, +nobound, copy_del_l, step.5, step.6, clean_clean)
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.7 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-# x86_memory(x86_store8(x, y, z)) = x86_store8(x, y, z)
-rewrite memory_stored8 : x86_store8 ; x86_memory
-  = sw * id ; n_0 * n_8 * n_8 * n_1 * id * id * id ; id * id * id * sw * id * id ; copy * id * id * place * id * id ; id * sw * id * id * id * id ; place * place * put ; id * id * copy ; id * get * id ; put by simp(+nodefs, +nobound, x86_memory_def, x86_load64_def, x86_store64_def, step.7, peek_is, poke_is, dup.n_0)
-  = sw * id ; n_1 * n_1 * copy * n_1 * id * id ; id * sw * id * id * id * id ; id * copy * id * place * id * id ; sw * id * id * id * id * id ; place * place * put ; id * id * copy ; id * get * id ; put by simp(+nodefs, +nobound, copy_del_l, tidy_8, tidy_1, drop.n_0)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, clean_def, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.7, clean_put)
-# put(place(x, n_2), y, z) = x86_store16(y, x, z)
-rewrite step.8 : id * n_2 * id * id ; place * id * id ; put
-  = sw * id ; x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is)
-# x86_memory(x86_store16(x, y, z)) = x86_store16(x, y, z)
-rewrite memory_stored16 : x86_store16 ; x86_memory
-  = sw * id ; n_0 * n_8 * n_8 * n_2 * id * id * id ; id * id * id * sw * id * id ; copy * id * id * place * id * id ; id * sw * id * id * id * id ; place * place * put ; id * id * copy ; id * get * id ; put by simp(+nodefs, +nobound, x86_memory_def, x86_load64_def, x86_store64_def, step.8, peek_is, poke_is, dup.n_0)
-  = sw * id ; n_2 * n_2 * copy * n_2 * id * id ; id * sw * id * id * id * id ; id * copy * id * place * id * id ; sw * id * id * id * id * id ; place * place * put ; id * id * copy ; id * get * id ; put by simp(+nodefs, +nobound, copy_del_l, tidy_8, tidy_2, drop.n_0)
-  = sw * id ; id * n_2 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, clean_def, dup.n_2, dup.place, dup.put, copy_assoc)
-  = x86_store16 by simp(+nodefs, +nobound, step.8, clean_put)
-# put(place(x, n_4), y, z) = x86_store32(y, x, z)
-rewrite step.9 : id * n_4 * id * id ; place * id * id ; put
-  = sw * id ; x86_store32 by simp(+nodefs, +nobound, x86_store32_def, poke_is)
-# x86_memory(x86_store32(x, y, z)) = x86_store32(x, y, z)
-rewrite memory_stored32 : x86_store32 ; x86_memory
-  = sw * id ; n_0 * n_8 * n_8 * n_4 * id * id * id ; id * id * id * sw * id * id ; copy * id * id * place * id * id ; id * sw * id * id * id * id ; place * place * put ; id * id * copy ; id * get * id ; put by simp(+nodefs, +nobound, x86_memory_def, x86_load64_def, x86_store64_def, step.9, peek_is, poke_is, dup.n_0)
-  = sw * id ; n_4 * n_4 * copy * n_4 * id * id ; id * sw * id * id * id * id ; id * copy * id * place * id * id ; sw * id * id * id * id * id ; place * place * put ; id * id * copy ; id * get * id ; put by simp(+nodefs, +nobound, copy_del_l, tidy_8, tidy_4, drop.n_0)
-  = sw * id ; id * n_4 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, clean_def, dup.n_4, dup.place, dup.put, copy_assoc)
-  = x86_store32 by simp(+nodefs, +nobound, step.9, clean_put)
-# put(place(x, n_8), y, z) = x86_store64(y, x, z)
-rewrite step.10 : id * n_8 * id * id ; place * id * id ; put
-  = sw * id ; x86_store64 by simp(+nodefs, +nobound, x86_store64_def, poke_is)
-# x86_store64(x86_load64(x, y), x, y) = tidied(y)
-rewrite step.11 : copy * copy ; id * sw * id ; x86_load64 * id * id ; x86_store64
-  = n_8 * copy.turned * copy ; sw * sw * id ; place * id * id * id ; get * id * id ; x86_store64 by simp(+nodefs, +nobound, x86_load64_def, copy.turned_is, peek_is, copy_assoc)
-  = n_8 * copy * n_8 * copy ; sw * id * id * id * id ; place * place * id * id ; id * get * id ; put by simp(+nodefs, +nobound, copy.turned_def, step.10, copy_assoc)
-  = del * tidied by tidy_8
-# x86_memory(x86_store64(x, y, z)) = x86_store64(x, y, z)
-rewrite memory_stored : x86_store64 ; x86_memory
-  = sw * id ; n_0 * id * n_8 * id * id ; copy * place * id * id ; id * id * put ; id * id * copy ; id * sw * id ; x86_load64 * id * id ; x86_store64 by simp(+nodefs, +nobound, x86_memory_def, step.10, dup.n_0)
-  = n_8 * id * copy * id ; sw[3, 0, 1, 2] * id ; place * id * copy * id ; sw[2, 0, 1] * sw ; id * put * id ; id * copy * id ; id * id * sw ; x86_load64 * id * id ; x86_store64 by simp(+nodefs, +nobound, copy_del_l, step.11, drop.n_0)
-  = n_8 * id * copy * id ; id * sw * id * id ; id * copy.turned * x86_store64 ; sw * id * id ; place * id * copy ; id * sw * id ; get * id * id ; x86_store64 by simp(+nodefs, +nobound, x86_load64_def, copy.turned_is, step.10, peek_is, copy_assoc)
-  = sw * id ; n_8 * copy * n_8 * id * id ; sw * id * id * id * id ; place * place * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.10, dup.n_8, dup.place, copy_assoc)
-  = sw * id ; id * n_8 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, dup.n_8, dup.place)
-  = x86_store64 by simp(+nodefs, +nobound, step.10, clean_put)
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.12 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite stored_cut8_low8 : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.12, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.12, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.12, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.12, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.12, clean_put)
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.14 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite step.16 : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.14, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.14, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.14, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.14, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.14, clean_put)
-# x86_store8(x86_zero8(x), y, z) = x86_store8(x, y, z)
-rewrite stored_cut8_zero8 : x86_zero8 * id * id ; x86_store8
-  = id * n_256 * id * id ; mod * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_zero8_def, step.16)
-  = x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-  = x86_store8 by step.16
-# get(low_8, x) = x86_put8(n_0, x)
-rewrite step.17 : low_8 * id ; get
-  = n_0 * id ; x86_put8 by simp(+nodefs, +nobound, low_8_is, empty_8, put_8_is)
-# x86_low8(x86_put8(n_0, x)) = x86_low8(x)
-rewrite step.18 : n_0 * id ; x86_put8 ; x86_low8
-  = n_8 * id * n_256 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low8_def, step.17, low_8_is)
-  = x86_low8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-# get(low_8, get(low_16, x)) = get(low_8, x)
-rewrite step.19 : low_8 * low_16 * id ; id * get ; get
-  = id * n_65536 * n_256 ; mod * id ; mod by simp(+nodefs, +nobound, low_16_is, low_8_is)
-  = id * n_256 ; mod by plain_8_16
-  = low_8 * id ; get by low_8_is
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.20 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite step.22 : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.20, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.20, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.20, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.20, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.20, clean_put)
-# x86_store8(x86_low16(x), y, z) = x86_store8(x, y, z)
-rewrite stored_cut8_low16 : x86_low16 * id * id ; x86_store8
-  = x86_low16 * id * id ; x86_low8 * id * id ; x86_store8 by -step.22
-  = low_8 * x86_low16 * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, step.18, step.17)
-  = low_8 * n_16 * id * n_65536 * id * id ; id * wrap * id * id * id ; id * mod * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low16_def, step.19, low_16_is)
-  = low_8 * id * n_65536 * id * id ; id * mod * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by plain_of_cut_16
-  = low_8 * id * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, step.19, low_16_is)
-  = x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, step.18, step.17)
-  = x86_store8 by step.22
-# x86_low8(get(low_8, x)) = x86_low8(x)
-rewrite step.23 : low_8 * id ; get ; x86_low8
-  = n_8 * id * n_256 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low8_def, low_8_is)
-  = x86_low8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.24 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite step.26 : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.24, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.24, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.24, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.24, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.24, clean_put)
-# x86_store8(x86_zero16(x), y, z) = x86_store8(x, y, z)
-rewrite stored_cut8_zero16 : x86_zero16 * id * id ; x86_store8
-  = x86_zero16 * id * id ; x86_low8 * id * id ; x86_store8 by -step.26
-  = id * n_65536 * n_256 * id * id ; mod * id * id * id ; mod * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_zero16_def, step.23, low_8_is)
-  = id * n_256 * id * id ; mod * id * id ; x86_low8 * id * id ; x86_store8 by plain_8_16
-  = x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, step.23, low_8_is)
-  = x86_store8 by step.26
-# get(low_16, x) = x86_put16(n_0, x)
-rewrite step.27 : low_16 * id ; get
-  = n_0 * id ; x86_put16 by simp(+nodefs, +nobound, low_16_is, empty_16, put_16_is)
-# x86_low8(get(low_8, x)) = x86_low8(x)
-rewrite step.28 : low_8 * id ; get ; x86_low8
-  = n_8 * id * n_256 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low8_def, low_8_is)
-  = x86_low8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-# x86_low8(x86_put16(n_0, x)) = x86_low8(x)
-rewrite step.29 : n_0 * id ; x86_put16 ; x86_low8
-  = id * n_65536 * n_256 ; mod * id ; mod ; x86_low8 by simp(+nodefs, +nobound, step.27, step.28, low_16_is, low_8_is)
-  = id * n_256 ; mod ; x86_low8 by plain_8_16
-  = x86_low8 by simp(+nodefs, +nobound, step.28, low_8_is)
-# get(low_16, mod(x, n_4294967296)) = get(low_16, x)
-rewrite step.30 : low_16 * id * n_4294967296 ; id * mod ; get
-  = id * n_4294967296 * n_65536 ; mod * id ; mod by -low_16_is
-  = id * n_65536 ; mod by plain_16_32
-  = low_16 * id ; get by low_16_is
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.31 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite step.33 : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.31, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.31, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.31, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.31, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.31, clean_put)
-# x86_store8(x86_low32(x), y, z) = x86_store8(x, y, z)
-rewrite stored_cut8_low32 : x86_low32 * id * id ; x86_store8
-  = x86_low32 * id * id ; x86_low8 * id * id ; x86_store8 by -step.33
-  = low_16 * x86_low32 * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, step.29, step.27)
-  = low_16 * n_32 * id * n_4294967296 * id * id ; id * wrap * id * id * id ; id * mod * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low32_def, step.30)
-  = low_16 * id * n_4294967296 * id * id ; id * mod * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by plain_of_cut_32
-  = low_16 * id * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by step.30
-  = x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, step.29, step.27)
-  = x86_store8 by step.33
-# get(low_16, x) = x86_put16(n_0, x)
-rewrite step.34 : low_16 * id ; get
-  = n_0 * id ; x86_put16 by simp(+nodefs, +nobound, low_16_is, empty_16, put_16_is)
-# x86_low8(get(low_8, x)) = x86_low8(x)
-rewrite step.35 : low_8 * id ; get ; x86_low8
-  = n_8 * id * n_256 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low8_def, low_8_is)
-  = x86_low8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-# x86_low8(x86_put16(n_0, x)) = x86_low8(x)
-rewrite step.36 : n_0 * id ; x86_put16 ; x86_low8
-  = id * n_65536 * n_256 ; mod * id ; mod ; x86_low8 by simp(+nodefs, +nobound, step.34, step.35, low_16_is, low_8_is)
-  = id * n_256 ; mod ; x86_low8 by plain_8_16
-  = x86_low8 by simp(+nodefs, +nobound, step.35, low_8_is)
-# get(low_16, x86_zero32(x)) = get(low_16, x)
-rewrite step.37 : low_16 * x86_zero32 ; get
-  = id * n_4294967296 * n_65536 ; mod * id ; mod by simp(+nodefs, +nobound, x86_zero32_def, low_16_is)
-  = id * n_65536 ; mod by plain_16_32
-  = low_16 * id ; get by low_16_is
-# x86_low8(x86_low32(x)) = x86_low8(x)
-rewrite step.38 : x86_low32 ; x86_low8
-  = low_16 * x86_low32 ; get ; x86_low8 by simp(+nodefs, +nobound, step.36, step.34)
-  = low_16 * n_32 * id ; id * wrap ; id * x86_zero32 ; get ; x86_low8 by simp(+nodefs, +nobound, x86_low32_def, step.37)
-  = low_16 * x86_zero32 ; get ; x86_low8 by simp(+nodefs, +nobound, x86_zero32_def, plain_of_cut_32)
-  = low_16 * id ; get ; x86_low8 by step.37
-  = x86_low8 by simp(+nodefs, +nobound, step.36, step.34)
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.39 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite step.41 : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.39, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.39, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.39, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.39, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.39, clean_put)
-# x86_store8(x86_zero32(x), y, z) = x86_store8(x, y, z)
-rewrite stored_cut8_zero32 : x86_zero32 * id * id ; x86_store8
-  = x86_zero32 * id * id ; x86_low8 * id * id ; x86_store8 by -step.41
-  = id * n_4294967296 * id * id ; mod * id * id ; x86_low32 * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_zero32_def, step.38)
-  = x86_low32 * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low32_def, cut_of_plain_32)
-  = x86_low8 * id * id ; x86_store8 by step.38
-  = x86_store8 by step.41
-# get(low_16, x) = x86_put16(n_0, x)
-rewrite step.42 : low_16 * id ; get
-  = n_0 * id ; x86_put16 by simp(+nodefs, +nobound, low_16_is, empty_16, put_16_is)
-# x86_low8(get(low_8, x)) = x86_low8(x)
-rewrite step.43 : low_8 * id ; get ; x86_low8
-  = n_8 * id * n_256 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low8_def, low_8_is)
-  = x86_low8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-# x86_low8(x86_put16(n_0, x)) = x86_low8(x)
-rewrite step.44 : n_0 * id ; x86_put16 ; x86_low8
-  = id * n_65536 * n_256 ; mod * id ; mod ; x86_low8 by simp(+nodefs, +nobound, step.42, step.43, low_16_is, low_8_is)
-  = id * n_256 ; mod ; x86_low8 by plain_8_16
-  = x86_low8 by simp(+nodefs, +nobound, step.43, low_8_is)
-# get(low_16, mod(x, n_4294967296)) = get(low_16, x)
-rewrite step.45 : low_16 * id * n_4294967296 ; id * mod ; get
-  = id * n_4294967296 * n_65536 ; mod * id ; mod by -low_16_is
-  = id * n_65536 ; mod by plain_16_32
-  = low_16 * id ; get by low_16_is
-# x86_low8(x86_low32(x)) = x86_low8(x)
-rewrite step.46 : x86_low32 ; x86_low8
-  = low_16 * x86_low32 ; get ; x86_low8 by simp(+nodefs, +nobound, step.44, step.42)
-  = low_16 * n_32 * id * n_4294967296 ; id * wrap * id ; id * mod ; get ; x86_low8 by simp(+nodefs, +nobound, x86_low32_def, step.45)
-  = low_16 * id * n_4294967296 ; id * mod ; get ; x86_low8 by plain_of_cut_32
-  = low_16 * id ; get ; x86_low8 by step.45
-  = x86_low8 by simp(+nodefs, +nobound, step.44, step.42)
-# x86_low32(mod(x, n_4294967296)) = x86_low32(x)
-rewrite step.47 : id * n_4294967296 ; mod ; x86_low32
-  = x86_low32 by simp(+nodefs, +nobound, x86_low32_def, cut_of_plain_32)
-# x86_low32(mod(x, n_18446744073709551616)) = x86_low32(x)
-rewrite step.48 : id * n_18446744073709551616 ; mod ; x86_low32
-  = id * n_18446744073709551616 * n_4294967296 ; mod * id ; mod ; x86_low32 by -step.47
-  = id * n_4294967296 ; mod ; x86_low32 by plain_32_64
-  = x86_low32 by step.47
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.49 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite step.51 : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.49, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.49, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.49, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.49, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.49, clean_put)
-# x86_store8(x86_low64(x), y, z) = x86_store8(x, y, z)
-rewrite stored_cut8_low64 : x86_low64 * id * id ; x86_store8
-  = x86_low64 * id * id ; x86_low8 * id * id ; x86_store8 by -step.51
-  = x86_low64 * id * id ; x86_low32 * id * id ; x86_low8 * id * id ; x86_store8 by -step.46
-  = n_64 * id * n_18446744073709551616 * id * id ; wrap * id * id * id ; mod * id * id ; x86_low32 * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low64_def, step.48)
-  = id * n_18446744073709551616 * id * id ; mod * id * id ; x86_low32 * id * id ; x86_low8 * id * id ; x86_store8 by plain_of_cut_64
-  = x86_low32 * id * id ; x86_low8 * id * id ; x86_store8 by step.48
-  = x86_low8 * id * id ; x86_store8 by step.46
-  = x86_store8 by step.51
-# put(place(x, n_2), y, z) = x86_store16(y, x, z)
-rewrite step.52 : id * n_2 * id * id ; place * id * id ; put
-  = sw * id ; x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is)
-
-# x86_store16(x86_low16(x), y, z) = x86_store16(x, y, z)
-rewrite stored_cut16_low16 : x86_low16 * id * id ; x86_store16
-  = n_2 * n_2 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, copy_del_l, read_2)
-  = n_2 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.52, copy_assoc)
-  = sw * id ; n_2 * n_2 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store16 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.52, put_last, copy_assoc)
-  = n_2 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store16 ; sw[2, 0, 1] * id * sw * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.52, peek_is, dup.n_2, dup.place, copy_assoc)
-  = sw * id ; id * n_2 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.52, dup.n_2, dup.place, dup.put, copy_assoc)
-  = x86_store16 by simp(+nodefs, +nobound, step.52, clean_put)
-# put(place(x, n_2), y, z) = x86_store16(y, x, z)
-rewrite step.54 : id * n_2 * id * id ; place * id * id ; put
-  = sw * id ; x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is)
-
-# x86_store16(x86_low16(x), y, z) = x86_store16(x, y, z)
-rewrite step.56 : x86_low16 * id * id ; x86_store16
-  = n_2 * n_2 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, copy_del_l, read_2)
-  = n_2 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.54, copy_assoc)
-  = sw * id ; n_2 * n_2 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store16 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.54, put_last, copy_assoc)
-  = n_2 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store16 ; sw[2, 0, 1] * id * sw * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.54, peek_is, dup.n_2, dup.place, copy_assoc)
-  = sw * id ; id * n_2 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.54, dup.n_2, dup.place, dup.put, copy_assoc)
-  = x86_store16 by simp(+nodefs, +nobound, step.54, clean_put)
-# x86_store16(x86_zero16(x), y, z) = x86_store16(x, y, z)
-rewrite stored_cut16_zero16 : x86_zero16 * id * id ; x86_store16
-  = id * n_65536 * id * id ; mod * id * id ; x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_zero16_def, step.56)
-  = x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, cut_of_plain_16)
-  = x86_store16 by step.56
-# x86_low16(get(low_16, x)) = x86_low16(x)
-rewrite step.57 : low_16 * id ; get ; x86_low16
-  = n_16 * id * n_65536 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low16_def, low_16_is)
-  = x86_low16 by simp(+nodefs, +nobound, x86_low16_def, cut_of_plain_16)
-# x86_low16(mod(x, n_4294967296)) = x86_low16(x)
-rewrite step.58 : id * n_4294967296 ; mod ; x86_low16
-  = id * n_4294967296 * n_65536 ; mod * id ; mod ; x86_low16 by simp(+nodefs, +nobound, step.57, low_16_is)
-  = id * n_65536 ; mod ; x86_low16 by plain_16_32
-  = x86_low16 by simp(+nodefs, +nobound, step.57, low_16_is)
-# put(place(x, n_2), y, z) = x86_store16(y, x, z)
-rewrite step.59 : id * n_2 * id * id ; place * id * id ; put
-  = sw * id ; x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is)
-
-# x86_store16(x86_low16(x), y, z) = x86_store16(x, y, z)
-rewrite step.61 : x86_low16 * id * id ; x86_store16
-  = n_2 * n_2 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, copy_del_l, read_2)
-  = n_2 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.59, copy_assoc)
-  = sw * id ; n_2 * n_2 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store16 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.59, put_last, copy_assoc)
-  = n_2 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store16 ; sw[2, 0, 1] * id * sw * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.59, peek_is, dup.n_2, dup.place, copy_assoc)
-  = sw * id ; id * n_2 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.59, dup.n_2, dup.place, dup.put, copy_assoc)
-  = x86_store16 by simp(+nodefs, +nobound, step.59, clean_put)
-# x86_store16(x86_low32(x), y, z) = x86_store16(x, y, z)
-rewrite stored_cut16_low32 : x86_low32 * id * id ; x86_store16
-  = x86_low32 * id * id ; x86_low16 * id * id ; x86_store16 by -step.61
-  = n_32 * id * n_4294967296 * id * id ; wrap * id * id * id ; mod * id * id ; x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low32_def, step.58)
-  = id * n_4294967296 * id * id ; mod * id * id ; x86_low16 * id * id ; x86_store16 by plain_of_cut_32
-  = x86_low16 * id * id ; x86_store16 by step.58
-  = x86_store16 by step.61
-# x86_low16(get(low_16, x)) = x86_low16(x)
-rewrite step.62 : low_16 * id ; get ; x86_low16
-  = n_16 * id * n_65536 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low16_def, low_16_is)
-  = x86_low16 by simp(+nodefs, +nobound, x86_low16_def, cut_of_plain_16)
-# put(place(x, n_2), y, z) = x86_store16(y, x, z)
-rewrite step.63 : id * n_2 * id * id ; place * id * id ; put
-  = sw * id ; x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is)
-
-# x86_store16(x86_low16(x), y, z) = x86_store16(x, y, z)
-rewrite step.65 : x86_low16 * id * id ; x86_store16
-  = n_2 * n_2 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, copy_del_l, read_2)
-  = n_2 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.63, copy_assoc)
-  = sw * id ; n_2 * n_2 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store16 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.63, put_last, copy_assoc)
-  = n_2 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store16 ; sw[2, 0, 1] * id * sw * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.63, peek_is, dup.n_2, dup.place, copy_assoc)
-  = sw * id ; id * n_2 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.63, dup.n_2, dup.place, dup.put, copy_assoc)
-  = x86_store16 by simp(+nodefs, +nobound, step.63, clean_put)
-# x86_store16(x86_zero32(x), y, z) = x86_store16(x, y, z)
-rewrite stored_cut16_zero32 : x86_zero32 * id * id ; x86_store16
-  = x86_zero32 * id * id ; x86_low16 * id * id ; x86_store16 by -step.65
-  = id * n_4294967296 * n_65536 * id * id ; mod * id * id * id ; mod * id * id ; x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_zero32_def, step.62, low_16_is)
-  = id * n_65536 * id * id ; mod * id * id ; x86_low16 * id * id ; x86_store16 by plain_16_32
-  = x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, step.62, low_16_is)
-  = x86_store16 by step.65
-# x86_low16(get(low_16, x)) = x86_low16(x)
-rewrite step.66 : low_16 * id ; get ; x86_low16
-  = n_16 * id * n_65536 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low16_def, low_16_is)
-  = x86_low16 by simp(+nodefs, +nobound, x86_low16_def, cut_of_plain_16)
-# x86_low16(mod(x, n_4294967296)) = x86_low16(x)
-rewrite step.67 : id * n_4294967296 ; mod ; x86_low16
-  = id * n_4294967296 * n_65536 ; mod * id ; mod ; x86_low16 by simp(+nodefs, +nobound, step.66, low_16_is)
-  = id * n_65536 ; mod ; x86_low16 by plain_16_32
-  = x86_low16 by simp(+nodefs, +nobound, step.66, low_16_is)
-# x86_low16(x86_low32(x)) = x86_low16(x)
-rewrite step.68 : x86_low32 ; x86_low16
-  = n_32 * id * n_4294967296 ; wrap * id ; mod ; x86_low16 by simp(+nodefs, +nobound, x86_low32_def, step.67)
-  = id * n_4294967296 ; mod ; x86_low16 by plain_of_cut_32
-  = x86_low16 by step.67
-# x86_low32(mod(x, n_4294967296)) = x86_low32(x)
-rewrite step.69 : id * n_4294967296 ; mod ; x86_low32
-  = x86_low32 by simp(+nodefs, +nobound, x86_low32_def, cut_of_plain_32)
-# x86_low32(mod(x, n_18446744073709551616)) = x86_low32(x)
-rewrite step.70 : id * n_18446744073709551616 ; mod ; x86_low32
-  = id * n_18446744073709551616 * n_4294967296 ; mod * id ; mod ; x86_low32 by -step.69
-  = id * n_4294967296 ; mod ; x86_low32 by plain_32_64
-  = x86_low32 by step.69
-# put(place(x, n_2), y, z) = x86_store16(y, x, z)
-rewrite step.71 : id * n_2 * id * id ; place * id * id ; put
-  = sw * id ; x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is)
-
-# x86_store16(x86_low16(x), y, z) = x86_store16(x, y, z)
-rewrite step.73 : x86_low16 * id * id ; x86_store16
-  = n_2 * n_2 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, copy_del_l, read_2)
-  = n_2 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.71, copy_assoc)
-  = sw * id ; n_2 * n_2 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store16 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.71, put_last, copy_assoc)
-  = n_2 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store16 ; sw[2, 0, 1] * id * sw * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.71, peek_is, dup.n_2, dup.place, copy_assoc)
-  = sw * id ; id * n_2 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.71, dup.n_2, dup.place, dup.put, copy_assoc)
-  = x86_store16 by simp(+nodefs, +nobound, step.71, clean_put)
-# x86_store16(x86_low64(x), y, z) = x86_store16(x, y, z)
-rewrite stored_cut16_low64 : x86_low64 * id * id ; x86_store16
-  = x86_low64 * id * id ; x86_low16 * id * id ; x86_store16 by -step.73
-  = x86_low64 * id * id ; x86_low32 * id * id ; x86_low16 * id * id ; x86_store16 by -step.68
-  = n_64 * id * n_18446744073709551616 * id * id ; wrap * id * id * id ; mod * id * id ; x86_low32 * id * id ; x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low64_def, step.70)
-  = id * n_18446744073709551616 * id * id ; mod * id * id ; x86_low32 * id * id ; x86_low16 * id * id ; x86_store16 by plain_of_cut_64
-  = x86_low32 * id * id ; x86_low16 * id * id ; x86_store16 by step.70
-  = x86_low16 * id * id ; x86_store16 by step.68
-  = x86_store16 by step.73
-# put(place(x, n_4), y, z) = x86_store32(y, x, z)
-rewrite step.74 : id * n_4 * id * id ; place * id * id ; put
-  = sw * id ; x86_store32 by simp(+nodefs, +nobound, x86_store32_def, poke_is)
-
-# x86_store32(x86_low32(x), y, z) = x86_store32(x, y, z)
-rewrite stored_cut32_low32 : x86_low32 * id * id ; x86_store32
-  = n_4 * n_4 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_low32_def, copy_del_l, read_4)
-  = n_4 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.74, copy_assoc)
-  = sw * id ; n_4 * n_4 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store32 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.74, put_last, copy_assoc)
-  = n_4 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store32 ; sw[2, 0, 1] * id * sw * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.74, peek_is, dup.n_4, dup.place, copy_assoc)
-  = sw * id ; id * n_4 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.74, dup.n_4, dup.place, dup.put, copy_assoc)
-  = x86_store32 by simp(+nodefs, +nobound, step.74, clean_put)
-# put(place(x, n_4), y, z) = x86_store32(y, x, z)
-rewrite step.76 : id * n_4 * id * id ; place * id * id ; put
-  = sw * id ; x86_store32 by simp(+nodefs, +nobound, x86_store32_def, poke_is)
-
-# x86_store32(x86_low32(x), y, z) = x86_store32(x, y, z)
-rewrite step.78 : x86_low32 * id * id ; x86_store32
-  = n_4 * n_4 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_low32_def, copy_del_l, read_4)
-  = n_4 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.76, copy_assoc)
-  = sw * id ; n_4 * n_4 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store32 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.76, put_last, copy_assoc)
-  = n_4 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store32 ; sw[2, 0, 1] * id * sw * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.76, peek_is, dup.n_4, dup.place, copy_assoc)
-  = sw * id ; id * n_4 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.76, dup.n_4, dup.place, dup.put, copy_assoc)
-  = x86_store32 by simp(+nodefs, +nobound, step.76, clean_put)
-# x86_store32(x86_zero32(x), y, z) = x86_store32(x, y, z)
-rewrite stored_cut32_zero32 : x86_zero32 * id * id ; x86_store32
-  = id * n_4294967296 * id * id ; mod * id * id ; x86_low32 * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_zero32_def, step.78)
-  = x86_low32 * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_low32_def, cut_of_plain_32)
-  = x86_store32 by step.78
-# x86_low32(mod(x, n_4294967296)) = x86_low32(x)
-rewrite step.79 : id * n_4294967296 ; mod ; x86_low32
-  = x86_low32 by simp(+nodefs, +nobound, x86_low32_def, cut_of_plain_32)
-# x86_low32(mod(x, n_18446744073709551616)) = x86_low32(x)
-rewrite step.80 : id * n_18446744073709551616 ; mod ; x86_low32
-  = id * n_18446744073709551616 * n_4294967296 ; mod * id ; mod ; x86_low32 by -step.79
-  = id * n_4294967296 ; mod ; x86_low32 by plain_32_64
-  = x86_low32 by step.79
-# put(place(x, n_4), y, z) = x86_store32(y, x, z)
-rewrite step.81 : id * n_4 * id * id ; place * id * id ; put
-  = sw * id ; x86_store32 by simp(+nodefs, +nobound, x86_store32_def, poke_is)
-
-# x86_store32(x86_low32(x), y, z) = x86_store32(x, y, z)
-rewrite step.83 : x86_low32 * id * id ; x86_store32
-  = n_4 * n_4 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_low32_def, copy_del_l, read_4)
-  = n_4 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.81, copy_assoc)
-  = sw * id ; n_4 * n_4 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store32 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.81, put_last, copy_assoc)
-  = n_4 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store32 ; sw[2, 0, 1] * id * sw * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.81, peek_is, dup.n_4, dup.place, copy_assoc)
-  = sw * id ; id * n_4 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.81, dup.n_4, dup.place, dup.put, copy_assoc)
-  = x86_store32 by simp(+nodefs, +nobound, step.81, clean_put)
-# x86_store32(x86_low64(x), y, z) = x86_store32(x, y, z)
-rewrite stored_cut32_low64 : x86_low64 * id * id ; x86_store32
-  = x86_low64 * id * id ; x86_low32 * id * id ; x86_store32 by -step.83
-  = n_64 * id * n_18446744073709551616 * id * id ; wrap * id * id * id ; mod * id * id ; x86_low32 * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_low64_def, step.80)
-  = id * n_18446744073709551616 * id * id ; mod * id * id ; x86_low32 * id * id ; x86_store32 by plain_of_cut_64
-  = x86_low32 * id * id ; x86_store32 by step.80
-  = x86_store32 by step.83
-
-# x86_low64(x86_load64(x, y)) = x86_load64(x, y)
-rewrite low_load : x86_load64 ; x86_low64
-  = n_8 * n_8 * copy * n_8 * copy ; id * sw * id * id * id * id ; id * copy * id * place * id * id ; sw * id * id * id * id * id ; place * place * get * id ; id * put ; get by simp(+nodefs, +nobound, x86_load64_def, x86_low64_def, copy_del_l, copy_del_r, peek_is, read_8)
-  = id * n_8 * id ; place * id ; copy * id ; id * clean ; get by simp(+nodefs, +nobound, clean_def, dup.n_8, dup.place, copy_assoc)
-  = x86_load64 by simp(+nodefs, +nobound, x86_load64_def, peek_is, get_clean)
-
-# x86_low32(x86_load32(x, y)) = x86_load32(x, y)
-rewrite low32_load32 : x86_load32 ; x86_low32
-  = n_4 * n_4 * copy * n_4 * copy ; id * sw * id * id * id * id ; id * copy * id * place * id * id ; sw * id * id * id * id * id ; place * place * get * id ; id * put ; get by simp(+nodefs, +nobound, x86_load32_def, x86_low32_def, copy_del_l, copy_del_r, peek_is, read_4)
-  = id * n_4 * id ; place * id ; copy * id ; id * clean ; get by simp(+nodefs, +nobound, clean_def, dup.n_4, dup.place, copy_assoc)
-  = x86_load32 by simp(+nodefs, +nobound, x86_load32_def, peek_is, get_clean)
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.86 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite store8_low : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.86, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.86, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.86, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.86, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.86, clean_put)
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.88 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite step.90 : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.88, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.88, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.88, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.88, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.88, clean_put)
-# x86_store8(x86_zero8(x), y, z) = x86_store8(x, y, z)
-rewrite store8_zero : x86_zero8 * id * id ; x86_store8
-  = id * n_256 * id * id ; mod * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_zero8_def, step.90)
-  = x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-  = x86_store8 by step.90
-# put(place(x, n_2), y, z) = x86_store16(y, x, z)
-rewrite step.91 : id * n_2 * id * id ; place * id * id ; put
-  = sw * id ; x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is)
-
-# x86_store16(x86_low16(x), y, z) = x86_store16(x, y, z)
-rewrite store16_low : x86_low16 * id * id ; x86_store16
-  = n_2 * n_2 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, copy_del_l, read_2)
-  = n_2 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.91, copy_assoc)
-  = sw * id ; n_2 * n_2 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store16 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.91, put_last, copy_assoc)
-  = n_2 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store16 ; sw[2, 0, 1] * id * sw * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.91, peek_is, dup.n_2, dup.place, copy_assoc)
-  = sw * id ; id * n_2 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.91, dup.n_2, dup.place, dup.put, copy_assoc)
-  = x86_store16 by simp(+nodefs, +nobound, step.91, clean_put)
-# put(place(x, n_2), y, z) = x86_store16(y, x, z)
-rewrite step.93 : id * n_2 * id * id ; place * id * id ; put
-  = sw * id ; x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is)
-
-# x86_store16(x86_low16(x), y, z) = x86_store16(x, y, z)
-rewrite step.95 : x86_low16 * id * id ; x86_store16
-  = n_2 * n_2 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, copy_del_l, read_2)
-  = n_2 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.93, copy_assoc)
-  = sw * id ; n_2 * n_2 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store16 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.93, put_last, copy_assoc)
-  = n_2 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store16 ; sw[2, 0, 1] * id * sw * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.93, peek_is, dup.n_2, dup.place, copy_assoc)
-  = sw * id ; id * n_2 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.93, dup.n_2, dup.place, dup.put, copy_assoc)
-  = x86_store16 by simp(+nodefs, +nobound, step.93, clean_put)
-# x86_store16(x86_zero16(x), y, z) = x86_store16(x, y, z)
-rewrite store16_zero : x86_zero16 * id * id ; x86_store16
-  = id * n_65536 * id * id ; mod * id * id ; x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_zero16_def, step.95)
-  = x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, cut_of_plain_16)
-  = x86_store16 by step.95
-# put(place(x, n_4), y, z) = x86_store32(y, x, z)
-rewrite step.96 : id * n_4 * id * id ; place * id * id ; put
-  = sw * id ; x86_store32 by simp(+nodefs, +nobound, x86_store32_def, poke_is)
-
-# x86_store32(x86_low32(x), y, z) = x86_store32(x, y, z)
-rewrite store32_low : x86_low32 * id * id ; x86_store32
-  = n_4 * n_4 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_low32_def, copy_del_l, read_4)
-  = n_4 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.96, copy_assoc)
-  = sw * id ; n_4 * n_4 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store32 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.96, put_last, copy_assoc)
-  = n_4 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store32 ; sw[2, 0, 1] * id * sw * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.96, peek_is, dup.n_4, dup.place, copy_assoc)
-  = sw * id ; id * n_4 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.96, dup.n_4, dup.place, dup.put, copy_assoc)
-  = x86_store32 by simp(+nodefs, +nobound, step.96, clean_put)
-# put(place(x, n_4), y, z) = x86_store32(y, x, z)
-rewrite step.98 : id * n_4 * id * id ; place * id * id ; put
-  = sw * id ; x86_store32 by simp(+nodefs, +nobound, x86_store32_def, poke_is)
-
-# x86_store32(x86_low32(x), y, z) = x86_store32(x, y, z)
-rewrite step.100 : x86_low32 * id * id ; x86_store32
-  = n_4 * n_4 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_low32_def, copy_del_l, read_4)
-  = n_4 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.98, copy_assoc)
-  = sw * id ; n_4 * n_4 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store32 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.98, put_last, copy_assoc)
-  = n_4 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store32 ; sw[2, 0, 1] * id * sw * id ; place * x86_store32 * id * id ; get * id * id ; x86_store32 by simp(+nodefs, +nobound, copy.turned_is, step.98, peek_is, dup.n_4, dup.place, copy_assoc)
-  = sw * id ; id * n_4 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.98, dup.n_4, dup.place, dup.put, copy_assoc)
-  = x86_store32 by simp(+nodefs, +nobound, step.98, clean_put)
-# x86_store32(x86_zero32(x), y, z) = x86_store32(x, y, z)
-rewrite store32_zero : x86_zero32 * id * id ; x86_store32
-  = id * n_4294967296 * id * id ; mod * id * id ; x86_low32 * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_zero32_def, step.100)
-  = x86_low32 * id * id ; x86_store32 by simp(+nodefs, +nobound, x86_low32_def, cut_of_plain_32)
-  = x86_store32 by step.100
-# x86_low8(get(low_8, x)) = x86_low8(x)
-rewrite step.101 : low_8 * id ; get ; x86_low8
-  = n_8 * id * n_256 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low8_def, low_8_is)
-  = x86_low8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-# put(place(x, n_1), y, z) = x86_store8(y, x, z)
-rewrite step.102 : id * n_1 * id * id ; place * id * id ; put
-  = sw * id ; x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is)
-
-# x86_store8(x86_low8(x), y, z) = x86_store8(x, y, z)
-rewrite step.104 : x86_low8 * id * id ; x86_store8
-  = n_1 * n_1 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, x86_low8_def, copy_del_l, read_1)
-  = n_1 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.102, copy_assoc)
-  = sw * id ; n_1 * n_1 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store8 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.102, put_last, copy_assoc)
-  = n_1 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store8 ; sw[2, 0, 1] * id * sw * id ; place * x86_store8 * id * id ; get * id * id ; x86_store8 by simp(+nodefs, +nobound, copy.turned_is, step.102, peek_is, dup.n_1, dup.place, copy_assoc)
-  = sw * id ; id * n_1 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.102, dup.n_1, dup.place, dup.put, copy_assoc)
-  = x86_store8 by simp(+nodefs, +nobound, step.102, clean_put)
-# x86_store8(x86_put8(x, y), z, w) = x86_store8(y, z, w)
-rewrite store8_put : x86_put8 * id * id ; x86_store8
-  = sw * id * id ; low_8 * id * id * id * id ; put * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, step.104, put_8_is)
-  = sw * id * id ; low_8 * low_8 * id * id * id * id ; id * put * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by -step.101
-  = low_8 * del * id * id * id ; get * id * id ; x86_low8 * id * id ; x86_store8 by simp(+nodefs, +nobound, read_low_8, low_8_is)
-  = del * x86_low8 * id * id ; x86_store8 by step.101
-  = del * x86_store8 by step.104
-# x86_low16(get(low_16, x)) = x86_low16(x)
-rewrite step.105 : low_16 * id ; get ; x86_low16
-  = n_16 * id * n_65536 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low16_def, low_16_is)
-  = x86_low16 by simp(+nodefs, +nobound, x86_low16_def, cut_of_plain_16)
-# put(place(x, n_2), y, z) = x86_store16(y, x, z)
-rewrite step.106 : id * n_2 * id * id ; place * id * id ; put
-  = sw * id ; x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is)
-
-# x86_store16(x86_low16(x), y, z) = x86_store16(x, y, z)
-rewrite step.108 : x86_low16 * id * id ; x86_store16
-  = n_2 * n_2 * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; id * copy * id * id * id * id * id ; sw * id * id * id * id * id * id ; place * place * id * id * id * id ; id * put * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, x86_low16_def, copy_del_l, read_2)
-  = n_2 * id * copy.turned * copy ; id * id * id * sw * id ; id * id * copy * id * id * id ; sw[2, 0, 1] * id * id * id * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.106, copy_assoc)
-  = sw * id ; n_2 * n_2 * copy * copy * copy ; id * sw * sw * id * id * id ; id * place * id * copy * id * id * id ; sw[3, 0, 1, 2] * id * sw * id ; cons * copy * x86_store16 * id * id ; sw * sw * id * id ; id * peek * put ; put by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, peek_is, step.106, put_last, copy_assoc)
-  = n_2 * copy * copy * copy ; id * id * sw * id * id * id ; id * id * id * id * copy.turned * id * id ; id * id * sw[3, 0, 4, 1, 2] * id ; id * id * copy * id * id * x86_store16 ; sw[2, 0, 1] * id * sw * id ; place * x86_store16 * id * id ; get * id * id ; x86_store16 by simp(+nodefs, +nobound, copy.turned_is, step.106, peek_is, dup.n_2, dup.place, copy_assoc)
-  = sw * id ; id * n_2 * id * id ; place * id * id ; copy * id * id ; id * put ; clean by simp(+nodefs, +nobound, copy.turned_def, clean_def, step.106, dup.n_2, dup.place, dup.put, copy_assoc)
-  = x86_store16 by simp(+nodefs, +nobound, step.106, clean_put)
-# x86_store16(x86_put16(x, y), z, w) = x86_store16(y, z, w)
-rewrite store16_put : x86_put16 * id * id ; x86_store16
-  = sw * id * id ; low_16 * id * id * id * id ; put * id * id ; x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, step.108, put_16_is)
-  = sw * id * id ; low_16 * low_16 * id * id * id * id ; id * put * id * id ; get * id * id ; x86_low16 * id * id ; x86_store16 by -step.105
-  = low_16 * del * id * id * id ; get * id * id ; x86_low16 * id * id ; x86_store16 by simp(+nodefs, +nobound, read_low_16, low_16_is)
-  = del * x86_low16 * id * id ; x86_store16 by step.105
-  = del * x86_store16 by step.108
-# add(sub(x, get(low_8, x)), get(low_8, y)) = x86_put8(x, y)
-rewrite step.109 : low_8 * copy * low_8 * id ; sw * id * id * id ; id * get * get ; sub * id ; add
-  = x86_put8 by simp(+nodefs, +nobound, x86_put8_def, low_8_is)
-# x86_put8(x, x86_low8(y)) = x86_put8(x, y)
-rewrite put8_low : id * x86_low8 ; x86_put8
-  = low_8 * copy * n_8 * n_256 * id ; sw * id * id * sw ; id * get * wrap * id ; sub * mod ; add by simp(+nodefs, +nobound, x86_low8_def, step.109, low_8_is)
-  = low_8 * copy * n_256 * id ; sw * id * sw ; id * get * mod ; sub * id ; add by plain_of_cut_8
-  = x86_put8 by simp(+nodefs, +nobound, step.109, low_8_is)
-# x86_zero8(x86_low8(x)) = x86_zero8(x)
-rewrite step.110 : x86_low8 ; x86_zero8
-  = x86_zero8 by simp(+nodefs, +nobound, x86_low8_def, x86_zero8_def, plain_of_cut_8)
-# add(sub(x, x86_zero8(x)), x86_zero8(y)) = x86_put8(x, y)
-rewrite step.111 : copy * x86_zero8 ; id * x86_zero8 * id ; sub * id ; add
-  = x86_put8 by simp(+nodefs, +nobound, x86_zero8_def, x86_put8_def)
-# x86_put8(x, x86_zero8(y)) = x86_put8(x, y)
-rewrite put8_zero : id * x86_zero8 ; x86_put8
-  = copy * x86_zero8 ; id * x86_zero8 * x86_zero8 ; sub * id ; add by -step.111
-  = copy * x86_zero8 ; id * x86_zero8 * x86_low8 ; sub * x86_zero8 ; add by -step.110
-  = copy * x86_low8 ; id * x86_zero8 * x86_zero8 ; sub * id ; add by simp(+nodefs, +nobound, x86_zero8_def, x86_low8_def, cut_of_plain_8)
-  = copy * x86_zero8 ; id * x86_zero8 * id ; sub * id ; add by step.110
-  = x86_put8 by step.111
-# x86_low8(get(low_8, x)) = x86_low8(x)
-rewrite step.112 : low_8 * id ; get ; x86_low8
-  = n_8 * id * n_256 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low8_def, low_8_is)
-  = x86_low8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-# x86_low8(x86_put8(x, y)) = x86_low8(y)
-rewrite low8_put8 : x86_put8 ; x86_low8
-  = low_8 * low_8 * id * id ; id * id * sw ; id * put ; get ; x86_low8 by simp(+nodefs, +nobound, put_8_is, step.112)
-  = low_8 * del * id ; get ; x86_low8 by simp(+nodefs, +nobound, read_low_8, low_8_is)
-  = del * x86_low8 by step.112
-# x86_put8(n_0, x) = x86_zero8(x)
-rewrite zero_put8 : n_0 * id ; x86_put8
-  = x86_zero8 by simp(+nodefs, +nobound, x86_zero8_def, put_8_is, empty_8)
-# x86_put16(n_0, x) = x86_zero16(x)
-rewrite zero_put16 : n_0 * id ; x86_put16
-  = x86_zero16 by simp(+nodefs, +nobound, x86_zero16_def, put_16_is, empty_16)
-# x86_zero8(x86_put8(x, y)) = x86_zero8(y)
-rewrite zero8_put8 : x86_put8 ; x86_zero8
-  = del * x86_zero8 by simp(+nodefs, +nobound, x86_zero8_def, put_8_is, low_8_is, read_low_8)
-# add(sub(x, get(low_16, x)), get(low_16, y)) = x86_put16(x, y)
-rewrite step.113 : low_16 * copy * low_16 * id ; sw * id * id * id ; id * get * get ; sub * id ; add
-  = x86_put16 by simp(+nodefs, +nobound, x86_put16_def, low_16_is)
-# x86_put16(x, x86_low16(y)) = x86_put16(x, y)
-rewrite put16_low : id * x86_low16 ; x86_put16
-  = low_16 * copy * n_16 * n_65536 * id ; sw * id * id * sw ; id * get * wrap * id ; sub * mod ; add by simp(+nodefs, +nobound, x86_low16_def, step.113, low_16_is)
-  = low_16 * copy * n_65536 * id ; sw * id * sw ; id * get * mod ; sub * id ; add by plain_of_cut_16
-  = x86_put16 by simp(+nodefs, +nobound, step.113, low_16_is)
-# x86_zero16(x86_low16(x)) = x86_zero16(x)
-rewrite step.114 : x86_low16 ; x86_zero16
-  = x86_zero16 by simp(+nodefs, +nobound, x86_low16_def, x86_zero16_def, plain_of_cut_16)
-# add(sub(x, x86_zero16(x)), x86_zero16(y)) = x86_put16(x, y)
-rewrite step.115 : copy * x86_zero16 ; id * x86_zero16 * id ; sub * id ; add
-  = x86_put16 by simp(+nodefs, +nobound, x86_zero16_def, x86_put16_def)
-# x86_put16(x, x86_zero16(y)) = x86_put16(x, y)
-rewrite put16_zero : id * x86_zero16 ; x86_put16
-  = copy * x86_zero16 ; id * x86_zero16 * x86_zero16 ; sub * id ; add by -step.115
-  = copy * x86_zero16 ; id * x86_zero16 * x86_low16 ; sub * x86_zero16 ; add by -step.114
-  = copy * x86_low16 ; id * x86_zero16 * x86_zero16 ; sub * id ; add by simp(+nodefs, +nobound, x86_zero16_def, x86_low16_def, cut_of_plain_16)
-  = copy * x86_zero16 ; id * x86_zero16 * id ; sub * id ; add by step.114
-  = x86_put16 by step.115
-# get(low_16, x) = x86_put16(n_0, x)
-rewrite step.116 : low_16 * id ; get
-  = n_0 * id ; x86_put16 by simp(+nodefs, +nobound, low_16_is, empty_16, put_16_is)
-# x86_low8(get(low_8, x)) = x86_low8(x)
-rewrite step.117 : low_8 * id ; get ; x86_low8
-  = n_8 * id * n_256 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low8_def, low_8_is)
-  = x86_low8 by simp(+nodefs, +nobound, x86_low8_def, cut_of_plain_8)
-# x86_low8(x86_put16(n_0, x)) = x86_low8(x)
-rewrite step.118 : n_0 * id ; x86_put16 ; x86_low8
-  = id * n_65536 * n_256 ; mod * id ; mod ; x86_low8 by simp(+nodefs, +nobound, step.116, step.117, low_16_is, low_8_is)
-  = id * n_256 ; mod ; x86_low8 by plain_8_16
-  = x86_low8 by simp(+nodefs, +nobound, step.117, low_8_is)
-# cut(low_16, x, y) = get(low_16, x)
-rewrite step.119 : low_16 * id * id ; cut
-  = sw ; low_16 * del * id ; get by simp(+nodefs, +nobound, cut_def, read_low_16, low_16_is, dup.low_16)
-# add(sub(x, get(low_16, x)), get(low_16, y)) = x86_put16(x, y)
-rewrite step.120 : low_16 * copy * low_16 * id ; sw * id * id * id ; id * get * get ; sub * id ; add
-  = x86_put16 by simp(+nodefs, +nobound, x86_put16_def, low_16_is)
-# x86_low8(x86_put16(x, y)) = x86_low8(y)
-rewrite low8_put16 : x86_put16 ; x86_low8
-  = n_0 * low_16 * low_16 * low_16 * id * id ; id * id * id * id * sw ; copy * id * id * put ; id * sw * id * id ; id * get * get ; sub * id ; add ; x86_low8 by simp(+nodefs, +nobound, step.118, put_16_is, step.120)
-  = n_0 * n_0 * n_0 * low_16 * id * id ; id * id * id * id * sw ; id * x86_put16 * cut ; sub * id ; add ; x86_low8 by simp(+nodefs, +nobound, cut_def, step.116, dup.low_16, dup.n_0)
-  = n_0 * del * low_16 * n_0 * low_16 * n_0 * id ; id * id * id * id * sw ; id * get * cut ; sub * id ; add ; x86_low8 by simp(+nodefs, +nobound, step.116, step.119, drop.n_0)
-  = n_0 * del * low_16 * low_16 * low_16 * n_0 * id ; id * id * id * id * sw ; copy * id * id * put ; id * sw * id * id ; id * get * get ; sub * id ; add ; x86_low8 by simp(+nodefs, +nobound, cut_def, dup.low_16, dup.n_0)
-  = low_16 * del * id * n_0 ; copy * id * copy ; id * cut * id ; put ; x86_low8 by simp(+nodefs, +nobound, put_16_is, step.120, step.116, step.119, drop.n_0, dup.low_16, dup.n_0)
-  = n_0 * del * id ; x86_put16 ; x86_low8 by simp(+nodefs, +nobound, put_16_is, put_cut)
-  = del * x86_low8 by step.118
-# x86_zero8(get(low_16, x)) = x86_zero8(x)
-rewrite step.121 : low_16 * id ; get ; x86_zero8
-  = id * n_65536 * n_256 ; mod * id ; mod by simp(+nodefs, +nobound, x86_zero8_def, low_16_is)
-  = x86_zero8 by simp(+nodefs, +nobound, x86_zero8_def, plain_8_16)
-# x86_zero8(x86_low16(x)) = x86_zero8(x)
-rewrite step.122 : x86_low16 ; x86_zero8
-  = n_16 * id * n_65536 ; wrap * id ; mod ; x86_zero8 by simp(+nodefs, +nobound, x86_low16_def, step.121, low_16_is)
-  = id * n_65536 ; mod ; x86_zero8 by plain_of_cut_16
-  = x86_zero8 by simp(+nodefs, +nobound, step.121, low_16_is)
-# x86_low16(get(low_16, x)) = x86_low16(x)
-rewrite step.123 : low_16 * id ; get ; x86_low16
-  = n_16 * id * n_65536 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low16_def, low_16_is)
-  = x86_low16 by simp(+nodefs, +nobound, x86_low16_def, cut_of_plain_16)
-# x86_zero8(x86_put16(x, y)) = x86_zero8(y)
-rewrite zero8_put16 : x86_put16 ; x86_zero8
-  = sw ; low_16 * id * id ; put ; x86_low16 ; x86_zero8 by simp(+nodefs, +nobound, step.122, put_16_is)
-  = low_16 * low_16 * id * id ; id * id * sw ; id * put ; get ; x86_low16 ; x86_zero8 by -step.123
-  = low_16 * del * id ; get ; x86_low16 ; x86_zero8 by simp(+nodefs, +nobound, read_low_16, low_16_is)
-  = del * x86_low16 ; x86_zero8 by step.123
-  = del * x86_zero8 by step.122
-# x86_low16(get(low_16, x)) = x86_low16(x)
-rewrite step.124 : low_16 * id ; get ; x86_low16
-  = n_16 * id * n_65536 ; id * mod ; wrap by simp(+nodefs, +nobound, x86_low16_def, low_16_is)
-  = x86_low16 by simp(+nodefs, +nobound, x86_low16_def, cut_of_plain_16)
-# x86_low16(x86_put16(x, y)) = x86_low16(y)
-rewrite low16_put16 : x86_put16 ; x86_low16
-  = low_16 * low_16 * id * id ; id * id * sw ; id * put ; get ; x86_low16 by simp(+nodefs, +nobound, put_16_is, step.124)
-  = low_16 * del * id ; get ; x86_low16 by simp(+nodefs, +nobound, read_low_16, low_16_is)
-  = del * x86_low16 by step.124
-# x86_zero16(x86_put16(x, y)) = x86_zero16(y)
-rewrite zero16_put16 : x86_put16 ; x86_zero16
-  = del * x86_zero16 by simp(+nodefs, +nobound, x86_zero16_def, put_16_is, low_16_is, read_low_16)
-# array_put(array_put(x, y, z), y, w) = array_put(x, y, w)
-rewrite array_put_last : id * copy * id * id ; id * id * sw * id ; array_put * id * id ; array_put
-  = sw * sw ; copy.turned * id * id * id ; sw * sw * id ; entry * entry * id * id * id ; id * sw * sw ; id * id * put ; put by simp(+nodefs, +nobound, array_put_is, copy.turned_is, copy_assoc)
-  = sw * sw ; entry * id * id * id ; id * sw * id ; copy * id * id * id ; id * sw * sw ; id * id * put ; put by simp(+nodefs, +nobound, copy.turned_def, dup.entry, copy_assoc)
-  = id * id * sw ; array_put * del by simp(+nodefs, +nobound, array_put_is, put_last)
-# array_put(x, y, array_at(array_put(x, y, z), y)) = array_put(x, y, z)
-rewrite array_put_read : copy * copy * id ; id * sw * id * id ; id * id * id * copy * id ; id * id * id * id * sw ; id * id * array_put * id ; id * id * array_at ; array_put
-  = copy.turned * copy * id ; id * sw[1, 2, 0] * id ; id * entry * copy.turned * id * id ; sw * sw * id * id ; id * id * entry * entry * id * id ; id * sw * id * sw ; id * id * id * put ; id * id * sw ; id * get * id ; put by simp(+nodefs, +nobound, array_put_is, copy.turned_is, at_is, copy_assoc)
-  = sw * id ; entry * copy * id ; id * id * sw ; copy * id * id * id ; id * id * sw * id ; id * cut * id ; put by simp(+nodefs, +nobound, copy.turned_def, cut_def, dup.entry, copy_assoc)
+rewrite reg.read.8 : (low_8*(low_8*i2;put);get)
+  = id*del;(id*n_256;mod) by simp(+nodefs, +nobound, read_low_8)
+rewrite cut.low.8 : (low_8*i2;cut)
+  = id*del;(id*n_256;mod) by simp(+nodefs, +nobound, cut_def, dup.low_8, read_low_8)
+rewrite reg.8.m8 : (low_8*(id*n_256;mod)*id;put)
+  = id*copy;i3*low_8;i3*copy;sw[3,4,0,1,2];(id*cut*id;put) by simp(+nodefs, +nobound, cut.low.8, dup.low_8, copy_del_l)
+  = (low_8*i2;put) by simp(+nodefs, +nobound, put_cut)
+rewrite reg.8.w8 : (low_8*(n_8*id;wrap)*id;put)
+  = (low_8*((n_8*id;wrap)*n_256;mod)*id;put) by -reg.8.m8
+  = (low_8*i2;put) by simp(+nodefs, +nobound, plain_of_cut_8, reg.8.m8)
+rewrite reg.read.16 : (low_16*(low_16*i2;put);get)
+  = id*del;(id*n_65536;mod) by simp(+nodefs, +nobound, read_low_16)
+rewrite cut.low.16 : (low_16*i2;cut)
+  = id*del;(id*n_65536;mod) by simp(+nodefs, +nobound, cut_def, dup.low_16, read_low_16)
+rewrite reg.16.m16 : (low_16*(id*n_65536;mod)*id;put)
+  = id*copy;i3*low_16;i3*copy;sw[3,4,0,1,2];(id*cut*id;put) by simp(+nodefs, +nobound, cut.low.16, dup.low_16, copy_del_l)
+  = (low_16*i2;put) by simp(+nodefs, +nobound, put_cut)
+rewrite reg.16.w16 : (low_16*(n_16*id;wrap)*id;put)
+  = (low_16*((n_16*id;wrap)*n_65536;mod)*id;put) by -reg.16.m16
+  = (low_16*i2;put) by simp(+nodefs, +nobound, plain_of_cut_16, reg.16.m16)
+rewrite clean.1 : ((id*n_1;place)*id;clean)
+  = del*id;tidied by simp(+nodefs, +nobound, clean_def, dup.n_1, dup.place, tidy_1)
+rewrite back.1 : ((id*n_1;place)*tidied;get)
+  = (id*n_1;place)*id;copy*id;(id*clean;get) by simp(+nodefs, +nobound, clean.1, dup.n_1, dup.place, copy_del_r)
+  = ((id*n_1;place)*id;get) by simp(+nodefs, +nobound, get_clean)
+rewrite kept.1 : (((id*n_1;place)*i2;put);tidied)
+  = (id*n_1;place)*i2;copy*i2;(id*put;clean) by simp(+nodefs, +nobound, clean.1, dup.n_1, dup.place, copy_del_l)
+  = ((id*n_1;place)*i2;put) by simp(+nodefs, +nobound, clean_put)
+rewrite cut.1 : ((id*n_1;place)*i2;cut)
+  = del*id*del;(n_8*id;wrap) by simp(+nodefs, +nobound, cut_def, dup.n_1, dup.place, read_1)
+rewrite store.1.w8 : ((id*n_1;place)*(n_8*id;wrap)*id;put)
+  = i2*copy;(id*n_1;place)*i3;copy*i3;(id*cut*id;put) by simp(+nodefs, +nobound, cut.1, dup.n_1, dup.place, copy_del_l, copy_del_r)
+  = ((id*n_1;place)*i2;put) by simp(+nodefs, +nobound, put_cut)
+rewrite store.1.m8 : ((id*n_1;place)*(id*n_256;mod)*id;put)
+  = ((id*n_1;place)*(n_8*(id*n_256;mod);wrap)*id;put) by -store.1.w8
+  = ((id*n_1;place)*i2;put) by simp(+nodefs, +nobound, cut_of_plain_8, store.1.w8)
+rewrite store.1.w16 : ((id*n_1;place)*(n_16*id;wrap)*id;put)
+  = ((id*n_1;place)*(n_8*(n_16*id;wrap);wrap)*id;put) by -store.1.w8
+  = ((id*n_1;place)*i2;put) by simp(+nodefs, +nobound, cuts.w8.w16, store.1.w8)
+rewrite store.1.m16 : ((id*n_1;place)*(id*n_65536;mod)*id;put)
+  = ((id*n_1;place)*(n_8*(id*n_65536;mod);wrap)*id;put) by -store.1.w8
+  = ((id*n_1;place)*i2;put) by simp(+nodefs, +nobound, cuts.w8.m16, store.1.w8)
+rewrite store.1.w32 : ((id*n_1;place)*(n_32*id;wrap)*id;put)
+  = ((id*n_1;place)*(n_8*(n_32*id;wrap);wrap)*id;put) by -store.1.w8
+  = ((id*n_1;place)*i2;put) by simp(+nodefs, +nobound, cuts.w8.w32, store.1.w8)
+rewrite store.1.m32 : ((id*n_1;place)*(id*n_4294967296;mod)*id;put)
+  = ((id*n_1;place)*(n_8*(id*n_4294967296;mod);wrap)*id;put) by -store.1.w8
+  = ((id*n_1;place)*i2;put) by simp(+nodefs, +nobound, cuts.w8.m32, store.1.w8)
+rewrite store.1.w64 : ((id*n_1;place)*(n_64*id;wrap)*id;put)
+  = ((id*n_1;place)*(n_8*(n_64*id;wrap);wrap)*id;put) by -store.1.w8
+  = ((id*n_1;place)*i2;put) by simp(+nodefs, +nobound, cuts.w8.w64, store.1.w8)
+rewrite clean.2 : ((id*n_2;place)*id;clean)
+  = del*id;tidied by simp(+nodefs, +nobound, clean_def, dup.place, dup.n_2, tidy_2)
+rewrite back.2 : ((id*n_2;place)*tidied;get)
+  = (id*n_2;place)*id;copy*id;(id*clean;get) by simp(+nodefs, +nobound, clean.2, dup.place, dup.n_2, copy_del_r)
+  = ((id*n_2;place)*id;get) by simp(+nodefs, +nobound, get_clean)
+rewrite kept.2 : (((id*n_2;place)*i2;put);tidied)
+  = (id*n_2;place)*i2;copy*i2;(id*put;clean) by simp(+nodefs, +nobound, clean.2, dup.place, dup.n_2, copy_del_l)
+  = ((id*n_2;place)*i2;put) by simp(+nodefs, +nobound, clean_put)
+rewrite cut.2 : ((id*n_2;place)*i2;cut)
+  = del*id*del;(n_16*id;wrap) by simp(+nodefs, +nobound, cut_def, dup.place, dup.n_2, read_2)
+rewrite store.2.w16 : ((id*n_2;place)*(n_16*id;wrap)*id;put)
+  = i2*copy;(id*n_2;place)*i3;copy*i3;(id*cut*id;put) by simp(+nodefs, +nobound, cut.2, dup.place, dup.n_2, copy_del_l, copy_del_r)
+  = ((id*n_2;place)*i2;put) by simp(+nodefs, +nobound, put_cut)
+rewrite store.2.m16 : ((id*n_2;place)*(id*n_65536;mod)*id;put)
+  = ((id*n_2;place)*(n_16*(id*n_65536;mod);wrap)*id;put) by -store.2.w16
+  = ((id*n_2;place)*i2;put) by simp(+nodefs, +nobound, cut_of_plain_16, store.2.w16)
+rewrite store.2.w32 : ((id*n_2;place)*(n_32*id;wrap)*id;put)
+  = ((id*n_2;place)*(n_16*(n_32*id;wrap);wrap)*id;put) by -store.2.w16
+  = ((id*n_2;place)*i2;put) by simp(+nodefs, +nobound, cuts.w16.w32, store.2.w16)
+rewrite store.2.m32 : ((id*n_2;place)*(id*n_4294967296;mod)*id;put)
+  = ((id*n_2;place)*(n_16*(id*n_4294967296;mod);wrap)*id;put) by -store.2.w16
+  = ((id*n_2;place)*i2;put) by simp(+nodefs, +nobound, cuts.w16.m32, store.2.w16)
+rewrite store.2.w64 : ((id*n_2;place)*(n_64*id;wrap)*id;put)
+  = ((id*n_2;place)*(n_16*(n_64*id;wrap);wrap)*id;put) by -store.2.w16
+  = ((id*n_2;place)*i2;put) by simp(+nodefs, +nobound, cuts.w16.w64, store.2.w16)
+rewrite clean.4 : ((id*n_4;place)*id;clean)
+  = del*id;tidied by simp(+nodefs, +nobound, clean_def, dup.place, dup.n_4, tidy_4)
+rewrite back.4 : ((id*n_4;place)*tidied;get)
+  = (id*n_4;place)*id;copy*id;(id*clean;get) by simp(+nodefs, +nobound, clean.4, dup.place, dup.n_4, copy_del_r)
+  = ((id*n_4;place)*id;get) by simp(+nodefs, +nobound, get_clean)
+rewrite cut.4 : ((id*n_4;place)*i2;cut)
+  = del*id*del;(n_32*id;wrap) by simp(+nodefs, +nobound, cut_def, dup.place, dup.n_4, read_4)
+rewrite wide.4 : (n_32*((id*n_4;place)*id;get);wrap)
+  = id*copy;(id*n_4;place)*i2;copy*i2;(id*get*id;cut) by simp(+nodefs, +nobound, cut.4, dup.place, dup.n_4, copy_del_l, copy_del_r)
+  = ((id*n_4;place)*id;get) by simp(+nodefs, +nobound, cut_get)
+rewrite kept.4 : (((id*n_4;place)*i2;put);tidied)
+  = (id*n_4;place)*i2;copy*i2;(id*put;clean) by simp(+nodefs, +nobound, clean.4, dup.place, dup.n_4, copy_del_l)
+  = ((id*n_4;place)*i2;put) by simp(+nodefs, +nobound, clean_put)
+rewrite store.4.w32 : ((id*n_4;place)*(n_32*id;wrap)*id;put)
+  = i2*copy;(id*n_4;place)*i3;copy*i3;(id*cut*id;put) by simp(+nodefs, +nobound, cut.4, dup.place, dup.n_4, copy_del_l, copy_del_r)
+  = ((id*n_4;place)*i2;put) by simp(+nodefs, +nobound, put_cut)
+rewrite store.4.m32 : ((id*n_4;place)*(id*n_4294967296;mod)*id;put)
+  = ((id*n_4;place)*(n_32*(id*n_4294967296;mod);wrap)*id;put) by -store.4.w32
+  = ((id*n_4;place)*i2;put) by simp(+nodefs, +nobound, cut_of_plain_32, store.4.w32)
+rewrite store.4.w64 : ((id*n_4;place)*(n_64*id;wrap)*id;put)
+  = ((id*n_4;place)*(n_32*(n_64*id;wrap);wrap)*id;put) by -store.4.w32
+  = ((id*n_4;place)*i2;put) by simp(+nodefs, +nobound, cuts.w32.w64, store.4.w32)
+rewrite read.8 : copy*i2;((id*n_8;place)*((id*n_8;place)*i2;put);get)
+  = del*id*del;(n_64*id;wrap) by simp(+nodefs, +nobound, read_8)
+rewrite last.8 : copy*i3;id*sw*i2;((id*n_8;place)*id*((id*n_8;place)*i2;put);put)
+  = (id*n_8;place)*i3;copy*i3;id*sw*i2;(i2*put;put) by simp(+nodefs, +nobound, dup.n_8, dup.place)
+  = i2*del*id;((id*n_8;place)*i2;put) by simp(+nodefs, +nobound, put_last)
+rewrite tidy.8 : copy*copy;((id*n_8;place)*((id*n_8;place)*id;get)*id;put)
+  = del*id;tidied by simp(+nodefs, +nobound, tidy_8)
+rewrite clean.8 : ((id*n_8;place)*id;clean)
+  = del*id;tidied by simp(+nodefs, +nobound, clean_def, dup.n_8, dup.place, tidy_8)
+rewrite back.8 : ((id*n_8;place)*tidied;get)
+  = (id*n_8;place)*id;copy*id;(id*clean;get) by simp(+nodefs, +nobound, clean.8, dup.n_8, dup.place, copy_del_r)
+  = ((id*n_8;place)*id;get) by simp(+nodefs, +nobound, get_clean)
+rewrite cut.8 : ((id*n_8;place)*i2;cut)
+  = del*id*del;(n_64*id;wrap) by simp(+nodefs, +nobound, cut_def, dup.n_8, dup.place, read_8)
+rewrite wide.8 : (n_64*((id*n_8;place)*id;get);wrap)
+  = id*copy;(id*n_8;place)*i2;copy*i2;(id*get*id;cut) by simp(+nodefs, +nobound, cut.8, dup.n_8, dup.place, copy_del_l, copy_del_r)
+  = ((id*n_8;place)*id;get) by simp(+nodefs, +nobound, cut_get)
+rewrite kept.8 : (((id*n_8;place)*i2;put);tidied)
+  = (id*n_8;place)*i2;copy*i2;(id*put;clean) by simp(+nodefs, +nobound, clean.8, dup.n_8, dup.place, copy_del_l)
+  = ((id*n_8;place)*i2;put) by simp(+nodefs, +nobound, clean_put)
+rewrite tidy_tidy : (tidied;tidied)
+  = id*(n_0*n_8;place);id*copy;sw[1,2,0];(id*clean;clean) by simp(+nodefs, +nobound, dup.n_0, dup.n_8, dup.place, drop.n_0, clean.8, drop.n_0)
+  = ((n_0*n_8;place)*id;clean) by clean_clean
+  = tidied by simp(+nodefs, +nobound, drop.n_0, clean.8, drop.n_0)
+rewrite entry.last : copy*i3;id*sw*i2;(entry*id*(entry*i2;put);put)
+  = entry*i3;copy*i3;id*sw*i2;(i2*put;put) by simp(+nodefs, +nobound, dup.entry)
+  = i2*del*id;(entry*i2;put) by simp(+nodefs, +nobound, put_last)
+rewrite memory_is : x86_memory
+  = ((n_0*n_8;place)*id;clean) by simp(+nodefs, +nobound, x86_memory_def, x86_load64_def, x86_store64_def, peek_is, poke_is, clean_def, dup.n_0, dup.n_8, dup.place)
+  = tidied by simp(+nodefs, +nobound, clean.8, drop.n_0, drop.n_0)
+rewrite word_put_get : copy*i2;((id*n_8;cons)*(((id*n_8;cons)*id;cons)*id;poke);peek)
+  = del*id*del;(n_64*id;wrap) by simp(+nodefs, +nobound, peek_is, poke_is, read.8)
+rewrite word_put_put : copy*i3;id*sw*i2;(((id*n_8;cons)*id;cons)*(((id*n_8;cons)*id;cons)*id;poke);poke)
+  = i2*del*id;(((id*n_8;cons)*id;cons)*id;poke) by simp(+nodefs, +nobound, poke_is, last.8)
+rewrite word_get_put : copy*copy*copy*copy;i3*sw[1,3,0,2]*id;(((id*n_8;cons)*((id*n_8;cons)*(((id*n_8;cons)*id;cons)*id;poke);peek);cons)*(((id*n_8;cons)*id;cons)*id;poke);poke)
+  = ((id*n_8;place)*((id*n_8;place)*i2;put);clean) by simp(+nodefs, +nobound, peek_is, poke_is, clean_def, dup.put, dup.n_8, dup.place)
+  = del*i3;(((id*n_8;cons)*id;cons)*id;poke) by simp(+nodefs, +nobound, clean.8, kept.8, poke_is)
+rewrite store_back : copy*copy;id*sw*id;(x86_load64*i2;x86_store64)
+  = copy*copy;sw*i2;((id*n_8;place)*((id*n_8;place)*id;get)*id;put) by simp(+nodefs, +nobound, x86_load64_def, x86_store64_def, peek_is, poke_is)
+  = copy*copy;((id*n_8;place)*((id*n_8;place)*id;get)*id;put) by copy_comm
+  = del*id;x86_memory by simp(+nodefs, +nobound, memory_is, tidy.8)
+rewrite memory_read8 : (id*x86_memory;x86_load8)
+  = x86_load8 by simp(+nodefs, +nobound, memory_is, x86_load8_def, peek_is, back.1)
+rewrite memory_read16 : (id*x86_memory;x86_load16)
+  = x86_load16 by simp(+nodefs, +nobound, memory_is, x86_load16_def, peek_is, back.2)
+rewrite memory_read32 : (id*x86_memory;x86_load32)
+  = x86_load32 by simp(+nodefs, +nobound, memory_is, x86_load32_def, peek_is, back.4)
+rewrite memory_read : (id*x86_memory;x86_load64)
+  = x86_load64 by simp(+nodefs, +nobound, memory_is, x86_load64_def, peek_is, back.8)
+rewrite memory_twice : (x86_memory;x86_memory)
+  = x86_memory by simp(+nodefs, +nobound, memory_is, tidy_tidy)
+rewrite memory_stored8 : (x86_store8;x86_memory)
+  = x86_store8 by simp(+nodefs, +nobound, memory_is, x86_store8_def, poke_is, kept.1)
+rewrite memory_stored16 : (x86_store16;x86_memory)
+  = x86_store16 by simp(+nodefs, +nobound, memory_is, x86_store16_def, poke_is, kept.2)
+rewrite memory_stored32 : (x86_store32;x86_memory)
+  = x86_store32 by simp(+nodefs, +nobound, memory_is, x86_store32_def, poke_is, kept.4)
+rewrite memory_stored : (x86_store64;x86_memory)
+  = x86_store64 by simp(+nodefs, +nobound, memory_is, x86_store64_def, poke_is, kept.8)
+rewrite stored_cut8_low8 : (x86_low8*i2;x86_store8)
+  = x86_store8 by simp(+nodefs, +nobound, x86_low8_def, x86_store8_def, poke_is, store.1.w8)
+rewrite stored_cut8_zero8 : (x86_zero8*i2;x86_store8)
+  = x86_store8 by simp(+nodefs, +nobound, x86_zero8_def, x86_store8_def, poke_is, store.1.m8)
+rewrite stored_cut8_low16 : (x86_low16*i2;x86_store8)
+  = x86_store8 by simp(+nodefs, +nobound, x86_low16_def, x86_store8_def, poke_is, store.1.w16)
+rewrite stored_cut8_zero16 : (x86_zero16*i2;x86_store8)
+  = x86_store8 by simp(+nodefs, +nobound, x86_zero16_def, x86_store8_def, poke_is, store.1.m16)
+rewrite stored_cut8_low32 : (x86_low32*i2;x86_store8)
+  = x86_store8 by simp(+nodefs, +nobound, x86_low32_def, x86_store8_def, poke_is, store.1.w32)
+rewrite stored_cut8_zero32 : (x86_zero32*i2;x86_store8)
+  = x86_store8 by simp(+nodefs, +nobound, x86_zero32_def, x86_store8_def, poke_is, store.1.m32)
+rewrite stored_cut8_low64 : (x86_low64*i2;x86_store8)
+  = x86_store8 by simp(+nodefs, +nobound, x86_low64_def, x86_store8_def, poke_is, store.1.w64)
+rewrite stored_cut16_low16 : (x86_low16*i2;x86_store16)
+  = x86_store16 by simp(+nodefs, +nobound, x86_low16_def, x86_store16_def, poke_is, store.2.w16)
+rewrite stored_cut16_zero16 : (x86_zero16*i2;x86_store16)
+  = x86_store16 by simp(+nodefs, +nobound, x86_zero16_def, x86_store16_def, poke_is, store.2.m16)
+rewrite stored_cut16_low32 : (x86_low32*i2;x86_store16)
+  = x86_store16 by simp(+nodefs, +nobound, x86_low32_def, x86_store16_def, poke_is, store.2.w32)
+rewrite stored_cut16_zero32 : (x86_zero32*i2;x86_store16)
+  = x86_store16 by simp(+nodefs, +nobound, x86_zero32_def, x86_store16_def, poke_is, store.2.m32)
+rewrite stored_cut16_low64 : (x86_low64*i2;x86_store16)
+  = x86_store16 by simp(+nodefs, +nobound, x86_low64_def, x86_store16_def, poke_is, store.2.w64)
+rewrite stored_cut32_low32 : (x86_low32*i2;x86_store32)
+  = x86_store32 by simp(+nodefs, +nobound, x86_low32_def, x86_store32_def, poke_is, store.4.w32)
+rewrite stored_cut32_zero32 : (x86_zero32*i2;x86_store32)
+  = x86_store32 by simp(+nodefs, +nobound, x86_zero32_def, x86_store32_def, poke_is, store.4.m32)
+rewrite stored_cut32_low64 : (x86_low64*i2;x86_store32)
+  = x86_store32 by simp(+nodefs, +nobound, x86_low64_def, x86_store32_def, poke_is, store.4.w64)
+rewrite low_load : (x86_load64;x86_low64)
+  = x86_load64 by simp(+nodefs, +nobound, x86_low64_def, x86_load64_def, peek_is, wide.8)
+rewrite low32_load32 : (x86_load32;x86_low32)
+  = x86_load32 by simp(+nodefs, +nobound, x86_low32_def, x86_load32_def, peek_is, wide.4)
+rewrite store8_low : (x86_low8*i2;x86_store8)
+  = x86_store8 by simp(+nodefs, +nobound, x86_low8_def, x86_store8_def, poke_is, store.1.w8)
+rewrite store8_zero : (x86_zero8*i2;x86_store8)
+  = x86_store8 by simp(+nodefs, +nobound, x86_zero8_def, x86_store8_def, poke_is, store.1.m8)
+rewrite store16_low : (x86_low16*i2;x86_store16)
+  = x86_store16 by simp(+nodefs, +nobound, x86_low16_def, x86_store16_def, poke_is, store.2.w16)
+rewrite store16_zero : (x86_zero16*i2;x86_store16)
+  = x86_store16 by simp(+nodefs, +nobound, x86_zero16_def, x86_store16_def, poke_is, store.2.m16)
+rewrite store32_low : (x86_low32*i2;x86_store32)
+  = x86_store32 by simp(+nodefs, +nobound, x86_low32_def, x86_store32_def, poke_is, store.4.w32)
+rewrite store32_zero : (x86_zero32*i2;x86_store32)
+  = x86_store32 by simp(+nodefs, +nobound, x86_zero32_def, x86_store32_def, poke_is, store.4.m32)
+rewrite store8_put : (x86_put8*i2;x86_store8)
+  = sw[2,1,0]*id;((id*n_1;place)*(low_8*i2;put)*id;put) by simp(+nodefs, +nobound, put_8_is, x86_store8_def, poke_is)
+  = sw[2,1,0]*id;((id*n_1;place)*((low_8*i2;put)*n_256;mod)*id;put) by -store.1.m8
+  = del*i3;x86_store8 by simp(+nodefs, +nobound, low_8_is, x86_store8_def, poke_is, reg.read.8, store.1.m8)
+rewrite store16_put : (x86_put16*i2;x86_store16)
+  = sw[2,1,0]*id;((id*n_2;place)*(low_16*i2;put)*id;put) by simp(+nodefs, +nobound, put_16_is, x86_store16_def, poke_is)
+  = sw[2,1,0]*id;((id*n_2;place)*((low_16*i2;put)*n_65536;mod)*id;put) by -store.2.m16
+  = del*i3;x86_store16 by simp(+nodefs, +nobound, low_16_is, x86_store16_def, poke_is, reg.read.16, store.2.m16)
+rewrite put8_low : (id*x86_low8;x86_put8)
+  = x86_put8 by simp(+nodefs, +nobound, put_8_is, x86_low8_def, reg.8.w8)
+rewrite put8_zero : (id*x86_zero8;x86_put8)
+  = x86_put8 by simp(+nodefs, +nobound, put_8_is, x86_zero8_def, reg.8.m8)
+rewrite low8_put8 : (x86_put8;x86_low8)
+  = sw;(n_8*(low_8*i2;put);wrap) by simp(+nodefs, +nobound, put_8_is, x86_low8_def)
+  = sw;(n_8*((low_8*i2;put)*n_256;mod);wrap) by -cut_of_plain_8
+  = del*id;x86_low8 by simp(+nodefs, +nobound, low_8_is, x86_low8_def, reg.read.8, cut_of_plain_8)
+rewrite zero_put8 : (n_0*id;x86_put8)
+  = x86_zero8 by simp(+nodefs, +nobound, put_8_is, x86_zero8_def, empty_8)
+rewrite zero_put16 : (n_0*id;x86_put16)
+  = x86_zero16 by simp(+nodefs, +nobound, put_16_is, x86_zero16_def, empty_16)
+rewrite zero8_put8 : (x86_put8;x86_zero8)
+  = del*id;x86_zero8 by simp(+nodefs, +nobound, x86_zero8_def, put_8_is, low_8_is, read_low_8)
+rewrite put16_low : (id*x86_low16;x86_put16)
+  = x86_put16 by simp(+nodefs, +nobound, put_16_is, x86_low16_def, reg.16.w16)
+rewrite put16_zero : (id*x86_zero16;x86_put16)
+  = x86_put16 by simp(+nodefs, +nobound, put_16_is, x86_zero16_def, reg.16.m16)
+rewrite low8_put16 : (x86_put16;x86_low8)
+  = sw;(n_8*(low_16*i2;put);wrap) by simp(+nodefs, +nobound, put_16_is, x86_low8_def)
+  = sw;(n_8*((low_16*i2;put)*n_65536;mod);wrap) by -cuts.w8.m16
+  = del*id;x86_low8 by simp(+nodefs, +nobound, low_16_is, x86_low8_def, reg.read.16, cuts.w8.m16)
+rewrite zero8_put16 : (x86_put16;x86_zero8)
+  = ((x86_put16;x86_zero16);x86_zero8) by simp(+nodefs, +nobound, x86_zero8_def, x86_zero16_def, plain_8_16)
+  = del*id;(x86_zero16;x86_zero8) by simp(+nodefs, +nobound, put_16_is, x86_zero16_def, low_16_is, read_low_16)
+  = del*id;x86_zero8 by simp(+nodefs, +nobound, x86_zero8_def, x86_zero16_def, plain_8_16)
+rewrite low16_put16 : (x86_put16;x86_low16)
+  = sw;(n_16*(low_16*i2;put);wrap) by simp(+nodefs, +nobound, put_16_is, x86_low16_def)
+  = sw;(n_16*((low_16*i2;put)*n_65536;mod);wrap) by -cut_of_plain_16
+  = del*id;x86_low16 by simp(+nodefs, +nobound, low_16_is, x86_low16_def, reg.read.16, cut_of_plain_16)
+rewrite zero16_put16 : (x86_put16;x86_zero16)
+  = del*id;x86_zero16 by simp(+nodefs, +nobound, x86_zero16_def, put_16_is, low_16_is, read_low_16)
+rewrite array_put_last : id*copy*i2;i2*sw*id;(array_put*i2;array_put)
+  = id*copy*i2;sw[2,4,1,3,0];(entry*id*(entry*i2;put);put) by simp(+nodefs, +nobound, array_put_is)
+  = id*copy*i2;sw[1,4,2,3,0];(entry*id*(entry*i2;put);put) by copy_comm
+  = i2*del*id;array_put by simp(+nodefs, +nobound, array_put_is, entry.last)
+rewrite array_put_read : copy*c3*id;id*sw*id*sw;(i2*(array_put*id;array_at);array_put)
+  = copy.turned * copy * id ; id * sw[1, 2, 0] * id ; id * entry * copy.turned * id * id ; sw * sw * id * id ; id * id * entry * entry * id * id ; id * sw * id * sw ; id * id * id * put ; id * id * sw ; id * get * id ; put by simp(+nodefs, +nobound, array_put_is, copy.turned_is, at_is)
+  = copy*i2;i2*entry*id;i2*copy*id;sw[2,3,4,0,1];(id*cut*id;put) by simp(+nodefs, +nobound, copy.turned_def, cut_def, dup.entry)
   = array_put by simp(+nodefs, +nobound, array_put_is, put_cut)
-# array_at(array_put(x, y, array_at(x, y)), y) = array_at(x, y)
-rewrite array_read_clean : copy * copy ; id * sw * id ; id * id * id * copy ; id * id * array_at * id ; array_put * id ; array_at
+rewrite array_read_clean : copy*c3;id*sw*i2;((i2*array_at;array_put)*id;array_at)
   = copy.turned * copy.turned ; sw[1, 2, 3, 0] ; id * copy * entry * id ; sw[1, 3, 0, 2] * id ; entry * id * id * entry * id ; sw * sw * id ; id * id * get * id ; id * put ; get by simp(+nodefs, +nobound, array_put_is, copy.turned_is, at_is, copy_assoc)
-  = sw ; entry * id ; copy * id ; id * clean ; get by simp(+nodefs, +nobound, copy.turned_def, clean_def, dup.entry, copy_assoc)
+  = id*entry;id*copy;sw[1,2,0];(id*clean;get) by simp(+nodefs, +nobound, copy.turned_def, clean_def, dup.entry)
   = array_at by simp(+nodefs, +nobound, at_is, get_clean)
+rewrite dup.x86_load64 : x86_load64;copy
+  = copy*copy;id*sw*id;x86_load64*x86_load64 by simp(+nodefs, +nobound, x86_load64_def, peek_is, dup.get, dup.n_8, dup.place)
+rewrite drop.x86_load64 : x86_load64;del
+  = del*del by simp(+nodefs, +nobound, x86_load64_def, peek_is, drop.get, drop.n_8, drop.place)
+rewrite dup.x86_store64 : x86_store64;copy
+  = copy*copy*copy;id*sw[1,3,0,2]*id;x86_store64*x86_store64 by simp(+nodefs, +nobound, x86_store64_def, poke_is, dup.put, dup.n_8, dup.place)
+rewrite drop.x86_store64 : x86_store64;del
+  = del*del*del by simp(+nodefs, +nobound, x86_store64_def, poke_is, drop.put, drop.n_8, drop.place)
+rewrite dup.x86_load8 : x86_load8;copy
+  = copy*copy;id*sw*id;x86_load8*x86_load8 by simp(+nodefs, +nobound, x86_load8_def, peek_is, dup.get, dup.n_1, dup.place)
+rewrite drop.x86_load8 : x86_load8;del
+  = del*del by simp(+nodefs, +nobound, x86_load8_def, peek_is, drop.get, drop.n_1, drop.place)
+rewrite dup.x86_load16 : x86_load16;copy
+  = copy*copy;id*sw*id;x86_load16*x86_load16 by simp(+nodefs, +nobound, x86_load16_def, peek_is, dup.get, dup.place, dup.n_2)
+rewrite drop.x86_load16 : x86_load16;del
+  = del*del by simp(+nodefs, +nobound, x86_load16_def, peek_is, drop.get, drop.place, drop.n_2)
+rewrite dup.x86_load32 : x86_load32;copy
+  = copy*copy;id*sw*id;x86_load32*x86_load32 by simp(+nodefs, +nobound, x86_load32_def, peek_is, dup.get, dup.place, dup.n_4)
+rewrite drop.x86_load32 : x86_load32;del
+  = del*del by simp(+nodefs, +nobound, x86_load32_def, peek_is, drop.get, drop.place, drop.n_4)
+rewrite dup.x86_store8 : x86_store8;copy
+  = copy*copy*copy;id*sw[1,3,0,2]*id;x86_store8*x86_store8 by simp(+nodefs, +nobound, x86_store8_def, poke_is, dup.put, dup.n_1, dup.place)
+rewrite drop.x86_store8 : x86_store8;del
+  = del*del*del by simp(+nodefs, +nobound, x86_store8_def, poke_is, drop.put, drop.n_1, drop.place)
+rewrite dup.x86_store16 : x86_store16;copy
+  = copy*copy*copy;id*sw[1,3,0,2]*id;x86_store16*x86_store16 by simp(+nodefs, +nobound, x86_store16_def, poke_is, dup.put, dup.place, dup.n_2)
+rewrite drop.x86_store16 : x86_store16;del
+  = del*del*del by simp(+nodefs, +nobound, x86_store16_def, poke_is, drop.put, drop.place, drop.n_2)
+rewrite dup.x86_store32 : x86_store32;copy
+  = copy*copy*copy;id*sw[1,3,0,2]*id;x86_store32*x86_store32 by simp(+nodefs, +nobound, x86_store32_def, poke_is, dup.put, dup.place, dup.n_4)
+rewrite drop.x86_store32 : x86_store32;del
+  = del*del*del by simp(+nodefs, +nobound, x86_store32_def, poke_is, drop.put, drop.place, drop.n_4)
+rewrite dup.x86_memory : x86_memory;copy
+  = copy;x86_memory*x86_memory by simp(+nodefs, +nobound, memory_is, dup.tidied)
+rewrite drop.x86_memory : x86_memory;del
+  = del by simp(+nodefs, +nobound, memory_is, drop.tidied)

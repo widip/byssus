@@ -1,0 +1,41 @@
+# Rank as a number, as J writes it: the number of axes N is a wire.
+#
+# A place is a list of coordinates, push(I, P) is I in front of P, and tail are all axes but the first. skip(N) are the axes that are left after the first N, so
+# along(skip(N), L, A) does L to each part that has N coordinates fixed. row(I, A) is A with the first coordinate fixed at I.
+#
+# Axes inside axes are an operation (nesting), and it is associative, so skip(N) is a fold: nest, N times. Then ranks add up (skip_plus, rank_plus) because a fold can be
+# cut in two, and N + 1 axes are a loop over the first one with N axes inside (rank_row). There is no new induction.
+import arrays.ranks.given
+
+gen nesting : 0 -> 1
+gen tail : 0 -> 1
+gen push : 2 -> 1
+gen row : 2 -> 1
+
+# ------------------------------------------------------------ definitions
+# skip(x) = fold(nesting, axes(whole), flat(tail), x)
+def skip = nesting * whole * tail * id ; id * axes * flat * id ; fold
+
+# ------------------------------------------------------------ axioms
+# with(nesting, x, y) = nest(x, y)
+rule with_nesting : nesting * id * id ; with = nest
+# full(nesting) = nesting
+rule nesting_full : nesting ; full = nesting
+# unit(nesting) = axes(whole)
+rule nesting_unit : nesting ; unit = whole ; axes
+# get(tail, push(x, y)) = y
+rule get_tail : tail * push ; get = del * id
+# put(tail, x, push(y, z)) = push(y, x)
+rule put_tail : tail * id * push ; put = sw * id ; push * del
+# cell(row(x, y), z) = cell(y, push(x, z))
+rule cell_row : row * id ; cell = sw * id ; id * push ; cell
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.nesting : nesting ; copy = nesting * nesting
+rule drop.nesting : nesting ; del = id0
+rule dup.tail : tail ; copy = tail * tail
+rule drop.tail : tail ; del = id0
+rule dup.push : push ; copy = copy * copy ; sw[0, 2, 1, 3] ; push * push
+rule drop.push : push ; del = del * del
+rule dup.row : row ; copy = copy * copy ; sw[0, 2, 1, 3] ; row * row
+rule drop.row : row ; del = del * del

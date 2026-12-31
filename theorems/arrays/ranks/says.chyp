@@ -1,0 +1,46 @@
+import arrays.ranks.given
+
+# slice(axes(x), y, along(axes(x), z, w)) = give(z, slice(axes(x), y, w))
+rule slice_along : copy * id * id * id ; id * sw * id * id ; axes * id * axes * id * id ; id * id * along ; slice
+  = id * sw * id ; axes * id * id * id ; sw * id * id ; id * slice ; give
+
+# along(axes(x), idle, y) = y
+rule along_idle : axes * idle * id ; along
+  = del * id
+
+# along(axes(x), chain(y, z), w) = along(axes(x), y, along(axes(x), z, w))
+rule along_chain : axes * chain * id ; along
+  = copy * id * id * id ; id * sw * id * id ; axes * id * axes * id * id ; id * id * along ; along
+
+# along(axes(x), y, across(axes(x), z)) = across(axes(x), give(y, z))
+rule along_across : copy * id * id ; id * sw * id ; axes * id * axes * id ; id * id * across ; along
+  = axes * give ; across
+
+# slice(axes(whole), x, y) = y
+rule slice_whole : whole * id * id ; axes * id * id ; slice
+  = del * id
+
+# along(axes(whole), x, y) = give(x, y)
+rule along_whole : whole * id * id ; axes * id * id ; along
+  = give
+
+# slice(nest(x, y), z, w) = slice(y, get(x, z), slice(x, z, w))
+rule slice_nest : nest * id * id ; slice
+  = sw * id * id ; id * copy * copy * id ; id * id * sw * id * id ; id * get * slice ; slice
+
+# along(x, working(y, z), w) = along(nest(x, y), z, w)
+rule along_working : id * working * id ; along
+  = nest * id * id ; along
+
+# get(nest(axes(x), axes(y)), put(nest(axes(x), axes(y)), z, w)) = z
+rule nest_read : copy * copy * id * id ; id * sw * id * id * id ; axes * axes * axes * axes * id * id ; nest * nest * id * id ; id * put ; get
+  = del * del * id * del
+
+# put(nest(axes(x), axes(y)), get(nest(axes(x), axes(y)), z), z) = z
+rule nest_back : copy * copy * copy ; id * sw * id * id * id ; axes * axes * axes * axes * id * id ; nest * nest * id * id ; id * get * id ; put
+  = del * del * id
+
+# across(nest(x, y), z) = across(x, across(y, z))
+rule across_nest : nest * id ; across
+  = id * across ; across
+

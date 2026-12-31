@@ -1,4 +1,4 @@
-"""The laws of unification/machine.chyp and unification/texts/given.chyp are assumed. Here each one that is about values is tried on random numbers, symbols, pairs and lists
+"""The laws of unification/machine.chyp, those of granted/presburger.chyp, and unification/texts/given.chyp are assumed. Here each one that is about values is tried on random numbers, symbols, pairs and lists
 with what byssus runs. The rules about running a program, and the two inductions, are not tried here. Needs byssus: the folder above, or installed, and Chyp."""
 import os
 import random
@@ -13,8 +13,10 @@ parser = pytest.importorskip('chyp.parser')
 from byssus import runtime                       # noqa: E402
 
 TIMES = 3000
-with open(os.path.join(HERE, 'unification', 'machine.chyp')) as f:
-    RULES = parser.parse(f.read(), 'machine.chyp').rules
+TEXT = ''
+for file in ('unification/machine.chyp', 'granted/presburger.chyp'):
+    with open(os.path.join(HERE, file)) as f: TEXT += f.read().replace('import unification.machine\n', '')
+RULES = parser.parse(TEXT, 'machine.chyp').rules
 num = runtime._num
 BOX = {'ite': lambda c, x, y: y if type(c) is int and c == 0 else x, 'cons': lambda a, b: (a, b), 'fst': lambda x: x[0] if type(x) is tuple else 0,
        'snd': lambda x: x[1] if type(x) is tuple else 0, 'pairp': lambda x: int(type(x) is tuple), 'eq': runtime._eq, 'lt': lambda a, b: int(num(a) < num(b)),

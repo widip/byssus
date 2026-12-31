@@ -1,0 +1,57 @@
+import arrays.numbered.given
+
+# later(flat(x)) = flat(x)
+rule later_flat : flat ; later
+  = flat
+
+# past(flat(x), y) = flat(x)
+rule past_flat : flat * id ; past
+  = flat * del
+
+# skip(none) = axes(whole)
+rule skip_none : none ; skip
+  = whole ; axes
+
+# skip(next(x)) = nest(skip(x), tail)
+rule skip_next : next ; skip
+  = skip * tail ; nest
+
+# skip(next(x)) = nest(tail, skip(x))
+rule skip_first : next ; skip
+  = tail * skip ; nest
+
+# skip(plus(x, y)) = nest(skip(x), skip(y))
+rule skip_plus : plus ; skip
+  = skip * skip ; nest
+
+# along(skip(none), x, y) = give(x, y)
+rule rank_none : none * id * id ; skip * id * id ; along
+  = give
+
+# along(skip(x), working(skip(y), z), w) = along(skip(plus(x, y)), z, w)
+rule rank_plus : skip * skip * id * id ; id * working * id ; along
+  = plus * id * id ; skip * id * id ; along
+
+# get(skip(next(x)), push(y, z)) = get(skip(x), z)
+rule skip_push : next * push ; skip * id ; get
+  = skip * del * id ; get
+
+# slice(tail, push(x, y), z) = row(x, z)
+rule slice_tail : tail * push * id ; slice
+  = id * sw ; row * del
+
+# slice(skip(next(x)), push(y, z), w) = slice(skip(x), z, row(y, w))
+rule slice_row : next * push * id ; skip * id * id ; slice
+  = id * sw * id ; skip * id * row ; slice
+
+# cell(along(skip(next(x)), y, z), push(w, v)) = cell(along(skip(x), y, row(w, z)), v)
+rule rank_row : next * id * id * push ; skip * id * id * id ; along * id ; cell
+  = id * id * sw * id ; skip * id * row * id ; along * id ; cell
+
+# row(x, along(skip(next(y)), z, w)) = along(skip(y), z, row(x, w))
+rule row_rank : id * next * id * id ; id * skip * id * id ; id * along ; row
+  = sw[1, 2, 0] * id ; skip * id * row ; along
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.skip : skip ; copy = copy ; skip * skip
+rule drop.skip : skip ; del = del

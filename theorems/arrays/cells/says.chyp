@@ -1,0 +1,59 @@
+import arrays.cells.given
+
+# move(x, with(y, z, w)) = with(move(x, y), move(x, z), move(x, w))
+rule move_with : id * with ; move
+  = copy * id * id * id ; id * sw * id * id ; move * copy * id * id ; id * id * sw * id ; id * move * move ; with
+
+# move(x, filled(y)) = filled(y)
+rule move_filled : id * filled ; move
+  = del * filled
+
+# move(x, every(y, z)) = every(y, move(x, z))
+rule move_every : id * every ; move
+  = sw * id ; id * move ; every
+
+# move(unmoved, x) = x
+rule move_unmoved : unmoved * id ; move
+  = id
+
+# move(x, move(y, z)) = move(onto(y, x), z)
+rule move_move : id * move ; move
+  = sw * id ; onto * id ; move
+
+# cell(across(x, y), z) = cell(y, get(x, z))
+rule cell_across : across * id ; cell
+  = sw * id ; id * get ; cell
+
+# cell(slice(x, y, z), w) = cell(z, put(x, w, y))
+rule cell_slice : slice * id ; cell
+  = sw[2, 0, 3, 1] ; id * put ; cell
+
+# across(x, with(filled(y), z, w)) = with(filled(y), across(x, z), across(x, w))
+rule across_with : id * filled * id * id ; id * with ; across
+  = sw * id * id ; filled * copy * id * id ; id * id * sw * id ; id * across * across ; with
+
+# slice(x, y, with(filled(z), w, v)) = with(filled(z), slice(x, y, w), slice(x, y, v))
+rule slice_with : id * id * filled * id * id ; id * id * with ; slice
+  = sw[2, 0, 1] * id * id ; filled * copy * copy * id * id ; id * id * sw[1, 3, 0, 2] * id ; id * slice * slice ; with
+
+# slice(x, y, filled(z)) = filled(z)
+rule slice_filled : id * id * filled ; slice
+  = del * del * filled
+
+# slice(x, put(x, y, z), w) = slice(x, z, w)
+rule slice_put : copy * id * id * id ; id * put * id ; slice
+  = sw * id * id ; del * slice
+
+# slice(axes(x), y, across(axes(x), z)) = z
+rule slice_across : copy * id * id ; id * sw * id ; axes * id * axes * id ; id * id * across ; slice
+  = del * del * id
+
+# cell(slice(axes(x), y, z), get(axes(x), y)) = cell(z, y)
+rule slice_here : copy * copy * id ; id * sw * sw ; axes * id * axes * id * id ; id * id * sw * id ; slice * get ; cell
+  = id * sw ; del * cell
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.across : across ; copy = copy * copy ; sw[0, 2, 1, 3] ; across * across
+rule drop.across : across ; del = del * del
+rule dup.slice : slice ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; slice * slice
+rule drop.slice : slice ; del = del * del * del

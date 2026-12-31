@@ -1,0 +1,52 @@
+# The larger and the smaller of two, for any order in which every two things can be compared.
+#
+# le(X, Y): X is Y or below it. choose(T, X, Y) is X if T holds, and else Y. A number is known by what is above it: if le(A, Z) = le(B, Z) for every Z, then
+# A = B. And le turns the larger of two into "and" (le_larger), and the smaller into "or" (le_smaller). So every law of "and" and "or" is a law of larger and
+# smaller: associative, commutative, the same twice, absorption, and each distributes over the other. None of them needs a proof by cases.
+# rise(C, X) is any map that keeps the order, such as adding a number, and fall(C, X) any that turns it over, such as minus X.
+import logic.boolean.given
+
+gen le : 2 -> 1
+gen choose : 3 -> 1
+gen rise : 2 -> 1
+gen fall : 2 -> 1
+
+# ------------------------------------------------------------ definitions
+# less(x, y) = not(le(y, x))
+def less = sw ; le ; not
+# larger(x, y) = choose(less(x, y), y, x)
+def larger = copy * copy ; id * sw[1, 2, 0] ; less * id * id ; choose
+# smaller(x, y) = choose(less(x, y), x, y)
+def smaller = copy * copy ; id * sw * id ; less * id * id ; choose
+
+# ------------------------------------------------------------ axioms
+# or(le(x, y), le(y, x)) = all
+rule le_total : copy * copy ; id * sw[1, 2, 0] ; le * le ; or = all * del * del
+# or(and(le(x, y), le(y, z)), le(x, z)) = le(x, z)
+rule le_through : copy * copy * copy ; id * sw[1, 2, 3, 0] * id ; le * le * le ; and * id ; or = id * sw ; le * del
+# choose(and(le(x, y), le(y, x)), y, x) = x
+rule le_both : copy * copy ; id * sw * id ; le * copy * copy ; id * sw[2, 0, 3, 1] ; id * le * id * id ; and * id * id ; choose = id * del
+# choose(all, x, y) = x
+rule choose_all : all * id * id ; choose = id * del
+# choose(not(le(x, y)), z, w) = choose(le(x, y), w, z)
+rule choose_not : le * id * id ; not * id * id ; choose = id * id * sw ; le * id * id ; choose
+# le(choose(le(x, y), z, w), v) = or(and(le(x, y), le(z, v)), and(not(le(x, y)), le(w, v)))
+rule le_choose : le * id * id * id ; choose * id ; le = id * sw * sw ; copy * id * copy * copy * id ; id * sw[2, 1, 4, 0, 3] * sw ; le * le * le * le ; and * not * id ; id * and ; or
+# le(rise(x, y), rise(x, z)) = le(y, z)
+rule rise_le : copy * id * id ; id * sw * id ; rise * rise ; le = del * le
+# rise(x, choose(y, z, w)) = choose(y, rise(x, z), rise(x, w))
+rule rise_choose : id * choose ; rise = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * rise * rise ; choose
+# le(fall(x, y), fall(x, z)) = le(z, y)
+rule fall_le : copy * id * id ; id * sw * id ; fall * fall ; le = id * sw ; del * le
+# fall(x, choose(y, z, w)) = choose(y, fall(x, z), fall(x, w))
+rule fall_choose : id * choose ; fall = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * fall * fall ; choose
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.le : le ; copy = copy * copy ; sw[0, 2, 1, 3] ; le * le
+rule drop.le : le ; del = del * del
+rule dup.choose : choose ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; choose * choose
+rule drop.choose : choose ; del = del * del * del
+rule dup.rise : rise ; copy = copy * copy ; sw[0, 2, 1, 3] ; rise * rise
+rule drop.rise : rise ; del = del * del
+rule dup.fall : fall ; copy = copy * copy ; sw[0, 2, 1, 3] ; fall * fall
+rule drop.fall : fall ; del = del * del

@@ -11,6 +11,9 @@ Chyp, which we didn't write, judges every step. A theory is a folder with three 
     says.chyp    the theorems, written as rules, without proofs. To be read by people, and imported by other theories.
     proof.chyp   the proofs, as long as they need to be. Nobody has to read this file. It may import given.chyp and what other theories say.
 
+A known theorem that is not proved here stands in granted/, with what it says, where it comes from, and its kind: proved elsewhere, or only believed.
+A theory uses it through its given.chyp. The verdict names each one that a theorem rests on.
+
 This script reads files and never trusts proof.chyp. It refuses a proof file that assumes something, that changes what a name means, that
 proves something else than says.chyp states, or that goes round in a circle with other theories.
 """
@@ -35,6 +38,7 @@ sys.setrecursionlimit(100_000)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROOFS = ('rewrite', 'theorem')
 TACTICS = ('rule', 'simp', 'refl')
+KINDS = ('proved', 'believed')      # of a granted theorem: somebody has proved it, or most who know the field believe it
 CHUNK = 60_000              # characters of proof that one process judges at a time
 
 
@@ -142,6 +146,29 @@ class Library:
             seen[module] = seen.pop(module)
         return list(seen)
 
+    def granted(self, module):
+        """what stands above the rules of a file in granted/: Theorem, Says, Here, Source, Formal (if there is a formal proof),
+        Checked (where the statement was read, and what nobody has read), Kind"""
+        self.read(module)
+        out, last, path = {}, None, os.path.relpath(self.path(module), self.root)
+        with open(self.path(module)) as f:
+            for line in f:
+                if not line.startswith('#'):
+                    break
+                if m := re.match(r'# ([A-Z][a-z]+): (\S.*)', line):
+                    last = m[1]
+                    if last in out:
+                        raise Wrong(f'{path}: one theorem for each file, and {last} is there twice')
+                    out[last] = m[2].strip()
+                elif last:
+                    out[last] += ' ' + line[1:].strip()
+        for k in ('Theorem', 'Says', 'Here', 'Source', 'Checked', 'Kind'):
+            if k not in out:
+                raise Wrong(f'{path}: a granted theorem needs a line "# {k}: ..." at the top')
+        if out['Kind'] not in KINDS:
+            raise Wrong(f'{path}: the kind is {" or ".join(KINDS)}, not {out["Kind"]}')
+        return out
+
     def theories(self):
         out = []
         for folder, inside, files in os.walk(self.root):
@@ -219,6 +246,8 @@ def look(library, name):
     for m in library.reached(given):
         if m.split('.')[-1] in ('says', 'proof'):
             raise Wrong(f'{name}/given.chyp must not import {m}')
+        if m.startswith('granted.'):
+            library.granted(m)
         for s in library.read(m):
             if s.kind in PROOFS:
                 raise Wrong(f'{s.where}: a proof does not belong in what is given')
@@ -330,6 +359,12 @@ def trusted(seen, library, name):
     return t['trust']
 
 
+def outside(library, rests):
+    """the granted theorems among these rules: file -> what it says about itself"""
+    files = {where.rsplit(':', 1)[0] for where, _ in rests if where.startswith('granted' + os.sep)}
+    return {f: library.granted(f.removesuffix('.chyp').replace(os.sep, '.')) for f in sorted(files)}
+
+
 def main():
     args = argparse.ArgumentParser(description='Check that every theorem of the library is proved, with Chyp.')
     args.add_argument('theories', nargs='*')
@@ -368,6 +403,7 @@ def main():
             if bad:
                 wrong.setdefault(job[0], []).extend(bad)
     count = steps = size = 0
+    used = {}
     for name in order:                                             # what comes first in front, so what rests on a wrong theory is wrong
         if name in seen and any(o in wrong for o in seen[name]['others']):
             wrong.setdefault(name, []).append(f'{name}: it uses a theory that does not hold')
@@ -382,11 +418,21 @@ def main():
         count, steps, size = count + len(t['goals']), steps + t['steps'], size + t['size']
         uses = f', uses {", ".join(sorted(set(t["others"])))}' if t['others'] else ''
         print(f'ok   {name}: {len(t["goals"])} theorems, {t["steps"]:,} steps, {len(rests)} rules on trust{uses}')
+        for f, x in outside(library, rests).items():
+            used[f] = x
+            who = [g.name for g in t['goals'] if any(w.startswith(f + ':') for w, _ in trust[g.name])]
+            print(f'       {len(who)} rest on a theorem that is {"proved elsewhere" if x["Kind"] == "proved" else "ONLY BELIEVED"}: {x["Theorem"]} ({f})')
+            if args.rules:
+                print(f'         source: {x["Source"]}')
+                print(f'         used by: {", ".join(who)}')
         if args.rules:
             for where, n in sorted(rests):
                 print(f'       {where}: {n}')
     print(f'{len(order) - len(wrong)} of {len(order)} theories hold: {count} theorems, {steps:,} steps, {size / 1e6:.1f} MB of proofs that nobody '
           f'has to read, {time.time() - started:.0f} s')
+    if used:
+        believed = sum(x['Kind'] == 'believed' for x in used.values())
+        print(f'{len(used)} granted theorems used, {believed or "none"} of them only believed')
     return 1 if wrong else 0
 
 

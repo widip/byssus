@@ -1,0 +1,45 @@
+import programs.rogers.given
+
+# computes(written(smn(x, y))) = computes(written(with_first(x, y)))
+rule smn_same : smn ; written ; computes
+  = with_first ; written ; computes
+
+# only(fork(written(x), same)) = fork(written(x), same)
+rule entry_one : written * same ; fork ; only
+  = written * same ; fork
+
+# then(fork(written(x), same), paired) = all
+rule entry_paired : written * same * paired ; fork * id ; then
+  = all * del
+
+# computes(written(choosing(x))) = then(fork(written(x), same), computes(written(smn.text)))
+rule choosing_run : choosing ; written ; computes
+  = written * same * smn.text ; fork * written ; id * computes ; then
+
+# then(computes(written(choosing(x))), all) = all
+rule choosing_all : choosing * all ; written * id ; computes * id ; then
+  = all * del
+
+# total(computes(written(choosing(x)))) = all
+rule choosing_total : choosing ; written ; computes ; total
+  = all * del
+
+# then(written(x), computes(written(choosing(y)))) = written(smn(y, x))
+rule choosing_at : written * choosing ; id * written ; id * computes ; then
+  = sw ; smn ; written
+
+# computes(written(that_one(x))) = computes(then(written(that_one(x)), computes(written(choosing(x)))))
+rule that_one_fixed : that_one ; written ; computes
+  = copy ; that_one * choosing ; written * written ; id * computes ; then ; computes
+
+# computes(written(that_one(x))) = then(fork(written(that_one(x)), same), computes(written(x)))
+rule recursion_too : that_one ; written ; computes
+  = copy * same ; id * sw ; that_one * id * written ; written * id * computes ; fork * id ; then
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.total : total ; copy = copy ; total * total
+rule drop.total : total ; del = del
+rule dup.choosing : choosing ; copy = copy ; choosing * choosing
+rule drop.choosing : choosing ; del = del
+rule dup.that_one : that_one ; copy = copy ; that_one * that_one
+rule drop.that_one : that_one ; del = del

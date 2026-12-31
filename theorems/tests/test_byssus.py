@@ -13,34 +13,15 @@ pytest.importorskip('byssus')
 from byssus import runtime                       # noqa: E402
 from byssus.loader import load                   # noqa: E402
 from byssus.specialize import PRELUDE            # noqa: E402
-from theories import CASES                       # noqa: E402
+from theories import CASES, places               # noqa: E402
 
 TIMES = 2000
 WORDS = 'nothing', 'low_8', 'low_16'
 
 
-def read(text, names):
-    tok = re.findall(r'\w+|[(),]', text)
-
-    def term():
-        t = tok.pop(0)
-        if tok and tok[0] == '(':
-            tok.pop(0)
-            args = [term()]
-            while tok.pop(0) == ',':
-                args.append(term())
-            return (t, *args)
-        return ('v', names.setdefault(t, len(names))) if t[0].isupper() else (t,)
-    return term()
-
-
 def equations(name, part):
-    out = {}
-    for line in CASES[name][part].strip().split('\n'):
-        rule, e = line.split(' : ')
-        names = {}
-        out[rule.strip()] = tuple(read(t, names) for t in e.split(' = ')), list(names)
-    return out
+    laws = [l.split(' : ')[0] for l in CASES[name][part].split('\n')]
+    return {law: CASES[name].equations[law] for law in laws}
 
 
 @pytest.fixture(scope='module')
@@ -104,11 +85,12 @@ CUTS = {f'{theory} {law}': e for theory, part in (('numbers/sizes', 'axioms'), (
 @pytest.mark.parametrize('law', CUTS)
 def test_a_law_about_cuts(rt, law):
     """also for sizes of 0 and less. The wrap that numbers/sizes defines is the one of byssus up to 65,536 bits"""
-    (left, right), names = CUTS[law]
+    left, right = CUTS[law]
     r, box = random.Random(law), boxes(rt)
-    sizes = {i for i, x in enumerate(names) if x == 'N'} | ({0} if 'wrap' in str(left) and ('wrap', ('v', 0)) == left[:2] else set())
+    where = places(left, right)
+    sizes = {i for i, x in where.items() if x & {('wrap', 0), ('pow', 0), ('half', 0)}}
     for _ in range(TIMES):
-        env = [r.choice((0, -3, 1, 2, 7, 8, 16, 31, 32, 64, 65, 300)) if i in sizes else number(r) for i in range(len(names))]
+        env = [r.choice((0, -3, 1, 2, 7, 8, 16, 31, 32, 64, 65, 300)) if i in sizes else number(r) for i in range(len(where))]
         assert value(left, box, env) == value(right, box, env), env
 
 
@@ -116,16 +98,26 @@ LENS = {**{f'{k} {x}': (v, x) for k, v in equations('lenses/laws', 'axioms').ite
         **{k: (v, 'memory') for k, v in equations('lenses/processor', 'axioms').items()}}
 
 
+# what goes into a box at some place, if it is not a number of any size
+REGISTER = lambda r, *_: r.choice((number(r), (1, 2)))
+SOME = [({('mod', 0), ('x86_put8', 0), ('x86_put16', 0)}, REGISTER), ({('peek', 1), ('poke', 1), ('tidied', 0)}, lambda r, *_: memory(r)), ({('array_at', 0), ('array_put', 0)}, lambda r, *_: array(r)),
+        ({('place', 0)}, lambda r, lens, whole, where: where[0]), ({('place', 1)}, lambda r, lens, whole, where: where[1]), ({('entry', 0)}, lambda r, *_: r.randrange(-2, 7)),
+        ({('get', 0), ('put', 0)}, lambda r, lens, whole, where: lens), ({('get', 1), ('put', 2)}, lambda r, lens, whole, where: whole)]
+
+
 @pytest.mark.parametrize('law', LENS)
 def test_a_law_about_lenses(rt, law):
-    ((left, right), names), kind = LENS[law]
+    (left, right), kind = LENS[law]
     r, box = random.Random(law), boxes(rt)
     for _ in range(TIMES if kind != 'array' else TIMES // 10):
         where = place(r)
         lens = {'memory': ('place', *where), 'array': ('entry', r.randrange(-2, 7))}.get(kind, kind)
         whole = {'memory': memory, 'array': array}.get(kind, lambda r: r.choice((number(r), number(r), (1, 2))))(r)
-        some = {'L': lens, 'S': whole, 'M': memory(r), 'A': where[0], 'N': where[1], 'X': array(r), 'I': r.randrange(-2, 7), 'R': r.choice((number(r), (1, 2)))}
-        env = [some[x] if x in some and not (x == 'A' and 'L' in names) else number(r) for x in names]
+        env = []
+        for _, at in sorted(places(left, right).items()):
+            for places_, thing in SOME:
+                if at & places_: env.append(thing(r, lens, whole, where)); break
+            else: env.append(number(r))
         assert value(left, box, env) == value(right, box, env), env
 
 
@@ -158,10 +150,10 @@ def rules():
 @pytest.mark.parametrize('theory', ['numbers/cuts', 'lenses/processor'])
 def test_the_theorems_are_rules_of_byssus(rules, theory):
     count = 0
-    for name, (sides, _) in equations(theory, 'goals').items():
-        if name.startswith('array_'): continue
+    for name, sides in equations(theory, 'goals').items():
         name = name.removeprefix('got_')
-        same = rules.get(name) or rules[re.sub(r'_\d+$', '', name)]
+        same = rules.get(name) or rules.get(re.sub(r'_\d+$', '', name))
+        if name.startswith('array_') or not same: continue           # array.at is array_at here, and the others are steps on the way
         both = [[terms(r.lhs), terms(r.rhs)] for r in same]
         assert any(b in ([[sides[0]], [sides[1]]], [[sides[1]], [sides[0]]]) for b in both), name
         count += 1

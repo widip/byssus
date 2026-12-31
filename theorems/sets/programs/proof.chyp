@@ -1,4 +1,5 @@
 import sets.programs.given
+import logic.copies.says
 import logic.boolean.says
 import relations.basics.says
 import relations.inside.says
@@ -6,327 +7,225 @@ import relations.single.says
 import relations.solutions.says
 import relations.pairs.says
 import relations.fixed.says
+import relations.graphs.says
+import relations.maps.says
 import relations.repeat.says
 import programs.run.says
 import relations.loops.says
 import programs.compose.says
+import programs.values.says
 import programs.loops.says
 import programs.recursion.says
 import programs.yields.says
 import sets.processes.says
 
-# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
-def copy.turned = copy ; sw
-rewrite copy.turned_is : copy.turned
-  = copy ; sw by copy.turned_def
-  = copy by copy_comm
+let i2 = id * id
+let c3 = copy ; id * copy
+let c4 = copy ; id * c3
+let c5 = copy ; id * c4
+let i3 = id * id * id
 
-rewrite dup.fine : fine ; copy
-  = fine * fine by simp(+nodefs, +nobound, fine_def, dup.left, dup.not, dup.or, dup.right, dup.solid, dup.then)
-rewrite drop.fine : fine ; del
-  = id0 by simp(+nodefs, drop.left, drop.not, drop.or, drop.right, drop.solid, drop.then, fine_def)
-# and(x, not(x)) = not(all)
-rewrite no_both : copy ; id * not ; and
-  = copy ; not * not ; not * id ; and by -not_not
-  = copy ; sw ; not * not ; not * id ; and by copy_comm
-  = copy ; not * not ; id * not ; and by -and_turn
-  = copy ; id * not ; or ; not by -not_or
-  = all * del ; not by excluded
-# and(x, not(all)) = not(all)
-rewrite and_none : id * all ; id * not ; and
-  = id * all ; id * not ; and ; not ; not by -not_not
-  = not * all ; id * not ; id * not ; or ; not by not_and
-  = all * del ; not by simp(+nodefs, +nobound, not_not, or_all, drop.not)
-# and(or(x, y), not(x)) = and(y, not(x))
-rewrite drop_first : copy * id ; id * sw ; or * not ; and
-  = sw ; id * copy ; or * not ; and by or_turn
-  = copy * id ; sw[1, 2, 0] ; not * or ; and by and_turn
-  = copy * id ; id * sw ; not * or ; and by copy_comm
-  = copy * id ; not * or ; and by -or_turn
-  = copy * id ; not * copy * id ; id * sw * id ; and * not * id ; id * and ; or by simp(+nodefs, +nobound, over_or, dup.not, copy_assoc)
-  = copy * id ; not * copy * id ; and * not * id ; id * and ; or by copy_comm
-  = copy * id ; not * copy * id ; sw * id * id ; and * not * id ; id * and ; or by and_turn
-  = copy * id ; copy.turned * not * id ; sw * id * id ; id * not * and ; and * id ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = all * not * id ; not * and ; or by simp(+nodefs, +nobound, copy.turned_def, copy_del_l, no_both)
-  = not * id * all ; and * not ; or by -or_turn
-  = not * id ; and by or_none
-  = sw ; id * not ; and by and_turn
-# or(then(only(x), y), then(only(x), not(y))) = then(only(x), all)
-rewrite map_two : copy * copy ; id * sw * id ; only * id * only * not ; then * then ; or
-  = only * copy ; id * id * not ; id * or ; then by simp(+nodefs, +nobound, then_or_right, dup.only)
-  = only * del * all ; then by excluded
-# and(then(only(x), y), then(only(x), not(y))) = not(all)
-rewrite map_apart : copy * copy ; id * sw * id ; only * id * only * not ; then * then ; and
-  = only * copy ; id * id * not ; id * and ; then by -over_only
-  = all * del * del ; not by simp(+nodefs, +nobound, no_both, then_none, drop.only)
-# and(then(only(x), not(y)), not(then(only(x), y))) = then(only(x), not(y))
-rewrite map_keep : copy * copy ; id * sw * id ; only * not * only * id ; then * then ; id * not ; and
-  = copy * all * copy ; id * id * sw * id ; only * only * not * not * id ; id * sw * sw ; then * then * id ; id * not * id ; and * id ; or by -or_none
-  = copy * all * copy ; id * sw * id * id ; only * not * only * not * id ; sw * sw * id ; id * then * then ; id * id * not ; id * and ; or by or_turn
-  = copy * copy ; copy * copy * copy * copy ; id * id * sw[2, 0, 3, 1] * id * id ; only * only * id * only * not * only * not * id ; id * sw * sw * sw * id ; then * then * then * then ; and * id * not ; id * and ; or by simp(+nodefs, +nobound, copy_del_l, map_apart)
-  = copy * copy ; id * sw * id ; copy * copy * only * id ; id * sw * id * id * id ; copy.turned * copy.turned * only * not * then ; id * sw * id * id * id * id ; only * id * only * not * then * not ; then * then * and ; and * id ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = copy * copy ; only * copy * not * copy ; sw * sw[1, 2, 0] * id ; only * then * id * copy * copy ; id * sw * id * sw * id ; then * id * only * not * only * id ; and * then * then ; id * id * not ; id * and ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = copy * copy ; id * sw * id ; only * not * copy * copy ; id * id * id * sw * id ; then * only * id * copy * copy ; id * id * id * id * sw * id ; id * then * only * not * only * id ; and * then * then ; id * id * not ; id * and ; or by -and_turn
-  = copy * copy ; id * sw * id ; copy * copy * only * id ; id * sw * id * id * id ; only * not * copy.turned * copy.turned * then ; then * only * only * id * not * not ; id * id * sw * id * id ; id * then * then * id ; and * and ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = copy * copy ; id * sw * id ; only * not * only * id ; then * then ; copy * copy ; id * sw * id ; and * id * not ; id * and ; or by simp(+nodefs, +nobound, copy.turned_def, dup.not, dup.only, dup.then, copy_assoc)
-  = only * not ; then by simp(+nodefs, +nobound, copy_del_r, cut_right, drop.only, drop.then)
-# then(only(x), not(y)) = and(then(only(x), all), not(then(only(x), y)))
-rewrite map_not : only * not ; then
-  = copy.turned * copy.turned ; id * sw * id ; only * not * only * id ; then * then ; id * not ; and by simp(+nodefs, +nobound, map_keep, copy.turned_is)
-  = copy * copy ; id * sw * id ; only * id * only * not ; then * then ; copy * id ; id * sw ; or * not ; and by simp(+nodefs, +nobound, copy.turned_def, drop_first, copy_assoc)
-  = copy * copy ; id * sw * id ; only * id * copy.turned * copy.turned ; id * id * sw * sw ; then * only * only * not * id ; id * id * sw * id ; id * then * then ; or * not ; and by simp(+nodefs, +nobound, copy.turned_is, dup.only, dup.then, copy_assoc)
-  = copy * copy ; id * sw * id ; copy * copy * only * id ; id * sw * id * id * id ; only * id * only * not * then ; then * then * not ; or * id ; and by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = copy * all * id ; id * sw * id ; only * id * only * id ; then * then ; id * not ; and by simp(+nodefs, +nobound, copy_del_l, map_two)
-# not(then(yields, not(solid))) = solid
-rewrite solid_is : yields * solid ; id * not ; then ; not
-  = yields * solid ; turn * id ; inside by simp(+nodefs, +nobound, inside_def, turn_turn)
+rewrite dup.fine : fine;copy
+  = fine*fine by simp(+nodefs, +nobound, fine_def, dup.left, dup.not, dup.or, dup.right, dup.solid, dup.then)
+rewrite drop.fine : fine;del
+  = id0 by simp(+nodefs, +nobound, drop.left, drop.not, drop.or, drop.right, drop.solid, drop.then, fine_def)
+rewrite and_none : (id*(all;not);and)
+  = (((id*(all;not);and);not);not) by -not_not
+  = ((not*((all;not);not);or);not) by not_and
+  = del;(all;not) by simp(+nodefs, +nobound, not_not, or_all, drop.not)
+rewrite solid_is : ((yields*(solid;not);then);not)
+  = ((yields;turn)*solid;inside) by simp(+nodefs, +nobound, inside_def, turn_turn)
   = solid by solid_open
-# then(yields, not(solid)) = not(solid)
-rewrite solid_not : yields * solid ; id * not ; then
-  = yields * solid ; id * not ; then ; not ; not by -not_not
-  = solid ; not by solid_is
-# then(two_of, not(x)) = not(then(two_of, x))
-rewrite two_of_not : two_of * not ; then
-  = two_of * not ; only * id ; then by -two_of_one
-  = two_of * all * id * two_of ; only * id * id * only ; id * id * sw ; then * then ; id * not ; and by simp(+nodefs, +nobound, map_not, dup.two_of)
-  = all * two_of * id ; id * only * id ; id * then ; id * not ; and by simp(+nodefs, +nobound, two_of_one, two_of_some)
-  = two_of * id * all ; only * id * id ; then * id ; not * id ; and by -and_turn
-  = two_of * id ; then ; not by simp(+nodefs, +nobound, two_of_one, and_all)
-# then(union_of, not(x)) = not(then(union_of, x))
-rewrite union_of_not : union_of * not ; then
-  = union_of * not ; only * id ; then by -union_of_one
-  = union_of * all * id * union_of ; only * id * id * only ; id * id * sw ; then * then ; id * not ; and by simp(+nodefs, +nobound, map_not, dup.union_of)
-  = all * union_of * id ; id * only * id ; id * then ; id * not ; and by simp(+nodefs, +nobound, union_of_one, union_of_some)
-  = union_of * id * all ; only * id * id ; then * id ; not * id ; and by -and_turn
-  = union_of * id ; then ; not by simp(+nodefs, +nobound, union_of_one, and_all)
-# then(silent, not(x)) = not(then(silent, x))
-rewrite silent_not : silent * not ; then
-  = silent * not ; only * id ; then by -silent_one
-  = silent * all * id * silent ; only * id * id * only ; id * id * sw ; then * then ; id * not ; and by simp(+nodefs, +nobound, map_not, dup.silent)
-  = all * silent * id ; id * only * id ; id * then ; id * not ; and by simp(+nodefs, +nobound, silent_one, silent_some)
-  = silent * id * all ; only * id * id ; then * id ; not * id ; and by -and_turn
-  = silent * id ; then ; not by simp(+nodefs, +nobound, silent_one, and_all)
-# then(two_of, solid) = fine
-rewrite two_fine : two_of * solid ; then
-  = two_of * yields * solid ; id * id * not ; id * then ; id * not ; then by -solid_is
-  = two_of * yields * solid ; then * not ; then ; not by simp(+nodefs, +nobound, two_of_not, then_assoc)
+rewrite solid_not : (yields*(solid;not);then)
+  = (((yields*(solid;not);then);not);not) by -not_not
+  = (solid;not) by solid_is
+rewrite two_of_not : (two_of*not;then)
+  = ((two_of;map)*not;then) by simp(+nodefs, +nobound, two_of_map)
+  = ((two_of*id;then);not) by simp(+nodefs, +nobound, map_not, two_of_map)
+rewrite union_of_not : (union_of*not;then)
+  = ((union_of;map)*not;then) by simp(+nodefs, +nobound, union_of_map)
+  = ((union_of*id;then);not) by simp(+nodefs, +nobound, map_not, union_of_map)
+rewrite silent_one : (silent;only)
+  = silent by simp(+nodefs, +nobound, silent_def, written_one)
+rewrite silent_not : (silent*not;then)
+  = ((silent;map)*not;then) by simp(+nodefs, +nobound, silent_def, written_map)
+  = ((silent*id;then);not) by simp(+nodefs, +nobound, silent_def, map_not, written_map)
+rewrite two_fine : (two_of*solid;then)
+  = (two_of*((yields*(solid;not);then);not);then) by -solid_is
+  = (((two_of*yields;then)*(solid;not);then);not) by simp(+nodefs, +nobound, two_of_not, then_assoc)
   = fine by simp(+nodefs, +nobound, fine_def, two_yields)
-# then(union_of, solid) = solid
-rewrite union_solid : union_of * solid ; then
-  = union_of * yields * solid ; then * not ; then ; not by simp(+nodefs, +nobound, not_not, union_of_not, solid_not, then_assoc)
-  = yields * yields * solid ; then * not ; then ; not by union_yields
+rewrite union_solid : (union_of*solid;then)
+  = (((union_of*yields;then)*(solid;not);then);not) by simp(+nodefs, +nobound, not_not, union_of_not, solid_not, then_assoc)
+  = (((yields*yields;then)*(solid;not);then);not) by union_yields
   = solid by simp(+nodefs, +nobound, not_not, solid_not, then_assoc)
-# then(silent, solid) = all
-rewrite silent_solid : silent * solid ; then
-  = silent * solid ; id * not ; then ; not by simp(+nodefs, +nobound, not_not, silent_not)
-  = silent * yields * solid ; id * id * not ; id * then ; id * not ; id * not ; then ; not by -solid_is
-  = silent * yields * solid ; then * not ; then ; not by simp(+nodefs, +nobound, not_not, then_assoc)
+rewrite silent_solid : (silent*solid;then)
+  = ((silent*(solid;not);then);not) by simp(+nodefs, +nobound, not_not, silent_not)
+  = ((silent*(((yields*(solid;not);then);not);not);then);not) by -solid_is
+  = (((silent*yields;then)*(solid;not);then);not) by simp(+nodefs, +nobound, not_not, then_assoc)
   = all by simp(+nodefs, +nobound, not_not, silent_yields, none_then, drop.not, drop.solid)
-# turn(belongs) = then(turn(comes), equals)
-rewrite down_belongs : belongs ; turn
-  = comes * equals ; turn * id ; then by simp(+nodefs, +nobound, belongs_def, turn_then, equals_turn)
-# then(silent, turn(comes)) = not(all)
-rewrite silent_comes : silent * comes ; id * turn ; then
-  = silent * solid * yields ; only * and ; then by simp(+nodefs, +nobound, comes_solid, silent_one)
-  = solid * silent * silent * yields ; id * only * only * id ; sw * id * id ; then * then ; and by simp(+nodefs, +nobound, over_only, dup.silent)
-  = all ; not by simp(+nodefs, +nobound, silent_one, silent_yields, and_none, drop.silent, drop.solid, drop.then)
-# then(silent, turn(belongs)) = not(all)
-rewrite no_members : silent * belongs ; id * turn ; then
-  = silent * comes * equals ; id * turn * id ; then * id ; then by simp(+nodefs, +nobound, down_belongs, then_assoc)
-  = all ; not by simp(+nodefs, +nobound, silent_comes, none_then, drop.equals)
-# then(two_of, turn(comes)) = and(fine, or(left, right))
-rewrite two_comes : two_of * comes ; id * turn ; then
-  = two_of * solid * yields ; only * and ; then by simp(+nodefs, +nobound, comes_solid, two_of_one)
-  = solid * two_of * two_of * yields ; id * only * only * id ; sw * id * id ; then * then ; and by simp(+nodefs, +nobound, over_only, dup.two_of)
-  = fine * left * right ; id * or ; and by simp(+nodefs, +nobound, two_of_one, two_fine, two_yields)
-# then(union_of, turn(comes)) = and(solid, then(yields, yields))
-rewrite union_comes : union_of * comes ; id * turn ; then
-  = union_of * solid * yields ; only * and ; then by simp(+nodefs, +nobound, comes_solid, union_of_one)
-  = solid * union_of * union_of * yields ; id * only * only * id ; sw * id * id ; then * then ; and by simp(+nodefs, +nobound, over_only, dup.union_of)
-  = solid * yields * yields ; id * then ; and by simp(+nodefs, +nobound, union_of_one, union_solid, union_yields)
-# then(not(solid), all) = not(solid)
-rewrite not_solid_flat : solid * all ; not * id ; then
-  = solid * all * all ; then * id ; not * id ; then by -solid_flat
-  = solid * all ; then ; not by then_not_all
-  = solid ; not by solid_flat
-# then(then(or(left, right), not(solid)), all) = then(or(left, right), not(solid))
-rewrite fine_flat : left * right * solid * all ; or * not * id ; then * id ; then
-  = left * right * solid ; or * not ; then by simp(+nodefs, +nobound, then_assoc, not_solid_flat)
-# and(fine, then(x, y)) = then(and(fine, x), y)
-rewrite fine_rows : fine * then ; and
-  = left * right * solid * all * then ; or * not * id * id ; then * id * id ; then * id ; not * id ; and by simp(+nodefs, +nobound, fine_def, fine_flat)
-  = left * right * solid * all * id * id ; or * not * id * id * id ; then * id * id * id ; then * id * id ; not * id * id ; and * id ; then by rows_not
-  = fine * id * id ; and * id ; then by simp(+nodefs, +nobound, fine_def, fine_flat)
-# then(two_of, turn(belongs)) = and(fine, then(or(left, right), equals))
-rewrite two_members : two_of * belongs ; id * turn ; then
-  = two_of * comes * equals ; id * turn * id ; then * id ; then by simp(+nodefs, +nobound, down_belongs, then_assoc)
-  = fine * left * right * equals ; id * or * id ; id * then ; and by simp(+nodefs, +nobound, two_comes, fine_rows)
-# and(solid, then(x, y)) = then(and(solid, x), y)
-rewrite solid_rows : solid * then ; and
-  = solid * all * then ; then * id ; and by -solid_flat
-  = solid * all * id * id ; then * id * id ; and * id ; then by rows
-  = solid * id * id ; and * id ; then by solid_flat
-# or(then(turn(yields), solid), solid) = solid
-rewrite solid_pass : yields * solid * solid ; turn * id * id ; then * id ; or
-  = yields * solid ; turn * copy ; copy * id * id ; id * inside * id ; then * id ; or by simp(+nodefs, +nobound, solid_open, dup.solid, dup.turn, dup.yields)
+rewrite down_belongs : (belongs;turn)
+  = ((comes;turn)*equals;then) by simp(+nodefs, +nobound, belongs_def, turn_then, equals_turn)
+rewrite drop.silent : silent;del
+  = id0 by simp(+nodefs, +nobound, silent_def, drop.silent.text, drop.written)
+rewrite silent_comes : (silent*(comes;turn);then)
+  = ((silent;only)*(solid*yields;and);then) by simp(+nodefs, +nobound, comes_solid, silent_def, written_one)
+  = (((silent;only)*solid;then)*((silent;only)*yields;then);and) by simp(+nodefs, +nobound, over_only, silent_def, dup.silent.text, dup.written)
+  = (all;not) by simp(+nodefs, +nobound, silent_one, silent_yields, and_none, drop.silent, drop.solid, drop.then)
+rewrite no_members : (silent*(belongs;turn);then)
+  = ((silent*(comes;turn);then)*equals;then) by simp(+nodefs, +nobound, down_belongs, then_assoc)
+  = (all;not) by simp(+nodefs, +nobound, silent_comes, none_then, drop.equals)
+rewrite two_comes : (two_of*(comes;turn);then)
+  = ((two_of;only)*(solid*yields;and);then) by simp(+nodefs, +nobound, comes_solid, two_of_one)
+  = (((two_of;only)*solid;then)*((two_of;only)*yields;then);and) by simp(+nodefs, +nobound, over_only, dup.two_of)
+  = (fine*(left*right;or);and) by simp(+nodefs, +nobound, two_of_one, two_fine, two_yields)
+rewrite union_comes : (union_of*(comes;turn);then)
+  = ((union_of;only)*(solid*yields;and);then) by simp(+nodefs, +nobound, comes_solid, union_of_one)
+  = (((union_of;only)*solid;then)*((union_of;only)*yields;then);and) by simp(+nodefs, +nobound, over_only, dup.union_of)
+  = (solid*(yields*yields;then);and) by simp(+nodefs, +nobound, union_of_one, union_solid, union_yields)
+rewrite not_solid_flat : ((solid;not)*all;then)
+  = (((solid*all;then);not)*all;then) by -solid_flat
+  = ((solid*all;then);not) by then_not_all
+  = (solid;not) by solid_flat
+rewrite fine_flat : (((left*right;or)*(solid;not);then)*all;then)
+  = ((left*right;or)*(solid;not);then) by simp(+nodefs, +nobound, then_assoc, not_solid_flat)
+rewrite fine_rows : (fine*then;and)
+  = (((((left*right;or)*(solid;not);then)*all;then);not)*then;and) by simp(+nodefs, +nobound, fine_def, fine_flat)
+  = ((((((left*right;or)*(solid;not);then)*all;then);not)*id;and)*id;then) by rows_not
+  = ((fine*id;and)*id;then) by simp(+nodefs, +nobound, fine_def, fine_flat)
+rewrite two_members : (two_of*(belongs;turn);then)
+  = ((two_of*(comes;turn);then)*equals;then) by simp(+nodefs, +nobound, down_belongs, then_assoc)
+  = (fine*((left*right;or)*equals;then);and) by simp(+nodefs, +nobound, two_comes, fine_rows)
+rewrite solid_rows : (solid*then;and)
+  = ((solid*all;then)*then;and) by -solid_flat
+  = (((solid*all;then)*id;and)*id;then) by rows
+  = ((solid*id;and)*id;then) by solid_flat
+rewrite solid_pass : (((yields;turn)*solid;then)*solid;or)
+  = (yields;turn)*solid;copy*copy;((id*inside;then)*id;or) by simp(+nodefs, +nobound, solid_open, dup.solid, dup.turn, dup.yields)
   = solid by simp(+nodefs, +nobound, inside_use, drop.turn, drop.yields)
-# then(x, solid) = then(and(x, turn(solid)), all)
-rewrite solid_middle : id * solid ; then
-  = id * solid * all * all ; id * then * id ; id * and ; then by simp(+nodefs, +nobound, and_all, solid_flat)
-  = id * solid * all * all ; id * then * id ; id * turn * id ; and * id ; then by middle
-  = solid * id * all ; turn * id * id ; sw * id ; and * id ; then by solid_flat
-# or(solid, then(turn(yields), solid)) = solid
-rewrite step.1 : solid * yields * solid ; id * turn * id ; id * then ; or
-  = yields * solid * solid ; turn * id * id ; then * id ; or by -or_turn
+rewrite solid_middle : (id*solid;then)
+  = (id*((solid*all;then)*all;and);then) by simp(+nodefs, +nobound, and_all, solid_flat)
+  = ((id*((solid*all;then);turn);and)*all;then) by middle
+  = ((id*(solid;turn);and)*all;then) by solid_flat
+rewrite step.1 : (solid*((yields;turn)*solid;then);or)
+  = (((yields;turn)*solid;then)*solid;or) by -or_turn
   = solid by solid_pass
-# or(and(turn(yields), turn(solid)), solid) = solid
-rewrite solid_pass_all : yields * solid * solid ; turn * turn * id ; and * id ; or
-  = solid * yields * solid ; id * turn * turn ; id * and ; or by -or_turn
-  = solid * yields * solid * yields * solid ; id * turn * id * turn * turn ; id * then * and ; or * id ; or by -step.1
-  = solid * yields * solid * yields * solid ; id * turn * id * turn * turn ; id * then * and ; id * or ; or by or_assoc
-  = solid * yields * solid * yields * solid ; id * turn * turn * turn * id ; id * and * then ; id * or ; or by -or_turn
-  = solid * yields * solid * all ; id * turn * turn * id ; id * and * id ; id * copy * id ; id * id * then ; id * or ; or by simp(+nodefs, +nobound, solid_middle, dup.and, dup.solid, dup.turn, dup.yields)
-  = solid * yields * solid ; id * turn * id ; id * then ; or by simp(+nodefs, +nobound, solid_middle, all_reach)
+rewrite solid_pass_all : (((yields;turn)*(solid;turn);and)*solid;or)
+  = (solid*((yields;turn)*(solid;turn);and);or) by -or_turn
+  = ((solid*((yields;turn)*solid;then);or)*((yields;turn)*(solid;turn);and);or) by -step.1
+  = (solid*((((yields;turn)*(solid;turn);and)*all;then)*((yields;turn)*(solid;turn);and);or.turned);or) by simp(+nodefs, +nobound, solid_middle, or.turned_is, or_assoc)
+  = ((yields;turn)*(solid;turn);and);copy;(solid*(id*(id*all;then);or);or) by simp(+nodefs, +nobound, dup.and, dup.solid, dup.turn, dup.yields, or.turned_def)
+  = (solid*((yields;turn)*solid;then);or) by simp(+nodefs, +nobound, solid_middle, all_reach)
   = solid by step.1
-# or(and(yields, solid), turn(solid)) = turn(solid)
-rewrite solid_pass_turned : yields * solid * solid ; and * turn ; or
-  = yields * solid * solid ; turn * turn * id ; and * id ; or ; turn by simp(+nodefs, +nobound, turn_turn, turn_or, turn_and)
-  = solid ; turn by solid_pass_all
-# and(and(solid, yields), turn(solid)) = and(solid, yields)
-rewrite solid_stays : solid * yields * solid ; and * turn ; and
-  = solid * solid * yields ; turn * and ; and by and_turn
-  = solid * yields * solid ; turn * and ; and by and_turn
-  = yields * solid * solid ; and * turn ; and by -and_turn
-  = yields * solid * solid ; and * turn ; copy * id ; id * or ; and by simp(+nodefs, +nobound, solid_pass_turned, dup.and, dup.solid, dup.yields)
-  = yields * solid ; and by simp(+nodefs, +nobound, and_or, drop.solid, drop.turn)
-  = solid * yields ; and by -and_turn
-# then(x, and(solid, y)) = then(and(x, turn(solid)), y)
-rewrite solid_moves : id * solid * id ; id * and ; then
-  = id * solid * all * id ; id * then * id ; id * and ; then by -solid_flat
-  = id * solid * all * id ; id * then * id ; id * turn * id ; and * id ; then by middle
-  = id * solid * id ; id * turn * id ; and * id ; then by solid_flat
-# then(turn(comes), turn(comes)) = and(solid, then(yields, yields))
-rewrite down_twice : comes * comes ; turn * turn ; then
-  = solid * yields * yields ; id * then ; and by simp(+nodefs, +nobound, comes_solid, solid_moves, solid_stays, solid_rows)
-# then(equals, turn(belongs)) = turn(belongs)
-rewrite equals_members : equals * belongs ; id * turn ; then
-  = belongs * equals ; then ; turn by simp(+nodefs, +nobound, equals_turn, turn_then)
-  = belongs ; turn by belongs_right
-# then(union_of, turn(belongs)) = then(turn(belongs), turn(belongs))
-rewrite union_members : union_of * belongs ; id * turn ; then
-  = union_of * comes * equals ; id * turn * id ; then * id ; then by simp(+nodefs, +nobound, down_belongs, then_assoc)
-  = comes * comes * equals ; turn * turn * id ; then * id ; then by simp(+nodefs, +nobound, union_comes, down_twice)
-  = comes * belongs ; turn * turn ; then by simp(+nodefs, +nobound, down_belongs, then_assoc)
-  = comes * equals * belongs ; turn * id * turn ; then * id ; then by simp(+nodefs, +nobound, then_assoc, equals_members)
-  = belongs * belongs ; turn * turn ; then by -down_belongs
-# or(then(turn(comes), x), solid) = solid
-rewrite down_solid : comes * id * solid ; turn * id * id ; then * id ; or
-  = solid * comes * id ; id * turn * id ; id * then ; or by or_turn
-  = solid * yields * id ; copy * then ; id * and ; or by simp(+nodefs, +nobound, comes_solid, solid_rows, dup.solid)
-  = solid * del by simp(+nodefs, +nobound, or_and, drop.then, drop.yields)
-# or(yields, turn(comes)) = yields
-rewrite step.2 : yields * comes ; id * turn ; or
-  = yields * solid * yields ; id * and ; or by comes_solid
-  = yields * yields * solid ; id * and ; or by -and_turn
-  = yields * solid ; copy * id ; id * and ; or by simp(+nodefs, dup.yields)
+rewrite solid_pass_turned : ((yields*solid;and)*(solid;turn);or)
+  = ((((yields;turn)*(solid;turn);and)*solid;or);turn) by simp(+nodefs, +nobound, turn_turn, turn_or, turn_and)
+  = (solid;turn) by solid_pass_all
+rewrite solid_stays : ((solid*yields;and)*(solid;turn);and)
+  = ((solid*yields;and.turned)*(solid;turn);and) by simp(+nodefs, +nobound, and.turned_is, and_assoc)
+  = (yields*solid;and)*(solid;turn);copy*id;(id*or;and) by simp(+nodefs, +nobound, solid_pass_turned, dup.and, dup.solid, dup.yields, and.turned_def, and_assoc)
+  = (yields*solid;and) by simp(+nodefs, +nobound, and_or, drop.solid, drop.turn)
+  = (solid*yields;and) by -and_turn
+rewrite solid_moves : (id*(solid*id;and);then)
+  = (id*((solid*all;then)*id;and);then) by -solid_flat
+  = ((id*((solid*all;then);turn);and)*id;then) by middle
+  = ((id*(solid;turn);and)*id;then) by solid_flat
+rewrite down_twice : ((comes;turn)*(comes;turn);then)
+  = (solid*(yields*yields;then);and) by simp(+nodefs, +nobound, comes_solid, solid_moves, solid_stays, solid_rows)
+rewrite equals_members : (equals*(belongs;turn);then)
+  = ((belongs*equals;then);turn) by simp(+nodefs, +nobound, equals_turn, turn_then)
+  = (belongs;turn) by belongs_right
+rewrite union_members : (union_of*(belongs;turn);then)
+  = ((union_of*(comes;turn);then)*equals;then) by simp(+nodefs, +nobound, down_belongs, then_assoc)
+  = (((comes;turn)*(comes;turn);then)*equals;then) by simp(+nodefs, +nobound, union_comes, down_twice)
+  = ((comes;turn)*(belongs;turn);then) by simp(+nodefs, +nobound, down_belongs, then_assoc)
+  = (((comes;turn)*equals;then)*(belongs;turn);then) by simp(+nodefs, +nobound, then_assoc, equals_members)
+  = ((belongs;turn)*(belongs;turn);then) by -down_belongs
+rewrite down_solid : (((comes;turn)*id;then)*solid;or)
+  = (solid*((comes;turn)*id;then);or) by or_turn
+  = (yields*id;then)*solid;id*copy;sw[1,2,0];(id*and;or) by simp(+nodefs, +nobound, comes_solid, solid_rows, dup.solid)
+  = del;solid by simp(+nodefs, +nobound, or_and, drop.then, drop.yields)
+rewrite step.2 : (yields*(comes;turn);or)
+  = (yields*(solid*yields;and.turned);or) by simp(+nodefs, +nobound, comes_solid, and.turned_is)
+  = yields*solid;copy*id;(id*and;or) by simp(+nodefs, +nobound, dup.yields, and.turned_def)
   = yields by simp(+nodefs, +nobound, or_and, drop.solid)
-# or(then(turn(comes), x), then(yields, x)) = then(yields, x)
-rewrite down_less : comes * yields * copy ; id * sw * id ; turn * id * then ; then * id ; or
-  = comes * copy * yields * comes ; id * id * sw * id ; turn * id * id * id * turn ; id * id * id * sw ; then * or * id ; id * then ; or by -step.2
-  = comes * copy * comes * yields ; id * id * sw * id ; turn * id * turn * id * id ; id * id * id * sw ; then * or * id ; id * then ; or by -or_turn
-  = comes * copy * yields ; id * id * sw ; turn * id * id * id ; copy * id * id * id ; id * sw * id * id ; then * or * id ; id * then ; or by simp(+nodefs, dup.comes, dup.turn)
-  = comes * yields * id ; turn * id * id ; or * id ; then by less_then
-  = yields * comes * id ; id * turn * id ; or * id ; then by or_turn
-  = yields * id ; then by step.2
-# or(not(or(x, y)), not(x)) = not(x)
-rewrite not_less : copy * id ; id * sw ; or * not ; not * id ; or
-  = copy * id ; sw * id ; not * or ; id * not ; or by or_turn
-  = copy.turned * not ; sw * id ; not * not * id ; id * and ; or by simp(+nodefs, +nobound, copy.turned_is, not_or, copy_assoc)
-  = not * not ; copy * id ; id * and ; or by simp(+nodefs, +nobound, copy.turned_def, dup.not, copy_assoc)
-  = not * del by simp(+nodefs, +nobound, or_and, drop.not)
-# or(not(solid), not(then(turn(comes), x))) = not(then(turn(comes), x))
-rewrite down_out : solid * comes * id ; not * turn * id ; id * then ; id * not ; or
-  = comes * id * solid ; turn * id * id ; then * id ; copy * id ; id * sw ; or * not ; not * id ; or by simp(+nodefs, +nobound, copy_del_l, down_solid, dup.comes, dup.then, dup.turn)
-  = comes * id ; turn * id ; then ; not by simp(+nodefs, +nobound, not_less, drop.solid)
-# or(not(then(yields, x)), not(then(turn(comes), x))) = not(then(turn(comes), x))
-rewrite down_not : yields * copy * comes ; id * id * sw ; then * turn * id ; not * then ; id * not ; or
-  = comes * yields * comes * copy ; id * id * sw * id ; turn * id * copy * turn * id ; id * sw * id * id * id ; then * then * then ; or * not ; not * id ; or by -down_less
+rewrite down_less : copy;(((comes;turn)*id;then)*(yields*id;then);or)
+  = copy;(((comes;turn)*id;then)*((yields*(comes;turn);or)*id;then);or) by -step.2
+  = copy;(((comes;turn)*id;then)*(((comes;turn)*yields;or)*id;then);or) by -or_turn
+  = copy;i2*(comes;turn);i2*copy;sw[2,0,3,1];(then*((id*yields;or)*id;then);or) by simp(+nodefs, +nobound, dup.comes, dup.turn)
+  = (((comes;turn)*yields;or)*id;then) by less_then
+  = ((yields*(comes;turn);or)*id;then) by or_turn
+  = (yields*id;then) by step.2
+rewrite not_less : copy*id;id*sw;((or;not)*not;or)
+  = copy.turned * not ; id * sw ; not * id * not ; and * id ; or.turned by simp(+nodefs, +nobound, copy.turned_is, not_or, or.turned_is)
+  = not*not;copy*id;(id*and;or) by simp(+nodefs, +nobound, copy.turned_def, dup.not, or.turned_def)
+  = id*del;not by simp(+nodefs, +nobound, or_and, drop.not)
+rewrite down_out : ((solid;not)*(((comes;turn)*id;then);not);or)
+  = ((comes;turn)*id;then);copy;(((id*solid;or);not)*not;or) by simp(+nodefs, +nobound, copy_del_l, down_solid, dup.comes, dup.then, dup.turn)
+  = (((comes;turn)*id;then);not) by simp(+nodefs, +nobound, not_less, drop.solid)
+rewrite down_not : copy;(((yields*id;then);not)*(((comes;turn)*id;then);not);or)
+  = (copy;copy*id);(((((comes;turn)*id;then)*(yields*id;then);or);not)*(((comes;turn)*id;then);not);or) by -down_less
   = comes * yields * comes * copy ; id * id * sw * id ; turn * id * id * turn * copy.turned ; id * sw * sw * id ; then * then * then ; or * not ; not * id ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = comes * copy * yields ; id * id * sw ; turn * id * then ; then * id ; copy * id ; id * sw ; or * not ; not * id ; or by simp(+nodefs, +nobound, copy.turned_def, dup.comes, dup.then, dup.turn, copy_assoc)
-  = comes * id ; turn * id ; then ; not by simp(+nodefs, +nobound, copy_del_r, not_less, drop.then, drop.yields)
-# or(and(x, y), and(x, or(y, z))) = and(x, or(y, z))
-rewrite and_grow : copy * copy * id ; id * sw * id * id ; and * id * or ; id * and ; or
-  = id * copy * id ; id * or * id ; id * or ; and by simp(+nodefs, +nobound, over_or, or_assoc, copy_assoc)
-  = id * or ; and by or_same
-# or(and(x, not(solid)), and(x, not(then(turn(comes), x)))) = and(x, not(then(turn(comes), x)))
-rewrite low_out : solid * copy * comes ; sw * id * id ; id * not * copy * turn ; id * id * id * sw ; and * id * then ; id * id * not ; id * and ; or
-  = solid * comes * copy ; id * sw * id ; not * copy * turn * id ; sw * id * id * id ; id * copy * id * then ; and * id * id * not ; id * sw * id ; id * id * or ; id * and ; or by simp(+nodefs, +nobound, down_out, dup.not, dup.solid, copy_assoc)
-  = comes * copy ; sw * id ; id * turn * id ; id * then ; id * not ; and by simp(+nodefs, +nobound, down_out, and_grow)
-# or(and(x, not(then(yields, x))), and(x, not(then(turn(comes), x)))) = and(x, not(then(turn(comes), x)))
-rewrite low_in : yields * copy * comes ; sw * id * id ; id * id * copy * turn ; id * then * copy * id ; id * id * id * sw ; id * not * id * then ; and * id * not ; id * and ; or
+  = copy;((comes;turn)*id;then)*(yields*id;then);copy*id;id*sw;((or;not)*not;or) by simp(+nodefs, +nobound, copy.turned_def, dup.comes, dup.then, dup.turn, copy_assoc)
+  = (((comes;turn)*id;then);not) by simp(+nodefs, +nobound, copy_del_r, not_less, drop.then, drop.yields)
+rewrite and_grow : copy*copy*id;id*sw*i2;(and*(id*or;and);or)
+  = id*copy*id;(id*(or*id;or);and) by simp(+nodefs, +nobound, over_or, or_assoc, copy_assoc)
+  = (id*or;and) by or_same
+rewrite low_out : c3;((id*(solid;not);and)*(id*(((comes;turn)*id;then);not);and);or)
+  = (copy;copy*id);i2*(((comes;turn)*id;then);not)*(solid;not);i3*copy;id*sw[2,0,3,1];(and*(id*or;and);or) by simp(+nodefs, +nobound, down_out, dup.not, dup.solid, copy_assoc)
+  = copy;(id*(((comes;turn)*id;then);not);and) by simp(+nodefs, +nobound, down_out, and_grow)
+rewrite low_in : c4;((id*((yields*id;then);not);and)*(id*(((comes;turn)*id;then);not);and);or)
   = yields * comes * copy ; id * sw * id ; id * copy * turn * id ; id * id * copy.turned * then ; sw * id * id * id ; id * then * id * not ; id * not * and ; and * id ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = yields * comes * copy ; id * sw * id ; id * copy * turn * copy ; sw * sw[2, 0, 1] * id ; id * then * id * then ; id * not * id * not ; id * copy * id * id ; id * id * sw * id ; and * id * or ; id * and ; or by simp(+nodefs, +nobound, copy.turned_def, down_not, dup.not, dup.then, dup.yields, copy_assoc)
-  = comes * copy ; sw * id ; id * turn * id ; id * then ; id * not ; and by simp(+nodefs, +nobound, down_not, and_grow)
-# or(and(and(x, y), z), and(y, z)) = and(y, z)
-rewrite low_drop : id * copy * copy ; id * id * sw * id ; and * id * and ; and * id ; or
-  = id * copy * copy ; sw[2, 4, 0, 1, 3] ; and * and * id ; id * and ; or by or_turn
-  = id * copy * copy ; sw[1, 4, 0, 2, 3] ; and * and * id ; id * and ; or by copy_comm
-  = id * copy * copy ; sw[1, 3, 0, 2] * id ; and * and * id ; id * and ; or by copy_comm
-  = sw * id ; copy * id * copy ; id * sw[2, 3, 1, 0] ; and * id * and ; id * and ; or by and_turn
-  = sw[1, 2, 0] ; copy * copy * id ; id * sw[1, 2, 0] * id ; and * id * and ; id * and ; or by -and_turn
-  = sw[1, 2, 0] ; copy * copy * id ; id * sw[1, 2, 0] * id ; and * and * id ; id * and ; or by -and_assoc
-  = id * copy * copy ; sw[1, 3, 0, 4, 2] ; and * id * and ; id * and ; or by and_turn
-  = id * copy * copy ; sw[1, 3, 0, 2] * id ; and * id * and ; id * and ; or by and_turn
-  = sw[1, 2, 0] ; copy * copy * id ; id * sw * id * id ; and * and * id ; id * and ; or by -and_turn
-  = sw[1, 2, 0] ; and * id ; copy * id ; id * and ; or by simp(+nodefs, dup.and)
-  = del * and by or_and
-# or(and(and(solid, x), not(then(yields, x))), and(x, not(then(turn(comes), x)))) = and(x, not(then(turn(comes), x)))
-rewrite low_solid : solid * yields * copy * comes ; id * sw * id * id ; and * id * copy * turn ; id * then * copy * id ; id * id * id * sw ; id * not * id * then ; and * id * not ; id * and ; or
+  = (copy;copy*copy);i2*((yields*id;then);not)*(((comes;turn)*id;then);not);i2*copy*id;id*sw*i2;(and*(id*or;and);or) by simp(+nodefs, +nobound, copy.turned_def, down_not, dup.not, dup.then, dup.yields, copy_assoc)
+  = copy;(id*(((comes;turn)*id;then);not);and) by simp(+nodefs, +nobound, down_not, and_grow)
+rewrite low_drop : id*copy*copy;i2*sw*id;((and*id;and)*and;or)
+  = id * copy.turned * copy.turned ; id * id * sw * id ; id * and * and ; and.turned * id ; or.turned by simp(+nodefs, +nobound, copy.turned_is, and.turned_is, and_assoc, or.turned_is)
+  = id*and;id*copy;sw[1,2,0];(id*and;or) by simp(+nodefs, +nobound, copy.turned_def, dup.and, and.turned_def, or.turned_def, and_assoc)
+  = del*i2;and by or_and
+rewrite low_solid : c4;(((solid*id;and)*((yields*id;then);not);and)*(id*(((comes;turn)*id;then);not);and);or)
   = solid * yields * yields * comes * copy ; id * id * id * sw * id ; id * id * id * copy * turn * id ; id * id * id * copy * id * then ; id * id * sw * id * id * id ; id * id * copy * then * id * not ; id * sw * id * id * id * id ; and * id * copy.turned * not * and ; id * then * and * id ; id * not * id * id ; and * id * id ; or * id ; or by simp(+nodefs, +nobound, low_in, or_assoc, copy.turned_is, copy_assoc)
-  = solid * yields * comes * copy ; id * id * sw * id ; id * id * copy * turn * copy ; id * sw * sw[2, 0, 1] * id ; and * then * id * id * copy ; id * id * id * id * sw ; id * not * id * then * id ; id * copy * id * not * id ; id * id * sw * sw ; and * and * and ; or * id ; or by simp(+nodefs, +nobound, copy.turned_def, dup.not, dup.then, dup.yields, copy_assoc)
-  = comes * copy ; sw * id ; id * turn * id ; id * then ; id * not ; and by simp(+nodefs, +nobound, low_in, low_drop, drop.solid)
-# or(then(all, and(and(solid, x), not(then(yields, x)))), then(all, and(x, not(then(turn(comes), x))))) = then(all, and(x, not(then(turn(comes), x))))
-rewrite low_solid_all : all * solid * yields * all * copy * comes ; id * id * sw[2, 0, 1] * sw ; id * and * id * id * turn * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * then * id * id * copy ; id * id * id * id * sw * id ; id * id * not * id * id * then ; id * and * id * id * not ; then * id * and ; id * then ; or
+  = (copy;copy*c3);(solid*id;and)*id*((yields*id;then);not)*(id*(((comes;turn)*id;then);not);and);i2*copy*id;id*sw*i2;((and*and;or)*id;or) by simp(+nodefs, +nobound, copy.turned_def, dup.not, dup.then, dup.yields, copy_assoc)
+  = copy;(id*(((comes;turn)*id;then);not);and) by simp(+nodefs, +nobound, low_in, low_drop, drop.solid)
+rewrite low_solid_all : c4;((all*((solid*id;and)*((yields*id;then);not);and);then)*(all*(id*(((comes;turn)*id;then);not);and);then);or)
   = all * solid * all * yields * solid * yields * copy * comes ; id * id * id * id * id * id * id * sw ; id * id * id * id * id * id * copy * turn * id ; id * id * id * id * id * id * copy * id * then ; id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * copy * then * id * not ; id * id * sw[3, 0, 1, 2] * id * id * id * id ; id * and * id * id * id * copy.turned * not * and ; id * id * id * id * sw * id * id * id ; id * id * id * then * and * id * id ; id * id * sw * id * id * id ; id * id * not * id * and * id ; id * and * id * or ; then * then ; or by simp(+nodefs, +nobound, low_solid, copy.turned_is, copy_assoc)
-  = all * solid * yields * copy * comes ; id * id * sw * sw ; copy * and * id * turn * copy ; id * id * id * id * sw * id ; id * id * id * then * id * copy ; id * id * id * id * sw * id ; id * id * id * not * id * then ; id * id * and * id * not ; id * id * copy * and ; id * sw * id * id ; then * id * or ; id * then ; or by simp(+nodefs, +nobound, copy.turned_def, dup.all, dup.and, dup.not, dup.solid, dup.then, dup.yields, copy_assoc)
-  = all * comes * copy ; id * sw * id ; id * id * turn * id ; id * id * then ; id * id * not ; id * and ; then by simp(+nodefs, +nobound, low_solid, more_then)
-# or(then(all, and(x, not(then(turn(comes), x)))), then(all, and(and(solid, x), not(then(yields, x))))) = then(all, and(x, not(then(turn(comes), x))))
-rewrite step.3 : all * comes * all * solid * copy * yields ; id * id * sw[2, 0, 1] * sw ; id * turn * id * id * id * id * copy ; id * sw * sw[3, 0, 1, 2] * id ; id * id * then * id * id * id * copy ; id * id * id * id * id * sw * id ; id * id * not * id * and * then ; id * and * id * id * not ; then * id * and ; id * then ; or
-  = all * comes * all * solid * copy.turned * yields ; id * id * id * sw * sw ; id * turn * id * copy * id * id * copy ; id * id * sw[2, 0, 1] * id * sw * id ; id * then * id * id * and * then ; id * id * sw * id * id ; id * not * id * id * id * not ; id * sw * id * id * id ; id * and * id * and ; then * then ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = all * all * solid * comes * copy * yields ; id * id * id * sw * sw ; id * id * and * turn * id * copy ; id * id * id * id * sw[2, 0, 1] ; id * id * id * id * copy * then ; sw * sw[2, 0, 1] * id * id ; id * id * id * id * then * not ; id * id * id * sw * id ; id * id * id * not * and ; id * sw[1, 2, 0] * id ; id * and * then ; then * id ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = all * solid * yields * all * copy * comes ; id * id * sw[2, 0, 1] * sw ; id * and * id * id * turn * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * then * id * id * copy ; id * id * id * id * sw * id ; id * id * not * id * id * then ; id * and * id * id * not ; then * id * and ; id * then ; or by -or_turn
-  = all * comes * copy ; id * sw * id ; id * id * turn * id ; id * id * then ; id * id * not ; id * and ; then by low_solid_all
-# or(and(solid, x), then(all, and(x, not(then(turn(comes), x))))) = then(all, and(x, not(then(turn(comes), x))))
-rewrite solid_low : solid * copy * all * comes ; id * id * sw * id ; and * id * copy * turn ; id * id * id * sw ; id * id * id * then ; id * id * id * not ; id * id * and ; id * then ; or
-  = all * solid * all * comes * copy * solid * yields ; id * id * sw[2, 0, 1] * sw[1, 2, 0] ; id * and * id * turn * id * id * copy.turned ; id * id * id * id * sw[2, 0, 1] * id ; id * id * id * id * copy * id * id * copy ; id * id * id * sw * id * id * sw * id ; id * id * id * id * then * and * then ; id * id * sw * id * id * id ; id * id * id * id * not * id * not ; sw * id * sw * id * id ; id * id * and * id * and ; id * then * then ; id * or ; or by simp(+nodefs, +nobound, step.3, copy.turned_is, copy_assoc)
-  = all * solid * solid * all * copy * yields * comes ; id * id * sw[2, 0, 1] * sw[1, 2, 0] ; id * and * id * id * id * turn * copy ; id * id * sw * sw[2, 0, 1] * id ; id * id * id * and * id * id * copy ; sw * id * id * id * sw * id ; id * id * id * id * then * id * copy ; id * id * id * id * id * sw * id ; id * id * id * id * not * id * then ; id * id * id * and * id * not ; id * sw * id * id * id ; id * id * then * and ; id * id * sw ; id * then * id ; id * or ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = all * solid * solid * yields * copy * all * comes ; id * id * sw[2, 0, 1] * sw[1, 2, 0] ; id * and * id * id * id * turn * copy ; id * id * id * sw[3, 0, 1, 2] * id ; id * id * and * id * id * id * copy ; sw * id * id * sw[2, 0, 1] * id ; id * id * id * then * id * id * copy ; id * id * id * id * id * sw * id ; id * id * id * not * id * id * then ; id * id * and * id * id * not ; id * then * id * and ; id * id * then ; id * or ; or by -or_turn
-  = solid * all * solid * yields * all * copy * comes ; id * id * id * id * sw * sw ; id * id * id * id * copy * id * turn * copy ; id * sw[3, 0, 1, 2] * id * id * sw * id ; and * id * id * id * copy * id * id * then ; id * id * id * sw * id * id * id * id ; id * id * and * then * id * id * not ; id * id * id * not * id * and ; id * id * and * then ; id * then * id ; or * id ; or by simp(+nodefs, +nobound, or_assoc, copy_assoc)
-  = all * solid * yields * all * copy * comes ; id * id * sw[2, 0, 1] * sw ; id * and * id * id * turn * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * then * id * id * copy ; id * id * id * id * sw * id ; id * id * not * id * id * then ; id * and * id * id * not ; then * id * and ; id * then ; or by simp(+nodefs, +nobound, solid_down, copy_assoc)
-  = all * all * solid * comes * copy * yields ; id * id * id * sw * sw ; id * id * and * turn * id * copy ; id * id * id * id * sw[2, 0, 1] ; id * id * id * id * copy * then ; sw * sw[2, 0, 1] * id * id ; id * id * id * id * then * not ; id * id * id * sw * id ; id * id * id * not * and ; id * sw[1, 2, 0] * id ; id * and * then ; then * id ; or by or_turn
-  = all * all * solid * comes * copy.turned * yields ; id * id * id * turn * copy * copy * id ; id * id * id * sw[1, 3, 0, 4, 5, 2] ; id * id * and * id * then * then ; id * id * sw * id * id ; id * id * id * id * not * not ; id * id * id * sw * id ; id * id * and * and ; id * sw * id ; then * then ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = all * comes * copy ; id * sw * id ; id * id * turn * id ; id * id * then ; id * id * not ; id * and ; then by simp(+nodefs, +nobound, copy.turned_def, step.3, copy_assoc)
-# or(x, then(all, x)) = then(all, x)
-rewrite low_all : all * copy ; sw * id ; id * then ; or
-  = same * all * id ; or * id ; then by simp(+nodefs, +nobound, same_then, then_or)
-  = all * id ; then by simp(+nodefs, +nobound, or_all, drop.same)
-# or(and(x, not(solid)), then(all, and(x, not(then(turn(comes), x))))) = then(all, and(x, not(then(turn(comes), x))))
-rewrite other_low : solid * copy * all * comes ; sw * sw * id ; id * not * id * copy * turn ; id * id * id * id * sw ; and * id * id * then ; id * id * id * not ; id * id * and ; id * then ; or
-  = solid * all * copy * comes ; id * sw * sw ; not * id * id * turn * copy ; sw * id * sw * id ; and * id * id * then ; id * id * id * not ; id * id * and ; id * id * copy ; id * sw * id ; id * id * then ; id * or ; or by -low_all
-  = solid * all * comes * copy * comes ; id * id * sw * sw ; not * id * copy * turn * turn * id ; id * sw * sw * id * id ; id * copy * id * id * copy.turned * then ; sw * id * id * id * sw * id ; and * id * id * then * id * not ; id * id * id * not * and ; id * id * sw * id ; id * and * then ; id * or ; or by simp(+nodefs, +nobound, copy.turned_is, dup.and, dup.comes, dup.not, dup.then, dup.turn, copy_assoc)
-  = solid * comes * all * copy * comes ; id * id * sw * sw ; not * turn * copy * id * turn * copy ; sw[2, 0, 1] * id * id * sw * id ; and * id * copy * id * id * then ; id * sw * id * id * id * id ; id * id * then * id * id * not ; id * id * not * id * and ; id * and * then ; or * id ; or by simp(+nodefs, +nobound, copy.turned_def, or_assoc, copy_assoc)
-  = all * comes * copy * comes ; id * sw * sw ; id * copy * turn * turn * id ; sw * id * id * id * id ; id * id * copy.turned * id * then ; id * id * sw[2, 0, 1] * id ; id * id * then * id * not ; id * id * not * and ; id * sw * id ; and * then ; or by simp(+nodefs, +nobound, copy.turned_is, low_out, copy_assoc)
-  = comes * copy * all ; sw * id * id ; id * turn * id * id ; id * then * id ; id * not * id ; and * id ; copy * id ; id * sw ; id * then ; or by simp(+nodefs, +nobound, copy.turned_def, dup.and, dup.comes, dup.not, dup.then, dup.turn, copy_assoc)
-  = all * comes * copy ; id * turn * id * id ; id * sw * id ; id * id * then ; id * id * not ; id * and ; then by low_all
-# or(x, then(all, and(x, not(then(turn(comes), x))))) = then(all, and(x, not(then(turn(comes), x))))
-rewrite regular_here : all * comes * copy ; id * sw * id ; id * id * turn * copy ; sw * sw * id ; id * id * id * then ; id * id * id * not ; id * id * and ; id * then ; or
-  = all * comes * copy.turned ; id * sw * id ; id * id * turn * copy ; sw * sw * id ; id * id * id * then ; id * id * id * not ; id * id * and ; id * then ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = all * comes * copy ; id * sw * id ; id * id * turn * copy ; id * sw[3, 0, 1, 2] ; id * id * id * then ; id * id * id * not ; id * id * and ; sw * id ; id * then ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = all * comes * copy ; id * sw * id ; id * id * turn * copy ; id * id * then * id ; id * id * not * id ; id * and * id ; then * id ; or by -or_turn
-  = all * comes * copy * solid ; id * sw * id * id ; id * id * turn * copy * copy ; id * id * then * copy * id * not ; id * id * id * id * sw * id ; id * id * not * and * and ; id * and * or ; then * id ; or by simp(+nodefs, +nobound, cut_right, drop.solid)
-  = all * comes * copy * solid * solid ; id * sw * id * id * id ; id * id * turn * copy * id * not ; id * id * then * copy * id * id ; id * id * id * id * sw * id ; id * id * not * and * and ; id * and * or ; then * id ; or by simp(+nodefs, dup.solid)
-  = all * comes * solid * copy * solid ; id * id * sw * sw ; id * turn * id * id * not * copy ; id * sw * sw[2, 0, 1] * id ; id * id * then * id * id * copy ; id * id * id * id * sw[1, 2, 0] ; id * id * not * and * and ; id * and * or ; then * id ; or by and_turn
-  = all * comes * solid * copy.turned * solid ; id * id * sw * id * id ; id * turn * copy * id * copy * not ; id * sw * id * id * id * id * id ; id * id * then * and * and ; id * id * not * or ; id * and * id ; then * id ; or by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
-  = all * solid * solid * copy * comes ; id * id * sw * sw ; id * and * not * turn * copy ; id * id * sw[2, 0, 1] * id ; id * id * and * id * copy ; id * id * id * sw * id ; id * or * id * then ; id * sw * id ; id * id * id * not ; id * id * sw ; id * and * id ; then * id ; or by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
-  = solid * solid * all * copy * comes ; id * sw[2, 0, 1] * sw ; and * not * id * turn * copy ; id * sw[3, 0, 1, 2] * id ; id * and * id * id * copy ; id * id * id * sw * id ; or * id * id * then ; id * id * id * not ; id * id * and ; id * then ; or by -or_turn
-  = all * comes * copy ; id * sw * id ; id * id * turn * id ; id * id * then ; id * id * not ; id * and ; then by simp(+nodefs, +nobound, or_assoc, other_low, solid_low)
+  = c4;((solid*id;and)*((yields*id;then);not);and)*(id*(((comes;turn)*id;then);not);and)*all;copy*id*copy;sw[3,0,4,1,2];(then*(id*or;then);or) by simp(+nodefs, +nobound, copy.turned_def, dup.all, dup.and, dup.not, dup.solid, dup.then, dup.yields, copy_assoc)
+  = copy;(all*(id*(((comes;turn)*id;then);not);and);then) by simp(+nodefs, +nobound, low_solid, more_then)
+rewrite step.3 : c4;((all*(id*(((comes;turn)*id;then);not);and);then)*(all*((solid*id;and)*((yields*id;then);not);and);then);or)
+  = all * all * comes * solid * copy.turned * yields ; id * id * id * sw * id * id ; id * id * turn * copy * id * copy * id ; id * id * sw * id * id * id * sw ; id * id * id * then * id * id * then ; id * sw * id * id * id * id ; id * id * id * not * id * id * not ; id * id * sw * id * id * id ; id * and * id * id * and ; then * id * and ; id * then ; or.turned by simp(+nodefs, +nobound, copy.turned_is, and_assoc, or.turned_is, copy_assoc)
+  = c4;((all*((solid*id;and)*((yields*id;then);not);and);then)*(all*(id*(((comes;turn)*id;then);not);and);then);or) by simp(+nodefs, +nobound, copy.turned_def, or.turned_def, and_assoc, copy_assoc)
+  = copy;(all*(id*(((comes;turn)*id;then);not);and);then) by low_solid_all
+rewrite solid_low : c3;((solid*id;and)*(all*(id*(((comes;turn)*id;then);not);and);then);or)
+  = all * solid * all * copy * comes * solid * yields ; id * id * sw * sw * id * id ; id * and * id * turn * copy.turned * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * copy * id * copy * id ; id * id * id * sw * id * id * id * sw ; id * id * id * id * then * and * then ; id * id * sw * id * id * id ; id * id * id * id * not * id * not ; sw * id * sw * id * id ; id * id * and * id * and ; id * then * then ; id * or ; or by simp(+nodefs, +nobound, step.3, copy.turned_is, copy_assoc)
+  = c5;id*sw[2,3,0,1];((solid*id;and)*((all*(id*(((comes;turn)*id;then);not);and);then)*(all*(solid*(id*((yields*id;then);not);and);and);then);or.turned);or) by simp(+nodefs, +nobound, copy.turned_def, and_assoc, or.turned_is, copy_assoc)
+  = (copy;c3*copy);(((solid*id;and)*(all*((solid*id;and)*((yields*id;then);not);and);then);or)*(all*(id*(((comes;turn)*id;then);not);and);then);or) by simp(+nodefs, +nobound, or.turned_def, and_assoc, or_assoc, copy_assoc)
+  = c4;((all*(solid*(id*((yields*id;then);not);and);and);then)*(all*(id*(((comes;turn)*id;then);not);and);then);or.turned) by simp(+nodefs, +nobound, solid_down, and_assoc, or.turned_is, copy_assoc)
+  = all * all * comes * solid * copy.turned * yields ; id * id * id * sw[2, 0, 1] * id ; id * id * turn * copy * id * copy * id ; id * sw[2, 0, 1] * id * id * id * sw ; id * id * id * then * and * then ; id * id * sw * id * id ; id * id * not * id * id * not ; id * and * id * and ; then * then ; or by simp(+nodefs, +nobound, copy.turned_is, or.turned_def, and_assoc, copy_assoc)
+  = copy;(all*(id*(((comes;turn)*id;then);not);and);then) by simp(+nodefs, +nobound, copy.turned_def, step.3, copy_assoc)
+rewrite low_all : copy;(id*(all*id;then);or)
+  = ((same*all;or)*id;then) by simp(+nodefs, +nobound, same_then, then_or)
+  = (all*id;then) by simp(+nodefs, +nobound, or_all, drop.same)
+rewrite other_low : c3;((id*(solid;not);and)*(all*(id*(((comes;turn)*id;then);not);and);then);or)
+  = c3;(id*(solid;not);and)*(id*(((comes;turn)*id;then);not);and);id*copy;(id*(id*(all*id;then);or);or) by -low_all
+  = solid * all * comes * comes * copy ; id * id * id * sw * id ; not * id * turn * copy * turn * id ; id * sw[2, 0, 1] * id * id * id ; id * copy * id * id * copy.turned * then ; sw * id * id * id * sw * id ; and * id * id * then * id * not ; id * id * sw * id * id ; id * id * not * id * and ; id * and * then ; id * or ; or by simp(+nodefs, +nobound, copy.turned_is, dup.and, dup.comes, dup.not, dup.then, dup.turn, copy_assoc)
+  = (copy;c3*copy);(((id*(solid;not);and)*(id*(((comes;turn)*id;then);not);and);or)*(all*(id*(((comes;turn)*id;then);not);and);then);or) by simp(+nodefs, +nobound, copy.turned_def, or_assoc, copy_assoc)
+  = comes * all * comes * copy ; id * id * sw * id ; turn * id * copy * turn * id ; sw[2, 0, 1] * id * id * id ; id * id * id * copy.turned * then ; id * id * sw * id * id ; id * then * id * id * not ; id * not * id * and ; and * then ; or by simp(+nodefs, +nobound, copy.turned_is, low_out, copy_assoc)
+  = copy;(id*(((comes;turn)*id;then);not);and);copy;(id*(all*id;then);or) by simp(+nodefs, +nobound, copy.turned_def, dup.and, dup.comes, dup.not, dup.then, dup.turn, copy_assoc)
+  = copy;(all*(id*(((comes;turn)*id;then);not);and);then) by low_all
+rewrite regular_here : c3;(id*(all*(id*(((comes;turn)*id;then);not);and);then);or)
+  = all * comes * copy.turned ; id * sw * id ; id * id * turn * copy ; sw * sw * id ; id * id * id * then ; id * id * id * not ; id * id * and ; id * then ; or.turned by simp(+nodefs, +nobound, copy.turned_is, or.turned_is)
+  = c4;(all*(id*(((comes;turn)*id;then);not);and);then)*i2*solid;i3*copy;i2*sw*id;(id*(and*(id*not;and);or);or) by simp(+nodefs, +nobound, copy.turned_def, cut_right, drop.solid, or.turned_def, copy_assoc)
+  = all * comes * solid * copy.turned * solid ; id * id * sw * id * id ; id * turn * copy * id * copy * not ; id * sw * id * sw * id * id ; id * id * then * and.turned * and ; id * id * not * or ; id * and * id ; then * id ; or.turned by simp(+nodefs, +nobound, copy.turned_is, dup.solid, and.turned_is, or.turned_is, copy_assoc)
+  = copy;(all*(id*(((comes;turn)*id;then);not);and);then) by simp(+nodefs, +nobound, copy.turned_def, other_low, solid_low, or.turned_def, and.turned_def, or_assoc, copy_assoc)
+
+# then(map(x), solid) = not(then(then(map(x), yields), not(solid)))
+rewrite map_solid : (map*solid;then)
+  = (map*((yields*(solid;not);then);not);then) by simp(+nodefs, +nobound, solid_is)
+  = (((map*yields;then)*(solid;not);then);not) by simp(+nodefs, +nobound, map_not, then_assoc)
+
+# then(map(x), turn(comes)) = and(then(map(x), solid), then(map(x), yields))
+rewrite map_comes : (map*(comes;turn);then)
+  = copy;((map*solid;then)*(map*yields;then);and) by simp(+nodefs, +nobound, comes_solid, map_and)
+
+# then(map(x), turn(belongs)) = then(and(then(map(x), solid), then(map(x), yields)), equals)
+rewrite map_belongs : (map*(belongs;turn);then)
+  = ((map*(comes;turn);then)*equals;then) by simp(+nodefs, +nobound, down_belongs, then_assoc)
+  = copy;(((map*solid;then)*(map*yields;then);and)*equals;then) by map_comes
+

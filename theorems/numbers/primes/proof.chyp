@@ -1,0 +1,212 @@
+import numbers.primes.given
+import numbers.divisors.says
+import logic.when.says
+
+# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
+def copy.turned = copy ; sw
+rewrite copy.turned_is : copy.turned
+  = copy ; sw by copy.turned_def
+  = copy by copy_comm
+def copy.crossed = copy ; sw
+rewrite copy.crossed_is : copy.crossed
+  = copy ; sw by copy.crossed_def
+  = copy by copy_comm
+
+# mul(when(x, y, z, w), v) = when(x, y, mul(z, v), mul(w, v))
+rewrite when_mul : when * id ; mul
+  = sw[4, 0, 1, 2, 3] ; id * when ; mul by mul_turn
+  = id * id * id * sw ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * mul * mul ; when by mul_when
+  = id * id * id * sw ; id * id * id * copy * id ; id * id * mul * mul ; when by mul_turn
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * mul * mul ; when by mul_turn
+
+# mul(gcd(factor(x), y), z) = when(gcd(factor(x), y), n_1, z, mul(factor(x), z))
+rewrite prime_times : factor * id * id ; gcd * id ; mul
+  = id * sw ; factor * id * id ; sw * id ; id * gcd ; mul by mul_turn
+  = id * sw ; n_1 * n_1 * copy * id * id ; id * sw[1, 3, 0, 4, 2] ; id * factor * id * id * id * factor ; id * sw * sw * id ; id * id * gcd * id * id ; sw[1, 2, 0] * id * id ; id * when ; mul by -prime
+  = n_1 * n_1 * copy * id * id ; id * sw * sw * id ; id * factor * id * id * factor * id ; id * id * sw * id * id ; id * gcd * id * id * id ; sw * id * id * id ; when * id ; mul by -mul_turn
+  = n_1 * copy * n_1 * id * copy ; sw * sw[2, 1, 3, 0] * id ; factor * id * id * mul * factor * id ; id * sw * id * id * id ; gcd * id * id * mul ; when by when_mul
+  = n_1 * copy * id * n_1 * copy ; sw * sw[1, 3, 2, 0] * id ; factor * id * id * mul * factor * id ; id * sw * id * id * id ; gcd * id * id * mul ; when by -mul_turn
+  = n_1 * copy * id * copy ; sw * sw * id * id ; factor * id * id * factor * id * id ; id * sw * sw * id ; gcd * id * id * mul ; when by mul_one
+
+# gcd(factor(x), mul(y, z)) = when(gcd(factor(x), y), n_1, gcd(factor(x), z), factor(x))
+rewrite euclid : factor * mul ; gcd
+  = factor * id * id ; copy * id * id ; id * gcd * id ; id * mul ; gcd by gcd_mul
+  = n_1 * copy * id * copy ; id * id * sw * id * id ; id * copy.turned * id * factor * id * id ; id * id * id * id * sw * id ; id * copy * factor * id * id * mul ; id * id * sw[1, 2, 0] * id * id ; id * factor * gcd * factor * id * id ; id * sw * sw * id ; id * id * gcd * gcd ; sw * id * id ; when by simp(+nodefs, +nobound, copy.turned_is, prime_times, gcd_when, dup.factor, copy_assoc)
+  = n_1 * copy * id * copy ; id * id * sw * id * id ; id * factor * id * copy * id * id ; id * id * id * id * sw * id ; id * gcd * factor * id * factor * id ; id * id * gcd * copy * id ; sw * id * id * id * id ; id * id * id * id * mul ; id * id * id * gcd ; when by simp(+nodefs, +nobound, copy.turned_def, dup.factor, copy_assoc)
+  = copy * id * n_1 * id ; id * sw[1, 2, 0] * id ; factor * id * id * copy * id ; gcd * id * factor * factor * id ; id * id * id * sw ; id * id * gcd * id ; when by simp(+nodefs, +nobound, copy_del_r, gcd_part)
+
+# gcd(mul(x, x), factor(y)) = gcd(x, factor(y))
+rewrite euclid_lcm.1 : copy * factor ; mul * id ; gcd
+  = sw ; factor * copy ; id * mul ; gcd by -gcd_turn
+  = copy * n_1 * copy ; id * sw[2, 1, 0] * id ; id * factor * id * id * copy ; sw * id * sw * id ; gcd * id * factor * id * factor ; id * id * gcd * id ; when by euclid
+  = n_1 * copy * copy ; id * id * sw * id ; id * id * factor * id * copy ; id * sw * sw * id ; id * gcd * factor * id * factor ; id * id * gcd * id ; when by when_turn
+  = n_1 * id * copy ; id * sw * id ; copy * factor * id * factor ; id * sw[1, 2, 0] * id ; id * gcd * id * id ; when by simp(+nodefs, +nobound, when_use, dup.factor, dup.gcd, copy_assoc)
+  = n_1 * id * n_1 * copy ; id * id * sw * id ; id * id * factor * id * factor ; id * sw * id * id ; id * gcd * id * id ; when by simp(+nodefs, dup.n_1)
+  = n_1 * id * n_1 * copy ; id * sw[2, 0, 1] * id ; id * factor * id * id * factor ; id * gcd * id * id ; sw * id * id ; when by -when_turn
+  = sw ; factor * id ; gcd by prime
+  = id * factor ; gcd by gcd_turn
+
+# gcd(x, mul(gcd(y, x), z)) = gcd(x, mul(y, z))
+rewrite euclid_lcm.2 : copy * id * id ; id * sw * id ; id * gcd * id ; id * mul ; gcd
+  = copy * id * id ; id * gcd * id ; id * mul ; gcd by -gcd_turn
+  = id * mul ; gcd by -gcd_mul
+
+# lcm(gcd(x, y), gcd(y, z)) = gcd(y, lcm(x, z))
+rewrite euclid_lcm.3 : id * copy * id ; gcd * gcd ; lcm
+  = id * copy * id ; sw * id * id ; gcd * gcd ; lcm by -gcd_turn
+  = sw * id ; id * lcm ; gcd by -gcd_lcm
+
+# gcd(factor(x), mul(y, z)) = lcm(gcd(factor(x), y), gcd(factor(x), z))
+rewrite euclid_lcm : factor * mul ; gcd
+  = factor * id * n_1 * id ; id * id * sw ; id * id * lcm ; id * mul ; gcd by -lcm_one
+  = factor * copy * id ; id * id * sw ; id * mul * id ; id * lcm ; gcd by simp(+nodefs, +nobound, mul_lcm, mul_one)
+  = factor * copy * id ; id * sw * id ; id * id * mul ; id * lcm ; gcd by lcm_turn
+  = factor * copy * id ; id * id * mul ; id * lcm ; gcd by copy_comm
+  = factor * copy * id ; sw * id * id ; id * copy * mul ; gcd * gcd ; lcm by -euclid_lcm.3
+  = copy * copy * id ; sw[2, 0, 1] * id * id ; copy * factor * factor * mul ; mul * id * gcd ; gcd * id ; lcm by simp(+nodefs, +nobound, euclid_lcm.1, dup.factor)
+  = factor * copy * id ; sw * id * id ; id * copy * copy * id ; id * sw[2, 0, 1] * id * id ; mul * id * id * mul ; gcd * gcd ; lcm by simp(+nodefs, +nobound, dup.factor, copy_assoc)
+  = factor * copy * id ; id * id * copy * id ; id * mul * mul ; id * lcm ; gcd by euclid_lcm.3
+  = factor * copy * id ; id * id * copy * id ; id * sw[2, 3, 0, 1] ; id * mul * mul ; id * lcm ; gcd by lcm_turn
+  = factor * copy.turned * id ; id * sw[1, 2, 0] ; id * mul * copy ; id * id * mul ; id * lcm ; gcd by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = factor * copy * id ; id * id * sw ; id * id * lcm ; id * mul ; gcd by simp(+nodefs, +nobound, copy.turned_def, mul_lcm, copy_assoc)
+  = factor * copy * id ; id * id * lcm ; id * mul ; gcd by lcm_turn
+  = factor * copy * copy ; copy * id * copy * id * id ; id * sw[1, 2, 0] * sw * id ; id * mul * id * id * gcd ; id * gcd * over ; id * mul ; gcd by simp(+nodefs, +nobound, lcm_def, mul_group, euclid_lcm.2)
+  = copy * copy * copy ; id * sw * sw * id ; factor * copy * factor * id * gcd ; id * mul * id * over ; id * gcd * id ; id * mul ; gcd by simp(+nodefs, +nobound, dup.factor, copy_assoc)
+  = factor * copy * copy ; id * id * sw * id ; copy * id * id * gcd ; id * sw * id * id ; id * gcd * over ; id * mul ; gcd by simp(+nodefs, +nobound, euclid_lcm.1, dup.factor)
+  = factor * lcm ; gcd by simp(+nodefs, +nobound, lcm_def, euclid_lcm.2)
+  = copy * id * id ; id * sw * id ; factor * id * factor * id ; gcd * gcd ; lcm by simp(+nodefs, +nobound, gcd_lcm, dup.factor)
+
+# gcd(factor(x), mul(y, y)) = gcd(factor(x), y)
+rewrite euclid_square : factor * copy ; id * mul ; gcd
+  = factor * copy ; id * lcm ; gcd by simp(+nodefs, +nobound, euclid_lcm, gcd_lcm, dup.factor)
+  = factor * id ; gcd by lcm_same
+
+# when(n_1, factor(x), y, z) = z
+rewrite factor_factor.1 : n_1 * factor * id * id ; when
+  = factor * n_1 * id * id ; when by -when_turn
+  = del * del * id by factor_not_one
+
+# gcd(factor(x), factor(factor(x))) = factor(factor(x))
+rewrite factor_factor.2 : copy ; factor * factor ; id * factor ; gcd
+  = copy ; sw ; factor * factor ; id * factor ; gcd by copy_comm
+  = copy ; factor * factor ; factor * id ; gcd by -gcd_turn
+  = factor ; copy ; factor * id ; gcd by simp(+nodefs, dup.factor)
+  = n_1 * copy ; copy * factor * factor ; id * sw * id ; id * id * id * factor ; sw * id * id ; when by simp(+nodefs, +nobound, factor_divides, dup.factor, dup.n_1)
+  = n_1 * copy ; id * factor * factor ; id * copy * factor ; when by when_turned
+  = factor ; factor by simp(+nodefs, +nobound, copy_del_l, factor_factor.1, drop.factor, dup.factor, copy_assoc)
+
+# factor(factor(x)) = factor(x)
+rewrite factor_factor : factor ; factor
+  = copy * n_1 * n_1 ; copy * factor * id * id ; id * sw * id * id ; factor * factor * factor * id * id ; id * id * sw * id ; gcd * id * id * id ; id * id * sw ; when by simp(+nodefs, +nobound, factor_factor.2, prime)
+  = copy * n_1 * n_1 ; factor * copy * id * id ; id * sw * id * id ; id * factor * factor * id * id ; id * factor * id * id * id ; id * id * sw * id ; gcd * id * id * id ; id * id * sw ; when by simp(+nodefs, copy_assoc)
+  = copy * n_1 * n_1 ; factor * copy * id * id ; id * id * sw * id ; id * factor * id * factor * id ; id * factor * id * id * id ; id * id * id * sw ; gcd * id * id * id ; when by copy_comm
+  = copy * n_1 * n_1 ; factor * copy * id * id ; id * id * sw * id ; id * factor * id * factor * id ; id * factor * id * id * id ; id * id * id * sw ; gcd * id * id * id ; sw * id * id ; when by when_turn
+  = n_1 * copy * n_1 ; id * id * sw ; id * copy * id * factor ; id * factor * factor * id * id ; id * id * factor * id * id ; id * gcd * id * id ; when by simp(+nodefs, copy_assoc)
+  = factor by simp(+nodefs, +nobound, copy_del_l, factor_factor.2, factor_factor.1, drop.factor, drop.n_1)
+
+# when(gcd(factor(x), factor(y)), n_1, z, when(factor(x), factor(y), z, w)) = z
+rewrite apart_or_same : n_1 * copy * copy * copy * id ; sw * sw * sw * id * id ; factor * id * factor * factor * id * factor * id * id ; id * sw * sw * id * id * id ; gcd * id * id * when ; when
+  = n_1 * copy * n_1 * copy * copy * copy ; sw * sw[2, 1, 4, 0, 6, 3, 5] * id ; factor * id * factor * copy * id * factor * id * factor * id * id ; id * sw * id * id * id * sw * id * id * id ; gcd * id * when * when ; when by simp(+nodefs, +nobound, copy_del_l, when_same, drop.n_1)
+  = n_1 * n_1 * copy * n_1 * copy * id * id ; id * id * id * sw[2, 1, 0] * id * id * id ; copy * id * factor * factor * id * factor * factor * id * id ; id * sw * id * id * sw * id * id * id ; id * id * id * gcd * id * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * id * copy * id * id * id * id * id * id ; sw[2, 0, 1] * sw[2, 0, 1] * id * id * id * id ; when * when * id * id ; when by simp(+nodefs, +nobound, when_asked, dup.n_1)
+  = n_1 * n_1 * copy * n_1 * n_1 * copy * id * id ; id * id * id * sw[3, 0, 1, 2] * id * id * id ; id * id * factor * factor * copy.turned * id * id * copy * id * id ; sw * id * id * sw * sw * id * id * id * id ; id * id * gcd * factor * factor * id * id * factor * factor * id * id ; sw[2, 0, 1] * id * id * sw[2, 0, 1] * id * id * id ; when * gcd * id * id * id * id * id ; id * when * id * id ; when by simp(+nodefs, +nobound, copy.turned_is, dup.factor, dup.gcd, dup.n_1, copy_assoc)
+  = n_1 * n_1 * n_1 * copy * n_1 * copy * id * id ; id * id * id * id * sw[2, 1, 0] * id * id * id ; id * id * id * copy * factor * id * factor * copy * id * id ; id * sw[2, 0, 4, 1, 3] * sw * id * id * id * id ; id * factor * id * id * id * factor * id * id * factor * factor * id * id ; id * id * sw * sw * id * sw * id * id * id ; id * gcd * id * id * id * gcd * id * id * id * id ; sw * id * id * sw * id * id * id * id ; when * when * id * id ; when by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = n_1 * copy * n_1 * copy * id * id ; id * id * sw[2, 1, 0] * id * id * id ; id * factor * factor * id * factor * copy * id * id ; id * id * id * sw * id * id * id * id ; id * gcd * id * id * factor * factor * id * id ; sw * id * sw * id * id * id ; id * id * gcd * id * id * id * id ; id * sw * id * id * id * id ; id * when * id * id ; when by prime
+  = n_1 * copy * n_1 * copy * id * id ; id * id * sw[2, 1, 0] * id * id * id ; id * factor * factor * id * factor * copy * id * id ; id * sw * sw * id * id * id * id ; id * gcd * id * id * factor * factor * id * id ; sw * id * sw * id * id * id ; id * id * gcd * id * id * id * id ; id * sw * id * id * id * id ; id * when * id * id ; when by gcd_turn
+  = n_1 * copy * n_1 * copy * id * id ; id * id * sw[2, 1, 0] * id * id * id ; id * factor * factor * id * factor * copy * id * id ; id * sw * sw[2, 1, 0] * id * id * id ; id * gcd * factor * id * id * factor * id * id ; sw * id * id * id * id * id * id ; id * id * gcd * id * id * id * id ; id * sw * id * id * id * id ; id * when * id * id ; when by gcd_turn
+  = sw * id * id ; factor * factor * id * id ; gcd * id * id ; copy * id * id ; when by simp(+nodefs, +nobound, prime, dup.factor, dup.gcd)
+  = del * del * id * del by simp(+nodefs, +nobound, when_same, drop.factor, drop.gcd)
+
+# when(gcd(factor(x), factor(y)), n_1, z, when(factor(x), factor(y), w, v)) = when(gcd(factor(x), factor(y)), n_1, z, w)
+rewrite apart_or_same_in : n_1 * copy * copy * id * id * id ; sw * sw * sw * id * id ; factor * id * factor * factor * id * factor * id * id ; id * sw * sw * id * id * id ; gcd * id * id * when ; when
+  = id * sw * id * id ; n_1 * copy * id * copy * copy * id ; id * id * sw[2, 1, 0] * sw * id * id ; copy * factor * factor * id * factor * id * factor * id * id ; id * sw[1, 2, 0] * id * sw * id * id * id ; id * gcd * id * id * id * when ; id * id * sw * id * id ; id * copy * id * id * id * id ; sw * sw * id * id * id ; id * id * id * when ; when by simp(+nodefs, +nobound, copy_del_l, when_no)
+  = id * id * sw[2, 0, 1] ; factor * factor * n_1 * del * id * id ; gcd * id * id * id ; when by simp(+nodefs, +nobound, copy_del_r, apart_or_same, dup.factor, dup.gcd, dup.n_1, copy_assoc)
+
+# when(factor(x), factor(y), z, gcd(factor(x), factor(y))) = when(factor(x), factor(y), z, n_1)
+rewrite same_or_apart : copy * copy * id ; id * sw * sw ; factor * factor * factor * id * factor ; id * id * sw * id ; id * id * id * gcd ; when
+  = n_1 * copy * n_1 * copy * copy ; id * id * sw[2, 1, 0] * id * id * id ; copy * factor * factor * id * copy * factor * id * id ; id * id * id * id * sw * sw * id * id ; id * id * id * id * factor * id * id * factor * id * id ; id * sw * id * id * sw * sw * id ; id * id * id * id * gcd * id * id * id * id ; sw * sw[1, 2, 0] * sw * sw ; id * id * id * copy * id * id * id * id * id ; id * sw[1, 2, 0] * sw[2, 4, 0, 1, 3] * id ; id * id * when * when ; when by simp(+nodefs, +nobound, copy_del_l, prime, when_both, drop.factor, drop.gcd, drop.n_1, dup.factor, dup.gcd, dup.n_1, copy_assoc)
+  = n_1 * n_1 * copy * copy * copy ; id * sw * sw[2, 0, 1] * id * id ; id * factor * id * factor * copy * factor * id * id ; id * sw[3, 2, 0, 1] * sw[1, 2, 0] * id ; id * factor * id * copy * id * copy * id * factor * id ; id * id * id * id * sw[2, 4, 1, 0, 3] * sw ; id * gcd * when * when ; sw * id * id ; when by when_when
+  = n_1 * n_1 * copy * copy.turned * copy ; id * id * id * sw[2, 0, 1] * id * id ; id * id * copy.turned * factor * factor * copy.turned * id * id ; id * sw[2, 0, 1] * id * sw * id * id * id ; id * factor * id * copy.turned * id * factor * id * factor * id * id ; id * sw[2, 0, 4, 1, 5, 3] * sw[2, 1, 0] * id ; id * factor * gcd * id * id * factor * id * id * id * id ; id * sw * sw[1, 3, 0, 2] * id * sw ; id * id * when * when ; sw * id * id ; when by simp(+nodefs, +nobound, copy.turned_is, dup.factor, copy_assoc)
+  = n_1 * n_1 * copy * copy * copy ; id * id * id * sw * id * id * id ; id * id * copy * copy * copy * factor * id * id ; sw[2, 0, 4, 6, 1, 8, 3, 9, 5, 7] * id ; factor * id * factor * factor * id * id * factor * id * factor * factor * id ; id * sw * id * sw[1, 3, 0, 2] * id * sw ; gcd * id * when * when ; when by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = n_1 * copy * n_1 * n_1 * copy * copy ; id * id * id * id * sw[2, 1, 0] * id * id ; id * copy * factor * id * factor * copy * id * id * id ; sw * sw[4, 1, 3, 7, 2, 0, 6, 5] * id ; factor * id * factor * when * factor * id * factor * id ; id * sw * id * id * sw[1, 2, 0] ; gcd * id * id * when ; when by simp(+nodefs, +nobound, copy_del_r, apart_or_same_in, drop.factor, drop.n_1)
+  = n_1 * n_1 * copy * n_1 * copy * copy ; id * sw * sw[2, 0, 1] * id * id * id ; id * factor * id * factor * copy.turned * id * copy.turned * id * id ; id * id * sw[1, 3, 0, 6, 2, 7, 4, 5] * id ; id * gcd * factor * id * factor * factor * id * id * factor * id ; sw * id * sw[1, 3, 0, 2] * sw[1, 2, 0] ; id * id * when * when ; when by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = n_1 * copy * n_1 * copy * id ; sw * sw[2, 0, 1] * id * id ; factor * id * factor * factor * id * factor * id ; id * sw * id * sw[1, 2, 0] ; gcd * id * when ; id * id * copy ; when by simp(+nodefs, +nobound, copy.turned_def, dup.factor, dup.n_1, dup.when, copy_assoc)
+  = factor * factor * n_1 * id ; id * id * sw ; when by simp(+nodefs, +nobound, copy_del_l, when_both, drop.factor, drop.gcd, drop.n_1)
+
+# when(x, y, x, gcd(x, y)) = gcd(x, y)
+rewrite gcd_if_same : copy * copy ; id * sw * id ; id * id * copy * id ; id * id * id * gcd ; when
+  = copy * copy ; id * sw * id ; id * id * copy * id ; id * id * copy * gcd ; id * id * gcd * id ; when by -gcd_same
+  = copy * copy ; id * copy.turned * id * id ; id * id * sw * id ; id * id * id * copy * id ; id * sw * id * id * id ; id * id * gcd * gcd ; when by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy.crossed * copy ; copy.crossed * id * id * id ; id * sw[1, 2, 0] * id ; copy * id * id * gcd ; id * sw * id * id ; id * gcd * id * id ; id * sw * id ; when by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * copy ; id * copy * id * id ; id * id * sw * id ; id * when ; gcd by simp(+nodefs, +nobound, copy.crossed_def, gcd_when, copy_assoc)
+  = gcd by simp(+nodefs, +nobound, copy_del_l, copy_del_r, when_use, when_both, copy_assoc)
+
+# gcd(factor(x), factor(y)) = when(factor(x), factor(y), factor(x), n_1)
+rewrite two_primes : factor * factor ; gcd
+  = factor * factor ; copy * copy ; id * sw * id ; id * id * copy * id ; id * id * id * gcd ; when by -gcd_if_same
+  = copy * copy ; factor * copy.turned * factor * factor ; id * id * sw * id ; id * factor * id * factor * id ; id * sw * id * id ; id * id * id * gcd ; when by simp(+nodefs, +nobound, copy.turned_is, dup.factor, copy_assoc)
+  = copy * copy ; id * sw * id ; copy * factor * factor * factor ; id * sw[1, 2, 0] * id ; factor * id * id * factor * id ; id * id * id * gcd ; when by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = copy * n_1 * factor ; id * sw[2, 1, 0] ; factor * id * id * factor ; id * id * sw ; when by same_or_apart
+
+# gcd(x, add(x, n_1)) = n_1
+rewrite next_apart : copy * n_1 ; id * add ; gcd
+  = n_1 * del by simp(+nodefs, +nobound, gcd_add, gcd_one)
+
+# gcd(factor(add(x, n_1)), add(x, n_1)) = factor(add(x, n_1))
+rewrite next_factor : n_1 * copy * n_1 ; sw * id * id ; add * add ; factor * id ; gcd
+  = id * n_1 ; add ; copy ; factor * id ; gcd by simp(+nodefs, dup.add, dup.n_1)
+  = n_1 * copy * n_1 * n_1 ; sw * sw * id ; add * copy * add ; id * id * id * factor ; when by simp(+nodefs, +nobound, factor_divides, dup.add, dup.n_1)
+  = n_1 * n_1 * copy * n_1 ; id * sw * id * id ; id * add * add ; id * copy * factor ; when by when_turned
+  = n_1 * n_1 * n_1 * copy * n_1 ; id * sw[2, 0, 1] * sw ; id * add * id * id * copy ; id * id * sw[2, 0, 3, 1] ; id * id * add * add ; id * id * id * factor ; when by simp(+nodefs, dup.add, dup.n_1, copy_assoc)
+  = n_1 * n_1 * copy * n_1 * n_1 ; sw[2, 0, 1] * sw * id ; add * id * id * copy * id ; id * id * sw * id * id ; id * id * add * add ; id * id * id * factor ; when by -when_turn
+  = id * n_1 ; add ; factor by simp(+nodefs, +nobound, copy_del_l, add_not_one, drop.add, drop.n_1)
+
+# gcd(factor(add(x, n_1)), x) = n_1
+rewrite another_prime : n_1 * copy ; sw * id ; add * id ; factor * id ; gcd
+  = copy * n_1 ; sw * id ; id * add ; id * factor ; gcd by gcd_turn
+  = copy * n_1 ; id * add ; id * factor ; gcd by copy_comm
+  = n_1 * copy * n_1 ; sw * id * id ; id * id * copy * id ; id * sw * id * id ; id * add * add ; id * factor * id ; id * gcd ; gcd by -next_factor
+  = n_1 * copy * n_1 ; sw * id * id ; id * id * copy * id ; id * sw * id * id ; id * add * add ; id * id * factor ; id * sw ; id * gcd ; gcd by copy_comm
+  = n_1 * copy * n_1 ; sw * id * id ; id * id * copy * id ; id * sw * id * id ; id * add * add ; id * id * factor ; id * gcd ; gcd by -gcd_turn
+  = n_1 * copy * n_1 ; sw * id * id ; copy * id * add ; id * add * factor ; gcd * id ; gcd by simp(+nodefs, +nobound, gcd_group, copy_assoc)
+  = n_1 * copy * n_1 ; sw * id * id ; gcd * add ; id * factor ; gcd by gcd_add
+  = n_1 * copy * n_1 ; sw * id * id ; id * id * add ; id * id * factor ; id * gcd ; gcd by gcd_group
+  = copy * n_1 * n_1 ; id * add * id ; id * factor * id ; id * gcd ; gcd by -gcd_turn
+  = n_1 * del by simp(+nodefs, +nobound, copy_del_l, gcd_one, drop.add, drop.factor, drop.n_1)
+
+# gcd(x, factor(add(x, n_1))) = n_1
+rewrite new_prime_if.1 : copy * n_1 ; id * add ; id * factor ; gcd
+  = copy * n_1 ; sw * id ; id * add ; id * factor ; gcd by copy_comm
+  = n_1 * copy ; sw * id ; add * id ; factor * id ; gcd by -gcd_turn
+  = n_1 * del by another_prime
+
+# when(factor(add(mul(factor(x), y), n_1)), factor(x), factor(x), n_1) = n_1
+rewrite new_prime_if : copy * n_1 * n_1 * id ; id * id * id * sw ; factor * copy * id * id * id ; sw * sw[2, 1, 0] * id ; factor * mul * id * factor * id ; id * add * id * id ; id * factor * id * id ; sw * id * id ; when
+  = copy * n_1 * n_1 * id ; id * id * id * sw ; factor * copy * id * id * id ; sw * sw[2, 1, 0] * id ; factor * mul * id * factor * id ; id * add * id * id ; id * factor * id * id ; when by when_turn
+  = n_1 * n_1 * copy * id ; id * sw * sw ; id * copy.turned * id * id * factor ; id * sw * id * id * id ; id * factor * factor * id * id * id ; sw * id * sw * id ; id * id * mul * id * id ; id * sw * id * id ; id * add * id * id ; id * factor * id * id ; id * id * sw ; when by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = n_1 * copy * n_1 * copy ; sw * sw * id * id ; factor * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * factor * id * factor * id ; id * id * id * mul * copy * id ; id * sw[2, 0, 1] * id * id * id ; id * add * id * id * mul ; id * factor * id * gcd ; id * id * sw ; when by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, gcd_part, copy_assoc)
+  = n_1 * copy * n_1 * copy ; sw * sw * id * id ; factor * id * id * copy * id * id ; id * id * sw * sw * id ; id * id * factor * id * id * copy * id ; id * id * id * sw * id * id * id ; id * id * mul * id * factor * factor * id ; id * sw * id * id * id * id ; id * add * id * id * mul ; id * factor * id * gcd ; id * id * sw ; when by simp(+nodefs, dup.factor)
+  = n_1 * copy * n_1 * copy ; sw * sw * id * id ; factor * id * id * copy * id * id ; id * id * sw * sw * id ; id * id * factor * id * id * copy * id ; id * id * id * sw * sw * id ; id * id * mul * id * factor * factor * id ; id * sw * id * id * id * id ; id * add * id * id * mul ; id * factor * id * gcd ; id * id * sw ; when by copy_comm
+  = n_1 * copy * n_1 * copy ; sw * sw * id * id ; factor * id * id * copy * id * id ; id * id * sw * sw * id ; id * id * factor * id * id * copy * id ; id * id * id * sw * id * sw ; id * id * mul * id * factor * id * factor ; id * sw * id * id * id * id ; id * add * id * mul * id ; id * factor * id * gcd ; id * id * sw ; when by -gcd_turn
+  = n_1 * copy * n_1 * copy ; id * id * id * sw * id ; id * copy * factor * id * id * id ; id * id * id * sw * sw ; id * copy.turned * factor * id * id * id * id ; sw * id * sw * sw * id ; factor * id * factor * id * mul * id * id ; id * id * mul * gcd * id ; id * sw * id * id ; id * add * id * id ; id * factor * id * id ; when by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = n_1 * copy * n_1 * copy ; id * factor * copy * id * id * id ; sw[2, 0, 1] * sw[2, 1, 0] * id ; factor * id * mul * id * copy * id ; id * sw * id * id * sw ; id * add * id * factor * id * factor ; id * factor * id * mul * id ; id * id * id * gcd ; id * id * sw ; when by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = n_1 * n_1 * copy * copy ; id * sw * sw * id ; id * factor * id * id * copy * id ; id * id * sw * id * id * id ; id * mul * id * factor * copy * id ; sw * sw * id * sw ; add * id * id * factor * id * factor ; factor * id * id * mul * id ; id * id * id * gcd ; id * id * sw ; when by -when_turn
+  = n_1 * copy * n_1 * copy ; id * id * sw[2, 0, 1] * id ; id * factor * id * copy * id * copy ; id * id * id * id * id * sw * id ; id * mul * factor * copy * id * id * id ; sw * id * id * sw * id * id ; add * id * factor * id * copy * id * id ; id * id * id * id * id * id * sw ; factor * id * mul * factor * factor * id * id ; id * id * gcd * mul * id ; id * id * id * copy * id ; id * id * id * id * add ; id * id * id * id * factor ; id * id * id * gcd ; when by simp(+nodefs, +nobound, copy_del_r, new_prime_if.1, drop.factor, drop.mul)
+  = n_1 * n_1 * copy * copy ; id * id * copy * copy.turned * copy.turned * id ; id * sw * id * sw[2, 0, 1] * id * id ; id * factor * id * factor * id * factor * copy * copy * id ; id * id * sw[2, 1, 0] * id * sw[2, 0, 1] * sw ; id * mul * id * id * mul * factor * copy.turned * id * id ; sw * id * id * id * id * sw * id * id ; add * id * id * gcd * factor * factor * id * id ; id * id * sw * id * sw * id ; factor * id * id * id * mul * mul ; id * id * id * sw * id ; id * id * id * add * id ; id * id * id * factor * id ; id * id * id * sw ; id * id * id * gcd ; when by simp(+nodefs, +nobound, copy.turned_is, dup.factor, dup.mul, copy_assoc)
+  = n_1 * n_1 * copy.crossed * copy ; id * id * copy.crossed * factor * id * copy ; id * id * id * sw[1, 2, 0] * sw ; id * id * copy * mul * factor * copy * id ; id * sw * sw[1, 3, 0, 2] * sw ; id * copy * id * id * id * factor * mul * id ; id * id * id * sw[1, 2, 0] * sw * id ; id * copy * factor * id * id * id * id * mul ; id * id * id * sw[2, 1, 0] * sw[1, 2, 0] ; id * factor * factor * id * gcd * id * add ; id * id * sw * id * id * id ; id * mul * id * id * id * factor ; sw * id * id * id * id ; add * id * id * gcd ; factor * id * id * id ; when by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = copy * n_1 * n_1 * copy ; id * id * sw[2, 0, 1] * id ; factor * copy * id * id * id * copy ; id * sw[2, 0, 1] * sw[2, 0, 1] * id ; mul * factor * copy * id * id * id * id ; id * sw * sw * id * id * id ; id * factor * mul * factor * id * id * id ; id * id * id * sw * sw ; id * copy * add * mul * id ; id * id * sw * id * id ; id * id * factor * id * add ; id * id * id * id * factor ; id * sw * id * id ; id * when ; gcd by simp(+nodefs, +nobound, copy.crossed_def, gcd_when, dup.factor, dup.mul, copy_assoc)
+  = copy * n_1 * n_1 * copy ; id * id * sw[2, 0, 1] * id ; factor * copy * id * id * id * copy ; id * sw[2, 0, 1] * sw[2, 0, 1] * id ; mul * factor * copy * id * id * id * id ; sw[2, 0, 1] * sw * id * id * id ; factor * id * mul * factor * id * id * id ; id * id * id * sw * sw ; id * id * add * mul * id ; sw * id * id * id ; id * id * factor * add ; id * id * copy * factor ; id * sw * id * id ; id * when ; gcd by -when_use
+  = n_1 * n_1 * copy * n_1 * copy ; id * id * id * sw[2, 1, 0] * id ; id * id * copy * id * id * factor * copy ; id * sw * sw * id * sw * id ; id * copy * id * id * copy.turned * id * id * id * copy ; sw * sw[2, 0, 1] * sw[1, 3, 0, 2] * sw * id ; factor * id * id * factor * id * factor * id * factor * id * id * mul ; id * sw * id * sw[2, 1, 0] * id * sw[1, 2, 0] ; mul * id * mul * id * id * mul * add ; id * sw * id * sw * id ; id * add * id * add * factor ; id * factor * id * factor * id ; id * when ; gcd by simp(+nodefs, +nobound, copy.turned_is, dup.add, dup.factor, dup.mul, dup.n_1, copy_assoc)
+  = copy * n_1 * n_1 * copy ; id * id * sw[2, 0, 1] * id ; factor * copy * id * id * id * copy ; id * sw[2, 0, 1] * sw[2, 0, 1] * id ; mul * factor * copy * id * id * id * id ; sw[2, 0, 1] * sw * id * id * id ; factor * id * mul * factor * id * id * id ; id * id * id * sw * sw ; id * id * add * mul * id ; sw * id * id * id ; id * id * factor * add ; id * id * id * factor ; id * id * id * copy ; id * sw * id * id ; id * when ; gcd by simp(+nodefs, +nobound, copy.turned_def, dup.add, dup.factor, dup.mul, dup.n_1, copy_assoc)
+  = factor * id * n_1 ; mul * id ; copy * id ; id * add ; id * factor ; gcd by simp(+nodefs, +nobound, copy_del_l, when_both, drop.add, drop.factor, drop.mul, drop.n_1, dup.factor, dup.mul)
+  = n_1 * del * del by simp(+nodefs, +nobound, new_prime_if.1, drop.factor, drop.mul)
+
+# when(factor(add(mul(factor(x), y), n_1)), factor(x), z, w) = w
+rewrite new_prime : n_1 * copy * id * id * id ; sw * sw * id * id ; factor * id * id * factor * id * id ; id * sw * id * id * id ; mul * id * id * id * id ; add * id * id * id ; factor * id * id * id ; when
+  = n_1 * copy * n_1 * id * copy * copy ; id * id * sw[2, 1, 0] * id * sw * id ; id * factor * id * id * copy * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * mul * factor * id * copy * id * id * id * id ; sw * id * sw[1, 3, 0, 2] * id * id * id ; add * id * factor * id * id * factor * id * id * id ; id * id * id * id * sw[2, 1, 0] * id * id ; factor * id * copy * id * id * when ; id * id * when * id ; when by simp(+nodefs, +nobound, copy_del_l, copy_del_r, factor_not_one, when_same, drop.factor)
+  = n_1 * copy * n_1 * id * copy * copy ; id * id * sw[2, 1, 0] * id * sw * id ; id * copy * id * id * copy.turned * id * id * id * id ; id * id * id * id * sw * sw * id * id * id ; id * copy * factor * id * factor * id * id * factor * id * id * id ; id * id * id * sw * id * sw[1, 3, 2, 0] * id * id ; id * factor * factor * id * when * when ; id * id * sw * id * id ; id * mul * id * id * id ; sw * id * id * id ; add * id * id * id ; factor * id * id * id ; when by simp(+nodefs, +nobound, copy.turned_is, dup.factor, copy_assoc)
+  = n_1 * n_1 * copy * id * id * id ; id * sw * sw * id * id ; id * factor * id * id * copy * id * id ; id * id * sw * id * id * id * id ; id * mul * id * factor * copy * id * id ; sw * sw * id * id * id * id ; add * copy * id * factor * copy * id * id ; sw * sw[2, 1, 0] * id * id * id * id ; id * factor * id * id * id * factor * factor * id * id ; id * id * id * sw[2, 1, 0] * id * id * id ; id * copy * id * id * id * id * id * id * id ; sw * sw[1, 2, 0] * id * sw * id * id ; when * when * id * id ; when by simp(+nodefs, +nobound, copy.turned_def, when_asked, copy_assoc)
+  = n_1 * n_1 * n_1 * copy * copy * id * id ; id * sw[2, 0, 1] * sw * id * id * id ; id * factor * id * id * id * copy.turned * id * id * id ; id * id * sw[2, 1, 0] * id * sw * id * id ; id * mul * id * id * factor * id * copy * id * id ; sw * id * sw[1, 2, 0] * id * id * id * id ; add * id * mul * id * factor * copy.turned * id * id ; id * sw * sw * sw * id * id ; factor * add * id * id * copy * factor * id * id ; id * sw * sw * sw * id * id ; id * id * factor * copy * id * id * factor * id * id ; id * id * sw[1, 2, 0] * sw[1, 2, 0] * id * id ; id * id * factor * factor * when * id * id ; when * id * id * id ; when by simp(+nodefs, +nobound, copy.turned_is, dup.add, dup.factor, dup.mul, dup.n_1, copy_assoc)
+  = n_1 * n_1 * n_1 * copy * copy * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * copy * id * copy.crossed * id * id * id ; id * id * sw * id * id * sw * id * id * id ; id * id * copy * id * factor * id * factor * copy.crossed * id * id * id ; id * sw * id * sw * id * id * sw[2, 1, 0] * id * id ; id * copy * id * factor * id * id * id * mul * factor * factor * id * id ; id * sw * sw * sw[2, 0, 3, 1] * id * id * id * id ; id * factor * factor * id * id * id * id * add * id * id * id * id ; sw * id * sw[2, 0, 3, 4, 1] * id * id * id * id ; id * id * mul * id * id * factor * id * id * id * id * id ; id * sw * id * id * id * sw[1, 2, 0] * id * id ; id * add * id * id * when * id * id ; id * factor * id * id * id * id * id ; sw * id * id * id * id * id ; when * id * id * id ; when by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = n_1 * n_1 * copy * n_1 * copy * id * id ; id * sw * sw[2, 1, 0] * id * id * id ; id * factor * id * id * id * copy * id * id * id ; id * id * sw * sw * id * id * id * id ; id * mul * id * factor * id * copy * id * id * id ; sw * id * id * sw * id * id * id * id ; add * id * id * factor * id * copy * id * id * id ; id * sw * id * sw * sw * id * id ; factor * id * id * copy * factor * id * id * copy * id * id ; id * id * sw[1, 2, 0] * id * sw * id * id * id * id ; when * id * mul * id * factor * factor * id * id ; id * sw * sw * id * id * id ; id * add * id * id * id * id * id ; id * factor * id * id * id * id * id ; id * id * id * sw * id * id ; id * when * id * id ; when by simp(+nodefs, +nobound, copy.crossed_def, dup.factor, copy_assoc)
+  = del * del * del * id by simp(+nodefs, +nobound, copy_del_l, copy_del_r, factor_not_one, when_both, new_prime_if, drop.add, drop.factor, drop.mul, drop.n_1)
+

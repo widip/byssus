@@ -1,0 +1,50 @@
+import algebra.folds.given
+
+# with(x, y, fold(x, z, w, v)) = fold(x, with(x, y, z), w, v)
+rule fold_out : copy * id * id * id * id ; id * sw * id * id * id ; id * id * fold ; with
+  = copy * id * id * id * id ; id * with * id * id ; fold
+
+# fold(x, y, z, plus(w, v)) = fold(x, fold(x, y, z, w), past(z, w), v)
+rule fold_past : id * id * id * plus ; fold
+  = copy * id * copy * copy * id ; id * id * id * id * sw * id * id ; id * fold * past * id ; fold
+
+# fold(x, y, z, next(w)) = fold(x, with(x, y, at(z, none)), later(z), w)
+rule fold_first : id * id * id * next ; fold
+  = copy * id * none * copy * id ; id * id * id * sw * id * id ; id * id * id * at * later * id ; id * with * id * id ; fold
+
+# send(x, fold(source(x), y, z, w)) = fold(target(x), send(x, y), send(flat(x), z), w)
+rule fold_send : copy * id * id * id ; id * source * id * id * id ; id * fold ; send
+  = copy * id * id * id ; target * copy * id * id * id ; id * id * sw * id * id ; id * send * flat * id * id ; id * id * send * id ; fold
+
+# with(turning(x), fold(turning(x), y, z, w), fold(turning(x), v, a, w)) = fold(turning(x), with(turning(x), y, v), with(flat(turning(x)), z, a), w)
+rule fold_pair : copy * id * id * copy * id * id ; id * id * id * id * id * sw * id ; turning * copy * id * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id * id ; id * turning * id * id * turning * id * id * id * id ; id * id * id * id * sw * id * sw ; id * fold * fold ; with
+  = id * id * id * sw * id ; copy * id * id * id * id * id ; turning * copy * id * id * id * id * id ; id * id * sw * sw * id * id ; id * turning * id * turning * id * id * id * id ; id * id * id * sw * id * sw ; id * with * flat * id * id * id ; id * id * with * id ; fold
+
+# fold(turning(x), y, back(z, w), w) = fold(turning(x), y, z, w)
+rule fold_back : turning * id * id * copy ; id * id * back * id ; fold
+  = turning * id * id * id ; fold
+
+# with(settled(x), y, with(settled(x), y, z)) = with(settled(x), y, z)
+rule settled_again : copy * copy * id ; id * sw * id * id ; settled * id * settled * id * id ; id * id * with ; with
+  = settled * id * id ; with
+
+# fold(settled(x), y, later(folds(settled(x), y, z)), w) = fold(settled(x), y, z, w)
+rule fold_twice : copy * copy * id * id ; id * sw * id * id * id ; settled * id * settled * id * id * id ; id * id * folds * id ; id * id * later * id ; fold
+  = settled * id * id * id ; fold
+
+# with(full(x), y, fold(full(x), unit(x), z, w)) = fold(full(x), y, z, w)
+rule fold_unit : copy * id * id * id ; full * copy * id * id * id ; id * id * sw * id * id ; id * full * id * unit * id * id ; id * sw * id * id * id ; id * id * fold ; with
+  = full * id * id * id ; fold
+
+# fold(full(x), y, z, plus(w, v)) = with(full(x), fold(full(x), y, z, w), fold(full(x), unit(x), past(z, w), v))
+rule fold_cut : full * id * id * plus ; fold
+  = copy * id * copy * copy * id ; id * id * id * id * sw * id * id ; full * copy * id * id * id * past * id ; id * id * sw[1, 2, 0] * id * id * id ; id * full * id * id * copy * id * id * id ; id * id * id * id * sw[2, 0, 1] * id * id ; id * fold * full * unit * id * id ; id * id * fold ; with
+
+# fold(full(x), y, flat(unit(x)), z) = y
+rule fold_units : copy * id * id ; id * sw * id ; full * id * unit * id ; id * id * flat * id ; fold
+  = del * id * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule copy_swap : copy ; id * copy ; sw * id = copy ; id * copy
+rule dup.follows : follows ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; follows * follows
+rule drop.follows : follows ; del = del * del * del * del

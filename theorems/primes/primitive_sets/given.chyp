@@ -1,0 +1,55 @@
+# Erdos problem 1196. A set of numbers is primitive if none of them divides another. Of the numbers from x on, the sum of 1/(n log n) over a primitive set is at most
+# 1 + o(1). Conjectured by Erdos, Sarkozy and Szemeredi, proved in 2026.
+#
+# The idea: a walk goes down from n to n/q, where q is a power of a prime, until it is at 1. There is a flow nu that these steps don't change, and in all 1 arrives at 1.
+# Every step goes to a divisor, so a walk meets a primitive set at most once. So the part of the flow that passes the set is at most 1 (primitive_flow).
+#
+# erdos_1196 says it whole: for every number e above 0 (positive(X)) there is a bound (far(X)) such that the sum over any primitive set of numbers from there on is at most 1 + e.
+#
+# The tables are those of granted/: one row and column for each number n >= 1. below has infinity at (n, m) where m > 1 divides n and is not n.
+# primitive(A) is the set on(A) if it is primitive, and else nothing: any primitive set of numbers above 1.
+import weights.flows.given
+import granted.mangoldt_sum
+import granted.invariant_weight
+import granted.weight_size
+gen below : 0 -> 1
+
+# ------------------------------------------------------------ definitions
+# primitive(x) = when(join(on(x), join(below, on(x))), nothing, on(x), nothing)
+def primitive = below * nothing * copy * nothing ; id * sw * id * id ; id * on * id * copy * id ; id * id * sw * id * id ; id * id * on * id * on * id ; sw * id * id * id * id ; id * join * id * id * id ; join * id * id * id ; when
+
+# ------------------------------------------------------------ axioms
+# a divisor of a divisor is a divisor, and infinity and infinity is infinity
+# high(join(below, below), below) = below
+rule below_two : below * below * below ; join * id ; high = below
+# sum(below, below) = below
+rule below_more : below * below ; sum = below
+# high(mangoldt, below) = below
+rule step_below : mangoldt * below ; high = below
+# all walks down from n are finite. So there is only one x with x = r + mangoldt x: the sum over all walks
+# when(sum(x, join(mangoldt, y)), y, join(paths(mangoldt), x), y) = y
+rule walks_end : mangoldt * copy * mangoldt * copy ; sw * sw[2, 1, 0] * id ; id * join * paths * id * copy ; id * id * sw[2, 0, 1] * id ; sum * id * join * id ; when = del * id
+rule dup.mangoldt : mangoldt ; copy = mangoldt * mangoldt
+rule drop.mangoldt : mangoldt ; del = id0
+rule dup.leaves : leaves ; copy = leaves * leaves
+rule drop.leaves : leaves ; del = id0
+rule dup.ones : ones ; copy = ones * ones
+rule drop.ones : ones ; del = id0
+rule dup.nu : nu ; copy = nu * nu
+rule drop.nu : nu ; del = id0
+rule dup.corner : corner ; copy = corner * corner
+rule drop.corner : corner ; del = id0
+rule dup.weight : weight ; copy = weight * weight
+rule drop.weight : weight ; del = id0
+rule dup.far : far ; copy = copy ; far * far
+rule drop.far : far ; del = del
+rule dup.positive : positive ; copy = copy ; positive * positive
+rule drop.positive : positive ; del = del
+rule dup.from : from ; copy = copy ; from * from
+rule drop.from : from ; del = del
+rule dup.loss : loss ; copy = copy ; loss * loss
+rule drop.loss : loss ; del = del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.below : below ; copy = below * below
+rule drop.below : below ; del = id0

@@ -11,15 +11,15 @@ import pytest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, 'tools'))
-from theories import CASES
+from theories import CASES, VARIABLES, places
 
-WORLDS = [n for n in CASES if n.startswith('worlds/')]
-lines = lambda t: [l.split(' : ', 1)[1].split(' = ') for l in (t or '').strip().split('\n') if l.strip()]
+WORLDS = [n for n in CASES.names() if n.startswith('worlds/')]
+lines = lambda t: [l.split(' : ', 1) for l in t.split('\n') if l and '.' not in l]
 
 
 def below(name):
     out = []
-    for x in CASES[name].get('on', []):
+    for x in CASES[name]['on']:
         out += [y for y in [*below(x), x] if y not in out]
     return out
 
@@ -97,23 +97,36 @@ def worlds(rng):
     return says, says, lambda s: join(t, s)
 
 
-def things(rng, theory):
-    env = {v: some(rng) for v in 'SAWBDTC'} | {v: program(rng) for v in 'FGPQR'} | {'L': lens(rng), 'N': rng.randrange(3)}
-    if theory in ('lenses/inside', 'worlds/inside'):
-        env['P' if theory == 'lenses/inside' else 'X'] = tuple(('cuts', rng.randrange(3)) for _ in range(2))
-    elif theory in ('lenses/apart', 'worlds/apart'):
-        env['P' if theory == 'lenses/apart' else 'X'] = tuple(('cuts', i) for i in rng.sample(range(3), 2))
-    else:
-        env['X'] = worlds(rng)
-    return env
+# what goes into a box at a place, if it is not just any value
+KIND = {**dict.fromkeys([(b, 0) for b in 'clean cut fit fitted get kept put reads through change'.split()], 'lens'), **dict.fromkeys([(b, 0) for b in 'file load save add'.split()], 'name'),
+        **dict.fromkeys([(b, 0) for b in 'do after answer aside beside look neat on_right on_state pure round state_after'.split()] + [('after', 1), ('round', 1), ('through', 1), ('change', 1)], 'program'),
+        **dict.fromkeys([(b, 0) for b in 'both_get both_put one other'.split()], 'apart'), **dict.fromkeys([(b, 0) for b in 'outer inner within within_get within_put'.split()], 'inside'),
+        **dict.fromkeys([(b, 0) for b in 'large small seen'.split()], 'worlds')}
+MAKE = {'lens': lens, 'name': lambda rng: rng.randrange(3), 'program': program, 'worlds': worlds, 'any': some, 'apart': lambda rng: tuple(('cuts', i) for i in rng.sample(range(3), 2)),
+        'inside': lambda rng: tuple(('cuts', rng.randrange(3)) for _ in range(2))}
+
+
+def kinds(theory, law):
+    """what each variable of the law stands for"""
+    out = {}
+    for v, where in places(*CASES[theory].equations[law]).items():
+        found = {KIND[p] for p in where if p in KIND} or {'any'}
+        assert len(found) == 1, (theory, law, found)
+        out[VARIABLES[v]] = found.pop()
+    return out
+
+
+def things(rng, kinds):
+    return {v: MAKE[k](rng) for v, k in kinds.items()}
 
 
 def told(name):
     """the boxes that a theory defines"""
     out = dict(OPS)
     for x in [*below(name), name]:
-        for a, b in lines(CASES[x].get('defs')):
-            out[re.match(r'\w+', a)[0]] = eval(f'lambda {", ".join(re.findall(r"[A-Z]", a))}: {b}', out)
+        for name, l in lines(CASES[x]['defs']):
+            a, b = l.split(' = ')
+            out[name] = eval(f'lambda {", ".join(re.findall(r"[A-Z]", a))}: {b}', out)
     return out
 
 
@@ -123,27 +136,32 @@ def test_axioms_and_theorems_hold_of_real_programs(name):
     for theory in dict.fromkeys([*below(name), name]):
         if theory == 'lenses/pairs' and name != 'worlds/steps': continue
         ops = told(theory)
-        for a, b in lines(CASES[theory].get('axioms')) + lines(CASES[theory]['goals']):
+        for law, l in lines(CASES[theory]['axioms']) + lines(CASES[theory]['goals']):
+            (a, b), what = l.split(' = '), kinds(theory, law)
             for _ in range(200):
-                env = things(rng, theory)
-                if theory == 'worlds/inside' and a.startswith(('get(', 'put(')): env['P'] = env['X']
+                env = things(rng, what)
                 assert eval(a, {**ops, **env}) == eval(b, {**ops, **env}), (theory, a, b, env)
 
 
 @pytest.mark.parametrize('law, lenses', [('steps_turn', [('cuts', 1), ('cuts', 1)]), ('others_stay', [('cuts', 1), ('cuts', 1)])])
 def test_apart_is_needed(law, lenses):
     """The same part twice: two names of one file. Then the laws about parts that are apart are false."""
-    a, b = dict((l.split(' : ')[0].strip(), l.split(' : ')[1].split(' = ')) for l in CASES['worlds/apart']['goals'].strip().split('\n'))[law]
+    a, b = dict(lines(CASES['worlds/apart']['goals']))[law].split(' = ')
+    what = kinds('worlds/apart', law)
+    [pair] = [v for v, k in what.items() if k == 'apart']
     rng, ops = random.Random(5), told('worlds/apart')
-    envs = [things(rng, 'worlds/apart') | {'X': tuple(lenses)} for _ in range(50)]
+    envs = [things(rng, what) | {pair: tuple(lenses)} for _ in range(50)]
     assert sum(eval(a, {**ops, **e}) != eval(b, {**ops, **e}) for e in envs) > 40
 
 
 def test_not_every_step_is_a_look():
     """reading the next line is a step whose order counts, which can't go when its answer is not used, and which is not the same done twice"""
-    laws = dict((l.split(' : ')[0].strip(), l.split(' : ')[1].split(' = ')) for l in CASES['worlds/looks']['goals'].strip().split('\n'))
+    laws = dict(lines(CASES['worlds/looks']['goals']))
     line = lambda x: (first(x)[1:], first(x)[:1])
-    env = told('worlds/looks') | {'S': 'abcd', 'A': 1, 'B': 2, 'F': None, 'G': None, 'look': lambda _: line}
+    env = told('worlds/looks') | {'look': lambda _: line}
     for law in 'look_turn', 'look_gone', 'look_once':
-        a, b = laws[law]
+        a, b = laws[law].split(' = ')
+        what = kinds('worlds/looks', law)
+        values = ['abcd', 1, 2]                                    # the state comes first
+        env.update({v: values.pop(0) if k == 'any' else None for v, k in what.items()})
         assert eval(a, env) != eval(b, env)

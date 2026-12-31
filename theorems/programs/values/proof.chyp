@@ -1,0 +1,56 @@
+import programs.values.given
+import logic.boolean.says
+import relations.basics.says
+import relations.inside.says
+import relations.single.says
+import relations.solutions.says
+import relations.pairs.says
+import relations.fixed.says
+import relations.graphs.says
+import relations.maps.says
+import programs.run.says
+import programs.compose.says
+
+# only(fork(written(x), same)) = fork(written(x), same)
+rewrite written_same_one : ((written*same;fork);only)
+  = (((written;only)*(same;only);fork);only) by simp(+nodefs, +nobound, written_one, same_only)
+  = ((written;only)*(same;only);fork) by only_fork
+  = (written*same;fork) by simp(+nodefs, +nobound, written_one, same_only)
+# only(then(fork(written(x), same), pev)) = then(fork(written(x), same), pev)
+rewrite with_input_one : (((written*same;fork)*pev;then);only)
+  = ((((written*same;fork);only)*(pev;only);then);only) by simp(+nodefs, +nobound, written_same_one, pev_one)
+  = (((written*same;fork);only)*(pev;only);then) by only_then
+  = ((written*same;fork)*pev;then) by simp(+nodefs, +nobound, written_same_one, pev_one)
+# then(then(fork(written(x), same), pev), all) = all
+rewrite with_input_some : (((written*same;fork)*pev;then)*all;then)
+  = (((written;only)*(same;only);fork)*paired;then) by simp(+nodefs, +nobound, then_assoc, pev_some, written_one, same_only)
+  = (((written;only)*all;then)*((same;only)*all;then);and) by pair_all
+  = del;all by simp(+nodefs, +nobound, written_one, same_only, written_some, same_then, and_all)
+# computes(written(then_after(x, y))) = then(computes(written(x)), computes(written(y)))
+rewrite then_after_run : ((then_after;written);computes)
+  = (((written*written;fork)*seq;then);computes) by simp(+nodefs, +nobound, seq_written)
+  = sw;(((all*written;then)*(written;computes);fork)*run;then) by simp(+nodefs, +nobound, seq_run, written_fixed)
+  = ((written;computes)*((all*written;then);computes);then) by point_run
+  = ((written;computes)*(written;computes);then) by simp(+nodefs, +nobound, written_fixed)
+# computes(written(side_by_side(x, y))) = fork(computes(written(x)), computes(written(y)))
+rewrite side_by_side_run : ((side_by_side;written);computes)
+  = (((written*written;fork)*both;then);computes) by simp(+nodefs, +nobound, both_written)
+  = ((written;computes)*(written;computes);fork) by both_run
+# then(fork(written(x), y), run) = then(y, computes(written(x)))
+rewrite given_run : ((written*id;fork)*run;then)
+  = (((all*written;then)*id;fork)*run;then) by simp(+nodefs, +nobound, written_fixed)
+  = sw;(id*((all*written;then);computes);then) by point_run
+  = sw;(id*(written;computes);then) by simp(+nodefs, +nobound, written_fixed)
+# computes(written(with_first(x, y))) = then(fork(written(y), same), computes(written(x)))
+rewrite with_first_run : ((with_first;written);computes)
+  = (((written*written;fork)*pev;then);computes) by simp(+nodefs, +nobound, pev_written)
+  = sw;((written*same;fork)*(written;computes);then) by simp(+nodefs, +nobound, pev_run, given_run)
+
+# map(written(x)) = written(x)
+rewrite written_map : (written;map)
+  = written by simp(+nodefs, +nobound, copy_del_r, map_open, written_one, written_some, and_never, or_none, drop.same, dup.written)
+
+# map(then(fork(written(x), same), pev)) = then(fork(written(x), same), pev)
+rewrite input_map : (((written*same;fork)*pev;then);map)
+  = ((written*same;fork)*pev;then) by simp(+nodefs, +nobound, copy_del_r, map_open, with_input_one, with_input_some, and_never, or_none, drop.same, dup.fork, dup.pev, dup.same, dup.then, dup.written)
+

@@ -1,0 +1,80 @@
+# Rows of different lengths (jagged arrays), one after the other in one long row, with any number of levels.
+#
+# W is a sequence of lengths: at(W, I) is the length of row I. start(W, I) is where row I starts, the fold of the lengths before it, and row I is past(F, start(W, I)).
+# row_folds(K, F, W) has the fold of each row. jagged_fold: folding all is folding the folds of the rows, for any lengths (0 too) and any operation with a unit.
+# An array with N rows of the same length M is the case W = flat(M): then start(flat(M), I) goes up by M, which is the stride (stride_next).
+#
+# V is a sequence of levels: at(V, 0) has the lengths of the innermost rows, at(V, 1) says how many of those are in each group, and so on. deep(V, D) takes the
+# number of a group at level D to where it starts in the long row. any_depth: D loops, one inside the other, give what one loop gives, for any D, any lengths at each
+# level and any operation with a unit. The number of axes D is a wire. If each level is a flat(M), this is an array with D axes, and V is its shape.
+#
+# There is no new induction. To change places twice is an operation too (composing), and it is associative, so what D levels do together is a fold of what each
+# level does. fold_out says the rest.
+import arrays.cells.given
+
+gen lengths : 0 -> 1
+gen starts : 1 -> 1
+gen table : 1 -> 1
+gen picked : 2 -> 1
+gen row_folds : 3 -> 1
+gen moved : 2 -> 1
+gen composing : 0 -> 1
+gen levels : 1 -> 1
+gen shrunk : 4 -> 1
+gen tables : 4 -> 1
+
+# ------------------------------------------------------------ definitions
+# start(x, y) = fold(lengths, none, x, y)
+def start = lengths * none * id * id ; fold
+# deep(x, y) = fold(composing, unmoved, levels(x), y)
+def deep = composing * unmoved * levels * id ; fold
+
+# ------------------------------------------------------------ axioms
+# with(lengths, x, y) = plus(x, y)
+rule with_lengths : lengths * id * id ; with = plus
+# full(lengths) = lengths
+rule lengths_full : lengths ; full = lengths
+# unit(lengths) = none
+rule lengths_unit : lengths ; unit = none
+# via(starts(x), y) = start(x, y)
+rule via_starts : starts * id ; via = start
+# via(table(x), y) = at(x, y)
+rule via_table : table * id ; via = at
+# at(picked(x, y), z) = at(x, via(y, z))
+rule at_picked : picked * id ; at = id * via ; at
+# at(row_folds(x, y, z), w) = fold(full(x), unit(x), past(y, start(z, w)), at(z, w))
+rule at_row_folds : row_folds * id ; at = copy * id * copy * copy ; id * id * id * id * sw * id ; full * unit * id * start * at ; id * id * past * id ; fold
+# pick(same(via(x, moved(x, y)), via(y, moved(x, y))), y, x) = x
+rule moves_make : copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * moved * id * copy * copy ; id * id * id * id * sw * id ; via * id * moved * id * id ; id * via * id * id ; id * id * sw ; same * id * id ; pick = id * del
+# with(composing, x, y) = onto(x, y)
+rule with_composing : composing * id * id ; with = onto
+# at(levels(x), y) = starts(at(x, y))
+rule at_levels : levels * id ; at = at ; starts
+# shrunk(x, y, z, none) = y
+rule shrunk_none : id * id * none * id ; id * id * sw ; shrunk = del * id * del
+# shrunk(x, y, z, next(w)) = row_folds(x, shrunk(x, y, z, w), at(z, w))
+rule shrunk_next : id * id * id * next ; shrunk = copy * id * copy * copy ; id * id * id * id * sw * id ; id * shrunk * at ; row_folds
+# at(tables(x, y, z, w), v) = table(folds(full(x), y, shrunk(x, z, w, v)))
+rule at_tables : tables * id ; at = copy * id * id * id * id ; id * sw * id * id * id ; full * id * shrunk ; folds ; table
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.lengths : lengths ; copy = lengths * lengths
+rule drop.lengths : lengths ; del = id0
+rule dup.starts : starts ; copy = copy ; starts * starts
+rule drop.starts : starts ; del = del
+rule dup.table : table ; copy = copy ; table * table
+rule drop.table : table ; del = del
+rule dup.picked : picked ; copy = copy * copy ; sw[0, 2, 1, 3] ; picked * picked
+rule drop.picked : picked ; del = del * del
+rule dup.row_folds : row_folds ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; row_folds * row_folds
+rule drop.row_folds : row_folds ; del = del * del * del
+rule dup.moved : moved ; copy = copy * copy ; sw[0, 2, 1, 3] ; moved * moved
+rule drop.moved : moved ; del = del * del
+rule dup.composing : composing ; copy = composing * composing
+rule drop.composing : composing ; del = id0
+rule dup.levels : levels ; copy = copy ; levels * levels
+rule drop.levels : levels ; del = del
+rule dup.shrunk : shrunk ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; shrunk * shrunk
+rule drop.shrunk : shrunk ; del = del * del * del * del
+rule dup.tables : tables ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; tables * tables
+rule drop.tables : tables ; del = del * del * del * del

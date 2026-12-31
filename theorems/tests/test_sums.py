@@ -1,4 +1,4 @@
-"""algebra/sums, algebra/additive, matrices/products and matrices/three: every rule and every theorem, on random functions whose values are 2x2 matrices
+"""algebra/folds, algebra/sums, algebra/additive, matrices/products and matrices/three: every rule and every theorem, on random functions whose values are 2x2 matrices
 (so mul doesn't commute), and the product of matrices against the formula of the textbooks.
 
     PYTHONPATH=FOLDER_OF_CHYP python -m pytest tests/test_sums.py"""
@@ -11,7 +11,7 @@ import pytest
 import chyp.parser as CP
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-THEORIES = 'algebra.sums', 'algebra.additive', 'matrices.products', 'matrices.three'
+THEORIES = 'algebra.folds', 'algebra.sums', 'algebra.additive', 'matrices.products', 'matrices.three'
 R3 = range(3)
 
 # A value is a function of a row of indexes: F(i, j, k, ...). One that doesn't depend on an index is an entry, a row, a matrix ... all at once.
@@ -39,7 +39,30 @@ def apart(f, g):
     return next((i for i in R3 if any(f(i, *s, 0, 0, 0) != g(i, *s, 0, 0, 0) for s in itertools.product(R3, R3))), 0)
 
 
+# An operation is a value whose entries are names, so it can be another one at every place. A map between operations has entries (from, to, a function).
+low, high = lambda a, b: tuple(map(min, a, b)), lambda a, b: tuple(map(max, a, b))
+ONE, NIL = (1, 0, 0, 1), (0, 0, 0, 0)
+OPERATIONS = {'add': ad, 'mul': mm, 'low': low, 'high': high, 'first': lambda a, b: a}
+UNITS = {'add': NIL, 'mul': ONE}
+only = lambda names: lambda k: (lambda *s: k(*s) if k(*s) in names else names[0],)
+using = lambda k, f, g: lambda *s: OPERATIONS[k(*s)](f(*s), g(*s))
+
+
+def fold(k, start, f, n):
+    for i in range(n): start = using(k, start, at(f, i))
+    return start
+
+
+def follows(k, h, f, i): return equal(at(h, i + 1), using(k, at(h, i), at(f, i)))
+
+
 BOXES = {
+    'adding': lambda: (lambda *s: 'add',), 'with': lambda k, f, g: (using(k, f, g),), 'fold': lambda *x: (fold(*x),), 'folds': lambda k, a, f: (lambda n, *s: fold(k, a, f, n)(*s),),
+    'follows': lambda *x: (follows(*x),), 'stray': lambda k, h, f: (next((i for i in range(8) if not follows(k, h, f, i)), 0),), 'plus': lambda m, n: (m + n,),
+    'past': lambda f, n: (lambda i, *s: f(i + n, *s),), 'back': lambda f, n: (lambda i, *s: f(n - 1 - i, *s),),
+    'backs': lambda k, a, f: (lambda n, *s: fold(k, a, lambda i, *r: f(n - 1 - i, *r), n)(*s),),
+    'turning': only(('add', 'low', 'high')), 'settled': only(('low', 'high', 'first')), 'full': only(('add', 'mul')), 'unit': lambda k: (lambda *s: UNITS.get(k(*s), NIL),),
+    'send': lambda c, f: (lambda *s: c(*s)[2](f(*s)),), 'source': lambda c: (lambda *s: c(*s)[0],), 'target': lambda c: (lambda *s: c(*s)[1],),
     'copy': lambda x: (x, x), 'del': lambda x: (), 'zero': lambda: (lambda *s: (0, 0, 0, 0),), 'add': lambda f, g: (lambda *s: ad(f(*s), g(*s)),),
     'neg': lambda f: (lambda *s: tuple(-x for x in f(*s)),), 'mul': lambda f, g: (mul(f, g),), 'at': lambda f, i: (at(f, i),),
     'flat': lambda f: (lambda i, *s: f(*s),), 'later': lambda f: (lambda i, *s: f(i + 1, *s),), 'next': lambda n: (n + 1,), 'none': lambda: (0,),
@@ -49,7 +72,8 @@ BOXES = {
     'timed': lambda a: (additive(lambda f: mul(f, a)),), 'place': lambda i: (additive(lambda f: at(f, i)),), 'sum_to': lambda n: (additive(lambda f: total(f, n)),),
     'spread': lambda f: (spread(f),), 'blend': lambda n, u, b: (blend(n, u, b),),
     'product': lambda n, a, b: (lambda i, *s: blend(n, at(a, i), b)(*s),), 'blend_by': lambda n, c: (additive(lambda u: blend(n, u, c)),)}
-INDEX = {('at', 1), ('next', 0), ('total', 1), ('place', 0), ('sum_to', 0), ('blend', 0), ('product', 0), ('blend_by', 0)}
+INDEX = {('at', 1), ('next', 0), ('total', 1), ('place', 0), ('sum_to', 0), ('blend', 0), ('product', 0), ('blend_by', 0), ('fold', 3), ('follows', 3), ('plus', 0), ('plus', 1), ('past', 1), ('back', 1)}
+OPERATION = {(b, 0) for b in ('with', 'fold', 'folds', 'follows', 'stray', 'backs', 'turning', 'settled', 'full', 'unit')}
 MAP = {('on', 0), ('each', 0)}
 
 
@@ -64,6 +88,19 @@ def a_map():
                           additive(lambda f: blend(d, f, b))))
 
 
+def an_operation():
+    t = random.choices(list(OPERATIONS), k=27)
+    return random.choice((lambda *s: t[0], lambda i, j, k, *s: t[i % 3 * 9 + j % 3 * 3 + k % 3]))
+
+
+def between():
+    """a map from one operation to another"""
+    m = tuple(random.randrange(-3, 4) for _ in range(4))
+    t = [random.choice((('add', 'add', lambda a: mm(m, a)), ('low', 'high', lambda a: tuple(-x for x in a)), ('high', 'high', lambda a: a), ('first', 'first', lambda a: ad(m, a)),
+                        ('mul', 'mul', lambda a: a))) for _ in range(27)]
+    return random.choice((lambda *s: t[0], lambda i, j, k, *s: t[i % 3 * 9 + j % 3 * 3 + k % 3]))
+
+
 def sort(graphs, k):
     """what the k-th input is: an index, a map or a value"""
     for g in graphs:
@@ -76,6 +113,8 @@ def sort(graphs, k):
                     if w == v and d.value == 'copy': todo += d.t
                     elif w == v and (d.value, i) in INDEX: return 'index'
                     elif w == v and (d.value, i) in MAP: return 'map'
+                    elif w == v and (d.value, i) in OPERATION: return 'operation'
+                    elif w == v and d.value in ('send', 'source', 'target') and i == 0: return 'between'
     return 'value'
 
 
@@ -102,7 +141,7 @@ def holds(rule, times=60, boxes=BOXES):
     a, b = rule.lhs, rule.rhs
     sorts = [sort((a, b), k) for k in range(len(a.inputs()))]
     for _ in range(times):
-        args = [{'index': lambda: random.randrange(4), 'map': a_map, 'value': value}[s]() for s in sorts]
+        args = [{'index': lambda: random.randrange(4), 'map': a_map, 'value': value, 'operation': an_operation, 'between': between}[s]() for s in sorts]
         if random.random() < .3: args = [args[0] if s == sorts[0] else x for s, x in zip(sorts, args)]          # two that are the same
         elif sorts == ['value', 'value']: args[1] = lambda i, *s, f=args[0], g=args[1]: (g if i % 3 == 2 else f)(i, *s)          # or only in part
         if not all(equal(x, y) for x, y in zip(run(a, args, boxes), run(b, args, boxes), strict=True)): return False
@@ -120,10 +159,10 @@ def test_all_that_is_assumed_and_said(theory):
 
 def test_a_false_rule_is_seen():
     random.seed(1)
-    sums, products = rules('algebra.sums.given'), rules('matrices.products.says')
+    sums, products = rules('algebra.sums.says'), rules('matrices.products.says')
     assert not holds(sums['mul_add'], boxes={**BOXES, 'mul': lambda f, g: BOXES['add'](mul(f, g), f)})
     assert not holds(sums['total_next'], boxes={**BOXES, 'total': lambda f, n: (total(f, n + 1),)})
-    assert not holds(sums['places_make'], boxes={**BOXES, 'apart': lambda f, g: (0,)})
+    assert not holds(rules('algebra.sums.given')['places_make'], boxes={**BOXES, 'apart': lambda f, g: (0,)})
     assert not holds(products['blend_add'], boxes={**BOXES, 'blend': lambda n, u, b: BOXES['add'](blend(n, u, b), b)})
 
 

@@ -6,180 +6,57 @@ import relations.single.says
 import relations.solutions.says
 import relations.pairs.says
 import relations.fixed.says
+import relations.graphs.says
+import relations.maps.says
 import programs.run.says
 import programs.compose.says
+import programs.values.says
 
-rewrite dup.twin : twin ; copy
-  = twin * twin by simp(+nodefs, +nobound, twin_def, dup.both, dup.fork, dup.left_code, dup.then)
-rewrite drop.twin : twin ; del
-  = id0 by simp(+nodefs, twin_def, drop.then, drop.fork, drop.both, drop.left_code)
-rewrite dup.inner : inner ; copy
-  = inner * inner by simp(+nodefs, +nobound, inner_def, twin_def, dup.both, dup.fork, dup.left_code, dup.pev_code, dup.seq, dup.then)
-rewrite drop.inner : inner ; del
-  = id0 by simp(+nodefs, inner_def, twin_def, drop.then, drop.fork, drop.seq, drop.pev_code, drop.both, drop.left_code)
-rewrite dup.own : own ; copy
-  = own * own by simp(+nodefs, +nobound, own_def, inner_def, twin_def, dup.both, dup.fork, dup.left_code, dup.pev_code, dup.right_code, dup.seq, dup.then)
-rewrite drop.own : own ; del
-  = id0 by simp(+nodefs, own_def, inner_def, twin_def, drop.then, drop.fork, drop.both, drop.right_code, drop.seq, drop.pev_code, drop.left_code)
-rewrite dup.double : double ; copy
-  = double * double by simp(+nodefs, +nobound, double_def, own_def, inner_def, twin_def, dup.both, dup.fork, dup.goal, dup.left_code, dup.pev_code, dup.right_code, dup.seq, dup.then)
-rewrite drop.double : double ; del
-  = id0 by simp(+nodefs, double_def, own_def, inner_def, twin_def, drop.then, drop.fork, drop.seq, drop.goal, drop.both, drop.right_code, drop.pev_code, drop.left_code)
-rewrite dup.itself : itself ; copy
-  = itself * itself by simp(+nodefs, +nobound, itself_def, double_def, own_def, inner_def, twin_def, dup.both, dup.fork, dup.goal, dup.left_code, dup.pev, dup.pev_code, dup.right_code, dup.seq, dup.then)
-rewrite drop.itself : itself ; del
-  = id0 by simp(+nodefs, itself_def, double_def, own_def, inner_def, twin_def, drop.then, drop.fork, drop.pev, drop.seq, drop.goal, drop.both, drop.right_code, drop.pev_code, drop.left_code)
-# only(fork(left_code, left_code)) = fork(left_code, left_code)
-rewrite twin_fork_one : left_code * left_code ; fork ; only
-  = left_code * left_code ; only * only ; fork ; only by simp(+nodefs, +nobound, left_code_one)
-  = left_code * left_code ; only * only ; fork by only_fork
-  = left_code * left_code ; fork by simp(+nodefs, +nobound, left_code_one)
-# only(twin) = twin
-rewrite twin_one : twin ; only
-  = left_code * left_code * both ; fork * only ; only * id ; then ; only by simp(+nodefs, +nobound, twin_def, twin_fork_one, both_one)
-  = left_code * left_code * both ; fork * only ; only * id ; then by only_then
-  = twin by simp(+nodefs, +nobound, twin_def, twin_fork_one, both_one)
-# then(twin, all) = all
-rewrite twin_some : twin * all ; then
-  = left_code * left_code * paired ; only * only * id ; fork * id ; then by simp(+nodefs, +nobound, twin_def, then_assoc, both_some, left_code_one)
-  = left_code * all ; only * id ; then ; copy ; and by simp(+nodefs, +nobound, pair_all, dup.all, dup.left_code, dup.only, dup.then)
-  = all by simp(+nodefs, +nobound, left_code_one, and_same, left_code_some)
-# then(all, twin) = twin
-rewrite twin_fixed : all * twin ; then
-  = all * all * left_code * all * left_code * both ; id * then * then * id ; id * fork * id ; then * id ; then by simp(+nodefs, +nobound, twin_def, then_assoc, left_code_fixed)
-  = all * left_code * all * left_code * both ; then * then * id ; fork * id ; then by fixed_two
-  = twin by simp(+nodefs, +nobound, twin_def, left_code_fixed)
-# only(fork(twin, pev_code)) = fork(twin, pev_code)
-rewrite inner_fork_one : twin * pev_code ; fork ; only
-  = twin * pev_code ; only * only ; fork ; only by simp(+nodefs, +nobound, twin_one, pev_code_one)
-  = twin * pev_code ; only * only ; fork by only_fork
-  = twin * pev_code ; fork by simp(+nodefs, +nobound, twin_one, pev_code_one)
-# only(inner) = inner
-rewrite inner_one : inner ; only
-  = twin * pev_code * seq ; fork * only ; only * id ; then ; only by simp(+nodefs, +nobound, inner_def, inner_fork_one, seq_one)
-  = twin * pev_code * seq ; fork * only ; only * id ; then by only_then
-  = inner by simp(+nodefs, +nobound, inner_def, inner_fork_one, seq_one)
-# then(inner, all) = all
-rewrite inner_some : inner * all ; then
-  = twin * pev_code * paired ; only * only * id ; fork * id ; then by simp(+nodefs, +nobound, inner_def, then_assoc, seq_some, twin_one, pev_code_one)
-  = twin * all * pev_code * all ; only * id * only * id ; then * then ; and by pair_all
-  = all ; copy ; and by simp(+nodefs, +nobound, twin_one, pev_code_one, pev_code_some, twin_some, dup.all)
-  = all by and_same
-# then(all, inner) = inner
-rewrite inner_fixed : all * inner ; then
-  = all * all * twin * all * pev_code * seq ; id * then * then * id ; id * fork * id ; then * id ; then by simp(+nodefs, +nobound, inner_def, then_assoc, twin_fixed, pev_code_fixed)
-  = all * twin * all * pev_code * seq ; then * then * id ; fork * id ; then by fixed_two
-  = inner by simp(+nodefs, +nobound, inner_def, twin_fixed, pev_code_fixed)
-# only(fork(inner, right_code)) = fork(inner, right_code)
-rewrite own_fork_one : inner * right_code ; fork ; only
-  = inner * right_code ; only * only ; fork ; only by simp(+nodefs, +nobound, inner_one, right_code_one)
-  = inner * right_code ; only * only ; fork by only_fork
-  = inner * right_code ; fork by simp(+nodefs, +nobound, inner_one, right_code_one)
-# only(own) = own
-rewrite own_one : own ; only
-  = inner * right_code * both ; fork * only ; only * id ; then ; only by simp(+nodefs, +nobound, own_def, own_fork_one, both_one)
-  = inner * right_code * both ; fork * only ; only * id ; then by only_then
-  = own by simp(+nodefs, +nobound, own_def, own_fork_one, both_one)
-# then(own, all) = all
-rewrite own_some : own * all ; then
-  = inner * right_code * paired ; only * only * id ; fork * id ; then by simp(+nodefs, +nobound, own_def, then_assoc, both_some, inner_one, right_code_one)
-  = inner * all * right_code * all ; only * id * only * id ; then * then ; and by pair_all
-  = all ; copy ; and by simp(+nodefs, +nobound, inner_one, right_code_one, right_code_some, inner_some, dup.all)
-  = all by and_same
-# then(all, own) = own
-rewrite own_fixed : all * own ; then
-  = all * all * inner * all * right_code * both ; id * then * then * id ; id * fork * id ; then * id ; then by simp(+nodefs, +nobound, own_def, then_assoc, inner_fixed, right_code_fixed)
-  = all * inner * all * right_code * both ; then * then * id ; fork * id ; then by fixed_two
-  = own by simp(+nodefs, +nobound, own_def, inner_fixed, right_code_fixed)
-# only(fork(own, goal)) = fork(own, goal)
-rewrite double_fork_one : own * goal ; fork ; only
-  = own * goal ; only * only ; fork ; only by simp(+nodefs, +nobound, own_one, goal_one)
-  = own * goal ; only * only ; fork by only_fork
-  = own * goal ; fork by simp(+nodefs, +nobound, own_one, goal_one)
-# only(double) = double
-rewrite double_one : double ; only
-  = own * goal * seq ; fork * only ; only * id ; then ; only by simp(+nodefs, +nobound, double_def, double_fork_one, seq_one)
-  = own * goal * seq ; fork * only ; only * id ; then by only_then
-  = double by simp(+nodefs, +nobound, double_def, double_fork_one, seq_one)
-# then(double, all) = all
-rewrite double_some : double * all ; then
-  = own * goal * paired ; only * only * id ; fork * id ; then by simp(+nodefs, +nobound, double_def, then_assoc, seq_some, own_one, goal_one)
-  = own * all * goal * all ; only * id * only * id ; then * then ; and by pair_all
-  = all ; copy ; and by simp(+nodefs, +nobound, own_one, goal_one, goal_some, own_some, dup.all)
-  = all by and_same
-# then(all, double) = double
-rewrite double_fixed : all * double ; then
-  = all * all * own * all * goal * seq ; id * then * then * id ; id * fork * id ; then * id ; then by simp(+nodefs, +nobound, double_def, then_assoc, own_fixed, goal_fixed)
-  = all * own * all * goal * seq ; then * then * id ; fork * id ; then by fixed_two
-  = double by simp(+nodefs, +nobound, double_def, own_fixed, goal_fixed)
-# only(fork(double, double)) = fork(double, double)
-rewrite itself_fork_one : double * double ; fork ; only
-  = double * double ; only * only ; fork ; only by simp(+nodefs, +nobound, double_one)
-  = double * double ; only * only ; fork by only_fork
-  = double * double ; fork by simp(+nodefs, +nobound, double_one)
-# only(itself) = itself
-rewrite itself_one : itself ; only
-  = double * double * pev ; fork * only ; only * id ; then ; only by simp(+nodefs, +nobound, itself_def, itself_fork_one, pev_one)
-  = double * double * pev ; fork * only ; only * id ; then by only_then
-  = itself by simp(+nodefs, +nobound, itself_def, itself_fork_one, pev_one)
-# then(itself, all) = all
-rewrite itself_some : itself * all ; then
-  = double * double * paired ; only * only * id ; fork * id ; then by simp(+nodefs, +nobound, itself_def, then_assoc, pev_some, double_one)
-  = double * all ; only * id ; then ; copy ; and by simp(+nodefs, +nobound, pair_all, dup.double, dup.all, dup.only, dup.then)
-  = all by simp(+nodefs, +nobound, double_one, and_same, double_some)
-# then(all, itself) = itself
-rewrite itself_fixed : all * itself ; then
-  = all * all * double * all * double * pev ; id * then * then * id ; id * fork * id ; then * id ; then by simp(+nodefs, +nobound, itself_def, then_assoc, double_fixed)
-  = all * double * all * double * pev ; then * then * id ; fork * id ; then by fixed_two
-  = itself by simp(+nodefs, +nobound, itself_def, double_fixed)
-# computes(twin) = fork(left, left)
-rewrite twin_run : twin ; computes
-  = left * left ; fork by simp(+nodefs, +nobound, twin_def, both_run, left_run)
-# computes(inner) = then(fork(left, left), pev)
-rewrite inner_run : inner ; computes
-  = all * pev_code * twin * run ; then * computes * id ; fork * id ; then by simp(+nodefs, +nobound, inner_def, seq_run, pev_code_fixed)
-  = twin * all * pev_code ; computes * then ; id * computes ; then by point_run
-  = left * left * pev ; fork * id ; then by simp(+nodefs, +nobound, pev_code_fixed, pev_code_run, twin_run)
-# computes(own) = fork(then(fork(left, left), pev), right)
-rewrite own_run : own ; computes
-  = left * left * pev * right ; fork * id * id ; then * id ; fork by simp(+nodefs, +nobound, own_def, both_run, right_run, inner_run)
-# computes(double) = then(fork(goal, computes(own)), run)
-rewrite double_run : double ; computes
-  = goal * own * run ; id * computes * id ; fork * id ; then by simp(+nodefs, +nobound, double_def, seq_run)
-# only(fork(double, same)) = fork(double, same)
-rewrite in_one : double * same ; fork ; only
-  = double * same ; only * only ; fork ; only by simp(+nodefs, +nobound, double_one, same_only)
-  = double * same ; only * only ; fork by only_fork
-  = double * same ; fork by simp(+nodefs, +nobound, double_one, same_only)
-# then(fork(double, same), left) = double
-rewrite in_left : double * same * left ; fork * id ; then
+rewrite left_code.runs : ((left_code.text;written);computes)
+  = (left_code;computes) by simp(+nodefs, +nobound, left_code_def)
+  = left by simp(+nodefs, +nobound, left_run)
+rewrite pev_code.runs : ((pev_code.text;written);computes)
+  = (pev_code;computes) by simp(+nodefs, +nobound, pev_code_def)
+  = pev by simp(+nodefs, +nobound, pev_code_run)
+rewrite twin.runs : ((twin.text;written);computes)
+  = (left*left;fork) by simp(+nodefs, +nobound, twin.text_def, side_by_side_run, left_code.runs)
+rewrite inner.runs : ((inner.text;written);computes)
+  = ((left*left;fork)*pev;then) by simp(+nodefs, +nobound, inner.text_def, then_after_run, twin.runs, pev_code.runs)
+rewrite right_code.runs : ((right_code.text;written);computes)
+  = (right_code;computes) by simp(+nodefs, +nobound, right_code_def)
+  = right by simp(+nodefs, +nobound, right_run)
+# twin = written(twin.text)
+# inner = written(inner.text)
+rewrite own.runs : ((own.text;written);computes)
+  = (((left*left;fork)*pev;then)*right;fork) by simp(+nodefs, +nobound, own.text_def, side_by_side_run, inner.runs, right_code.runs)
+# own = written(own.text)
+# double = written(double.text)
+rewrite double.runs : ((double.text;written);computes)
+  = ((goal*(own;computes);fork)*run;then) by simp(+nodefs, +nobound, double_def, double.text_def, -seq_written, -own_def, -goal_def, seq_run)
+
+rewrite in_one : ((double*same;fork);only)
+  = (double*same;fork) by simp(+nodefs, +nobound, left_code_def, right_code_def, pev_code_def, goal_def, twin_def, twin.text_def, inner_def, inner.text_def, own_def, own.text_def, double_def, double.text_def, written_same_one)
+rewrite in_left : ((double*same;fork)*left;then)
   = double by simp(+nodefs, +nobound, fork_left, same_then, and_all)
-# then(fork(double, same), right) = same
-rewrite in_right : double * same * right ; fork * id ; then
-  = double * all * same ; then * id ; and by given
-  = same * double * all ; id * then ; and by and_turn
-  = same by simp(+nodefs, +nobound, double_some, and_all)
-# then(fork(double, same), then(fork(left, left), pev)) = itself
-rewrite in_twin : double * same * left * left * pev ; fork * fork * id ; id * then ; then
-  = double * same * left * left * pev ; fork * fork * id ; only * id * id ; then * id ; then by simp(+nodefs, +nobound, then_assoc, in_one)
-  = left * left * double * same * pev * double * same ; id * id * fork * id * fork ; id * sw * sw ; id * only * id * only * id ; sw * sw * id ; then * then * id ; fork * id ; then by simp(+nodefs, +nobound, fork_after, dup.double, dup.fork, dup.same)
-  = itself by simp(+nodefs, +nobound, itself_def, in_one, in_left)
-# then(fork(double, same), computes(own)) = fork(itself, same)
-rewrite in_own : double * same * own ; fork * computes ; then
-  = double * same * left * left * pev * right ; fork * fork * id * id ; only * then * id ; id * fork ; then by simp(+nodefs, +nobound, own_run, in_one)
-  = left * left * pev * double * same * double * same * right ; fork * id * fork * fork * id ; then * only * only * id ; sw * id * id ; then * then ; fork by simp(+nodefs, +nobound, fork_after, dup.double, dup.fork, dup.same)
-  = itself * same ; fork by simp(+nodefs, +nobound, in_one, in_right, in_twin)
-# then(fork(double, same), fork(goal, computes(own))) = fork(goal, fork(itself, same))
-rewrite in_goal : double * same * goal * own ; fork * id * computes ; id * fork ; then
-  = double * same * all * goal * own ; fork * then * computes ; id * fork ; then by -goal_fixed
-  = all * goal * double * same * own ; then * fork * computes ; id * then ; fork by fixed_fork
-  = goal * itself * same ; id * fork ; fork by simp(+nodefs, +nobound, goal_fixed, in_own)
-# computes(itself) = then(fork(double, same), computes(double))
-rewrite itself_run : itself ; computes
-  = all * double * double * same * run ; then * fork * id ; fork * id ; then by simp(+nodefs, +nobound, itself_def, pev_run, double_fixed)
-  = double * same * all * double ; fork * then ; id * computes ; then by point_run
-  = double * same * double ; fork * computes ; then by double_fixed
-# computes(itself) = then(fork(goal, fork(itself, same)), run)
-rewrite recursion : itself ; computes
-  = double * same * goal * own * run ; fork * id * computes * id ; id * fork * id ; then * id ; then by simp(+nodefs, +nobound, itself_run, double_run, then_assoc)
-  = goal * itself * same * run ; id * fork * id ; fork * id ; then by in_goal
+rewrite in_right : ((double*same;fork)*right;then)
+  = (all*same;and.turned) by simp(+nodefs, +nobound, double_def, double.text_def, own.text_def, inner.text_def, twin.text_def, given, written_some, drop.goal.text, drop.left_code.text, drop.pev_code.text, drop.right_code.text, drop.side_by_side, drop.then_after, and.turned_is)
+  = same by simp(+nodefs, +nobound, and_all, and.turned_def)
+rewrite in_twin : ((double*same;fork)*((left*left;fork)*pev;then);then)
+  = ((((double*same;fork);only)*(left*left;fork);then)*pev;then) by simp(+nodefs, +nobound, then_assoc, in_one)
+  = (((((double*same;fork);only)*left;then)*(((double*same;fork);only)*left;then);fork)*pev;then) by simp(+nodefs, +nobound, fork_after, double_def, dup.fork, dup.same, double.text_def, own.text_def, inner.text_def, twin.text_def, dup.left_code.text, dup.pev_code.text, dup.right_code.text, dup.goal.text, dup.written, dup.then_after, dup.side_by_side)
+  = itself by simp(+nodefs, +nobound, itself_def, itself.text_def, -pev_written, -double_def, in_one, in_left)
+rewrite in_own : ((double*same;fork)*(own;computes);then)
+  = (((double*same;fork);only)*(((left*left;fork)*pev;then)*right;fork);then) by simp(+nodefs, +nobound, own_def, own.runs, in_one)
+  = ((((double*same;fork);only)*((left*left;fork)*pev;then);then)*(((double*same;fork);only)*right;then);fork) by simp(+nodefs, +nobound, fork_after, double_def, dup.fork, dup.same, double.text_def, own.text_def, inner.text_def, twin.text_def, dup.left_code.text, dup.pev_code.text, dup.right_code.text, dup.goal.text, dup.written, dup.then_after, dup.side_by_side)
+  = (itself*same;fork) by simp(+nodefs, +nobound, in_one, in_right, in_twin)
+rewrite goal_fixed : (all*goal;then)
+  = goal by simp(+nodefs, +nobound, goal_def, written_fixed)
+rewrite in_goal : ((double*same;fork)*(goal*(own;computes);fork);then)
+  = ((double*same;fork)*((all*goal;then)*(own;computes);fork);then) by -goal_fixed
+  = (goal*(itself*same;fork);fork) by simp(+nodefs, +nobound, goal_def, fixed_fork, written_fixed, in_own)
+rewrite itself.runs : ((itself.text;written);computes)
+  = ((double*same;fork)*(double;computes);then) by simp(+nodefs, +nobound, itself.text_def, with_first_run, double.runs, double.text_def, own.text_def, inner.text_def, twin.text_def, double_def)
+# itself = written(itself.text)
+rewrite recursion : (itself;computes)
+  = (((double*same;fork)*(goal*(own;computes);fork);then)*run;then) by simp(+nodefs, +nobound, itself_def, itself.runs, double_def, double.runs, then_assoc)
+  = ((goal*(itself*same;fork);fork)*run;then) by in_goal

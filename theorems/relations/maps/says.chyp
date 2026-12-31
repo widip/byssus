@@ -1,0 +1,67 @@
+import relations.maps.given
+
+rule drop_first : copy * id ; id * sw ; or * not ; and
+  = sw ; id * not ; and
+
+# or(then(only(x), y), then(only(x), not(y))) = then(only(x), all)
+
+rule only_two : copy * copy ; id * sw * id ; only * id * only * not ; then * then ; or
+  = only * del * all ; then
+
+# and(then(only(x), y), then(only(x), not(y))) = not(all)
+
+rule only_apart_not : copy * copy ; id * sw * id ; only * id * only * not ; then * then ; and
+  = all * del * del ; not
+
+# and(then(only(x), not(y)), not(then(only(x), y))) = then(only(x), not(y))
+
+rule only_keep : copy * copy ; id * sw * id ; only * not * only * id ; then * then ; id * not ; and
+  = only * not ; then
+
+# then(only(x), not(y)) = and(then(only(x), all), not(then(only(x), y)))
+
+rule only_not : only * not ; then
+  = copy * all * id ; id * sw * id ; only * id * only * id ; then * then ; id * not ; and
+
+
+# map(x) = or(only(x), and(same, not(then(only(x), all))))
+rule map_open : map
+  = copy * same * all ; id * sw * id ; only * id * only * id ; id * id * then ; id * id * not ; id * and ; or
+
+# or(then(turn(map(x)), map(x)), same) = same
+rule map_less : same * copy ; sw * id ; map * id * map ; turn * id * id ; id * sw ; then * id ; or
+  = same * del
+
+# or(then(map(x), not(same)), not(map(x))) = not(map(x))
+rule map_apart : same * copy ; sw * id ; map * not * map ; then * not ; or
+  = map ; not
+
+# only(map(x)) = map(x)
+rule map_one : map ; only
+  = map
+
+# then(map(x), all) = all
+rule map_some : map * all ; then
+  = all * del
+
+# then(map(x), not(y)) = not(then(map(x), y))
+rule map_not : map * not ; then
+  = map * id ; then ; not
+
+# then(map(x), and(y, z)) = and(then(map(x), y), then(map(x), z))
+rule map_and : map * and ; then
+  = copy * id * id ; id * sw * id ; map * id * map * id ; then * then ; and
+
+# map(same) = same
+rule map_same : same ; map
+  = same
+
+# map(then(map(x), map(y))) = then(map(x), map(y))
+rule map_then : map * map ; then ; map
+  = map * map ; then
+
+rule dup.map : map ; copy
+  = copy ; map * map
+
+rule drop.map : map ; del
+  = del

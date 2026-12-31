@@ -17,7 +17,9 @@ with proofs for the steps that changed it.
 - `lib/io.chyp` has a box for each end of C's `main` and for printing and reading a line, so a first program moves none of those wires by hand. `byssus new`'s
   AGENTS.md lists them next to their C.
 - `compile` reads the assembly that it wrote back, and compares every way through each function with the diagram of its instructions. If they differ, there is no
-  program. It names the functions that it could not follow. Whether the diagrams do what the source says is tested, not proved.
+  program. It names the functions that it could not follow.
+- `compile` also compares those diagrams with the Chyp source, piece by piece, on unknown inputs. If they differ, there is no program. It names the pieces that it could not
+  compare: those that work on arrays, `jit`, a few that are too long, and some that shift or cut numbers. This checks each program that is compiled. It is not a proof about the compiler.
 - `compile` shares work over the cores by itself, when `main` calls a program that calls itself several times side by side. The answer can be a number, a pair, a list or a tree. Three such
   programs with a number as answer took about a third to 40% of the time with one thread, on 4 cores; sorting a list took 57%. `--threads 1` turns sharing off. That the
   answers of the parts give the answer of the whole is proved in Chyp, in `byssus-proofs`. That the compiled program does the same is tested, not proved.

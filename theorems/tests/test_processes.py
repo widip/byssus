@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 from theories import CASES
 
-lines = lambda name, k: [re.split(r'\s+: ', l.strip()) for l in CASES[name][k].strip().split('\n')]
+lines = lambda name, k: [l.replace('.', '_').split(' : ', 1) for l in CASES[name][k].split('\n') if l]
 
 
 def world(size, comes, equals):
@@ -101,6 +101,9 @@ def programs():
            'left_code': constant('left'), 'right_code': constant('right'), 'run_code': constant('run'), 'silent': constant('silent'),
            'pev': make('PEV'), 'seq': make('SEQ'), 'both': make('BOTH'), 'pick': make('PICK'),
            'pev_code': constant('pev'), 'repeat': lambda x: {(('REPEAT', x), 0)}}
+    env['written'] = constant
+    env.update(with_first=lambda p, q: (('PEV', p), q), then_after=lambda p, q: (('SEQ', p), q), side_by_side=lambda p, q: (('BOTH', p), q), either=lambda p, q: (('PICK', p), q),
+               over_and_over=lambda p: (('REPEAT', p), 0), **{k + '_code_text': k for k in ('left', 'right', 'run', 'pev')}, silent_text='silent')
     env['computes'] = lambda a: env['then'](env['fork'](a, env['same']), env['run'])
     return env
 
@@ -148,6 +151,10 @@ def test_programs_let_out():
             assert all(a(x) == b(x) for x in things + moments), n
 
 
+single = lambda r: {(x, y) for x, y in r if sum(p[0] == x for p in r) == 1}
+whole = lambda r: single(r) | {(x, x) for x in range(5)} - {(x, x) for x, _ in single(r)}
+
+
 def test_solid():
     """any graph, with circles. solid is what one gets by adding, again and again, what lets out only solid things"""
     rng, circles = random.Random(9), 0
@@ -172,8 +179,8 @@ def test_solid():
                 for _ in range(6):
                     more = {v: {p for p in every if rng.random() < .4} for v in 'XYZ'}
                     a, b = e.split(' = ')
-                    assert value(a, **here, **more, only=lambda r: {(x, y) for x, y in r if sum(p[0] == x for p in r) == 1}) == \
-                        value(b, **here, **more, only=lambda r: {(x, y) for x, y in r if sum(p[0] == x for p in r) == 1}), k
+                    assert value(a, **here, **more, only=single, map=whole) == \
+                        value(b, **here, **more, only=single, map=whole), k
     assert circles > 8
 
 
@@ -181,13 +188,13 @@ def test_solid():
 def library(**chosen):
     """the programs made by the definitions of these theories, with a program chosen for each box that they leave open"""
     env = programs()
-    env.update({k: (lambda x, v=v: {v}) for k, v in {'law': 'silent', 'test': 'silent', 'judge': 'silent', **chosen}.items()})
+    env.update({k + '_text': v for k, v in {'law': 'silent', 'test': 'silent', 'judge': 'silent', **chosen}.items()})
     for name in 'programs/yields', 'sets/replacement', 'sets/infinity', 'sets/power':
         for n, l in lines(name, 'defs'):
             text = l.split(' = ', 1)[1]
             if set(re.findall(r'\w+', text)) <= set(env):         # the others are relations, not programs
                 env[n] = eval(text, env)
-    env['goal'] = env['judging']
+    env['goal_text'] = env['judging_text']
     for n, l in lines('programs/recursion', 'defs'):
         env[n] = eval(l.split(' = ', 1)[1], env)
     return lambda n, x=0: next(iter(env[n](x)))

@@ -1,0 +1,55 @@
+# Theorem: Presburger's theorem (the arithmetic of whole numbers with sums and order, without products)
+# Says: every statement about whole numbers that is made of +, 0, 1, = and "and", "or", "not", "for all", "there is" is either provable or refutable from Presburger's axioms, and there is
+#   a procedure that decides which. x < y is one of these statements too, over the whole numbers with an order.
+# Here: this is one theorem, and each rule below is one true statement of that kind, for all whole numbers x, y, z ...: add, sub and lt are +, - and <, and ite(c, x, y) is x, or y if c
+#   is 0, so "ite(p, q, n.1) = n.1" says "if p then q". A value that is no number counts as 0 in all three boxes, so the rules hold for every value.
+# Source: M. Presburger, Ueber die Vollstaendigkeit eines gewissen Systems der Arithmetik ganzer Zahlen, in welchem die Addition als einzige Operation hervortritt, Comptes Rendus du I
+#   congres de Mathematiciens des Pays Slaves (1929) 92-101
+# Original: through a summary
+# Checked: the paper in English (R. Stansifer, Presburger's article on integer arithmetic: remarks and translation, Cornell, 1984), through a summary with short quotations. The paper has
+#   no order in its main part; its last page adds it: the result "can be extended to the arithmetic of whole numbers with '0', '1', '+' and '>' as primitive notions"
+# Proof: yes, of all of them, from three laws and those of adding and taking away: `unification/order`, 152 steps, in `known/` of the proofs download
+# Kind: proved
+import unification.machine
+
+rule less_sub : lt
+  = sub * n.0 ; lt
+# lt(n.0, n.0) = n.0
+rule zero_zero : n.0 * n.0 ; lt
+  = n.0
+# lt(n.0, n.1) = n.1
+rule one_more : n.0 * n.1 ; lt
+  = n.1
+# lt(x, x) = n.0
+rule less_self : copy ; lt
+  = n.0 * del
+# lt(x, add(x, n.1)) = n.1
+rule less_next : copy * n.1 ; sw * id ; id * add ; lt
+  = n.1 * del
+# ite(lt(x, y), ite(lt(y, x), n.0, n.1), n.1) = n.1
+rule less_turn : n.0 * copy * copy * n.1 * n.1 ; sw[1, 3, 0, 4, 2] * id * id ; lt * id * lt * id * id ; id * sw * id * id ; id * ite * id ; ite
+  = del * n.1 * del
+# ite(lt(x, n.0), n.1, ite(lt(y, n.0), n.1, ite(lt(add(n.1, add(x, y)), n.0), n.0, n.1))) = n.1
+rule sum_positive : n.1 * n.0 * n.1 * copy * n.0 * n.1 * n.0 * copy * n.0 * n.1 ; id * sw[2, 0, 1] * sw[4, 1, 2, 3, 0] * id * id * id ; id * lt * id * lt * id * id * add * id * id ; sw * id * id * id * sw * id * id ; id * id * id * id * add * id * id * id ; id * id * id * id * lt * id * id ; id * id * sw * id * id * id ; id * id * id * id * ite ; id * id * ite ; ite
+  = n.1 * del * del
+# ite(lt(x, y), n.1, ite(lt(z, n.0), n.1, lt(y, add(n.1, add(x, z))))) = n.1
+rule sum_left : copy * n.1 * n.0 * copy * n.1 * n.1 * copy ; sw[4, 0, 2, 1, 8, 3, 6, 7, 5] * id ; lt * id * id * lt * id * id * add ; id * id * id * id * id * add ; id * id * sw[1, 2, 0] * id ; id * id * id * id * lt ; id * id * ite ; ite
+  = n.1 * del * del * del
+# ite(lt(x, y), n.1, ite(lt(z, n.0), n.1, lt(y, add(n.1, add(z, x))))) = n.1
+rule sum_right : copy * n.1 * n.0 * n.1 * n.1 * copy * copy ; sw[8, 0, 2, 1, 6, 3, 4, 5, 7] * id ; lt * id * id * lt * id * id * add ; id * id * sw * id * id * id ; id * id * id * id * id * add ; id * id * id * sw * id ; id * id * id * id * lt ; id * id * ite ; ite
+  = n.1 * del * del * del
+# ite(lt(x, y), ite(lt(y, z), lt(x, sub(z, n.1)), n.1), n.1) = n.1
+rule less_before : n.1 * copy * copy * n.1 * n.1 * copy ; id * id * sw[1, 2, 5, 0, 6, 3, 4] ; id * lt * lt * id * sub * id ; sw * id * id * id * id ; id * id * id * lt * id ; id * sw[1, 2, 0] * id ; id * ite * id ; ite
+  = n.1 * del * del * del
+# ite(lt(x, n.0), n.1, ite(lt(x, y), lt(n.0, y), n.1)) = n.1
+rule less_above : n.0 * copy * n.1 * n.0 * n.1 * copy ; sw * sw * sw[2, 0, 3, 1] ; lt * id * lt * lt * id ; id * id * ite ; ite
+  = del * n.1 * del
+# ite(lt(x, y), n.1, ite(lt(z, w), n.1, ite(lt(add(x, z), add(y, w)), n.0, n.1))) = n.1
+rule add_both : n.1 * n.1 * copy * n.0 * copy * copy * n.1 * copy ; sw[2, 7, 0, 1, 4, 5, 10, 3, 6, 9, 8] * id ; lt * id * id * id * lt * add * id * add ; id * id * id * sw * id * sw ; id * id * id * id * id * lt * id ; id * id * id * id * sw * id ; id * id * id * id * ite ; id * id * sw * id ; id * id * ite ; ite
+  = n.1 * del * del * del * del
+# ite(lt(x, y), n.1, ite(lt(z, w), lt(add(z, y), add(w, x)), n.1)) = n.1
+rule add_first : n.1 * copy * copy * copy * n.1 * copy ; id * sw[4, 0, 2, 7, 1, 3, 5, 8, 6] ; id * lt * lt * add * add * id ; id * id * id * sw * id ; id * id * id * lt * id ; id * sw * id * id ; id * id * ite ; sw * id ; ite
+  = n.1 * del * del * del * del
+# ite(lt(x, y), n.1, ite(lt(z, w), lt(add(y, z), add(x, w)), n.1)) = n.1
+rule add_second : n.1 * copy * copy * copy * n.1 * copy ; sw[1, 5, 0, 8, 3, 2, 4, 6, 9, 7] ; lt * id * lt * add * add * id ; id * id * id * sw * id ; id * id * id * lt * id ; id * id * ite ; ite
+  = n.1 * del * del * del * del
