@@ -11,6 +11,7 @@ program, and chyp proofs that what the supercompiler produces is right.
     byssus check my-program        # errors, proofs, and what is taken on trust
     byssus moves FILE NAME         # a proof as a diagram, and the rules that fit it; --page to choose them with the mouse
     byssus draw FILE NAME          # a definition as SVG, or a page with a picture of every step of a proof
+    byssus draw FILE NAME --in center       # the same in one of Selinger's graphical languages, see "Drawing"
     byssus run my-program/hello.chyp scale n.3 n.4                # n.13
     byssus specialize examples/basics/power.chyp power n.5 --as power5
 
@@ -87,6 +88,25 @@ native program does the same is tested, not proved.
 
 The first draws a `def` or `let`. The second is a page with one diagram for each step of a proof, and marks the boxes that
 the step put there. A proof that rewrites both sides until they meet is shown as one walk from left to right.
+
+### In one of Selinger's graphical languages
+
+    byssus draw power.chyp power.step --in computer
+
+draws a definition, or both sides of a rule, as Peter Selinger's [survey of graphical languages](https://arxiv.org/abs/0908.3347) does, and says of a rule whether both sides are the same drawing there.
+
+| `--in` | In the survey | In "Programs as Diagrams" | Two drawings are the same when |
+|---|---|---|---|
+| `symmetric` | 3.5 | the monoidal category C (1.3, 1.5) | they have the same boxes, joined in the same way. `copy` and `del` are boxes like any other |
+| `center` | 6.6 | C with data services (1.2) | also after moving, joining and leaving out dots |
+| `products` | 6.1 | C with a bead, the cartesian functions (1.4) | also after moving any box through the dots. It refuses a box without laws that it can be copied and erased, such as `run` |
+| `computer` | 6.6 | the monoidal computer (2.5) | also after moving a box through the dots that its laws allow: `run` through copying, not through erasing. The bead of the book marks a box that goes through both |
+| `loops` | 6.4 | has no name there | they have the same boxes, joined in the same way. A wire is a place in the program, a test has two ways out (yes on top), and the loop is a wire that goes back |
+
+The laws are those of the file and of `lib/laws.chyp`, without those that `check` refuses because a box may never end. "The same drawing" is worked out by the drawing program and tested, not proved; `byssus check` says what is proved. Chyp's own diagrams have no loops, so
+`loops` reads them off the definitions: each box is one definition, up to its last step. A call that is not the last step stays inside its box.
+The first wire is on top, as in Chyp; the survey has it at the bottom. Every wire goes from left to right, so only `loops` has the survey's arrows. The survey's black corners, which tell a box
+from its mirror image, are left out: no box is mirrored here.
 
 ## Testing the tests
 
@@ -189,7 +209,7 @@ Its programs may look quite different. `examples/interpreter/compiler.chyp` is a
 `tests/test_double_compiling.py` also tries a compiler that keeps itself, which gets 0, and rebuilds the compiler with a native program.
 
 This does not check byssus itself. The Python runtime and native programs both use the same Python code to read `.chyp` files, so
-a change hidden in there would not be found. `compile` reads its assembly back, but the reader is written in the same Python.
+a change hidden in there would not be found. `compile` compares its diagrams with the source and reads its assembly back, but both checks are written in the same Python.
 
 ## Programs that never end
 
@@ -694,14 +714,23 @@ its proof depends on: a definition that it reaches, the library, or byssus:
   how `idivq`, `syscall`, `pushq`, `popq` and calls use registers and the stack.
 
 What is proved: the loop, and each piece's rewriting with the rules of `x86/pick_checked.chyp`. What is
-only tested: those rules (also at the edges of 64 bits), and everything that `x86/native.py` does.
+only tested: those rules (also at the edges of 64 bits), and everything that `x86/native.py` does, which is checked for each program as told below.
 
 `compile` also reads its assembly back, as CompCert checks some of its steps after the fact (`x86/readback.py`). It follows every way through each function,
 from one label to the next, and compares what is in the registers, on the stack, in memory and in the output with the diagram of the instructions.
 It looks at overflow checks, at the room left on the stack, and that a pair is not used after it was dropped. If something differs, there is no program.
-It says how many functions it read, and names the others with the reason. Not covered: whether the diagrams do what the source says, which `x86/native.py`
-decides, the data in the file, and whether a write or a stop comes first where the diagram does not say it (those functions are named). The reader
+It says how many functions it read, and names the others with the reason. Not covered: the data in the file, and whether a write or a stop comes first where the diagram does not say it (those functions are named). The reader
 is on trust itself, with the meaning of the instructions in `lib/x86/`.
+
+Whether the diagrams do what the source says is a check of its own (`x86/meaning.py`), as `x86/native.py` decides a lot. For each piece it runs the diagram
+and the Chyp source on the same unknown inputs, and opens definitions of the source until both give the same, or go on with the same program and the same
+input. At a test it looks at both sides. If they differ, there is no program. Together with the reading above: if the program gives an answer, the source gives
+that answer, as far as the pieces were compared. It says how many were, and names the others with the reason: those that work on arrays, `jit`, a few that are
+too long, and some that shift or cut numbers: such sums can be written in many ways, so there it refuses only if it finds inputs for which the piece is wrong.
+Not covered: programs that never end, and source that is left out although it might never end or stop. On trust: the check itself, what `heap.chyp` says about
+how values are kept in memory, `native_add` and the like, and the interpreter for programs that are only known while running. This is a check of each
+program that is compiled, not a proof about the compiler, and Chyp's kernel has no part in it.
+
 `tests/test_native.py` compares programs, random ones too, with the Python runtime.
 
 A product or a sum that is still pending can get too big in a loop although the final answer would
@@ -1165,8 +1194,9 @@ It is for single letters, has no reader for `(a|b)*`, and is written to be read,
 definitions and the laws, and proves `X_meaning`, for example
 `power5 = n.5 * id ; power`. The proof search is not trusted. The chyp kernel
 checks every step, also of the rewrites that a proof uses from imported files, and the
-unmodified Chyp accepts the same steps: `tools/upstream_check.py` runs it without any code of byssus. It reads a file again for every import, and then
-reports its names as "already defined", which byssus does not. As in Chyp, only a `rule`,
+unmodified Chyp accepts the same steps: `tools/upstream_check.py` runs it without any code of byssus. Chyp reads a file again for every import, and then
+reports its names as "already defined", which byssus does not. The script lets it read each file once and hands the result to
+all that import it (`--every-import` leaves that to Chyp too, with the same verdict, but slowly). As in Chyp, only a `rule`,
 a `rewrite` or a definition can stand after `by`: to use a result in another proof, write
 it as `rewrite name : a = b`, not as `theorem`.
 

@@ -72,3 +72,13 @@ def test_shared_names_stay_closed(tmp_path):
         assert ('unpair' in boxes((tmp_path / 'a.svg').read_text())) == closed
     assert main(['draw', os.path.join(BASICS, '..', '..', 'byssus', 'prelude', 'pure', 'wires.chyp'), 'unpair', '-o', str(tmp_path / 'b.svg')]) == 0
     assert 'unpair' not in boxes((tmp_path / 'b.svg').read_text())
+
+
+def test_what_a_name_alone_would_get_wrong(tmp_path):
+    (tmp_path / 'a.chyp').write_text('gen del : 1 -> 1\ngen copy : 2 -> 2\ngen n.5 : 0 -> 1\ngen s.5 : 0 -> 1\ngen s.abc : 0 -> 1\ngen f : a^3*b -> c\n'
+                                     'let odd = del * del ; copy\nlet consts = n.5 * s.5 * s.abc\nlet typed = f\n')
+    prog = load(str(tmp_path / 'a.chyp'))
+    texts = lambda name: [e.text for e in ET.fromstring(svg(diagram(prog, name))).iter() if e.tag.endswith('text')]
+    assert sorted(texts('odd')) == ['copy', 'del', 'del']            # boxes, because their wires are not those of copy and del
+    assert texts('consts') == ['5', 's.5', 'abc']
+    assert sorted(texts('typed')) == ['a^3', 'b', 'c', 'f']          # as Chyp writes them

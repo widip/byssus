@@ -82,7 +82,7 @@ This is a step of `power`, which runs one of two programs, drawn with
 ![power.step as a string diagram](docs/images/power-step.svg)
 
 `;` is "then" and `*` is "beside". There are no variables: a wire is used once, and `copy` splits it. For a proof, `byssus draw`
-writes a page with one diagram for each step.
+writes a page with one diagram for each step. `--in` draws it in one of Peter Selinger's graphical languages for monoidal categories; the manual lists the five.
 
 ## One file, without Python
 
@@ -180,8 +180,8 @@ You need Python, git and this repository. byssus doesn't have to be installed: t
     git clone https://github.com/akissinger/chyp /tmp/chyp
     PYTHONPATH=/tmp/chyp python tools/upstream_check.py examples/*/*_proof.chyp examples/linux/*_run.chyp
 
-All 15 files hold. It takes about 40 minutes on 4 cores, nearly all of it for the three files in `examples/assembly`, because Chyp reads the library's long proofs for each of them. The other 12 take a
-minute or two: start with `examples/basics/*_proof.chyp`. For each file it says what is proved and how many rules that takes on trust. `--rules` prints them,
+All 15 files hold. It takes a few minutes on 4 cores. The script lets Chyp read each file once and hands the result to all that import it; Chyp judges every step. With `--every-import`
+Chyp reads the imports itself, again for each one, which takes about 40 minutes. For each file it says what is proved and how many rules that takes on trust. `--rules` prints them,
 and they are for you to judge: a proof is as good as its rules. A rule such as `power5_spec` only gives a name to what the proof is about.
 
 The [script](tools/upstream_check.py) is ours, and short enough to read. Chyp judges the steps. The script gives it the imported files too,
@@ -216,7 +216,7 @@ Most of the code was written by an AI, Claude, directed by a person.
 
 ## The theorems
 
-[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 101 theories and 4,083 theorems about logic, relations, programs,
+[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 128 theories and 2,762 theorems about logic, relations, programs,
 programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it.
 
 ## The name

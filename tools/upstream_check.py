@@ -9,11 +9,14 @@ leaves to its reader, because Chyp only checks the file that it is given:
 
 - the files that a proof imports have proofs too, and Chyp uses them without looking. They are checked as well;
 - Chyp reads a file again for each import and says that its names are "already defined". That is harmless when it
-  is the same statement again. Two different statements with one name are an error here;
+  is the same statement again. Two different statements with one name are an error here. This script lets Chyp read
+  each file once and hands the result to all that import it: a minute or two instead of half an hour for a large proof.
+  `--every-import` leaves the reading to Chyp too;
 - the proof about X.chyp has to be about the definitions that are in X.chyp;
 - the rules that a proof takes on trust are counted, and `--rules` prints them. They are for you to judge.
 """
 import argparse
+import functools
 import multiprocessing
 import os
 import subprocess
@@ -30,7 +33,8 @@ from chyp.parts import ApplyTacticPart, Part, ProofStepPart, RewritePart, Theore
 from chyp.state import module_filename
 
 sys.setrecursionlimit(100_000)
-trees = {}
+trees, results = {}, {}
+chyp_parse = parser.parse
 
 
 class Wrong(Exception):
@@ -49,6 +53,7 @@ def read(path):
     return trees[path]
 
 
+@functools.cache
 def reached(path, root):
     """The file and all that it imports. Chyp looks for imports from the folder of the first file."""
     seen, todo = {}, [path]
@@ -63,6 +68,44 @@ def reached(path, root):
                     raise Wrong(f'{here}:{s.meta.line}: only plain imports are understood here')
                 todo.append(module_filename(str(s.children[0].children[0]), os.path.join(root, 'x')))
     return list(seen.values())
+
+
+def result(path, root):
+    """What Chyp knows after reading only this file and what it imports: a State. It is None while the file is being read."""
+    key = os.path.realpath(path), tuple(sorted(map(os.path.realpath, reached(path, root))))
+    if key not in results:
+        results[key] = None
+        try:
+            results[key] = chyp_parse(read(path)[0], os.path.join(root, os.path.basename(path)))
+        finally:
+            if results[key] is None:
+                del results[key]
+    return results[key]
+
+
+def parse_once(code='', file_name='', namespace='', parent=None):
+    """Stands for Chyp's `parse`, which reads an imported file into `parent`. As there, the first of two things with one name stays."""
+    if parent is None or namespace:
+        return chyp_parse(code, file_name, namespace, parent)
+    known = result(file_name, os.path.dirname(parent.file_name))
+    if known is None:
+        raise Wrong(f'{file_name}: the imports go in a circle')
+    for name, graph in known.graphs.items():
+        if not same(parent.graphs.setdefault(name, graph), graph):
+            parent.errors.append((file_name, -1, f'{name} is something else in another import'))
+    for name, rule in known.rules.items():
+        if name not in parent.rules:
+            parent.rules[name] = rule
+            parent.rule_sequence[name] = parent.sequence + known.rule_sequence[name]
+        elif parent.rules[name] is not rule and not (same(parent.rules[name].lhs, rule.lhs) and same(parent.rules[name].rhs, rule.rhs)):
+            parent.errors.append((file_name, -1, f'{name} says something else in another import'))
+    parent.sequence += known.sequence
+    parent.errors += [e for e in known.errors if not e[2].endswith('already defined.') and e not in parent.errors]
+    return parent
+
+
+def same(a, b):
+    return a is b or bool(find_iso(a, b))
 
 
 def declared(path):
@@ -131,10 +174,10 @@ def conflicts(paths, root):
 
 def judge(job):
     """Chyp's verdict on one file. `root` is the folder where its imports are looked for."""
-    path, root, program = job
+    path, root, program, every = job
     started = time.time()
     try:
-        state = parser.parse(read(path)[0], os.path.join(root, os.path.basename(path)))
+        state = parser.parse(read(path)[0], os.path.join(root, os.path.basename(path))) if every else result(path, root)
         checker.check(state)
         steps = [p for p in state.parts if isinstance(p, (ProofStepPart, TheoremPart))]
         wrong = [f'{path}:{line}: {message}' for _, line, message in state.errors if not message.endswith('already defined.')]
@@ -206,6 +249,7 @@ def main():
     args = argparse.ArgumentParser(description='Check .chyp proofs with Chyp, without byssus.')
     args.add_argument('files', nargs='+')
     args.add_argument('--rules', action='store_true', help='print the rules that each proof takes on trust')
+    args.add_argument('--every-import', action='store_true', help='let Chyp read a file again for each import. This can take half an hour for one proof')
     args.add_argument('--root', help='folder to look for imports from (default: the folder of each file)')
     args.add_argument('--jobs', type=int, default=os.cpu_count())
     args = args.parse_args()
@@ -224,13 +268,22 @@ def main():
             wrong[path] = list(conflicts(paths + ([p for p in reached(program, root) if p != program] if program else []), root))
             inside = [p for p in paths if p != path and any(kind in ('rewrite', 'theorem') for kind, *_ in declared(p))]
             plan[path] = paths, program, inside
-            jobs[path, root] = path, root, program
+            jobs[path, root] = path, root, program, args.every_import
             for p in inside:        # the same file with the same imports is checked once
-                jobs.setdefault((os.path.realpath(p), tuple(sorted(map(os.path.realpath, reached(p, root))))), (p, root, None))
+                jobs.setdefault((os.path.realpath(p), tuple(sorted(map(os.path.realpath, reached(p, root))))), (p, root, None, args.every_import))
         except Wrong as e:
             plan[path], wrong[path] = None, [str(e)]
 
-    with multiprocessing.Pool(args.jobs) as pool:
+    if not args.every_import:       # read before the processes start, so that all of them have the results
+        parser.parse = parse_once
+        for path, root, *_ in list(jobs.values()):
+            try:
+                for p in reached(path, root)[1:]:
+                    result(p, root)
+            except Exception:       # `judge` meets it again, and says for which file
+                pass
+    # a process for each file, because checking changes a State
+    with multiprocessing.get_context('fork').Pool(args.jobs, maxtasksperchild=1) as pool:
         done = dict(zip(jobs, pool.map(judge, jobs.values(), chunksize=1)))
     failed = 0
     for path in args.files:

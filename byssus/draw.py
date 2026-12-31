@@ -29,11 +29,13 @@ Node = tuple[str, int]                 # ('box', edge), ('in', i), ('out', i) or
 End = tuple[Node, int]                 # a node, and which of its wires
 
 
-def kind(label: str) -> str:
-    if label == 'copy':
-        return 'dot'
-    if label == 'del':
-        return 'end'
+DOTS = {('copy', (1, 2)): 'dot', ('del', (1, 0)): 'end'}
+
+
+def kind(label: str, ports: tuple[int, int], dots: dict[tuple[str, tuple[int, int]], str] = DOTS) -> str:
+    """How a box looks. A box that is only called `copy` or `del`, with other wires, is a box."""
+    if (label, ports) in dots:
+        return dots[label, ports]
     if label.startswith('quote.'):
         return 'quote'
     if label.startswith(('n.', 's.')):
@@ -47,7 +49,14 @@ def caption(label: str) -> str:
     if label.startswith('n.'):
         number = label.removeprefix('n.')
         return '\u2212' + number[1:] if number[:1] == 'm' and number[1:].isdigit() else number
-    return label.removeprefix('s.') if label.startswith('s.') else label
+    word = label.removeprefix('s.')
+    return label if word.removeprefix('m').isdigit() else word        # s.5 is a word, and 5 would be the number
+
+
+def wire_type(g: Graph, v: int) -> str:
+    """The type of a wire as Chyp writes it: `a`, or `a^3` for three wires drawn as one. '' if it has none."""
+    data = g.vertex_data(v)
+    return (data.vtype or '') + (f'^{data.size}' if data.size > 1 else '')
 
 
 @dataclass
@@ -67,13 +76,17 @@ class Picture:
     height: float
     boxes: list[Box]
     wires: list[tuple[str, bool]]      # path, and whether it touches a new box
+    types: list[tuple[float, float, str]]      # where a wire starts, and its type
+    points: list[list[tuple[float, float]]]    # the places that each wire goes through
 
 
 class Layout:
-    def __init__(self, g: Graph) -> None:
+    def __init__(self, g: Graph, dots: dict[tuple[str, tuple[int, int]], str] = DOTS) -> None:
         self.g = g
         self.edges = list(g.edges())
         self.label = {e: str(g.edge_data(e).value) for e in self.edges}
+        self.kind = {e: kind(self.label[e], (len(g.source(e)), len(g.target(e))), dots) for e in self.edges}
+        self.gap = max([GAP] + [7 * len(wire_type(g, v)) + 14 for v in g.vertices() if wire_type(g, v)])
         self.source = {v: (('box', e), i) for e in self.edges for i, v in enumerate(g.target(e))}
         self.target = {v: (('box', e), i) for e in self.edges for i, v in enumerate(g.source(e))}
         self.column: dict[Node, int] = {}
@@ -148,7 +161,7 @@ class Layout:
     def height(self, node: Node) -> float:
         if node[0] != 'box':
             return 16 if node[0] == 'pass' else 24
-        if kind(self.label[node[1]]) in ('dot', 'end'):
+        if self.kind[node[1]] in ('dot', 'end'):
             return 22
         return max(26, 14 + PORTS * (max(self.ports(node, 0), self.ports(node, 1)) - 1)) + 8
 
@@ -217,7 +230,7 @@ class Layout:
         if node[0] != 'box':
             return 0
         label = self.label[node[1]]
-        return 10 if kind(label) in ('dot', 'end') else max(30, 8.2 * len(caption(label)) + 16)
+        return 10 if self.kind[node[1]] in ('dot', 'end') else max(30, 8.2 * len(caption(label)) + 16)
 
     def picture(self, new: Iterable[int]) -> Picture:
         new = set(new)
@@ -225,12 +238,12 @@ class Layout:
         for c in sorted(self.rows):
             span[c] = max([self.width(node) for node in self.rows[c]] + [4])
             middle[c] = x + span[c] / 2
-            x += span[c] + GAP
+            x += span[c] + self.gap
         top = min([self.y[n] - self.height(n) / 2 for n in self.y], default=0) - MARGIN
         low = max([self.y[n] + self.height(n) / 2 for n in self.y], default=0) + MARGIN
         boxes = [Box(middle[self.column['box', e]], self.y['box', e] - top, self.width(('box', e)), self.height(('box', e)) - 8,
-                     caption(self.label[e]), kind(self.label[e]), e in new) for e in self.edges]
-        wires = []
+                     caption(self.label[e]), self.kind[e], e in new) for e in self.edges]
+        wires, types, through = [], [], []
         for v, chain in self.chains:
             points: list[tuple[float, float]] = []
             for j, (node, i) in enumerate(chain):
@@ -241,12 +254,15 @@ class Layout:
                 side = 1 if j == 0 else -1                   # it leaves on the right, or arrives on the left
                 y += self.offset((node, i), j == 0)
                 edge = (middle[c] + side * span[c] / 2, y)
-                dot = node[0] == 'box' and kind(self.label[node[1]]) == 'dot'
+                dot = node[0] == 'box' and self.kind[node[1]] == 'dot'
                 on_box = (middle[c], self.y[node] - top) if dot else (middle[c] + side * self.width(node) / 2, y)
                 points += [on_box, edge][::side]
             touched = any(ends.get(v, (('', -1), 0))[0][1] in new for ends in (self.source, self.target))
             wires.append((curve(points), touched))
-        return Picture(x - GAP + 22, low - top, boxes, wires)
+            through.append(points)
+            if wire_type(self.g, v):
+                types.append((*points[1 if chain[0][0][0] == 'box' else 0], wire_type(self.g, v)))
+        return Picture(x - self.gap + 22, low - top, boxes, wires, types, through)
 
 
 def short(x: float) -> str:
@@ -267,7 +283,7 @@ def curve(points: list[tuple[float, float]]) -> str:
 STYLE = ('svg{background:var(--box,#fff)}.w{fill:none;stroke:currentColor;stroke-width:1.5}.b{fill:var(--box,#fff);stroke:currentColor;stroke-width:1.5}'
          '.c{fill:var(--const,#eee)}.dot{fill:currentColor}.new{stroke:var(--new,#c1121f);stroke-width:2.5}.dot.new{fill:var(--new,#c1121f)}'
          'text.new{stroke:none}'
-         'text{font:13px ui-monospace,Menlo,Consolas,monospace;fill:currentColor;text-anchor:middle}')
+         'text{font:13px ui-monospace,Menlo,Consolas,monospace;fill:currentColor;text-anchor:middle}text.t{font-size:10px;text-anchor:start}')
 
 
 def svg(g: Graph, new: Iterable[int] = (), title: str = '', style: bool = True) -> str:
@@ -279,6 +295,7 @@ def svg(g: Graph, new: Iterable[int] = (), title: str = '', style: bool = True) 
     out += [f'<title>{html.escape(title)}</title>'] * bool(title)
     out += [f'<style>{STYLE}</style>'] * style
     out += [f'<path class="w{" new" * hot}" d="{d}"/>' for d, hot in p.wires]
+    out += [f'<text class="t" x="{short(x + 3)}" y="{short(y - 4)}">{html.escape(t)}</text>' for x, y, t in p.types]
     for b in p.boxes:
         hot = ' new' * b.new
         if b.kind in ('dot', 'end'):

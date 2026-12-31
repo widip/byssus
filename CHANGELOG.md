@@ -43,6 +43,8 @@ with proofs for the steps that changed it.
 - `optimize` and `compile` choose registers with the same code. A function may use more than the nine registers that C gives away freely: `optimize` then saves and gives back six more, and
   keeps up to 16 numbers on the stack below `rsp`. That is safe in Linux programs, and not in a kernel.
 - `byssus check` says what each proof rests on, and refuses what it can't see to be true. `byssus draw` shows a proof as pictures.
+- `byssus draw --in LANGUAGE` draws a program in one of five graphical languages for monoidal categories, after Peter Selinger's survey, one for each kind of category in
+  "Programs as Diagrams" and one for loops. For a law it draws both sides and says if they are the same drawing there. That is tested, not proved.
 - `byssus moves` shows a proof as a diagram with the rules that fit it, and writes the one that you choose as the next step: in text for an agent, or with
   `--page` in the browser with the mouse. Every step goes through `byssus check` like any other.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
@@ -61,7 +63,8 @@ with proofs for the steps that changed it.
   holds what. The tests compare the two.
 - byssus reads its own Chyp files once and keeps the result in `~/.cache/byssus/ready`, so commands start faster. `byssus check` reads every file each time.
 - `lib/machine/common.chyp` has short names for diagrams that many programs repeat, such as `branch`: choose one of two programs and run it.
-- Chyp accepts the proofs in `examples/`, without any code of ours: `tools/upstream_check.py`.
+- Chyp judges every step of the proofs in `examples/` and accepts them, in a few minutes: `tools/upstream_check.py`. The script reads the imports for Chyp, each file once; with
+  `--every-import` Chyp reads them itself, which takes about 40 minutes.
 
 **What is proved, and what is trusted**
 

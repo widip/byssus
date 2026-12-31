@@ -76,3 +76,33 @@ def test_one_statement_with_two_proofs(tmp_path):
     for text, good in (('sw[1, 0] ; g = id * id ; g', True), ('g = sw ; g', False)):
         ok, said = run(tmp_path, {'a.chyp': g, 'p.chyp': f'import a\nrule r : {text}\ndef f = n.0\nrewrite s : f = n.0 by f_def\n'})
         assert ok == good and good != ('is something else in' in said)
+
+
+def test_a_file_that_several_import_is_read_once_with_the_same_verdict(tmp_path):
+    files = {'a.chyp': BOXES + 'def f = n.0\nlet g = f * n.1\n', 'b.chyp': 'import a\nrewrite r : f = n.0 by f_def\n',
+             'c.chyp': 'import a\nrewrite s : g = n.0 * n.1 by f_def\n'}
+    for by, holds in (('r', True), ('f_def', True), ('unknown', False)):
+        files['p.chyp'] = f'import b\nimport c\nrewrite t : g = n.0 * n.1 by {by}\n'
+        (ok, said), (every, slow) = run(tmp_path, files), run(tmp_path, files, '--every-import')
+        assert ok == every == holds, said + slow
+        assert not ok or 'and 2 in 2 imported files' in said and 'takes 0 rules on trust' in said
+
+
+def test_a_file_knows_only_what_it_imports(tmp_path):
+    """b is read before c, for the same proof, and c still can't use what b says."""
+    ok, said = run(tmp_path, {'a.chyp': BOXES + 'def f = n.0\n', 'b.chyp': 'import a\nrewrite r : f = n.0 by f_def\n',
+                              'c.chyp': 'import a\nrewrite s : f = n.0 by r\n', 'p.chyp': 'import b\nimport c\nrewrite t : f = n.0 by s\n'})
+    assert not ok and 'c.chyp:2: this step does not hold' in said
+
+
+def test_imports_in_a_circle(tmp_path):
+    """Each of the two would prove the other."""
+    ok, said = run(tmp_path, {'a.chyp': 'import p\n' + BOXES + 'rewrite lie : n.0 = n.1 by r\n',
+                              'p.chyp': 'import a\n' + BOXES + 'rewrite r : n.0 = n.1 by lie\n'})
+    assert not ok and 'the imports go in a circle' in said
+
+
+@pytest.mark.parametrize('b', ['gen g : 0 -> 2', 'let g = n.0'])
+def test_one_name_for_two_boxes_in_two_imports(tmp_path, b):
+    ok, said = run(tmp_path, {'a.chyp': BOXES + 'gen g : 0 -> 1\n', 'b.chyp': BOXES + b + '\n', 'p.chyp': 'import a\nimport b\nrewrite r : f = f\n  by refl\n'})
+    assert not ok and 'g is something else in another import' in said, said

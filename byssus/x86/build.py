@@ -32,6 +32,7 @@ from ..release import note, specialize_calls
 from ..rewriter import links
 from ..runtime import deeply
 from ..saved import cache, saved_loop
+from . import meaning
 from .native import LINUX, MANY, Compiler, NotLast, TooMany
 from .program import Proof, compiled, picked, proof_file
 from .readback import Differs, look_again
@@ -108,6 +109,11 @@ def compile_program(path: str, out: str = '', system: str = LINUX, release: bool
     before = check_picked(build, proofs, picker)
     print(f'wrote {how}, and checked it: the instructions of {len(proofs)} pieces, picked by {sum(p.size for p in proofs)} rewrites'
           + (f'; {before} of the pieces were checked before' if before else ''))
+    try:
+        print('\n'.join(deeply(partial(meaning.compare, c, first=True)).lines()))
+    except meaning.Differs as e:
+        os.remove(target)
+        raise Rejected(f'the instructions for {os.path.basename(path)} do not do what its chyp source says, so there is no program: {e}. Please report this') from None
     try:
         print('\n'.join(deeply(partial(look_again, c, target)).lines()))
     except Differs as e:

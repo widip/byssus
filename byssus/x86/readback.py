@@ -17,7 +17,7 @@ What this takes for granted, besides lib/x86/ and decode.py:
   - a number that nobody uses does not have to be worked out, so its overflow may go unseen (the law of `del`);
   - `mod.rest` of a and b gives a number from 0 to b - 1 if b is above 0, as native.chyp says;
   - which of two things that do not depend on each other comes first, a stop or a write, may differ: the report says where.
-Not looked at: if the pieces do what the source says (native.py), and the data of the file, such as texts and quoted programs.
+Not looked at: if the pieces do what the source says, which meaning.py compares, and the data of the file, such as texts and quoted programs.
 """
 from __future__ import annotations
 

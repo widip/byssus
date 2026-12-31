@@ -24,6 +24,7 @@ from .compiled import WHERE, for_shell, ran, shell
 from .codebase import checked_with_library, main_file, start, with_library
 from .check import FileReport, check_file, chyp_files, quick, samples, within
 from .diagram import Unsupported, term
+from . import languages
 from .draw import diagram, frames, load_closed, page, svg
 from .x86.discover import Discover
 from .x86.counter import with_counter
@@ -155,6 +156,13 @@ def cmd_run(a: argparse.Namespace) -> int:
 
 def cmd_draw(a: argparse.Namespace) -> int:
     prog = loaded(a.file)
+    if a.language:
+        made, what = languages.drawing(prog, a.name, a.language)
+        out = a.out or f'{a.name}.svg'
+        with open(out, 'w', encoding='utf-8') as f:
+            f.write(made)
+        print(f'wrote {out}: {what}')
+        return 0
     graph = diagram(prog, a.name)
     if graph is None and a.name in prog.state.rules or a.name in prog.state.theorems:
         check_proofs(prog.state)
@@ -458,6 +466,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument('name')
     p.add_argument('-o', dest='out', help='file to write (default: NAME.svg, or NAME.html for a proof)')
     p.add_argument('--open', action='store_true', help='draw what small shared names such as unpair stand for, instead of one box for each')
+    p.add_argument('--in', dest='language', choices=languages.LANGUAGES, help="draw it in one of Selinger's graphical languages; both sides of a rule, "
+                   'and whether they are the same drawing there')
     p.set_defaults(fn=cmd_draw)
     p = sub.add_parser('specialize', help='supercompile a definition for known first inputs')
     p.add_argument('file')
