@@ -286,11 +286,14 @@ def heap.run.form.pair  = copy ; (copy ; heap.left * snd ; cons ; heap.run.form)
 def heap.run.form.other = copy ; (heap.is.D * quote.heap.run.form.var * quote.heap.run.form.known ; ite) * id ; run
 def heap.run.form       = copy ; (heap.is.P * quote.heap.run.form.pair * quote.heap.run.form.other ; ite) * id ; run
 
-# --- the variables in a form get what is at their place in the input: (form . (input . values)) -> values
+# --- the variables in a form get what is at their place in the input: (form . ((how . input) . values)) -> values
+# The parts of the input are what the operations fst and snd give, as `how` does them, because an input that is a symbol can be a pair in memory
+let heap.input.first  = unpair ; copy * id ; id * (id * (s.fst * id ; cons) ; heap.do.op) ; cons       # (how . input) -> (how . part)
+let heap.input.second = unpair ; copy * id ; id * (id * (s.snd * id ; cons) ; heap.do.op) ; cons
 def heap.run.bind.known = snd ; snd
-def heap.run.bind.var   = copy ; (unpair ; snd * fst ; cons) * (snd ; snd) ; cons
-def heap.run.bind.left  = copy ; heap.left * (snd ; unpair ; fst * id ; cons) ; cons ; heap.run.bind
-def heap.run.bind.pair  = copy ; heap.right * (copy ; (snd ; fst ; snd) * heap.run.bind.left ; cons) ; cons ; heap.run.bind
+def heap.run.bind.var   = copy ; (unpair ; snd * (fst ; snd) ; cons) * (snd ; snd) ; cons
+def heap.run.bind.left  = copy ; heap.left * (snd ; unpair ; heap.input.first * id ; cons) ; cons ; heap.run.bind
+def heap.run.bind.pair  = copy ; heap.right * (copy ; (snd ; fst ; heap.input.second) * heap.run.bind.left ; cons) ; cons ; heap.run.bind
 def heap.run.bind.other = copy ; (heap.is.D * quote.heap.run.bind.var * quote.heap.run.bind.known ; ite) * id ; run
 def heap.run.bind       = copy ; (heap.is.P * quote.heap.run.bind.pair * quote.heap.run.bind.other ; ite) * id ; run
 
@@ -303,7 +306,7 @@ let heap.what.input = copy ; heap.what.b * heap.values ; cons ; heap.run.form
 
 def heap.run.step.op   = copy ; (fst ; fst) * (copy ; heap.what.a * heap.what.input ; cons) ; heap.do.op
 # (defs . ((params . block) . input)): the def starts with only its own input
-def heap.run.step.enter = unpair ; id * (copy ; (fst ; snd) * (unpair ; fst * (id * n.0 ; cons) ; cons ; heap.run.bind) ; cons) ; cons ; heap.run.block
+def heap.run.step.enter = unpair ; (copy ; id * fst) * copy ; id * sw * id ; id * (fst ; snd) * (id * unpair ; sw * id ; fst * (cons ; id * n.0 ; cons) ; cons ; heap.run.bind) ; id * cons ; cons ; heap.run.block
 def heap.run.step.call = copy ; fst * (copy ; (copy ; heap.what.a * (fst ; snd) ; heap.assoc) * heap.what.input ; cons) ; cons ; heap.run.step.enter
 def heap.run.step.yes  = copy ; fst * (copy ; (heap.what.b ; fst) * heap.values ; cons) ; cons ; heap.run.block
 def heap.run.step.no   = copy ; fst * (copy ; (heap.what.b ; snd) * heap.values ; cons) ; cons ; heap.run.block
@@ -413,7 +416,7 @@ def heap.run.yes   = copy ; heap.how * (copy ; (heap.g ; fst) * heap.in) ; heap.
 def heap.run.no    = copy ; heap.how * (copy ; (heap.g ; snd) * heap.in) ; heap.run.with
 def heap.run.if    = copy ; (heap.on.f * quote.heap.run.yes * quote.heap.run.no ; ite) * id ; run
 # --- p is (defs . (params . block))
-def heap.run.rec   = copy ; (copy ; heap.how * (heap.f ; heap.run.clean.defs) ; cons) * (copy ; (heap.g ; snd ; heap.clean.block) * (copy ; (heap.g ; fst) * (heap.in ; id * n.0 ; cons) ; cons ; heap.run.bind) ; cons) ; cons ; heap.run.block
+def heap.run.rec   = copy ; (copy ; heap.how * (heap.f ; heap.run.clean.defs) ; cons) * (copy ; (heap.g ; snd ; heap.clean.block) * (copy ; (heap.g ; fst) * (copy ; heap.how * heap.in ; cons ; id * n.0 ; cons) ; cons ; heap.run.bind) ; cons) ; cons ; heap.run.block
 
 # --- which kind of program it is: one question after the other, from the last line up
 def heap.run.is.rec   = copy ; ((heap.kind ; id * s.rec   ; eq) * quote.heap.run.rec   * quote.heap.run.nothing  ; ite) * id ; run

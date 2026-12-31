@@ -96,7 +96,6 @@ writes a page with one diagram for each step.
 It is tested, not proved, and tried on Linux 6.18 only. Numbers in it have 64 bits. The Python part goes on with larger ones, and is what the tests compare the interpreter with.
 A sum that `wrap` cuts to 64 bits has to fit in 64 bits before, or the native program stops with a message.
 A program that looks inside another one, with `body` or `fst`, may see it written in another way there than in Python. The supercompiler does look, so the programs that it makes there can be larger; they give the same answers.
-One rare difference is known: such a program, typed as data and run on a symbol where it wants a pair, can give another answer there than in Python.
 
 ## Make the same files again
 

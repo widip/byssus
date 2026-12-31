@@ -491,3 +491,18 @@ def test_a_symbol_has_no_parts_in_a_program_from_data(ask, tmp_path):
             program = f's.op * s.{name} ; cons'
             want = rt.call('go', [read_inputs(rt, w)[0] for w in (program, x)])
             assert ask('run', 'lone.chyp', 'go', program, x) == (0, show_value(want, 10 ** 9) + '\n', ''), (name, x)
+
+
+def test_a_symbol_has_no_parts_for_a_program_of_the_supercompiler(ask, tmp_path):
+    """The variables of such a program are at places in its input. A symbol has no such places, so they are 0."""
+    (tmp_path / 'lone.chyp').write_text(LONE)
+    rt = Runtime(load(str(tmp_path / 'lone.chyp')))
+    pair = lambda a, b: f'({a} * {b} ; cons)'
+    var = lambda k: pair('s.D', f'n.{k}')
+    form = pair('s.P', pair(var(1), pair('s.P', pair(var(2), var(3)))))
+    parts = pair(form, pair('n.0', form))                                             # it gives its three parts
+    call = pair(pair('n.5', pair('s.call', pair('n.7', var(4)))), 'n.0')
+    program = pair('s.rec', pair(pair(pair('n.7', parts), 'n.0'), pair(var(4), pair(call, var(5)))))
+    for x in ['s.red', 'quote.one ; snd', 'n.1 * s.red ; cons', 's.red * n.1 ; cons', 'n.1 * (n.2 * s.red ; cons) ; cons', 'n.7']:
+        want = rt.call('go', [read_inputs(rt, w)[0] for w in (program, x)])
+        assert ask('run', 'lone.chyp', 'go', program, x) == (0, show_value(want, 10 ** 9) + '\n', ''), x
