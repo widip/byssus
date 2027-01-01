@@ -127,20 +127,22 @@ total = box(lambda p: partial(p) == p and all((a, b) in p or (b, a) in p for a i
 ADJOINT = [(STEPS, STEPS, tuple((a + 1) // 2 for a in N), tuple(min(2 * a, 15) for a in N)), (INSIDE, INSIDE, tuple(a & 5 for a in N), tuple(a | 10 for a in N)), (STEPS, STEPS, tuple(N), (0,) * 16),
            (INSIDE, frozenset((b, a) for a, b in INSIDE), tuple(15 - a for a in N), tuple(15 - a for a in N))]
 adjoint = box(lambda g: all(((g[2][a], b) in g[1]) == ((a, g[3][b]) in g[0]) for a in N for b in N), (EQUAL, EQUAL, tuple(N), tuple(N)))
+from_above = lambda p: frozenset((b, a) for a, b in p)
+flipped = lambda g: (from_above(g[1]), from_above(g[0]), g[3], g[2]) if adjoint(g) == g else g
 BOXES = {'with': lambda k, x, y: k[x][y], 'turning': turning, 'settled': settled, 'full': full, 'unit': lambda k: 15 if one_of(k) is None else one_of(k), 'grouped': grouped, 'inverse': inverse,
          'send': lambda c, x: c[2][x], 'source': lambda c: c[0], 'target': lambda c: c[1], 'endo': endo, 'between': between,
          'sum.of': lambda r: r[0], 'product.of': lambda r: r[1], 'ring': ring, 'one.in': one_in, 'commuting': commuting, 'stone': stone,
          'by.left': lambda r, x: (r[0], r[0], r[1][x]), 'by.right': lambda r, x: (r[0], r[0], tuple(r[1][y][x] for y in N)),
-         'join.of': lambda l: l[0], 'meet.of': lambda l: l[1], 'even': even,
+         'join.of': lambda l: l[0], 'meet.of': lambda l: l[1], 'opposite': lambda l: (l[1], l[0]), 'even': even,
          'category': typed, 'start.of': start, 'end.of': end, 'iso': iso, 'undo': undo, 'carried': lambda c, x: functor(c)[2][x], 'carried.from': lambda c: functor(c)[0], 'carried.to': lambda c: functor(c)[1], 'when': lambda a, b, c, d: c if a == b else d,
          'all': lambda: 15, 'or': lambda a, b: a | b, 'and': lambda a, b: a & b, 'not': lambda a: 15 - a,
          'at.most': lambda p, a, b: 15 * ((a, b) in partial(p)), 'chain.of': total, 'dual': lambda p: frozenset((b, a) for a, b in partial(p)),
          'order.of': lambda l: order(lambda a, b: l[0][a][b] == b),
-         'left.side': lambda g: adjoint(g)[0], 'right.side': lambda g: adjoint(g)[1], 'left.map': lambda g, a: adjoint(g)[2][a], 'right.map': lambda g, a: adjoint(g)[3][a]}
+         'left.side': lambda g: adjoint(g)[0], 'right.side': lambda g: adjoint(g)[1], 'left.map': lambda g, a: adjoint(g)[2][a], 'right.map': lambda g, a: adjoint(g)[3][a], 'flipped': flipped}
 PLACES = {**{(b, 0): OPERATIONS for b in ('with', 'turning', 'settled', 'full', 'unit', 'grouped', 'inverse', 'endo')}, **{(b, 0): MAPS for b in ('send', 'source', 'target', 'between')}, ('endo', 1): MAPS,
-          **{(b, 0): RINGS for b in ('sum.of', 'product.of', 'ring', 'one.in', 'commuting', 'stone', 'by.left', 'by.right')}, **{(b, 0): LATTICES for b in ('join.of', 'meet.of', 'even', 'order.of')},
+          **{(b, 0): RINGS for b in ('sum.of', 'product.of', 'ring', 'one.in', 'commuting', 'stone', 'by.left', 'by.right')}, **{(b, 0): LATTICES for b in ('join.of', 'meet.of', 'even', 'order.of', 'opposite')},
           **{(b, 0): CATEGORIES for b in ('category', 'start.of', 'end.of', 'iso', 'undo')}, **{(b, 0): FUNCTORS for b in ('carried', 'carried.from', 'carried.to')}, **{(b, 0): ORDERS for b in ('at.most', 'chain.of', 'dual')},
-          **{(b, 0): ADJOINT for b in ('left.side', 'right.side', 'left.map', 'right.map')}}
+          **{(b, 0): ADJOINT for b in ('left.side', 'right.side', 'left.map', 'right.map', 'flipped')}}
 
 
 def kinds(t, out, here=N):
@@ -188,10 +190,33 @@ def test_the_examples_are_what_they_say():
     ('core/maps', 'send_unit', 'between', lambda c: c), ('core/rings', 'stone_turn', 'stone', ring), ('core/rings', 'one_full', 'one.in', lambda r: r), ('core/rings', 'times_minus', 'ring', lambda r: r),
     ('core/lattices', 'even_join', 'even', lambda l: l),
     ('core/categories', 'carry_two', 'when', lambda a, b, c, d: c), ('core/categories', 'start_with', 'category', lambda k: k), ('core/categories', 'carry_start', 'carried', lambda c, x: c[2][x]), ('core/categories', 'iso_undo', 'iso', lambda k, x: x),
-    ('core/orders', 'chain_all', 'chain.of', lambda p: p), ('core/orders', 'below_through', 'at.most', lambda p, a, b: 15 * ((a, b) in p)), ('core/orders', 'left_right', 'right.map', lambda g, a: g[3][a])])
+    ('core/orders', 'chain_all', 'chain.of', lambda p: p), ('core/orders', 'below_through', 'at.most', lambda p, a, b: 15 * ((a, b) in p)), ('core/orders', 'left_right', 'right.map', lambda g, a: g[3][a]),
+    ('core/orders', 'flipped_twice', 'flipped', lambda g: flipped(adjoint(g))), ('core/orders', 'order_opposite', 'opposite', lambda l: l), ('core/lattices', 'join_opposite', 'opposite', lambda l: (l[1], l[1])),
+    ('core/orders', 'chain_dual', 'chain.of', lambda p: total(p) if (0, 1) in p else STEPS)])
 def test_no_box_can_be_left_out(theory, law, box, wrong):
     random.seed(1)
     assert not holds(CASES[theory].equations[law], {**BOXES, box: wrong})
+
+
+NUMBERS = {**BOXES, 'le': lambda p, x, y: 15 * (p * x <= p * y), 'down': lambda p: -p, 'choose': lambda t, x, y: x if t == 15 else y, 'larger': lambda p, x, y: max(x, y) if p > 0 else min(x, y),
+           'smaller': lambda p, x, y: min(x, y) if p > 0 else max(x, y), 'rise': lambda p, c, x: x + c, 'fall': lambda p, c, x: c - x,
+           'at.most': lambda p, x, y: 15 * (p * x <= p * y), 'chain.of': lambda p: p, 'dual': lambda p: -p}
+
+
+def test_larger_and_smaller_of_whole_numbers():
+    """order/choice, with whole numbers in their order (p = 1), and in the same read from above (p = -1)"""
+    random.seed(4); rules = CASES['order/choice'].equations; assert len(rules) >= 25
+    def ways(t): return {t[1][1]} if t[0] in ('le', 'down', 'larger', 'smaller', 'rise', 'fall', 'chain.of') and t[1][0] == 'v' else set()
+    def all_ways(t): return ways(t) | set().union(*map(all_ways, t[1:])) if t[0] != 'v' else set()
+    def names(t): return {t[1]} if t[0] == 'v' else set().union(*map(names, t[1:]))
+    def right(sides, boxes=NUMBERS):
+        up, all_ = all_ways(sides[0]) | all_ways(sides[1]), names(sides[0]) | names(sides[1])
+        for _ in range(400):
+            env = {v: random.choice((1, -1)) if v in up else random.randint(-6, 6) for v in all_}
+            if value(sides[0], env, boxes) != value(sides[1], env, boxes): return False
+        return True
+    for name, sides in rules.items(): assert right(sides), name
+    assert not right(rules['smaller_larger'], {**NUMBERS, 'smaller': NUMBERS['larger']}) and not right(rules['fall_larger'], {**NUMBERS, 'fall': lambda p, c, x: x + c})
 
 
 # core/functions and core/pairs need more than 16 values: here a value is any whole number from 0 on

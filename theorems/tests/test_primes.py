@@ -84,16 +84,27 @@ def root(a, n):
 def square(a, n): return math.gcd(n, root(a, n) ** 2 + max(n - 1, 1) * a)
 
 
+def between(n): return next((p for p in range(n + 1, 2 * n + 1) if factor(p) == p), n + 1)
+
+
+@functools.cache
+def steps(a, q, n): return next((k for k in range(1, 500) if factor(a + q * (n + k)) == a + q * (n + k)), 1) if math.gcd(a, q) == 1 else 1
+
+
+@functools.cache
+def primorial(n): return math.prod(p for p in range(2, n + 1) if factor(p) == p)
+
+
 # a test is 1 for yes and 2 for no, and choice takes everything else for no
 NUMBERS = {'choice': lambda a, x, y: x if a == 1 else y, 'alike': lambda x, y: 1 if x == y else 2, 'holds': lambda: 1, 'fails': lambda: 2, 'at': at, 'last': last, 'times': lambda x, y: (x + y - rest(x, y)) // y, 'remainder': rest, 'short': lambda x, y: y - x % y,
            'up': lambda x, y: bezout(x, y)[0], 'down': lambda x, y: bezout(x, y)[1], 'part_at': lambda x: lambda y: math.gcd(x, x ** y), 'mers_at': lambda x: lambda y: math.gcd(2 ** x - 1, 2 ** (x * y) - 1),
-           'totient': totient, 'order': order, 'root': root, 'square': square, 'three': lambda: 3, 'factorial': math.factorial, 'apart_at': lambda x, y: lambda z: when(math.gcd(x, y), 1, math.gcd(x ** z, y), 1),
+           'totient': totient, 'order': order, 'root': root, 'prime_between': between, 'prime_above': lambda n: between(n) - n, 'prime_below': lambda n: 2 * n + 1 - between(n), 'progression': lambda a, q, n: a + q * (n + steps(a, q, n)), 'prime_steps': steps, 'primorial': primorial, 'spare': lambda n: 4 ** n - primorial(n), 'square': square, 'three': lambda: 3, 'factorial': math.factorial, 'apart_at': lambda x, y: lambda z: when(math.gcd(x, y), 1, math.gcd(x ** z, y), 1),
            'product': lambda a, b: a * b, 'gcd': math.gcd, 'over': lambda a, b: a // b if a % b == 0 else 9, 'one': lambda: 1, 'plus': lambda a, b: a + b, 'when': when, 'factor': factor,
            'power': lambda a, b: a ** b, 'less': lambda a: max(a - 1, 1), 'mers': lambda n: 2 ** n - 1, 'two': lambda: 2, 'seven': lambda: 7, 'eighth': lambda n: n % 8 or 8, 'part': part, 'where': where, 'core': core}
 
 
 @pytest.mark.parametrize('module', ['granted.if_then_else', 'logic.when.says', 'granted.positive_numbers', 'granted.common_divisor', 'granted.induction', 'numbers.divisors.given', 'numbers.divisors.says', 'numbers.primes.given', 'numbers.primes.says',
-                                    'granted.exponents', 'granted.polynomials', 'numbers.induction.says', 'granted.remainder', 'granted.bezout', 'granted.totient', 'granted.wilson', 'granted.order', 'granted.prime_power', 'granted.euler_criterion', 'granted.quadratic_reciprocity', 'numbers.powers.given', 'numbers.powers.says',
+                                    'granted.exponents', 'granted.polynomials', 'numbers.induction.says', 'granted.remainder', 'granted.bezout', 'granted.totient', 'granted.wilson', 'granted.order', 'granted.prime_power', 'granted.euler_criterion', 'granted.quadratic_reciprocity', 'granted.totient_bound', 'granted.bertrand', 'granted.dirichlet', 'granted.primorial', 'numbers.powers.given', 'numbers.powers.says',
                                     'granted.square_of_two', 'primes.mersenne.given', 'primes.mersenne.says',
                                     'granted.factorization', 'granted.square_part', 'primes.factorization.given', 'primes.factorization.says'])
 def test_numbers(module):
@@ -198,6 +209,35 @@ def test_residues():
     assert [k for k in range(1, 12) if pow(3, 2 ** (2 * k - 1), 4 ** k + 1) == 4 ** k] == [k for k in range(1, 12) if factor(4 ** k + 1) == 4 ** k + 1] == [1, 2, 4, 8]
 
 
+def test_lucas():
+    """every lemma of Lucas's test on small numbers, the test itself for all n below 120, where it finds the primes and only those"""
+    known, r = rules('primes.lucas_test.given', 'primes.lucas_test.says'), random.Random(8)
+    box = {**NUMBERS, 'factor': functools.cache(factor)}
+    for name in tried('primes.lucas_test.says'):
+        n = len(known[name].lhs.inputs())
+        for given in [[r.choice((r.randrange(1, 4), r.randrange(1, 13))) for _ in range(n)] for _ in range(200)]:
+            assert holds(known[name], given, box, known), (name, given)
+    passes = lambda a, m: pow(a, m, m + 1) == 1 and all(pow(a, m // p, m + 1) != 1 for p in range(2, m + 1) if m % p == 0 and factor(p) == p)
+    for m in range(2, 120):
+        for a in range(1, 12): assert holds(known['lucas_test'], [a, m], box, known), (a, m)
+        assert any(passes(a, m) for a in range(1, m + 1)) == (factor(m + 1) == m + 1)
+    # Fermat's condition alone wouldn't do: 341 = 11 * 31 passes it for 2, and there the culprit is a prime for which the other condition fails
+    c = value(known['suspect_def'].rhs, [2, 340], box, known)[0]
+    assert pow(2, 340, 341) == 1 and 340 % c == 0 and pow(2, 340 // c, 341) == 1
+
+
+def test_spread():
+    known, r = rules('primes.spread.given', 'primes.spread.says'), random.Random(9)
+    box = {**NUMBERS, 'factor': functools.cache(factor), 'up_to': lambda n: lambda k: math.gcd(primorial(n), primorial(n + k))}
+    for name in tried('primes.spread.says'):
+        n = len(known[name].lhs.inputs())
+        for given in [[r.randrange(1, 8 if n < 4 else 5) for _ in range(n)] for _ in range(150)]:
+            assert holds(known[name], given, box, known), (name, given)
+    for n in range(1, 2000): assert n < between(n) <= 2 * n and factor(between(n)) == between(n)
+    for a in range(1, 30):
+        for q in range(1, 30): assert math.gcd(a, q) > 1 or factor(p := a + q * (5 + steps(a, q, 5))) == p
+
+
 # ------------------------------------------------------------ Pocklington and Proth
 def bad(a, q, r):
     """a prime that divides q for which a^((n - 1) / p) - 1 has a factor in common with n = q r + 1, or any prime"""
@@ -273,12 +313,12 @@ def almost(n):
     return max(ways, key=lambda w: w[2] > 1)
 
 
-GOLDBACH = {**NUMBERS, 'factor': functools.cache(factor), 'goldbach_first': lambda n: pair(n)[0], 'goldbach_second': lambda n: pair(n)[1], 'checked_first': lambda n: pair(n)[0],
-            'checked_second': lambda n: pair(n)[1], 'checked_end': lambda: 2 * 10 ** 18, 'three_first': lambda n: triple(n)[0], 'three_second': lambda n: triple(n)[1], 'three_third': lambda n: triple(n)[2],
+GOLDBACH = {**NUMBERS, 'factor': functools.cache(factor), 'beyond_first': lambda n: pair(n)[0], 'beyond_second': lambda n: pair(n)[1], 'apart': lambda x, y: y - x if x < y else x + 1 - y, 'checked_first': lambda n: pair(n)[0],
+            'checked_second': lambda n: pair(n)[1], 'checked_end': lambda: 2 * 10 ** 18,
             'chen_from': lambda: 1, 'chen_prime': lambda n: almost(n)[0], 'chen_first': lambda n: almost(n)[1], 'chen_second': lambda n: max(almost(n)[2], 2), 'chen_one': lambda n: almost(n)[2]}
 
 
-@pytest.mark.parametrize('module', ['granted.goldbach', 'granted.goldbach_checked', 'granted.three_primes', 'granted.chen', 'primes.sums_of_primes.says', 'primes.goldbach_follows.says'])
+@pytest.mark.parametrize('module', ['granted.goldbach_checked', 'granted.chen'])
 def test_goldbach(module):
     """for the first numbers; that the conjecture holds for all is not known. n + k is the end of the computation in half of the cases with a k"""
     known = rules(module)
@@ -290,11 +330,53 @@ def test_goldbach(module):
     assert module != 'granted.chen' or {almost(n)[2] > 1 for n in range(1, 60)} == {False, True}
 
 
+LADDER = {**GOLDBACH, 'ladder': lambda n: ladder(n)[0], 'step': lambda n: ladder(n)[1], 'rest': lambda n: ladder(n)[2], 'ladder_end': lambda: 5 * 10 ** 26,
+          'large_first': lambda m: triple(m - 2)[0], 'large_second': lambda m: triple(m - 2)[1], 'large_third': lambda m: triple(m - 2)[2]}
+
+
+def ladder(n):
+    """the largest prime p that leaves at least 4 of the odd number 2 n + 5, half of what is left less one, and how much more there could be"""
+    p = next(p for p in range(2 * n + 1, 2, -1) if factor(p) == p)
+    return p, (2 * n + 5 - p) // 2 - 1, 2 * 10 ** 18 - (2 * n + 5 - p) // 2 + 1
+
+
+@pytest.mark.parametrize('end', [4, 10, 5 * 10 ** 26])
+def test_ternary(end):
+    """the parts of Helfgott's proof, and what follows. With the end of the ladder at 5 * 10^26, small numbers only see the ladder; so it is put at 4 and at 10 too, and both sides are used"""
+    known = rules('granted.order_total', 'granted.prime_ladder', 'granted.ternary_large', 'primes.ternary.given', 'primes.ternary.says')
+    box, sides = {**LADDER, 'ladder_end': lambda: end}, set()
+    names = [n for m in ('granted.order_total', 'granted.prime_ladder', 'granted.ternary_large', 'primes.ternary.given', 'primes.ternary.says') for n in tried(m) if n != 'ladder_end_is']
+    for name in names:
+        free = len(known[name].lhs.inputs())
+        for n in range(3, 30):
+            for k in (1, 2, 5, 9, abs(end - n) or 1, abs(end - n - 2) or 1, abs(n + 1 - end) or 1):
+                assert holds(known[name], [n, k, 3, 5, 7, 11, 4, 6][:free], box, known), (name, n, k)
+    for n in range(1, 30):
+        assert value(known['ternary'].lhs, [n], box, known) == [2 * n + 5]
+        sides.add(n + 2 < end)
+    assert sides == ({True, False} if end < 30 else {True})
+    assert value(known['ladder_end_is'].rhs, [], LADDER, known) == [5 * 10 ** 26]
+
+
+@pytest.mark.parametrize('module, end', [(m, e) for m in ('granted.goldbach_beyond', 'primes.goldbach_follows.says', 'primes.sums_of_primes.says') for e in (3, 10, 2 * 10 ** 18)])
+def test_goldbach_from_its_parts(module, end):
+    """with the end of the computation at 3 and at 10 too, so that small numbers are on both sides of it"""
+    known, box = rules(module), {**LADDER, 'checked_end': lambda: end, 'ladder_end': lambda: end}
+    for name in tried(module):
+        free = len(known[name].lhs.inputs())
+        for n in range(1, 40):
+            for k in (1, 2, abs(end - n) or 1, abs(n + 1 - end) or 1):
+                assert holds(known[name], [n, k, 3, 5, 7, 11, 4][:free], box, known), (name, n, k)
+    if module == 'primes.goldbach_follows.says':
+        assert [value(known['goldbach'].lhs, [n], box, known) for n in range(1, 40)] == [[2 * n + 2] for n in range(1, 40)]
+
+
 def test_goldbach_is_not_for_odd_numbers():
     """the box for "2 (n + 1)" can't be read as any number: 11 is not the sum of two primes"""
     assert not any(factor(p) == p and factor(11 - p) == 11 - p for p in range(2, 10))
-    known = rules('granted.goldbach')
-    assert not holds(known['goldbach'], [3], {**GOLDBACH, 'goldbach_second': lambda n: pair(n)[1] + 1}, known)
+    known = rules('granted.goldbach_beyond')
+    box = {**GOLDBACH, 'checked_end': lambda: 1}
+    assert holds(known['goldbach_beyond'], [3, 3], box, known) and not holds(known['goldbach_beyond'], [3, 3], {**box, 'beyond_second': lambda n: pair(n)[1] + 1}, known)
 
 
 def test_two_and_three_primes():

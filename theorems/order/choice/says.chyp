@@ -1,101 +1,105 @@
 import order.choice.given
 
 # ------------------------------------------------------------ values can be copied and erased
-rule dup.ordering : ordering ; copy = ordering * ordering
-rule drop.ordering : ordering ; del = id0
-rule dup.le : le ; copy = copy * copy ; sw[0, 2, 1, 3] ; le * le
-rule drop.le : le ; del = del * del
+rule dup.le : le ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; le * le
+rule drop.le : le ; del = del * del * del
+rule dup.down : down ; copy = copy ; down * down
+rule drop.down : down ; del = del
 rule dup.choose : choose ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; choose * choose
 rule drop.choose : choose ; del = del * del * del
+rule dup.larger : larger ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; larger * larger
+rule drop.larger : larger ; del = del * del * del
+rule dup.smaller : smaller ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; smaller * smaller
+rule drop.smaller : smaller ; del = del * del * del
 
-# or(le(x, y), le(y, x)) = all
-rule le_total : copy * copy ; id * sw[1, 2, 0] ; le * le ; or
-  = all * del * del
+# or(le(p, x, y), le(p, y, x)) = all
+rule le_total : copy * copy * copy ; id * sw[1, 3, 0, 4, 2] ; le * le ; or
+  = all * del * del * del
 
-# or(and(le(x, y), le(y, z)), le(x, z)) = le(x, z)
-rule le_through : copy * copy * copy ; id * sw[1, 2, 3, 0] * id ; le * le * le ; and * id ; or
-  = id * sw ; le * del
+# or(and(le(p, x, y), le(p, y, z)), le(p, x, z)) = le(p, x, z)
+rule le_through : copy * copy * copy * copy ; id * sw[1, 3, 0, 4, 5, 2] * id ; le * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * le * le ; and * id ; or
+  = id * id * sw ; le * del
 
-# choose(and(le(x, y), le(y, x)), y, x) = x
-rule le_both : copy * copy ; id * sw * id ; le * copy * copy ; id * sw[2, 0, 3, 1] ; id * le * id * id ; and * id * id ; choose
-  = id * del
+# choose(and(le(p, x, y), le(p, y, x)), y, x) = x
+rule le_both : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; le * id * copy * copy ; id * id * sw[2, 0, 3, 1] ; id * le * id * id ; and * id * id ; choose
+  = del * id * del
 
 # choose(all, x, y) = x
 rule choose_all : all * id * id ; choose
   = id * del
 
-# le(x, x) = all
-rule le_self : copy ; le
-  = all * del
+# le(down(p), x, y) = le(p, y, x)
+rule le_down : down * id * id ; le
+  = id * sw ; le
 
-# le(larger(x, y), z) = and(le(x, z), le(y, z))
-rule le_larger : larger * id ; le
-  = id * id * copy ; id * sw * id ; le * le ; and
+# le(p, x, x) = all
+rule le_self : id * copy ; le
+  = all * del * del
 
-# le(smaller(x, y), z) = or(le(x, z), le(y, z))
-rule le_smaller : smaller * id ; le
-  = id * id * copy ; id * sw * id ; le * le ; or
+# le(p, larger(p, x, y), z) = and(le(p, x, z), le(p, y, z))
+rule le_larger : copy * id * id * id ; id * larger * id ; le
+  = copy * id * id * copy ; id * sw[1, 3, 0, 2] * id ; le * le ; and
 
-# larger(x, y) = larger(y, x)
+# le(p, smaller(p, x, y), z) = or(le(p, x, z), le(p, y, z))
+rule le_smaller : copy * id * id * id ; id * smaller * id ; le
+  = copy * id * id * copy ; id * sw[1, 3, 0, 2] * id ; le * le ; or
+
+# smaller(down(p), x, y) = larger(p, x, y)
+rule smaller_down : down * id * id ; smaller
+  = larger
+
+# larger(p, x, y) = larger(p, y, x)
 rule larger_turn : larger
-  = sw ; larger
+  = id * sw ; larger
 
-# larger(larger(x, y), z) = larger(x, larger(y, z))
-rule larger_group : larger * id ; larger
-  = id * larger ; larger
+# larger(p, larger(p, x, y), z) = larger(p, x, larger(p, y, z))
+rule larger_group : copy * id * id * id ; id * larger * id ; larger
+  = copy * id * id * id ; id * sw * id * id ; id * id * larger ; larger
 
-# larger(x, x) = x
-rule larger_same : copy ; larger
-  = id
+# larger(p, x, x) = x
+rule larger_same : id * copy ; larger
+  = del * id
 
-# smaller(x, y) = smaller(y, x)
+# larger(p, x, smaller(p, x, y)) = x
+rule larger_smaller : copy * copy * id ; id * sw * id * id ; id * id * smaller ; larger
+  = del * id * del
+
+# larger(p, x, smaller(p, y, z)) = smaller(p, larger(p, x, y), larger(p, x, z))
+rule larger_over : copy * id * id * id ; id * sw * id * id ; id * id * smaller ; larger
+  = copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * larger * larger ; smaller
+
+# smaller(p, x, y) = smaller(p, y, x)
 rule smaller_turn : smaller
-  = sw ; smaller
+  = id * sw ; smaller
 
-# smaller(smaller(x, y), z) = smaller(x, smaller(y, z))
-rule smaller_group : smaller * id ; smaller
-  = id * smaller ; smaller
+# smaller(p, smaller(p, x, y), z) = smaller(p, x, smaller(p, y, z))
+rule smaller_group : copy * id * id * id ; id * smaller * id ; smaller
+  = copy * id * id * id ; id * sw * id * id ; id * id * smaller ; smaller
 
-# smaller(x, x) = x
-rule smaller_same : copy ; smaller
-  = id
+# smaller(p, x, x) = x
+rule smaller_same : id * copy ; smaller
+  = del * id
 
-# larger(x, smaller(x, y)) = x
-rule larger_smaller : copy * id ; id * smaller ; larger
-  = id * del
+# smaller(p, x, larger(p, x, y)) = x
+rule smaller_larger : copy * copy * id ; id * sw * id * id ; id * id * larger ; smaller
+  = del * id * del
 
-# smaller(x, larger(x, y)) = x
-rule smaller_larger : copy * id ; id * larger ; smaller
-  = id * del
+# smaller(p, x, larger(p, y, z)) = larger(p, smaller(p, x, y), smaller(p, x, z))
+rule smaller_over : copy * id * id * id ; id * sw * id * id ; id * id * larger ; smaller
+  = copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * smaller * smaller ; larger
 
-# larger(x, smaller(y, z)) = smaller(larger(x, y), larger(x, z))
-rule larger_over : id * smaller ; larger
-  = copy * id * id ; id * sw * id ; larger * larger ; smaller
+# rise(p, x, larger(p, y, z)) = larger(p, rise(p, x, y), rise(p, x, z))
+rule rise_larger : copy * id * id * id ; id * sw * id * id ; id * id * larger ; rise
+  = copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * rise * rise ; larger
 
-# smaller(x, larger(y, z)) = larger(smaller(x, y), smaller(x, z))
-rule smaller_over : id * larger ; smaller
-  = copy * id * id ; id * sw * id ; smaller * smaller ; larger
+# rise(p, x, smaller(p, y, z)) = smaller(p, rise(p, x, y), rise(p, x, z))
+rule rise_smaller : copy * id * id * id ; id * sw * id * id ; id * id * smaller ; rise
+  = copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * rise * rise ; smaller
 
-# rise(x, larger(y, z)) = larger(rise(x, y), rise(x, z))
-rule rise_larger : id * larger ; rise
-  = copy * id * id ; id * sw * id ; rise * rise ; larger
+# fall(p, x, larger(p, y, z)) = smaller(p, fall(p, x, y), fall(p, x, z))
+rule fall_larger : copy * id * id * id ; id * sw * id * id ; id * id * larger ; fall
+  = copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * fall * fall ; smaller
 
-# rise(x, smaller(y, z)) = smaller(rise(x, y), rise(x, z))
-rule rise_smaller : id * smaller ; rise
-  = copy * id * id ; id * sw * id ; rise * rise ; smaller
-
-# fall(x, larger(y, z)) = smaller(fall(x, y), fall(x, z))
-rule fall_larger : id * larger ; fall
-  = copy * id * id ; id * sw * id ; fall * fall ; smaller
-
-# fall(x, smaller(y, z)) = larger(fall(x, y), fall(x, z))
-rule fall_smaller : id * smaller ; fall
-  = copy * id * id ; id * sw * id ; fall * fall ; larger
-
-# ------------------------------------------------------------ values can be copied and erased
-rule dup.less : less ; copy = copy * copy ; sw[0, 2, 1, 3] ; less * less
-rule drop.less : less ; del = del * del
-rule dup.larger : larger ; copy = copy * copy ; sw[0, 2, 1, 3] ; larger * larger
-rule drop.larger : larger ; del = del * del
-rule dup.smaller : smaller ; copy = copy * copy ; sw[0, 2, 1, 3] ; smaller * smaller
-rule drop.smaller : smaller ; del = del * del
+# fall(p, x, smaller(p, y, z)) = larger(p, fall(p, x, y), fall(p, x, z))
+rule fall_smaller : copy * id * id * id ; id * sw * id * id ; id * id * smaller ; fall
+  = copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * fall * fall ; larger

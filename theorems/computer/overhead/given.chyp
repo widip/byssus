@@ -1,0 +1,119 @@
+# What the evaluator of clauses costs: a program that is run by it takes longer by a fixed factor at most, one for each program. So joining two programs costs a polynomial, which computer/time assumes.
+#
+# The time of a derivation is counted here as Prolog systems do, one for each use of a clause (an inference), and the size of the answer. Let P be a list of clauses. A derivation is a value:
+#   leaf            no goals are left
+#   fork(i, k, r)   the first goal is proved with clause number i of P, and k proves the goals of that clause; r proves the other goals. The clauses have the numbers 1, 2, 3 ...
+# The things for the variables are left out, since they don't change the count.
+#
+# The evaluator is the list of clauses for prove, all, in, inst and at (computer/calls, computer/own_text). The rules here say how many inferences it needs for a derivation. That this count is right is read off
+# from its clauses, and tried on real derivations in tests/test_time.py. Chyp doesn't prove it from the clauses.
+import granted.structure
+import granted.whole_numbers
+import numbers.induction.given
+
+# ------------------------------------------------------------ definitions: the inferences in a derivation
+gen steps : 1 -> 1
+rule steps_leaf : leaf ; steps = n_0
+rule steps_fork : fork ; steps = del * id * id ; steps * steps * n_1 ; add * id ; sw ; add
+
+# ------------------------------------------------------------ definitions: finding a clause of P and reading it
+# others(P) is the list without its first clause, and the empty list if P is empty. from(P, i) is the list from clause number i on
+gen others : 1 -> 1
+gen from : 2 -> 1
+rule from_one : id * one ; from = id
+rule from_next : id * (id * one ; plus) ; from = from ; others
+# here(P) is 1 if P has a first clause, and 0 if not. reading(P) is the count of `inst` and `at` for the text of that clause, and 0 if there is none. It depends on the text alone
+gen here : 1 -> 1
+gen reading : 1 -> 1
+# before(P, i) counts the clauses before number i, and unread(P, i) adds up the reading of each of them
+gen before : 2 -> 1
+gen unread : 2 -> 1
+rule before_one : id * one ; before = del ; n_0
+rule unread_one : id * one ; unread = del ; n_0
+rule before_next : id * (id * one ; plus) ; before = copy * copy ; sw[0, 2, 1, 3] ; before * from ; sw ; here * id ; sw ; add
+rule unread_next : id * (id * one ; plus) ; unread = copy * copy ; sw[0, 2, 1, 3] ; unread * from ; sw ; reading * id ; sw ; add
+# room(P): one for each clause, and the reading of each
+gen room : 1 -> 1
+rule room_is : room = (copy ; id * copy) ; here * reading * others ; sw[2, 0, 1] ; room * add ; sw ; add
+# to use clause number i takes one `in` for each clause up to it, and its own reading
+def reach = copy * copy ; sw[0, 2, 1, 3] ; before * from ; id * copy ; sw[1, 2, 0] ; here * reading * id ; sw[2, 0, 1] ; add * id ; add
+
+# ------------------------------------------------------------ definitions: what the evaluator needs for a derivation
+# prove.one(P, i, k): for prove(P, G), where clause i gives G and k proves its goals. One inference, the clause, and `all` for the goals
+# prove.all(P, w): for all(P, B), where w proves the goals B. all(P, nil) is one inference, and all(P, (G . B)) is one with prove(P, G) and all(P, B)
+gen prove.all : 2 -> 1
+def prove.one = copy * id * id ; sw[0, 2, 1, 3] ; reach * prove.all * n_1 ; add * id ; sw ; add
+rule all_leaf : id * leaf ; prove.all = del ; n_1
+rule all_fork : id * fork ; prove.all = copy * id * id * id ; sw[0, 2, 3, 1, 4] ; prove.one * prove.all * n_1 ; add * id ; sw ; add
+
+# ------------------------------------------------------------ definitions: P and then Q
+# As in computer/laws: then.text has a clause go(((P . Q) . X), Z) :- prove(P, (go . (X . Y))), prove(Q, (go . (Y . Z))), and pev(p, x) has a clause for go that asks for `later`, whose clause asks prove(p, _). So
+# the derivations of prove(P, _) and prove(Q, _) stand in one from then.text, below its first clause, and the evaluator is used twice: it runs then.text, which runs P and Q with it
+gen then.text : 0 -> 1
+# both.goals: the derivation for the two goals of the clause of then.text, from (i, k) for P and (j, m) for Q
+gen both.goals : 6 -> 1
+rule steps_both : both.goals ; steps = sw[0, 2, 3, 1, 4, 5] ; prove.one * prove.one ; add
+def pev.steps = prove.one ; n_1 * n_1 * id ; id * add ; add
+def comp.steps = both.goals * then.text * one ; sw[1, 2, 0] ; pev.steps
+
+# ------------------------------------------------------------ definitions: the bound
+# price(P) = 3 + room(P)
+def price = n_1 * n_1 * n_1 * room ; id * id * add ; id * add ; add
+# bound(P, Q, s) = (1 + price(then.text)) + (price(then.text) (price(P) + price(Q))) s: a polynomial of s, for each P and Q
+def bound = price * price * then.text * n_1 * id ; sw[2, 0, 1, 3, 4] ; price * add * id * id ; copy * id * id * id ; sw[3, 0, 1, 2, 4] ; add * mul * id ; sw[1, 2, 0] ; mul * id ; sw ; add
+
+# ------------------------------------------------------------ names for two functions, to use induction on them
+# part(P) is the function of i: before(P, i) + unread(P, i) + room(from(P, i))
+gen part : 1 -> 1
+rule at_part : part * id ; at = (copy ; id * copy) * (copy ; id * copy) ; sw[0, 3, 1, 4, 2, 5] ; before * unread * from ; sw[2, 0, 1] ; room * add ; sw ; add
+# extra(P, w): the readings of other clauses, and the clauses after, for each clause that is used
+gen extra : 2 -> 1
+def left = copy * copy ; sw[0, 2, 1, 3] ; unread * from ; sw ; others * id ; room * id ; sw ; add
+rule extra_leaf : id * leaf ; extra = del ; n_0
+rule extra_fork : id * fork ; extra = (copy ; id * copy) * id * id * id ; sw[0, 3, 1, 4, 2, 5] ; left * extra * extra ; sw[1, 2, 0] ; add * id ; sw ; add
+# gap(P) is the function of w: (prove.all(P, w) + extra(P, w)) - (1 + price(P) steps(w))
+gen gap : 1 -> 1
+rule at_gap : gap * id ; at = (copy ; id * copy) * (copy ; id * copy) ; sw[0, 3, 1, 4, 2, 5] ; prove.all * extra * price * steps * n_1 ; add * mul * id ; sw[2, 1, 0] ; add * id ; sw ; sub
+
+# ------------------------------------------------------------ what is left of the bound for P and then Q. Only sums and products of counts, so it is never below 0
+def unused = (copy ; id * (copy ; id * copy)) * (copy ; id * (copy ; id * copy)) * copy * (copy ; id * copy) * copy * (copy ; id * copy) * id * id ; sw[0, 4, 10, 15, 1, 8, 2, 11, 5, 13, 6, 16, 3, 7, 9, 12, 14, 17, 18, 19] ; price * price * then.text * steps * steps * n_1 * n_1 * left * extra * left * extra * n_1 * n_1 * both.goals * one * then.text * id * id ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * copy * id * id ; sw[2, 5, 3, 6, 4, 7, 8, 9, 10, 15, 14, 16, 13, 0, 1, 11, 12, 17, 18] ; price * add * add * add * add * left * extra * id * id * id * id * id * id ; id * copy * copy * id * id * id * id * id * id * id * id * (copy ; id * copy) * copy ; sw[5, 11, 6, 12, 13, 1, 16, 17, 3, 7, 8, 14, 2, 4, 0, 9, 10, 15] ; add * add * (add * id ; add) * add * add * ((add * id ; add)) * id * id * id * id ; sw[9, 3, 8, 2, 0, 1, 4, 5, 6, 7] ; add * mul * add * id * id * id * id ; id * id * id * id * id * copy * id ; sw[7, 0, 5, 2, 1, 3, 4, 6] ; mul * mul * id * id * id * id ; sw[0, 2, 1, 3, 4, 5] ; add * id * id * id * id ; sw[4, 0, 1, 2, 3] ; mul * id * id * id ; sw[1, 0, 2, 3] ; add * id * id ; sw[1, 0, 2] ; add * id ; sw ; add
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.steps : steps ; copy = copy ; steps * steps
+rule drop.steps : steps ; del = del
+rule dup.others : others ; copy = copy ; others * others
+rule drop.others : others ; del = del
+rule dup.from : from ; copy = copy * copy ; sw[0, 2, 1, 3] ; from * from
+rule drop.from : from ; del = del * del
+rule dup.here : here ; copy = copy ; here * here
+rule drop.here : here ; del = del
+rule dup.reading : reading ; copy = copy ; reading * reading
+rule drop.reading : reading ; del = del
+rule dup.before : before ; copy = copy * copy ; sw[0, 2, 1, 3] ; before * before
+rule drop.before : before ; del = del * del
+rule dup.unread : unread ; copy = copy * copy ; sw[0, 2, 1, 3] ; unread * unread
+rule drop.unread : unread ; del = del * del
+rule dup.room : room ; copy = copy ; room * room
+rule drop.room : room ; del = del
+rule dup.prove.all : prove.all ; copy = copy * copy ; sw[0, 2, 1, 3] ; prove.all * prove.all
+rule drop.prove.all : prove.all ; del = del * del
+rule dup.then.text : then.text ; copy = then.text * then.text
+rule drop.then.text : then.text ; del = id0
+rule dup.both.goals : both.goals ; copy = copy * copy * copy * copy * copy * copy ; sw[0, 2, 4, 6, 8, 10, 1, 3, 5, 7, 9, 11] ; both.goals * both.goals
+rule drop.both.goals : both.goals ; del = del * del * del * del * del * del
+rule dup.extra : extra ; copy = copy * copy ; sw[0, 2, 1, 3] ; extra * extra
+rule drop.extra : extra ; del = del * del
+rule dup.part : part ; copy = copy ; part * part
+rule drop.part : part ; del = del
+rule dup.gap : gap ; copy = copy ; gap * gap
+rule drop.gap : gap ; del = del
+rule dup.add : add ; copy = copy * copy ; sw[0, 2, 1, 3] ; add * add
+rule drop.add : add ; del = del * del
+rule dup.mul : mul ; copy = copy * copy ; sw[0, 2, 1, 3] ; mul * mul
+rule drop.mul : mul ; del = del * del
+rule dup.sub : sub ; copy = copy * copy ; sw[0, 2, 1, 3] ; sub * sub
+rule drop.sub : sub ; del = del * del
+rule dup.n_0 : n_0 ; copy = n_0 * n_0
+rule drop.n_0 : n_0 ; del = id0
+rule dup.n_1 : n_1 ; copy = n_1 * n_1
+rule drop.n_1 : n_1 ; del = id0

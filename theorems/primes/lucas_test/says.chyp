@@ -1,0 +1,261 @@
+import primes.lucas_test.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.unshared : unshared ; copy = copy * copy ; sw[0, 2, 1, 3] ; unshared * unshared
+rule drop.unshared : unshared ; del = del * del
+rule dup.unit_at : unit_at ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; unit_at * unit_at
+rule drop.unit_at : unit_at ; del = del * del * del
+rule dup.suspect : suspect ; copy = copy * copy ; sw[0, 2, 1, 3] ; suspect * suspect
+rule drop.suspect : suspect ; del = del * del
+rule dup.inside : inside ; copy = copy ; inside * inside
+rule drop.inside : inside ; del = del
+rule dup.copies_in : copies_in ; copy = copy ; copies_in * copies_in
+rule drop.copies_in : copies_in ; del = del
+
+# over(product(x, y), gcd(y, z)) = product(x, over(y, gcd(y, z)))
+rule over_out : id * copy * id ; product * gcd ; over
+  = id * copy * id ; id * id * gcd ; id * over ; product
+
+# product(gcd(x, m), unshared(x, m)) = m
+rule rest_whole : copy * copy ; id * sw * id ; gcd * unshared ; product
+  = del * id
+
+# over(m, gcd(unshared(x, m), z)) = product(gcd(x, m), over(unshared(x, m), gcd(unshared(x, m), z)))
+rule rest_out : copy * id * id ; id * sw * id ; id * unshared * id ; id * gcd ; over
+  = copy * copy * id ; sw[2, 0, 1] * id * id ; gcd * copy * copy * id ; id * sw[2, 0, 3, 1] * id ; id * unshared * unshared * id ; id * id * gcd ; id * over ; product
+
+# gcd(gcd(x, m), over(m, gcd(unshared(x, m), z))) = gcd(x, m)
+rule rest_divides : copy * copy * id ; id * sw * id * id ; gcd * id * copy * id ; id * sw * id * id ; id * id * unshared * id ; id * id * gcd ; id * over ; gcd
+  = gcd * del
+
+# when(y, one, z, gcd(y, factor(y))) = when(y, one, z, factor(y))
+rule prime_of : one * copy * id ; sw * id * id ; id * id * copy * id ; id * id * id * sw ; id * id * id * id * factor ; id * id * sw * id ; id * id * id * gcd ; when
+  = one * copy * id ; sw * sw ; id * id * id * factor ; when
+
+# when(y, one, z, over(m, gcd(y, factor(y)))) = when(y, one, z, over(m, factor(y)))
+rule over_prime : one * copy * id * id ; sw * id * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * id * id * factor * id ; id * id * sw * id * id ; id * id * id * gcd * id ; id * id * id * sw ; id * id * id * over ; when
+  = one * copy * id * id ; sw * sw * id ; id * id * id * factor * id ; id * id * id * sw ; id * id * id * over ; when
+
+# when(y, one, z, gcd(x, over(m, gcd(y, factor(y))))) = when(y, one, z, gcd(x, over(m, factor(y))))
+rule gcd_prime : one * copy * id * id * id ; sw * sw * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * id * id * factor * id ; id * id * id * sw * id * id ; id * id * id * id * gcd * id ; id * id * id * id * sw ; id * id * id * id * over ; id * id * id * gcd ; when
+  = one * copy * id * id * id ; sw * sw[1, 2, 0] * id ; id * id * id * id * factor * id ; id * id * id * id * sw ; id * id * id * id * over ; id * id * id * gcd ; when
+
+# when(unshared(x, m), one, z, gcd(gcd(x, m), over(m, factor(unshared(x, m))))) = when(unshared(x, m), one, z, gcd(x, m))
+rule smaller : copy * one * copy * id ; id * sw[2, 0, 1] * id * id ; unshared * copy * id * copy * id ; id * id * sw[2, 0, 1] * id * id ; id * gcd * id * id * copy * id ; id * id * sw * sw * id ; id * id * id * unshared * id * id ; id * id * id * factor * id * id ; id * id * id * sw * id ; id * id * id * over * id ; id * sw * id * id ; id * id * gcd * id ; id * id * sw ; when
+  = one * copy * copy * id ; sw[1, 3, 0, 5, 2, 4] ; unshared * id * id * gcd ; when
+
+# when(x, y, gcd(when(x, y, z, u), t), w) = when(x, y, gcd(z, t), w)
+rule gcd_put : copy * copy * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * when * id * id ; id * id * gcd * id ; when
+  = id * sw[2, 0, 1] * id * id ; id * del * id * gcd * id ; when
+
+# when(x, y, gcd(x, z), w) = when(x, y, gcd(y, z), w)
+rule gcd_use : copy * id * id * id ; id * sw * id * id ; id * id * gcd * id ; when
+  = id * copy * id * id ; id * id * gcd * id ; when
+
+# when(gcd(x, m), x, when(p, q, z, gcd(gcd(x, m), y)), w) = when(gcd(x, m), x, when(p, q, z, gcd(x, y)), w)
+rule smaller_put : copy * copy * id * id * id * id * id ; id * sw * sw[1, 2, 0] * id * id * id ; gcd * copy * id * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id * id ; id * id * id * id * gcd * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * gcd * id ; id * id * when * id ; when
+  = copy * id * id * id * id * id * id ; id * sw * id * id * id * id * id ; gcd * copy * id * id * id * id * id ; id * id * sw[1, 2, 3, 0] * id * id ; id * id * id * id * id * gcd * id ; id * id * when * id ; when
+
+# when(gcd(x, m), x, when(unshared(x, m), one, z, gcd(x, over(m, factor(unshared(x, m))))), w) = when(gcd(x, m), x, when(unshared(x, m), one, z, gcd(x, m)), w)
+rule smaller_known : one * copy * copy * id * id ; id * id * sw * id * id * id ; id * gcd * copy * copy * id * id ; sw * id * id * id * id * id * id ; id * id * id * copy * id * copy * id * id ; id * id * id * id * sw * id * sw * id ; id * id * id * unshared * copy * id * id * id * id ; id * id * id * id * id * sw[2, 1, 0] * id * id ; id * id * id * id * id * id * id * unshared * id ; id * id * id * id * id * id * id * factor * id ; id * sw * id * id * id * id * id * id ; id * id * id * id * id * id * over * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * gcd * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = one * copy * copy * id * id ; id * id * sw * id * id * id ; id * gcd * copy * copy * id * id ; sw * id * id * id * sw * id ; id * id * id * copy * id * id * id * id ; id * sw * id * sw[1, 2, 0] * id * id ; id * id * id * unshared * id * gcd * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# when(gcd(x, m), x, when(unshared(x, m), one, z, gcd(x, m)), w) = when(gcd(x, m), x, when(unshared(x, m), one, z, x), w)
+rule smaller_same : one * copy * copy * id * id ; id * id * sw * id * id * id ; id * gcd * copy * copy * id * id ; sw * id * id * id * sw * id ; id * id * id * copy * id * id * id * id ; id * sw * id * sw[1, 2, 0] * id * id ; id * id * id * unshared * id * gcd * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = one * copy * copy * id * id ; id * id * sw * id * id * id ; id * gcd * copy * id * id * id ; sw * id * id * id * id * id ; id * id * id * copy * id * id * id ; id * sw * id * sw[1, 2, 0] * id ; id * id * id * unshared * id * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# when(gcd(x, m), x, when(unshared(x, m), one, z, gcd(x, over(m, factor(unshared(x, m))))), w) = when(gcd(x, m), x, when(unshared(x, m), one, z, x), w)
+rule smaller_is : one * copy * copy * id * id ; id * id * sw * id * id * id ; id * gcd * copy * copy * id * id ; sw * id * id * id * id * id * id ; id * id * id * copy * id * copy * id * id ; id * id * id * id * sw * id * sw * id ; id * id * id * unshared * copy * id * id * id * id ; id * id * id * id * id * sw[2, 1, 0] * id * id ; id * id * id * id * id * id * id * unshared * id ; id * id * id * id * id * id * id * factor * id ; id * sw * id * id * id * id * id * id ; id * id * id * id * id * id * over * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * gcd * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = one * copy * copy * id * id ; id * id * sw * id * id * id ; id * gcd * copy * id * id * id ; sw * id * id * id * id * id ; id * id * id * copy * id * id * id ; id * sw * id * sw[1, 2, 0] * id ; id * id * id * unshared * id * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# when(g, h, when(p, q, y, when(when(g, h, when(p, q, y, x), w), c, v, z)), w) = when(g, h, when(p, q, y, when(x, c, v, z)), w)
+rule else_ask : copy * copy * copy * copy * copy * id * copy * id * id * id ; id * sw[1, 3, 0, 5, 2, 7, 4, 6] * id * id * id * sw[1, 2, 0] * id ; id * id * id * id * id * id * id * when * id * id * id * id * id ; id * id * id * sw[1, 3, 0, 2] * id * id * id * id * id * id ; id * id * id * id * id * when * id * id * id * id ; id * id * id * id * id * id * id * id * sw ; id * id * id * id * id * when * id ; id * id * when * id ; when
+  = id * id * id * id * id * id * sw[1, 2, 3, 0] ; id * id * id * id * id * when * id ; id * id * when * id ; when
+
+# when(gcd(x, m), x, when(unshared(x, m), one, y, when(gcd(x, over(m, factor(unshared(x, m)))), x, v, z)), w) = when(gcd(x, m), x, when(unshared(x, m), one, y, v), w)
+rule smaller_asked : one * copy * copy * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * gcd * copy * copy * id * id * id * id ; sw * id * id * id * id * id * id * id * id ; id * id * id * copy * id * copy * id * id * id * id ; id * id * id * sw * id * sw * id * id * id * id ; id * id * id * copy * unshared * id * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id * id * id ; id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * id * id * id * unshared * id * id * id * id * id * id ; id * id * id * id * id * factor * id * id * id * id * id * id ; id * sw * id * id * sw * id * id * id * id * id ; id * id * id * id * id * over * id * id * id * id * id ; id * id * id * sw * id * sw * id * id * id ; id * id * id * id * gcd * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * when * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = id * sw[3, 0, 1, 2] * id ; copy * one * del * copy * id * id * id ; id * sw[2, 1, 0] * id * id * id * id ; gcd * id * copy * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * id * unshared * id * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# gcd(a, plus(power(a, k), m)) = gcd(a, m)
+rule unit_base : copy * id * id ; id * power * id ; id * plus ; gcd
+  = id * sw ; gcd * del
+
+# gcd(a, unit_at(a, k, m)) = one
+rule unit_apart : copy * id * id ; id * unit_at ; gcd
+  = one * del * del * del
+
+# when(unit_at(a, k, m), plus(m, one), gcd(a, plus(m, one)), w) = when(unit_at(a, k, m), plus(m, one), one, w)
+rule unit_known : copy * id * one * copy * one * id ; id * sw[1, 3, 2, 0] * id * id * id ; unit_at * id * id * copy * id * id ; id * sw[2, 0, 1] * id * id * id ; id * plus * id * plus * id ; id * id * gcd * id ; when
+  = id * id * one * copy * one * id ; id * id * sw[1, 2, 0] * id * id ; unit_at * plus * id * id ; when
+
+# when(unit_at(a, k, m), plus(m, one), when(gcd(a, plus(m, one)), one, y, z), w) = when(unit_at(a, k, m), plus(m, one), y, w)
+rule unit_open : sw * id * id * id * id ; one * one * id * copy * copy * one * id * id * id ; id * id * sw * sw[1, 2, 0] * id * id * id * id ; id * id * unit_at * copy * id * id * id * id * id ; sw[3, 0, 2, 1] * sw * id * id * id * id ; plus * id * id * id * plus * id * id * id ; id * id * id * gcd * id * id * id ; sw * sw * id * id * id ; id * id * when * id ; when
+  = id * id * sw[2, 0, 1] * id ; id * id * del * copy * one * id * id ; unit_at * plus * id * id ; when
+
+# when(gcd(a, plus(m, one)), one, when(gcd(order(a, plus(m, one)), k), order(a, plus(m, one)), y, z), w) = when(gcd(a, plus(m, one)), one, when(unit_at(a, k, m), plus(m, one), y, z), w)
+rule order_unit : one * one * copy * one * copy * one * id * id * id * id ; id * sw[1, 4, 0, 3, 2] * id * id * id * id * id * id ; id * id * plus * id * copy * copy * id * id * id * id * id ; id * id * id * sw[1, 3, 0, 2] * sw[2, 0, 1] * id * id * id ; id * gcd * id * plus * id * id * plus * id * id * id ; sw * id * id * sw * id * id * id * id ; id * id * order * id * order * id * id * id ; id * id * gcd * id * id * id * id ; id * id * when * id ; when
+  = one * copy * one * copy * one * id * id * id * id ; sw[1, 4, 0, 3, 2] * sw[2, 1, 0] * id * id * id ; id * plus * id * id * id * id * copy * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id * id ; gcd * id * unit_at * plus * id * id * id ; id * id * when * id ; when
+
+# when(gcd(a, plus(m, one)), one, when(unit_at(a, k, m), plus(m, one), y, z), when(gcd(order(a, plus(m, one)), k), order(a, plus(m, one)), y, z)) = when(gcd(order(a, plus(m, one)), k), order(a, plus(m, one)), y, z)
+rule order_here : one * one * copy * one * one * copy * one * copy * copy * copy ; id * sw[1, 5, 0, 3, 4, 2] * id * id * id * sw * sw * id ; id * id * plus * id * id * copy * copy * id * id * id * id * id * id * id ; id * id * id * id * id * sw[1, 3, 0, 5, 2, 4] * id * id * id * id * id ; id * gcd * id * id * copy * copy * unit_at * id * id * id * id * id * id ; id * id * sw[2, 0, 4, 1, 6, 5, 3] * sw * sw * id * id ; id * id * id * id * plus * id * copy * id * id * id * id * id * id * id ; sw * id * sw[3, 0, 2, 1] * sw[2, 4, 1, 0, 3] * id * id * id ; id * id * id * plus * when * id * plus * id * id * id ; id * id * order * id * order * id * id * id ; id * id * sw * sw * id * id ; id * id * id * gcd * id * id * id ; id * id * id * when ; when
+  = copy * one * copy * id * one * id * id ; id * sw[2, 1, 0] * sw * id * id * id ; id * plus * id * id * plus * id * id ; id * id * sw * id * id * id ; order * id * order * id * id ; gcd * id * id * id ; when
+
+# when(unit_at(a, m, m), plus(m, one), when(gcd(order(a, plus(m, one)), k), order(a, plus(m, one)), y, z), w) = when(unit_at(a, m, m), plus(m, one), when(unit_at(a, k, m), plus(m, one), y, z), w)
+rule order_in : one * one * copy * copy * one * id * id * id * id ; id * id * id * copy * id * copy * id * id * id * id * id ; id * id * sw * sw[1, 2, 3, 0] * id * id * id * id * id ; id * id * id * unit_at * copy * id * id * id * id * id * id ; sw[4, 0, 2, 1, 3] * sw * id * id * id * id * id ; plus * id * id * id * id * copy * id * id * id * id * id ; id * id * sw[3, 0, 1, 2] * id * id * id * id * id * id ; id * id * plus * id * id * plus * id * id * id * id ; id * order * id * order * id * id * id * id ; id * sw * sw * id * id * id ; id * id * gcd * id * id * id * id ; sw * id * id * id * id * id ; id * id * when * id ; when
+  = one * copy * one * copy * id * id * id * id ; sw * sw[2, 1, 0] * id * id * id * id * id ; id * id * id * id * id * copy * id * id * id * id ; id * sw[1, 4, 0, 3, 2] * id * id * id * id * id ; unit_at * id * id * id * copy * id * id * id * id ; id * sw[3, 0, 1, 5, 2, 4] * id * id * id ; id * plus * id * id * id * copy * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * unit_at * plus * id * id * id ; id * id * when * id ; when
+
+# when(unit_at(a, m, m), plus(m, one), when(gcd(order(a, plus(m, one)), m), order(a, plus(m, one)), y, z), w) = when(unit_at(a, m, m), plus(m, one), y, w)
+rule order_divides : one * one * one * copy * copy * id * id * id ; id * id * id * id * copy * id * copy * id * id * id ; id * id * sw[2, 0, 1] * sw[1, 2, 3, 0] * id * id * id ; id * id * id * id * unit_at * copy * id * id * id * id ; sw[5, 0, 2, 1, 4, 3] * sw * id * id * id ; plus * id * id * id * id * id * copy * id * id * id ; id * id * sw[4, 0, 1, 3, 2] * id * id * id * id ; id * id * plus * id * id * id * copy * id * id * id ; id * id * id * id * sw[2, 0, 3, 1] * id * id * id ; id * order * id * id * id * plus * id * id * id ; id * sw * id * id * id * id * id * id ; id * id * gcd * order * id * id * id ; sw * id * id * id * id * id ; id * id * when * id ; when
+  = id * sw[2, 0, 1] * id ; id * del * one * copy * id * id ; id * sw * id * id * id ; id * id * id * copy * id * id ; id * id * sw[1, 2, 0] * id * id ; unit_at * plus * id * id ; when
+
+# when(gcd(a, plus(m, one)), one, unit_at(a, totient(plus(m, one)), m), plus(m, one)) = plus(m, one)
+rule euler_unit : one * copy * one * one * one * copy ; id * id * sw[4, 1, 0, 2, 3] * id ; id * id * plus * id * id * id * copy ; id * id * id * id * sw[2, 0, 1] * id ; id * gcd * id * plus * id * copy ; sw * id * id * sw[1, 2, 0] ; id * id * id * totient * id * plus ; id * id * unit_at * id ; when
+  = del * id * one ; plus
+
+# when(gcd(a, plus(m, one)), one, when(unit_at(a, totient(plus(m, one)), m), plus(m, one), y, z), y) = y
+rule euler_asked : one * copy * one * one * copy * one * copy * id ; id * id * sw[3, 1, 0, 2] * sw * id * sw ; id * id * plus * id * id * id * copy * id * id * id ; id * id * id * id * sw[2, 0, 1] * id * id * id * id ; id * gcd * id * plus * id * copy * id * id * id ; sw * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * totient * id * plus * id * id * id ; id * id * unit_at * id * id * id * id ; id * id * when * id ; when
+  = del * del * id * del
+
+# when(unit_at(a, m, m), plus(m, one), when(unit_at(a, totient(plus(m, one)), m), plus(m, one), y, z), w) = when(unit_at(a, m, m), plus(m, one), y, w)
+rule euler_in : one * one * copy * one * copy * id * id * id ; id * sw * sw[2, 1, 0] * id * id * id * id ; id * id * id * id * id * id * copy * id * id * id ; id * id * sw[1, 4, 0, 3, 2] * id * id * id * id ; id * unit_at * id * id * id * copy * id * id * id ; sw[5, 0, 1, 3, 2, 4] * id * id * id * id ; plus * id * id * id * id * copy * id * id * id ; id * id * id * sw[2, 0, 1] * id * id * id * id ; id * id * id * plus * id * copy * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * totient * id * plus * id * id * id ; id * id * unit_at * id * id * id * id ; sw * id * id * id * id * id ; id * id * when * id ; when
+  = id * sw[2, 0, 1] * id ; id * del * one * copy * id * id ; id * sw * id * id * id ; id * id * id * copy * id * id ; id * id * sw[1, 2, 0] * id * id ; unit_at * plus * id * id ; when
+
+# when(unit_at(a, m, m), plus(m, one), when(gcd(order(a, plus(m, one)), totient(plus(m, one))), order(a, plus(m, one)), y, z), w) = when(unit_at(a, m, m), plus(m, one), y, w)
+rule order_total : one * one * one * one * copy * copy * id * id * id ; id * id * id * id * id * copy * id * copy * id * id * id ; id * id * sw[3, 0, 1, 2] * sw[1, 2, 3, 0] * id * id * id ; id * id * id * id * id * unit_at * copy * id * id * id * id ; sw[6, 0, 2, 1, 3, 5, 4] * sw * id * id * id ; plus * id * id * id * id * id * id * copy * id * id * id ; id * id * sw[5, 0, 1, 2, 4, 3] * id * id * id * id ; id * id * plus * id * id * id * id * copy * id * id * id ; id * id * id * sw[1, 4, 0, 2, 5, 3] * id * id * id ; id * order * id * plus * id * plus * id * id * id ; id * id * id * totient * order * id * id * id ; id * sw * id * id * id * id * id ; id * id * gcd * id * id * id * id ; sw * id * id * id * id * id ; id * id * when * id ; when
+  = id * sw[2, 0, 1] * id ; id * del * one * copy * id * id ; id * sw * id * id * id ; id * id * id * copy * id * id ; id * id * sw[1, 2, 0] * id * id ; unit_at * plus * id * id ; when
+
+# when(product(m, plus(j, one)), totient(plus(m, one)), y, z) = z
+rule not_twice : copy * id * one * one * id * id ; id * sw[1, 2, 0] * id * id * id ; id * plus * plus * id * id ; product * totient * id * id ; when
+  = del * del * del * id
+
+# when(k, one, y, when(product(m, when(k, one, one, plus(less(k), one))), totient(plus(m, one)), p, q)) = when(k, one, y, q)
+rule not_more : one * one * one * copy * one * id * one * copy * id * id ; id * id * sw * sw * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * copy * id * id * plus * id * id ; id * id * id * sw[2, 0, 4, 1, 3] * id * id * id * id ; id * id * id * id * id * id * id * less * id * totient * id * id ; id * sw * id * sw * sw * id * id * id * id ; id * id * id * id * id * id * plus * id * id * id * id ; id * id * sw[2, 1, 0] * id * id * id * id * id * id ; id * id * id * when * id * id * id * id ; sw * id * sw * id * id * id ; id * id * id * product * id * id * id ; id * id * id * when ; when
+  = id * sw[1, 2, 0] * id ; id * del * one * del * id * id ; when
+
+# when(k, one, y, when(product(m, k), totient(plus(m, one)), p, q)) = when(k, one, y, q)
+rule not_times : one * copy * id * copy * one * id * id ; sw * sw[1, 2, 0] * id * id * id * id ; id * id * id * product * plus * id * id ; id * id * id * id * totient * id * id ; id * id * id * when ; when
+  = id * sw[1, 2, 0] * id ; id * del * one * del * id * id ; when
+
+# when(x, y, product(x, z), w) = when(x, y, product(y, z), w)
+rule product_same : copy * id * id * id ; id * sw * id * id ; id * id * product * id ; when
+  = id * copy * id * id ; id * id * product * id ; when
+
+# product(gcd(x, m), over(m, gcd(x, m))) = m
+rule times_whole : copy * copy ; id * sw * id ; gcd * id * copy ; id * sw * id ; id * id * gcd ; id * over ; product
+  = del * id
+
+# when(inside(m), m, product(m, copies_in(m)), w) = when(inside(m), m, totient(plus(m, one)), w)
+rule times_known : copy * id ; inside * copy * id ; id * id * copy * id ; id * id * id * copies_in * id ; id * id * product * id ; when
+  = copy * one * id ; inside * copy * id * id ; id * id * plus * id ; id * id * totient * id ; when
+
+# when(inside(m), m, when(product(m, copies_in(m)), totient(plus(m, one)), p, q), w) = when(inside(m), m, p, w)
+rule times_ask : one * copy * id * id * id ; sw * id * id * id * id ; inside * id * copy * id * id * id ; id * sw * id * id * id * id ; id * id * id * copy * id * id * id ; id * id * sw * id * id * id * id ; id * id * id * id * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * copies_in * plus * id * id * id ; id * id * product * totient * id * id * id ; id * id * when * id ; when
+  = id * sw * id ; copy * del * id * id ; inside * id * id * id ; when
+
+# when(inside(m), m, when(p, q, y, when(product(m, copies_in(m)), totient(plus(m, one)), z, u)), w) = when(inside(m), m, when(p, q, y, z), w)
+rule times_put : one * copy * id * id * id * id * id * id ; sw * id * id * id * id * id * id * id ; inside * id * copy * id * id * id * id * id * id ; id * sw * sw * id * id * id * id * id ; id * id * id * id * copy * id * id * id * id * id ; id * id * sw[2, 1, 0] * sw * id * id * id * id ; id * id * id * id * id * id * copy * id * id * id * id ; id * id * sw * sw[1, 2, 3, 0] * id * id * id * id ; id * id * id * id * id * copies_in * plus * id * id * id * id ; id * id * id * sw * id * id * id * id * id * id ; id * id * id * id * product * totient * id * id * id * id ; id * id * id * id * sw[2, 0, 1] * id * id * id ; id * id * id * id * id * when * id ; id * id * when * id ; when
+  = id * sw[4, 0, 1, 2, 3] * id ; copy * del * when * id ; inside * id * id * id ; when
+
+# when(inside(m), m, when(copies_in(m), one, y, when(product(m, copies_in(m)), totient(plus(m, one)), y, p)), w) = when(inside(m), m, y, w)
+rule times_both : one * one * copy * copy * id * id ; id * sw * id * id * id * id * id ; id * inside * id * copy * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * id * id * id * copy * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * id * id * copies_in * id * copy * id * id * id * id ; id * id * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * id * copy * id * id * id ; sw * id * id * id * sw[1, 2, 3, 0] * id * id * id ; id * id * id * id * id * id * copies_in * plus * id * id * id ; id * sw * id * sw * id * id * id * id * id ; id * id * id * id * id * product * totient * id * id * id ; id * id * id * id * id * when * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = id * sw * id ; copy * del * id * id ; inside * id * id * id ; when
+
+# when(inside(m), m, when(copies_in(m), one, y, p), w) = when(inside(m), m, y, w)
+rule total_once : one * copy * id * id * id ; sw * id * id * id * id ; inside * id * copy * id * id * id ; id * sw * id * id * id * id ; id * id * id * copies_in * id * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = id * sw * id ; copy * del * id * id ; inside * id * id * id ; when
+
+# when(k, one, when(product(m, k), m, y, z), y) = y
+rule once_is : one * copy * copy * copy * id ; sw * sw * id * id * sw ; id * id * product * id * id * id * id ; id * id * when * id ; when
+  = del * del * id * del
+
+# when(inside(m), m, when(product(m, copies_in(m)), m, y, z), w) = when(inside(m), m, when(totient(plus(m, one)), m, y, z), w)
+rule times_asked : copy * id * id * id ; inside * copy * id * id * id ; id * id * copy * id * id * id ; id * id * id * copy * id * id * id ; id * id * id * copies_in * id * id * id * id ; id * id * product * id * id * id * id ; id * id * when * id ; when
+  = one * copy * id * id * id ; sw * id * id * id * id ; inside * id * copy * id * id * id ; id * sw * id * id * id * id ; id * id * id * copy * id * id * id ; id * id * sw * id * id * id * id ; id * id * plus * id * id * id * id ; id * id * totient * id * id * id * id ; id * id * when * id ; when
+
+# when(inside(m), m, when(product(m, copies_in(m)), m, y, z), w) = when(inside(m), m, when(copies_in(m), one, when(product(m, copies_in(m)), m, y, z), y), w)
+rule once_put : copy * id * id * id ; inside * copy * id * id * id ; id * id * copy * id * id * id ; id * id * id * copy * id * id * id ; id * id * id * copies_in * id * id * id * id ; id * id * product * id * id * id * id ; id * id * when * id ; when
+  = one * copy * copy * id * id ; sw * id * id * sw * id ; inside * id * copy * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * id * id * copies_in * copy * id * id * id * id ; id * id * id * id * id * copy * id * id * id * id ; id * id * id * id * id * copies_in * id * id * id * id * id ; id * sw * id * id * id * id * id * id * id * id ; id * id * id * id * product * id * id * id * id * id ; id * id * id * id * when * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# when(inside(m), m, when(totient(plus(m, one)), m, y, z), w) = when(inside(m), m, y, w)
+rule total_is : one * copy * id * id * id ; sw * id * id * id * id ; inside * id * copy * id * id * id ; id * sw * id * id * id * id ; id * id * id * copy * id * id * id ; id * id * sw * id * id * id * id ; id * id * plus * id * id * id * id ; id * id * totient * id * id * id * id ; id * id * when * id ; when
+  = id * sw * id ; copy * del * id * id ; inside * id * id * id ; when
+
+# when(inside(m), m, factor(plus(m, one)), plus(m, one)) = plus(m, one)
+rule total_full : one * copy * one ; sw * id * id ; inside * id * copy * id ; id * sw * id * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * plus * plus ; id * id * factor * id ; when
+  = id * one ; plus
+
+# when(x, m, when(gcd(x, t), c, y, z), w) = when(x, m, when(gcd(m, t), c, y, z), w)
+rule full_left : copy * id * id * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * gcd * id * id * id * id ; id * id * when * id ; when
+  = id * copy * id * id * id * id * id ; id * id * gcd * id * id * id * id ; id * id * when * id ; when
+
+# when(x, m, when(c, x, y, z), w) = when(x, m, when(c, m, y, z), w)
+rule full_right : copy * id * id * id * id * id ; id * sw[1, 2, 0] * id * id * id ; id * id * when * id ; when
+  = id * copy * id * id * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# when(x, m, when(gcd(x, t), x, y, z), w) = when(x, m, when(gcd(m, t), m, y, z), w)
+rule full_same : copy * id * id * id * id * id ; id * sw * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * gcd * id * id * id * id ; id * id * when * id ; when
+  = id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * gcd * id * id * id * id ; id * id * when * id ; when
+
+# when(x, m, when(gcd(x, totient(plus(m, one))), x, factor(plus(m, one)), plus(m, one)), plus(m, one)) = plus(m, one)
+rule order_full_at : one * one * one * copy * one * copy ; id * sw[2, 0, 1] * sw * sw ; id * id * id * id * id * copy * copy * id ; sw[1, 7, 0, 2, 5, 3, 4, 6] * id * id ; id * plus * id * id * id * id * id * copy * id ; id * id * sw[1, 5, 0, 2, 4, 3] * sw ; id * totient * id * plus * id * id * id * id * copy ; id * sw * id * sw[1, 4, 0, 3, 5, 2] ; id * gcd * factor * id * plus * id * plus ; id * id * sw * id * id * id ; id * when * id * id ; id * sw * id ; when
+  = del * id * one ; plus
+
+# when(unit_at(a, m, m), plus(m, one), when(order(a, plus(m, one)), m, factor(plus(m, one)), plus(m, one)), plus(m, one)) = plus(m, one)
+rule order_full : one * one * one * one * one * copy * copy ; id * id * id * id * id * sw * id * id ; id * id * id * id * id * id * id * id * copy ; id * id * id * id * sw * sw[3, 0, 1, 2] ; id * id * id * id * id * id * copy * unit_at ; sw[6, 0, 1, 2, 4, 3, 5] * sw ; plus * id * id * id * id * id * id * copy ; id * id * sw[1, 5, 0, 2, 4, 3] * id ; id * id * id * plus * id * id * id * copy ; id * sw[1, 2, 0] * sw * id * sw ; id * order * id * id * id * id * copy * id ; id * id * sw[1, 4, 0, 2, 6, 3, 5] ; id * id * id * plus * id * id * id * copy ; id * id * id * id * sw[1, 3, 0, 4, 2] ; id * id * id * factor * id * plus * plus ; id * sw * sw * id * id ; id * id * when * id ; sw * id * id ; when
+  = del * id * one ; plus
+
+# when(unshared(x, m), one, gcd(x, m), v) = when(unshared(x, m), one, m, v)
+rule rest_one : copy * one * copy * id ; id * sw[2, 1, 0] * id * id ; unshared * id * gcd * id ; when
+  = id * one * copy * id ; id * sw * id * id ; unshared * id * id * id ; when
+
+# when(unshared(x, m), one, when(gcd(x, m), m, y, z), v) = when(unshared(x, m), one, y, v)
+rule rest_asked : one * copy * copy * id * id * id ; id * id * sw * id * id * id * id ; id * unshared * id * copy * id * id * id ; sw * id * id * id * id * id * id ; id * id * gcd * id * id * id * id ; id * id * when * id ; when
+  = id * id * sw * id ; unshared * one * del * id * id ; when
+
+# when(gcd(x, m), x, when(x, m, y, z), w) = when(gcd(x, m), x, when(gcd(x, m), m, y, z), w)
+rule rest_turned : copy * copy * id * id * id ; id * sw * id * id * id * id ; gcd * copy * id * id * id * id ; id * id * when * id ; when
+  = copy * copy * id * id * id ; id * sw * id * id * id * id ; gcd * copy * copy * id * id * id ; id * id * gcd * id * id * id * id ; id * id * when * id ; when
+
+# when(gcd(x, m), x, when(unshared(x, m), one, when(x, m, y, z), v), w) = when(gcd(x, m), x, when(unshared(x, m), one, when(gcd(x, m), m, y, z), v), w)
+rule rest_in : one * copy * copy * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * gcd * copy * copy * id * id * id * id ; sw * id * id * id * id * id * id * id * id ; id * id * id * copy * id * id * id * id * id * id ; id * sw * id * sw * id * id * id * id * id ; id * id * id * unshared * when * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = one * copy * copy * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * gcd * copy * copy * id * id * id * id ; sw * id * id * id * id * id * id * id * id ; id * id * id * copy * id * copy * id * id * id * id ; id * sw * id * sw * id * id * id * id * id * id ; id * id * id * unshared * gcd * id * id * id * id * id ; id * id * id * id * when * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# when(gcd(x, m), x, when(unshared(x, m), one, when(x, m, y, z), v), w) = when(gcd(x, m), x, when(unshared(x, m), one, y, v), w)
+rule rest_known : one * copy * copy * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * gcd * copy * copy * id * id * id * id ; sw * id * id * id * id * id * id * id * id ; id * id * id * copy * id * id * id * id * id * id ; id * sw * id * sw * id * id * id * id * id ; id * id * id * unshared * when * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = id * sw[2, 0, 1] * id * id ; copy * one * del * copy * id * id * id ; id * sw[2, 1, 0] * id * id * id * id ; gcd * id * copy * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * id * unshared * id * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# when(unshared(x, m), one, z, gcd(factor(unshared(x, m)), m)) = when(unshared(x, m), one, z, factor(unshared(x, m)))
+rule suspect_divides : one * copy * copy * id ; id * id * sw * id * id ; id * unshared * id * copy * id ; sw * id * id * sw ; id * id * unshared * id * id ; id * id * factor * id * id ; id * id * sw * id ; id * id * id * gcd ; when
+  = one * copy * copy * id ; sw[1, 3, 0, 5, 2, 4] ; unshared * id * id * unshared ; id * id * id * factor ; when
+
+# when(p, q, y, when(when(p, q, y, x), c, v, z)) = when(p, q, y, when(x, c, v, z))
+rule else_put : copy * copy * copy * id * id * id * id ; id * sw[1, 3, 0, 2] * id * id * id * id * id ; id * id * id * when * id * id * id ; id * id * id * when ; when
+  = id * id * id * when ; when
+
+# when(unshared(x, m), one, z, when(gcd(factor(unshared(x, m)), m), one, p, q)) = when(unshared(x, m), one, z, q)
+rule suspect_asked : one * one * copy * copy * id * id * id ; id * id * id * sw * id * id * id * id ; id * id * unshared * id * copy * id * id * id ; id * sw * id * id * sw * id * id ; id * id * id * unshared * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * id * id * factor * id * id * id ; sw * sw * id * id * id * id ; id * id * id * id * gcd * id * id ; id * id * id * sw * id * id ; id * id * id * when ; when
+  = id * id * sw * id ; unshared * one * del * id * id ; when
+
+# when(unshared(x, m), one, when(gcd(factor(unshared(x, m)), m), one, y, when(gcd(x, over(m, factor(unshared(x, m)))), x, z, y)), when(gcd(x, over(m, factor(unshared(x, m)))), x, z, y)) = when(gcd(factor(unshared(x, m)), m), one, y, when(gcd(x, over(m, factor(unshared(x, m)))), x, z, y))
+rule two_cases : one * one * copy * copy * copy * copy ; id * id * sw * id * id * id * id * id * id ; id * id * copy * unshared * copy * id * copy * id * id ; id * id * sw * sw * id * id * id * sw * id ; id * id * copy * unshared * id * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id * id * id ; id * id * id * copy * factor * id * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 3, 0] * id * id * id * id * id * id * id * id ; id * id * id * copy * gcd * id * id * id * copy * id * id * id * id * id ; id * id * id * id * sw * sw * sw * sw * id * id * id * id ; id * id * id * id * id * copy * id * unshared * id * id * copy * id * id * id * id ; id * id * sw[3, 0, 2, 1] * sw[1, 2, 3, 0] * id * sw * id * id * id * id ; id * id * id * id * id * id * id * factor * id * copy * id * id * id * id * id * id * id ; id * id * id * sw * sw * sw * sw[1, 2, 0] * id * id * sw * sw ; id * id * id * id * id * id * id * over * id * id * unshared * id * id * id * id * id ; id * id * sw * sw * sw * sw * sw[2, 3, 1, 0] * id * id ; id * id * id * id * id * gcd * id * id * id * id * id * id * factor * id * id ; id * id * sw[2, 0, 1] * sw[2, 0, 1] * sw[1, 2, 0] * id * id * id * id ; id * id * id * id * id * id * when * id * over * id * id ; id * sw[1, 2, 0] * sw[1, 2, 0] * sw * id * id ; id * id * when * gcd * id * id * id ; id * id * id * when ; sw * id * id ; when
+  = one * copy * copy * copy * id ; id * id * sw * id * id * sw ; id * unshared * copy * copy * id * id * id ; id * id * id * sw * id * id * id * id ; id * factor * id * id * copy * copy * id * id * id ; id * id * sw * sw[2, 0, 3, 1] * id * id * id ; id * gcd * id * id * unshared * id * id * id * id ; id * id * id * id * factor * id * id * id * id ; sw * id * id * id * id * id * id * id ; id * id * id * over * id * id * id * id ; id * id * id * id * sw * id * id ; id * id * gcd * id * id * id * id ; id * id * sw * id * id * id ; id * id * id * when ; when
+
+# when(gcd(x, m), x, when(gcd(factor(unshared(x, m)), m), one, y, when(gcd(x, over(m, factor(unshared(x, m)))), x, z, y)), z) = when(gcd(x, m), x, when(unshared(x, m), one, when(gcd(factor(unshared(x, m)), m), one, y, when(gcd(x, over(m, factor(unshared(x, m)))), x, z, y)), z), z)
+rule other_case : one * copy * copy * copy * copy ; id * id * sw * id * id * sw * id ; id * gcd * copy * copy * id * id * id * id ; sw * id * id * id * id * id * id * id * id ; id * id * id * copy * id * copy * id * id * id * id ; id * id * id * id * sw * id * id * id * id * id * id ; id * id * id * unshared * copy * id * copy * id * id * id * id ; id * id * id * sw * sw * id * id * id * id * id * id ; id * id * id * id * factor * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id * id ; id * id * id * id * gcd * id * id * unshared * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id * id ; id * id * id * id * id * id * id * factor * id * id * id * id ; id * sw * sw * id * sw * id * id * id * id ; id * id * id * id * id * over * id * id * id * id * id ; id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * gcd * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * when * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = one * one * copy * copy * copy * copy ; id * id * sw * id * id * id * sw * id ; id * id * copy * gcd * copy * id * id * id * copy ; id * sw * id * sw * id * id * id * id * id * id ; id * id * id * copy * id * id * copy * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id * id * id * id * id ; id * id * id * unshared * copy * id * id * copy * id * id * id * id * id ; id * id * id * sw[2, 0, 3, 1] * id * id * id * id * id * id * id * id ; id * id * id * copy * id * id * unshared * id * copy * id * id * id * id * id ; id * id * id * id * sw * id * id * id * sw * id * id * id * id * id ; id * id * id * id * id * copy * id * factor * id * id * id * id * id * id * id * id ; id * id * id * id * id * sw[1, 2, 3, 4, 0] * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * gcd * unshared * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * factor * id * id * id * id * id * id ; sw * id * sw * sw[1, 2, 0] * sw * id * id * id * id * id ; id * id * id * id * id * id * id * id * over * id * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * sw * id * id * id * id * id ; id * id * id * id * id * id * gcd * id * id * id * id * id * id ; id * id * sw[2, 1, 0] * id * sw[2, 0, 1] * id * id * id * id ; id * id * id * id * id * id * id * when * id * id ; id * sw * id * sw * id * id * id * id ; id * id * id * id * when * id * id ; sw * sw * id * id * id ; id * id * when * id ; when
+
+# when(unit_at(a, m, m), plus(m, one), when(unshared(order(a, plus(m, one)), m), one, factor(plus(m, one)), plus(m, one)), plus(m, one)) = plus(m, one)
+rule full_case : one * one * one * one * one * copy * one * copy ; id * id * id * id * id * sw * sw[1, 2, 0] ; id * id * id * id * id * id * id * id * copy * id ; sw * id * id * id * id * sw[3, 0, 1, 2] * id ; id * id * id * id * id * id * copy * unit_at * id ; id * sw[5, 0, 1, 2, 4, 3] * sw * id ; id * plus * id * id * id * id * id * copy * id ; id * id * sw[5, 0, 2, 1, 4, 3] * sw ; id * id * plus * id * id * id * id * id * copy ; id * id * sw * sw * sw[2, 0, 3, 1] ; id * id * order * id * id * id * id * copy * id ; sw * sw * sw[1, 3, 0, 2] * id * id ; id * id * id * unshared * plus * id * copy * id ; id * id * id * id * id * sw * id * id ; id * id * id * id * factor * plus * plus ; id * sw[1, 2, 0] * id * id * id ; id * id * when * id ; sw * id * id ; when
+  = del * id * one ; plus
+
+# when(s, n, when(r, e, when(p, q, y, when(u, v, n, y)), n), n) = when(p, q, when(s, n, when(r, e, y, n), n), when(u, v, n, when(s, n, when(r, e, y, n), n)))
+rule pulled : id * sw * id * id * id * id * id * id ; id * id * copy * id * id * id * copy * id * id ; id * sw * sw[1, 2, 0] * id * id * sw[1, 2, 0] ; id * id * id * id * id * copy * id * id * id * id * id ; id * id * id * id * id * sw[1, 2, 3, 4, 5, 0] * id ; id * id * id * id * id * copy * id * id * when ; id * id * id * id * sw * sw[1, 2, 3, 0] ; id * id * id * id * id * when * id ; id * id * id * id * sw * id ; id * id * when * id ; when
+  = id * id * id * id * id * sw * id * id ; copy * copy * copy * copy * id * copy * id * id * id ; id * sw * sw[1, 3, 0, 6, 2, 5, 4] * sw[1, 2, 0] * id ; id * id * id * id * id * copy * id * id * id * id * id * id * id * id ; id * id * id * id * id * sw[2, 0, 1] * id * id * sw * id * id * id ; id * id * id * when * copy * id * id * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * sw * id * id * id * id * id ; when * id * copy * id * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id * id ; id * id * id * id * copy * id * id * id * id * id * id ; id * sw * id * id * sw[2, 1, 3, 4, 0] * id * id ; id * id * id * id * id * id * id * id * id * copy * id * id ; id * id * sw * sw * sw[2, 0, 1] * sw[2, 0, 1] * id ; id * id * id * id * id * id * id * when * id * id ; id * sw[1, 3, 0, 5, 2, 4] * id * id * id ; id * id * id * id * id * when * id ; sw * id * sw[1, 3, 0, 2] ; id * id * id * when ; id * sw * id ; when
+
+# when(unit_at(a, m, m), plus(m, one), when(gcd(suspect(a, m), m), one, factor(plus(m, one)), when(gcd(order(a, plus(m, one)), over(m, suspect(a, m))), order(a, plus(m, one)), plus(m, one), factor(plus(m, one)))), plus(m, one)) = plus(m, one)
+rule lucas_order : one * one * one * one * one * one * one * one * copy * copy ; id * id * id * id * id * id * id * id * sw * sw ; id * id * id * id * id * id * id * id * copy * id * copy * id ; id * sw * id * id * id * id * id * sw[4, 1, 0, 2, 5, 3] ; id * id * id * id * id * id * id * id * copy * copy * id * unit_at ; id * id * sw[1, 6, 0, 2, 3, 4, 5] * sw[1, 2, 3, 4, 0] ; id * id * id * plus * id * id * id * id * id * copy * id * id * copy ; id * sw * id * sw * id * id * id * sw * sw * id * id ; id * id * id * id * id * id * id * id * id * id * id * id * suspect * copy ; id * id * sw[1, 2, 0] * id * id * sw * id * id * sw[3, 0, 1, 2] ; id * id * id * id * id * id * id * id * id * id * id * copy * id * gcd ; id * id * id * id * sw[7, 0, 2, 1, 3, 5, 4, 6] * sw * id ; id * id * id * id * plus * id * id * id * id * id * id * id * copy * id ; id * id * id * id * id * id * sw[1, 2, 6, 0, 3, 4, 5] * sw ; id * id * id * id * factor * id * id * id * plus * id * id * id * id * copy ; id * sw * sw * id * sw * id * id * sw * sw[1, 2, 0] ; id * id * id * id * id * id * id * order * id * id * id * id * copy * id ; id * id * sw * id * sw * id * sw * sw[1, 3, 0, 2] * id ; id * id * id * id * id * id * id * id * id * id * id * copy * suspect * id ; id * id * id * sw[2, 8, 0, 1, 5, 4, 3, 7, 10, 6, 11, 9] ; id * id * id * id * plus * id * id * id * id * over * id * id * copy ; sw * id * id * id * sw[1, 7, 0, 2, 4, 3, 6, 5] * id ; id * id * id * order * id * plus * gcd * id * id * id * copy ; id * id * id * id * id * sw * sw[1, 3, 0, 4, 2] ; id * id * id * id * id * id * id * id * plus * plus ; id * id * id * sw * id * sw * id * id ; id * id * id * id * id * id * id * id * factor * id ; id * id * sw * sw[2, 1, 0] * id * id * id ; id * id * id * id * id * when * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * when * id ; sw * id * id ; when
+  = del * id * one ; plus
+
+# when(unit_at(a, m, m), plus(m, one), when(gcd(suspect(a, m), m), one, factor(plus(m, one)), when(unit_at(a, over(m, suspect(a, m)), m), plus(m, one), plus(m, one), factor(plus(m, one)))), plus(m, one)) = plus(m, one)
+rule lucas_test : one * one * one * one * one * one * one * copy * copy ; id * id * id * id * id * id * id * sw * id * id ; id * id * id * id * id * id * id * copy * id * id * copy ; id * id * id * sw * id * id * id * id * sw[3, 0, 1, 2] ; id * id * id * id * id * id * id * id * copy * copy * unit_at ; id * id * id * id * sw[6, 0, 1, 2, 4, 3, 5] * id * id ; id * id * id * id * plus * id * id * id * id * id * copy * id ; id * id * id * id * id * id * id * id * id * sw * id * id ; id * id * id * id * id * id * id * id * suspect * id * copy * id ; id * id * id * sw[1, 2, 0] * id * id * id * sw[1, 2, 0] * id ; id * id * id * id * id * id * id * id * gcd * copy * id * id ; id * id * id * id * id * sw[4, 0, 1, 2, 3] * sw[2, 1, 0] ; id * id * id * id * id * plus * id * id * id * id * id * copy ; id * id * id * id * id * factor * id * id * id * id * id * id * copy ; id * id * sw * id * id * id * sw * id * sw * id * id ; id * id * id * id * id * id * id * id * id * id * id * suspect * copy ; id * sw * sw[2, 1, 0] * sw * sw * id * id * sw ; id * id * id * id * id * id * id * id * id * id * over * copy * id ; id * id * sw * sw[2, 0, 7, 1, 4, 3, 5, 6] * sw ; id * id * id * id * id * id * plus * id * id * unit_at * copy ; id * id * id * sw[1, 7, 0, 2, 3, 4, 6, 5] * id ; id * id * id * id * plus * id * id * id * id * id * copy ; sw * id * id * id * sw[2, 1, 5, 0, 3, 6, 4] ; id * id * id * id * id * id * id * plus * id * plus ; id * id * id * id * sw * id * sw * id ; id * id * id * id * id * id * id * id * factor * id ; id * id * sw[1, 2, 0] * sw[2, 1, 0] * id * id ; id * id * id * id * id * when * id ; id * sw[2, 1, 0] * id * id * id ; id * id * when * id ; sw * id * id ; when
+  = del * id * one ; plus

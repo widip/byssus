@@ -1,0 +1,91 @@
+import primes.spread.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.prime_after : prime_after ; copy = copy * copy ; sw[0, 2, 1, 3] ; prime_after * prime_after
+rule drop.prime_after : prime_after ; del = del * del
+rule dup.share : share ; copy = copy * copy ; sw[0, 2, 1, 3] ; share * share
+rule drop.share : share ; del = del * del
+
+# factor(prime_between(power(two, k))) = plus(power(two, k), prime_above(power(two, k)))
+rule bits_start : two * id ; power ; prime_between ; factor
+  = two * two * copy ; id * sw * id ; power * power ; id * prime_above ; plus
+
+# plus(factor(prime_between(power(two, k))), prime_below(power(two, k))) = plus(power(two, plus(k, one)), one)
+rule bits_end : two * copy * two ; id * id * sw ; power * power ; prime_between * prime_below ; factor * id ; plus
+  = two * id * one * one ; id * plus * id ; power * id ; plus
+
+# prime_after(q, n) = plus(one, product(q, share(q, n)))
+rule prime_after_is : prime_after
+  = one * copy * id ; id * id * share ; id * product ; plus
+
+# less(prime_after(q, n)) = product(q, share(q, n))
+rule one_less : prime_after ; less
+  = copy * id ; id * share ; product
+
+# gcd(q, less(prime_after(q, n))) = q
+rule after_one : copy * id ; id * prime_after ; id * less ; gcd
+  = id * del
+
+# factor(prime_after(q, n)) = prime_after(q, n)
+rule prime_is : prime_after ; factor
+  = prime_after
+
+# when(gcd(a, prime_after(q, n)), one, gcd(prime_after(q, n), plus(power(a, less(prime_after(q, n))), less(prime_after(q, n)))), prime_after(q, n)) = prime_after(q, n)
+rule fermat_after : one * copy * copy * copy ; id * id * id * id * sw * id ; id * id * id * prime_after * copy * copy ; id * id * sw * id * sw * id ; id * gcd * id * prime_after * copy * copy ; sw * sw * id * sw * id ; id * id * id * id * prime_after * copy * copy ; id * id * id * id * id * id * sw * id ; id * id * id * id * less * prime_after * prime_after ; id * id * id * power * less * id ; id * id * id * plus * id ; id * id * gcd * id ; when
+  = del * prime_after
+
+# when(gcd(a, prime_after(q, n)), one, gcd(prime_after(q, n), plus(power(power(a, share(q, n)), q), less(prime_after(q, n)))), prime_after(q, n)) = prime_after(q, n)
+rule root_of_one : one * copy * copy * copy ; id * id * id * id * sw * id ; id * id * id * prime_after * copy * copy ; id * id * sw * id * sw * id ; id * gcd * id * prime_after * copy * copy ; sw * sw * id * sw * id ; id * id * id * id * share * copy * copy ; id * id * id * power * id * copy * id * id ; id * id * id * id * id * id * sw * id ; id * id * id * power * prime_after * prime_after ; id * id * id * id * less * id ; id * id * id * plus * id ; id * id * gcd * id ; when
+  = del * prime_after
+
+# gcd(primorial(n), primorial(plus(n, one))) = primorial(n)
+rule primorial_step : copy * one ; primorial * plus ; id * primorial ; gcd
+  = primorial
+
+# gcd(gcd(primorial(n), primorial(m)), primorial(plus(m, one))) = gcd(primorial(n), primorial(m))
+rule chain : primorial * copy * one ; id * primorial * plus ; gcd * primorial ; gcd
+  = primorial * primorial ; gcd
+
+# when(x, y, gcd(x, c), w) = when(x, y, gcd(y, c), w)
+rule gcd_use : copy * id * id * id ; id * sw * id * id ; id * id * gcd * id ; when
+  = id * copy * id * id ; id * id * gcd * id ; when
+
+# when(gcd(primorial(n), primorial(m)), primorial(n), gcd(primorial(n), primorial(plus(m, one))), w) = when(gcd(primorial(n), primorial(m)), primorial(n), primorial(n), w)
+rule chain_known : copy * copy * one * id ; id * sw * id * id * id ; primorial * primorial * copy * plus * id ; gcd * primorial * primorial * primorial * id ; id * id * gcd * id ; when
+  = copy * primorial * id ; id * sw * id ; primorial * id * copy * id ; gcd * primorial * primorial * id ; when
+
+# at(up_to(n), one) = primorial(n)
+rule up_to_first : up_to * one ; at
+  = primorial
+
+# when(at(up_to(n), k), primorial(n), at(up_to(n), plus(k, one)), w) = when(at(up_to(n), k), primorial(n), primorial(n), w)
+rule up_to_step : copy * copy * one * id ; id * sw * id * id * id ; up_to * id * copy * plus * id ; at * primorial * up_to * id * id ; id * id * at * id ; when
+  = copy * id * id ; id * sw * id ; up_to * id * copy * id ; at * primorial * primorial * id ; when
+
+# at(up_to(n), last(up_to(n), primorial(n))) = primorial(n)
+rule up_to_last : copy ; up_to * copy ; id * up_to * primorial ; id * last ; at
+  = primorial
+
+# at(up_to(n), plus(last(up_to(n), primorial(n)), one)) = primorial(n)
+rule up_to_next : one * copy ; sw * id ; up_to * id * copy ; id * sw * id ; id * up_to * id * primorial ; id * id * sw ; id * last * id ; id * plus ; at
+  = primorial
+
+# at(up_to(n), k) = primorial(n)
+rule up_to_all : up_to * id ; at
+  = primorial * del
+
+# gcd(primorial(n), primorial(plus(n, k))) = primorial(n)
+rule primorial_divides : copy * id ; primorial * plus ; id * primorial ; gcd
+  = primorial * del
+
+# primorial(factor(n)) = product(primorial(less(factor(n))), factor(n))
+rule primorial_prime : factor ; primorial
+  = copy ; factor * factor ; less * id ; primorial * id ; product
+
+# gcd(factor(n), primorial(factor(n))) = factor(n)
+rule prime_in_first : copy ; factor * factor ; id * primorial ; gcd
+  = factor
+
+# gcd(factor(n), primorial(plus(factor(n), k))) = factor(n)
+rule prime_in : copy * id ; factor * factor * id ; id * plus ; id * primorial ; gcd
+  = factor * del

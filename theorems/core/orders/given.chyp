@@ -4,6 +4,8 @@
 # "if A then X = Y" is when(A, all, X, Y) = Y, with the box of logic/when. Every P is a partial order. chain.of(P) is any where every two things can be
 # compared, and dual(P) is P read from above. order.of(L) is the order of a lattice.
 #   left.map(G, X) and right.map(G, Y)      an adjunction between two orders, left.side(G) and right.side(G): left.map(G, X) is at most Y exactly when X is at most right.map(G, Y)
+#   flipped(G)                              the same one with both orders read from above, where the two maps change places (mathlib: GaloisConnection.dual)
+# So each theorem about left.map is one about right.map, and each about joins is one about meets.
 #
 # Why no law is false for a P that is no order: there P is "X is Y", and chain.of(P) is one fixed chain. For a G that is no such thing, the maps change
 # nothing, and both orders are "X is Y".
@@ -15,9 +17,12 @@ gen chain.of : 1 -> 1
 gen dual : 1 -> 1
 gen order.of : 1 -> 1
 gen left.side : 1 -> 1
-gen right.side : 1 -> 1
 gen left.map : 2 -> 1
-gen right.map : 2 -> 1
+gen flipped : 1 -> 1
+# right.side(x) = dual(left.side(flipped(x)))
+def right.side = flipped ; left.side ; dual
+# right.map(x, y) = left.map(flipped(x), y)
+def right.map = flipped * id ; left.map
 
 # ------------------------------------------------------------ axioms
 # at.most(x, y, y) = all
@@ -30,13 +35,18 @@ rule below_both : all * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id 
 rule chain_all : copy * copy * copy ; id * sw * sw[1, 2, 0] ; chain.of * id * chain.of * id * id * id ; id * id * sw * id * id ; at.most * at.most ; or = all * del * del * del
 # at.most(dual(x), y, z) = at.most(x, z, y)
 rule below_dual : dual * id * id ; at.most = id * sw ; at.most
+# from above, a chain is a chain
+# chain.of(dual(chain.of(x))) = dual(chain.of(x))
+rule chain_dual : chain.of ; dual ; chain.of = chain.of ; dual
 # at.most(right.side(x), left.map(x, y), z) = at.most(left.side(x), y, right.map(x, z))
 rule left_right : copy * id * id ; right.side * left.map * id ; at.most = copy * id * id ; id * sw * id ; left.side * id * right.map ; at.most
-# the join is the least thing above both, and the meet the largest below both
+# flipped(flipped(x)) = x
+rule flipped_twice : flipped ; flipped = id
+# the join is the least thing above both
 # at.most(order.of(x), with(join.of(x), y, z), w) = and(at.most(order.of(x), y, w), at.most(order.of(x), z, w))
 rule below_join : copy * id * id * id ; order.of * join.of * id * id * id ; id * with * id ; at.most = copy * id * id * copy ; id * sw * sw * id ; order.of * id * order.of * id * id * id ; id * id * sw * id * id ; at.most * at.most ; and
-# at.most(order.of(x), w, with(meet.of(x), y, z)) = and(at.most(order.of(x), w, y), at.most(order.of(x), w, z))
-rule below_meet : copy * id * id * id ; id * sw * id * id ; order.of * id * meet.of * id * id ; id * id * with ; at.most = copy * copy * id * id ; id * sw * sw * id ; order.of * id * order.of * id * id * id ; id * id * sw * id * id ; at.most * at.most ; and
+# order.of(opposite(x)) = dual(order.of(x))
+rule order_opposite : opposite ; order.of = order.of ; dual
 
 # ------------------------------------------------------------ values can be copied and erased
 rule dup.at.most : at.most ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; at.most * at.most
@@ -49,9 +59,7 @@ rule dup.order.of : order.of ; copy = copy ; order.of * order.of
 rule drop.order.of : order.of ; del = del
 rule dup.left.side : left.side ; copy = copy ; left.side * left.side
 rule drop.left.side : left.side ; del = del
-rule dup.right.side : right.side ; copy = copy ; right.side * right.side
-rule drop.right.side : right.side ; del = del
 rule dup.left.map : left.map ; copy = copy * copy ; sw[0, 2, 1, 3] ; left.map * left.map
 rule drop.left.map : left.map ; del = del * del
-rule dup.right.map : right.map ; copy = copy * copy ; sw[0, 2, 1, 3] ; right.map * right.map
-rule drop.right.map : right.map ; del = del * del
+rule dup.flipped : flipped ; copy = copy ; flipped * flipped
+rule drop.flipped : flipped ; del = del

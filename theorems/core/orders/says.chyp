@@ -1,5 +1,15 @@
 import core.orders.given
 
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.right.side : right.side ; copy = copy ; right.side * right.side
+rule drop.right.side : right.side ; del = del
+rule dup.right.map : right.map ; copy = copy * copy ; sw[0, 2, 1, 3] ; right.map * right.map
+rule drop.right.map : right.map ; del = del * del
+
+# at.most(dual(dual(x)), y, z) = at.most(x, y, z)
+rule dual_twice : dual * id * id ; dual * id * id ; at.most
+  = at.most
+
 # at.most(left.side(x), y, right.map(x, left.map(x, y))) = all
 rule right_left : copy * copy ; id * sw * id ; left.side * id * copy * id ; id * id * id * left.map ; id * id * right.map ; at.most
   = all * del * del
@@ -32,16 +42,20 @@ rule left_thrice : copy * id ; id * copy * id ; id * id * left.map ; id * right.
 rule right_thrice : copy * id ; id * copy * id ; id * id * right.map ; id * left.map ; right.map
   = right.map
 
+# at.most(order.of(x), w, with(meet.of(x), y, z)) = and(at.most(order.of(x), w, y), at.most(order.of(x), w, z))
+rule below_meet : copy * id * id * id ; id * sw * id * id ; order.of * id * meet.of * id * id ; id * id * with ; at.most
+  = copy * copy * id * id ; id * sw * sw * id ; order.of * id * order.of * id * id * id ; id * id * sw * id * id ; at.most * at.most ; and
+
 # at.most(order.of(x), y, with(join.of(x), y, z)) = all
 rule join_above : copy * copy * id ; id * sw * id * id ; order.of * id * join.of * id * id ; id * id * with ; at.most
   = all * del * del * del
 
-# at.most(order.of(x), with(meet.of(x), y, z), y) = all
-rule meet_below : copy * copy * id ; id * id * id * sw ; order.of * meet.of * id * id * id ; id * with * id ; at.most
-  = all * del * del * del
-
 # at.most(order.of(x), z, with(join.of(x), y, z)) = all
 rule join_above_too : copy * copy * id ; id * sw * sw ; order.of * id * join.of * id * id ; id * id * with ; at.most
+  = all * del * del * del
+
+# at.most(order.of(x), with(meet.of(x), y, z), y) = all
+rule meet_below : copy * copy * id ; id * id * id * sw ; order.of * meet.of * id * id * id ; id * with * id ; at.most
   = all * del * del * del
 
 # at.most(order.of(x), with(meet.of(x), y, z), z) = all
@@ -55,7 +69,3 @@ rule join_of_below : all * copy * copy * copy ; sw[1, 3, 0, 5, 2, 4] * id ; orde
 # when(at.most(order.of(x), y, z), all, with(meet.of(x), y, z), y) = y
 rule meet_of_below : all * copy * copy * copy ; sw[1, 3, 0, 5, 2, 4] * id ; order.of * id * id * id * meet.of * copy * id ; id * id * sw * id * id * sw ; at.most * id * with * id ; when
   = del * id * del
-
-# at.most(dual(dual(x)), y, z) = at.most(x, y, z)
-rule dual_twice : dual * id * id ; dual * id * id ; at.most
-  = at.most

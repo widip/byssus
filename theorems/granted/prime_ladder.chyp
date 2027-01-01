@@ -1,0 +1,32 @@
+# Theorem: a ladder of primes up to 10^27. This is a computation
+# Says: for every odd number N from 7 to 10^27 there is a prime p for which N - p is even, at least 4, and at most 4 * 10^18.
+# Here: N is 2 (n + 2) + 1, and "N is below 10^27" is n + 2 + k = 5 * 10^26 for a k above 0. The prime is factor(ladder(n)), N - p is 2 (step(n) + 1), and step(n) + rest(n) = 2 * 10^18. ladder_end is 5 * 10^26:
+#   five times ten to the power of 2 (3 * 4 + 1), with five as 2 * 2 + 1.
+# Source: H. A. Helfgott and D. J. Platt, Numerical verification of the ternary Goldbach conjecture up to 8.875 * 10^30, arXiv 1305.3062; H. A. Helfgott, The ternary Goldbach problem, arXiv 1501.05438, 1.6
+# Formal: Lean 4, TernaryGoldbach.Ladder.ladder_prime, github.com/calr3/ternary-goldbach, TernaryGoldbach/Ladder/Main.lean, and its use in TernaryGoldbach/Helfgott/SmallCases.lean, where p = 3 up to 4 * 10^18 + 3
+# Original: read
+# Checked: the paper, section 1.6 of the book, and the two Lean statements. Neither the computation nor Lean was run here. The book allows gaps of 4 * 10^18 + 2 up to 8.8 * 10^30; the Lean ladder stays below
+#   4 * 10^18, as here, and ends at 10^27.
+# Kind: proved
+import granted.goldbach_checked
+
+gen ladder : 1 -> 1
+gen step : 1 -> 1
+gen rest : 1 -> 1
+gen ladder_end : 0 -> 1
+# ladder_end = product(plus(product(two, two), one), power(product(two, plus(product(two, two), one)), product(two, plus(product(plus(two, one), product(two, two)), one))))
+rule ladder_end_is : ladder_end = two * two * one * two * two * two * one * two * two * one * two * two * one ; product * id * id * product * id * id * plus * product * id ; plus * id * plus * id * product * id ; id * product * id * plus ; id * id * product ; id * power ; product
+# when(plus(plus(n, two), k), ladder_end, plus(factor(ladder(n)), product(two, plus(step(n), one))), plus(product(two, plus(n, two)), one)) = plus(product(two, plus(n, two)), one)
+rule ladder_prime : ladder_end * two * one * two * two * copy * two * id * one ; id * id * id * sw[2, 0, 1] * sw[2, 0, 1] * id ; id * id * id * plus * id * id * copy * id * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * plus * id * ladder * copy * id * id ; id * id * sw * sw[2, 0, 1] * id * id * id ; id * id * id * id * step * id * factor * plus * id ; id * sw * sw * sw * id * id ; id * id * id * plus * id * product * id ; sw * id * id * id * id * id ; id * id * product * id * plus ; id * id * sw * id ; id * id * plus * id ; when = two * id * del * two * one ; id * plus * id ; product * id ; plus
+# when(plus(plus(n, two), k), ladder_end, plus(step(n), rest(n)), checked_end) = checked_end
+rule ladder_step : ladder_end * two * checked_end * copy * id ; id * sw[2, 0, 1] * sw ; id * plus * id * id * copy ; id * id * sw * id * id ; id * plus * id * step * rest ; sw * id * id * id ; id * id * id * plus ; id * id * sw ; when = checked_end * del * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.ladder : ladder ; copy = copy ; ladder * ladder
+rule drop.ladder : ladder ; del = del
+rule dup.step : step ; copy = copy ; step * step
+rule drop.step : step ; del = del
+rule dup.rest : rest ; copy = copy ; rest * rest
+rule drop.rest : rest ; del = del
+rule dup.ladder_end : ladder_end ; copy = ladder_end * ladder_end
+rule drop.ladder_end : ladder_end ; del = id0

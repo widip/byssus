@@ -171,6 +171,18 @@ def test_a_false_rule_is_seen():
     assert not holds(products['blend_add'], boxes={**BOXES, 'blend': lambda n, u, b: BOXES['add'](blend(n, u, b), b)})
 
 
+def test_not_every_map_and_operation_goes_place_by_place():
+    """"take the value at I" is a map, and "one sequence after another" is an operation. at_send and at_with were once stated for these too, and then all values are equal"""
+    random.seed(3)
+    f, g, seen = value(), value(), set()
+    for i, j in itertools.product(R3, R3):
+        place = BOXES['place'](i)[0]
+        if not equal(at(place[1](f), j), place[1](at(f, j))): seen.add('map')          # at(send(C, F), J) = send(C, at(F, J))
+        after = lambda f, g: lambda n, *s: f(g(n, *s)[0] % 3, *s)
+        if not equal(at(after(f, g), j), after(at(f, j), at(g, j))): seen.add('operation')          # at(with(K, F, G), J) = with(K, at(F, J), at(G, J))
+    assert seen == {'map', 'operation'}
+
+
 def test_the_product_of_the_textbooks():
     random.seed(2)
     for n, i, j in itertools.product(range(5), R3, R3):

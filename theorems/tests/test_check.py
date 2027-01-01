@@ -244,9 +244,8 @@ def test_products_with_numbers():
     from theories import CASES
     rng = random.Random(3)
     env = dict(on=lambda m, x: m * x, zero=Fraction(0), add=lambda x, y: x + y, neg=lambda x: -x, halve=lambda x: x / 2, outer=lambda x, y: x * y, at=lambda a, x: a * x,
-               use=lambda t, a, b: t * a * b, mul=lambda x, y: x * y)
-    for name in 'algebra/group', 'algebra/halving', 'bilinear/tensor', 'bilinear/products':
-        assert name == 'algebra/group' or not CASES[name].get('defs')           # its boxes are cases of core/, and here they are the ones below
+               use=lambda t, a, b: t * a * b, mul=lambda x, y: x * y, times=lambda x, y: x * y, one=Fraction(1), fore=lambda b, x: b * x, aft=lambda b, y: b * y, paired=lambda b, x, y: b * x * y)
+    for name in 'algebra/group', 'algebra/halving', 'algebra/pairings', 'algebra/scalars', 'bilinear/tensor', 'bilinear/products':          # most of their boxes are cases of core/, and here they are the ones above
         for l in (CASES[name]['axioms'].strip() + '\n' + CASES[name]['goals'].strip()).strip().split('\n'):
             a, b = l.split(' : ')[1].split(' = ')
             for _ in range(100):

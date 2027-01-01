@@ -1,0 +1,102 @@
+# Polynomial time, for any computer with the laws of computer/laws: byssus's programs, and lists of clauses.
+#
+# A run may have no answer, or many, so time belongs to a run and not to an input. A trace is a run written down: the steps of a program, or a derivation from clauses. Kleene's normal form says that running
+# is to find a trace and to read the answer from it. Here:
+#   trace(P, x)       a trace of P on x: none, one or many, as run
+#   got(P, x, w)      the answer in w, if w is a trace of P on x. If it isn't, some value of size 1
+#   spent(P, x, w)    the time of w, if w is a trace of P on x: its steps, with the size of all that they read and give. If it isn't, 1
+# got and spent always give one value. They are functions of mathematics, as are all boxes below but trace and run; nobody has to have a program for them.
+#
+# "P runs in polynomial time" means here: there is a polynomial K, and for every x and every trace w of P on x, spent(P, x, w) is at most K(size(x)). So every answer comes quickly. It isn't said that there is one;
+# the last part of this file adds that. For byssus's programs, where a run has one answer at most, the two together are the usual notion.
+# As in complexity/quick, which is about byssus's programs alone, the words "there is" and "for every" are said with boxes: quick(M) is such a program for every M, and
+#   pack(P, K)   the M for which quick(M) is P, if K is a bound for P. If not, quick(M) is some other quick program, quick(idle)
+#   late(P, K)   an input x and a trace w for which P takes longer than K allows; any two values if there are none. So K is a bound for P exactly if P is in time there
+import computer.laws.given
+import complexity.polynomials.given
+import granted.if_then_else
+
+gen size : 1 -> 1
+gen trace : 2 -> 1
+gen got : 3 -> 1
+gen spent : 3 -> 1
+
+# ------------------------------------------------------------ axioms: traces
+# Kleene's normal form
+rule run_trace : run = copy * copy ; id * sw * id ; id * id * trace ; got
+# an answer takes at least its size: spent = size(got) + rest
+gen rest : 3 -> 1
+rule size_got : spent = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; got * rest ; size * id ; add
+# A trace w of "P and then Q" has a trace of P in it, first.part(w), and one of Q on what P gave, second.part(w). With s the time of the two together, w takes at most s + C(s). C is a polynomial, cost(P, Q), and
+# slack(P, Q, x, w) is what is left. What a computer pays for putting programs together is all in C: 1 for byssus's text.then, and C(s) = a + b s for clauses, where the evaluator is made of clauses too (computer/overhead)
+gen first.part : 1 -> 1
+gen second.part : 1 -> 1
+gen cost : 2 -> 1
+gen slack : 4 -> 1
+rule spent_comp : copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; (comp * id * id ; spent) * slack ; add
+  = copy * copy * id * copy ; sw[5, 6, 0, 2, 1, 3, 4] ; first.part * second.part * cost * id * id * id ; copy * id * id * copy * id * copy ; sw[4, 7, 0, 5, 8, 1, 2, 3, 6] ; got * spent * id * id * id ; sw[4, 0, 2, 1, 3] ; spent * id * id ; sw[1, 0, 2] ; add * id ; copy * id ; sw[2, 0, 1] ; poly.at * id ; sw ; add
+
+# ------------------------------------------------------------ axioms: programs that run in polynomial time
+gen quick : 1 -> 1
+gen bound : 1 -> 1
+gen spare : 3 -> 1
+gen pack : 2 -> 1
+gen late : 2 -> 2
+gen idle : 0 -> 1
+# spent(quick(M), x, w) + spare(M, x, w) = K(size(x)), where K = bound(M)
+rule quick_in_time : copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (quick * id * id ; spent) * spare ; add = bound * size * del ; poly.at
+# quick(pack(P, K)) = P if the time of P on late(P, K) is within what K allows, and quick(idle) if not
+rule quick_pack : pack ; quick = copy * copy ; sw[0, 2, 1, 3] ; late * idle * id * id ; copy * id * id * copy * id ; sw[0, 4, 1, 2, 3, 5, 6] ; size * spent * quick * id * id ; sw[4, 0, 1, 2, 3] ; poly.at * id * id * id ; sw[1, 0, 2, 3] ; within * id * id ; sw[0, 2, 1] ; choice
+
+# ------------------------------------------------------------ definitions
+# M, then N, and a bound for it: S + C(S), where S = K_M + K_N(K_M)
+def quick.then = quick * quick ; comp
+def bound.then = copy * copy ; sw[0, 2, 1, 3] ; bound * bound * quick * quick ; copy * id * id * id ; sw[3, 4, 2, 0, 1] ; cost * poly.after * id ; sw[2, 1, 0] ; poly.sum * id ; copy * id ; sw[2, 0, 1] ; poly.after * id ; sw ; poly.sum
+
+# ------------------------------------------------------------ axioms: programs that always have an answer
+# ended(P, x) holds if P has an answer on x, and fails if not. stuck(P) is an x on which P has none, if there is one, and any value if not
+gen ended : 2 -> 1
+gen stuck : 1 -> 1
+rule run_ended : copy * copy ; id * sw * id ; run * ended = run * holds
+# sure(M), for every M, is a value for which quick(sure(M)) always has an answer. sure.pack(P, K) is the one that gives P, if K is a bound for P and P always has an answer
+gen sure : 1 -> 1
+gen sure.pack : 2 -> 1
+rule sure_ends : sure * id ; quick * id ; run ; del = del * del
+rule sure_pack : sure.pack ; sure ; quick = (copy ; id * copy) * copy ; sw[0, 3, 1, 2, 4] ; late * stuck * idle * id * id ; copy * id * id * id * (copy ; id * copy) * id ; sw[0, 5, 1, 2, 6, 3, 4, 7, 8] ; size * spent * ended * sure * id * id ; sw[5, 0, 3, 1, 2, 4] ; poly.at * quick * id * id * id ; id * copy * id * id * id ; sw[3, 0, 4, 5, 1, 2] ; within * choice * id ; choice
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.add : add ; copy = copy * copy ; sw[0, 2, 1, 3] ; add * add
+rule drop.add : add ; del = del * del
+rule dup.size : size ; copy = copy ; size * size
+rule drop.size : size ; del = del
+rule dup.got : got ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; got * got
+rule drop.got : got ; del = del * del * del
+rule dup.spent : spent ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; spent * spent
+rule drop.spent : spent ; del = del * del * del
+rule dup.rest : rest ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; rest * rest
+rule drop.rest : rest ; del = del * del * del
+rule dup.cost : cost ; copy = copy * copy ; sw[0, 2, 1, 3] ; cost * cost
+rule drop.cost : cost ; del = del * del
+rule dup.quick : quick ; copy = copy ; quick * quick
+rule drop.quick : quick ; del = del
+rule dup.bound : bound ; copy = copy ; bound * bound
+rule drop.bound : bound ; del = del
+rule dup.spare : spare ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; spare * spare
+rule drop.spare : spare ; del = del * del * del
+rule drop.pack : pack ; del = del * del
+rule dup.late : late ; copy * copy = copy * copy ; id * sw * id ; late * late ; id * sw * id
+rule drop.late : late ; del * del = del * del
+rule drop.ended : ended ; del = del * del
+rule dup.stuck : stuck ; copy = copy ; stuck * stuck
+rule drop.stuck : stuck ; del = del
+rule dup.sure : sure ; copy = copy ; sure * sure
+rule drop.sure : sure ; del = del
+rule dup.slack : slack ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; slack * slack
+rule drop.slack : slack ; del = del * del * del * del
+rule dup.idle : idle ; copy = idle * idle
+rule drop.idle : idle ; del = id0
+rule dup.first.part : first.part ; copy = copy ; first.part * first.part
+rule drop.first.part : first.part ; del = del
+rule dup.second.part : second.part ; copy = copy ; second.part * second.part
+rule drop.second.part : second.part ; del = del
+rule drop.sure.pack : sure.pack ; del = del * del

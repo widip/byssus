@@ -1,0 +1,41 @@
+import primes.ternary.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.ternary_first : ternary_first ; copy = copy ; ternary_first * ternary_first
+rule drop.ternary_first : ternary_first ; del = del
+rule dup.ternary_second : ternary_second ; copy = copy ; ternary_second * ternary_second
+rule drop.ternary_second : ternary_second ; del = del
+rule dup.ternary_third : ternary_third ; copy = copy ; ternary_third * ternary_third
+rule drop.ternary_third : ternary_third ; del = del
+
+# when(plus(n, k), checked_end, plus(factor(p), plus(factor(checked_first(n)), factor(checked_second(n)))), plus(factor(p), product(two, plus(n, one)))) = plus(factor(p), product(two, plus(n, one)))
+rule rung : checked_end * two * copy * one * id * copy ; id * id * id * sw[2, 1, 0] * id * id ; id * id * plus * id * copy * factor * factor ; id * sw * sw[1, 3, 0, 2] * id ; id * id * id * checked_first * id * id * copy * id ; id * id * sw * id * sw[1, 2, 0] * id ; id * id * factor * id * id * checked_second * plus * id ; sw * id * sw[1, 2, 0] * id * id ; id * id * id * id * factor * product * id ; id * id * sw * id * sw ; id * id * id * plus * plus ; id * id * plus * id ; when
+  = sw * id ; two * del * id * factor * one ; id * sw * id ; id * id * plus ; sw * id ; id * product ; plus
+
+# when(plus(plus(n, two), k), ladder_end, when(plus(step(n), rest(n)), checked_end, x, y), w) = when(plus(plus(n, two), k), ladder_end, x, w)
+rule step_known : ladder_end * two * copy * id * checked_end * id * id * id ; id * sw * sw * id * id * id * id ; id * plus * id * copy * id * id * id * id ; id * plus * step * rest * id * id * id * id ; id * id * plus * id * id * id * id ; sw * id * id * id * id * id ; id * id * when * id ; when
+  = id * sw[2, 0, 1] * id ; id * two * del * id * ladder_end * id * id ; plus * id * id * id * id ; plus * id * id * id ; when
+
+# when(plus(plus(n, two), k), ladder_end, plus(factor(ladder(n)), plus(factor(checked_first(step(n))), factor(checked_second(step(n))))), plus(product(two, plus(n, two)), one)) = plus(product(two, plus(n, two)), one)
+rule climb : ladder_end * two * two * two * copy * one * id ; id * id * sw[2, 0, 1] * sw[2, 1, 0] ; id * id * plus * id * id * id * copy ; id * id * id * sw * id * id * id ; id * id * plus * id * id * ladder * copy ; id * id * id * id * id * id * sw ; id * id * id * id * id * factor * copy * step ; id * id * id * sw[4, 0, 1, 2, 5, 3] ; id * id * id * plus * id * id * checked_first * step ; id * sw * id * id * id * id * id ; id * id * product * id * id * factor * checked_second ; sw * id * id * id * id * id ; id * id * plus * id * id * factor ; id * id * id * id * plus ; id * id * id * plus ; id * id * sw ; when
+  = two * id * del * two * one ; id * plus * id ; product * id ; plus
+
+# when(plus(m, one), plus(ladder_end, k), plus(product(two, m), one), plus(factor(large_first(m)), plus(factor(large_second(m)), factor(large_third(m))))) = plus(factor(large_first(m)), plus(factor(large_second(m)), factor(large_third(m))))
+rule large_turned : one * ladder_end * copy * two * id * one ; sw[2, 0, 1] * sw[2, 1, 3, 0] ; plus * plus * id * id * copy ; id * id * id * sw * id ; id * id * product * id * copy ; id * id * plus * large_first * copy ; id * id * id * factor * large_second * large_third ; id * id * id * id * factor * factor ; id * id * id * id * plus ; id * id * id * plus ; when
+  = copy * del ; large_first * copy ; factor * large_second * large_third ; id * factor * factor ; id * plus ; plus
+
+# when(plus(m, apart(m, ladder_end)), ladder_end, plus(product(two, m), one), plus(factor(large_first(m)), plus(factor(large_second(m)), factor(large_third(m))))) = plus(product(two, m), one)
+rule both_sides : ladder_end * ladder_end * two * copy * one ; id * id * sw * sw ; id * id * id * id * id * copy ; id * sw[1, 4, 0, 2, 3] * id ; id * id * apart * id * id * copy ; id * id * id * id * sw * id ; id * plus * product * id * copy ; id * id * plus * large_first * copy ; sw * id * id * id * id ; id * id * id * factor * large_second * large_third ; id * id * id * id * factor * factor ; id * id * id * id * plus ; id * id * id * plus ; when
+  = two * id * one ; product * id ; plus
+
+# plus(factor(when(p, q, a, b)), plus(factor(when(p, q, c, d)), factor(when(p, q, e, f)))) = when(p, q, plus(factor(a), plus(factor(c), factor(e))), plus(factor(b), plus(factor(d), factor(f))))
+rule sum_inside : id * sw * id * id * id * id * id ; copy * id * copy * id * id * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id * id * id ; when * copy * copy * id * id * id * id ; id * id * sw[1, 3, 4, 0, 2] * id * id ; factor * when * when ; id * factor * factor ; id * plus ; plus
+  = id * id * id * sw * sw * id ; id * id * factor * factor * factor * factor * factor * factor ; id * id * id * id * sw * id * id ; id * id * id * plus * id * plus ; id * id * plus * plus ; when
+
+# when(plus(plus(n, two), k), ladder_end, plus(factor(ladder(n)), plus(factor(checked_first(step(n))), factor(checked_second(step(n))))), w) = when(plus(plus(n, two), k), ladder_end, plus(product(two, plus(n, two)), one), w)
+rule pieces : two * ladder_end * copy * id * id ; sw[2, 0, 1] * sw * id ; plus * id * id * copy * id ; id * sw * id * id * id ; plus * id * ladder * copy * id ; id * id * factor * step * step * id ; id * id * id * checked_first * checked_second * id ; id * id * id * factor * factor * id ; id * id * id * plus * id ; id * id * plus * id ; when
+  = ladder_end * two * two * copy * id * two * one * id ; id * sw[2, 0, 1] * sw * id * id * id ; id * plus * id * id * plus * id * id ; id * id * sw * id * id * id ; id * plus * product * id * id ; id * id * plus * id ; sw * id * id ; when
+
+# plus(factor(ternary_first(n)), plus(factor(ternary_second(n)), factor(ternary_third(n)))) = plus(product(two, plus(n, two)), one)
+rule ternary : copy ; ternary_first * copy ; factor * ternary_second * ternary_third ; id * factor * factor ; id * plus ; plus
+  = two * id * two * one ; id * plus * id ; product * id ; plus

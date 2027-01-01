@@ -203,7 +203,7 @@ WHERE = [(kind, [(box, int(i)) for box, i in (x.rsplit('.', 1) for x in at.split
 ARRAY = {('ever', 1): 'array'}
 ROWS = {('fold', 2): 'rows'}
 OTHER = {                                                  # the laws where a place holds something else
-    'cell_with': {('with', 0): 'array_of_ops'}, 'move_with': {('with', 0): 'array_of_ops'}, 'across_with': {('filled', 0): 'mul'}, 'slice_with': {('filled', 0): 'mul'}, 'visit_with': {('filled', 0): 'add'},
+    'cell_with': {('filled', 0): 'mul'}, 'move_with': {('filled', 0): 'mul'}, 'across_with': {('filled', 0): 'mul'}, 'slice_with': {('filled', 0): 'mul'}, 'visit_with': {('filled', 0): 'add'},
     'visit_ever': ARRAY, 'cell_ever': ARRAY, 'ever_left': ARRAY, 'ever_right': ARRAY, 'fold_spot': ROWS, 'fold_sum': ROWS, 'contract_group': {('with', 1): 'array'}, 'steady_contract': {('with', 1): 'array'}, 'deep_none': {('via', 1): 'number'},
 }
 
@@ -234,7 +234,7 @@ def value(kind, r, ring):
         return Fun('give', lambda v: put_together(multiply(ring), c, v))
     return {
         'ring': lambda: ring, 'add': lambda: adding(ring), 'mul': lambda: multiply(ring), 'monoid': lambda: r.choice([adding(ring), Op(lambda a, b: a + b, ())]), 'place': lambda: place(r), 'value': lambda: one(r),
-        'array': lambda: arr(at(one)), 'array_of_ops': lambda: arr(at(lambda r: r.choice([adding, multiply])(ring))), 'sequence': lambda: seq(at(one)), 'number': lambda: r.randrange(5),
+        'array': lambda: arr(at(one)), 'sequence': lambda: seq(at(one)), 'number': lambda: r.randrange(5),
         'rows': lambda: seq(lambda i: arr(lambda p: at(one)((i, p)))), 'planes': lambda: arr(lambda q: arr(lambda p: at(one)((q, p)))), 'shape': lambda: [place(r) for _ in range(r.randrange(5))],
         'lengths': lambda: seq(at(lambda r: r.randrange(4))), 'levels': lambda: seq(lambda d: seq(lambda i: at(lambda r: r.randrange(3))((d, i)))),
         'program': lambda: Program(lambda x, i, c=[one(r) for _ in range(5)]: put_together(adding(ring), put_together(multiply(ring), x, c[i % 5]), c[-1 - i % 3])),

@@ -42,15 +42,15 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `core/operations` | any operation, commutative or not, with a unit, with inverses: semigroups, monoids and groups | 43 |
 | `core/maps` | maps that take one operation into another. Between groups they keep the unit and inverses | 33 |
 | `core/rings` | any sum and product that go together, and rings. If X X = X for all X, the product is commutative (Stone) | 169 |
-| `core/lattices` | any lattice. One distributive law gives the other | 48 |
+| `core/lattices` | any lattice, and the same one read from above, so what holds of joins holds of meets. One distributive law gives the other | 51 |
 | `logic/boolean` | "and", "or", "not", from Huntington's axioms | 116 |
 | `logic/copies` | copies whose ends are turned: they put the copies of any wires in another order in two steps. Only proofs use them | 4 |
 | `logic/when` | "if x = y, then", for values, as one box with a question, from the known axioms of "if then else" with a test for equality | 62 |
-| `order/choice` | the larger of two values, for any order: maximum and minimum, also of a sequence | 196 |
+| `order/choice` | the larger and the smaller of two values, for any order where every two can be compared. The smaller is the larger one read from above | 189 |
 | `core/functions` | functions as values: constant, one after another, the one that changes nothing, and that a function is known by its values | 59 |
 | `core/pairs` | pairs and their halves | 11 |
 | `core/categories` | categories, functors, and arrows with an inverse. A monoid is a category with one thing | 56 |
-| `core/orders` | any partial order, and any adjunction between two (Galois connection). In a lattice, the join is the least thing above both | 108 |
+| `core/orders` | any partial order, and any adjunction between two (Galois connection), which gives another one read from above. In a lattice, the join is the least thing above both | 80 |
 | `order/absorption` | in a lattice, X and X is X, from the two absorption laws alone | 8 |
 | `algebra/groups`, `algebra/squares`, `algebra/bands`, `algebra/eckmann_hilton` | groups from fewer axioms, and three classic theorems about one or two operations | 84 |
 | `relations/basics` | relations, from Tarski's axioms | 106 |
@@ -59,6 +59,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `relations/solutions` | where two relations give the same, for any two: solving an equation | 69 |
 | `relations/most_general` | solving part of an equation first, and then what is left, gives the most general solution | 2 |
 | `relations/repeat` | doing R again and again, with induction as an equation (Pratt, 1990) | 35 |
+| `relations/slide` | steps that slide past a relation: if x; s = y; x, then x; star(s) = star(y); x | 58 |
 | `relations/loops` | rounds and a way out: what every round keeps, the loop keeps | 73 |
 | `relations/antichains` | sets of which none is reached from another, for any relation: a walk meets one at most once | 152 |
 | `relations/until` | a loop with rounds that give one value gives one value | 55 |
@@ -77,6 +78,8 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `computer/own_text` | the evaluator of clauses as a list of eleven clauses: each of them says what it should, and nothing false | 409 |
 | `computer/evaluator` | so the evaluator, run on its own text, does what it does | 259 |
 | `computer/halting`, `computer/rice` | no program tells which programs end, and none that always answers tells what programs do. One proof for programs and for clauses | 35 |
+| `computer/time` | programs that run in polynomial time, one after the other, do so too. One proof for programs and for clauses, where a run may have many answers | 48 |
+| `computer/overhead` | the evaluator of clauses is slower than the clauses that it runs by a fixed factor at most, one for each program. So two programs together cost a polynomial, as `computer/time` asks | 207 |
 | `complexity/steps` | how many steps a program takes: a count that also charges for the size of all that is read, handed on and given | 6 |
 | `complexity/quick` | programs that run in polynomial time. Two of them, one after the other, do so too | 26 |
 | `complexity/hard` | if SAT turns into a problem with a quick program, so does every problem in NP. That SAT is NP-complete is granted | 2 |
@@ -87,7 +90,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `programs/recursion` | the recursion theorem: a program can use its own text | 26 |
 | `programs/fixed_point` | Kleene's second recursion theorem for any program, and Rogers's fixed points, from ours and a granted universal program | 41 |
 | `programs/rogers` | the other way round: the recursion theorem from Rogers's and the s-m-n theorem, both granted | 25 |
-| `programs/loops` | a choice between two programs, and a program that repeats: it does its rounds and nothing else | 82 |
+| `programs/loops` | a choice between two programs, and a program that repeats: it does its rounds and nothing else | 39 |
 | `programs/yields` | programs as sets: a program lets out what it gives on any input. Programs for the empty set, a pair and a union | 278 |
 | `programs/invariants` | what every round of a program keeps, the program keeps | 49 |
 | `programs/halting` | no program ends on exactly the programs that don't end on themselves | 2 |
@@ -99,17 +102,18 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `sets/processes` | sets as processes that let things out, with Turchin's equality (1987). For them the axiom of extensionality is a theorem | 328 |
 | `sets/programs` | the axioms of the empty set, pairs and union hold for these programs, with Turchin's equality, and they are regular | 144 |
 | `sets/replacement` | for the same programs, replacement when a program finds y from x (Turchin's limited form), and separation | 239 |
-| `sets/infinity` | a program lets out 0, 1, 2 ..., nothing else, and it is a regular set. So the axiom of infinity | 386 |
+| `sets/infinity` | a program lets out 0, 1, 2 ..., nothing else, and it is a regular set. So the axiom of infinity | 273 |
 | `sets/power` | the set of the parts that a program can find, and no program gives the full power set: that needs an answer from outside | 420 |
 | `sets/pairs` | axiom: all x and y have an ordered pair. First and second give one value | 17 |
-| `algebra/group`, `algebra/halving` | values that can be added, and that have a half | 40 |
+| `algebra/group`, `algebra/halving` | values that can be added, and that have a half | 68 |
 | `algebra/folds` | folds of any length, with any associative operation. The length is a wire and induction is one equation, so one theorem holds for every length | 121 |
-| `bilinear/tensor`, `bilinear/products` | what a list of products computes depends only on its sum in the tensor product, for any product that is linear on both sides | 68 |
-| `algebra/scalars`, `algebra/totals` | numbers that multiply values, and sums of 1 to 16 values as one box | 96 |
+| `algebra/pairings` | any map of two values that is additive in each: from one law, zero, signs and halves go through on both sides | 10 |
+| `bilinear/tensor`, `bilinear/products` | what a list of products computes depends only on its sum in the tensor product, for any product that is linear on both sides | 23 |
+| `algebra/scalars`, `algebra/totals` | numbers that multiply values, and sums of 1 to 16 values as one box | 69 |
 | `algebra/sums` | sums of any length: the folds with addition, so the laws of `algebra/folds` hold for them | 97 |
 | `algebra/additive` | a map that keeps the sum of two values keeps sums of any length. Taking a factor out and turning a double sum around are the same theorem | 32 |
 | `matrices/products`, `matrices/three` | (A B) C = A (B C), for matrices of any size over any ring | 52 |
-| `arrays/cells` | arrays with any number of axes: a value at each place, where a place is one wire. Broadcast, slices and all reshaping are one notion, a change of places | 127 |
+| `arrays/cells` | arrays with any number of axes: a value at each place, where a place is one wire. Broadcast, slices and all reshaping are one notion, a change of places | 126 |
 | `arrays/ranks` | rank, as in APL and J: a map done along some axes. It is a functor, and a rank inside a rank is one rank | 125 |
 | `arrays/numbered` | the number of axes as a number: ranks add up, and N + 1 axes are a loop over the first with N axes inside | 66 |
 | `arrays/tensors` | sums over any shape, for any pair of operations like plus and times: the axes of a product of tensors can be added in any order | 270 |
@@ -133,10 +137,13 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `primes/wilson` | Wilson's test as one equation: `is_prime(n)` is 1 exactly if (n - 1)! + 1 leaves the rest 0 | 35 |
 | `primes/rsa` | RSA: for two different primes p and q, and e d = 1 modulo totient(p q), (x^e)^d is x modulo p q, for every x | 97 |
 | `primes/goldbach` | Goldbach's conjecture as far as it goes without assuming it: if three primes add up to an even number, two of them add up to 2 less (Euler, 1742); and for two primes with sum 2 (m + 1), the totients add up to 2 m | 236 |
-| `primes/sums_of_primes` | every even number from 10 on is the sum of four primes, from the ternary Goldbach theorem, which is granted; and what the computation up to 4 * 10^18 and Chen's theorem give | 37 |
-| `primes/goldbach_follows` | what follows from Goldbach's conjecture, which is **only believed**: each number above 5 is the sum of three primes, and each even number is the sum of two totients of primes | 23 |
+| `primes/ternary` | the ternary Goldbach theorem, every odd number above 5 is the sum of three primes, from the parts of its proof: large numbers (Helfgott), a ladder of primes, and two primes up to 4 * 10^18. The conjecture about two primes is not used | 52 |
+| `primes/sums_of_primes` | from it: every even number from 10 on is the sum of four primes, and every even number from 4 on is the sum of the totients of three primes; and what the computation up to 4 * 10^18 and Chen's theorem give | 70 |
+| `primes/goldbach_follows` | Goldbach's conjecture from the computation up to 4 * 10^18 and from the part above it, which is **only believed**; and what follows: each number above 5 is the sum of three primes, and each even number is the sum of two totients of primes | 54 |
 | `primes/minus_one` | if an odd n divides a^(2^j) + 1, the order of a modulo n is 2^(j + 1). So a prime that divides x^2 + 1 is 1 modulo 4, and one that divides 2^(2^j) + 1 is 1 modulo 2^(j + 1). And Pepin's test for 2^e + 1 | 221 |
 | `primes/residues` | squares modulo a prime p: a^((p - 1) / 2) is 1 or -1, and Pepin's test in full: 2^(2 k) + 1 is prime exactly if it divides 3^(2^(2 k - 1)) + 1 | 377 |
+| `primes/lucas_test` | Lucas's primality test: n is prime if a^(n - 1) is 1 modulo n, and a^((n - 1) / p) isn't for any prime p that divides n - 1 | 373 |
+| `primes/spread` | a prime of any number of bits; for any q a prime p with q dividing p - 1, so that a^((p - 1) / q) to the power q is 1 modulo p; the product of the primes up to n divides that up to n + k | 79 |
 | `lenses/laws` | reading a part of a whole, and replacing it: what follows from three laws | 30 |
 | `lenses/fitted` | lenses that give back what was put, cut to size, and running a program on the part | 38 |
 | `lenses/inside` | a lens inside a lens is a lens | 45 |
@@ -235,7 +242,7 @@ What to judge here is in three files, and `tools/check.py unification.answer --r
 The same proof, about the programs of byssus as they are, is in `unify/` of byssus-proofs, a download beside each release. There the text of a program is a box, and what running it does is assumed.
 About 16,200 of those steps argue about solutions, one round after the other. `relations/most_general` is that argument for all relations,
 in 5 steps on top of `relations/solutions`. The other 22,600 are about what the program does.
-`relations/loops` has the induction over the rounds, once for all loops: `loop_kept`.
+`relations/loops` has the induction over the rounds, once for all loops: `loop_kept`. `relations/slide` has another one, for two ways to do the same rounds: `slide_on` and `slide_back`.
 
 `programs/invariants` says it for programs: if no round changes what is a solution, the solutions of the answer are those of the question.
 
@@ -386,6 +393,14 @@ This is a count in the pure core. How many instructions of a processor a step ta
 polynomial K is a bound for P; and `late(P, K)` is an x on which P breaks the bound K, if there is one. The theorem `then_quick` says that M and then N is `quick` of something, with the bound K_M(n) + K_N(K_M(n)) + 1.
 No separate condition on the size of answers is needed, because the time includes it. This part is about programs with one answer at most, so not about clauses.
 
+`computer/time` proves it for both, from the laws of a computer. A run of clauses may give many answers, one of them quickly and another slowly. So the time belongs to a trace, which is a run written down
+(Kleene's normal form: to run is to find a trace and to read the answer from it), and "polynomial time" says that every trace on x is within K(size(x)). What an evaluator adds when it puts two programs
+together is a polynomial C of the time of the two, so the bound is S + C(S), where S = K_M(n) + K_N(K_M(n)). For byssus's `text.then`, C is 1. For clauses the evaluator is made of clauses too, and `computer/overhead` proves
+C(s) = a + b s (`then_overhead`), where a and b depend on the two programs and not on the input. Time is there one for each use of a clause (an inference) and the size of the answer. It takes as given how many inferences the evaluator needs for each step of
+a derivation, one rule for each of its clauses. The tests find the same count, to the last inference, in real derivations, also with `comp` as in `computer/laws`, where one evaluator runs another.
+For a count that also charges for the size of every goal, the factor is only measured. That there is an answer at all is said apart (`then_sure`). With it, this is the notion above for byssus's programs.
+Not covered: the time of a search that finds no derivation, or that tries clauses in vain. The time of clauses is here the size of a derivation, not the time that Prolog takes to find it.
+
 `complexity/problems` says what a problem in NP is, by a quick verifier and a bound for the size of a certificate, and what SAT is, for formulas in conjunctive normal form. Then
 `granted/cook_levin` (Cook, 1971; Levin, 1973) says that SAT is one of them and that each of them turns into SAT with a quick program. The theorem holds for every count of steps that Turing machines
 can follow up to a polynomial, and the other way round. That ours is such a count is argued in the head of that file, and not proved.
@@ -435,7 +450,7 @@ A theorem that is proved elsewhere may be used here without its proof, if it say
 ```
 
 `tools/check.py` refuses a file without these lines (only `Formal`, `Proof` and `Original` may be missing). For each theory it says how many theorems rest on which granted theorem, also through the theories below. A conjecture that most
-mathematicians believe has the kind `believed`, and then the line says ONLY BELIEVED. There is one: Goldbach's conjecture, and only `primes/goldbach_follows` rests on it. byssus itself uses no granted theorem, of either kind, to change a program.
+mathematicians believe has the kind `believed`, and then the line says ONLY BELIEVED. There is one: Goldbach's conjecture above 4 * 10^18, and only `primes/goldbach_follows` rests on it. byssus itself uses no granted theorem, of either kind, to change a program.
 
 A granted theorem speaks of a box of its own, not of ours: that there is a most general unifier doesn't say that our `unify` finds it. That is the theorem to prove.
 The exception is a box that is the textbook's definition, written as a program: filling in, the first difference, the variables of a term. For those `tests/test_granted.py` compares the
@@ -453,6 +468,8 @@ definition with the program that byssus runs, on random terms.
 | `granted/unification` (Robinson, 1965) | `unify` gives a most general answer (`unification/robinson`) |
 | `granted/totient` (Euler) | Fermat's little theorem (`numbers/powers`), and RSA (`primes/rsa`) |
 | `granted/wilson` | the test of `primes/wilson` |
+| `granted/totient_bound` | Lucas's test (`primes/lucas_test`) |
+| `granted/bertrand` (Chebyshev), `granted/dirichlet` (Dirichlet), `granted/primorial` | how primes are spread (`primes/spread`) |
 | `granted/euler_criterion`, `granted/quadratic_reciprocity` (Gauss, 1801) | Pepin's test, the half that says "is not prime" (`primes/residues`) |
 | `granted/order`, `granted/prime_power` | the order of a number where -1 is one of its powers (`primes/minus_one`) |
 | `granted/bezout` (Bezout, 1779) | gcd(2^a - 1, 2^b - 1) = 2^gcd(a, b) - 1 (`numbers/powers`). Our own proof, from division with remainder, is in `known/` of the proofs download |
@@ -467,6 +484,7 @@ definition with the program that byssus runs, on random terms.
 | `granted/horn_clauses` (Andreka and Nemeti, 1978) | the evaluator of clauses is a list of clauses itself (`computer/clauses`) |
 | `granted/cook_levin` (Cook, 1971; Levin, 1973) | a problem that SAT turns into quickly is as hard as all of NP (`complexity/hard`) |
 | `granted/least_model` (van Emden and Kowalski, 1976) | the evaluator of clauses is right about its own text (`computer/evaluator`) |
+| `granted/structure`: induction on trees | what the evaluator of clauses costs (`computer/overhead`) |
 | `granted/inductive_semirings` (Ésik and Kuich, 2004) | sums over all ways, for tables of weights (`weights/flows`), so Erdos problem 1196 too |
 | `granted/function_of_choice`: f of "if P then x else y" is "if P then f(x) else f(y)" | 17 laws, one for each box, that `numbers/`, `primes/` and `weights/flows` assumed |
 | `granted/mangoldt_sum`, `granted/invariant_weight`, `granted/weight_size` (Alexeev and others, 2026) | Erdos problem 1196 (`primes/primitive_sets`) |
@@ -512,7 +530,8 @@ doesn't say that a program of ours is right: that link still has to be proved.
 ## How to add a theorem
 
 Write `given.chyp` and `says.chyp`, find the proof in any way, and run `check.py`. `tools/from_twee.py` asks the prover Twee for the proof of
-one theorem of `says.chyp` and prints it, with `python tools/from_twee.py TWEE sets/pairs every_first`. It is told the rules that you name behind that, or all. The tests and this tool read the laws from the Chyp files, as terms (`tools/theories.py`),
+one theorem of `says.chyp` and prints it, with `python tools/from_twee.py TWEE sets/pairs every_first`. It is told the rules that you name behind that, or all. `tools/collapse.py` asks Twee whether all
+values are equal by what a theory assumes: run it on every new theory. It can find a contradiction, and can't show that there is none. The tests and this tool read the laws from the Chyp files, as terms (`tools/theories.py`),
 so what the tests try on real numbers, sets and programs is what Chyp was given. `tools/split.py` makes a theory out of one file with everything in it,
 `tools/shorten.py` shortens a proof of which most steps only copy and reorder,
 and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two sides differ in the order of the copies of some wires, it goes through a diagram with marked copies:
@@ -520,7 +539,7 @@ and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two side
 
 ## What is missing
 
-- **Size.** 163 theories and 3,477 theorems, with 15,126 steps and 56 granted theorems. mathlib's page says 301,380 theorems.
+- **Size.** 170 theories and 3,612 theorems, with 15,745 steps and 63 granted theorems. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.

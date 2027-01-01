@@ -1,59 +1,54 @@
 import bilinear.products.given
-import logic.copies.says
+import core.operations.says
+import core.maps.says
+import core.rings.says
 import algebra.group.says
 import algebra.halving.says
+import algebra.pairings.says
 import bilinear.tensor.says
 
-# add with its ends turned, and it is add: one step to marked ones and one from them put what is joined in another order.
-def add.turned = sw ; add
-rewrite add.turned_is : add.turned
-  = sw ; add by add.turned_def
-  = add by -add_turn
+rewrite dup.at : at ; copy
+  = copy * copy ; id * sw * id ; at * at by simp(+nodefs, +nobound, at_def, dup.on)
+rewrite drop.at : at ; del
+  = del * del by simp(+nodefs, +nobound, at_def, drop.on, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.use : use ; copy
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; use * use by simp(+nodefs, +nobound, use_def, dup.on, dup.used)
+rewrite drop.use : use ; del
+  = del * del * del by simp(+nodefs, +nobound, use_def, drop.on, drop.used, copy_assoc, copy_del_l, copy_del_r)
 
-# halve(use(zero, x, y)) = use(zero, x, y)
-rewrite step.1 : zero * id * id ; use ; halve
-  = zero * zero * id * id ; add * id * id ; use ; halve by -add_zero
-  = zero * id * id ; use ; copy ; halve * halve ; add by simp(+nodefs, +nobound, use_add, halve_add, dup.use, dup.zero)
-  = zero * id * id ; use by halve_twice
+# at(x, add(y, z)) = add(at(x, y), at(x, z))
+rewrite at_add : id * add ; at
+  = copy * id * id ; id * sw * id ; at * at ; add by simp(+nodefs, +nobound, at_def, on_add)
+
+# use(add(x, y), z, w) = add(use(x, z, w), use(y, z, w))
+rewrite use_add : add * id * id ; use
+  = id * id * copy * copy ; id * sw[1, 3, 0, 2] * id ; use * use ; add by simp(+nodefs, +nobound, use_def, on_add, dup.used)
+
 # use(zero, x, y) = zero
 rewrite none : zero * id * id ; use
-  = zero * copy * zero * copy ; id * id * sw[2, 1, 0] * id ; use * use ; halve * halve ; copy * neg ; id * neg * id ; add * id ; add ; neg by simp(+nodefs, +nobound, copy_del_l, step.1, neg_neg, zero_add, add_neg, drop.use, drop.zero)
-  = zero * copy * zero * copy ; id * id * sw[2, 1, 0] * id ; use * use ; halve * copy ; id * halve * halve ; id * add ; id * neg ; add ; neg by simp(+nodefs, +nobound, add_assoc, neg_add, dup.halve, dup.use, dup.zero, copy_assoc)
-  = zero * id * id ; use ; copy ; id * neg ; add ; neg by simp(+nodefs, +nobound, step.1, halve_twice, dup.use, dup.zero)
-  = zero * del * del by simp(+nodefs, +nobound, add_neg, neg_zero, drop.use, drop.zero)
+  = zero * del * del by simp(+nodefs, +nobound, use_def, on_zero, drop.used)
+
 # add(mul(at(x, y), at(z, w)), use(v, x, z)) = use(add(outer(y, w), v), x, z)
 rewrite more : sw * sw * id ; id * copy * id * copy * id ; sw * sw[2, 1, 4, 0, 3] ; at * at * use ; mul * id ; add
   = sw[1, 3, 0, 4, 2] ; outer * id * id * id ; id * sw * id ; add * id * id ; use by simp(+nodefs, +nobound, use_outer, use_add)
-# halve(at(x, zero)) = at(x, zero)
-rewrite step.2 : id * zero ; at ; halve
-  = id * zero * zero ; id * add ; at ; halve by -add_zero
-  = id * zero ; at ; copy ; halve * halve ; add by simp(+nodefs, +nobound, at_add, halve_add, dup.at, dup.zero)
-  = id * zero ; at by halve_twice
+
 # at(x, zero) = zero
 rewrite at_zero : id * zero ; at
-  = zero * copy * zero ; sw * id * id ; at * at ; halve * halve ; copy * neg ; id * neg * id ; add * id ; add ; neg by simp(+nodefs, +nobound, copy_del_l, step.2, neg_neg, zero_add, add_neg, drop.at, drop.zero)
-  = zero * copy * zero ; sw * id * id ; at * at ; halve * copy ; id * halve * halve ; id * add ; id * neg ; add ; neg by simp(+nodefs, +nobound, add_assoc, neg_add, dup.at, dup.halve, dup.zero, copy_assoc)
-  = id * zero ; at ; copy ; id * neg ; add ; neg by simp(+nodefs, +nobound, step.2, halve_twice, dup.at, dup.zero)
-  = zero * del by simp(+nodefs, +nobound, add_neg, neg_zero, drop.at, drop.zero)
+  = zero * del by simp(+nodefs, +nobound, at_def, on_zero)
+
 # at(x, neg(y)) = neg(at(x, y))
 rewrite at_neg : id * neg ; at
-  = copy * copy ; id * sw * id ; at * id * neg ; copy * at ; id * neg * id ; add * id ; add by simp(+nodefs, +nobound, copy_del_l, zero_add, add_neg, drop.at)
-  = copy * copy ; id * sw * id ; copy.turned * copy.turned * id * neg ; id * sw * id * id * id ; at * at * at ; id * neg * id ; add.turned * id ; add by simp(+nodefs, +nobound, copy.turned_is, dup.at, add.turned_is, add_assoc, copy_assoc)
-  = copy.turned * copy.turned ; id * sw * id ; id * copy * at ; id * id * sw ; id * id * neg * neg ; id * sw * id ; id * id * add ; sw * id ; id * at ; add by simp(+nodefs, +nobound, copy.turned_def, at_add, add.turned_def, add_assoc, copy_assoc)
-  = at ; neg by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, add_neg, at_zero, add_zero)
+  = at ; neg by simp(+nodefs, +nobound, at_def, on_neg)
+
 # at(x, halve(y)) = halve(at(x, y))
 rewrite at_halve : id * halve ; at
-  = id * halve ; at ; copy ; halve * halve ; add by -halve_twice
-  = id * copy ; id * halve * halve ; id * add ; at ; halve by simp(+nodefs, +nobound, halve_add, at_add, dup.at, dup.halve)
-  = at ; halve by halve_twice
+  = at ; halve by simp(+nodefs, +nobound, at_def, on_halve)
+
 # use(neg(x), y, z) = neg(use(x, y, z))
 rewrite use_neg : neg * id * id ; use
-  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; use * neg * id * id ; copy * use ; id * neg * id ; add * id ; add by simp(+nodefs, +nobound, copy_del_l, zero_add, add_neg, drop.use)
-  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; copy.turned * copy.turned * copy.turned * neg * id * id ; id * sw[1, 3, 0, 2] * id * id * id * id ; use * use * use ; id * neg * id ; add.turned * id ; add by simp(+nodefs, +nobound, copy.turned_is, dup.use, add.turned_is, add_assoc, copy_assoc)
-  = copy.turned * copy.turned * copy.turned ; id * id * sw[1, 3, 0, 2] ; copy * use * id * id ; id * neg * neg * id * id ; add * id * id * id ; sw * id * id ; id * use ; add by simp(+nodefs, +nobound, copy.turned_def, use_add, add.turned_def, add_assoc, copy_assoc)
-  = use ; neg by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, add_neg, none, add_zero)
+  = use ; neg by simp(+nodefs, +nobound, use_def, on_neg)
+
 # use(halve(x), y, z) = halve(use(x, y, z))
 rewrite use_halve : halve * id * id ; use
-  = halve * id * id ; use ; copy ; halve * halve ; add by -halve_twice
-  = copy * id * id ; halve * halve * id * id ; add * id * id ; use ; halve by simp(+nodefs, +nobound, halve_add, use_add, dup.halve, dup.use)
-  = use ; halve by halve_twice
+  = use ; halve by simp(+nodefs, +nobound, use_def, on_halve)
+

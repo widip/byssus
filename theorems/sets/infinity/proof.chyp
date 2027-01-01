@@ -20,6 +20,7 @@ import programs.yields.says
 import sets.processes.says
 import sets.programs.says
 import sets.replacement.says
+import relations.slide.says
 
 let c3 = copy ; id * copy
 let i2 = id * id
@@ -235,161 +236,25 @@ rewrite start_stop : (any_input*stop;then)
   = (grow*all;fork) by simp(+nodefs, +nobound, fork_def, start_stop_open)
   = (grow*any_input;then) by fork_input
 
-rewrite rise_start : (any_input*rise;or)
-  = (grow;star)*same*any_input;id*copy*copy;sw[1,3,2,0]*id;(then*(or*id;then);or) by simp(+nodefs, +nobound, rise_def, same_then, star_start, dup.any_input, dup.same)
-  = rise by simp(+nodefs, +nobound, rise_def, star_start, less_then)
-
-rewrite rise_step : (rise*step;then)
-  = (((grow;star)*grow;then)*any_input;then) by simp(+nodefs, +nobound, rise_def, then_assoc, start_step)
-
 rewrite dup.grow : grow;copy
   = grow*grow by simp(+nodefs, +nobound, alone_def, and_itself_def, doubled_def, grow_def, dup.fork, dup.same, dup.then, dup.two_of, dup.union_of)
+# or(then(any_input, star(step)), then(star(grow), any_input)) = then(star(grow), any_input)
+rewrite climb_on : any_input * step * grow * any_input ; id * star * star * id ; then * then ; or
+  = any_input * any_input * step * grow * any_input ; id * copy * copy * star * id ; id * sw[2, 0, 1] * id * id * id ; id * id * id * then * then ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, +nobound, fits_on, drop.any_input)
+  = any_input * step * grow ; copy * id * copy ; id * copy * id * id * star ; id * id * sw[1, 2, 0] * id ; id * id * id * id * copy * id ; id * id * id * id * id * sw ; id * id * id * then * then ; id * sw * id * id ; id * id * inside * id ; id * and * id ; id * star * id ; then * id ; or by simp(+nodefs, +nobound, start_step, dup.step, dup.any_input, dup.grow)
+  = grow * any_input ; star * id ; then by simp(+nodefs, +nobound, slide_on, drop.step)
 
-rewrite rise_less : ((rise*step;then)*rise;or)
-  = ((((grow;star)*grow;then)*any_input;then)*rise;or) by rise_step
-  = (((grow;star)*grow;then)*any_input;then)*grow;id*c3;(id*(((star*id;then)*star;or)*any_input;then);or) by simp(+nodefs, +nobound, rise_def, star_more)
-  = (grow;star)*((grow;star)*grow;then)*any_input;id*copy*copy;sw[1,3,2,0]*id;(then*(or*id;then);or) by simp(+nodefs, +nobound, dup.grow, dup.any_input, dup.star, dup.then)
-  = grow*any_input;c3*id;(((star*id;then)*star;or)*id;then) by simp(+nodefs, +nobound, dup.grow, less_then)
-  = rise by simp(+nodefs, +nobound, rise_def, star_more)
+# or(then(star(grow), any_input), then(any_input, star(step))) = then(any_input, star(step))
+rewrite climb_back : grow * any_input * any_input * step ; star * id * id * star ; then * then ; or
+  = any_input * any_input * step * grow * any_input ; id * id * sw * id ; id * copy * copy * star * id ; sw[1, 3, 0, 4, 2] * sw ; turn * id * id * then * then ; sw * id * id * id ; id * id * id * turn * id ; id * id * sw * id ; id * inside * id * id ; id * turn * id * id ; and * id * id ; star * id * id ; then * id ; or by simp(+nodefs, +nobound, fits_back, drop.any_input)
+  = any_input * step * grow ; copy * copy * id ; id * id * id * sw ; turn * copy * id * id * star ; id * id * sw * id * id ; id * then * copy * id * id ; id * id * id * sw * id ; id * turn * id * id * then ; id * id * sw * id ; inside * id * id * id ; turn * id * id * id ; sw * id * id ; and * id * id ; star * id * id ; then * id ; or by simp(+nodefs, +nobound, start_step, dup.step, dup.any_input, dup.grow)
+  = any_input * step ; id * star ; then by simp(+nodefs, +nobound, slide_back, drop.grow)
 
-rewrite step.1 : (rise*(rise*step;then);or)
-  = ((rise*step;then)*rise;or) by -or_turn
-  = rise by rise_less
-
-rewrite dup.rise : rise;copy
-  = rise*rise by simp(+nodefs, +nobound, alone_def, and_itself_def, doubled_def, grow_def, rise_def, dup.any_input, dup.fork, dup.same, dup.star, dup.then, dup.two_of, dup.union_of)
-
-rewrite step.2 : copy;((id*rise;inside)*(id*(rise*step;then);inside);or)
-  = rise * copy.turned * rise * step ; sw * id * id * id ; inside * id * then ; id * inside ; or.turned by simp(+nodefs, +nobound, copy.turned_is, or.turned_is)
-  = copy;((id*(rise*step;then);inside)*(id*(rise*(rise*step;then);or);inside);or) by simp(+nodefs, +nobound, copy.turned_def, step.1, or.turned_def)
-  = copy;((id*(rise*step;then);inside)*(id*((rise*step;then)*rise;or);inside);or) by -or_turn
-  = copy;i2*(rise*step;then);i2*copy;id*sw*id;(inside*(id*(id*rise;or);inside);or) by simp(+nodefs, +nobound, dup.rise, dup.step, dup.then)
-  = (id*((rise*step;then)*rise;or);inside) by inside_grow
-  = (id*(rise*(rise*step;then);or);inside) by or_turn
-  = (id*rise;inside) by step.1
-
-rewrite rise_inside : (step*(rise*rise;inside);or)
-  = (rise*step;then)*rise;id*copy;sw[1,2,0];(step*((id*rise;inside)*inside;or);or) by -step.2
-  = (step*((rise*rise;inside)*(rise*(rise*step;then);inside);or.turned);or) by simp(+nodefs, +nobound, dup.rise, or.turned_is)
-  = (rise*rise;inside)*step*rise;id*copy*copy;sw[1,3,4,2,0];((id*(id*then;inside);or)*id;or) by simp(+nodefs, +nobound, dup.rise, dup.step, or.turned_def, or_assoc)
-  = ((rise*(rise*step;then);inside)*(rise*rise;inside);or.turned) by simp(+nodefs, +nobound, inside_make, dup.rise, or.turned_is)
-  = (rise*step;then)*rise;id*copy;sw[1,2,0];((id*rise;inside)*inside;or) by simp(+nodefs, +nobound, dup.rise, or.turned_def)
-  = (rise*rise;inside) by step.2
-
-rewrite rise_star : ((step;star)*(rise*rise;inside);or)
-  = (step;star)*rise;id*copy;(id*(inside;star);or) by simp(+nodefs, +nobound, star_inside, dup.rise)
-  = (rise*rise;inside)*step;id*copy;sw[1,2,0];(star*(or;star);or) by simp(+nodefs, +nobound, dup.rise, rise_inside, dup.step)
-  = rise;copy;(inside;star) by simp(+nodefs, +nobound, dup.rise, rise_inside, star_grow)
-  = (rise*rise;inside) by simp(+nodefs, +nobound, star_inside, dup.rise)
-
-rewrite drop.rise : rise;del
-  = id0 by simp(+nodefs, +nobound, alone_def, and_itself_def, doubled_def, drop.any_input, drop.fork, drop.same, drop.star, drop.then, drop.two_of, drop.union_of, grow_def, rise_def)
-
-rewrite step.3 : copy*copy;id*sw[1,2,0];(id*(id*inside;then);or)
-  = copy.turned*copy;id*sw[1,2,0];(id*(id*inside;then);or.turned) by simp(+nodefs, +nobound, copy.turned_is, or.turned_is)
-  = id*del by simp(+nodefs, +nobound, copy.turned_def, inside_use, or.turned_def)
-
-rewrite rise_rounds : ((rise*(step;star);then)*rise;or)
-  = (rise*(rise*(step;star);then);or) by or_turn
-  = (rise*(step;star);then)*rise*rise;id*copy*copy;sw[1,3,4,2,0];((id*(id*inside;then);or)*id;or) by simp(+nodefs, +nobound, drop.rise, step.3)
-  = (rise*((rise*(rise*rise;inside);then)*(rise*(step;star);then);or.turned);or) by simp(+nodefs, +nobound, dup.rise, or.turned_is, or_assoc)
-  = (step;star)*(rise*rise;inside)*rise;copy*id*copy;sw[3,0,4,1,2];(rise*(then*(id*or;then);or);or) by simp(+nodefs, +nobound, dup.rise, rise_star, dup.star, dup.step, or.turned_def)
-  = rise*rise;copy*copy;id*sw[1,2,0];(id*(id*inside;then);or) by simp(+nodefs, +nobound, rise_star, more_then, dup.rise)
-  = rise by simp(+nodefs, +nobound, drop.rise, step.3)
-
-rewrite step.4 : (rise*(rise*(step;star);then);or)
-  = ((rise*(step;star);then)*rise;or) by -or_turn
-  = rise by rise_rounds
-
-rewrite climbs_less : (climbs*rise;or)
-  = ((any_input*(step;star);then)*rise;or.turned) by simp(+nodefs, +nobound, climbs_def, or.turned_is)
-  = ((rise*(rise*(step;star);then);or)*(any_input*(step;star);then);or) by simp(+nodefs, +nobound, step.4, or.turned_def)
-  = (rise*((rise*(step;star);then)*(any_input*(step;star);then);or.turned);or) by simp(+nodefs, +nobound, or.turned_is, or_assoc)
-  = (step;star)*any_input;copy*copy;sw[2,0,3,1];(rise*(then*((id*rise;or)*id;then);or);or) by simp(+nodefs, +nobound, rise_start, dup.any_input, dup.star, dup.step, or.turned_def)
-  = rise by simp(+nodefs, +nobound, step.4, rise_start, less_then)
-
-rewrite climbs_start : (any_input*climbs;or)
-  = (step;star)*any_input*same;id*copy*copy;sw[1,3,2,4,0];(then*(id*or;then);or) by simp(+nodefs, +nobound, climbs_def, then_same, star_start, dup.any_input, dup.same)
-  = climbs by simp(+nodefs, +nobound, climbs_def, star_start, more_then)
-
-rewrite climbs_step : ((grow*climbs;then)*climbs;or)
-  = (((grow*any_input;then)*(step;star);then)*climbs;or) by simp(+nodefs, +nobound, climbs_def, then_assoc)
-  = (((any_input*step;then)*(step;star);then)*climbs;or) by -start_step
-  = (any_input*(step*(step;star);then);then)*step;id*c3;(id*(any_input*((id*star;then)*star;or);then);or) by simp(+nodefs, +nobound, climbs_def, then_assoc, steps_less)
-  = (step;star)*(step*(step;star);then)*any_input;id*copy*copy;sw[3,1,4,2,0];(then*(id*or;then);or) by simp(+nodefs, +nobound, dup.any_input, dup.star, dup.step, dup.then)
-  = any_input*step;id*c3;(id*((id*star;then)*star;or);then) by simp(+nodefs, +nobound, more_then, dup.step)
-  = climbs by simp(+nodefs, +nobound, climbs_def, steps_less)
-
-rewrite climbs_turned : (((climbs;turn)*(grow;turn);then)*(climbs;turn);or)
-  = (((grow*climbs;then)*climbs;or);turn) by simp(+nodefs, +nobound, turn_then, turn_or)
-  = (climbs;turn) by climbs_step
-
-rewrite step.5 : ((climbs;turn)*((climbs;turn)*(grow;turn);then);or)
-  = (((climbs;turn)*(grow;turn);then)*(climbs;turn);or) by -or_turn
-  = (climbs;turn) by climbs_turned
-
-rewrite dup.climbs : climbs;copy
-  = climbs*climbs by simp(+nodefs, +nobound, climbs_def, dup.any_input, dup.star, dup.step, dup.then)
-
-rewrite step.6 : copy;((id*(climbs;turn);inside)*(id*((climbs;turn)*(grow;turn);then);inside);or)
-  = climbs * climbs * copy.turned * grow ; id * sw * id * id ; turn * id * turn * id * turn ; sw * sw * id ; inside * id * then ; id * inside ; or.turned by simp(+nodefs, +nobound, copy.turned_is, or.turned_is)
-  = copy;((id*((climbs;turn)*(grow;turn);then);inside)*(id*((climbs;turn)*((climbs;turn)*(grow;turn);then);or);inside);or) by simp(+nodefs, +nobound, copy.turned_def, step.5, or.turned_def)
-  = copy;((id*((climbs;turn)*(grow;turn);then);inside)*(id*(((climbs;turn)*(grow;turn);then)*(climbs;turn);or);inside);or) by -or_turn
-  = copy;i2*(climbs;turn)*((climbs;turn)*(grow;turn);then);i3*copy;id*sw[2,0,3,1];(inside*(id*or;inside);or) by simp(+nodefs, +nobound, dup.climbs, dup.grow, dup.then, dup.turn)
-  = (id*(((climbs;turn)*(grow;turn);then)*(climbs;turn);or);inside) by inside_grow
-  = (id*((climbs;turn)*((climbs;turn)*(grow;turn);then);or);inside) by or_turn
-  = (id*(climbs;turn);inside) by step.5
-
-rewrite climbs_inside : ((grow;turn)*((climbs;turn)*(climbs;turn);inside);or)
-  = (grow;turn)*(climbs;turn)*(climbs;turn)*((climbs;turn)*(grow;turn);then);id*copy*i2;i2*sw*id;(id*(inside*inside;or);or) by -step.6
-  = ((grow;turn)*(((climbs;turn)*(climbs;turn);inside)*((climbs;turn)*((climbs;turn)*(grow;turn);then);inside);or.turned);or) by simp(+nodefs, +nobound, dup.climbs, dup.turn, or.turned_is)
-  = (grow;turn)*(climbs;turn)*((climbs;turn)*(climbs;turn);inside);copy*copy*id;id*sw[1,2,0]*id;((id*(id*then;inside);or)*id;or) by simp(+nodefs, +nobound, dup.climbs, dup.grow, dup.turn, or.turned_def, or_assoc)
-  = (((climbs;turn)*((climbs;turn)*(grow;turn);then);inside)*((climbs;turn)*(climbs;turn);inside);or.turned) by simp(+nodefs, +nobound, dup.climbs, inside_make, dup.turn, or.turned_is)
-  = (climbs;turn)*(climbs;turn)*((climbs;turn)*(grow;turn);then);copy*i2;id*sw*id;(inside*inside;or) by simp(+nodefs, +nobound, dup.climbs, dup.turn, or.turned_def)
-  = ((climbs;turn)*(climbs;turn);inside) by step.6
-
-rewrite climbs_star : (((grow;star);turn)*((climbs;turn)*(climbs;turn);inside);or)
-  = (climbs;turn)*((grow;turn);star);copy*id;sw[2,0,1];(id*(inside;star);or) by simp(+nodefs, +nobound, turn_star, dup.climbs, star_inside, dup.turn)
-  = (grow;turn)*((climbs;turn)*(climbs;turn);inside);copy*id;(star*(or;star);or) by simp(+nodefs, +nobound, dup.climbs, climbs_inside, dup.grow, dup.turn)
-  = (climbs;turn);copy;(inside;star) by simp(+nodefs, +nobound, dup.climbs, climbs_inside, star_grow, dup.turn)
-  = ((climbs;turn)*(climbs;turn);inside) by simp(+nodefs, +nobound, dup.climbs, star_inside, dup.turn)
-
-rewrite drop.climbs : climbs;del
-  = id0 by simp(+nodefs, +nobound, climbs_def, drop.any_input, drop.star, drop.step, drop.then)
-
-rewrite step.7 : copy*copy;id*sw[1,2,0];(id*(id*inside;then);or)
-  = copy.turned*copy;id*sw[1,2,0];(id*(id*inside;then);or.turned) by simp(+nodefs, +nobound, copy.turned_is, or.turned_is)
-  = id*del by simp(+nodefs, +nobound, copy.turned_def, inside_use, or.turned_def)
-
-rewrite climbs_back : (((climbs;turn)*((grow;star);turn);then)*(climbs;turn);or)
-  = ((climbs;turn)*((climbs;turn)*((grow;star);turn);then);or) by or_turn
-  = (climbs;turn)*(climbs;turn)*((climbs;turn)*((grow;star);turn);then);copy*copy*id;id*sw[1,2,0]*id;((id*(id*inside;then);or)*id;or) by simp(+nodefs, +nobound, drop.climbs, step.7, drop.turn)
-  = ((climbs;turn)*(((climbs;turn)*((climbs;turn)*(climbs;turn);inside);then)*((climbs;turn)*((grow;star);turn);then);or.turned);or) by simp(+nodefs, +nobound, dup.climbs, dup.turn, or.turned_is, or_assoc)
-  = (climbs;turn)*(climbs;turn)*((grow;star);turn)*((climbs;turn)*(climbs;turn);inside);id*copy*copy*id;i2*sw*i2;(id*(then*(id*or;then);or);or) by simp(+nodefs, +nobound, dup.climbs, climbs_star, dup.grow, dup.star, dup.turn, or.turned_def)
-  = (climbs;turn)*(climbs;turn);copy*copy;id*sw[1,2,0];(id*(id*inside;then);or) by simp(+nodefs, +nobound, dup.climbs, climbs_star, more_then, dup.turn)
-  = (climbs;turn) by simp(+nodefs, +nobound, drop.climbs, step.7, drop.turn)
-
-rewrite climbs_steps : (((grow;star)*climbs;then)*climbs;or)
-  = ((((climbs;turn)*((grow;star);turn);then)*(climbs;turn);or);turn) by simp(+nodefs, +nobound, turn_turn, turn_or, turn_then)
-  = climbs by simp(+nodefs, +nobound, turn_turn, climbs_back)
-
-rewrite step.8 : (climbs*((grow;star)*climbs;then);or)
-  = (((grow;star)*climbs;then)*climbs;or) by -or_turn
-  = climbs by climbs_steps
-
-rewrite rise_climbs : (rise*climbs;or)
-  = (((grow;star)*any_input;then)*climbs;or.turned) by simp(+nodefs, +nobound, rise_def, or.turned_is)
-  = ((climbs*((grow;star)*climbs;then);or)*((grow;star)*any_input;then);or) by simp(+nodefs, +nobound, step.8, or.turned_def)
-  = (climbs*(((grow;star)*climbs;then)*((grow;star)*any_input;then);or.turned);or) by simp(+nodefs, +nobound, or.turned_is, or_assoc)
-  = (grow;star)*any_input;copy*copy;id*sw*id;(climbs*(then*(id*(id*climbs;or);then);or);or) by simp(+nodefs, +nobound, climbs_start, dup.grow, dup.any_input, dup.star, or.turned_def)
-  = climbs by simp(+nodefs, +nobound, step.8, climbs_start, more_then)
-
-rewrite same_climb : (any_input*(step;star);then)
-  = climbs by -climbs_def
-  = (rise*climbs;or) by -rise_climbs
-  = (climbs*rise;or) by -or_turn
-  = rise by climbs_less
-  = ((grow;star)*any_input;then) by rise_def
+# then(any_input, star(step)) = then(star(grow), any_input)
+rewrite same_climb : any_input * step ; id * star ; then
+  = grow * any_input * any_input * step ; star * id * id * star ; then * then ; or by -climb_back
+  = any_input * step * grow * any_input ; id * star * star * id ; then * then ; or by -or_turn
+  = grow * any_input ; star * id ; then by climb_on
 
 rewrite input_left : (any_input*left;then)
   = same by simp(+nodefs, +nobound, any_input_def, fork_left, all_all, and_all)
@@ -518,55 +383,18 @@ rewrite grow_solid : (grow*solid;then)
 rewrite grow_not_solid : (grow*(solid;not);then)
   = (solid;not) by simp(+nodefs, +nobound, grow_not, grow_solid)
 
-rewrite spoil_back : ((((solid;not);turn)*(grow;turn);then)*((solid;not);turn);or)
-  = (((grow*(solid;not);then);turn)*((solid;not);turn);or) by simp(+nodefs, +nobound, turn_then)
-  = ((solid;not);turn);copy;or by simp(+nodefs, +nobound, grow_not_solid, dup.not, dup.solid, dup.turn)
-  = ((solid;not);turn) by or_same
+# or(then(star(grow), not(solid)), not(solid)) = not(solid)
+rewrite spoil_less : grow * solid * solid ; star * not * not ; then * id ; or
+  = grow * (solid;not) * (solid;not) * (solid;not) ; id * sw * id ; copy * copy * id * id ; id * sw * id * id * id ; id * turn * then * id * id ; id * id * turn * id * id ; id * inside * id * id ; id * turn * id * id ; and * id * id ; star * id * id ; then * id ; or by simp(+nodefs, +nobound, fits_back, drop.solid, drop.not)
+  = grow * (solid;not) ; id * copy ; id * turn * copy ; id * id * turn * copy ; id * inside * id * id ; id * turn * id * id ; and * id * id ; star * id * id ; then * id ; or by simp(+nodefs, +nobound, grow_not_solid, dup.solid, dup.grow, dup.not)
+  = solid ; not by simp(+nodefs, +nobound, back_kept, drop.grow)
 
-rewrite step.10 : (((solid;not);turn)*(((solid;not);turn)*(grow;turn);then);or)
-  = ((((solid;not);turn)*(grow;turn);then)*((solid;not);turn);or) by -or_turn
-  = ((solid;not);turn) by spoil_back
-
-rewrite spoil_inside : ((grow;turn)*(((solid;not);turn)*((solid;not);turn);inside);or)
-  = ((grow;turn)*(((solid;not);turn)*(((solid;not);turn)*(((solid;not);turn)*(grow;turn);then);or);inside);or) by -step.10
-  = ((grow;turn)*(((solid;not);turn)*((((solid;not);turn)*(grow;turn);then)*((solid;not);turn);or);inside);or) by -or_turn
-  = (grow;turn)*((solid;not);turn)*((solid;not);turn)*(((solid;not);turn)*(grow;turn);then);id*copy*id*copy;i2*sw[2,0,3,1];(id*(inside*(id*or;inside);or);or) by -inside_grow
-  = (grow;turn)*((solid;not);turn)*(((solid;not);turn)*((((solid;not);turn)*(grow;turn);then)*((solid;not);turn);or);inside);copy*copy*id;id*sw[1,2,0]*id;((id*(id*then;inside);or)*id;or) by simp(+nodefs, +nobound, dup.grow, or_assoc, dup.not, dup.solid, dup.then, dup.turn)
-  = ((solid;not);turn)*((solid;not);turn)*(((solid;not);turn)*(grow;turn);then);copy*id*copy;id*sw[2,0,3,1];(inside*(id*or;inside);or) by simp(+nodefs, +nobound, dup.grow, inside_make, dup.not, dup.solid, dup.then, dup.turn)
-  = (((solid;not);turn)*((((solid;not);turn)*(grow;turn);then)*((solid;not);turn);or);inside) by inside_grow
-  = (((solid;not);turn)*(((solid;not);turn)*(((solid;not);turn)*(grow;turn);then);or);inside) by or_turn
-  = (((solid;not);turn)*((solid;not);turn);inside) by step.10
-
-rewrite spoil_star : (((grow;star);turn)*(((solid;not);turn)*((solid;not);turn);inside);or)
-  = ((grow;turn);star)*((solid;not);turn);id*copy;(id*(inside;star);or) by simp(+nodefs, +nobound, turn_star, star_inside, dup.not, dup.solid, dup.turn)
-  = (grow;turn)*(((solid;not);turn)*((solid;not);turn);inside);copy*id;(star*(or;star);or) by simp(+nodefs, +nobound, spoil_inside, dup.grow, dup.not, dup.solid, dup.turn)
-  = ((solid;not);turn);copy;(inside;star) by simp(+nodefs, +nobound, spoil_inside, star_grow, dup.not, dup.solid, dup.turn)
-  = (((solid;not);turn)*((solid;not);turn);inside) by simp(+nodefs, +nobound, star_inside, dup.not, dup.solid, dup.turn)
-
-rewrite step.11 : copy*copy;id*sw[1,2,0];(id*(id*inside;then);or)
-  = copy.turned*copy;id*sw[1,2,0];(id*(id*inside;then);or.turned) by simp(+nodefs, +nobound, copy.turned_is, or.turned_is)
-  = id*del by simp(+nodefs, +nobound, copy.turned_def, inside_use, or.turned_def)
-
-rewrite spoil_turned : ((((solid;not);turn)*((grow;star);turn);then)*((solid;not);turn);or)
-  = (((solid;not);turn)*(((solid;not);turn)*((grow;star);turn);then);or) by or_turn
-  = ((solid;not);turn)*((solid;not);turn)*(((solid;not);turn)*((grow;star);turn);then);copy*copy*id;id*sw[1,2,0]*id;((id*(id*inside;then);or)*id;or) by simp(+nodefs, +nobound, step.11, drop.not, drop.solid, drop.turn)
-  = (((solid;not);turn)*((((solid;not);turn)*(((solid;not);turn)*((solid;not);turn);inside);then)*(((solid;not);turn)*((grow;star);turn);then);or.turned);or) by simp(+nodefs, +nobound, dup.not, dup.solid, dup.turn, or.turned_is, or_assoc)
-  = ((solid;not);turn)*((solid;not);turn)*((grow;star);turn)*(((solid;not);turn)*((solid;not);turn);inside);id*copy*copy*id;i2*sw*i2;(id*(then*(id*or;then);or);or) by simp(+nodefs, +nobound, spoil_star, dup.grow, dup.not, dup.solid, dup.star, dup.turn, or.turned_def)
-  = ((solid;not);turn)*((solid;not);turn);copy*copy;id*sw[1,2,0];(id*(id*inside;then);or) by simp(+nodefs, +nobound, spoil_star, more_then, dup.not, dup.solid, dup.turn)
-  = ((solid;not);turn) by simp(+nodefs, +nobound, step.11, drop.not, drop.solid, drop.turn)
-
-rewrite spoil_less : (((grow;star)*(solid;not);then)*(solid;not);or)
-  = (((((solid;not);turn)*((grow;star);turn);then)*((solid;not);turn);or);turn) by simp(+nodefs, +nobound, turn_turn, turn_or, turn_then)
-  = (solid;not) by simp(+nodefs, +nobound, turn_turn, spoil_turned)
-
-rewrite spoil_more : ((solid;not)*((grow;star)*(solid;not);then);or)
-  = (solid;not)*(grow;star)*same;copy*id*copy;sw[3,0,4,2,1];(then*(or*id;then);or) by simp(+nodefs, +nobound, same_then, star_start, dup.not, dup.same, dup.solid)
-  = ((grow;star)*(solid;not);then) by simp(+nodefs, +nobound, star_start, less_then)
-
-rewrite spoil : ((grow;star)*(solid;not);then)
-  = ((solid;not)*((grow;star)*(solid;not);then);or) by -spoil_more
-  = (((grow;star)*(solid;not);then)*(solid;not);or) by -or_turn
-  = (solid;not) by spoil_less
+# then(star(grow), not(solid)) = not(solid)
+rewrite spoil : grow * solid ; star * not ; then
+  = grow * (solid;not) ; star * copy ; sw * id ; id * then ; or by simp(+nodefs, +nobound, slide_start)
+  = solid * grow * solid ; not * star * not ; id * then ; or by simp(+nodefs, +nobound, dup.solid, dup.not)
+  = grow * solid * solid ; star * not * not ; then * id ; or by -or_turn
+  = solid ; not by spoil_less
 
 rewrite numbers_solid : (numbers*solid;then)
   = all by simp(+nodefs, +nobound, numbers_deep, numbers_yields, then_assoc, spoil, silent_not, silent_solid, not_not)

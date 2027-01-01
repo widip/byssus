@@ -1,48 +1,40 @@
-# The larger and the smaller of two, for any order in which every two things can be compared.
+# The larger and the smaller of two, for any order in which every two things can be compared (mathlib: LinearOrder, max, min).
 #
-# le(X, Y): X is Y or below it. choose(T, X, Y) is X if T holds, and else Y. A number is known by what is above it: if le(A, Z) = le(B, Z) for every Z, then
-# A = B. And le turns the larger of two into "and" (le_larger), and the smaller into "or" (le_smaller). So every law of "and" and "or" is a law of larger and
-# smaller: associative, commutative, the same twice, absorption, and each distributes over the other. None of them needs a proof by cases.
-# rise(C, X) is any map that keeps the order, such as adding a number, and fall(C, X) any that turns it over, such as minus X.
+# P is a wire that stands for any such order, and le(P, X, Y) says that X is Y or below it. choose(T, X, Y) is X if T holds, and else Y. A number is known by what is above
+# it: if le(P, A, Z) = le(P, B, Z) for every Z, then A = B. And le turns the larger of two into "and" (le_larger), and the smaller into "or" (le_smaller). So every law of
+# "and" and "or" is a law of larger and smaller: associative, commutative, the same twice, absorption, and each distributes over the other.
+# None of them needs a proof by cases. The smaller of two is the larger one in the order read from above, down(P), so what is proved for the larger holds for the smaller.
+# rise(P, C, X) is any map that keeps the order, such as adding a number, and fall(P, C, X) any that turns it over, such as minus X.
 import core.orders.given
 import logic.boolean.given
-
-gen rise : 2 -> 1
-gen fall : 2 -> 1
-gen some_order : 0 -> 1
-
-# ------------------------------------------------------------ definitions
-# ordering = chain.of(some_order)
-def ordering = some_order ; chain.of
-# le(x, y) = at.most(ordering, x, y)
-def le = ordering * id * id ; at.most
+import logic.when.given
+gen rise : 3 -> 1
+gen fall : 3 -> 1
+# le(p, x, y) = at.most(chain.of(p), x, y)
+def le = chain.of * id * id ; at.most
+# down(p) = dual(chain.of(p))
+def down = chain.of ; dual
 # choose(x, y, z) = when(x, all, y, z)
 def choose = id * all * id * id ; when
-# less(x, y) = not(le(y, x))
-def less = sw ; le ; not
-# larger(x, y) = choose(less(x, y), y, x)
-def larger = copy * copy ; id * sw[1, 2, 0] ; less * id * id ; choose
-# smaller(x, y) = choose(less(x, y), x, y)
-def smaller = copy * copy ; id * sw * id ; less * id * id ; choose
+# larger(p, x, y) = choose(le(p, x, y), y, x)
+def larger = id * copy * copy ; id * id * sw[1, 2, 0] ; le * id * id ; choose
+# smaller(p, x, y) = larger(down(p), x, y)
+def smaller = down * id * id ; larger
 
 # ------------------------------------------------------------ axioms
-# choose(not(le(x, y)), z, w) = choose(le(x, y), w, z)
-rule choose_not : le * id * id ; not * id * id ; choose = id * id * sw ; le * id * id ; choose
-# le(choose(le(x, y), z, w), v) = or(and(le(x, y), le(z, v)), and(not(le(x, y)), le(w, v)))
-rule le_choose : le * id * id * id ; choose * id ; le = id * sw * sw ; copy * id * copy * copy * id ; id * sw[2, 1, 4, 0, 3] * sw ; le * le * le * le ; and * not * id ; id * and ; or
-# le(rise(x, y), rise(x, z)) = le(y, z)
-rule rise_le : copy * id * id ; id * sw * id ; rise * rise ; le = del * le
-# rise(x, choose(y, z, w)) = choose(y, rise(x, z), rise(x, w))
-rule rise_choose : id * choose ; rise = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * rise * rise ; choose
-# le(fall(x, y), fall(x, z)) = le(z, y)
-rule fall_le : copy * id * id ; id * sw * id ; fall * fall ; le = id * sw ; del * le
-# fall(x, choose(y, z, w)) = choose(y, fall(x, z), fall(x, w))
-rule fall_choose : id * choose ; fall = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * fall * fall ; choose
+# le(p, choose(le(q, x, y), z, w), v) = or(and(le(q, x, y), le(p, z, v)), and(not(le(q, x, y)), le(p, w, v)))
+rule le_choose : id * le * id * id * id ; id * choose * id ; le = sw[1, 2, 0] * sw * sw ; copy * copy * copy * id * copy * copy * id ; id * sw[1, 6, 3, 5, 8, 0, 2, 7, 4] * sw ; le * le * le * le ; and * not * id ; id * and ; or
+# le(p, rise(p, x, y), rise(p, x, z)) = le(p, y, z)
+rule rise_le : copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * rise * rise ; le = sw * id * id ; del * le
+# rise(p, x, choose(y, z, w)) = choose(y, rise(p, x, z), rise(p, x, w))
+rule rise_choose : id * id * choose ; rise = sw[2, 0, 1] * id * id ; id * copy * copy * id * id ; id * id * sw[1, 3, 0, 2] * id ; id * rise * rise ; choose
+# le(p, fall(p, x, y), fall(p, x, z)) = le(p, z, y)
+rule fall_le : copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * fall * fall ; le = sw * sw ; del * le
+# fall(p, x, choose(y, z, w)) = choose(y, fall(p, x, z), fall(p, x, w))
+rule fall_choose : id * id * choose ; fall = sw[2, 0, 1] * id * id ; id * copy * copy * id * id ; id * id * sw[1, 3, 0, 2] * id ; id * fall * fall ; choose
 
 # ------------------------------------------------------------ values can be copied and erased
-rule dup.rise : rise ; copy = copy * copy ; sw[0, 2, 1, 3] ; rise * rise
-rule drop.rise : rise ; del = del * del
-rule dup.fall : fall ; copy = copy * copy ; sw[0, 2, 1, 3] ; fall * fall
-rule drop.fall : fall ; del = del * del
-rule dup.some_order : some_order ; copy = some_order * some_order
-rule drop.some_order : some_order ; del = id0
+rule dup.rise : rise ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; rise * rise
+rule drop.rise : rise ; del = del * del * del
+rule dup.fall : fall ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; fall * fall
+rule drop.fall : fall ; del = del * del * del

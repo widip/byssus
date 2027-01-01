@@ -1,0 +1,29 @@
+# Theorem: structural induction, for trees
+# Says: if a statement holds for the empty tree, and holds for the tree made of a label and two trees whenever it holds for those two, then it holds for every tree.
+# Here: a tree is leaf, or fork(x, k, r) with a label x and two trees k and r. The statement about w is F(w) = v, for any function F and any value v, and at(F, w) is F(w), as in granted/induction. "For every" can't be
+#   written, so last.fork(F, v) names one place: x, k and r with F(k) = v and F(r) = v where F(fork(x, k, r)) isn't v, if there are such, and else any with F(k) = v and F(r) = v. There are some if F(leaf) = v
+#   (left_good, right_good). If the step holds at that place, F(w) = v for every w (by_forks).
+# Source: every book on data types has it. In Lean it comes with the definition of the type
+# Formal: mathlib, BinaryTree in Mathlib/Data/Tree/Basic.lean, with nil for leaf and node for fork, and its recursor, which Lean makes for every inductive type
+# Original: none named
+# Checked: the definition of BinaryTree in mathlib's text, and that proofs there use "induction" on it. That a place such as last.fork(F, v) can be chosen is ours: it is the usual way to write "there is" with a function.
+# Kind: proved
+import granted.induction
+
+gen leaf : 0 -> 1
+gen fork : 3 -> 1
+gen last.fork : 2 -> 3
+
+# when(at(F, leaf), v, at(F, k), v) = v, for the k of the place
+rule left_good : copy * copy ; sw[0, 2, 1, 3] ; leaf * last.fork * id * id ; id * del * id * del * copy * id ; sw[2, 0, 3, 1, 4] ; at * at * id ; id * id * copy ; sw[0, 2, 1, 3] ; when = del * id
+# the same for r
+rule right_good : copy * copy ; sw[0, 2, 1, 3] ; leaf * last.fork * id * id ; id * del * del * id * copy * id ; sw[2, 0, 3, 1, 4] ; at * at * id ; id * id * copy ; sw[0, 2, 1, 3] ; when = del * id
+# when(at(F, leaf), v, when(at(F, fork(x, k, r)), v, at(F, w), v), v) = v
+rule by_forks : (copy ; id * copy) * copy * id ; sw[0, 3, 1, 5, 2, 4] ; leaf * last.fork * at * id * id ; id * id * id * id * id * copy * id ; sw[5, 0, 1, 2, 3, 4, 6, 7] ; at * fork * id * id * id ; sw[3, 1, 0, 2, 4] ; at * id * id * id ; id * id * id * (copy ; id * copy) ; sw[0, 3, 2, 4, 1, 5] ; when * id * id ; id * id * copy ; sw[1, 2, 0, 3] ; when = del * id * del
+
+rule drop.fork : fork ; del = del * del * del
+rule dup.fork : fork ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; fork * fork
+rule drop.leaf : leaf ; del = id0
+rule dup.leaf : leaf ; copy = leaf * leaf
+rule drop.last.fork : last.fork ; del * del * del = del * del
+rule dup.last.fork : last.fork ; copy * copy * copy = copy * copy ; id * sw * id ; last.fork * last.fork ; sw[0, 3, 1, 4, 2, 5]
