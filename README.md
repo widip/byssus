@@ -173,9 +173,9 @@ with a number beyond 32 bits, and work shared over the cores could give a wrong 
 Erasing a program that never ends is enough to prove 0 = 1, so `byssus check` refuses that unless it can see that the program ends:
 [`examples/unsound`](examples/unsound/zero_is_one.chyp). A way to 0 = 1 that `check` accepts is a bug, and we want to know.
 
-**1.1.0 and 1.0.0 have such bugs.** They say `ok` to a proof of 0 = 1 that uses a wrong rule of an imported file, also with `--strict`, in three cases: a blank after the rule's name, as in `rule(mine )`; `simp()`
-with a rule whose name ends in `_def`; and two statements in the imported file where the second one doesn't start a line. Until 1.2.0, run `byssus check` on each file of your own that a proof imports too.
-That shows the wrong rule in the first two cases, not in the third: for that one, look that every statement starts its own line. 1.0.0 also takes some programs to end that never do: use 1.1.0.
+**1.1.0 and 1.0.0 have such bugs.** They say `ok` to a proof of 0 = 1 that uses a wrong rule of an imported file, also with `--strict`, in four cases: a blank after the rule's name, as in `rule(mine )`; `simp()`
+with a rule whose name ends in `_def`; a proof there that uses itself; and two statements in the imported file where the second one doesn't start a line. Until 1.2.0, run `byssus check` on each file of your own that a proof imports too.
+That shows the wrong rule in the first three cases, not in the last: for that one, look that every statement starts its own line. 1.0.0 also takes some programs to end that never do: use 1.1.0.
 
 **The library's laws need that refusal.** With Chyp alone, x = y follows from them: [`x_is_y.chyp`](examples/unsound/x_is_y.chyp) proves it, through `run_ite`, a law about running one of two programs. Chyp accepts
 that file and `byssus check` refuses it. So a proof from these laws needs both: every step right, and no step that erases a program that may not end.
