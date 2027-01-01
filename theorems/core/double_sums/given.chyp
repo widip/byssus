@@ -1,0 +1,51 @@
+# Sums in two orders, and counting the members of a finite set.
+#
+# at.two(F, X, Y) is F(X, Y), for a function F of two arguments. rows.fn(K, T, F) gives for X the sum of F(X, Y) over all Y in T, and cols.fn(K, S, F) gives for Y
+# the sum of F(X, Y) over all X in S. The theorem is sum_turned: the sum of all rows is the sum of all columns (mathlib: Finset.sum_comm, Apache 2.0).
+# The five laws here only say what these functions give. A function of two arguments isn't read by of.member, and it is never made from what such a
+# function gives: see core/finite_sets for why.
+#
+# times.in(K, S, X) is X taken once for each member of S. With 1 for X it is the number of members (Finset.card, Finset.sum_const): nothing for the empty set, one
+# more for a new member (times_put), and the same number for the image under a map that is one to one on S (times_image: Finset.card_image_of_injOn).
+
+import core.finite_sets.given
+gen at.two : 3 -> 1
+gen row.fn : 2 -> 1
+gen col.fn : 2 -> 1
+gen rows.fn : 3 -> 1
+gen cols.fn : 3 -> 1
+gen turned.fn : 3 -> 1
+# times.in(k, s, x) = sum.over(k, s, all.fn(x))
+def times.in = id * id * all.fn ; sum.over
+# none.claim(k) = same.fn(sum.fn(k, all.fn(unit(together(k)))), all.fn(unit(together(k))))
+def none.claim = copy ; id * copy ; id * together * together ; id * unit * unit ; id * all.fn * all.fn ; sum.fn * id ; same.fn
+# double.claim(k, t, f) = same.fn(sum.fn(k, rows.fn(k, t, f)), turned.fn(k, t, f))
+def double.claim = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * rows.fn * turned.fn ; sum.fn * id ; same.fn
+# in.fn(k, f, z, s) = same.fn(cols.fn(k, put.in(z, s), f), cols.fn(k, s, f))
+def in.fn = id * sw * id ; copy * id * copy * copy ; id * sw[1, 4, 2, 0, 5, 3] ; id * put.in * id * cols.fn ; cols.fn * id ; same.fn
+# out.fn(k, f, z, s) = same.fn(cols.fn(k, put.in(z, s), f), with.fn(k, row.fn(f, z), cols.fn(k, s, f)))
+def out.fn = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * put.in * copy * copy * id * id ; id * sw * id * sw[1, 3, 0, 4, 2] ; cols.fn * id * row.fn * cols.fn ; id * with.fn ; same.fn
+# of.member(row.fn(f, x), y) = at.two(f, x, y)
+rule at_row : row.fn * id ; of.member = at.two
+# of.member(col.fn(f, y), x) = at.two(f, x, y)
+rule at_col : col.fn * id ; of.member = id * sw ; at.two
+# of.member(rows.fn(k, t, f), x) = sum.over(k, t, row.fn(f, x))
+rule at_rows : rows.fn * id ; of.member = id * id * row.fn ; sum.over
+# of.member(cols.fn(k, s, f), y) = sum.over(k, s, col.fn(f, y))
+rule at_cols : cols.fn * id ; of.member = id * id * col.fn ; sum.over
+# of.member(turned.fn(k, t, f), s) = sum.over(k, t, cols.fn(k, s, f))
+rule at_turned : turned.fn * id ; of.member = id * id * sw ; copy * id * id * id ; id * sw * id * id ; id * id * cols.fn ; sum.over
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.at.two : at.two ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; at.two * at.two
+rule drop.at.two : at.two ; del = del * del * del
+rule dup.row.fn : row.fn ; copy = copy * copy ; sw[0, 2, 1, 3] ; row.fn * row.fn
+rule drop.row.fn : row.fn ; del = del * del
+rule dup.col.fn : col.fn ; copy = copy * copy ; sw[0, 2, 1, 3] ; col.fn * col.fn
+rule drop.col.fn : col.fn ; del = del * del
+rule dup.rows.fn : rows.fn ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; rows.fn * rows.fn
+rule drop.rows.fn : rows.fn ; del = del * del * del
+rule dup.cols.fn : cols.fn ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; cols.fn * cols.fn
+rule drop.cols.fn : cols.fn ; del = del * del * del
+rule dup.turned.fn : turned.fn ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; turned.fn * turned.fn
+rule drop.turned.fn : turned.fn ; del = del * del * del

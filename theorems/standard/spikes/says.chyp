@@ -1,0 +1,33 @@
+import standard.spikes.given
+
+# at(v, when(x, y, z, w)) = when(x, y, at(v, z), at(v, w))
+rule at_where : id * when ; at
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * at * at ; when
+
+# plus(when(x, y, z, w), v) = when(x, y, plus(z, v), plus(w, v))
+rule plus_where : when * id ; plus
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * plus * plus ; when
+
+# at(heaped(unit(full(k)), j, c), next(i)) = when(as.number(i), as.number(j), c, choice(reached(j, i), c, unit(full(k))))
+rule heap_next : full * id * id * next ; unit * id * id * id ; heaped * id ; at
+  = id * copy * id * copy ; sw[4, 1, 0, 2, 5, 3] ; as.number * as.number * (full ; unit) * reached * id ; id * id * id * id * copy ; sw[3, 4, 2, 0, 1, 5] ; choice * id * id * id ; sw[1, 2, 3, 0] ; when
+
+# with(full(k), at(heaped(unit(full(k)), j, c), i), at(spike(unit(full(k)), j, c), i)) = when(as.number(i), as.number(j), c, choice(reached(j, i), c, unit(full(k))))
+rule heap_step : copy * copy * copy * copy ; id * id * id * sw * sw * id ; full * copy * id * id * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * full * id * full * id * id * id * id * id ; id * id * id * sw * sw * id * id ; id * unit * id * id * unit * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * heaped * id * spike * id ; id * at * at ; with
+  = id * copy * id * copy ; sw[4, 1, 0, 2, 5, 3] ; as.number * as.number * (full ; unit) * reached * id ; id * id * id * id * copy ; sw[3, 4, 2, 0, 1, 5] ; choice * id * id * id ; sw[1, 2, 3, 0] ; when
+
+# follows(full(k), heaped(unit(full(k)), j, c), spike(unit(full(k)), j, c), i) = yes
+rule heap_follows : copy * copy * copy * id ; id * id * id * sw * id * id ; full * copy * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * full * id * full * id * id * id * id ; id * unit * id * unit * id * id * id * id ; id * id * id * sw * id * id * id ; id * heaped * spike * id ; follows
+  = yes * del * del * del * del
+
+# at(heaped(unit(full(k)), j, c), none) = unit(full(k))
+rule heap_none : full * id * none * id ; unit * id * id * id ; id * id * sw ; heaped * id ; at
+  = full * del * del ; unit
+
+# folds(full(k), unit(full(k)), spike(unit(full(k)), j, c)) = heaped(unit(full(k)), j, c)
+rule heap_folds : copy * id * id ; full * copy * id * id ; id * full * full * id * id ; id * unit * unit * id * id ; id * id * spike ; folds
+  = full * id * id ; unit * id * id ; heaped
+
+# fold(full(k), unit(full(k)), spike(unit(full(k)), j, c), n) = choice(reached(j, n), c, unit(full(k)))
+rule spike_sum : copy * id * id * id ; full * copy * id * id * id ; id * full * full * id * id * id ; id * unit * unit * id * id * id ; id * id * spike * id ; fold
+  = sw[1, 3, 0, 2] ; reached * full * id ; id * unit * id ; id * sw ; choice

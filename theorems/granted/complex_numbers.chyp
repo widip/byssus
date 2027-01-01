@@ -1,0 +1,80 @@
+# Theorem: there are the complex numbers, and cos, sin and pi
+# Says: the complex numbers are a field. Each is a pair of real numbers; they are added part by part, and (x, y)(u, v) = (x u - y v, x v + y u). cos(0) = 1; cos(-x) = cos(x); sin(-x) = -sin(x); cos(x + y) = cos(x) cos(y) - sin(x) sin(y);
+#   sin(x + y) = sin(x) cos(y) + cos(x) sin(y); cos(pi) = -1; sin(pi) = 0; pi is from 3 to 4.
+# Here: complexes is a field of core/fields and also a way to pair values of core/pairs, where every value is a pair. 1/0 is 0. exp is a definition: z.exp(x + iy) is e^x cos(y) + i e^x sin(y), which mathlib proves from the series.
+#   The bounds on pi are there because cos(3 pi) = -1 too. Nothing here says that cos and sin are continuous, or that sin is above 0 between 0 and pi. There is no logarithm: log(exp(z)) = z is false for complex numbers.
+# Source: every book on analysis has it
+# Formal: mathlib, Complex.instField, Complex.eta, Complex.add_re, Complex.add_im, Complex.mul_re, Complex.mul_im, Real.cos_zero, Real.cos_neg, Real.sin_neg, Real.cos_add, Real.sin_add, Real.cos_pi, Real.sin_pi, Real.pi_gt_three, Real.pi_le_four, Complex.exp_eq_exp_re_mul_sin_add_cos, Mathlib/Basic/Complex/Basic.lean, Mathlib/Analysis/Complex/Trigonometric.lean, Mathlib/Analysis/SpecialFunctions/Trigonometric/Basic.lean and Mathlib/Analysis/Real/Pi/Bounds.lean
+# Original: none named
+# Checked: the statements in mathlib's text, on 1 January 2027. Their form with z.make and r.max is ours, and only the tests have checked it. No book was opened.
+# Kind: proved
+import granted.real_numbers
+import core.pairs.given
+gen complexes : 0 -> 1
+gen r.cos : 1 -> 1
+gen r.sin : 1 -> 1
+gen r.pi : 0 -> 1
+# z.make(x, y) = pair.of(complexes, x, y)
+def z.make = complexes * id * id ; pair.of
+# z.re(x) = left.of(complexes, x)
+def z.re = complexes * id ; left.of
+# z.im(x) = right.of(complexes, x)
+def z.im = complexes * id ; right.of
+# z.add(x, y) = with(sum.of(complexes), x, y)
+def z.add = complexes * id * id ; sum.of * id * id ; with
+# z.mul(x, y) = with(product.of(complexes), x, y)
+def z.mul = complexes * id * id ; product.of * id * id ; with
+# z.neg(x) = inverse(sum.of(complexes), x)
+def z.neg = complexes * id ; sum.of * id ; inverse
+# z.inv(x) = inverse.in(complexes, x)
+def z.inv = complexes * id ; inverse.in
+# z.0 = unit(sum.of(complexes))
+def z.0 = complexes ; sum.of ; unit
+# z.1 = unit(product.of(complexes))
+def z.1 = complexes ; product.of ; unit
+# z.real(x) = z.make(x, r.0)
+def z.real = id * r.0 ; z.make
+# z.i = z.make(r.0, r.1)
+def z.i = r.0 * r.1 ; z.make
+# z.exp(x) = z.make(r.mul(r.exp(z.re(x)), r.cos(z.im(x))), r.mul(r.exp(z.re(x)), r.sin(z.im(x))))
+def z.exp = copy ; z.re * copy ; r.exp * z.im * copy ; id * r.cos * z.re * z.im ; r.mul * r.exp * r.sin ; id * r.mul ; z.make
+# z.conj(x) = z.make(z.re(x), r.neg(z.im(x)))
+def z.conj = copy ; z.re * z.im ; id * r.neg ; z.make
+# z.square(x) = r.add(r.mul(z.re(x), z.re(x)), r.mul(z.im(x), z.im(x)))
+def z.square = copy ; z.re * copy ; id * z.re * copy ; r.mul * z.im * z.im ; id * r.mul ; r.add
+# field(complexes) = complexes
+rule complexes_field : complexes ; field = complexes
+# z.make(z.re(x), z.im(x)) = x
+rule z.whole : copy ; z.re * z.im ; z.make = id
+# z.add(z.make(x, y), z.make(u, v)) = z.make(r.add(x, u), r.add(y, v))
+rule z.add_make : z.make * z.make ; z.add = id * sw * id ; r.add * r.add ; z.make
+# z.mul(z.make(x, y), z.make(u, v)) = z.make(r.add(r.mul(x, u), r.neg(r.mul(y, v))), r.add(r.mul(x, v), r.mul(y, u)))
+rule z.mul_make : z.make * z.make ; z.mul = copy * copy * copy * copy ; id * sw[3, 1, 5, 0, 6, 2, 4] ; r.mul * r.mul * r.mul * r.mul ; id * r.neg * r.add ; r.add * id ; z.make
+# r.cos(r.0) = r.1
+rule cos_zero : r.0 ; r.cos = r.1
+# r.cos(r.neg(x)) = r.cos(x)
+rule cos_neg : r.neg ; r.cos = r.cos
+# r.sin(r.neg(x)) = r.neg(r.sin(x))
+rule sin_neg : r.neg ; r.sin = r.sin ; r.neg
+# r.cos(r.add(x, y)) = r.add(r.mul(r.cos(x), r.cos(y)), r.neg(r.mul(r.sin(x), r.sin(y))))
+rule cos_add : r.add ; r.cos = copy * copy ; id * sw * id ; r.cos * r.cos * r.sin * r.sin ; r.mul * r.mul ; id * r.neg ; r.add
+# r.sin(r.add(x, y)) = r.add(r.mul(r.sin(x), r.cos(y)), r.mul(r.cos(x), r.sin(y)))
+rule sin_add : r.add ; r.sin = copy * copy ; id * sw * id ; r.sin * r.cos * r.cos * r.sin ; r.mul * r.mul ; r.add
+# r.cos(r.pi) = r.neg(r.1)
+rule cos_pi : r.pi ; r.cos = r.1 ; r.neg
+# r.sin(r.pi) = r.0
+rule sin_pi : r.pi ; r.sin = r.0
+# r.max(real(plus(plus(one, one), one)), r.pi) = r.pi
+rule pi_above_three : one * one * one * r.pi ; plus * id * id ; plus * id ; real * id ; r.max = r.pi
+# r.max(r.pi, real(plus(plus(one, one), plus(one, one)))) = real(plus(plus(one, one), plus(one, one)))
+rule pi_below_four : r.pi * one * one * one * one ; id * plus * plus ; id * plus ; id * real ; r.max = one * one * one * one ; plus * plus ; plus ; real
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.complexes : complexes ; copy = complexes * complexes
+rule drop.complexes : complexes ; del = id0
+rule dup.r.cos : r.cos ; copy = copy ; r.cos * r.cos
+rule drop.r.cos : r.cos ; del = del
+rule dup.r.sin : r.sin ; copy = copy ; r.sin * r.sin
+rule drop.r.sin : r.sin ; del = del
+rule dup.r.pi : r.pi ; copy = r.pi * r.pi
+rule drop.r.pi : r.pi ; del = id0

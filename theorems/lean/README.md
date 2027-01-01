@@ -1,6 +1,6 @@
 # The laws about numbers, in Lean
 
-Chyp proves our theorems from laws that we assume and theorems that we grant. This folder asks a second judge, Lean with its library mathlib, whether those laws are true for the real numbers 1, 2, 3, ... It covers `numbers/`, `primes/` and `mersenne/`, with real numbers, logarithms and limits, apart from `primes/primitive_sets` (tables of weights).
+Chyp proves our theorems from laws that we assume and theorems that we grant. This folder asks a second judge, Lean with its library mathlib, whether those laws are true for the real numbers 1, 2, 3, ... It covers `numbers/`, `primes/` and `mersenne/`, with real numbers, logarithms and limits, apart from `primes/primitive_sets` (tables of weights) and `numbers/complex` (complex numbers).
 
 - `boxes.txt`: what each box means, for example `gcd`, `factor` (the smallest prime that divides x, and 2 for 1) or `last`. Read this one to know what is proved.
 - `base.txt`: facts on those boxes, and the nine results that mathlib doesn't have.
@@ -30,11 +30,11 @@ The names of functions in the granted check of zeros (Platt) have a dummy meanin
 
 **What it doesn't show.** It says nothing about our proofs (Chyp checks those), nor about theories with other boxes.
 
-## Sums and matrices: `sums/`
+## Functions, sums, matrices, lenses, arrays, modules, finite sets and steps: `sums/`
 
-The laws of `core/operations`, `core/maps`, `core/rings`, `core/functions`, `core/recursion`, `algebra/folds`, `algebra/group`, `algebra/sums`, `algebra/additive`, `matrices/products`, `matrices/three` and "if x = y, then" need another world, where a function is
-a value and functions are added place by place. `sums/world.txt` is one: a value is a function from the numbers 0, 1, 2, ... to the whole numbers, and by pairs of numbers it is also a sequence of such values. In this one world all 67 laws hold, and
-none and next(none) are two things. So x = y doesn't follow from them, unless Lean has a contradiction. It did follow once, from an older form of the laws. `python3 tools/sums_in_lean.py check /tmp/sums` checks it in 10 s. It is not done for `arrays/`.
+The laws of these 43 theories need another world, where a function is a value and functions are added place by place: `core/operations`, `maps`, `rings`, `functions`, `recursion`, `pairs`, `modules`, `finite_sets`, `double_sums` and `module_sums`, `algebra/folds`, `group`, `sums`, `additive`, `halving`, `pairings` and `scalars`, `matrices/products` and `three`, `bilinear/tensor` and `products`, `lenses/laws`, `fitted`, `apart`, `pairs` and `inside`, `polynomials/shapes` and `operations`, `arrays/cells`, `ranks`, `numbered`, `jagged`, `loops` and `tensors`, `worlds/steps`, `looks`, `through`, `printing`, `imitates`, `inside`, `talk` and `files`, and "if x = y, then".
+`sums/world.txt` is one: a value is a function from the numbers 0, 1, 2, ... to the fractions, and by pairs of numbers it is also a sequence of such values. There are as many values as there are moves and doings that the laws can name, so each value is also read as one move and as one doing. A finite set is a list of values, and its functions are read as they are written down, step by step. The functions of `polynomials/shapes` are those that its words can write, and two ways to write one function are one value; so a lens, which is a pair of functions, is the same value also when it is made of two lenses. Each value is also one shape, a tree, so induction over shapes is induction over trees. In this one world all 205 laws hold, and
+none and next(none) are two things. So x = y doesn't follow from them, unless Lean has a contradiction. It did follow once, from an older form of the laws. `python3 tools/sums_in_lean.py check /tmp/sums` checks it in 15 s. In `bilinear/products` the product of two values is always 0 in this world, which is enough to show that the laws agree. Not in it: `lenses/processor`, whose laws are about bytes.
 
 ## To run it
 
@@ -45,3 +45,13 @@ none and next(none) are two things. So x = y doesn't follow from them, unless Le
     cd .../theorems && python3 tools/in_lean.py check /tmp/in_lean
 
 When a law is new: if Lean refuses it, either it needs a proof in `proofs.txt`, or it is false for some number. A box with a new name needs its meaning in `boxes.txt`; without one, Lean is told that it can be anything.
+
+## Programs: `programs/`
+
+The laws of `computer/laws`, `halting` and `rice`, `core/texts`, `core/programs`, and `computability/truths` and `rice` are about programs, and a run may have no answer. `programs/world.txt` takes mathlib's partial recursive functions: a program is the number of a code, run is mathlib's `eval`, pev is its `curry` (the s-m-n theorem), and a pair is its pairing of numbers. A law says that the same things come out on both sides. All 117 laws hold, for any computable g, e and t, any programs a and b and any q of `computer/rice`. They include that a box can be copied or erased, where a theory says so. So these laws are true of all computable functions. Left out are the nine laws in `computer/rice` named `supposed_...` and `by_cases`: they say what Rice's theorem supposes of q, and the theory shows that there is no such q. `python3 tools/programs_in_lean.py check /tmp/programs` checks it in 15 s.
+
+## Programs that take time: `steps/`
+
+mathlib's partial recursive functions have no clock, so the laws of `complexity/steps`, `polynomials`, `quick` and `problems`, with `core/texts`, `core/programs`, `computability/truths`, `granted/sums` and `granted/if_then_else`, hold in a second world. `steps/world.txt` has a small language of its own: eleven kinds of text (one after another, both, always, same, the two halves, run, equal, fill, add, multiply), and for each text one rule that says what a run gives and what effort it takes. A run has one answer and one effort at most. The size of a value is the number of pairs in it and of their ends. A polynomial is a term of 1, n, sums, products and one inside another. All 141 laws hold there. The same program checks both worlds: `python3 tools/programs_in_lean.py check /tmp/programs steps`, 10 s.
+
+Not in it: `complexity/hard` (the theorem of Cook and Levin is granted there, and mathlib doesn't have it), and `computer/time`, where a program may be a set of clauses, with many answers and many times.

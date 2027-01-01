@@ -22,7 +22,7 @@ import collapse_relations
 import small_worlds
 
 HERE = os.path.join(collapse_relations.ROOT, 'lean')
-NOT_YET = {'primes/primitive_sets'}     # tables of weights
+NOT_YET = {'primes/primitive_sets', 'numbers/complex', 'numbers/order'}     # tables of weights; complex numbers, which are no numbers 1, 2, 3, ...; places, which are any value that stands for one
 ALONE = ['granted/bombieri_vinogradov', 'granted/bombieri_vinogradov_primes']     # granted theorems about numbers that no theory imports yet
 BELIEVED = {'Goldbach': "Goldbach's conjecture", 'GoldbachChecked': 'the check of Goldbach up to 4 * 10^18', 'Ladder': 'the check of the gaps between primes up to 10^27',
             'TernaryLarge': 'the theorem on three primes above 10^27', 'Chen': "Chen's three sieves", 'BrunTitchmarsh': 'the theorem of Brun and Titchmarsh', 'FirstModuli': 'the bounds for primes in classes, for moduli up to 1200',

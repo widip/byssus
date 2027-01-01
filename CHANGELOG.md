@@ -1,5 +1,27 @@
 # Changes
 
+## 1.3.0
+
+**Theorems**
+
+- `theorems/` has 276 theories and 9,425 theorems, in 34,553 steps. 102 known theorems and one conjecture, Goldbach's above 4 * 10^18, are granted there.
+- `theorems/standard/`: fourteen standard facts of algebra, number theory and analysis. The public Lean proof [leanprover-community/riemann-hypothesis](https://github.com/leanprover-community/riemann-hypothesis) uses them, most of
+  them inside longer proofs. Chyp checks every step, and they don't rest on that proof. Most rest on granted theorems, taken from mathlib, Lean's library, or from books, and on laws of our own that say what a ring, a module, a
+  representation or a prime spectrum is here.
+- New for them: commutative rings with a one (`core/commutative_rings`), subgroups, cosets and quotients (`core/subgroups`), complex numbers with exp (`numbers/complex`), and conditions inside conditions (`logic/conditions`).
+  `tests/test_standard.py` tries every law on real matrices, groups, polynomials and modules, and laws that are false on purpose.
+- `theorems/core/finite_sets`, `double_sums` and `module_sums`: finite sets and sums over them.
+- `theorems/categories/`: adjoint functors, the category of programs with an effect, and the Yoneda lemma with Cayley's theorem.
+- Lean, with mathlib, was given more of the laws that we assume: functions, sums, matrices, lenses, arrays, modules and finite sets in one world, so x = y doesn't follow from those. Two laws of arrays changed for it.
+  Of `standard/`, the laws of spikes, shifts and columns hold in that world too; the proofs of it in Lean come with the next version. `distance` and `distinct_powers` are not: for them a program looked for a contradiction, and found none. The laws of `lenses/processor` and of the new `categories/`
+  were not given to Lean either.
+
+**Prove**
+
+- Eight laws of arrays are proved, by induction over lists: a size is a number from 0 on, what is read is a number, and where there is none, 0 is read.
+- Twelve laws about shifts and powers of two are proved from two, which say what `shl` and `shr` give. One more known theorem is granted for it: 2^(a + b) = 2^a * 2^b.
+- `byssus check FILE`, run inside the folder of the file, no longer lists laws of byssus's own library as rules that you wrote. With `--strict` it exited with 1 for them.
+
 ## 1.2.0
 
 **Theorems**

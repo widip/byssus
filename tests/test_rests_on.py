@@ -43,6 +43,15 @@ def test_a_false_rule_that_no_example_refutes(tmp_path, capsys):
     assert '"rules_trusted": [\n   "bad"\n  ]' in check(tmp_path, capsys, HIDDEN, '--json')[1]
 
 
+def test_from_inside_its_folder(tmp_path, capsys, monkeypatch):
+    """A rule of the library is not one of yours, also where the file is named without its folder."""
+    text = 'import lib.laws\nrewrite one : cons ; fst\n  = id * del by fst_cons\n'
+    assert 'only if' not in check(tmp_path, capsys, text)[1]
+    monkeypatch.chdir(tmp_path)
+    assert main(['check', 'f.chyp']) == 0
+    assert 'only if' not in capsys.readouterr().out
+
+
 @pytest.mark.parametrize('rules, first, second', [('z = n.0', 'z', 'n.1'), ('y = del ; n.0', 'n.1 ; y', 'n.1')])
 def test_two_rules_about_one_box(tmp_path, capsys, rules, first, second):
     text = NAMES + f'rule a : {rules}\nrule b : {first} = {second}\n'

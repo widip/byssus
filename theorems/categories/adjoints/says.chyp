@@ -1,0 +1,281 @@
+import categories.adjoints.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.lower : lower ; copy = copy ; lower * lower
+rule drop.lower : lower ; del = del
+rule dup.upper : upper ; copy = copy ; upper * upper
+rule drop.upper : upper ; del = del
+rule dup.left.on : left.on ; copy = copy * copy ; sw[0, 2, 1, 3] ; left.on * left.on
+rule drop.left.on : left.on ; del = del * del
+rule dup.right.on : right.on ; copy = copy * copy ; sw[0, 2, 1, 3] ; right.on * right.on
+rule drop.right.on : right.on ; del = del * del
+rule dup.from.lift : from.lift ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; from.lift * from.lift
+rule drop.from.lift : from.lift ; del = del * del * del
+rule dup.to.drop : to.drop ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; to.drop * to.drop
+rule drop.to.drop : to.drop ; del = del * del * del
+rule dup.turn.down : turn.down ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; turn.down * turn.down
+rule drop.turn.down : turn.down ; del = del * del * del
+rule dup.turn.up : turn.up ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; turn.up * turn.up
+rule drop.turn.up : turn.up ; del = del * del * del
+rule dup.swap.over : swap.over ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; swap.over * swap.over
+rule drop.swap.over : swap.over ; del = del * del * del
+rule dup.swap.back : swap.back ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; swap.back * swap.back
+rule drop.swap.back : swap.back ; del = del * del * del
+rule dup.stack : stack ; copy = copy * copy ; sw[0, 2, 1, 3] ; stack * stack
+rule drop.stack : stack ; del = del * del
+
+# category(lower(t)) = lower(t)
+rule lower_is : lower ; category
+  = lower
+
+# category(upper(t)) = upper(t)
+rule upper_is : upper ; category
+  = upper
+
+# with(lower(t), start.of(lower(t), x), x) = x
+rule lower_start : copy * copy ; lower * lower * id * id ; id * start.of * id ; with
+  = del * id
+
+# with(lower(t), x, end.of(lower(t), x)) = x
+rule lower_end : copy * copy ; id * sw * id ; lower * id * lower * id ; id * id * end.of ; with
+  = del * id
+
+# with(upper(t), start.of(upper(t), x), x) = x
+rule upper_start : copy * copy ; upper * upper * id * id ; id * start.of * id ; with
+  = del * id
+
+# with(upper(t), x, end.of(upper(t), x)) = x
+rule upper_end : copy * copy ; id * sw * id ; upper * id * upper * id ; id * id * end.of ; with
+  = del * id
+
+# start.of(lower(t), start.of(lower(t), x)) = start.of(lower(t), x)
+rule lower_starts : copy * id ; lower * lower * id ; id * start.of ; start.of
+  = lower * id ; start.of
+
+# start.of(upper(t), start.of(upper(t), x)) = start.of(upper(t), x)
+rule upper_starts : copy * id ; upper * upper * id ; id * start.of ; start.of
+  = upper * id ; start.of
+
+# start.of(upper(t), end.of(upper(t), x)) = end.of(upper(t), x)
+rule upper_start_end : copy * id ; upper * upper * id ; id * end.of ; start.of
+  = upper * id ; end.of
+
+# start.of(lower(t), end.of(lower(t), x)) = end.of(lower(t), x)
+rule lower_start_end : copy * id ; lower * lower * id ; id * end.of ; start.of
+  = lower * id ; end.of
+
+# left.on(t, start.of(lower(t), x)) = start.of(upper(t), left.on(t, x))
+rule lifts_start : copy * id ; id * lower * id ; id * start.of ; left.on
+  = copy * id ; upper * left.on ; start.of
+
+# left.on(t, end.of(lower(t), x)) = end.of(upper(t), left.on(t, x))
+rule lifts_end : copy * id ; id * lower * id ; id * end.of ; left.on
+  = copy * id ; upper * left.on ; end.of
+
+# right.on(t, start.of(upper(t), y)) = start.of(lower(t), right.on(t, y))
+rule drops_start : copy * id ; id * upper * id ; id * start.of ; right.on
+  = copy * id ; lower * right.on ; start.of
+
+# right.on(t, end.of(upper(t), y)) = end.of(lower(t), right.on(t, y))
+rule drops_end : copy * id ; id * upper * id ; id * end.of ; right.on
+  = copy * id ; lower * right.on ; end.of
+
+# when(end.of(lower(t), x), start.of(lower(t), y), left.on(t, with(lower(t), x, y)), z) = when(end.of(lower(t), x), start.of(lower(t), y), with(upper(t), left.on(t, x), left.on(t, y)), z)
+rule lifts_two : copy * copy * copy * id ; id * sw * sw * id * id ; lower * id * copy * id * id * id * id ; end.of * lower * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * id * lower * id * id * id ; id * id * id * with * id ; id * id * left.on * id ; when
+  = copy * copy * copy * id ; id * sw * sw * id * id ; lower * id * copy * id * id * id * id ; end.of * lower * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * upper * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * left.on * left.on * id ; id * id * with * id ; when
+
+# when(end.of(upper(t), x), start.of(upper(t), y), right.on(t, with(upper(t), x, y)), z) = when(end.of(upper(t), x), start.of(upper(t), y), with(lower(t), right.on(t, x), right.on(t, y)), z)
+rule drops_two : copy * copy * copy * id ; id * sw * sw * id * id ; upper * id * copy * id * id * id * id ; end.of * upper * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * id * upper * id * id * id ; id * id * id * with * id ; id * id * right.on * id ; when
+  = copy * copy * copy * id ; id * sw * sw * id * id ; upper * id * copy * id * id * id * id ; end.of * upper * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * lower * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * right.on * right.on * id ; id * id * with * id ; when
+
+# lower(rival(t, s)) = lower(t)
+rule rival_lower : rival ; lower
+  = lower * del
+
+# upper(rival(t, s)) = upper(t)
+rule rival_upper : rival ; upper
+  = upper * del
+
+# left.on(rival(t, s), x) = left.on(t, x)
+rule rival_lifts : rival * id ; left.on
+  = id * sw ; left.on * del
+
+# start.of(upper(t), from.lift(t, x, f)) = start.of(upper(t), left.on(t, x))
+rule from_lift_starts : copy * id * id ; upper * from.lift ; start.of
+  = id * sw ; copy * del * id ; upper * left.on ; start.of
+
+# end.of(lower(t), to.drop(t, y, g)) = start.of(lower(t), right.on(t, y))
+rule to_drop_ends : copy * id * id ; lower * to.drop ; end.of
+  = id * sw ; copy * del * id ; lower * right.on ; start.of
+
+# left.on(t, turn.down(t, x, from.lift(t, x, f))) = with(upper(t), left.on(t, unit.to(t, x)), left.on(t, right.on(t, from.lift(t, x, f))))
+rule lifts_down : copy * copy * id ; id * copy * id * id * id ; id * id * sw * id * id ; id * id * id * from.lift ; id * turn.down ; left.on
+  = copy * copy * id ; upper * copy * id * id * id ; id * id * copy * id * id * id ; id * id * id * sw * id * id ; id * id * unit.to * copy * id * id ; id * left.on * id * copy * id * id ; id * id * id * id * from.lift ; id * id * id * right.on ; id * id * left.on ; with
+
+# turn.up(t, turn.down(t, x, from.lift(t, x, f)), end.of(upper(t), from.lift(t, x, f))) = from.lift(t, x, f)
+rule up_down : copy * copy * copy ; id * copy * id * copy * id * id ; id * id * sw * id * sw * id ; id * id * id * copy * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * from.lift * copy * id * id ; id * turn.down * upper * from.lift ; id * id * end.of ; turn.up
+  = from.lift
+
+# right.on(t, turn.up(t, to.drop(t, y, g), y)) = with(lower(t), right.on(t, left.on(t, to.drop(t, y, g))), right.on(t, counit.to(t, y)))
+rule drops_up : copy * copy * id ; id * id * id * sw ; id * copy * id * id * id ; id * id * to.drop * id ; id * turn.up ; right.on
+  = copy * copy * id ; id * id * id * sw ; lower * copy * id * id * id ; id * id * copy * id * id * id ; id * id * id * copy * id * id * id ; id * id * id * id * sw[1, 2, 0] * id ; id * id * id * to.drop * copy * id ; id * id * left.on * id * counit.to ; id * right.on * right.on ; with
+
+# turn.down(t, to.drop(t, y, g), turn.up(t, to.drop(t, y, g), y)) = to.drop(t, y, g)
+rule down_up : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * copy * id ; id * id * sw[1, 2, 0] * id * sw ; id * to.drop * copy * id * id * id ; id * id * id * to.drop * id ; id * id * turn.up ; turn.down
+  = to.drop
+
+# end.of(lower(t), unit.to(rival(t, s), x)) = right.on(rival(t, s), left.on(t, start.of(lower(t), x)))
+rule rival_enter_end : copy * id * id ; lower * rival * id ; id * unit.to ; end.of
+  = copy * id * id ; id * sw * id ; rival * copy * id ; id * id * lower * id ; id * id * start.of ; id * left.on ; right.on
+
+# start.of(lower(t), unit.to(rival(t, s), x)) = start.of(lower(t), x)
+rule rival_enter_start : copy * id * id ; lower * rival * id ; id * unit.to ; start.of
+  = lower * del * id ; start.of
+
+# start.of(upper(t), counit.to(rival(t, s), y)) = left.on(t, right.on(rival(t, s), start.of(upper(t), y)))
+rule rival_leave_start : copy * id * id ; upper * rival * id ; id * counit.to ; start.of
+  = copy * id * id ; id * copy * id * id ; id * id * sw * id ; id * rival * upper * id ; id * id * start.of ; id * right.on ; left.on
+
+# end.of(upper(t), counit.to(rival(t, s), y)) = start.of(upper(t), y)
+rule rival_leave_end : copy * id * id ; upper * rival * id ; id * counit.to ; end.of
+  = upper * del * id ; start.of
+
+# counit.to(rival(t, s), start.of(upper(t), y)) = counit.to(rival(t, s), y)
+rule rival_leave_at : copy * id * id ; id * sw * id ; rival * upper * id ; id * start.of ; counit.to
+  = rival * id ; counit.to
+
+# with(upper(t), left.on(t, right.on(rival(t, s), y)), counit.to(rival(t, s), end.of(upper(t), y))) = with(upper(t), counit.to(rival(t, s), y), y)
+rule rival_leave_past : copy * copy * copy ; id * id * id * sw * id ; upper * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * rival * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * right.on * rival * upper * id ; id * left.on * id * end.of ; id * id * counit.to ; with
+  = copy * id * copy ; upper * rival * id * id ; id * counit.to * id ; with
+
+# with(upper(t), left.on(t, unit.to(rival(t, s), x)), counit.to(rival(t, s), left.on(t, x))) = left.on(t, start.of(lower(t), x))
+rule rival_triangle : copy * copy * copy ; id * id * id * sw * id ; upper * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * rival * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * unit.to * rival * left.on ; id * left.on * counit.to ; with
+  = copy * del * id ; id * lower * id ; id * start.of ; left.on
+
+# right.on(rival(t, s), start.of(upper(t), y)) = start.of(lower(t), right.on(rival(t, s), y))
+rule rival_drops_start : copy * id * id ; id * sw * id ; rival * upper * id ; id * start.of ; right.on
+  = copy * id * id ; lower * rival * id ; id * right.on ; start.of
+
+# right.on(rival(t, s), end.of(upper(t), y)) = end.of(lower(t), right.on(rival(t, s), y))
+rule rival_drops_end : copy * id * id ; id * sw * id ; rival * upper * id ; id * end.of ; right.on
+  = copy * id * id ; lower * rival * id ; id * right.on ; end.of
+
+# swap.over(t, s, y) = with(lower(t), unit.to(rival(t, s), right.on(t, y)), right.on(rival(t, s), counit.to(t, y)))
+rule move_is : swap.over
+  = copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * id * id ; id * id * sw * id * id * id ; id * rival * copy * id * id * id ; id * id * id * sw * id * id ; id * id * right.on * copy * id * id ; id * id * id * id * sw * id ; id * unit.to * rival * counit.to ; id * id * right.on ; with
+
+# start.of(lower(t), right.on(rival(t, s), counit.to(t, y))) = end.of(lower(t), unit.to(rival(t, s), right.on(t, y)))
+rule move_fits : copy * id * id ; lower * copy * id * id ; id * id * sw * id ; id * rival * counit.to ; id * right.on ; start.of
+  = copy * id * id ; lower * copy * id * id ; id * id * sw * id ; id * rival * right.on ; id * unit.to ; end.of
+
+# left.on(t, swap.over(t, s, y)) = with(upper(t), left.on(t, unit.to(rival(t, s), right.on(t, y))), left.on(t, right.on(rival(t, s), counit.to(t, y))))
+rule lifts_move : copy * id * id ; id * swap.over ; left.on
+  = copy * copy * copy ; id * id * id * sw * id ; upper * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * rival * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * right.on * copy * id * id ; id * id * unit.to * id * copy * id * id ; id * id * id * id * id * sw * id ; id * left.on * id * rival * counit.to ; id * id * id * right.on ; id * id * left.on ; with
+
+# counit.to(rival(t, s), counit.to(t, y)) = counit.to(rival(t, s), left.on(t, right.on(t, y)))
+rule leave_same : copy * id * id ; id * sw * id ; rival * counit.to ; counit.to
+  = copy * id * id ; id * sw * id ; rival * copy * id ; id * id * right.on ; id * left.on ; counit.to
+
+# with(upper(t), left.on(t, swap.over(t, s, y)), counit.to(rival(t, s), y)) = counit.to(t, y)
+rule move_leave : copy * copy * copy ; id * id * id * sw * id ; upper * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * swap.over * rival * id ; id * left.on * counit.to ; with
+  = id * sw ; counit.to * del
+
+# when(end.of(lower(t), x), start.of(lower(t), y), start.of(lower(t), with(lower(t), x, y)), start.of(lower(t), x)) = start.of(lower(t), x)
+rule lower_fit_starts : copy * copy * copy ; id * sw * sw * id ; lower * id * copy * id * copy * id ; end.of * lower * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * lower * copy * id * id * id ; id * id * id * id * sw * sw ; id * id * id * lower * id * lower * id * id ; id * id * id * id * id * sw * id ; id * id * id * with * start.of ; id * id * start.of * id ; when
+  = id * sw ; lower * del * id ; start.of
+
+# when(end.of(lower(t), x), start.of(lower(t), y), end.of(lower(t), with(lower(t), x, y)), end.of(lower(t), y)) = end.of(lower(t), y)
+rule lower_fit_ends : copy * copy * copy ; id * sw * sw * id ; lower * id * copy * id * id * copy ; end.of * lower * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * lower * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * lower * id * lower * id * id ; id * id * id * id * id * sw * id ; id * id * id * with * end.of ; id * id * end.of * id ; when
+  = lower * del * id ; end.of
+
+# when(end.of(upper(t), x), start.of(upper(t), y), start.of(upper(t), with(upper(t), x, y)), start.of(upper(t), x)) = start.of(upper(t), x)
+rule upper_fit_starts : copy * copy * copy ; id * sw * sw * id ; upper * id * copy * id * copy * id ; end.of * upper * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * upper * copy * id * id * id ; id * id * id * id * sw * sw ; id * id * id * upper * id * upper * id * id ; id * id * id * id * id * sw * id ; id * id * id * with * start.of ; id * id * start.of * id ; when
+  = id * sw ; upper * del * id ; start.of
+
+# when(end.of(upper(t), x), start.of(upper(t), y), end.of(upper(t), with(upper(t), x, y)), end.of(upper(t), y)) = end.of(upper(t), y)
+rule upper_fit_ends : copy * copy * copy ; id * sw * sw * id ; upper * id * copy * id * id * copy ; end.of * upper * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * start.of * upper * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * upper * id * upper * id * id ; id * id * id * id * id * sw * id ; id * id * id * with * end.of ; id * id * end.of * id ; when
+  = upper * del * id ; end.of
+
+# end.of(lower(t), swap.over(t, s, y)) = start.of(lower(t), right.on(rival(t, s), y))
+rule move_ends : copy * id * id ; lower * swap.over ; end.of
+  = copy * id * id ; lower * rival * id ; id * right.on ; start.of
+
+# start.of(lower(t), swap.over(t, s, y)) = start.of(lower(t), right.on(t, y))
+rule move_starts : copy * id * id ; lower * swap.over ; start.of
+  = copy * del * id ; lower * right.on ; start.of
+
+# swap.back(t, s, y) = with(lower(t), unit.to(t, right.on(rival(t, s), y)), right.on(t, counit.to(rival(t, s), y)))
+rule unmove_is : swap.back
+  = copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * rival * copy * id * id * id ; id * id * id * sw[2, 0, 1] * id * id ; id * id * right.on * id * rival * id ; id * unit.to * id * counit.to ; id * id * right.on ; with
+
+# unit.to(t, swap.over(t, s, y)) = unit.to(t, right.on(t, y))
+rule enter_move : copy * id * id ; id * swap.over ; unit.to
+  = copy * del * id ; id * right.on ; unit.to
+
+# with(lower(t), swap.over(t, s, y), unit.to(t, right.on(rival(t, s), y))) = with(lower(t), unit.to(t, right.on(t, y)), right.on(t, left.on(t, swap.over(t, s, y))))
+rule move_enter : copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * swap.over * copy * id * id ; id * id * id * rival * id ; id * id * id * right.on ; id * id * unit.to ; with
+  = copy * id * copy ; id * id * sw * id ; lower * copy * id * id * id ; id * id * copy * id * id * id ; id * id * id * sw * id * id ; id * id * right.on * copy * id * id ; id * unit.to * id * copy * id * id ; id * id * id * id * swap.over ; id * id * id * left.on ; id * id * right.on ; with
+
+# end.of(upper(t), left.on(t, swap.over(t, s, y))) = start.of(upper(t), counit.to(rival(t, s), y))
+rule move_lifted_ends : copy * id * id ; upper * copy * id * id ; id * id * swap.over ; id * left.on ; end.of
+  = copy * id * id ; upper * rival * id ; id * counit.to ; start.of
+
+# with(lower(t), right.on(t, left.on(t, swap.over(t, s, y))), right.on(t, counit.to(rival(t, s), y))) = right.on(t, counit.to(t, y))
+rule drops_move : copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * swap.over * copy * id * id ; id * id * left.on * id * rival * id ; id * right.on * id * counit.to ; id * id * right.on ; with
+  = copy * del * id ; id * counit.to ; right.on
+
+# with(lower(t), swap.over(t, s, y), swap.back(t, s, y)) = right.on(t, start.of(upper(t), y))
+rule move_back : copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * swap.over * swap.back ; with
+  = copy * del * id ; id * upper * id ; id * start.of ; right.on
+
+# right.on(rival(t, s), with(upper(t), counit.to(t, y), y)) = with(lower(t), right.on(rival(t, s), counit.to(t, y)), right.on(rival(t, s), y))
+rule leave_through : copy * id * copy ; id * sw * id * id ; rival * copy * id * id ; id * upper * counit.to * id ; id * with ; right.on
+  = copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * id * id ; id * id * sw * id * id * id ; id * rival * copy * id * id * id ; id * id * id * sw * id * id ; id * id * counit.to * rival * id ; id * right.on * right.on ; with
+
+# start.of(upper(t), counit.to(t, end.of(upper(t), y))) = end.of(upper(t), left.on(t, right.on(t, y)))
+rule across_fits : copy * id ; upper * copy * id ; id * id * upper * id ; id * id * end.of ; id * counit.to ; start.of
+  = copy * id ; upper * copy * id ; id * id * right.on ; id * left.on ; end.of
+
+# right.on(rival(t, s), with(upper(t), left.on(t, right.on(t, y)), counit.to(t, end.of(upper(t), y)))) = with(lower(t), right.on(rival(t, s), left.on(t, right.on(t, y))), right.on(rival(t, s), counit.to(t, end.of(upper(t), y))))
+rule leave_across : copy * id * copy ; id * sw * id * id ; rival * copy * id * id ; id * upper * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * right.on * copy * id ; id * id * left.on * id * upper * id ; id * id * id * id * end.of ; id * id * id * counit.to ; id * with ; right.on
+  = copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * id * id ; id * id * sw * id * id * id ; id * rival * copy * id * id * id ; id * id * id * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * right.on * copy * id * id ; id * id * id * id * id * sw * id ; id * id * left.on * rival * copy * id ; id * right.on * id * id * upper * id ; id * id * id * id * end.of ; id * id * id * counit.to ; id * id * right.on ; with
+
+# with(lower(t), x, unit.to(rival(t, s), end.of(lower(t), x))) = with(lower(t), unit.to(rival(t, s), x), right.on(rival(t, s), left.on(t, x)))
+rule rival_enter_past : copy * copy * id ; id * sw * sw ; lower * id * copy * id * id ; id * id * id * sw * id ; id * id * rival * lower * id ; id * id * id * end.of ; id * id * unit.to ; with
+  = copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * id * id ; id * id * sw[2, 1, 0] * sw ; id * rival * id * copy * id * id ; id * id * id * id * sw * id ; id * unit.to * rival * left.on ; id * id * right.on ; with
+
+# with(lower(t), right.on(t, y), swap.over(t, s, end.of(upper(t), y))) = with(lower(t), swap.over(t, s, y), right.on(rival(t, s), y))
+rule move_past : copy * copy * id ; id * id * id * sw ; lower * copy * id * id * id ; id * id * sw * id * id ; id * right.on * copy * id * id ; id * id * id * upper * id * id ; id * id * id * sw * id ; id * id * id * id * end.of ; id * id * swap.over ; with
+  = copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * id * id ; id * id * sw[2, 1, 0] * sw ; id * swap.over * rival * id ; id * id * right.on ; with
+
+# with(lower(t), unit.to(t, right.on(t, left.on(t, x))), stack(t, x)) = right.on(t, left.on(t, start.of(lower(t), x)))
+rule stack_enter : copy * copy ; lower * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * left.on * stack ; id * id * right.on * id ; id * unit.to * id ; with
+  = copy * id ; id * copy * id ; id * id * lower * id ; id * id * start.of ; id * left.on ; right.on
+
+# with(lower(t), right.on(t, left.on(t, unit.to(t, x))), stack(t, x)) = right.on(t, left.on(t, start.of(lower(t), x)))
+rule stack_lifted : copy * copy ; lower * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * unit.to * stack ; id * id * left.on * id ; id * right.on * id ; with
+  = copy * id ; id * copy * id ; id * id * lower * id ; id * id * start.of ; id * left.on ; right.on
+
+# with(upper(t), left.on(t, right.on(t, counit.to(t, y))), counit.to(t, y)) = with(upper(t), counit.to(t, left.on(t, right.on(t, y))), counit.to(t, y))
+rule leave_leave : copy * copy ; upper * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * counit.to * counit.to ; id * id * right.on * id ; id * left.on * id ; with
+  = copy * copy ; upper * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * right.on * counit.to ; id * id * left.on * id ; id * counit.to * id ; with
+
+# end.of(upper(t), left.on(t, right.on(t, counit.to(t, y)))) = start.of(upper(t), counit.to(t, y))
+rule leave_fits_one : copy * id ; upper * copy * id ; id * id * copy * id ; id * id * id * counit.to ; id * id * right.on ; id * left.on ; end.of
+  = copy * id ; upper * counit.to ; start.of
+
+# end.of(upper(t), counit.to(t, left.on(t, right.on(t, y)))) = start.of(upper(t), counit.to(t, y))
+rule leave_fits_two : copy * id ; upper * copy * id ; id * id * copy * id ; id * id * id * right.on ; id * id * left.on ; id * counit.to ; end.of
+  = copy * id ; upper * counit.to ; start.of
+
+# right.on(t, with(upper(t), left.on(t, right.on(t, counit.to(t, y))), counit.to(t, y))) = with(lower(t), right.on(t, left.on(t, right.on(t, counit.to(t, y)))), right.on(t, counit.to(t, y)))
+rule drops_leave_one : copy * copy ; id * copy * id * id ; id * upper * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * counit.to * counit.to ; id * id * id * right.on * id ; id * id * left.on * id ; id * with ; right.on
+  = copy * copy ; lower * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * counit.to * copy * id ; id * id * id * right.on * id * counit.to ; id * id * left.on * right.on ; id * right.on * id ; with
+
+# right.on(t, with(upper(t), counit.to(t, left.on(t, right.on(t, y))), counit.to(t, y))) = with(lower(t), right.on(t, counit.to(t, left.on(t, right.on(t, y)))), right.on(t, counit.to(t, y)))
+rule drops_leave_two : copy * copy ; id * copy * id * id ; id * upper * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * right.on * counit.to ; id * id * id * left.on * id ; id * id * counit.to * id ; id * with ; right.on
+  = copy * copy ; lower * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * right.on * copy * id ; id * id * id * left.on * id * counit.to ; id * id * counit.to * right.on ; id * right.on * id ; with
+
+# with(lower(t), right.on(t, left.on(t, stack(t, x))), stack(t, x)) = with(lower(t), stack(t, right.on(t, left.on(t, x))), stack(t, x))
+rule stack_group : copy * copy ; lower * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * stack * stack ; id * id * left.on * id ; id * right.on * id ; with
+  = copy * copy ; lower * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * left.on * stack ; id * id * right.on * id ; id * stack * id ; with

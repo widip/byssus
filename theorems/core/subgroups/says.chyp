@@ -1,0 +1,85 @@
+import core.subgroups.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.rest.of : rest.of ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; rest.of * rest.of
+rule drop.rest.of : rest.of ; del = del * del * del
+
+# class.of(grouped(k), s, class.of(grouped(k), s, x)) = class.of(grouped(k), s, x)
+rule class_twice : copy * copy * id ; id * sw * id * id ; grouped * id * grouped * id * id ; id * id * class.of ; class.of
+  = grouped * id * id ; class.of
+
+# with(grouped(k), class.of(grouped(k), s, x), rest.of(grouped(k), s, x)) = x
+rule class_and_part : copy * copy * copy ; id * id * id * sw * id ; grouped * copy * id * id * id * id ; id * id * sw * id * id * id ; id * grouped * id * grouped * id * id * id ; id * id * id * sw * id * id ; id * class.of * rest.of ; with
+  = del * del * id
+
+# class.of(grouped(k), s, rest.of(grouped(k), s, x)) = unit(grouped(k))
+rule class_part : copy * copy * id ; id * sw * id * id ; grouped * id * grouped * id * id ; id * id * rest.of ; class.of
+  = grouped * del * del ; unit
+
+# class.of(grouped(k), s, with(grouped(k), y, rest.of(grouped(k), s, x))) = class.of(grouped(k), s, y)
+rule class_more : copy * copy * id * id ; id * id * id * sw * id ; grouped * copy * id * id * id * id ; id * id * sw * id * id * id ; id * grouped * id * grouped * id * id * id ; id * sw * sw * id * id ; id * id * id * id * rest.of ; id * id * with ; class.of
+  = id * sw[2, 0, 1] ; grouped * del * id * id ; class.of
+
+# rest.of(grouped(k), s, rest.of(grouped(k), s, x)) = rest.of(grouped(k), s, x)
+rule part_twice : copy * copy * id ; id * sw * id * id ; grouped * id * grouped * id * id ; id * id * rest.of ; rest.of
+  = grouped * id * id ; rest.of
+
+# rest.of(grouped(k), s, class.of(grouped(k), s, x)) = unit(grouped(k))
+rule part_of_class : copy * copy * id ; id * sw * id * id ; grouped * id * grouped * id * id ; id * id * class.of ; rest.of
+  = grouped * del * del ; unit
+
+# class.of(grouped(k), s, with(grouped(k), rest.of(grouped(k), s, x), rest.of(grouped(k), s, y))) = unit(grouped(k))
+rule parts_with : copy * copy * id * id ; grouped * copy * id * copy * id * id ; id * id * sw * id * sw * id ; id * grouped * id * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * grouped * id * grouped * id * id * id ; id * sw * id * id * sw * id * id ; id * id * id * rest.of * rest.of ; id * id * with ; class.of
+  = grouped * del * del * del ; unit
+
+# class.of(grouped(k), s, inverse(grouped(k), rest.of(grouped(k), s, x))) = unit(grouped(k))
+rule part_inverse : copy * copy * id ; grouped * copy * id * id * id ; id * id * sw * id * id ; id * grouped * id * grouped * id * id ; id * sw * id * id * id ; id * id * id * rest.of ; id * id * inverse ; class.of
+  = grouped * del * del ; unit
+
+# class.of(grouped(k), s, with(grouped(k), class.of(grouped(k), s, x), rest.of(grouped(k), s, y))) = class.of(grouped(k), s, x)
+rule class_of_both : copy * copy * id * id ; grouped * copy * id * copy * id * id ; id * id * sw * id * sw * id ; id * grouped * id * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * grouped * id * grouped * id * id * id ; id * sw * id * id * sw * id * id ; id * id * id * class.of * rest.of ; id * id * with ; class.of
+  = id * sw[2, 0, 1] ; grouped * del * id * id ; class.of
+
+# rest.of(grouped(k), s, with(grouped(k), class.of(grouped(k), s, x), rest.of(grouped(k), s, y))) = rest.of(grouped(k), s, y)
+rule part_of_both : copy * copy * id * id ; grouped * copy * id * copy * id * id ; id * id * sw * id * sw * id ; id * grouped * id * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * grouped * id * grouped * id * id * id ; id * sw * id * id * sw * id * id ; id * id * id * class.of * rest.of ; id * id * with ; rest.of
+  = id * sw * id ; grouped * del * id * id ; rest.of
+
+# class.of(grouped(k), normal(grouped(k), s), with(grouped(k), class.of(grouped(k), normal(grouped(k), s), x), class.of(grouped(k), normal(grouped(k), s), y))) = class.of(grouped(k), normal(grouped(k), s), with(grouped(k), x, y))
+rule normal_both : copy * copy * id * id ; grouped * copy * id * copy * id * id ; id * id * sw * id * sw * id ; id * grouped * id * copy * id * id * id * id ; id * normal * grouped * copy * id * id * id * id ; id * id * id * grouped * copy * id * id * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * id * grouped * id * copy * id * id * id ; id * id * id * id * id * id * id * sw * id * id ; id * id * id * id * normal * grouped * id * grouped * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * class.of * id * normal * id ; id * id * id * id * class.of ; id * id * with ; class.of
+  = copy * id * id * id ; grouped * copy * id * id * id ; id * id * sw * id * id ; id * grouped * id * grouped * id * id ; id * normal * with ; class.of
+
+# class.of(grouped(k), normal(grouped(k), s), with(grouped(k), with(grouped(k), y, rest.of(grouped(k), normal(grouped(k), s), x)), inverse(grouped(k), y))) = unit(grouped(k))
+rule normal_turned : copy * copy * copy * id ; id * id * id * sw * id * id ; grouped * copy * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * grouped * id * copy * id * id * id * id ; id * normal * grouped * copy * id * id * id * id ; id * id * id * grouped * copy * id * id * id * id ; id * id * id * id * grouped * copy * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * grouped * id * id * grouped * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * id * normal * inverse * id ; id * id * id * id * sw * id * sw ; id * id * id * id * id * rest.of * id ; id * id * id * with * id ; id * id * with ; class.of
+  = grouped * del * del * del ; unit
+
+# class.of(grouped(k), normal(grouped(k), s), inverse(grouped(k), class.of(grouped(k), normal(grouped(k), s), x))) = class.of(grouped(k), normal(grouped(k), s), inverse(grouped(k), x))
+rule normal_inverse : copy * copy * id ; grouped * copy * id * id * id ; id * id * sw * id * id ; id * grouped * id * copy * id * id ; id * normal * grouped * copy * id * id ; id * id * id * grouped * grouped * id * id ; id * id * id * id * normal * id ; id * id * id * class.of ; id * id * inverse ; class.of
+  = copy * id * id ; grouped * copy * id * id ; id * id * sw * id ; id * grouped * id * grouped * id ; id * normal * inverse ; class.of
+
+# class.of(sum.of(ring(k)), s, with(sum.of(ring(k)), class.of(sum.of(ring(k)), s, x), y)) = class.of(sum.of(ring(k)), s, with(sum.of(ring(k)), x, y))
+rule sum_class : copy * copy * id * id ; ring * copy * id * id * id * id ; id * id * sw * id * id * id ; sum.of * ring * id * ring * id * id * id ; id * sum.of * id * sum.of * id * id * id ; id * sw * id * id * id * id ; id * id * id * class.of * id ; id * id * with ; class.of
+  = copy * id * id * id ; id * sw * id * id ; ring * id * ring * id * id ; sum.of * id * sum.of * id * id ; id * id * with ; class.of
+
+# send(between(c), class.of(source(between(c)), kernel(between(c)), x)) = send(between(c), x)
+rule kernel_send : copy * id ; between * copy * id ; id * between * between * id ; id * source * kernel * id ; id * class.of ; send
+  = between * id ; send
+
+# send(between(c), rest.of(source(between(c)), kernel(between(c)), x)) = unit(target(between(c)))
+rule kernel_part : copy * id ; between * copy * id ; id * between * between * id ; id * source * kernel * id ; id * rest.of ; send
+  = between * del ; target ; unit
+
+# class.of(source(between(c)), kernel(between(c)), with(source(between(c)), class.of(source(between(c)), kernel(between(c)), x), y)) = class.of(source(between(c)), kernel(between(c)), with(source(between(c)), x, y))
+rule kernel_normal : copy * id * id ; between * copy * id * id ; source * between * copy * id * id ; id * kernel * between * copy * id * id ; id * id * source * between * between * id * id ; id * id * id * source * kernel * id * id ; id * id * id * class.of * id ; id * id * with ; class.of
+  = copy * id * id ; between * copy * id * id ; source * between * between * id * id ; id * kernel * source * id * id ; id * id * with ; class.of
+
+# class.of(source(between(c)), kernel(between(c)), back.to(between(c), send(between(c), x))) = back.to(between(c), send(between(c), x))
+rule kernel_of_back : copy * id ; between * copy * id ; source * between * copy * id ; id * kernel * between * between * id ; id * id * id * send ; id * id * back.to ; class.of
+  = copy * id ; between * between * id ; id * send ; back.to
+
+# class.of(target(between(c)), image.of(between(c)), send(between(c), x)) = unit(target(between(c)))
+rule image_none : copy * id ; between * copy * id ; target * between * between * id ; id * image.of * send ; class.of
+  = between * del ; target ; unit
+
+# with(target(between(c)), class.of(target(between(c)), image.of(between(c)), y), send(between(c), from.of(between(c), y))) = y
+rule image_split : copy * copy ; between * copy * id * id ; target * between * copy * id * id ; id * target * between * copy * id * id ; id * id * id * id * sw * id ; id * id * image.of * between * id * between * id ; id * id * id * sw * id * id ; id * class.of * id * from.of ; id * id * send ; with
+  = del * id

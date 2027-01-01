@@ -1,0 +1,201 @@
+import core.double_sums.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.times.in : times.in ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; times.in * times.in
+rule drop.times.in : times.in ; del = del * del * del
+rule dup.none.claim : none.claim ; copy = copy ; none.claim * none.claim
+rule drop.none.claim : none.claim ; del = del
+rule dup.double.claim : double.claim ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; double.claim * double.claim
+rule drop.double.claim : double.claim ; del = del * del * del
+rule dup.in.fn : in.fn ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; in.fn * in.fn
+rule drop.in.fn : in.fn ; del = del * del * del * del
+rule dup.out.fn : out.fn ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; out.fn * out.fn
+rule drop.out.fn : out.fn ; del = del * del * del * del
+
+# of.member(none.claim(k), s) = alike(sum.over(k, s, all.fn(unit(together(k)))), unit(together(k)))
+rule none_at : none.claim * id ; of.member
+  = copy * id ; id * copy * id ; id * id * sw ; id * together * id * together ; id * unit * id * unit ; id * all.fn * id * id ; id * sw * id ; sum.over * id ; alike
+
+# alike(sum.over(k, empty.set, all.fn(unit(together(k)))), unit(together(k))) = holds
+rule none_start : empty.set * copy ; sw * id ; id * id * copy ; id * id * together * together ; id * id * unit * unit ; id * id * all.fn * id ; sum.over * id ; alike
+  = holds * del
+
+# alike(sum.over(k, good.set(none.claim(k)), all.fn(unit(together(k)))), unit(together(k))) = holds
+rule none_good.0 : copy ; id * copy ; id * none.claim * copy ; id * good.set * together * together ; id * id * unit * unit ; id * id * all.fn * id ; sum.over * id ; alike
+  = holds * del
+
+# sum.over(k, good.set(none.claim(k)), all.fn(unit(together(k)))) = unit(together(k))
+rule none_good : copy ; id * copy ; id * none.claim * together ; id * good.set * unit ; id * id * all.fn ; sum.over
+  = together ; unit
+
+# alike(sum.over(k, put.in(z, good.set(none.claim(k))), all.fn(unit(together(k)))), unit(together(k))) = holds
+rule none_step : copy * id ; id * copy * id ; id * id * sw ; id * none.claim * id * copy ; id * good.set * id * together * together ; id * sw * id * id ; id * put.in * unit * unit ; id * id * all.fn * id ; sum.over * id ; alike
+  = holds * del * del
+
+# of.member(none.claim(k), s) = holds
+rule none_all : none.claim * id ; of.member
+  = holds * del * del
+
+# sum.over(k, s, all.fn(unit(together(k)))) = unit(together(k))
+rule sum_none : copy * id ; id * sw ; id * id * together ; id * id * unit ; id * id * all.fn ; sum.over
+  = together * del ; unit
+
+# alike(when(a, b, x, y), y) = when(a, b, alike(x, y), holds)
+rule alike_first : id * id * id * copy ; when * id ; alike
+  = id * id * holds * alike ; id * id * sw ; when
+
+# alike(when(a, b, x, y), x) = when(a, b, holds, alike(y, x))
+rule alike_second : id * id * copy * id ; id * id * id * sw ; when * id ; alike
+  = id * id * sw ; id * id * holds * alike ; when
+
+# of.member(cols.fn(k, put.in(z, s), f), y) = when(is.in(z, s), holds, of.member(cols.fn(k, s, f), y), plus.over(k, at.two(f, z, y), of.member(cols.fn(k, s, f), y)))
+rule col_put : id * put.in * id * id ; cols.fn * id ; of.member
+  = holds * copy * copy * copy * copy * copy ; id * sw[2, 4, 0, 1, 6, 3, 5] * sw * id ; id * is.in * id * copy * id * id * copy * id * copy * copy ; id * id * sw * sw[3, 1, 5, 6, 2, 8, 0, 4, 7] * id ; id * id * id * cols.fn * id * at.two * cols.fn * id ; sw * id * id * id * id * id * id ; id * id * id * of.member * id * of.member ; id * id * sw * id * id ; id * id * id * plus.over ; when
+
+# of.member(with.fn(k, row.fn(f, z), cols.fn(k, s, f)), y) = plus.over(k, at.two(f, z, y), of.member(cols.fn(k, s, f), y))
+rule col_with : id * sw * id * id ; copy * id * copy * id * id ; id * sw[2, 1, 0] * sw * id ; id * row.fn * cols.fn * id ; with.fn * id ; of.member
+  = id * sw * id * id ; copy * id * copy * id * copy ; id * sw[2, 1, 5, 0, 4, 3] * id ; id * at.two * cols.fn * id ; id * id * of.member ; plus.over
+
+# when(p, holds, when(q, holds, when(p, holds, holds, a), holds), holds) = holds
+rule under.1 : holds * holds * copy * id * holds * holds * holds * holds * id ; id * sw * sw * id * id * sw[2, 0, 1] ; id * id * id * id * when * id * id ; id * id * sw * id * id * id ; id * id * when * id ; sw * id * id ; when
+  = holds * del * del * del
+
+# when(p, holds, holds, when(q, holds, when(p, holds, a, holds), holds)) = holds
+rule under.2 : holds * holds * holds * copy * id * holds * holds * holds * id ; id * id * sw * sw * id * sw[2, 0, 1] ; id * id * id * id * id * when * id ; id * sw * sw * id * id ; id * id * id * when ; sw * id * id ; when
+  = holds * del * del * del
+
+# of.member(in.fn(k, f, z, s), y) = when(is.in(z, s), holds, holds, alike(plus.over(k, at.two(f, z, y), of.member(cols.fn(k, s, f), y)), of.member(cols.fn(k, s, f), y)))
+rule in_at : in.fn * id ; of.member
+  = id * sw * id * id ; holds * holds * copy * copy * copy * copy * copy ; id * id * id * sw[1, 5, 3, 2, 7, 0, 4, 6] * id ; id * id * id * is.in * at.two * copy * copy * copy * copy ; id * id * id * id * id * id * sw[3, 1, 0, 4, 2] * id * id ; id * id * id * id * id * cols.fn * cols.fn * id * id ; id * id * id * id * id * id * sw * id ; id * id * id * id * id * of.member * of.member ; id * id * sw * id * id * id ; id * id * id * plus.over * id ; id * sw * id * id ; id * id * id * alike ; sw * id * id ; when
+
+# when(is.in(z, s), holds, every(t, in.fn(k, f, z, s)), holds) = holds
+rule cols_in : holds * holds * copy * copy * id * id * id ; sw[2, 4, 0, 1, 6, 7, 8, 3, 5] ; is.in * id * id * id * in.fn ; id * id * id * every ; id * id * sw ; when
+  = holds * del * del * del * del * del
+
+# of.member(out.fn(k, f, z, s), y) = when(is.in(z, s), holds, alike(of.member(cols.fn(k, s, f), y), plus.over(k, at.two(f, z, y), of.member(cols.fn(k, s, f), y))), holds)
+rule out_at : out.fn * id ; of.member
+  = id * sw * id * id ; holds * holds * copy * copy * copy * copy * copy ; id * id * id * sw[1, 5, 0, 3, 7, 2, 4, 6] * id ; id * id * id * is.in * copy * id * id * id * copy * copy * copy ; id * id * sw[2, 1, 0] * sw[6, 1, 2, 4, 3, 8, 0, 7, 5] * id ; id * id * id * id * cols.fn * id * at.two * cols.fn * id ; id * id * sw * id * id * id * id * id ; id * id * id * id * of.member * id * of.member ; id * sw * sw * id * id ; id * id * id * id * plus.over ; sw * id * id * id ; id * id * id * alike ; id * id * sw ; when
+
+# when(is.in(z, s), holds, holds, every(t, out.fn(k, f, z, s))) = holds
+rule cols_out : holds * holds * copy * copy * id * id * id ; sw[2, 4, 0, 1, 6, 7, 8, 3, 5] ; is.in * id * id * id * out.fn ; id * id * id * every ; when
+  = holds * del * del * del * del * del
+
+# when(when(p, holds, e, holds), holds, when(p, holds, when(e, holds, x, y), w), v) = when(when(p, holds, e, holds), holds, when(p, holds, x, w), v)
+rule under.3 : holds * copy * holds * holds * copy * holds * holds * id * id * id * id ; sw * sw[3, 1, 2, 0] * sw * id * id * id * id * id ; when * id * id * id * when * id * id ; id * id * when * id ; when
+  = id * sw[2, 0, 1] * id * id ; holds * copy * del * id * holds * holds * holds * id * id * id ; sw * sw[1, 2, 3, 0] * id * id * id * id ; when * id * when * id ; when
+
+# when(when(p, holds, holds, e), holds, when(p, holds, w, when(e, holds, x, y)), v) = when(when(p, holds, holds, e), holds, when(p, holds, w, x), v)
+rule under.4 : holds * holds * copy * holds * holds * copy * holds * id * id * id * id ; sw[2, 0, 1] * sw[3, 1, 0, 2] * sw[2, 0, 1] * id * id * id ; when * id * id * id * id * when * id ; id * id * when * id ; when
+  = id * sw[3, 0, 1, 2] * id ; holds * holds * copy * del * id * holds * holds * id * id * id ; sw[2, 0, 1] * sw[1, 2, 0] * id * id * id * id ; when * id * when * id ; when
+
+# when(every(t, in.fn(k, f, z, s)), holds, sum.over(k, t, cols.fn(k, put.in(z, s), f)), sum.over(k, t, cols.fn(k, s, f))) = sum.over(k, t, cols.fn(k, s, f))
+rule sum_in_same : holds * copy * copy * copy * copy * copy ; id * id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * copy * in.fn * copy * copy * id * copy ; id * id * sw[2, 0, 3, 1] * id * id * sw[1, 2, 0] * id ; id * every * id * id * id * copy * id * put.in * id * id ; id * id * id * id * id * id * sw[2, 1, 0] * sw ; id * id * id * id * id * cols.fn * copy * id * id ; sw * sw * sw[1, 2, 0] * id * id * id ; id * id * sum.over * id * id * cols.fn ; id * id * id * sum.over ; when
+  = id * sw[2, 0, 1] * id ; id * del * copy * id * id ; sw * id * sw ; id * id * cols.fn ; sum.over
+
+# when(is.in(z, s), holds, sum.over(k, t, cols.fn(k, put.in(z, s), f)), w) = when(is.in(z, s), holds, sum.over(k, t, cols.fn(k, s, f)), w)
+rule sum_in : id * id * sw * id * id ; holds * copy * copy * id * copy * id * id ; sw[1, 3, 0, 6, 5, 2, 4] * id * id * id ; is.in * id * id * id * put.in * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * id * cols.fn * id ; id * id * sum.over * id ; when
+  = id * holds * copy * copy * id * id * id ; id * sw * sw[1, 3, 2, 0] * id * id ; is.in * id * id * id * cols.fn * id ; id * id * sum.over * id ; when
+
+# when(every(t, out.fn(k, f, z, s)), holds, sum.over(k, t, cols.fn(k, put.in(z, s), f)), sum.over(k, t, with.fn(k, row.fn(f, z), cols.fn(k, s, f)))) = sum.over(k, t, with.fn(k, row.fn(f, z), cols.fn(k, s, f)))
+rule sum_out_same : holds * copy * copy * copy * copy * copy ; id * id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * copy * out.fn * copy * copy * copy * copy ; id * id * sw[2, 0, 3, 1] * id * id * sw[1, 3, 0, 2] * id ; id * every * id * id * id * copy * id * put.in * copy * id * id ; id * id * id * id * id * id * sw[2, 1, 0] * id * sw * id ; id * id * id * id * id * cols.fn * copy * row.fn * id * id ; id * id * sw * sw * id * id * id * sw ; id * id * sum.over * id * id * copy * id * id * id ; sw * id * id * id * id * sw * id * id ; id * id * id * id * id * id * id * cols.fn ; id * id * id * id * id * with.fn ; id * id * id * sw * id ; id * id * id * sum.over ; when
+  = id * copy * copy * id * id ; sw * id * id * sw * id ; id * id * copy * row.fn * id * id ; id * id * id * sw * sw ; id * id * id * id * cols.fn ; id * id * with.fn ; sum.over
+
+# when(is.in(z, s), holds, w, sum.over(k, t, cols.fn(k, put.in(z, s), f))) = when(is.in(z, s), holds, w, sum.over(k, t, with.fn(k, row.fn(f, z), cols.fn(k, s, f))))
+rule sum_out : holds * copy * copy * id * copy * id * id ; sw[1, 3, 0, 5, 6, 2, 4] * sw * id ; is.in * id * id * id * put.in * id * id * id ; id * id * id * id * sw[1, 2, 0] * id ; id * id * id * id * id * cols.fn ; id * id * id * sum.over ; when
+  = id * sw * sw * id ; holds * copy * id * copy * id * copy * copy ; sw[1, 4, 0, 3, 7, 6, 9, 2, 8, 5] * id ; is.in * id * id * id * id * row.fn * copy * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * id * cols.fn ; id * id * id * id * id * with.fn ; id * id * id * sum.over ; when
+
+# when(is.in(z, s), holds, sum.over(k, t, cols.fn(k, put.in(z, s), f)), sum.over(k, t, cols.fn(k, put.in(z, s), f))) = when(is.in(z, s), holds, sum.over(k, t, cols.fn(k, s, f)), sum.over(k, t, with.fn(k, row.fn(f, z), cols.fn(k, s, f))))
+rule turned_put.1 : holds * copy * copy * copy * copy * copy ; id * id * sw[1, 3, 0, 5, 2, 4] * sw * id ; id * is.in * id * copy * id * copy * copy * id * id * id ; sw * id * id * sw[2, 1, 4, 6, 5, 0, 3] * id * id ; id * id * id * put.in * id * id * id * copy * put.in * id * id ; id * id * id * sw[1, 2, 0] * id * id * sw[2, 0, 1] * id ; id * id * id * id * cols.fn * id * id * cols.fn ; id * id * sum.over * sum.over ; when
+  = holds * copy * copy * copy * copy * copy ; id * id * sw[1, 3, 5, 2, 0, 4] * sw * id ; id * is.in * id * id * copy * id * copy * id * id * copy ; sw * id * id * sw[3, 0, 5, 1, 7, 2, 4, 6] * id ; id * id * id * id * cols.fn * id * row.fn * copy * id * id ; id * id * id * id * id * sw[2, 1, 0] * sw * id ; id * id * sum.over * id * id * id * id * copy * id ; id * id * id * id * id * sw[1, 2, 3, 0] * id ; id * id * id * id * id * id * id * cols.fn ; id * id * id * id * sw[1, 2, 0] * id ; id * id * id * id * id * with.fn ; id * id * id * sum.over ; when
+
+# sum.over(k, t, cols.fn(k, put.in(z, s), f)) = when(is.in(z, s), holds, sum.over(k, t, cols.fn(k, s, f)), plus.over(k, sum.over(k, t, row.fn(f, z)), sum.over(k, t, cols.fn(k, s, f))))
+rule turned_put : copy * id * put.in * id ; id * sw * id * id ; id * id * cols.fn ; sum.over
+  = holds * copy * copy * copy * copy * copy ; id * id * id * id * sw[1, 3, 0, 5, 4, 2] * id ; id * id * copy * id * is.in * copy * id * copy * id * copy ; id * id * sw[1, 2, 0] * sw[4, 3, 0, 1, 2] * sw[2, 1, 0] * id ; id * id * copy * id * cols.fn * id * id * id * row.fn * id * id ; id * sw * sw[1, 2, 0] * id * id * id * id * id * id ; id * id * sum.over * copy * id * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * sw * id * id ; id * id * id * copy * id * sum.over * id * id * id ; id * id * id * id * sw[1, 2, 3, 0] * id * id ; id * id * id * id * id * id * id * cols.fn ; id * sw * sw[1, 2, 0] * id * id ; id * id * id * id * id * sum.over ; id * sw[2, 0, 1] * id * id ; id * id * id * plus.over ; sw * id * id ; when
+
+# sum.over(k, put.in(z, s), rows.fn(k, t, f)) = when(is.in(z, s), holds, sum.over(k, s, rows.fn(k, t, f)), plus.over(k, sum.over(k, t, row.fn(f, z)), sum.over(k, s, rows.fn(k, t, f))))
+rule rows_put : copy * put.in * id * id ; id * sw * id * id ; id * id * rows.fn ; sum.over
+  = holds * copy * copy * copy * copy * copy ; id * id * sw[1, 3, 0, 5, 4, 2] * sw * id ; id * id * is.in * copy * id * copy * id * id * copy * copy ; id * id * id * sw[1, 3, 0, 2] * sw[2, 3, 5, 1, 0, 4] * id ; id * id * id * copy * id * rows.fn * id * row.fn * id * id * id ; id * sw[2, 1, 0] * sw[1, 2, 0] * id * id * id * id * id ; id * id * id * sum.over * copy * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id * id ; id * id * id * id * copy * sum.over * id * id * id ; id * sw * id * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * id * id * rows.fn ; id * id * sw * sw * id * id ; id * id * id * id * id * sum.over ; id * id * id * plus.over ; sw * id * id ; when
+
+# every(t, same.fn(cols.fn(k, empty.set, f), all.fn(unit(together(k))))) = holds
+rule cols_none : id * empty.set * copy * id ; id * sw * sw ; id * cols.fn * together ; id * id * unit ; id * id * all.fn ; id * same.fn ; every
+  = holds * del * del * del
+
+# of.member(double.claim(k, t, f), s) = alike(sum.over(k, s, rows.fn(k, t, f)), sum.over(k, t, cols.fn(k, s, f)))
+rule double_at : double.claim * id ; of.member
+  = copy * copy * copy * copy ; id * sw * sw[1, 3, 0, 2] * id ; id * id * copy * id * id * id * id * id ; id * sw * sw[1, 2, 0] * id * sw ; id * rows.fn * id * copy * id * id * id ; id * sw * id * sw * id * id ; sum.over * id * id * cols.fn ; id * sum.over ; alike
+
+# sum.over(k, t, cols.fn(k, empty.set, f)) = unit(together(k))
+rule double_start.1 : copy * id * empty.set * id ; id * sw * id * id ; id * id * cols.fn ; sum.over
+  = together * del * del ; unit
+
+# alike(sum.over(k, empty.set, rows.fn(k, t, f)), sum.over(k, t, cols.fn(k, empty.set, f))) = holds
+rule double_start : empty.set * copy * empty.set * copy * copy ; id * id * id * sw * sw * id ; id * id * copy * id * id * id * id * id ; sw * id * sw[1, 3, 0, 2] * id * id ; id * id * rows.fn * copy * id * id * id ; id * id * id * id * sw[2, 0, 1] * id ; sum.over * id * id * cols.fn ; id * sum.over ; alike
+  = holds * del * del * del
+
+# alike(sum.over(k, good.set(double.claim(k, t, f)), rows.fn(k, t, f)), sum.over(k, t, cols.fn(k, good.set(double.claim(k, t, f)), f))) = holds
+rule double_good.0 : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * copy * copy ; id * sw * id * id * id * sw * id ; id * copy * double.claim * id * id * copy * copy ; id * sw[1, 2, 0] * id * id * id * id * id * id ; id * copy * good.set * rows.fn * id * id * id * id ; sw * sw[1, 2, 0] * id * id * id * id ; id * sum.over * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * id * id * double.claim * id ; id * id * sw * id * id ; id * id * id * id * good.set * id ; sw * id * id * id * id ; id * id * id * cols.fn ; id * sum.over ; alike
+  = holds * del * del * del
+
+# sum.over(k, good.set(double.claim(k, t, f)), rows.fn(k, t, f)) = sum.over(k, t, cols.fn(k, good.set(double.claim(k, t, f)), f))
+rule double_good : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * double.claim * rows.fn ; id * good.set * id ; sum.over
+  = copy * copy * copy ; id * sw * id * id * id ; id * id * copy * id * id * id ; id * id * id * double.claim * id ; id * id * id * good.set * id ; id * id * cols.fn ; sum.over
+
+# alike(sum.over(k, put.in(z, good.set(double.claim(k, t, f))), rows.fn(k, t, f)), sum.over(k, t, cols.fn(k, put.in(z, good.set(double.claim(k, t, f))), f))) = holds
+rule double_step : copy * copy * copy * copy ; id * sw * sw * sw * id ; id * id * copy * id * id * id * copy * copy ; id * id * sw * id * sw[1, 2, 0] * sw * id ; id * id * copy * double.claim * id * id * id * copy * copy ; id * id * sw[1, 2, 0] * id * sw * id * id * id * id ; id * id * copy * good.set * rows.fn * id * id * id * id * id ; sw[2, 0, 1] * sw[1, 2, 0] * id * id * id * id * id ; id * id * put.in * id * copy * id * id * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id * id ; id * sum.over * id * id * id * double.claim * id ; id * id * id * id * id * good.set * id ; sw * id * sw * id * id ; id * id * id * id * put.in * id ; id * id * sw * id * id ; id * id * id * cols.fn ; id * sum.over ; alike
+  = holds * del * del * del * del
+
+# of.member(double.claim(k, t, f), s) = holds
+rule double_all : double.claim * id ; of.member
+  = holds * del * del * del * del
+
+# sum.over(k, s, rows.fn(k, t, f)) = sum.over(k, t, cols.fn(k, s, f))
+rule sum_turned : copy * id * id * id ; id * sw * id * id ; id * id * rows.fn ; sum.over
+  = id * sw * id ; copy * id * id * id ; id * sw * id * id ; id * id * cols.fn ; sum.over
+
+# times.in(k, empty.set, x) = unit(together(k))
+rule times_empty : id * empty.set * id ; times.in
+  = together * del ; unit
+
+# times.in(k, put.in(y, s), x) = when(is.in(y, s), holds, times.in(k, s, x), plus.over(k, x, times.in(k, s, x)))
+rule times_put : id * put.in * id ; times.in
+  = holds * copy * id * copy * copy ; id * id * sw[1, 2, 0] * sw * id ; id * id * is.in * copy * id * copy * copy ; id * sw * sw[3, 2, 0, 5, 1, 4] * id ; id * id * times.in * id * id * times.in ; sw * id * id * id * id ; id * id * id * plus.over ; when
+
+# every(s, same.fn(after.fn(all.fn(x), g), all.fn(x))) = holds
+rule after_all : id * copy * id ; id * id * sw ; id * all.fn * id * all.fn ; id * after.fn * id ; id * same.fn ; every
+  = holds * del * del * del
+
+# sum.over(k, s, after.fn(all.fn(x), g)) = sum.over(k, s, all.fn(x))
+rule all_after : id * id * all.fn * id ; id * id * after.fn ; sum.over
+  = id * sw[2, 0, 1] ; id * del * id * all.fn ; sum.over
+
+# when(one.to.one(s, g), holds, times.in(k, image.set(s, g), x), times.in(k, s, x)) = times.in(k, s, x)
+rule times_image : holds * copy * copy * copy * copy ; id * id * sw[1, 3, 2, 0] * sw * id ; id * one.to.one * id * id * copy * id * id * id ; sw * id * sw * sw[1, 2, 0] * id ; id * id * id * image.set * id * times.in ; id * id * times.in * id ; when
+  = sw[1, 2, 0] * id ; del * times.in
+
+# every(s, same.fn(all.fn(plus.over(k, x, y)), with.fn(k, all.fn(x), all.fn(y)))) = holds
+rule times_add.0 : id * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * plus.over * id * all.fn * all.fn ; id * all.fn * with.fn ; id * same.fn ; every
+  = holds * del * del * del * del
+
+# sum.over(k, s, all.fn(plus.over(k, x, y))) = sum.over(k, s, with.fn(k, all.fn(x), all.fn(y)))
+rule times_add.1 : copy * id * id * id ; id * sw * id * id ; id * id * plus.over ; id * id * all.fn ; sum.over
+  = copy * id * all.fn * all.fn ; id * sw * id * id ; id * id * with.fn ; sum.over
+
+# times.in(k, s, plus.over(k, x, y)) = plus.over(k, times.in(k, s, x), times.in(k, s, y))
+rule times_add : copy * id * id * id ; id * sw * id * id ; id * id * plus.over ; times.in
+  = copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * times.in * times.in ; plus.over
+
+# of.member(after.fn(moving.fn(r, by.left(ring(r), x)), all.fn(y)), z) = with(product.of(ring(r)), x, y)
+rule times_moved.0 : copy * id * all.fn * id ; id * ring * id * id * id ; id * by.left * id * id ; moving.fn * id * id ; after.fn * id ; of.member
+  = id * sw[2, 0, 1] ; ring * del * id * id ; product.of * id * id ; with
+
+# every(s, same.fn(all.fn(with(product.of(ring(r)), x, y)), after.fn(moving.fn(r, by.left(ring(r), x)), all.fn(y)))) = holds
+rule times_moved.1 : id * copy * copy * copy ; id * id * sw * sw * id ; id * ring * id * copy * id * id * all.fn ; id * id * id * id * sw * id * id ; id * product.of * id * id * id * ring * id * id ; id * id * id * sw * id * id * id ; id * with * id * by.left * id ; id * all.fn * moving.fn * id ; id * id * after.fn ; id * same.fn ; every
+  = holds * del * del * del * del
+
+# sum.over(sum.of(ring(r)), s, all.fn(with(product.of(ring(r)), x, y))) = sum.over(sum.of(ring(r)), s, after.fn(moving.fn(r, by.left(ring(r), x)), all.fn(y)))
+rule times_moved.2 : copy * id * id * id ; id * sw * id * id ; ring * id * ring * id * id ; sum.of * id * product.of * id * id ; id * id * with ; id * id * all.fn ; sum.over
+  = copy * id * id * all.fn ; ring * copy * id * id * id ; id * id * sw * id * id ; sum.of * id * id * ring * id * id ; id * sw * id * id * id ; id * id * id * by.left * id ; id * id * moving.fn * id ; id * id * after.fn ; sum.over
+
+# times.in(sum.of(ring(r)), s, with(product.of(ring(r)), x, y)) = with(product.of(ring(r)), x, times.in(sum.of(ring(r)), s, y))
+rule times_moved : copy * id * id * id ; id * sw * id * id ; ring * id * ring * id * id ; sum.of * id * product.of * id * id ; id * id * with ; times.in
+  = id * sw * id ; copy * id * id * id ; ring * ring * id * id * id ; product.of * sum.of * id * id * id ; id * sw * id * id ; id * id * times.in ; with

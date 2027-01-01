@@ -1,0 +1,182 @@
+-- first
+set_option linter.all false
+-- before
+@[simp] theorem run_text_then (p q x y) : run (text_then p q) x y ↔ ∃ z, run p x z ∧ run q z y := by
+  simp only [run, text_then, work_then]; constructor
+  · rintro ⟨n, z, e, f, a, b, rfl⟩; exact ⟨z, ⟨e, a⟩, f, b⟩
+  · rintro ⟨z, ⟨e, a⟩, f, b⟩; exact ⟨_, z, e, f, a, b, rfl⟩
+@[simp] theorem run_text_both (p q x y) : run (text_both p q) x y ↔ ∃ u v, run p x u ∧ run q x v ∧ y = cons u v := by
+  simp only [run, text_both, work_both]; constructor
+  · rintro ⟨n, u, v, e, f, a, b, rfl, rfl⟩; exact ⟨u, v, ⟨e, a⟩, ⟨f, b⟩, rfl⟩
+  · rintro ⟨u, v, ⟨e, a⟩, ⟨f, b⟩, rfl⟩; exact ⟨_, u, v, e, f, a, b, rfl, rfl⟩
+@[simp] theorem run_text_always (v x y) : run (text_always v) x y ↔ y = v := by simp [run, text_always, work_always]
+@[simp] theorem run_text_same (x y) : run text_same x y ↔ y = x := by simp [run, text_same, work_same]
+@[simp] theorem run_text_fst (x y) : run text_fst x y ↔ y = fst x := by simp [run, text_fst, work_fst]
+@[simp] theorem run_text_snd (x y) : run text_snd x y ↔ y = snd x := by simp [run, text_snd, work_snd]
+@[simp] theorem run_text_run (x y) : run text_run x y ↔ run (fst x) (snd x) y := by
+  simp only [run, text_run, work_run]; constructor
+  · rintro ⟨n, e, a, rfl⟩; exact ⟨e, a⟩
+  · rintro ⟨e, a⟩; exact ⟨_, e, a, rfl⟩
+@[simp] theorem run_text_equal (x y) : run text_equal x y ↔ y = equal (fst x) (snd x) := by simp [run, text_equal, work_equal]
+@[simp] theorem run_text_fill (x y) : run text_fill x y ↔ y = fill_by x := by simp [run, text_fill, work_fill]
+@[simp] theorem run_text_add (x y) : run text_add x y ↔ y = add (fst x) (snd x) := by simp [run, text_add, work_add, add]
+@[simp] theorem run_text_mul (x y) : run text_mul x y ↔ y = mul (fst x) (snd x) := by simp [run, text_mul, work_mul, mul]
+@[simp] theorem yes_is : text_fst = yes := rfl
+@[simp] theorem no_is : text_snd = no := rfl
+@[simp] theorem run_yes (x y) : run yes x y ↔ y = fst x := run_text_fst x y
+@[simp] theorem run_no (x y) : run no x y ↔ y = snd x := run_text_snd x y
+theorem holds_fails : fails ≠ holds := by decide
+theorem work_is (p x y e) : work p x y e ↔ Work p x y e := Iff.rfl
+theorem timed_is (p x y n) : b_timed p x y n ↔ ∃ e, Work p x y e ∧ n = size y + e := by simp [b_timed, work, add]
+theorem in_time_eq {p x y e} (n) (h : Work p x y e) : in_time p x n = within (size y + e) n := by
+  have : in_time_of p x n ↔ size y + e ≤ n := ⟨fun ⟨a, b, w, l⟩ => by obtain ⟨rfl, rfl⟩ := work_one h w; exact l, fun l => ⟨y, e, h, l⟩⟩
+  simp [in_time, within, this]
+theorem late_good (p k) : in_time p (late p k) (poly_at k (size (late p k))) = holds ↔ good p k := by
+  have hf : in_time p (late p k) (poly_at k (size (late p k))) = holds ↔ in_time_of p (late p k) (poly_at k (size (late p k))) := by
+    unfold in_time; split_ifs with h <;> simp [h, holds_fails]
+  rw [hf]; constructor
+  · intro h; by_contra g; have g' : ∃ x, ¬ in_time_of p x (poly_at k (size x)) := by simpa [good] using g
+    rw [late, dif_pos g'] at h; exact g'.choose_spec h
+  · intro h; exact h _
+theorem member_cons (v x l) : member v (cons x l) = choice (alike v x) holds (member v l) := by rw [cons, member]; simp
+theorem some_cons (x l a) : some_true (cons x l) a = choice (literal x a) holds (some_true l a) := by rw [cons, some_true]; simp
+theorem all_cons (x l a) : all_true (cons x l) a = choice (some_true x a) (all_true l a) fails := by rw [cons, all_true]; simp
+theorem accepts_holds (m k x w o) (h : b_accepts m k x w o) : (o = holds ↔ accepted m k x w) := by
+  simp [b_accepts, b_quote_yes] at h; obtain ⟨r, hr, rfl⟩ := h
+  have one : run (quick m) (cons x w) yes ↔ r = yes := ⟨fun h => run_one hr h, fun h => h ▸ hr⟩
+  have := holds_fails
+  simp only [accepted, one, choice, alike, within]; grind
+theorem accepts_some (m k x w) : ∃ o, b_accepts m k x w o := by
+  obtain ⟨y, e, h, -⟩ := quick_good m (cons x w)
+  simp [b_accepts, b_quote_yes, run]; exact ⟨y, e, h⟩
+macro "easy" : tactic => `(tactic| (intros; first | (simp; done) | (simp [BOXES]; done) | (simp [BOXES]; grind) | grind))
+-- computability/truths:equal_self
+  simp [equal, b_quote_yes]
+-- copy_run
+  intros; simp; intro h; exact ⟨fun e => e ▸ h, fun h' => run_one h' h⟩
+-- equal_truth
+  have n := no_yes; intros; simp only [b_quote_yes, equal, yes_is]; grind
+-- equal_pick
+  intros; simp only [b_quote_yes, b_quote_no, b_ifte, equal, yes_is, no_is]; split_ifs <;> simp
+-- run_text.fill
+  intros; simp [b_fill, fill_by]
+-- no_not_yes
+  simp [b_quote_yes, b_quote_no, equal, no_yes]
+-- yes_not_no
+  simp [b_quote_yes, b_quote_no, equal, no_yes.symm]
+-- cases
+  have n := no_yes; intro p x y o
+  by_cases h : x = yes <;> simp [b_truth, b_at_yes, b_at_no, b_ifte, b_quote_yes, b_quote_no, equal, h] <;> grind
+-- work_run
+  intros; simp [run, work]
+-- size_cons
+  intros; simp [add, n_1]
+-- work_then
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- work_both
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- work_always
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- work_same
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- work_fst
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- work_snd
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- work_equal
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- work_add
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- work_mul
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- work_of_run
+  intros; simp [work, work_then, work_both, work_always, work_same, work_fst, work_snd, work_equal, work_add, work_mul, work_run, text_then, text_both, text_always, text_same, text_fst, text_snd, text_equal, text_add, text_mul, text_run, b_look, b_timed, cost, add, mul, n_1]; try grind
+-- choice_both
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- choice_yes
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- choice_no
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- choice_holds
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- choice_fails
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- choice_turn
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- choice_asked
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- alike_same
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- alike_use
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- alike_choice
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- alike_turn
+  intros; simp only [choice, alike]; have := holds_fails; grind
+-- add_turn
+  intros; simp only [add, mul, n_1]; grind
+-- add_group
+  intros; simp only [add, mul, n_1]; grind
+-- mul_turn
+  intros; simp only [add, mul, n_1]; grind
+-- mul_group
+  intros; simp only [add, mul, n_1]; grind
+-- mul_one
+  intros; simp only [add, mul, n_1]; grind
+-- mul_add
+  intros; simp only [add, mul, n_1]; grind
+-- at_one
+  intros; simp [poly_one, poly, poly_at, n_1]
+-- at_sum
+  intros; simp [poly_sum, poly, poly_at, add]
+-- at_after
+  intros; simp [poly_after, poly, poly_at]
+-- at_add
+  intro k n d o; have := poly_up k (Nat.le_add_right n d); simp [add, poly_more]; omega
+-- within_add
+  intros; simp [within, add]
+-- in_time_is
+  intro p x n y m o; simp only [timed_is]; constructor
+  · rintro ⟨_, _, _, _, rfl, rfl, rfl, rfl, ⟨e, h, rfl⟩, rfl⟩; exact ⟨_, _, ⟨e, h, rfl⟩, rfl, rfl, in_time_eq n h⟩
+  · rintro ⟨_, _, ⟨e, h, rfl⟩, rfl, rfl, rfl⟩; exact ⟨_, _, _, _, rfl, rfl, rfl, rfl, ⟨e, h, rfl⟩, (in_time_eq n h).symm⟩
+-- quick_ends
+  intro m x; obtain ⟨y, e, h, -⟩ := quick_good m x; simp; exact ⟨y, e, h⟩
+-- quick_in_time
+  intro m x y n o; simp only [timed_is, b_allowed, add]
+  have key : ∀ y e, Work (quick m) x y e → size y + e + spare m x = poly_at (bound m) (size x) := by
+    intro y e h; obtain ⟨y', e', h', l⟩ := quick_good m x; obtain ⟨rfl, rfl⟩ := work_one h h'; rw [spare, time_is h]; omega
+  constructor
+  · rintro ⟨_, _, _, _, _, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl, ⟨e, h, rfl⟩, rfl, rfl, rfl⟩; rw [key _ _ h]; simpa using h
+  · intro H; simp at H; obtain ⟨rfl, e, h, rfl⟩ := H; rw [← key _ _ h]; simpa using h
+-- quick_pack
+  intro p k o; have h := late_good p k; simp only [exists_eq_left, exists_and_left, idle_quick, choice, h]; simp [quick, pack]
+-- member_nil
+  intros; simp [nil, member]
+-- member_cons
+  intros; simp [member_cons]
+-- some_nil
+  intros; simp [nil, some_true]
+-- some_cons
+  intros; simp [some_cons, b_literal_true, b_quote_yes, literal]
+-- all_nil
+  intros; simp [nil, all_true]
+-- all_cons
+  intros; simp [all_cons]
+-- model_found
+  intro f a o; have : all_true f a = holds → all_true f (model f) = holds := fun h => by
+    have h' : ∃ a, all_true f a = holds := ⟨a, h⟩
+    rw [model, dif_pos h']; exact h'.choose_spec
+  simp [b_sat, choice]; grind
+-- witness_found
+  intro m k x w o
+  obtain ⟨a, ha⟩ := accepts_some m k x w; obtain ⟨b, hb⟩ := accepts_some m k x (witness m k x)
+  have A := accepts_holds _ _ _ _ _ ha; have B := accepts_holds _ _ _ _ _ hb
+  have W : accepted m k x w → accepted m k x (witness m k x) := fun h => by
+    have h' : ∃ w, accepted m k x w := ⟨w, h⟩
+    rw [witness, dif_pos h']; exact h'.choose_spec
+  have one : ∀ {w o o'}, b_accepts m k x w o → b_accepts m k x w o' → o = o' := by
+    intro w o o' h h'; simp [b_accepts, b_quote_yes] at h h'; obtain ⟨r, hr, rfl⟩ := h; obtain ⟨r', hr', rfl⟩ := h'; rw [run_one hr hr']
+  constructor
+  · rintro ⟨_, _, _, _, _, _, c, d, _, rfl, rfl, rfl, rfl, rfl, rfl, hc, hd, rfl, rfl⟩
+    simp [b_np] at hd; rw [← one ha hc, ← one hb hd]; simp only [choice]; grind
+  · rintro rfl; refine ⟨_, _, _, _, _, _, a, b, _, rfl, rfl, rfl, rfl, rfl, rfl, ha, by simpa [b_np] using hb, rfl, ?_⟩; simp only [choice]; grind

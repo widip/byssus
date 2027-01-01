@@ -1,4 +1,4 @@
-"""tools/what_kind.py: every wire of the theories about functions has a kind, so no proof reads a sequence at itself"""
+"""tools/what_kind.py: every wire of the theories about functions has a kind, so no proof reads a sequence at itself; the standard facts and modules too"""
 import os
 import sys
 
@@ -15,7 +15,7 @@ READ = {'skip_next', 'skip_first', 'skip_plus', 'cell_sum'}
 
 def test_every_wire_keeps_its_kind():
     total, lines = tool.main([])
-    assert total['laws'] >= 290 and total['steps'] >= 1250
+    assert total['laws'] >= 620 and total['steps'] >= 4100
     assert not [x for x in lines if x[0] == 'MIXED']
     assert {text.split(': ')[1].split(',')[0] for kind, text in lines if kind == 'TURNS'} <= READ
 

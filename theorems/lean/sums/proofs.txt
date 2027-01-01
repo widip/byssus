@@ -1,14 +1,88 @@
 -- before
-theorem h_ne_f : fails ≠ holds := by intro h; have := congrFun h 0; simp [fails, holds, val] at this
+theorem h_ne_f : fails ≠ holds := by intro h; have := congrArg num h; simp [fails, holds] at this
 theorem choice_h (x y) : choice holds x y = x := by simp [choice]
 theorem choice_f (x y) : choice fails x y = y := by simp [choice, h_ne_f]
 theorem alike_s (x) : alike x x = holds := by simp [alike]
 theorem choice_alike (x y a b : W) : choice (alike x y) a b = if x = y then a else b := by
   by_cases h : x = y <;> simp [alike, h, choice_h, choice_f]
-theorem by_code : ∀ m : Map, source m.code = m.from ∧ target m.code = m.from := fun m => ⟨source_code m, source_code m⟩
-theorem on_code (m : Map) (h : m.from = adding) (y) : b_on m.code y = m.does y := by
-  have e : b_adding = adding := rfl
-  rw [b_on, e, endo, if_pos ⟨by rw [source_code, h], by rw [target, core, ← core, ← source, source_code, h]⟩, send_code]
+theorem by_code : ∀ m : Map, source m.name = m.from ∧ target m.name = m.to := fun m => ⟨source_name m, target_name m⟩
+theorem on_code (m : Map) (h : m.from = adding) (h' : m.to = adding) (y) : b_on m.name y = m.does y := by
+  have e : b_adding = adding := sum_numbers
+  rw [b_on, e, endo, if_pos ⟨by rw [source_name, h], by rw [target_name, h']⟩, send_name]
+theorem changes_apart : some_changes ≠ some_moves := fun h => by have := congrArg num h; simp [some_changes, some_moves] at this
+theorem give_is (g f) : b_give g f = (doings g).1 f := if_neg changes_apart
+theorem via_is (m i) : b_via m i = (moves m).1 i := if_pos rfl
+theorem slice_is (s i f) : b_slice s i f = slice' s i f := by
+  simp only [b_slice, move, writer, moving_does]; rfl
+theorem slice_num (s : W) {i j} (f) (h : num i = num j) : slice' s i f = slice' s j f := by
+  apply ext_rd; intro n; simp only [slice', rd_rows]; congr 1; exact lput_num _ h rfl
+theorem get_num (s : W) {i j} (h : num i = num j) : num (get s i) = num (get s j) := lget_num _ h
+theorem start_is (f n) : b_start f n = starts_at f (num n) := loop_fold _ _ _ _
+theorem num_plus (x y) : num (b_plus x y) = num x + num y := by rw [b_plus, lengths, with_big, num_lengths]
+theorem when_is (x y a b : W) : b_when x y a b = if x = y then a else b := choice_alike _ _ _ _
+theorem of_choice (f : W → W) (x y z w : W) : f (b_when x y z w) = b_when x y (f z) (f w) := by simp only [when_is]; split_ifs <;> rfl
+theorem hf : ¬ fails = holds := h_ne_f
+theorem is_holds (y s) : is_in y s = holds ↔ y ∈ members s := by unfold is_in; split_ifs with h <;> simp [h, hf]
+theorem mem_put (x s) : members (put_in x s) = x :: members s := by simp [put_in]
+theorem every_is (s f) : b_every s f = every_by (members s) (of_member f) := by
+  rw [b_every, when_is, is_holds]; unfold every_by; split_ifs with a b b
+  · rfl
+  · by_contra c; exact b ⟨_, a, c⟩
+  · exact absurd (by rw [pick, pick_by, dif_pos b]; exact b.choose_spec.1) a
+  · rfl
+theorem act_is (m r x) : b_act_on m r x = r * x := (send_name (.left numbers r) x).trans (mul_is _ _)
+theorem lin_is (f x) : b_lin f x = f * x := (send_name (.left numbers f) x).trans (mul_is _ _)
+theorem v0_is (m) : b_v_0 m = 0 := unit_adding
+theorem smul_is (m r s) : b_s_mul m r s = r * s := mul_is _ _
+theorem tells_is (g x y) : of_member (tells g x) y = tells_by (of_member g) x y := by simp only [tells, of_member, fn_name, Fn.does]; rfl
+theorem tells_fun (g x) : of_member (tells g x) = tells_by (of_member g) x := funext (tells_is g x)
+theorem induct (f v s : W) (h0 : of_member f empty_set = v) (h : ¬ ∃ p, breaks_at f v p) : of_member f s = v := by
+  have a : ∀ l : List W, of_member f (members.symm l) = v := by
+    intro l; induction l with
+    | nil => exact h0
+    | cons x l ih =>
+      by_contra c; exact h ⟨(x, members.symm l), ih, by simpa [put_in] using c⟩
+  simpa using a (members s)
+theorem join_is (x y) : b_join x y = x + y := by
+  have f : b_joining = name .add := by simp [b_joining, some_joining, full, Op.full]
+  rw [b_join, f, with_name]; rfl
+theorem left_on (a y) : b_on (by_left numbers a) y = a * y := (on_code (.left numbers a) sum_numbers sum_numbers y).trans (mul_is _ _)
+theorem right_on (a y) : b_on (by_right numbers a) y = y * a := (on_code (.right numbers a) sum_numbers sum_numbers y).trans (mul_is _ _)
+/-! functions as values -/
+theorem called_is (c : Code) (x) : value (called c.does) x = c.does x := value_called c x
+theorem as_is_is (x) : value as_is x = x := called_is .stay x
+theorem composed_is (f g x) : value (composed f g) x = value g (value f x) := called_is (.comp _ _) x
+theorem pairing_is (f g x) : value (pairing f g) x = two_in (value f x) (value g x) := called_is (.pair _ _) x
+theorem gives_is (z x) : value (gives z) x = z := called_is (.const z) x
+theorem agrees_is (f g x) : value (agrees f g) x = alike (value f x) (value g x) := called_is (.agrees _ _) x
+theorem ones_is (x) : value ones_shapes x = half true x := called_is .ones x
+theorem others_is (x) : value others x = half false x := called_is .others x
+theorem one_half_is (x) : b_one_half x = half true x := ones_is x
+theorem other_half_is (x) : b_other_half x = half false x := others_is x
+theorem tagged_eq (c x y) : b_tagged c x y = mark c x y := by
+  rw [b_tagged, show value tagging _ = _ from called_is .tagging _]; simp [Code.does, couple]
+theorem is_left_is (x) : b_is_left x = alike (half true x) holds := called_is .lefts x
+theorem part_is (x) : b_part x = half false x := called_is .parts x
+theorem lift_is (s f x) : b_lift s f x = lifts_by (value f) (shapes s) x := by
+  rw [b_lift, show value (lifting f) _ = _ from called_is (.lifting _) _]; simp [Code.does, couple]; rfl
+theorem all_is (s f x) : b_all_at s f x = all_by (value f) (shapes s) x := by
+  rw [b_all_at, show value (everywhere f) _ = _ from called_is (.everywhere _) _]; simp [Code.does, couple]; rfl
+theorem cases_is (f g u z) : b_answer (cases f g) u z = if half true u = holds then b_answer f (half false u) z else b_answer g (half false u) z := by
+  rw [b_answer, show value (cases f g) _ = _ from called_is (.cases _ _) _]; simp [Code.does, couple, b_answer]; rfl
+theorem called_ext {f g : W} {c : Code} (h : ∀ x, c.does x = value g x) : called c.does = called (spell g).does := congrArg called (funext h)
+/-! lenses: two functions -/
+theorem way_read (l x) : value (half true (way l)) x = lget l x := by
+  rw [way, half_true, ← name_read]; exact congrFun (value_lens _ ⟨l, .inl rfl⟩) x
+theorem way_write (l x) : value (half false (way l)) x = writes l x := by
+  rw [way, half_false]; exact congrFun (value_lens _ ⟨l, .inr rfl⟩) x
+theorem get_is (s x) : b_get s x = Sums.get s x := by rw [b_get, b_getter, one_half_is, lensing, way_read]; rfl
+theorem put_is (s y x) : b_put s y x = Sums.put s y x := by rw [b_put, b_putter, other_half_is, lensing, way_write]; simp [couple, writes, Sums.put]
+theorem fit_is (s x) : b_fit s x = x := as_is_is x
+theorem called_lens {c : Code} (l) (h : c.does = lget l ∨ c.does = writes l) : called c.does = lens_name c.does := if_pos ⟨l, h⟩
+/-- a pair of two such functions is a lens, if they do what a way down does -/
+theorem is_way {c d : Code} (l) (h : ∀ x, c.does x = lget l x) (h' : ∀ x, d.does x = writes l x) : two_in (called c.does) (called d.does) = way l := by
+  rw [called_lens l (.inl (funext h)), called_lens l (.inr (funext h')), funext h, funext h', name_read, way]
+macro "values" : tactic => `(tactic| simp only [tagged_eq, is_left_is, part_is, lift_is, all_is, one_half_is, other_half_is, as_is_is, composed_is, pairing_is, gives_is, agrees_is, ones_is, others_is, get_is, put_is, fit_is, couple, half_true, half_false])
 -- choice_both
   intros; simp [choice]
 -- choice_yes
@@ -32,117 +106,116 @@ theorem on_code (m : Map) (h : m.from = adding) (y) : b_on m.code y = m.does y :
 -- alike_turn
   intro x y; simp only [alike, eq_comm]
 -- with_group
-  intros; funext i; exact leaf_assoc _ _ _ _
+  exact with_assoc
 -- turning_turns
-  intro k x y; funext i; refine leaf_comm _ ?_ _ _; unfold turning; split_ifs with h; · exact h
-  · rw [op_name]; rfl
+  intro k x y; unfold turning; split_ifs with h; · exact h x y
+  simp only [with_name]; funext i; exact leaf_comm _ _ _
 -- settled_same
-  intro k x; funext i; refine leaf_same _ ?_ _; unfold settled; split_ifs with h; · exact h
-  · rw [op_name]; rfl
+  intro k x; have l : leafy (settled k) = true ∧ (op (settled k)).settled = true := by
+    unfold settled; split_ifs with h; exacts [h, ⟨leafy_name _, by rw [op_name]; rfl⟩]
+  simp only [with_leafy l.1]; funext i; exact leaf_same _ l.2 _
 -- unit_left
-  intro k x; funext i; refine (leaf_one _ ?_ _).1; unfold full; split_ifs with h; · exact h
-  · rw [op_name]; rfl
+  intros; exact (with_unit _ _).1
 -- unit_right
-  intro k x; funext i; refine (leaf_one _ ?_ _).2; unfold full; split_ifs with h; · exact h
-  · rw [op_name]; rfl
+  intros; exact (with_unit _ _).2
 -- settled_turning
-  intro k; have h : (op (settled (turning k))).turns = true := by
-    unfold settled turning; split_ifs <;> simp_all [Op.turns]
-  rw [turning, if_pos h]
+  intro k; have l : leafy (settled (turning k)) = true := by unfold settled; split_ifs with h; exacts [h.1, leafy_name _]
+  rw [turning, if_pos]; intro x y; simp only [with_leafy l]; funext i; exact leaf_comm _ _ _
 -- unit_full
   intro k; have h : full (full k) = full k := by
-    have : (op (full k)).full = true := by
-      unfold full; split_ifs with h; · exact h
-      · rw [op_name]; rfl
-    rw [full, if_pos this]
-  funext i; change one (op (full (full k))) = one (op (full k)); rw [h]
+    unfold full; split_ifs with h h' h' <;> first | rfl | (simp [Op.full] at h') | (exact absurd h' h)
+  by_cases l : leafy k = true
+  · have l' : leafy (full k) = true := by unfold full; split_ifs; exacts [leafy_name _, l]
+    simp only [unit, leafy_is l, leafy_is l', h]
+  · rw [full, if_neg (fun c => l c.1)]
 -- inverse_left
-  intro k x
-  have g : (op (grouped k)).grouped = true := by unfold grouped; split_ifs with h; · exact h
-                                                 · rw [op_name]; rfl
+  intro k x; have g : leafy (grouped k) = true ∧ (op (grouped k)).grouped = true := by
+    unfold grouped; split_ifs with h; exacts [h, ⟨leafy_name _, by rw [op_name]; rfl⟩]
   have f : full (grouped k) = grouped k := by
     have : (op (grouped k)).full = true := by revert g; cases op (grouped k) <;> simp [Op.grouped, Op.full]
-    rw [full, if_pos this]
-  funext i; rw [unit, f]; exact leaf_opp _ g _
+    rw [full, if_neg (fun c => c.2 this)]
+  simp only [with_leafy g.1, unit, leafy_is g.1, f]; funext i; exact leaf_opp _ g.2 _
 -- grouped_full
-  intro k
-  have g : (op (grouped k)).grouped = true := by unfold grouped; split_ifs with h; · exact h
-                                                 · rw [op_name]; rfl
-  have : (op (grouped k)).full = true := by revert g; cases op (grouped k) <;> simp [Op.grouped, Op.full]
-  rw [full, if_pos this]
+  intro k; have g : leafy (grouped k) = true ∧ (op (grouped k)).grouped = true := by
+    unfold grouped; split_ifs with h; exacts [h, ⟨leafy_name _, by rw [op_name]; rfl⟩]
+  have f : full (grouped k) = grouped k := by
+    have : (op (grouped k)).full = true := by revert g; cases op (grouped k) <;> simp [Op.grouped, Op.full]
+    rw [full, if_neg (fun c => c.2 this)]
+  exact f
 -- send_with
   intros; exact send_keeps _ _ _
 -- endo_source
   intro k c; unfold endo; split_ifs with h; · exact h.1
-  · exact source_code _
+  · exact source_name _
 -- endo_target
   intro k c; unfold endo; split_ifs with h; · exact h.2
-  · exact (by_code _).2
+  · exact target_name _
 -- between_source
-  intro c; rw [between, source_code]; simp [Map.from, adding, grouped, Op.grouped]
+  intro c; rw [between, source_name]; simp [Map.from, adding, grouped, Op.grouped]
 -- between_target
-  intro c; rw [between, (by_code _).2]; simp [Map.from, adding, grouped, Op.grouped]
+  intro c; rw [between, target_name]; simp [Map.to, adding, grouped, Op.grouped]
 -- sum_turns
-  intro r; unfold sum_of turning; split_ifs <;> simp_all [Op.turns]
+  intro r; rw [turning, if_pos]; intro x y; simp only [sum_of, with_name]; funext i; exact leaf_comm _ _ _
 -- sum_full
   intro r; unfold sum_of full; split_ifs <;> simp_all [Op.full]
 -- left_source
-  intros; exact source_code _
+  intros; exact source_name _
 -- left_target
-  intros; exact (by_code _).2
+  intros; exact target_name _
 -- right_source
-  intros; exact source_code _
+  intros; exact source_name _
 -- right_target
-  intros; exact (by_code _).2
+  intros; exact target_name _
 -- send_by_left
-  intros; exact send_code _ _
+  intros; exact send_name _ _
 -- send_by_right
-  intros; exact send_code _ _
+  intros; exact send_name _ _
 -- left_endo
-  intros; exact if_pos ⟨source_code _, (by_code _).2⟩
+  intros; exact if_pos ⟨source_name _, target_name _⟩
 -- right_endo
-  intros; exact if_pos ⟨source_code _, (by_code _).2⟩
+  intros; exact if_pos ⟨source_name _, target_name _⟩
 -- times_none
   intros; exact (absorb _ _).1
 -- none_times
   intros; exact (absorb _ _).2
 -- one_full
   intro r
-  have : isB (one_in r) = false := by unfold one_in; split_ifs with h; · simp [isB, val]
-                                      · simpa using h
+  have : isB (one_in r) = false := by
+    unfold one_in; split_ifs with h
+    · simp [isB]
+    · simpa using h
   simp [product_of, this, full, Op.full]
 -- ring_grouped
   intro r; unfold sum_of grouped; split_ifs <;> simp_all [Op.grouped]
 -- stone_settled
   intro r
   have : isB (stone r) = true := by unfold stone; split_ifs with h; · exact h
-                                    · simp [isB, val]
+                                    · simp [isB]
   simp [product_of, this, settled, Op.settled]
 -- value_constant
-  intros; funext i; simp [value_at, constant, read, (turn.symm _).2]
+  intro v x y; unfold value_at constant; split_ifs <;> simp [moving_does, doing_does, Move.does, Doing.does]
 -- value_chained
-  intro v f g x; funext i; simp only [value_at, chaining, with', op_name, leaf]; by_cases h : f i = 0 <;> simp [read, h]
+  intro v f g x; simp only [value_at, chaining]; split_ifs <;> simp only [with_big, Big.does]
+  · rw [moving_does]; simp [Move.does, moveof_does]
+  · rw [doing_does]; simp [Doing.does, doingof_does]
 -- value_still
-  intros; funext i; simp [value_at, chaining, unit, full, Op.full, one, read]
+  intro v x; simp only [value_at, chaining]; split_ifs <;> simp only [unit, big.name, Big.unit, Function.iterate_zero, id]
+  · rw [moving_does]; rfl
+  · rw [doing_does]; rfl
 -- value_apart
   intro v f g; rw [b_when, choice_alike]; split_ifs with h; swap; · rfl
   by_contra n
   have e : ∃ x, value_at v f x ≠ value_at v g x := by
-    by_contra c; push_neg at c; apply n; funext i
-    have c0 := congrFun (c (fun _ => 0)) i; have c1 := congrFun (c (fun _ => 1)) i
-    simp only [value_at, read] at c0 c1
-    by_cases a : f i = 0 <;> by_cases b : g i = 0 <;> simp only [a, b, dite_true, dite_false] at c0 c1
-    · rw [a, b]
-    · omega
-    · omega
-    · exact congrArg Subtype.val (turn.injective c0)
+    by_contra c; push_neg at c; apply n; simp only [value_at] at c; split_ifs at c
+    · exact moves.injective (Subtype.ext (funext c))
+    · exact doings.injective (Subtype.ext (funext c))
   rw [apart_at, dif_pos e] at h; exact e.choose_spec h
 -- entry_all
   intros; simp [entry_at, entry_all]
 -- entry_apart
   intro v f g; rw [b_when, choice_alike]; split_ifs with h; swap; · rfl
   by_contra n
-  have e : ∃ n, row f n ≠ row g n := by by_contra c; push_neg at c; exact n (ext_row c)
+  have e : ∃ n, rd f n ≠ rd g n := by by_contra c; push_neg at c; exact n (ext_rd c)
   rw [entry_apart, dif_pos e] at h; simp only [entry_at, num_val] at h; exact e.choose_spec h
 -- loop_none
   intros; simp [loop, none', rounds]
@@ -152,47 +225,374 @@ theorem on_code (m : Map) (h : m.from = adding) (y) : b_on m.code y = m.does y :
   intros; simp [b_at, entry_at, loops, loop]
 -- only_loop
   intro g h; rw [b_goes, choice_alike]; split_ifs with e; swap; · rfl
-  have a : ∀ n, row h (n + 1) = does g (row h n) (val n) := by
+  have a : ∀ n, rd h (n + 1) = does g (rd h n) (val n) := by
     by_contra c; push_neg at c; rw [breaks, dif_pos c] at e; simp only [b_at, entry_at, next, num_val] at e; exact c.choose_spec e
-  apply ext_row; intro n; rw [loops, row_rows]
+  apply ext_rd; intro n; rw [loops, rd_rows]
   induction n with
   | zero => simp [rounds, b_at, entry_at, none']
   | succ n ih => rw [rounds, ih, a]
 -- does_folding
-  intros; exact does_folding _ _ _ _
--- does_stepping
-  intros; exact does_stepping _ _
+  intros; simp [does, folding, Program.does, b_at, entry_at]
 -- at_later
   intros; simp [b_at, entry_at, later, next]
 -- at_with
   intros; exact with_flat _ _ _ _
 -- at_past
-  intro f m n
-  have p : ∀ k, num (rounds stepping m k) = num m + k := by
-    intro k; induction k with
-    | zero => rfl
-    | succ k ih => rw [rounds, does_stepping, next, num_val, ih]; omega
-  simp [b_at, entry_at, past, b_plus, loop, p]
+  intros; simp [past, b_at, entry_at, b_plus, lengths, with_big, num_lengths]
 -- at_send
   intros; exact send_flat _ _ _
 -- back_first
   intros; simp [b_at, entry_at, back, next, none']
 -- back_later
-  intro f m; apply ext_row; intro n; simp only [later, back, row_rows, next, num_val]
+  intro f m; apply ext_rd; intro n; simp only [later, back, rd_rows, next, num_val]
   by_cases h : n < num m
   · rw [if_pos (by omega), if_pos h]; congr 1; omega
   · rw [if_neg (by omega), if_neg h]
 -- at_backs
-  intros; simp [b_at, entry_at, backs, b_fold, loop, folding, back]
+  intros; simp [b_at, entry_at, backs, b_fold, loop, back]
 -- flat_adding
-  rfl
+  simp only [b_adding, sum_numbers]; rfl
 -- on_place
-  intros; exact on_code _ rfl _
+  intros; exact on_code _ rfl rfl _
 -- on_sum_to
-  intros; exact on_code _ rfl _
+  intros; exact on_code _ rfl rfl _
 -- on_blend_by
-  intros; exact on_code _ rfl _
+  intros; exact on_code _ rfl rfl _
 -- at_spread
-  intros; exact row_rows (fun n => flat (row _ n)) _
+  intros; exact rd_rows (fun n => flat (rd _ n)) _
 -- at_product
-  intros; exact row_rows (fun i => blend _ (row _ i) _) _
+  intros; exact rd_rows (fun i => blend _ (rd _ i) _) _
+-- lengths_full
+  simp [full, lengths, leafy, big.name]
+-- lengths_unit
+  simp [unit, lengths, big.name, Big.unit]
+-- lengths_next
+  intro x y; simp only [lengths, with_big]
+  by_cases h : x = none'
+  · simp [Big.does, h]
+  · rw [next, next, num_lengths, Big.does, if_neg h, if_neg (by simp)]; simp [add_assoc]
+-- left_of_pair
+  intros; exact half_true _ _
+-- right_of_pair
+  intros; exact half_false _ _
+-- put_last
+  intros; simp only [put_is]; exact lput_lput _ _ _ _
+-- put_is_clean
+  intros; simp only [put_is, get_is]; exact lput_lget _ _
+-- clean_reads
+  intros; simp only [put_is, get_is]; exact congrArg _ (lput_lget _ _)
+-- get_put
+  intros; rw [get_is, put_is, fit_is]; exact lget_lput _ _ _
+-- put_turn
+  intros; try simp only [get_is, put_is]
+  simp [put, one, other, lput, put_half]
+-- clean_turn
+  intros; try simp only [get_is, put_is]
+  simp only [put, get, lput_lget]
+-- cell_with
+  intros; exact with_flat _ _ _ _
+-- cell_every
+  intros; rw [give_is]; simp [b_cell, entry_at, every, up]
+-- cell_move
+  intros; simp only [b_cell, b_at, entry_at, via_is, move, picked, rd_rows]; congr 1; exact move_num _ (by simp)
+-- at_picked
+  intros; simp only [b_cell, b_at, entry_at, via_is, move, picked, rd_rows]; congr 1; exact move_num _ (by simp)
+-- via_reader
+  intros; try simp only [get_is, put_is]
+  rw [via_is, reader, moving_does]; rfl
+-- via_writer
+  intros; try simp only [get_is, put_is]
+  rw [via_is, writer, moving_does]; rfl
+-- axes_read
+  intros; try simp only [get_is, put_is]
+  exact lget_lput _ _ _
+-- axes_back
+  intros; try simp only [get_is, put_is]
+  exact lput_lget _ _
+-- cell_along
+  intro s g f i; try simp only [get_is, put_is]
+  rw [give_is, slice_is]; simp only [b_cell, entry_at, along, along', rd_rows]; rw [slice_num s f (show num (val (num i)) = num i by simp), get_num s (show num (val (num i)) = num i by simp)]
+-- give_working
+  intros; rw [give_is, working, doing_does]; simp only [Doing.does, doingof_does]; rfl
+-- get_whole
+  intros; try simp only [get_is, put_is]
+  simp [get, axes, lget]
+-- put_whole
+  intros; try simp only [get_is, put_is]
+  simp [put, axes, lput]
+-- get_nest
+  intros; try simp only [get_is, put_is]
+  simp only [get, down_nest, lget_app]
+-- put_nest
+  intros; try simp only [get_is, put_is]
+  simp only [put, get, down_nest, lput_app]
+-- with_nesting
+  intros; exact with_big .nesting _ _
+-- nesting_full
+  simp [full, nesting, leafy, big.name]
+-- nesting_unit
+  simp [unit, nesting, big.name, Big.unit, axes]
+-- get_tail
+  intros; try simp only [get_is, put_is]
+  simp [get, tail, push, lget]
+-- put_tail
+  intros; try simp only [get_is, put_is]
+  simp [put, tail, push, lput, put_half]
+-- cell_row
+  intros; simp [b_cell, entry_at, row, push]
+-- does_shrinking
+  intros; simp [does, shrinking, Program.does, b_at, entry_at]
+-- via_starts
+  intros; rw [via_is, start_is, starts, table, moving_does]; simp [Move.does]
+-- via_table
+  intros; rw [via_is, table, moving_does]; rfl
+-- at_row_folds
+  intros; rw [start_is, b_fold, loop_fold]; simp [b_at, entry_at, row_folds, past]
+-- at_levels
+  intros; simp [b_at, entry_at, levels]
+-- at_tables
+  intros; simp [b_at, entry_at, tables, b_folds, b_shrunk, loop]
+-- does_moved_by
+  intros; simp only [does, moved_by, program_name, Program.does, b_plus, lengths, with_big]
+-- does_after
+  intros; simp [does, after, folding, Program.does, takes, b_at, entry_at]
+-- does_by_rows
+  intros; simp only [does, by_rows, program_name, Program.does, both, half_true, half_false, b_plus, lengths, with_big, b_at, entry_at, loop]
+  congr 3; funext b j; simp only [does, moved_by, program_name, Program.does]
+-- at_row_loops
+  intros; rw [start_is]; simp [b_at, entry_at, row_loops, loop]
+-- at_side
+  intros; simp [b_at, entry_at, side]
+-- adding_filled
+  intros; rfl
+-- unit_filled
+  intros; exact unit_flat _
+-- from_spot
+  intros; exact source_name _
+-- from_sum
+  intros; exact source_name _
+-- to_spot
+  intros; exact target_name _
+-- to_sum
+  intros; exact target_name _
+-- send_spot
+  intros; exact send_name _ _
+-- send_sum_over
+  intros; rw [b_sum, b_fold, loop_fold]; exact send_name _ _
+-- at_visit
+  intros; simp [b_at, b_cell, entry_at, visit, nth]
+-- cell_ever
+  intros; simp [b_cell, entry_at, ever, up]
+-- cell_contract
+  intro r f s m i; rw [b_sum, b_fold, loop_fold, slice_is]; simp only [b_cell, entry_at, contract, rd_rows, size, visit]; rw [slice_num f m (show num (val (num i)) = num i by simp)]; rfl
+-- cell_steady
+  intros; try simp only [get_is, put_is]
+  simp only [b_cell, entry_at, steady, rd_rows]; congr 1; exact lput_num _ (by simp) rfl
+-- cell_planes
+  intro s t i f j; try simp only [get_is, put_is]
+  rw [slice_is]; simp only [b_cell, entry_at, planes, rd_rows]; exact slice_num _ _ (lput_num _ rfl (by simp))
+-- vectors_grouped
+  intros; simp [vectors_of, adding, grouped, Op.grouped]
+-- scalars_ring
+  intros; rfl
+-- scalars_one
+  intros; simp [ring_of, one_in, isB, numbers]
+-- scalar_source
+  intros; exact (source_name (.left numbers _)).trans sum_numbers
+-- linear_source
+  intros; exact (source_name (.left numbers _)).trans sum_numbers
+-- scalar_target
+  intros; exact (target_name (.left numbers _)).trans sum_numbers
+-- vector_target
+  intros; exact (target_name (.right numbers _)).trans sum_numbers
+-- linear_target
+  intros; exact (target_name (.left numbers _)).trans sum_numbers
+-- vector_source
+  intros; exact source_name (.right numbers _)
+-- vector_send
+  intros; rw [act_is]; exact (send_name (.right numbers _) _).trans (mul_is _ _)
+-- act_act
+  intros; simp only [act_is, smul_is, mul_assoc]
+-- act_one
+  intro m x; rw [act_is, b_s_1, product_of, ring_of]; funext i
+  have : isB numbers = false := by simp [isB, numbers]
+  simp [this, unit, full, Op.full, ones]
+-- part_closed
+  intro m p r x s y; simp only [b_combine, act_is, b_v_add, vectors_of, add_is]
+  have e : ∀ x, p * in_part m p x = 0 := fun x => by unfold in_part; split_ifs with h <;> simp [h]
+  rw [in_part, if_pos]; rw [mul_add, mul_left_comm, e, mul_left_comm, e]; simp
+-- linear_act
+  intros; simp only [act_is, lin_is, scalar_to, mul_left_comm]
+-- pulled_part
+  intro f p x
+  have a : in_part (to_module f) p (f * x) = f * x ↔ p * (f * x) = 0 := by
+    unfold in_part; split_ifs with h
+    · simp [h]
+    · exact ⟨fun c => absurd (by rw [← c]; simp) h, fun c => absurd c h⟩
+  rw [when_is, lin_is, v0_is]; simp only [a]; simp only [in_part, pulled, mul_assoc]
+-- itself_vectors
+  intros; exact sum_numbers.symm
+-- itself_act
+  intros; rw [act_is, smul_is]
+-- zero_part
+  intros; rw [v0_is]; simp only [in_part, zero_part, one_mul]; split_ifs with h; exacts [h, rfl]
+-- full_turning
+  intro k; have f : full (full k) = full k := by
+    unfold full; split_ifs with h h' h' <;> first | rfl | (simp [Op.full] at h') | (exact absurd h' h)
+  unfold turning; split_ifs; exacts [f, by simp [full, Op.full]]
+-- turning_known
+  intro k; rw [when_is]; split_ifs with h; swap; · rfl
+  rw [turning, if_pos]; by_contra c; push_neg at c
+  rw [first_turned, second_turned, dif_pos c, dif_pos c] at h; exact c.choose_spec.choose_spec h
+-- in_empty
+  intros; simp [is_in, empty_set]
+-- in_put
+  intro y x s; rw [when_is]; simp only [is_in, mem_put, List.mem_cons]; by_cases h : y = x <;> simp [h]
+-- sum_empty
+  intros; simp [sum_over', empty_set, sum_by, b_together, together']
+-- sum_put
+  intros; rw [when_is]; simp only [is_holds, sum_over', mem_put, sum_by, b_plus_over, b_together, together']
+-- at_after
+  intros; simp only [after_fn, of_member, fn_name, Fn.does]; try rfl
+-- at_all
+  intros; simp only [all_fn, of_member, fn_name, Fn.does]; try rfl
+-- at_function
+  intros; simp only [map_fn, of_member, fn_name, Fn.does]; try rfl
+-- at_image
+  intros; simp only [image_fn, image_set, of_member, fn_name, Fn.does]; try rfl
+-- at_has
+  intros; simp only [has_fn, of_member, fn_name, Fn.does]; try rfl
+-- at_row
+  intros; simp only [row_fn, of_member, fn_name, Fn.does]; try rfl
+-- at_col
+  intros; simp only [col_fn, of_member, fn_name, Fn.does]; try rfl
+-- at_part
+  intros; simp only [part_fn, of_member, fn_name, Fn.does]; try rfl
+-- at_summing
+  intros; simp only [sum_fn, of_member, fn_name, Fn.does, sum_over']; rfl
+-- at_pointwise
+  intros; simp only [with_fn, of_member, fn_name, Fn.does]; rfl
+-- at_agree
+  intros; simp only [same_fn, of_member, fn_name, Fn.does]
+-- image_empty
+  intros; simp [image_set, image_by, empty_set]
+-- image_put
+  intros; simp [image_set, image_by, put_in]
+-- pick_all
+  intro s f x; rw [when_is, when_is, every_is, is_holds]; split_ifs with a b <;> try rfl
+  by_contra c; have e : ∃ x ∈ members s, of_member f x ≠ holds := ⟨_, b, c⟩
+  rw [every_by, if_pos e, pick_by, dif_pos e] at a; exact e.choose_spec.2 a
+-- at_tells
+  intros; rw [tells_is, tells_by, when_is]
+-- at_tells_all
+  intros; rw [every_is, tells_fun]; simp only [tells_all, of_member, fn_name, Fn.does]; rfl
+-- at_misses
+  intros; rw [when_is]; simp only [misses, of_member, fn_name, Fn.does]; rfl
+-- at_given
+  intros; simp only [when_is, given_that, of_member, fn_name, Fn.does]
+-- at_every
+  intros; rw [every_is]; simp only [every_fn, of_member, fn_name, Fn.does]; rfl
+-- at_one
+  intro g s; rw [b_one_to_one, every_is]; simp only [one_fn, of_member, fn_name, Fn.does]
+  congr 1; funext x; simp only [tells_all, of_member, fn_name, Fn.does]
+-- at_rows
+  intros; simp only [rows_fn, sum_over', of_member, fn_name, Fn.does]; congr 1; funext y; simp only [row_fn, of_member, fn_name, Fn.does]
+-- at_cols
+  intros; simp only [cols_fn, sum_over', of_member, fn_name, Fn.does]; congr 1; funext y; simp only [col_fn, of_member, fn_name, Fn.does]
+-- at_turned
+  intros; simp only [turned_fn, sum_over', of_member, fn_name, Fn.does]; congr 1; funext y; simp only [cols_fn, of_member, fn_name, Fn.does]
+-- set_good
+  intro f v; rw [when_is]; split_ifs with h; swap; · rfl
+  unfold last_set; split_ifs with e; exacts [e.choose_spec.1, h]
+-- by_puts
+  intro f v s; rw [when_is, when_is]; split_ifs with h g
+  · by_cases e : ∃ p, breaks_at f v p
+    · rw [last_element, last_set, dif_pos e, dif_pos e] at g; exact absurd g e.choose_spec.2
+    · exact induct f v s h e
+  · rfl
+  · rfl
+-- fits_inside
+  intros; simp only [fit_is]
+-- imitates
+  intros; simp only [small, large, seen, as_is_is, one_half_is, other_half_is, couple]; exact (two_half _).symm
+-- file_keeps
+  intros; exact fit_is _ _
+-- halve_twice
+  intro x; rw [b_halve]; change b_add (b_on (by_left numbers fun _ => 1 / 2) x) (b_on (by_left numbers fun _ => 1 / 2) x) = x
+  rw [left_on, b_add, b_adding]; change with' (sum_of numbers) _ _ = _; rw [sum_numbers, add_is]
+  funext i; simp only [Pi.add_apply, Pi.mul_apply]; ring
+-- flip
+  intros; rw [fore, aft, left_on, right_on]
+-- one_times
+  intro x; change b_on (fore some_scalars one_scalars) x = x; rw [fore, left_on, one_scalars, one_mul]
+-- use_outer
+  intros; rw [b_use, used, left_on, mul, zero_mul]
+-- value_as.is
+  intros; exact as_is_is _
+-- value_composed
+  intros; exact composed_is _ _ _
+-- value_pairing
+  intros; exact pairing_is _ _ _
+-- value_gives
+  intros; exact gives_is _ _
+-- value_agrees
+  intros; exact agrees_is _ _ _
+-- value_choice
+  intros; simp only [choice]; split_ifs <;> rfl
+-- half_one
+  intros; values
+-- half_other
+  intros; values
+-- tagged_is
+  intros; simp only [b_in_left, b_in_right, tagged_eq, mark, choice, hf, if_true, if_false]
+-- left_tagged
+  intros; simp only [is_left_is, tagged_eq, mark, choice]; split_ifs <;> simp [alike, hf]
+-- part_tagged
+  intros; simp only [part_is, tagged_eq, mark, choice]; split_ifs <;> simp
+-- answer_cases
+  intros; simp only [cases_is, tagged_eq, mark, choice]; split_ifs <;> simp_all [hf]
+-- lift_atom
+  intros; simp [lift_is, atom, lifts_by]
+-- lift_still
+  intros; simp [lift_is, kept_still, lifts_by]
+-- lift_gap
+  intros; simp [lift_is, gap, lifts_by]
+-- lift_one
+  intros; values; simp [one_of, lifts_by]
+-- lift_both
+  intros; values; simp [both_of, lifts_by]
+-- all_atom
+  intros; simp [all_is, atom, all_by]
+-- all_still
+  intros; simp [all_is, kept_still, all_by]
+-- all_gap
+  intros; simp [all_is, gap, all_by]
+-- all_one
+  intros; values; simp [one_of, all_by]
+-- all_both
+  intros; values; simp [both_of, all_by]
+-- shape_induct
+  intro p s x; by_cases h : fails_at p (low p)
+  · have : b_step_holds p ≠ holds := by
+      intro e; simp only [b_step_holds, b_step_at, b_leaf_step, b_one_step, b_both_step, b_both_hold, one_half_is, other_half_is, part_is, choice, low_left, low_right, low_at] at e
+      simp only [fails_at] at h; grind [h_ne_f]
+    rw [choice, if_neg this]
+  · rw [every_shape p h]; simp [choice]
+-- value_joined
+  intro k x y; exact (called_is (.joined k) _).trans (by simp [Code.does, couple])
+-- lens_within
+  intro x; rw [lensing, within, down_nest]; symm
+  have g : ∀ s x, value (b_one_half (lensing s)) x = lget (down s) x := fun s x => by rw [one_half_is, lensing, way_read]
+  have w : ∀ s x, value (b_other_half (lensing s)) x = writes (down s) x := fun s x => by rw [other_half_is, lensing, way_write]
+  rw [b_lens_in, couple, outer, inner]; refine is_way _ (fun y => ?_) (fun y => ?_)
+  · show value (b_one_half (lensing x)) (value (b_one_half (lensing x)) y) = _; rw [g, g, lget_app]
+  · show value (b_other_half (lensing x)) (value (pairing ones_shapes (composed (pairing (composed ones_shapes (b_one_half (lensing x))) others) (b_other_half (lensing x)))) y) = _
+    simp only [w, g, composed_is, pairing_is, ones_is, others_is, writes, half_true, half_false, lput_app]
+-- lens_mine
+  have h : b_mine = way [true] := is_way [true] (fun x => rfl) (fun x => by
+    refine (show two_in (value _ x) (value _ x) = _ from ?_); simp only [others_is, composed_is, ones_is]; rfl)
+  rw [h, lensing, down_way]
+-- lens_theirs
+  have h : b_theirs = way [false] := is_way [false] (fun x => rfl) (fun x => by
+    refine (show two_in (value _ x) (value _ x) = _ from ?_); simp only [others_is, composed_is, ones_is]; rfl)
+  rw [h, lensing, down_way]

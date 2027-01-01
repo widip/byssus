@@ -42,11 +42,17 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `core/operations` | any operation, commutative or not, with a unit, with inverses: semigroups, monoids and groups | 43 |
 | `core/maps` | maps that take one operation into another. Between groups they keep the unit and inverses | 33 |
 | `core/rings` | any sum and product that go together, and rings. If X X = X for all X, the product is commutative (Stone) | 169 |
-| `core/modules` | modules over any ring with a one, submodules, maps of modules and their kernels; that vectors add in any order follows from the other laws | 321 |
+| `core/modules` | modules over any ring with a one, submodules, maps of modules and their kernels; that vectors add in any order follows from the other laws | 306 |
+| `core/finite_sets` | finite sets made member by member, the sum over one, the image under a function, and "for every member"; the sum over the image of a one-to-one map is proved | 873 |
+| `core/double_sums` | a sum over two finite sets in either order, and the number of members of a set | 270 |
+| `core/module_sums` | a linear map, a scalar or a vector can be taken into a sum over a finite set | 218 |
+| `core/commutative_rings` | any ring where the product can be turned around and has a unit | 27 |
+| `core/subgroups` | subgroups by the element chosen from each coset, normal ones, quotients, kernels and images of maps of groups | 109 |
 | `core/lattices` | any lattice, and the same one read from above, so what holds of joins holds of meets. One distributive law gives the other | 51 |
 | `logic/boolean` | "and", "or", "not", from Huntington's axioms | 116 |
 | `logic/copies` | copies whose ends are turned: they put the copies of any wires in another order in two steps. Only proofs use them | 4 |
 | `logic/when` | "if x = y, then", for values, as one box with a question, from the known axioms of "if then else" with a test for equality | 62 |
+| `logic/conditions` | a question inside another question can be asked first | 18 |
 | `order/choice` | the larger and the smaller of two values, for any order where every two can be compared. The smaller is the larger one read from above | 189 |
 | `core/functions` | functions as values: constant, one after another, the one that changes nothing, and that a function is known by its values | 59 |
 | `core/fields` | any field, where 1/0 is 0 as in mathlib, and any field with an order | 220 |
@@ -58,6 +64,10 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `core/orders` | any partial order, and any adjunction between two (Galois connection), which gives another one read from above. In a lattice, the join is the least thing above both | 80 |
 | `core/limits` | any category with a last thing, products and equalizers. Read backwards it has a first thing, sums and coequalizers | 119 |
 | `core/fixed_points` | Lawvere's fixed point theorem: if a table has its diagonal, changed by T, as a row, then T leaves a value as it is | 115 |
+| `categories/fitting` | any arrow with a wanted start or end, and where two arrows that fit start and end | 37 |
+| `categories/adjoints` | adjoint functors by unit and counit: the arrows from L(A) to B are those from A to R(B), a functor has one right adjoint at most, and R after L is a monad | 386 |
+| `categories/kleisli` | programs with an effect, one after the other, for any monad: associative, with a unit on both sides | 134 |
+| `categories/yoneda` | the Yoneda lemma: a natural map is known by one value. For a monoid that is Cayley's theorem | 43 |
 | `etcs/axioms`, `etcs/sets`, `etcs/truth`, `etcs/cantor`, `etcs/numbers`, `etcs/induction`, `etcs/adding`, `etcs/subsets`, `etcs/power`, `etcs/commuting`, `etcs/names`, `etcs/images`, `etcs/one_to_one`, `etcs/same_size` | see Sets as maps below | 2,836 |
 | `order/absorption` | in a lattice, X and X is X, from the two absorption laws alone | 8 |
 | `algebra/groups`, `algebra/squares`, `algebra/bands`, `algebra/eckmann_hilton` | groups from fewer axioms, and three classic theorems about one or two operations | 84 |
@@ -136,6 +146,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `numbers/primes` | Euclid's lemma for primes, two primes are apart or the same, and for any number there is a prime that doesn't divide it | 101 |
 | `numbers/induction` | induction over 1, 2, 3 ... for any function, as two equations | 26 |
 | `numbers/powers` | Fermat's little theorem, x^p + y^p = (x + y)^p modulo p, and gcd(2^a - 1, 2^b - 1) = 2^gcd(a, b) - 1 | 161 |
+| `numbers/complex` | the complex numbers, with exp: exp(z + w) = exp(z) exp(w), the size of a product, and Euler's identity. That there are such numbers, with cos, sin and pi, is granted | 235 |
 | `numbers/whole` | the numbers 1, 2, 3 ... among the whole numbers, so that theories about both stand in one | 61 |
 | `weights/flows` | tables of weights: a flow that no step changes passes a set that no way meets twice at most once | 199 |
 | `primes/primitive_sets` | Erdos problem 1196: sums over sets of numbers of which none divides another | 74 |
@@ -181,6 +192,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `lenses/apart` | two lenses that are apart: neither changes what the other reads, and together they are one lens | 95 |
 | `lenses/pairs` | the two halves of a pair are lenses, and they are apart | 37 |
 | `numbers/sizes` | numbers cut to N bits, for any N, with a sign and without. Two's complement is a definition here, and its laws are theorems about remainders | 127 |
+| `numbers/order` | "is x below y", found by counting up to y: no number is below itself, each is below the next, and x + 1 is below y + 1 if x is below y | 145 |
 | `numbers/division` | three laws about remainders, from known theorems about whole numbers | 23 |
 | `numbers/reals` | the real numbers, with fractions, exp and log. That they exist is granted, and their laws as a field come from `core/fields` | 180 |
 | `numbers/limits` | limits of sequences of real numbers, as one equation: a sequence has one limit only, the limit of a sum is the sum of the limits, and 1/n goes to 0 | 527 |
@@ -236,6 +248,28 @@ In `languages/` a language is a value on a wire, so one theorem holds for all of
 section 8.3.3 of "Programs as Diagrams". Given are two translations that keep the original inside, that every program ends, and that walking back from
 translation to original ends too. Whether a real translator does this is another question, which these files don't answer.
 `tests/test_languages.py` tries axioms and theorems on three small languages.
+
+### Fourteen standard facts
+
+General facts that the public Lean proof [leanprover-community/riemann-hypothesis](https://github.com/leanprover-community/riemann-hypothesis) uses. None of them rests on that proof. `tests/test_standard.py` has each law on real examples, and laws that are false on purpose. What is granted is named in each `given.chyp`.
+
+| Theory | What it is about | Steps |
+|---|---|---|
+| `standard/group_inverse` | the group inverse is unique: if m v = e, e v = v and e m = m, then m alone gives e and v | 212 |
+| `standard/cayley` | the Cayley relation: if Y* (1 + m Y) = -Y for a real m, then 1 + m Y is unitary | 87 |
+| `standard/distance` | the distance from a positive definite function: \|w(a) - w(b)\|^2 = 2 (k(1) - Re k(a^-1 b)) | 59 |
+| `standard/denominators` | denominators travel with maps of two variables | 71 |
+| `standard/coset_sum` | the vectors with z_i = 1 count the cosets in a Hecke operator | 114 |
+| `standard/spikes` | a sum with one place that counts | 45 |
+| `standard/shifts` | the product of two weighted shifts is the shift by the sum | 100 |
+| `standard/columns` | boxes of columns, counted at a level, are the columns above it | 16 |
+| `standard/locally_constant` | a locally constant function on a prime spectrum comes from exactly one element of the ring | 60 |
+| `standard/kernels` | the sizes of kernels, and the indices of images, multiply | 9 |
+| `standard/positive_rationals` | a homomorphism that sends every prime to 1 sends every positive rational to 1 | 92 |
+| `standard/inverse_trace` | tr(A^-1) c_0 = -c_1 for the characteristic polynomial c_0 + c_1 X + ... | 24 |
+| `standard/distinct_powers` | if x^(n!) is not 1, then 1, x, ..., x^(n - 1) are distinct | 160 |
+| `standard/euler_by_degree` | (n + 1) P_(n + 1) is the sum of X_j (d_j P)_n | 14 |
+| `standard/linear_factors` | the value of a product of factors X - f(i) | 44 |
 
 The theorems about sets are short because the work is in theories that are not about sets. In `relations/inside` the notion is an adjunction
 (`inside_use` and `inside_make`): before it, the prover did not find in 40 seconds that "is a subset of" is transitive; with it, 10 steps.
@@ -675,7 +709,7 @@ and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two side
 
 ## What is missing
 
-- **Size.** 249 theories and 8,700 theorems, with 30,965 steps and 90 granted theorems. mathlib's page says 301,380 theorems.
+- **Size.** 276 theories and 9,425 theorems, with 34,553 steps and 103 granted theorems. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.
