@@ -1,0 +1,34 @@
+# Theorem: roots of unity give an m-fold twist (in the twisting theorem, in the proof of the Riemann hypothesis)
+# Says: from the characters of the tied primes and roots of unity one gets an m-fold twist, by class field theory. If the polynomials have valuation within 2^(-l) of the bounds, then the first m powers of the twist have little ramification, short Selmer groups and small values at the systems. So for the main summands it
+#   has all that is asked of it, since the twist error is (4f + 3) r v and 2^(-l).
+# Here: twist.for(V) is the twist made from polynomials(V) and roots.of.unity(V). small.twist(V, U) says that the modulus of U is auxiliary, and that the first m powers of U are small for the lattices and systems V, up to 2^(-l) = double(half.tiny(V)). selmer.twist(D, P, R) is the twist for the objects that belong to R.
+# Source: L. Alpoge with Claude, 20 November 2026, https://alpo.ge/remark.pdf, as condensed in lsernau/grh-lean
+# Formal: Lean 4, github.com/leanprover-community/riemann-hypothesis (main, 21 December 2026): New.Selmer.TwistPolynomials.isSmallTwist_twist, Congruences/Selmer/GeneralTheorem.lean; exists_tameChar_invAvatar_eq, TwistedLengthLe.hasDivisibleSelmerLengthLe, four_mul_ellVal_levelPrime_sub_one_add_le_twistError, as used in Congruences/Selmer/TwistingTheorem.lean
+# Original: not read
+# Checked: each rule was written as a theorem in Lean and proved there, in BridgeTwisting.lean, which is not in this repository, with only the usual axioms of Lean, and without the twisting theorem, which Chyp now proves from it. We read the wording across by eye: Lean does not see the Chyp file. The Lean proof came as the project's published build, not rebuilt from source, and no referee's report on it is known to us.
+# Kind: proved
+import granted.twisting
+import granted.roots_of_unity
+import granted.lvalue_systems
+
+gen twist.for : 1 -> 1
+gen small.twist : 2 -> 1
+
+# ------------------------------------------------------------ what selmer.twist means
+# selmer.twist(D, P, R) = twist.for(objects(D, P, R))
+rule selmer_means : selmer.twist = objects ; twist.for
+# ------------------------------------------------------------ the twist
+# or(roots.within(V, polynomials(V), roots.of.unity(V), real.add(half.tiny(V), half.tiny(V))), small.twist(V, twist.for(V))) = small.twist(V, twist.for(V))
+rule character_small : copy ; id * copy ; id * polynomials * copy ; id * id * roots.of.unity * copy ; id * id * id * half.tiny * copy ; id * id * id * id * half.tiny * copy ; id * id * id * real.add * id * twist.for ; roots.within * small.twist ; or = copy ; id * twist.for ; small.twist
+# or(and(lattices.fit(D, P, R, V), small.twist(V, U)), auxiliary(D, P, U)) = auxiliary(D, P, U)
+rule small_auxiliary : id * sw * id * id ; copy * id * copy * copy * copy ; id * sw[2, 1, 4, 5, 6, 0, 3] * id ; lattices.fit * small.twist * auxiliary ; and * id ; or = id * id * sw[2, 0, 1] ; auxiliary * del * del
+# or(and(lattices.fit(D, P, R, V), small.twist(V, U)), short.selmer(D, P, R, U)) = short.selmer(D, P, R, U)
+rule small_short : id * id * sw * id ; copy * copy * copy * copy * copy ; id * sw[1, 5, 3, 4, 7, 0, 2, 6] * id ; lattices.fit * small.twist * short.selmer ; and * id ; or = id * id * id * sw ; short.selmer * del
+# or(and(values.fit(D, P, V), small.twist(V, U)), ratio.within(D, P, U, twist.error(D))) = ratio.within(D, P, U, twist.error(D))
+rule small_ratio : copy * copy * copy * copy ; id * sw[1, 3, 0, 4, 5, 2] * id ; values.fit * copy * small.twist * id * id ; sw * sw[1, 2, 0] * id ; id * and * id * twist.error * id ; sw * id * sw ; id * ratio.within ; or = id * sw * id ; copy * del * id * id ; id * sw * id ; id * id * twist.error * id ; id * id * sw ; ratio.within
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.twist.for : twist.for ; copy = copy ; twist.for * twist.for
+rule drop.twist.for : twist.for ; del = del
+rule dup.small.twist : small.twist ; copy = copy * copy ; sw[0, 2, 1, 3] ; small.twist * small.twist
+rule drop.small.twist : small.twist ; del = del * del

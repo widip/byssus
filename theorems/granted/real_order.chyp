@@ -1,0 +1,64 @@
+# Theorem: the real numbers are an ordered field
+# Says: any two reals can be compared; x <= y <= z gives x <= z; x + z <= y + z exactly if x <= y; if 0 <= z and x <= y then z x <= z y; if 0 < z and z x <= z y then x <= y;
+#   sums and products are commutative and associative, products go over sums and differences, 0 + x <= y exactly if x <= y, x 0 = 0 and 1 x = x.
+# Here: upto(X, Y) is X <= Y as a truth value of logic/boolean, and "if A then B" is or(A, B) = B. Every wire stands for a real number: what is not one is read as 0. A sum, a difference and a product
+#   come out as numbers, so the laws about them are equations; those that would need a bare wire to be a number are written with <=, as in real.add_none, or left out. real.one_times is for a product, for the same reason.
+#   less.off moves what is taken off to the other side: z <= (x - y) + w exactly if z + y <= x + w. Division and least upper bounds are left out.
+# Source: every book on real analysis has it
+# Formal: Lean 4, mathlib, Real.instField, Real.linearOrder and Real.instIsStrictOrderedRing, Mathlib/Data/Real/Basic.lean
+# Original: none named
+# Checked: each rule was written as a theorem in Lean and proved there, in BridgeReals.lean, which is not in this repository, with only the usual axioms of Lean.
+# Kind: proved
+import logic.boolean.given
+
+gen upto : 2 -> 1
+gen real.add : 2 -> 1
+gen real.sub : 2 -> 1
+gen real.times : 2 -> 1
+gen real.zero : 0 -> 1
+gen real.one : 0 -> 1
+
+# or(upto(X, Y), upto(Y, X)) = all
+rule upto_any : copy * copy ; id * sw[1, 2, 0] ; upto * upto ; or = all * del * del
+# or(and(upto(X, Y), upto(Y, Z)), upto(X, Z)) = upto(X, Z)
+rule upto_through : copy * copy * copy ; id * sw[1, 2, 3, 0] * id ; upto * upto * upto ; and * id ; or = id * sw ; upto * del
+# upto(real.add(X, Z), real.add(Y, Z)) = upto(X, Y)
+rule upto_add : id * copy * id ; id * id * sw ; real.add * real.add ; upto = id * sw ; upto * del
+# or(and(upto(real.zero, Z), upto(X, Y)), upto(real.times(Z, X), real.times(Z, Y))) = upto(real.times(Z, X), real.times(Z, Y))
+rule upto_times : real.zero * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; upto * upto * copy * id * id ; id * id * id * sw * id ; and * real.times * real.times ; id * upto ; or = copy * id * id ; id * sw * id ; real.times * real.times ; upto
+# or(and(not(upto(Z, real.zero)), upto(real.times(Z, X), real.times(Z, Y))), upto(X, Y)) = upto(X, Y)
+rule upto_cancel : real.zero * copy * copy * copy ; sw * id * id * sw * id ; upto * copy * id * id * upto ; id * id * sw * id * id ; not * real.times * real.times * id ; id * upto * id ; and * id ; or = del * upto
+# upto(Z, real.add(real.sub(X, Y), W)) = upto(real.add(Z, Y), real.add(X, W))
+rule less.off : id * real.sub * id ; id * real.add ; upto = id * sw * id ; real.add * real.add ; upto
+# real.add(X, Y) = real.add(Y, X)
+rule real.add_turn : real.add = sw ; real.add
+# real.add(real.add(X, Y), Z) = real.add(X, real.add(Y, Z))
+rule real.add_group : real.add * id ; real.add = id * real.add ; real.add
+# real.times(X, Y) = real.times(Y, X)
+rule real.times_turn : real.times = sw ; real.times
+# real.times(real.times(X, Y), Z) = real.times(X, real.times(Y, Z))
+rule real.times_group : real.times * id ; real.times = id * real.times ; real.times
+# real.times(X, real.add(Y, Z)) = real.add(real.times(X, Y), real.times(X, Z))
+rule real.times_add : id * real.add ; real.times = copy * id * id ; id * sw * id ; real.times * real.times ; real.add
+# real.times(X, real.sub(Y, Z)) = real.sub(real.times(X, Y), real.times(X, Z))
+rule real.times_sub : id * real.sub ; real.times = copy * id * id ; id * sw * id ; real.times * real.times ; real.sub
+# upto(real.add(X, real.zero), Y) = upto(X, Y)
+rule real.add_none : id * real.zero * id ; real.add * id ; upto = upto
+# real.times(X, real.zero) = real.zero
+rule real.times_none : id * real.zero ; real.times = real.zero * del
+# real.times(real.one, real.times(X, Y)) = real.times(X, Y)
+rule real.one_times : real.one * real.times ; real.times = real.times
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.upto : upto ; copy = copy * copy ; sw[0, 2, 1, 3] ; upto * upto
+rule drop.upto : upto ; del = del * del
+rule dup.real.add : real.add ; copy = copy * copy ; sw[0, 2, 1, 3] ; real.add * real.add
+rule drop.real.add : real.add ; del = del * del
+rule dup.real.sub : real.sub ; copy = copy * copy ; sw[0, 2, 1, 3] ; real.sub * real.sub
+rule drop.real.sub : real.sub ; del = del * del
+rule dup.real.times : real.times ; copy = copy * copy ; sw[0, 2, 1, 3] ; real.times * real.times
+rule drop.real.times : real.times ; del = del * del
+rule dup.real.zero : real.zero ; copy = real.zero * real.zero
+rule drop.real.zero : real.zero ; del = id0
+rule dup.real.one : real.one ; copy = real.one * real.one
+rule drop.real.one : real.one ; del = id0

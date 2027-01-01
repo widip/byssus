@@ -1,0 +1,71 @@
+# Theorem: what symmetry, local conditions and inertia cost a lattice (in the twisting theorem, in the proof of the Riemann hypothesis)
+# Says: let v be the valuation of the order of the chosen group and n the rank of a summand, so n <= r. The lattice and its conjugate dual have at most n v in common, at each place above p0 p1 and prime to l the local classes exceed what is expected by at most n v, and the element of inertia at the chosen place
+#   costs at most 2 n v. There are at most 4f such places, f the number of infinite places of the field. f and r are at least 1, and v is a number that is at least 0.
+# Here: I is a summand. lattice.rank(D, I) is n, rows(D) is r, order.size(D, P) is v, field.places(D) is f and few.places(D, P) the number of places. global.term(L, I), place.terms(L, I) and first.terms(L, I) are the three costs, and local.most(L, I) the largest at one place. base.loss(D, P) is (4f + 3) r v.
+# Source: L. Alpoge with Claude, 20 November 2026, https://alpo.ge/remark.pdf, as condensed in lsernau/grh-lean
+# Formal: Lean 4, github.com/leanprover-community/riemann-hypothesis (main, 21 December 2026): New.Selmer.IsMainSummandLike.normLength_congruenceTerm_le, normLength_localTerm_le and normLength_firstPrimeTerms_le, Congruences/Selmer/MainSummands.lean; card_le_of_subset_placesAboveM, Congruences/GaloisRepresentations/AttachedRepresentations.lean
+# Original: not read
+# Checked: each rule was written as a theorem in Lean and proved there, in BridgeMeasures.lean, which is not in this repository, with only the usual axioms of Lean, and without the lemmas on lattices and systems that Chyp now proves from it. We read the wording across by eye: Lean does not see the Chyp file. The Lean proof came as the project's published build, not rebuilt from source, and no referee's report on it is known to us.
+# Kind: proved
+import granted.real_order
+import granted.good_lattices
+
+gen lattice.rank : 2 -> 1
+gen rows : 1 -> 1
+gen order.size : 2 -> 1
+gen global.term : 2 -> 1
+gen place.terms : 2 -> 1
+gen first.terms : 2 -> 1
+gen local.most : 2 -> 1
+gen few.places : 2 -> 1
+gen field.places : 1 -> 1
+gen base.loss : 2 -> 1
+
+# base.loss(D, P) = real.times(real.times(rows(D), order.size(D, P)), real.add(real.add(real.add(field.places(D), field.places(D)), real.add(field.places(D), field.places(D))), real.add(real.one, real.add(real.one, real.one))))
+rule base_means : base.loss = real.one * real.one * copy * real.one * id ; id * sw * sw * id ; id * rows * real.add * copy * id ; sw * id * id * sw ; id * real.add * order.size * copy ; id * sw * id * id ; real.times * id * field.places * copy ; id * sw * id * id ; id * id * id * field.places * copy ; id * id * sw * id * id ; id * real.add * id * field.places * field.places ; id * id * id * real.add ; id * id * sw ; id * real.add * id ; id * real.add ; real.times
+# ------------------------------------------------------------ numbers
+# real.times(real.one, order.size(D, P)) = order.size(D, P)
+rule order_number : real.one * order.size ; real.times = order.size
+# upto(real.zero, order.size(D, P)) = all
+rule order_positive : real.zero * order.size ; upto = all * del * del
+# upto(real.zero, few.places(D, P)) = all
+rule few_positive : real.zero * few.places ; upto = all * del * del
+# upto(few.places(D, P), real.add(real.add(field.places(D), field.places(D)), real.add(field.places(D), field.places(D)))) = all
+rule places_few : copy * id ; id * sw ; few.places * copy ; id * field.places * copy ; id * id * field.places * copy ; id * real.add * field.places * field.places ; id * id * real.add ; id * real.add ; upto = all * del * del
+# upto(real.one, field.places(D)) = all
+rule places_one : real.one * field.places ; upto = all * del
+# upto(real.one, rows(D)) = all
+rule rows_one : real.one * rows ; upto = all * del
+# ------------------------------------------------------------ costs
+# or(good.lattices(D, P, R, L), upto(lattice.rank(D, I), rows(D))) = upto(lattice.rank(D, I), rows(D))
+rule rank_low : sw * id * id * id ; id * copy * id * id * id ; sw * sw[1, 2, 0] * id ; good.lattices * copy * id ; id * id * sw ; id * lattice.rank * rows ; id * upto ; or = sw[1, 2, 3, 0] * id ; del * del * del * copy * id ; id * sw ; lattice.rank * rows ; upto
+# or(good.lattices(D, P, R, L), upto(global.term(L, I), real.times(lattice.rank(D, I), order.size(D, P)))) = upto(global.term(L, I), real.times(lattice.rank(D, I), order.size(D, P)))
+rule global_small : id * sw * id * id ; copy * id * copy * copy * copy ; id * sw[2, 1, 4, 5, 6, 0, 7, 3] ; good.lattices * global.term * copy * id * id ; id * id * id * sw * id ; id * id * lattice.rank * order.size ; id * id * real.times ; id * upto ; or = sw[2, 3, 0, 4, 1] ; del * id * copy * copy * id ; id * sw[2, 0, 3, 1] * id ; global.term * lattice.rank * order.size ; id * real.times ; upto
+# or(good.lattices(D, P, R, L), upto(local.most(L, I), real.times(lattice.rank(D, I), order.size(D, P)))) = upto(local.most(L, I), real.times(lattice.rank(D, I), order.size(D, P)))
+rule local_small : id * sw * id * id ; copy * id * copy * copy * copy ; id * sw[2, 1, 4, 5, 6, 0, 7, 3] ; good.lattices * local.most * copy * id * id ; id * id * id * sw * id ; id * id * lattice.rank * order.size ; id * id * real.times ; id * upto ; or = sw[2, 3, 0, 4, 1] ; del * id * copy * copy * id ; id * sw[2, 0, 3, 1] * id ; local.most * lattice.rank * order.size ; id * real.times ; upto
+# or(good.lattices(D, P, R, L), upto(first.terms(L, I), real.add(real.times(lattice.rank(D, I), order.size(D, P)), real.times(lattice.rank(D, I), order.size(D, P))))) = upto(first.terms(L, I), real.add(real.times(lattice.rank(D, I), order.size(D, P)), real.times(lattice.rank(D, I), order.size(D, P))))
+rule first_small : id * sw * id * id ; copy * id * copy * copy * copy ; id * sw[2, 1, 4, 0, 3] * id * id * id ; good.lattices * copy * copy * first.terms * copy ; id * id * sw[4, 0, 1, 3, 2] * id ; id * lattice.rank * copy * id * id * id * id ; id * id * id * sw * id * sw ; id * id * order.size * copy * id * id * id ; id * id * id * sw[2, 0, 3, 1] * id ; id * real.times * id * lattice.rank * order.size ; id * id * id * real.times ; id * sw * id ; id * id * real.add ; id * upto ; or = id * sw * id * id ; copy * del * copy * id * copy ; id * id * id * sw[1, 2, 3, 0] ; id * copy * id * first.terms * copy * id ; id * sw[4, 0, 2, 3, 1] * id * id ; lattice.rank * order.size * id * copy * id * id ; id * id * id * id * sw * id ; real.times * id * lattice.rank * order.size ; id * id * real.times ; sw * id ; id * real.add ; upto
+# or(good.lattices(D, P, R, L), upto(place.terms(L, I), real.times(few.places(D, P), local.most(L, I)))) = upto(place.terms(L, I), real.times(few.places(D, P), local.most(L, I)))
+rule places_sum : id * sw * id * id ; copy * id * copy * copy * copy ; id * sw[2, 1, 4, 0, 3] * id * id * id ; good.lattices * few.places * copy * id * id ; id * id * id * sw * id ; id * id * place.terms * local.most ; id * sw * id ; id * id * real.times ; id * upto ; or = sw[2, 0, 1] * id * id ; del * few.places * copy * copy ; sw[1, 3, 0, 2] * id ; place.terms * id * local.most ; id * real.times ; upto
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.lattice.rank : lattice.rank ; copy = copy * copy ; sw[0, 2, 1, 3] ; lattice.rank * lattice.rank
+rule drop.lattice.rank : lattice.rank ; del = del * del
+rule dup.rows : rows ; copy = copy ; rows * rows
+rule drop.rows : rows ; del = del
+rule dup.order.size : order.size ; copy = copy * copy ; sw[0, 2, 1, 3] ; order.size * order.size
+rule drop.order.size : order.size ; del = del * del
+rule dup.global.term : global.term ; copy = copy * copy ; sw[0, 2, 1, 3] ; global.term * global.term
+rule drop.global.term : global.term ; del = del * del
+rule dup.place.terms : place.terms ; copy = copy * copy ; sw[0, 2, 1, 3] ; place.terms * place.terms
+rule drop.place.terms : place.terms ; del = del * del
+rule dup.first.terms : first.terms ; copy = copy * copy ; sw[0, 2, 1, 3] ; first.terms * first.terms
+rule drop.first.terms : first.terms ; del = del * del
+rule dup.local.most : local.most ; copy = copy * copy ; sw[0, 2, 1, 3] ; local.most * local.most
+rule drop.local.most : local.most ; del = del * del
+rule dup.few.places : few.places ; copy = copy * copy ; sw[0, 2, 1, 3] ; few.places * few.places
+rule drop.few.places : few.places ; del = del * del
+rule dup.field.places : field.places ; copy = copy ; field.places * field.places
+rule drop.field.places : field.places ; del = del
+rule dup.base.loss : base.loss ; copy = copy * copy ; sw[0, 2, 1, 3] ; base.loss * base.loss
+rule drop.base.loss : base.loss ; del = del * del

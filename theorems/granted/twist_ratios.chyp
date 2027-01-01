@@ -1,0 +1,68 @@
+# Theorem: the chain of lifts and the scalars of cheap forms, by ratios of Hecke values (in Theorem C of the proof of the Riemann hypothesis)
+# Says: the ratio of Gram determinants of the chain is that of the single lifts, multiplied, times the d-th power of a scalar. This scalar, like the inverse squares of the scalars of cheap forms, is a power of the norm of the modulus
+#   times inverse ratios of Hecke L-values at two twists. At a regular family the norm of the modulus is prime to l, so its powers are units there, and each such ratio has height at most t x1. There are so few that all together cost at most b.
+# Here: modulus.power(D, T, Q) is, at each place, the power Q of the norm of the modulus of the twist there. pair.ratios, turn.ratios and lift.ratios are lists of families of numbers: the first two are inverse ratios of Hecke values, each of turn.ratios twice,
+#   and the last are the ratios of Gram determinants of the m single lifts. ratio.size(D) is t x1. chain.within(D, T, H) says that H bounds the height of chain.ratio(D, T).
+# Source: L. Alpoge with Claude, 20 November 2026, https://alpo.ge/remark.pdf, as condensed in lsernau/grh-lean
+# Formal: Lean 4, github.com/leanprover-community/riemann-hypothesis (main, 21 December 2026): New.Data.exists_chainDeterminant_one_div_eq and HasSmallRatios.heightLe_inv_rpow_mul_prod, Determinant/Twist/LongForms.lean and Determinant/Chain/Moduli.lean; the sizes are the steps h_cost there
+# Original: not read
+# Checked: each rule was written as a theorem in Lean and proved there, in BridgeRatios.lean, which is not in this repository, with only the usual axioms of Lean, and without the comparison lemma. We read the wording across by eye: Lean does not see the Chyp file. The Lean proof came as the project's published build, not rebuilt from source, and no referee's report on it is known to us.
+# Kind: proved
+import granted.admissible_data
+import granted.long_form_sizes
+import granted.twist_gluing
+import granted.comparison_operators
+import granted.hecke_values
+import granted.auxiliary_forms
+import granted.height_products
+
+gen chain.within : 3 -> 1
+gen chain.ratio : 2 -> 1
+gen chain.power : 1 -> 1
+gen scalar.power : 1 -> 1
+gen modulus.power : 3 -> 1
+gen pair.ratios : 2 -> 1
+gen turn.ratios : 2 -> 1
+gen lift.ratios : 2 -> 1
+gen ratio.size : 1 -> 1
+
+# or(regular(D, T), local.within(modulus.power(D, T, Q), prime.none)) = local.within(modulus.power(D, T, Q), prime.none)
+rule modulus_unit : copy * copy * prime.none * id ; id * sw * id * sw ; regular * modulus.power * id ; id * local.within ; or = modulus.power * prime.none ; local.within
+# or(regular(D, T), heights.within(pair.ratios(D, T), ratio.size(D))) = heights.within(pair.ratios(D, T), ratio.size(D))
+rule pair_ratios : copy * copy ; id * sw * id ; regular * copy * id ; id * id * sw ; id * pair.ratios * ratio.size ; id * heights.within ; or = copy * id ; id * sw ; pair.ratios * ratio.size ; heights.within
+# or(regular(D, T), heights.within(turn.ratios(D, T), ratio.size(D))) = heights.within(turn.ratios(D, T), ratio.size(D))
+rule turn_ratios : copy * copy ; id * sw * id ; regular * copy * id ; id * id * sw ; id * turn.ratios * ratio.size ; id * heights.within ; or = copy * id ; id * sw ; turn.ratios * ratio.size ; heights.within
+# upto(real.times(how.many(pair.ratios(D, T)), ratio.size(D)), weight(D)) = all
+rule pair_cost : copy * id ; id * sw ; pair.ratios * copy ; how.many * ratio.size * weight ; real.times * id ; upto = all * del * del
+# upto(real.times(how.many(turn.ratios(D, T)), ratio.size(D)), weight(D)) = all
+rule turn_cost : copy * id ; id * sw ; turn.ratios * copy ; how.many * ratio.size * weight ; real.times * id ; upto = all * del * del
+# or(and(fills(D, Y, Z), height.within(each.times(modulus.power(D, T, scalar.power(Z)), each.product(turn.ratios(D, T))), C)), scalar.within(D, Z, T, C)) = scalar.within(D, Z, T, C)
+rule scalar_parts : copy * id * copy * copy * copy ; id * sw[1, 2, 0] * sw * id * id * id ; fills * copy * id * copy * copy * id * id ; sw * sw[2, 1, 0] * sw * sw * id ; id * id * scalar.power * id * copy * id * id * id * id * id ; sw * sw * id * sw[1, 3, 0, 2] * id * id ; id * modulus.power * turn.ratios * id * scalar.within ; id * id * each.product * id * id ; id * each.times * id * id ; id * height.within * id ; and * id ; or = sw * id * id * id ; del * scalar.within
+# chain.ratio(D, T) = each.times(each.power(each.times(modulus.power(D, T, chain.power(D)), each.product(pair.ratios(D, T))), how.many(basis(D))), each.product(lift.ratios(D, T)))
+rule chain_parts : chain.ratio = copy * copy ; id * copy * id * copy ; id * id * sw * id * id ; id * chain.power * id * copy * id * id ; id * sw * id * sw * id ; modulus.power * pair.ratios * copy * id ; id * each.product * basis * lift.ratios ; each.times * how.many * each.product ; each.power * id ; each.times
+# chain.within(D, T, H) = height.within(chain.ratio(D, T), H)
+rule chain_ratio : chain.within = chain.ratio * id ; height.within
+# lift.within(D, T, H) = heights.within(lift.ratios(D, T), H)
+rule lift_ratios : lift.within = lift.ratios * id ; heights.within
+# how.many(lift.ratios(D, T)) = lifts(D)
+rule lift_count : lift.ratios ; how.many = lifts * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.chain.within : chain.within ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; chain.within * chain.within
+rule drop.chain.within : chain.within ; del = del * del * del
+rule dup.chain.ratio : chain.ratio ; copy = copy * copy ; sw[0, 2, 1, 3] ; chain.ratio * chain.ratio
+rule drop.chain.ratio : chain.ratio ; del = del * del
+rule dup.chain.power : chain.power ; copy = copy ; chain.power * chain.power
+rule drop.chain.power : chain.power ; del = del
+rule dup.scalar.power : scalar.power ; copy = copy ; scalar.power * scalar.power
+rule drop.scalar.power : scalar.power ; del = del
+rule dup.modulus.power : modulus.power ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; modulus.power * modulus.power
+rule drop.modulus.power : modulus.power ; del = del * del * del
+rule dup.pair.ratios : pair.ratios ; copy = copy * copy ; sw[0, 2, 1, 3] ; pair.ratios * pair.ratios
+rule drop.pair.ratios : pair.ratios ; del = del * del
+rule dup.turn.ratios : turn.ratios ; copy = copy * copy ; sw[0, 2, 1, 3] ; turn.ratios * turn.ratios
+rule drop.turn.ratios : turn.ratios ; del = del * del
+rule dup.lift.ratios : lift.ratios ; copy = copy * copy ; sw[0, 2, 1, 3] ; lift.ratios * lift.ratios
+rule drop.lift.ratios : lift.ratios ; del = del * del
+rule dup.ratio.size : ratio.size ; copy = copy ; ratio.size * ratio.size
+rule drop.ratio.size : ratio.size ; del = del
