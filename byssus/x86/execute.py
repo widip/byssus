@@ -24,7 +24,7 @@ from ..runtime import deeply
 from .decode import Ins, Source
 from .draw import data_of
 from .optimize import Optimizer
-from .registers import CARRY, LANES, MEM, ORDER
+from .registers import LANES, MEM, ORDER, SAID
 from .syntax import TEXT, AsmError
 
 BUS = [*ORDER, 'out']
@@ -91,8 +91,6 @@ class Lines:
             return
         if any(r in LANES for i in steps for r in (*i.args, *i.outs)):
             raise AsmError(f'line {self.src.code[k][0]}: vector instructions only work in functions, not in whole programs')
-        if any(r == CARRY for i in steps for r in (*i.args, *i.outs)):
-            raise AsmError(f'line {self.src.code[k][0]}: reading the carry flag only works in functions, not in whole programs')
         d = Diagram(len(BUS))
         env = dict(zip(BUS, d.inputs))
         after, whole, name = self.at(k + 1), None, self.spell(k)
@@ -242,10 +240,10 @@ class Execution(Optimizer):
         for i in self.lines.src.ins[k]:
             if i.kind == 'bad':
                 raise AsmError(i.box)
-            bad = unset & {a for a in i.args if isinstance(a, str)}
+            bad = unset & {*i.reads()}
             if bad:
-                raise AsmError(f'{where} uses {sorted(bad)[0]}, which has no value')
-            unset = unset - set(i.outs) | set(i.unset if i.kind == 'op' else i.outs)
+                raise AsmError(f'{where} uses {SAID.get(sorted(bad)[0], sorted(bad)[0])}, which has no value')
+            unset = i.lost(unset)
             if i.kind == 'syscall':
                 call = state[BUS.index('rax')]
                 if call not in SYSCALLS:

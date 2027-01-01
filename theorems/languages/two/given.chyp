@@ -1,0 +1,88 @@
+# Any two programming languages are isomorphic, if each can be translated into the other and the original can be read back.
+#
+# A language is a value like any other, so one theorem holds for all languages L and M. run(L, P, I) is what the program P of L answers to I.
+# program(L, X) is X if X is a program of L, and some program of L if not: program(L, X) = X says that X is one.
+#
+# What is given: into(L, M, P) is a translation of P from L to M that keeps P inside, and kept(L, M, Q) reads the program of L that is kept in Q.
+# What follows: to(L, M, P), a translation that has an inverse, to(M, L, Q). It is the proof of Cantor, Schröder and Bernstein, and section 8.3.3 of
+# "Programs as Diagrams". A program of L may be the translation of one of M, which may be the translation of one of L, and so on. Walk back until a
+# program is no translation. came(L, M, P) says that the walk that starts at the program P of L ends in M. Then to takes the kept program out, and
+# if not, it translates. That every walk ends is given: with programs as finite texts, each shorter than its translation, it does.
+#
+# pick(T, X, Y) is X if T is yes, and else Y.
+
+gen copy : 1 -> 2
+gen del : 1 -> 0
+gen pick : 3 -> 1
+gen no : 0 -> 1
+gen not : 1 -> 1
+gen same : 2 -> 1
+gen program : 2 -> 1
+gen into : 3 -> 1
+gen kept : 3 -> 1
+gen run : 3 -> 1
+gen came : 3 -> 1
+
+# ------------------------------------------------------------ definitions
+# to(x, y, z) = pick(came(x, y, z), kept(y, x, z), into(x, y, z))
+def to = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; came * copy * copy * copy ; id * sw[2, 0, 4, 1, 3] * id ; id * kept * into ; pick
+
+# ------------------------------------------------------------ axioms
+# pick(x, y, y) = y
+rule pick_twice : id * copy ; pick = del * id
+# pick(x, pick(x, y, z), w) = pick(x, y, w)
+rule pick_then : copy * id * id * id ; id * pick * id ; pick = id * id * sw ; pick * del
+# pick(x, y, pick(x, z, w)) = pick(x, y, w)
+rule pick_else : copy * id * id * id ; id * sw * id * id ; id * id * pick ; pick = id * id * sw ; pick * del
+# pick(x, pick(y, z, w), pick(y, v, a)) = pick(y, pick(x, z, v), pick(x, w, a))
+rule pick_turn : id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * pick * pick ; pick = sw * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * pick * pick ; pick
+# pick(pick(x, y, no), z, w) = pick(x, pick(y, z, w), w)
+rule pick_and : id * id * no * id * id ; pick * id * id ; pick = id * id * id * copy ; id * pick * id ; pick
+# pick(not(x), y, z) = pick(x, z, y)
+rule pick_not : not * id * id ; pick = id * sw ; pick
+# pick(same(x, y), x, y) = y
+rule pick_same : copy * copy ; id * sw * id ; same * id * id ; pick = del * id
+# pick(same(x, x), y, z) = y
+rule same_same : copy * id * id ; same * id * id ; pick = del * id * del
+# program(x, program(x, y)) = program(x, y)
+rule program_of_program : copy * id ; id * program ; program = program
+# program(x, into(y, x, z)) = into(y, x, z)
+rule program_into : copy * id * id ; id * sw * id ; id * into ; program = sw * id ; into
+# program(x, kept(x, y, z)) = kept(x, y, z)
+rule program_kept : copy * id * id ; id * kept ; program = kept
+# kept(x, y, into(x, y, z)) = program(x, z)
+rule kept_into : copy * copy * id ; id * sw * id * id ; id * id * into ; kept = id * sw ; program * del
+# run(x, into(y, x, z), w) = run(y, program(y, z), w)
+rule run_into : copy * id * id * id ; id * sw * id * id ; id * into * id ; run = del * copy * id * id ; id * program * id ; run
+# came(x, y, z) = pick(same(into(y, x, kept(y, x, z)), z), not(came(y, x, kept(y, x, z))), no)
+rule came_back : came = copy * copy * no * copy ; id * sw * id * sw * id ; id * id * copy * copy * id * id * copy ; id * id * sw[2, 0, 4, 1, 6, 3, 5] * id ; id * id * kept * copy * id * copy * id * id ; sw * id * id * sw[1, 2, 3, 0] * sw ; into * id * id * id * kept * id ; id * sw[1, 2, 0] * id * id ; same * came * id ; id * not * id ; pick
+# program(x, pick(y, z, w)) = pick(y, program(x, z), program(x, w))
+rule program_pick : id * pick ; program = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * program * program ; pick
+# run(x, pick(y, z, w), v) = pick(y, run(x, z, v), run(x, w, v))
+rule run_pick : id * pick * id ; run = sw * id * id * id ; id * copy * id * id * copy ; id * id * sw[1, 3, 0, 2] * id ; id * run * run ; pick
+# to(x, y, pick(z, w, v)) = pick(z, to(x, y, w), to(x, y, v))
+rule to_pick : id * id * pick ; to = sw[2, 0, 1] * id * id ; id * copy * copy * id * id ; id * id * sw[1, 3, 0, 2] * id ; id * to * to ; pick
+
+# ------------------------------------------------------------ values can be copied and erased
+rule copy_assoc : copy ; copy * id = copy ; id * copy
+rule copy_comm : copy ; sw = copy
+rule copy_del_l : copy ; del * id = id
+rule copy_del_r : copy ; id * del = id
+rule dup.pick : pick ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; pick * pick
+rule drop.pick : pick ; del = del * del * del
+rule dup.no : no ; copy = no * no
+rule drop.no : no ; del = id0
+rule dup.not : not ; copy = copy ; not * not
+rule drop.not : not ; del = del
+rule dup.same : same ; copy = copy * copy ; sw[0, 2, 1, 3] ; same * same
+rule drop.same : same ; del = del * del
+rule dup.program : program ; copy = copy * copy ; sw[0, 2, 1, 3] ; program * program
+rule drop.program : program ; del = del * del
+rule dup.into : into ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; into * into
+rule drop.into : into ; del = del * del * del
+rule dup.kept : kept ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; kept * kept
+rule drop.kept : kept ; del = del * del * del
+rule dup.run : run ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; run * run
+rule drop.run : run ; del = del * del * del
+rule dup.came : came ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; came * came
+rule drop.came : came ; del = del * del * del

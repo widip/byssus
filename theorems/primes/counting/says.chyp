@@ -1,0 +1,149 @@
+import primes.counting.given
+
+# when(most(x, y), y, most(x, most(y, z)), w) = when(most(x, y), y, most(y, z), w)
+rule most_kept : copy * copy * id * id ; id * sw * id * id * id ; most * id * copy * id * id ; id * sw * id * id * id ; id * id * id * most * id ; id * id * most * id ; when
+  = id * copy * id * id ; most * copy * id * id ; id * id * most * id ; when
+
+# when(most(x, y), y, most(x, plus(y, z)), w) = when(most(x, y), y, plus(y, z), w)
+rule most_more : copy * copy * id * id ; id * sw * id * id * id ; most * id * copy * id * id ; id * sw * id * id * id ; id * id * id * plus * id ; id * id * most * id ; when
+  = id * copy * id * id ; most * copy * id * id ; id * id * plus * id ; when
+
+# when(most(x, y), y, most(plus(x, one), plus(y, one)), w) = when(most(x, y), y, plus(y, one), w)
+rule most_next : copy * one * one * copy * id ; id * sw[3, 0, 1, 2] * id * id ; most * plus * id * copy * id ; id * id * sw[2, 0, 1] * id ; id * id * plus * id * id ; id * most * id * id ; id * sw * id ; when
+  = id * one * copy * id ; id * sw * id * id ; most * id * copy * id ; id * sw[1, 2, 0] * id ; id * id * plus * id ; when
+
+# most(x, product(x, y)) = product(x, y)
+rule most_times : copy * id ; id * product ; most
+  = product
+
+# product(most(x, y), z) = most(product(x, z), product(y, z))
+rule most_product : most * id ; product
+  = id * id * copy ; id * sw * id ; product * product ; most
+
+# when(most(u, v), v, most(product(x, most(u, v)), z), w) = when(most(u, v), v, most(product(x, v), z), w)
+rule put_product : copy * copy * id * id * id ; id * sw * id * id * id * id ; most * id * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * id * most * id * id ; id * id * product * id * id ; id * id * most * id ; when
+  = id * copy * id * id * id ; most * copy * id * id * id ; id * id * sw * id * id ; id * id * product * id * id ; id * id * most * id ; when
+
+# when(most(u, v), v, most(product(x, u), most(product(x, v), z)), w) = when(most(u, v), v, most(product(x, v), z), w)
+rule take_in : copy * copy * copy * id * id ; id * sw[1, 3, 0, 2] * id * id * id ; most * product * copy * id * id * id ; id * sw * sw * id * id ; id * id * id * product * id * id ; id * id * id * most * id ; id * id * most * id ; when
+  = id * copy * id * id * id ; most * copy * id * id * id ; id * id * sw * id * id ; id * id * product * id * id ; id * id * most * id ; when
+
+# when(most(u, v), v, most(product(x, u), product(most(x, y), v)), w) = when(most(u, v), v, product(most(x, y), v), w)
+rule both_grow : copy * copy * copy * id * id ; id * sw[1, 3, 0, 2] * id * id * id ; most * product * copy * most * id ; id * sw * sw * id ; id * id * id * product * id ; id * id * most * id ; when
+  = id * copy * most * id ; most * copy * id * id ; id * id * sw * id ; id * id * product * id ; when
+
+# most(counted(plus(n, one)), plus(n, one)) = when(factor(plus(n, one)), plus(n, one), most(plus(counted(n), one), plus(n, one)), most(counted(n), plus(n, one)))
+rule count_choice : one * copy * one ; sw * id * id ; plus * plus ; counted * id ; most
+  = one * one * copy * one * one * one ; sw[2, 0, 1] * sw[1, 2, 0] * id ; plus * id * id * id * copy * id ; id * sw[3, 0, 1, 2] * id * id ; factor * plus * id * id * copy * id ; id * id * id * sw * id * id ; id * id * id * counted * id * copy * id ; id * id * sw * sw * id * id ; id * id * plus * plus * copy * id ; id * id * most * counted * plus ; id * id * id * most ; when
+
+# when(most(counted(n), n), n, most(counted(plus(n, one)), plus(n, one)), w) = when(most(counted(n), n), n, plus(n, one), w)
+rule count_grows : copy * one * one * id ; counted * copy * id * id * id ; most * copy * id * id * id ; id * id * copy * id * id * id ; id * id * id * sw * id * id ; id * id * plus * plus * id ; id * id * counted * id * id ; id * id * most * id ; when
+  = one * copy * id ; sw * id * id ; counted * id * copy * id ; id * sw * id * id ; most * id * copy * id ; id * sw[1, 2, 0] * id ; id * id * plus * id ; when
+
+# when(most(counted(n), n), n, when(most(counted(plus(n, one)), plus(n, one)), plus(n, one), y, z), w) = when(most(counted(n), n), n, y, w)
+rule count_ask : one * one * copy * one * id * id * id ; id * sw * id * id * id * id * id ; id * counted * id * copy * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * most * id * copy * id * id * id * id ; sw * id * sw * id * id * id * id ; id * id * id * copy * id * id * id * id * id ; id * sw[2, 0, 1] * sw * id * id * id * id ; id * plus * id * id * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id * id * id ; id * counted * plus * id * plus * id * id * id ; id * most * id * id * id * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = id * sw * id ; copy * del * id * id ; counted * copy * id * id ; most * id * id * id ; when
+
+# when(at(below_n, n), one, x, w) = when(most(counted(n), n), n, x, w)
+rule below_asked : below_n * id * one * id * id ; at * id * id * id ; when
+  = copy * id * id ; counted * copy * id * id ; most * id * id * id ; when
+
+# at(below_n, one) = one
+rule below_first : below_n * one ; at
+  = one
+
+# when(at(below_n, n), one, at(below_n, plus(n, one)), w) = when(at(below_n, n), one, one, w)
+rule below_step : below_n * one * copy * below_n * one * id ; id * sw * sw * id * id ; at * id * id * plus * id ; id * id * at * id ; when
+  = below_n * id * one * one * id ; at * id * id * id ; when
+
+# at(below_n, last(below_n, one)) = one
+rule below_last : below_n * below_n * one ; id * last ; at
+  = one
+
+# at(below_n, plus(last(below_n, one), one)) = one
+rule below_next : below_n * below_n * one * one ; id * last * id ; id * plus ; at
+  = one
+
+# at(below_n, n) = one
+rule below_all : below_n * id ; at
+  = one * del
+
+# most(counted(n), n) = n
+rule count_low : copy ; counted * id ; most
+  = id
+
+# most(plus(counted(n), one), plus(n, one)) = plus(n, one)
+rule count_next_low : one * copy * one ; sw * id * id ; counted * id * plus ; plus * id ; most
+  = id * one ; plus
+
+# when(most(factorial(counted(n)), primorial(n)), primorial(n), most(product(plus(counted(n), one), factorial(counted(n))), product(plus(n, one), primorial(n))), w) = when(most(factorial(counted(n)), primorial(n)), primorial(n), product(plus(n, one), primorial(n)), w)
+rule grow_prime : copy * one * one * id ; counted * copy * id * id * id ; factorial * primorial * copy * id * id * id ; most * primorial * copy * id * id * id ; id * id * id * sw * id * id ; id * id * counted * id * copy * id * id ; id * id * plus * counted * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * factorial * plus * primorial * id ; id * id * product * product * id ; id * id * most * id ; when
+  = copy * one * id ; counted * copy * id * id ; factorial * primorial * copy * id * id ; most * primorial * copy * id * id ; id * id * id * sw * id ; id * id * plus * primorial * id ; id * id * product * id ; when
+
+# primorial(plus(n, one)) = when(factor(plus(n, one)), plus(n, one), product(plus(n, one), primorial(n)), primorial(n))
+rule product_choice : id * one ; plus ; primorial
+  = one * copy * one * one ; sw * id * id * id ; plus * copy * id * id ; id * id * sw * id ; factor * plus * copy * id ; id * id * id * sw ; id * id * plus * copy ; id * id * sw * id ; id * id * primorial * id * primorial ; id * id * sw * id ; id * id * product * id ; when
+
+# factorial(counted(plus(n, one))) = when(factor(plus(n, one)), plus(n, one), product(plus(counted(n), one), factorial(counted(n))), factorial(counted(n)))
+rule factorial_choice : id * one ; plus ; counted ; factorial
+  = one * one * copy * one ; sw[2, 0, 1] * sw ; plus * id * id * copy ; id * sw[2, 0, 1] * id ; factor * plus * id * copy ; id * id * sw * id ; id * id * counted * id * copy ; id * id * plus * counted * counted ; id * id * id * factorial * factorial ; id * id * product * id ; when
+
+# most(when(x, y, z, w), when(x, y, u, v)) = when(x, y, most(z, u), most(w, v))
+rule most_choice : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; when * when ; most
+  = id * id * id * sw * id ; id * id * most * most ; when
+
+# most(factorial(counted(plus(n, one))), primorial(plus(n, one))) = when(factor(plus(n, one)), plus(n, one), most(product(plus(counted(n), one), factorial(counted(n))), product(plus(n, one), primorial(n))), most(factorial(counted(n)), primorial(n)))
+rule low_choice : one * copy * one ; sw * id * id ; plus * plus ; counted * primorial ; factorial * id ; most
+  = one * one * copy * one * one ; sw[2, 0, 1] * sw[1, 2, 0] ; plus * id * id * id * copy ; id * sw[3, 0, 1, 2] * id ; factor * plus * id * id * copy ; id * id * id * sw * id ; id * id * id * counted * id * copy ; id * id * sw * sw * id ; id * id * plus * counted * id * copy ; id * id * id * id * sw * id ; id * id * id * factorial * plus * copy ; id * id * product * id * primorial * copy ; id * id * id * product * counted * primorial ; id * id * most * factorial * id ; id * id * id * most ; when
+
+# when(most(factorial(counted(n)), primorial(n)), primorial(n), when(factor(plus(n, one)), plus(n, one), most(product(plus(counted(n), one), factorial(counted(n))), product(plus(n, one), primorial(n))), v), w) = when(most(factorial(counted(n)), primorial(n)), primorial(n), when(factor(plus(n, one)), plus(n, one), product(plus(n, one), primorial(n)), v), w)
+rule low_then : one * one * one * one * copy * id * id ; id * id * id * sw * id * id * id ; id * id * id * counted * id * copy * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * factorial * primorial * id * copy * id * id ; id * id * id * id * id * sw[2, 0, 1] * id * id ; id * id * id * most * copy * id * primorial * id * id ; sw[4, 0, 1, 2, 3] * sw * id * id * id ; plus * id * id * id * id * copy * id * id * id ; id * id * sw[3, 0, 1, 2] * sw * id * id ; factor * id * plus * id * id * id * copy * id * id ; id * sw * id * sw[2, 0, 1] * id * id * id ; id * id * id * id * counted * id * id * copy * id * id ; id * id * sw[1, 2, 0] * sw * id * id * id * id ; id * id * id * plus * id * id * counted * copy * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * factorial * plus * primorial * id * id ; id * sw * sw * id * id * id * id * id ; id * id * id * id * product * product * id * id ; sw * sw * id * id * id * id ; id * id * id * id * most * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = one * one * copy * one * id * id ; id * sw * sw * id * id ; id * counted * id * id * copy * id * id ; sw * sw[2, 0, 1] * id * id * id ; factorial * id * primorial * id * id * copy * id * id ; id * sw * id * sw * id * id * id ; most * id * id * primorial * id * copy * id * id ; id * sw[4, 0, 2, 1, 3] * id * id * id ; id * plus * id * id * id * copy * id * id ; id * id * id * sw[2, 0, 1] * id * id * id ; id * factor * id * plus * id * copy * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * id * plus * primorial * id * id ; id * id * id * id * product * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+
+# when(most(factorial(counted(n)), primorial(n)), primorial(n), when(factor(plus(n, one)), plus(n, one), u, most(factorial(counted(n)), primorial(n))), w) = when(most(factorial(counted(n)), primorial(n)), primorial(n), when(factor(plus(n, one)), plus(n, one), u, primorial(n)), w)
+rule low_else : one * one * copy * id * id ; id * sw * id * id * id ; id * counted * id * copy * id * id ; sw * sw * id * id * id ; factorial * id * primorial * id * copy * id * id ; id * sw * id * id * id * id * id ; most * id * id * primorial * copy * id * id ; id * sw[3, 0, 2, 1] * id * id * id ; id * plus * id * id * copy * id * id ; id * id * id * sw * id * id * id ; id * factor * id * plus * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * counted * id * primorial * id ; id * id * id * id * factorial * id * id * id ; id * sw * id * sw * id * id ; id * id * id * id * id * most * id ; id * id * when * id ; when
+  = one * one * copy * id * id ; id * sw * id * id * id ; id * counted * id * copy * id * id ; sw * sw * id * id * id ; factorial * id * primorial * id * copy * id * id ; id * sw * sw * id * id * id ; most * id * primorial * id * copy * id * id ; id * sw[1, 3, 0, 2] * id * id * id ; id * id * plus * id * copy * id * id ; id * id * id * sw * sw * id ; id * id * factor * plus * id * primorial * id ; id * id * when * id ; when
+
+# when(most(factorial(counted(n)), primorial(n)), primorial(n), when(factor(plus(n, one)), plus(n, one), most(product(plus(counted(n), one), factorial(counted(n))), product(plus(n, one), primorial(n))), most(factorial(counted(n)), primorial(n))), w) = when(most(factorial(counted(n)), primorial(n)), primorial(n), when(factor(plus(n, one)), plus(n, one), product(plus(n, one), primorial(n)), primorial(n)), w)
+rule low_both : one * one * one * one * copy * id ; id * id * id * sw * id * id ; id * id * id * counted * id * copy * id ; id * id * id * factorial * id * primorial * copy * id ; id * id * id * id * sw * sw * id ; id * id * id * most * id * copy * primorial * id ; sw[5, 0, 1, 2, 3, 4] * id * id * id ; plus * id * id * id * id * copy * id * id ; id * id * sw[3, 0, 1, 2] * sw * id ; factor * id * plus * id * id * id * copy * id ; id * sw * id * sw[2, 0, 1] * id * id ; id * id * id * id * counted * id * id * copy * id ; id * id * sw[1, 2, 0] * sw * id * id * id ; id * id * id * plus * id * id * counted * copy * id ; id * id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * factorial * plus * copy * id ; id * sw * sw * id * id * id * id * id ; id * id * id * id * product * id * primorial * copy * id ; sw * id * id * id * id * id * id * id * id ; id * id * id * id * id * product * counted * primorial * id ; id * id * id * id * most * factorial * id * id ; id * id * sw * id * id * id * id ; id * id * id * id * id * most * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = one * one * one * copy * id ; id * id * sw * id * id ; id * id * counted * id * copy * id ; id * id * factorial * id * primorial * copy * id ; id * id * id * sw * sw * id ; id * id * most * id * copy * primorial * id ; sw[4, 0, 2, 1, 3] * sw * id ; plus * id * id * id * id * copy * id ; id * id * sw[3, 0, 2, 1] * id * id ; factor * id * plus * id * id * copy * id ; id * id * id * id * sw * id * id ; id * id * id * id * plus * copy * id ; id * id * id * id * id * primorial * primorial * id ; sw * sw * id * id * id * id ; id * id * id * id * product * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+
+# when(most(factorial(counted(n)), primorial(n)), primorial(n), most(factorial(counted(plus(n, one))), primorial(plus(n, one))), w) = when(most(factorial(counted(n)), primorial(n)), primorial(n), primorial(plus(n, one)), w)
+rule low_grows : one * copy * one * id ; sw * sw * id ; counted * id * id * copy * id ; id * id * sw * id * id ; factorial * id * primorial * id * copy * id ; id * sw * sw[1, 2, 0] * id ; most * id * primorial * copy * id * id ; id * sw[2, 0, 1] * id * id * id ; id * plus * id * plus * id ; id * counted * id * primorial * id ; id * factorial * id * id * id ; id * sw * id * id ; id * id * most * id ; when
+  = copy * one * id ; counted * copy * id * id ; factorial * primorial * copy * id * id ; most * primorial * plus * id ; id * id * primorial * id ; when
+
+# when(most(factorial(counted(n)), primorial(n)), primorial(n), when(most(factorial(counted(plus(n, one))), primorial(plus(n, one))), primorial(plus(n, one)), y, z), w) = when(most(factorial(counted(n)), primorial(n)), primorial(n), y, w)
+rule low_ask : one * one * one * copy * id * id * id ; id * id * sw * id * id * id * id ; id * id * counted * id * copy * id * id * id ; id * id * id * sw * id * id * id * id ; id * id * factorial * primorial * id * copy * id * id * id ; id * id * id * id * sw[2, 1, 0] * id * id * id ; id * id * most * copy * primorial * id * id * id * id ; sw[3, 0, 2, 1] * sw * id * id * id * id ; plus * id * id * id * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id * id * id ; counted * id * plus * id * plus * id * id * id ; factorial * id * primorial * id * primorial * id * id * id ; sw * id * id * id * id * id * id ; id * most * id * id * id * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = id * sw * id ; copy * del * id * id ; counted * copy * id * id ; factorial * primorial * primorial * id * id ; most * id * id * id ; when
+
+# when(at(low, n), one, x, w) = when(most(factorial(counted(n)), primorial(n)), primorial(n), x, w)
+rule low_asked : low * id * one * id * id ; at * id * id * id ; when
+  = copy * id * id ; counted * copy * id * id ; factorial * primorial * primorial * id * id ; most * id * id * id ; when
+
+# at(low, one) = one
+rule low_first : low * one ; at
+  = one
+
+# when(at(low, n), one, at(low, plus(n, one)), w) = when(at(low, n), one, one, w)
+rule low_step : low * one * copy * low * one * id ; id * sw * sw * id * id ; at * id * id * plus * id ; id * id * at * id ; when
+  = low * id * one * one * id ; at * id * id * id ; when
+
+# at(low, last(low, one)) = one
+rule low_last : low * low * one ; id * last ; at
+  = one
+
+# at(low, plus(last(low, one), one)) = one
+rule low_next : low * low * one * one ; id * last * id ; id * plus ; at
+  = one
+
+# at(low, n) = one
+rule low_all : low * id ; at
+  = one * del
+
+# most(factorial(counted(n)), primorial(n)) = primorial(n)
+rule factorial_low : copy ; counted * primorial ; factorial * id ; most
+  = primorial
+
+# most(plus(factorial(counted(n)), spare(n)), power(product(two, two), n)) = power(product(two, two), n)
+rule few_primes : copy * two * two ; counted * copy * product ; id * id * sw ; factorial * spare * power ; plus * id ; most
+  = two * two * id ; product * id ; power

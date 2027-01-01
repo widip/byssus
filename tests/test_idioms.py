@@ -19,6 +19,7 @@ from byssus.specialize import PRELUDE
 from byssus.x86.draw import assemble
 from byssus.x86.lines import REGISTER
 from byssus.x86.write import Writer
+from edges import PLAIN
 
 pytestmark = pytest.mark.skipif(platform.machine() != 'x86_64' or not shutil.which('gcc'), reason='needs gcc on x86-64')
 V2, V3 = 'x86-64-v2', 'x86-64-v3'
@@ -55,7 +56,7 @@ CASES = {
     'two that change places': ('while (z > 0) { unsigned long t = x; x = y; y = t; z--; } return x - y * w;', '', 'xchgq', 'pushq'),
     'take away a test': ('return x - (y < z);', '', 'sbbq', 'setb'),
 }
-NUMBERS = [0, 1, 2, 5, 63, 64, 2**31, 2**32 - 1, 2**63 - 1, 2**63, M - 1, M]
+NUMBERS = [*PLAIN, 5]
 
 
 def compiled(path, *flags):
@@ -111,14 +112,15 @@ f:
 
 
 @pytest.mark.parametrize('between, fine', [('', True), ('\tleaq\t1(%rsi), %rsi\n', True), ('\tdecq\t%rcx\n', True),
-                                           ('\timulq\t%rcx, %rcx\n', False), ('\tshlq\t$3, %rcx\n', False), ('.L2:\n', False)])
+                                           ('.L2:\n', True),
+                                           ('\timulq\t%rcx, %rcx\n', False), ('\tshlq\t$3, %rcx\n', False)])
 def test_the_carry_flag_is_only_read_where_it_is_known(between, fine, tmp_path, capsys):
     shutil.copytree(PRELUDE, tmp_path / 'lib')
     (tmp_path / 'in.s').write_text(CARRY.format(between))
     assert (main(['optimize', str(tmp_path / 'in.s'), 'f', '7', '--as', 'fast']) == 0) == fine
     if not fine:
         out = capsys.readouterr()
-        assert 'the carry flag comes from' in out.out + out.err
+        assert ('the box x86_flags_mul64 cannot be written' if 'imul' in between else 'the carry flag, which no instruction gives a value') in out.out + out.err
 
 
 SWAPS = """	.globl	f

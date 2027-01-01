@@ -13,7 +13,10 @@ OVERLAP = ('places_away.1', 'places_away.2', 'places3_away.1', 'places3_away.2',
            'places3_separate.1.3', 'places3_separate.2.3', 'apart_places', 'apart_same', 'apart_turn')
 CASES = {('x86/memory/overlap', 'x86/memory/derived/overlap'): OVERLAP,
          ('x86/memory/laws', 'x86/memory/derived/overlap'): ('pointer_apart',),
-         ('x86/flags/choices', 'x86/flags/derived/choices'): ('less_turn', 'below_turn')}
+         ('x86/flags/pick_checked', 'x86/flags/derived/pick_checked'): ('pick_same', 'pick_no_e', 'pick_no_l', 'pick_no_ne', 'pick_no_ge', 'turn_ne', 'turn_ge'),
+         ('x86/flags/choices', 'x86/flags/derived/choices'): ('less_turn', 'below_turn'),
+         ('x86/transfer/optimize', 'x86/transfer/derived/optimize'): ('swap_bytes',),
+         ('x86/transfer/pick', 'x86/transfer/derived/pick'): ('pick_bswap32',)}
 
 
 def path(name):

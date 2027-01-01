@@ -5,10 +5,10 @@
 #     byssus FILE.chyp -c LINE          only that line (or lines), for scripts. Without a file too
 #     echo LINE | byssus FILE.chyp      the same for what comes in
 #     byssus run FILE.chyp NAME INPUT...        what the definition NAME gives. The inputs are diagrams
-#     byssus specialize FILE.chyp NAME INPUT... --as NEW --no-proof       NEW.chyp has NAME with these first inputs known, see special.chyp
+#     byssus specialize FILE.chyp NAME INPUT... --as NEW       NEW.chyp has NAME with these first inputs known, see special.chyp
 #
-# The status at the end is 0 if the last line went well. For anything else, such as `byssus check` or `specialize` with a proof, it starts the part that is written in Python.
-import special
+# The status at the end is 0 if the last line went well. For anything else, such as `byssus check`, or to check the proof of `specialize`, it starts the part that is written in Python.
+import checks
 import keys
 
 # ------------------------------------------------------------ constants, and boxes used before their def
@@ -45,10 +45,7 @@ gen s.c : 0 -> 1
 gen s.chyp : 0 -> 1
 gen s.help_says_what_it_does : 0 -> 1
 gen s.id0 : 0 -> 1
-gen s.makes_the_program_without_it : 0 -> 1
-gen s.no_proof : 0 -> 1
 gen s.run : 0 -> 1
-gen s.the_proof_needs_the_part_of_byssus_that_is_in_Python. : 0 -> 1
 gen s.usage__byssus_FILE : 0 -> 1
 gen s.version : 0 -> 1
 gen quote.common : 0 -> 1
@@ -76,13 +73,14 @@ gen quote.loop.read : 0 -> 1
 gen quote.loop.screen : 0 -> 1
 gen quote.loop.show : 0 -> 1
 gen quote.loop.wait : 0 -> 1
+gen quote.main.check : 0 -> 1
 gen quote.main.no.python : 0 -> 1
 gen quote.main.other : 0 -> 1
 gen quote.main.proof : 0 -> 1
 gen quote.main.python : 0 -> 1
 gen quote.main.run : 0 -> 1
 gen quote.main.shell : 0 -> 1
-gen quote.main.special : 0 -> 1
+gen quote.main.special.all : 0 -> 1
 gen quote.options.none : 0 -> 1
 gen quote.run.failed : 0 -> 1
 gen quote.run.inputs : 0 -> 1
@@ -121,10 +119,10 @@ def loop.show = loop.open ; copy * id * copy * id * id ; sw[0, 2, 3, 5, 1, 4, 6]
 def loop.keys = copy ; (loop.typed ; pairp) * quote.loop.key * quote.loop.show * id ; branch
 
 # --- waiting, and meanwhile looking at the files
-def loop.wait = loop.open ; copy * id * id * id * id ; sw[0, 2, 3, 4, 1, 5] ; id * id * id * id * (fst * id ; terminal.wait) ; sw[4, 0, 1, 2, 3, 5] ; id * quote.loop.read * quote.loop.idle * loop.close ; branch
-def loop.read = loop.open ; copy * del * id * id * id ; sw[0, 2, 3, 1, 4] ; id * id * id * (fst * id ; terminal.keys) ; id * id * id * copy * id ; sw[3, 0, 4, 1, 2, 5] ; (pairp ; id * quote.loop.keys * quote.loop.end) * loop.close ; branch
-def loop.idle = loop.open ; id * id * id * (cons ; state.changed ; unpair3) ; sw[3, 0, 1, 2, 4, 5] ; id * quote.loop.changed * quote.loop.wait * loop.close ; branch
-def loop.changed = loop.open ; copy3 * id * id * id * id ; sw[0, 3, 4, 5, 1, 2, 6] ; id * id * id * id * (id * (id * tty.clear * id ; tty.write) ; tty.usual) ; id * id * id * (cons ; state.again ; state.repeat ; unpair) ; copy * id * id * id * id ; sw[0, 2, 3, 4, 1, 5] ; id * id * id * id * tty.line ; loop.close ; loop.show
+def loop.wait = loop.open ; copy * id * id * id * id ; sw[0, 2, 3, 4, 1, 5] ; id * id * id * id * (fst * id ; terminal.wait) ; sw[4, 0, 1, 2, 3, 5] ; (id * quote.loop.read * quote.loop.idle ; ite) * loop.close ; run
+def loop.read = loop.open ; copy * del * id * id * id ; sw[0, 2, 3, 1, 4] ; id * id * id * (fst * id ; terminal.keys) ; id * id * id * copy * id ; sw[3, 0, 4, 1, 2, 5] ; (pairp ; id * quote.loop.keys * quote.loop.end ; ite) * loop.close ; run
+def loop.idle = loop.open ; id * id * id * (cons ; state.changed ; unpair3) ; sw[3, 0, 1, 2, 4, 5] ; (id * quote.loop.changed * quote.loop.wait ; ite) * loop.close ; run
+def loop.changed = loop.open ; (copy ; id * copy) * id * id * id * id ; sw[0, 3, 4, 5, 1, 2, 6] ; id * id * id * id * (id * (id * tty.clear * id ; tty.write) ; tty.usual) ; id * id * id * (cons ; state.again ; state.repeat ; unpair) ; copy * id * id * id * id ; sw[0, 2, 3, 4, 1, 5] ; id * id * id * id * tty.line ; loop.close ; loop.show
 
 # --- a line is finished
 let line.goes.on = copy ; (id * n.59 ; eq) * (copy3 ; (id * n.42 ; eq) * ((id * n.61 ; eq) * (id * n.40 ; eq) ; add) ; add) ; add
@@ -133,15 +131,15 @@ def loop.more = loop.open ; id * id * (unpair ; (n.32 * id ; cons) * id ; cons) 
 let line.unfinished = copy ; (line.end ; fst ; string.trim.start ; fst ; line.goes.on) * (line.text ; fst ; id * n.35 ; eq ; is.zero) ; mul
 # the line that was finished -> a new one, and the finished one among the older lines if it was not empty
 def line.next = copy ; line.text * (snd ; snd ; unpair ; sw ; cons ; list.turn.onto) ; copy * copy ; pairp * cons * id ; ite ; id * n.0 ; cons ; n.0 * n.0 * id ; pair3
-def line.run = loop.open ; copy3 * id * copy * id * id ; sw[0, 3, 4, 1, 2, 5, 6, 7] ; id * id * line.next * id * id * line.text * (cons ; state.sync) ; id * id * id * id * id * (cons ; do.line ; unpair) ; id * id * id * del * id * id * id ; sw[0, 1, 2, 4, 3, 5] ; id * id * id * id * tty.line ; loop.close
-def loop.enter = loop.open ; copy3 * id * copy * id * id ; sw[0, 3, 4, 6, 1, 2, 5, 7] ; id * id * id * id * (id * (id * (line.end ; line.shown ; id * n.10 ; list.add) * id ; tty.write) ; tty.usual) ; loop.close ; line.run ; copy ; (loop.state ; state.status ; pairp) * quote.loop.out * quote.loop.keys * id ; branch
-def loop.finished = copy ; (loop.line ; line.unfinished) * quote.loop.more * quote.loop.enter * id ; branch
+def line.run = loop.open ; (copy ; id * copy) * id * copy * id * id ; sw[0, 3, 4, 1, 2, 5, 6, 7] ; id * id * line.next * id * id * line.text * (cons ; state.sync) ; id * id * id * id * id * (cons ; do.line ; unpair) ; id * id * id * del * id * id * id ; sw[0, 1, 2, 4, 3, 5] ; id * id * id * id * tty.line ; loop.close
+def loop.enter = loop.open ; (copy ; id * copy) * id * copy * id * id ; sw[0, 3, 4, 6, 1, 2, 5, 7] ; id * id * id * id * (id * (id * (line.end ; line.shown ; id * n.10 ; list.add) * id ; tty.write) ; tty.usual) ; loop.close ; line.run ; copy ; ((loop.state ; state.status ; pairp) * quote.loop.out * quote.loop.keys ; ite) * id ; run
+def loop.finished = copy ; ((loop.line ; line.unfinished) * quote.loop.more * quote.loop.enter ; ite) * id ; run
 
 # --- the end: (status . world)
 def loop.out = loop.open ; id * del * del * id * id ; sw[1, 0, 2] ; status.last * tty.usual ; cons
 def end.line = line.run ; loop.out
 def end.now = loop.out
-def loop.end = loop.open ; copy * id * id * id * id ; sw[0, 2, 3, 4, 1, 5] ; id * id * id * id * (id * (n.10 ; string.one) * id ; tty.write) ; loop.close ; copy ; (loop.line ; line.text ; pairp) * quote.end.line * quote.end.now * id ; branch
+def loop.end = loop.open ; copy * id * id * id * id ; sw[0, 2, 3, 4, 1, 5] ; id * id * id * id * (id * (n.10 ; string.one) * id ; tty.write) ; loop.close ; copy ; ((loop.line ; line.text ; pairp) * quote.end.line * quote.end.now ; ite) * id ; run
 
 # --- Ctrl-L
 let screen.clear = (n.72 ; string.one ; escape.text) * (n.50 * (n.74 ; string.one) ; cons ; escape.text) ; list.join
@@ -152,20 +150,20 @@ def loop.screen = loop.open ; copy * id * id * id * id ; sw[0, 2, 3, 4, 1, 5] ; 
 def common.end = snd ; list.turn
 def common.on = unpair ; unpair * id ; unpair * snd * id ; sw[1, 2, 0, 3] ; cons * cons ; cons ; common.from
 let common.is = fst ; unpair ; copy * copy ; sw[0, 2, 1, 3] ; (pairp * pairp ; mul) * (fst * fst ; eq) ; mul
-def common.from = copy ; common.is * quote.common.on * quote.common.end * id ; branch
+def common.from = copy ; (common.is * quote.common.on * quote.common.end ; ite) * id ; run
 def common = list1 ; common.from
-let line.word = fst ; list1 ; take.word ; snd ; list.turn          # line -> the name before the cursor
+let line.word = fst ; id * n.0 ; cons ; take.word ; snd ; list.turn          # line -> the name before the cursor
 # the start, the names -> what to put in after it
 let name.end = snd ; pairp ; id * n.0 * (n.32 ; string.one) ; ite            # a space after the only one
-def complete.text = id * copy3 ; sw[1, 2, 3, 0] ; (fst * snd ; quote.common * id * id ; list.fold) * name.end * list.size ; sw[0, 2, 1] ; list.skip * id ; list.join
+def complete.text = id * (copy ; id * copy) ; sw[1, 2, 3, 0] ; (fst * snd ; quote.common * id * id ; list.fold) * name.end * list.size ; sw[0, 2, 1] ; list.skip * id ; list.join
 # (names . the loop)
 def complete.none = snd ; loop.keys
-def complete.some = copy ; (copy ; (snd ; loop.line ; line.word) * fst ; complete.text) * id ; cons ; copy ; (fst ; pairp) * quote.complete.put * quote.complete.list * id ; branch
+def complete.some = copy ; (copy ; (snd ; loop.line ; line.word) * fst ; complete.text) * id ; cons ; copy ; ((fst ; pairp) * quote.complete.put * quote.complete.list ; ite) * id ; run
 # (what to put in . (names . the loop))
 def complete.put = unpair3 ; id * del * loop.open ; sw[1, 2, 0, 3, 4, 5] ; id * id * (id * unpair ; (cons ; list.turn.onto) * id ; cons) * id * id ; loop.close ; loop.keys
 let names.text = (id * n.200 ; list.take) * (n.32 * (n.32 ; string.one) ; cons) ; string.merge ; id * (n.10 ; string.one) ; list.join ; n.10 * id ; cons
 def complete.list = snd ; unpair ; id * loop.open ; id * copy * id * id * id * id ; sw[1, 3, 4, 5, 2, 0, 6] ; id * id * id * id * (id * names.text * id ; tty.write) ; loop.close ; loop.keys
-def complete.here = copy ; (copy ; (loop.line ; line.word) * (loop.state ; state.known) ; names.from) * id ; cons ; copy ; (fst ; pairp) * quote.complete.some * quote.complete.none * id ; branch
+def complete.here = copy ; (copy ; (loop.line ; line.word) * (loop.state ; state.known) ; names.from) * id ; cons ; copy ; ((fst ; pairp) * quote.complete.some * quote.complete.none ; ite) * id ; run
 # without a terminal it is a blank, as in a file
 def loop.complete = copy ; loop.terminal * quote.complete.here * quote.loop.more * id ; branch
 let loop.which = copy ; is.zero * quote.loop.keys * (copy ; (id * n.1 ; eq) * quote.loop.finished * (copy ; (id * n.2 ; eq) * quote.loop.end * (id * n.3 ; eq ; id * quote.loop.screen * quote.loop.complete ; ite) ; ite) ; ite) ; ite
@@ -173,20 +171,20 @@ def loop.key = loop.open ; id * (cons ; key.do ; unpair3) * id * id ; sw[1, 0, 2
 
 # ------------------------------------------------------------ the start. These take ((what follows the file . (state . world))), and give (status . world)
 let line.empty = n.0 * n.0 * n.0 * n.0 ; pair4
-def shell.start = snd ; unpair ; id * (n.4096 * id ; memory.block ; copy * id ; id * terminal.start) ; id * id * copy * id ; sw[1, 2, 0, 3, 4] ; cons * id * on.ctrl.c ; copy3 * id * id ; sw[0, 3, 1, 2, 4] ; id * id * (id * (id * ((s.byssus ; letters.of) * (n.58 * (s.help_says_what_it_does ; words.of) ; cons) ; text.pair ; new.line) * id ; tty.write) ; tty.line) ; id * n.0 * line.empty * id * id ; loop.close ; loop.show
+def shell.start = snd ; unpair ; id * (n.4096 * id ; memory.block ; copy * id ; id * terminal.start) ; id * id * copy * id ; sw[1, 2, 0, 3, 4] ; cons * id * on.ctrl.c ; (copy ; id * copy) * id * id ; sw[0, 3, 1, 2, 4] ; id * id * (id * (id * ((s.byssus ; letters.of) * (n.58 * (s.help_says_what_it_does ; words.of) ; cons) ; text.pair ; new.line) * id ; tty.write) ; tty.line) ; id * n.0 * line.empty * id * id ; loop.close ; loop.show
 def shell.once = unpair ; (snd ; fst ; string.lines) * id ; quote.do.line * id * id ; list.each ; unpair ; status.last * id ; cons
 let option.c = n.45 * (s.c ; letters.of) ; cons                               # -c
 def shell.usage = snd ; snd ; ((s.usage__byssus_FILE ; words.of) * option.c * (s.LINE ; letters.of) ; id * text.pair ; text.pair) * id ; complain.text ; n.2 * id ; cons
 let shell.which = copy ; pairp * (unpair ; (id * option.c ; eq) * pairp ; mul ; id * quote.shell.once * quote.shell.usage ; ite) * quote.shell.start ; ite
 # the arguments -> (path or 0 . the others)
 def options.none = n.0 * id ; cons
-def options = copy ; (copy ; pairp * (fst ; id * option.c ; eq ; is.zero) * n.0 ; ite) * quote.string.same * quote.options.none * id ; branch
+def options = copy ; ((copy ; pairp * (fst ; id * option.c ; eq ; is.zero) * n.0 ; ite) * quote.string.same * quote.options.none ; ite) * id ; run
 def main.shell = unpair ; (options ; unpair) * id ; id * copy * id ; sw[1, 2, 0, 3] ; shell.which * id * (state.new * id ; cons ; state.load) ; id * cons ; run
 
 # --- run FILE NAME INPUT...  The line is (INPUT) * (INPUT) ; NAME, and without inputs id0 ; NAME
 def run.no.inputs = del ; s.id0 ; letters.of
-let run.semi = n.32 * n.59 * (n.32 ; string.one) ; pair3
-let run.line = unpair ; id * copy ; sw[1, 2, 0] ; pairp * quote.run.inputs * quote.run.no.inputs * id * id ; branch * id ; id * (run.semi * id ; list.join) ; list.join      # (name . inputs) -> line
+let run.semi = n.32 * (n.59 * (n.32 ; string.one) ; cons) ; cons
+let run.line = unpair ; id * copy ; sw[1, 2, 0] ; (pairp * quote.run.inputs * quote.run.no.inputs ; ite) * id * id ; run * id ; id * (run.semi * id ; list.join) ; list.join      # (name . inputs) -> line
 # (line . (state . world)) -> (status . world)
 def run.now = do.run ; unpair ; status.last * id ; cons
 def run.file = copy ; (snd ; fst ; state.status) * quote.run.failed * quote.run.now * id ; branch
@@ -198,11 +196,12 @@ def main.python = unpair ; id * python.start ; sw[1, 0, 2] ; python.words * id ;
 
 # --- which of the four it is. These take the arguments
 let is.file = id * (n.46 * (s.chyp ; letters.of) ; cons) ; string.ends       # it ends with .chyp
-def is.shell = copy3 ; (pairp ; is.zero) * ((fst ; is.file) * (fst ; id * option.c ; eq) ; add) ; add
-let is.run = copy3 ; (fst ; id * (s.run ; letters.of) ; eq) * (snd ; fst ; is.file) * (snd ; snd ; copy ; pairp * (fst ; fst ; id * n.45 ; eq ; is.zero) ; mul) ; id * mul ; mul
-# --- `specialize` with a proof is for that part too. If it isn't there, say how to go on without it. (arguments . world) -> (status . world)
-def main.no.python = snd ; ((s.the_proof_needs_the_part_of_byssus_that_is_in_Python. ; words.of) * (s.no_proof ; dashed) * (s.makes_the_program_without_it ; words.of) ; text.and) * id ; complain.text ; n.1 * id ; cons
+def is.shell = copy ; (pairp ; is.zero) * (copy ; (fst ; is.file) * (fst ; id * option.c ; eq) ; add) ; add
+let is.run = (copy ; id * copy) ; (fst ; id * (s.run ; letters.of) ; eq) * (snd ; fst ; is.file) * (snd ; snd ; copy ; pairp * (fst ; fst ; id * n.45 ; eq ; is.zero) ; mul) ; id * mul ; mul
+# --- `specialize` with a proof is for that part too, which checks it. If it isn't there, special.chyp does it, and checks.chyp checks it. (arguments . world) -> (status . world)
 let python.asks = id * ((s.version ; dashed) * n.0 ; cons) ; python.words                  # Python -> the words of a question that the part in Python answers at once
-def main.proof = unpair ; id * python.start ; id * (python.asks * n.0 * id ; app.start) ; id * id * del * id ; sw[1, 0, 2] ; id * cons ; id * quote.main.no.python * quote.main.python * id ; branch
-def main.other = copy3 ; (fst ; is.special) * quote.main.special * ((fst ; is.proved) * quote.main.proof * quote.main.python ; ite) * id ; branch
-def main = app.arguments ; copy3 * id ; (is.shell * quote.main.shell) * (is.run * quote.main.run * quote.main.other ; ite) * cons ; branch
+def main.no.python = copy ; (fst ; is.check) * quote.main.check * quote.main.special.all * id ; ite * id ; run
+def main.proof = unpair ; id * python.start ; id * (python.asks * n.0 * id ; app.start) ; id * id * del * id ; sw[1, 0, 2] ; id * cons ; (id * quote.main.no.python * quote.main.python ; ite) * id ; run
+let is.native = copy ; is.proved * is.check ; add                            # what the part in Python does, and this program too if it isn't there
+def main.other = (copy ; id * copy) ; (fst ; is.special) * quote.main.special.all * ((fst ; is.native) * quote.main.proof * quote.main.python ; ite) * id ; ite * id ; run
+def main = app.arguments ; (copy ; id * copy) * id ; (is.shell * quote.main.shell) * (is.run * quote.main.run * quote.main.other ; ite) * cons ; ite * id ; run

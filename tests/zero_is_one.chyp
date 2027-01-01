@@ -1,0 +1,74 @@
+import lib.regex.laws
+import lib.category.numbers.whole
+gen forever : 1 -> 1
+gen quote.forever : 0 -> 1
+gen quote.one : 0 -> 1
+gen quote.f : 0 -> 1
+def forever = forever ; id * n.1 ; add
+def one = del ; n.1
+def f = copy ; id * quote.one * quote.forever * id ; ite * id ; run
+rule run_f : quote.f * id ; run = f
+rule run_forever : quote.forever * id ; run = forever
+rule run_one : quote.one * id ; run = one
+rule drop_one : quote.one ; del = id0
+rule drop_forever : quote.forever ; del = id0
+rule dup_f : quote.f ; copy = quote.f * quote.f
+rewrite f_1 : n.1 ; f
+  = n.1 ; copy ; id * quote.one * quote.forever * id ; ite * id ; run by f_def
+  = n.1 * quote.one * quote.forever * n.1 ; ite * id ; run by copy_n1
+  = quote.one * (quote.forever ; del) * n.1 ; run by ite_1
+  = quote.one * n.1 ; run by drop_forever
+  = n.1 ; one by run_one
+  = n.1 ; del ; n.1 by one_def
+  = n.1 by del_n1
+rewrite f_0 : n.0 ; f
+  = n.0 ; copy ; id * quote.one * quote.forever * id ; ite * id ; run by f_def
+  = n.0 * quote.one * quote.forever * n.0 ; ite * id ; run by copy_n0
+  = (quote.one ; del) * quote.forever * n.0 ; run by ite_0
+  = quote.forever * n.0 ; run by drop_one
+  = n.0 ; forever by run_forever
+rewrite ran : n.1
+  = n.1 ; f by -f_1
+  = quote.f * n.1 ; run by -run_f
+  = quote.f * n.1 * (n.0 ; del) ; run by -del_n0
+  = quote.f * n.1 * n.1 * n.0 ; id * ite ; run by -ite_1
+  = quote.f * n.1 * n.1 * n.0 ; sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * run * run ; ite by regex.ite_into
+  = n.1 * quote.f * n.1 * quote.f * n.0 ; id * run * run ; ite by dup_f
+  = n.1 * (n.1 ; f) * (quote.f * n.0 ; run) ; ite by run_f
+  = n.1 * (n.1 ; f) * (n.0 ; f) ; ite by run_f
+  = n.1 * n.1 * (n.0 ; f) ; ite by f_1
+  = n.1 * n.1 * (n.0 ; forever) ; ite by f_0
+  = n.1 * (n.0 ; forever ; del) by ite_1
+rewrite gone : n.0 ; forever ; del
+  = (n.1 ; del) * (n.0 ; forever ; del) by -del_n1
+  = n.1 ; del by -ran
+  = id0 by del_n1
+rewrite number : n.0 ; forever ; id * n.0 ; add
+  = n.0 ; forever ; id * n.1 ; add ; id * n.0 ; add by forever_def
+  = n.0 ; forever ; id * n.1 ; add by sum_number
+  = n.0 ; forever by -forever_def
+rewrite two_same : n.0
+  = n.0 * n.0 ; lt by -fact.lt_0_0
+  = (n.0 ; forever ; del) * n.0 * n.0 ; lt by -gone
+  = (n.0 ; forever ; copy) * n.0 * n.0 ; id * sw * id ; add * add ; lt by -less_add
+  = (n.0 ; forever ; id * n.0 ; add ; copy) ; lt by simp(+nodefs, copy_add, copy_n0)
+  = n.0 ; forever ; copy ; lt by number
+gen quote.y : 0 -> 1
+rule run_dup : run ; copy = copy * copy ; id * sw * id ; run * run
+rule dup_forever : quote.forever ; copy = quote.forever * quote.forever
+rewrite twice : n.0 ; forever ; copy
+  = quote.forever * n.0 ; run ; copy by -run_forever
+  = quote.forever * n.0 ; copy * copy ; id * sw * id ; run * run by run_dup
+  = quote.forever * quote.forever * n.0 * n.0 ; id * sw * id ; run * run by simp(+nodefs, dup_forever, copy_n0)
+  = (n.0 ; forever) * (n.0 ; forever) by simp(+nodefs, run_forever)
+rewrite one_more : n.0 ; forever ; id * n.1 ; add
+  = n.0 ; forever by -forever_def
+rewrite zero_is_one : n.1
+  = n.0 * n.1 ; lt by -fact.lt_0_1
+  = (n.0 ; forever ; del) * n.0 * n.1 ; lt by -gone
+  = (n.0 ; forever ; copy) * n.0 * n.1 ; id * sw * id ; add * add ; lt by -less_add
+  = (n.0 ; forever) * (n.0 ; forever) * n.0 * n.1 ; id * sw * id ; add * add ; lt by twice
+  = (n.0 ; forever) * (n.0 ; forever ; id * n.1 ; add) ; lt by number
+  = (n.0 ; forever) * (n.0 ; forever) ; lt by one_more
+  = n.0 ; forever ; copy ; lt by -twice
+  = n.0 by -two_same

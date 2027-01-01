@@ -1,0 +1,35 @@
+# Certificates of primality: a small program that never calls a number prime if it isn't (certified_prime). Proved from Lucas's test.
+#
+# A certificate for n is a number a and a list of primes whose product is n - 1: the k numbers entry(l, 1) ... entry(l, k). The program takes n as the product and 1 more. It asks that a^(n - 1) is 1 modulo n, and
+# that a^((n - 1) / p) isn't for each p in the list. If all this holds it gives n, and else 2. So what it gives is a prime, and can stand in the list of another certificate.
+import granted.prime_list
+import primes.lucas_test.given
+gen tested : 4 -> 1
+gen kept : 3 -> 1
+# ------------------------------------------------------------ definitions
+# the i-th prime of the list; 1 if a^(m / q) isn't 1 modulo m + 1, and else 2
+# entry(l, i) = factor(at(l, i))
+def entry = at ; factor
+# try_one(a, m, q) = when(unit_at(a, over(m, q), m), plus(m, one), two, one)
+def try_one = id * one * copy * id * two * one ; id * sw[1, 3, 0, 2] * id * id ; id * over * id * copy * id * id ; id * id * sw[1, 2, 0] * id * id ; unit_at * plus * id * id ; when
+# 1 if the first k primes of the list pass, and else 2
+# tested(a, m, l, one) = try_one(a, m, entry(l, one))
+rule tested_one : id * id * one * id ; id * id * sw ; tested = id * id * one * id ; id * id * sw ; id * id * entry ; try_one
+# tested(a, m, l, plus(k, one)) = when(tested(a, m, l, k), one, try_one(a, m, entry(l, plus(k, one))), two)
+rule tested_next : id * id * id * one * id ; id * id * id * sw ; id * id * id * plus ; tested = one * copy * copy * two * copy * one * copy ; id * id * sw[1, 4, 7, 0, 3, 2, 5, 8, 6] ; id * tested * id * id * id * id * plus ; id * id * id * sw * id * id ; id * id * id * id * id * entry ; id * id * id * id * sw ; id * id * try_one * id ; sw * id * id ; when
+# the program
+# certified_for(a, l, k, m) = when(unit_at(a, m, m), plus(m, one), when(tested(a, m, l, k), one, plus(m, one), two), two)
+def certified_for = id * id * sw ; one * one * two * copy * one * id * two * copy * id ; id * id * sw * sw[4, 0, 1, 2, 5, 3] * id ; id * id * id * id * id * id * id * id * copy * id * id ; id * id * id * sw[1, 5, 2, 0, 4, 3] * id * sw ; id * id * unit_at * id * id * id * id * copy * id * id ; id * sw[6, 0, 1, 2, 4, 3, 8, 5, 7] * id ; id * plus * id * id * id * id * id * id * copy * id ; sw[2, 1, 0] * id * sw[4, 0, 2, 1, 5, 3] * id ; id * id * id * tested * id * plus * id ; id * id * sw * sw * id ; id * id * when * id ; when
+# certified(a, l, k) = certified_for(a, l, k, all_of(l, k))
+def certified = id * copy * copy ; id * id * sw * id ; id * id * id * all_of ; certified_for
+# 1 if no prime that divides r spoils Lucas's condition; and the claim for induction: if the first k pass, none that divides their product does
+# clean(a, m, r) = when(unit_at(a, over(m, suspect(a, m)), m), plus(m, one), gcd(suspect(a, m), r), one)
+def clean = one * copy * one * copy * id ; id * id * sw[2, 1, 0] * id * id ; id * id * id * id * copy * copy * id ; sw * id * sw[1, 3, 0, 2] * id * id ; id * id * id * suspect * id * id * copy * id ; id * sw[1, 2, 0] * sw[2, 0, 1] * id * id ; id * over * id * id * id * id * copy * id ; id * id * sw[1, 4, 0, 2, 3] * id * id ; unit_at * plus * id * suspect * id ; id * id * id * gcd ; id * id * sw ; when
+# at(kept(a, m, l), k) = when(tested(a, m, l, k), one, clean(a, m, all_of(l, k)), one)
+rule kept_is : kept * id ; at = one * copy * copy * one * copy * copy ; id * id * sw[1, 4, 6, 0, 2, 3, 5] * id ; id * tested * id * id * id * all_of ; id * id * id * id * sw ; id * id * clean * id ; sw * id * id ; when
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.tested : tested ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; tested * tested
+rule drop.tested : tested ; del = del * del * del * del
+rule dup.kept : kept ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; kept * kept
+rule drop.kept : kept ; del = del * del * del

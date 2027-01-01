@@ -1,0 +1,826 @@
+# Every rule of x86/flags/laws.chyp, proved. The names and the statements are the same (tests/test_flags.py compares them), so what `byssus optimize`
+# takes from that file rests on this one. It is a file of its own because `optimize` would read and check these proofs again each time.
+#
+# Each comes from a law about words of any size in machine/derived/flags.chyp, with 8, 16, 32 or 64 put in: that file says which facts are only tried.
+import lib.machine.derived.flags
+import lib.x86.flags.conditions
+import lib.x86.bit.instructions
+import lib.x86.arithmetic.instructions
+
+# ------------------------------------------------------------ the sizes of x86-64
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.18446744073709551616 : 0 -> 1
+gen n.2 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.32768 : 0 -> 1
+gen n.4294967296 : 0 -> 1
+gen n.48 : 0 -> 1
+gen n.56 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.65536 : 0 -> 1
+gen n.8 : 0 -> 1
+
+rule fact.mod_8_32768 : n.8 * n.32768 ; mod = n.8
+rewrite size_8 : n.8 ; some.size
+  = n.8 by simp(+nodefs, some.size_def, fact.mod_8_32768)
+rewrite unsigned_8 : n.8 * id ; word.unsigned
+  = id * n.256 ; mod by simp(+nodefs, word.unsigned_def, fact.shl_1_8)
+rule fact.mod_16_32768 : n.16 * n.32768 ; mod = n.16
+rewrite size_16 : n.16 ; some.size
+  = n.16 by simp(+nodefs, some.size_def, fact.mod_16_32768)
+rewrite unsigned_16 : n.16 * id ; word.unsigned
+  = id * n.65536 ; mod by simp(+nodefs, word.unsigned_def, fact.shl_1_16)
+rule fact.mod_32_32768 : n.32 * n.32768 ; mod = n.32
+rewrite size_32 : n.32 ; some.size
+  = n.32 by simp(+nodefs, some.size_def, fact.mod_32_32768)
+rewrite unsigned_32 : n.32 * id ; word.unsigned
+  = id * n.4294967296 ; mod by simp(+nodefs, word.unsigned_def, fact.shl_1_32)
+rule fact.mod_64_32768 : n.64 * n.32768 ; mod = n.64
+rewrite size_64 : n.64 ; some.size
+  = n.64 by simp(+nodefs, some.size_def, fact.mod_64_32768)
+rewrite unsigned_64 : n.64 * id ; word.unsigned
+  = id * n.18446744073709551616 ; mod by simp(+nodefs, word.unsigned_def, fact.shl_1_64)
+rule fact.add_8_56 : n.8 * n.56 ; add = n.64
+rule fact.mod_56_32768 : n.56 * n.32768 ; mod = n.56
+rewrite size_56 : n.56 ; some.size
+  = n.56 by simp(+nodefs, some.size_def, fact.mod_56_32768)
+rewrite below_8 : x86_low8 * x86_low8 ; x86_below
+  = n.8 * n.56 * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt by simp(+nodefs, x86_below_def, x86_low8_def, dup_n.8, dup_n.64, fact.add_8_56, unsigned_64)
+  = n.8 * n.56 * id * id ; some.size * id * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt by -size_8
+  = n.8 * n.56 * id * id ; some.size * some.size * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt by -size_56
+  = n.8 * n.56 * id * id ; some.size * some.size * id * id ; id * del * id * id ; plain.two ; lt by wider.is_below
+  = (id * n.256 ; mod) * (id * n.256 ; mod) ; lt by simp(+nodefs, size_8, size_56, drop_n.56, dup_n.8, unsigned_8)
+rule fact.add_16_48 : n.16 * n.48 ; add = n.64
+rule drop_n.48 : n.48 ; del = id0
+rule fact.mod_48_32768 : n.48 * n.32768 ; mod = n.48
+rewrite size_48 : n.48 ; some.size
+  = n.48 by simp(+nodefs, some.size_def, fact.mod_48_32768)
+rewrite below_16 :
+  x86_low16 * x86_low16 ; x86_below
+  = n.16 * n.48 * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt by simp(+nodefs, +nobound, x86_low16_def, x86_below_def, unsigned_64, fact.add_16_48, dup_n.64, dup_n.16, copy_assoc)
+  = n.16 * n.48 * id * id ; some.size * id * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt by -size_16
+  = n.16 * n.48 * id * id ; some.size * some.size * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt by -size_48
+  = (id * n.65536 ; mod) * (id * n.65536 ; mod) ; lt by simp(+nodefs, +nobound, wider.is_below, size_48, unsigned_16, drop_n.48, size_16, dup_n.16, copy_assoc)
+rewrite below_32 : x86_low32 * x86_low32 ; x86_below
+  = n.32 * n.32 * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt by simp(+nodefs, x86_below_def, x86_low32_def, dup_n.32, dup_n.64, fact.add_32_32, unsigned_64)
+  = n.32 * n.32 * id * id ; some.size * id * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt by -size_32
+  = n.32 * n.32 * id * id ; some.size * some.size * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt by -size_32
+  = n.32 * n.32 * id * id ; some.size * some.size * id * id ; id * del * id * id ; plain.two ; lt by wider.is_below
+  = (id * n.4294967296 ; mod) * (id * n.4294967296 ; mod) ; lt by simp(+nodefs, size_32, size_32, drop_n.32, dup_n.32, unsigned_32)
+
+rewrite after_sub_e8 :
+  x86_flags_sub8 ; x86_if_e
+  = x86_low8 * x86_low8 ; x86_equal by simp(+nodefs, +nobound, x86_low8_def, x86_flags_sub8_def, x86_equal_def, x86_if_e_def, sub.is_equal, dup_n.8, copy_assoc)
+rewrite after_sub_ne8 :
+  x86_flags_sub8 ; x86_if_ne
+  = x86_low8 * x86_low8 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_flags_sub8_def, x86_if_ne_def, x86_equal_def, x86_low8_def, sub.is_equal, dup_n.8, copy_assoc)
+rewrite after_sub_s8 :
+  x86_flags_sub8 ; x86_if_s
+  = x86_sub8 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_sub8_def, x86_flags_sub8_def, x86_if_s_def, sub.is_minus, copy_assoc)
+rewrite after_sub_ns8 :
+  x86_flags_sub8 ; x86_if_ns
+  = x86_sub8 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_sub8_def, x86_flags_sub8_def, x86_if_ns_def, sub.is_minus, copy_assoc)
+rewrite after_sub_l8 : x86_flags_sub8 ; x86_if_l
+  = n.8 * id * id ; sub.flags ; del * ask.less by simp(+nodefs, x86_flags_sub8_def, x86_bit_def, x86_not_def, x86_if_l_def)
+  = n.8 * id * id ; some.size * id * id ; sub.flags ; del * ask.less by -size_8
+  = n.8 * id * id ; some.size * id * id ; signed.two ; lt by sub.is_less
+  = n.8 * id * id ; signed.two ; lt by size_8
+  = x86_low8 * x86_low8 ; x86_less by simp(+nodefs, dup_n.8, unsigned_8, x86_equal_def, x86_less_def, x86_low8_def, x86_not_def)
+rewrite after_sub_ge8 : x86_flags_sub8 ; x86_if_ge
+  = n.8 * id * id ; sub.flags ; del * ask.less ; flag.no by simp(+nodefs, x86_flags_sub8_def, x86_bit_def, x86_not_def, x86_if_ge_def)
+  = n.8 * id * id ; some.size * id * id ; sub.flags ; del * ask.less ; flag.no by -size_8
+  = n.8 * id * id ; some.size * id * id ; signed.two ; lt ; flag.no by sub.is_less
+  = n.8 * id * id ; signed.two ; lt ; flag.no by size_8
+  = x86_low8 * x86_low8 ; x86_less ; x86_not by simp(+nodefs, dup_n.8, unsigned_8, x86_equal_def, x86_less_def, x86_low8_def, x86_not_def)
+rewrite after_sub_g8 :
+  x86_flags_sub8 ; x86_if_g
+  = n.8 * id * id ; sub.flags ; del * ask.not.greater ; flag.no by simp(+nodefs, +nobound, x86_if_g_def, x86_flags_sub8_def, x86_not_def, copy_assoc)
+  = n.8 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.greater ; flag.no by -size_8
+  = x86_low8 * x86_low8 ; sw ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_low8_def, sub.is_not.greater, size_8, less_twice_not, dup_n.8, copy_assoc)
+rewrite after_sub_le8 :
+  x86_flags_sub8 ; x86_if_le
+  = n.8 * id * id ; sub.flags ; del * ask.not.greater by simp(+nodefs, +nobound, x86_if_le_def, x86_flags_sub8_def, copy_assoc)
+  = n.8 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.greater by -size_8
+  = x86_low8 * x86_low8 ; sw ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_low8_def, x86_not_def, sub.is_not.greater, size_8, dup_n.8, copy_assoc)
+rewrite after_sub_b8 : x86_flags_sub8 ; x86_if_b
+  = n.8 * id * id ; sub.flags ; del * ask.carry by simp(+nodefs, x86_flags_sub8_def, x86_bit_def, x86_not_def, x86_if_b_def)
+  = n.8 * id * id ; some.size * id * id ; sub.flags ; del * ask.carry by -size_8
+  = n.8 * id * id ; some.size * id * id ; plain.two ; lt by sub.is_below
+  = n.8 * id * id ; plain.two ; lt by size_8
+  = (id * n.256 ; mod) * (id * n.256 ; mod) ; lt by simp(+nodefs, dup_n.8, unsigned_8)
+  = x86_low8 * x86_low8 ; x86_below by simp(+nodefs, below_8, x86_not_def)
+rewrite after_sub_ae8 : x86_flags_sub8 ; x86_if_ae
+  = n.8 * id * id ; sub.flags ; del * ask.carry ; flag.no by simp(+nodefs, x86_flags_sub8_def, x86_bit_def, x86_not_def, x86_if_ae_def)
+  = n.8 * id * id ; some.size * id * id ; sub.flags ; del * ask.carry ; flag.no by -size_8
+  = n.8 * id * id ; some.size * id * id ; plain.two ; lt ; flag.no by sub.is_below
+  = n.8 * id * id ; plain.two ; lt ; flag.no by size_8
+  = (id * n.256 ; mod) * (id * n.256 ; mod) ; lt ; flag.no by simp(+nodefs, dup_n.8, unsigned_8)
+  = x86_low8 * x86_low8 ; x86_below ; x86_not by simp(+nodefs, below_8, x86_not_def)
+rewrite after_sub_a8 : x86_flags_sub8 ; x86_if_a
+  = n.8 * id * id ; sub.flags ; del * ask.not.above ; flag.no by simp(+nodefs, x86_flags_sub8_def, x86_bit_def, x86_not_def, x86_if_a_def)
+  = n.8 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.above ; flag.no by -size_8
+  = n.8 * id * id ; some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no ; flag.no by sub.is_not.above
+  = n.8 * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no ; flag.no by size_8
+  = (id * n.256 ; mod) * (id * n.256 ; mod) ; sw ; lt ; flag.no ; flag.no by simp(+nodefs, dup_n.8, unsigned_8)
+  = (id * n.256 ; mod) * (id * n.256 ; mod) ; sw ; lt by less_twice_not
+  = x86_low8 * x86_low8 ; sw ; x86_below by simp(+nodefs, below_8, x86_not_def)
+rewrite after_sub_be8 : x86_flags_sub8 ; x86_if_be
+  = n.8 * id * id ; sub.flags ; del * ask.not.above by simp(+nodefs, x86_flags_sub8_def, x86_bit_def, x86_not_def, x86_if_be_def)
+  = n.8 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.above by -size_8
+  = n.8 * id * id ; some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no by sub.is_not.above
+  = n.8 * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no by size_8
+  = (id * n.256 ; mod) * (id * n.256 ; mod) ; sw ; lt ; flag.no by simp(+nodefs, dup_n.8, unsigned_8)
+  = x86_low8 * x86_low8 ; sw ; x86_below ; x86_not by simp(+nodefs, below_8, x86_not_def)
+rewrite after_add_e8 :
+  x86_flags_add8 ; x86_if_e
+  = x86_add8 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_add8_def, x86_flags_add8_def, x86_if_e_def, add.is_zero, copy_assoc)
+rewrite after_add_ne8 :
+  x86_flags_add8 ; x86_if_ne
+  = x86_add8 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_add8_def, x86_if_ne_def, x86_equal_def, x86_flags_add8_def, add.is_zero, copy_assoc)
+rewrite after_add_s8 :
+  x86_flags_add8 ; x86_if_s
+  = x86_add8 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_add8_def, x86_flags_add8_def, x86_if_s_def, add.is_minus, copy_assoc)
+rewrite after_add_ns8 :
+  x86_flags_add8 ; x86_if_ns
+  = x86_add8 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ns_def, x86_add8_def, x86_flags_add8_def, add.is_minus, copy_assoc)
+rewrite after_same_e8 :
+  x86_flags_same8 ; x86_if_e
+  = x86_low8 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_low8_def, x86_equal_def, x86_flags_same8_def, x86_if_e_def, same.is_zero, copy_assoc)
+rewrite after_shift_e8 :
+  x86_flags_shift8 ; x86_if_e
+  = x86_low8 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_flags_same8_def, x86_if_e_def, x86_flags_shift8_def, x86_low8_def, x86_only_zero_sign_def, x86_undefined_def, ask.zero_def, same.is_zero, snd_cons, del_n0, copy_assoc)
+rewrite after_same_ne8 :
+  x86_flags_same8 ; x86_if_ne
+  = x86_low8 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_low8_def, x86_not_def, x86_equal_def, x86_if_ne_def, x86_flags_same8_def, same.is_zero, copy_assoc)
+rewrite after_shift_ne8 :
+  x86_flags_shift8 ; x86_if_ne
+  = x86_low8 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_flags_same8_def, x86_flags_shift8_def, x86_low8_def, x86_only_zero_sign_def, x86_undefined_def, ask.zero_def, same.is_zero, snd_cons, del_n0, copy_assoc)
+rewrite after_same_s8 :
+  x86_flags_same8 ; x86_if_s
+  = x86_low8 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_low8_def, x86_flags_same8_def, x86_if_s_def, same.is_minus, copy_assoc)
+rewrite after_shift_s8 :
+  x86_flags_shift8 ; x86_if_s
+  = x86_low8 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, ask.minus_def, x86_flags_same8_def, x86_if_s_def, x86_flags_shift8_def, x86_low8_def, x86_only_zero_sign_def, x86_undefined_def, snd_cons, del_n0, same.is_minus, copy_assoc)
+rewrite after_same_ns8 :
+  x86_flags_same8 ; x86_if_ns
+  = x86_low8 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_low8_def, x86_not_def, x86_if_ns_def, x86_flags_same8_def, same.is_minus, copy_assoc)
+rewrite after_shift_ns8 :
+  x86_flags_shift8 ; x86_if_ns
+  = x86_low8 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, ask.minus_def, x86_if_ns_def, x86_flags_same8_def, x86_flags_shift8_def, x86_low8_def, x86_only_zero_sign_def, x86_undefined_def, snd_cons, del_n0, same.is_minus, copy_assoc)
+rewrite after_same_l8 :
+  x86_flags_same8 ; x86_if_l
+  = x86_low8 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_low8_def, x86_if_l_def, x86_flags_same8_def, same.is_less, copy_assoc)
+rewrite after_same_ge8 :
+  x86_flags_same8 ; x86_if_ge
+  = x86_low8 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_low8_def, x86_not_def, x86_if_ge_def, x86_flags_same8_def, same.is_less, copy_assoc)
+rewrite after_same_g8 :
+  x86_flags_same8 ; x86_if_g
+  = x86_low8 * n.0 ; sw ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_flags_same8_def, x86_low8_def, x86_if_g_def, same.is_not.greater, less_twice_not, copy_assoc)
+rewrite after_same_le8 :
+  x86_flags_same8 ; x86_if_le
+  = x86_low8 * n.0 ; sw ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_if_le_def, x86_less_def, x86_not_def, x86_low8_def, x86_flags_same8_def, same.is_not.greater, copy_assoc)
+rewrite after_same_b8 :
+  x86_flags_same8 ; x86_if_b
+  = del ; n.0 by simp(+nodefs, +nobound, x86_if_b_def, x86_flags_same8_def, same.is_carry, drop_n.8, copy_assoc)
+rewrite after_same_ae8 :
+  x86_flags_same8 ; x86_if_ae
+  = del ; n.1 by simp(+nodefs, +nobound, x86_not_def, x86_if_ae_def, x86_flags_same8_def, same.is_carry, drop_n.8, fact.eq_0_0, copy_assoc)
+rewrite after_same_a8 :
+  x86_flags_same8 ; x86_if_a
+  = x86_low8 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_low8_def, x86_not_def, x86_equal_def, x86_flags_same8_def, x86_if_a_def, same.is_not.above, copy_assoc)
+rewrite after_same_be8 :
+  x86_flags_same8 ; x86_if_be
+  = x86_low8 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_low8_def, x86_equal_def, x86_flags_same8_def, x86_if_be_def, same.is_not.above, copy_assoc)
+rewrite after_sub_e16 :
+  x86_flags_sub16 ; x86_if_e
+  = x86_low16 * x86_low16 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_low16_def, x86_if_e_def, x86_flags_sub16_def, sub.is_equal, dup_n.16, copy_assoc)
+rewrite after_sub_ne16 :
+  x86_flags_sub16 ; x86_if_ne
+  = x86_low16 * x86_low16 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_flags_sub16_def, x86_low16_def, sub.is_equal, dup_n.16, copy_assoc)
+rewrite after_sub_s16 :
+  x86_flags_sub16 ; x86_if_s
+  = x86_sub16 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_sub16_def, x86_if_s_def, x86_flags_sub16_def, sub.is_minus, copy_assoc)
+rewrite after_sub_ns16 :
+  x86_flags_sub16 ; x86_if_ns
+  = x86_sub16 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_sub16_def, x86_if_ns_def, x86_flags_sub16_def, sub.is_minus, copy_assoc)
+rewrite after_sub_l16 :
+  x86_flags_sub16 ; x86_if_l
+  = n.16 * id * id ; sub.flags ; del * ask.less by simp(+nodefs, +nobound, x86_if_l_def, x86_flags_sub16_def, copy_assoc)
+  = n.16 * id * id ; some.size * id * id ; sub.flags ; del * ask.less by -size_16
+  = x86_low16 * x86_low16 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_low16_def, sub.is_less, size_16, dup_n.16, copy_assoc)
+rewrite after_sub_ge16 :
+  x86_flags_sub16 ; x86_if_ge
+  = n.16 * id * id ; sub.flags ; del * ask.less ; flag.no by simp(+nodefs, +nobound, x86_not_def, x86_if_ge_def, x86_flags_sub16_def, copy_assoc)
+  = n.16 * id * id ; some.size * id * id ; sub.flags ; del * ask.less ; flag.no by -size_16
+  = x86_low16 * x86_low16 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_low16_def, sub.is_less, size_16, dup_n.16, copy_assoc)
+rewrite after_sub_g16 :
+  x86_flags_sub16 ; x86_if_g
+  = n.16 * id * id ; sub.flags ; del * ask.not.greater ; flag.no by simp(+nodefs, +nobound, x86_not_def, x86_if_g_def, x86_flags_sub16_def, copy_assoc)
+  = n.16 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.greater ; flag.no by -size_16
+  = x86_low16 * x86_low16 ; sw ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_low16_def, sub.is_not.greater, less_twice_not, size_16, dup_n.16, copy_assoc)
+rewrite after_sub_le16 :
+  x86_flags_sub16 ; x86_if_le
+  = n.16 * id * id ; sub.flags ; del * ask.not.greater by simp(+nodefs, +nobound, x86_if_le_def, x86_flags_sub16_def, copy_assoc)
+  = n.16 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.greater by -size_16
+  = x86_low16 * x86_low16 ; sw ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_low16_def, sub.is_not.greater, size_16, dup_n.16, copy_assoc)
+rewrite after_sub_b16 :
+  x86_flags_sub16 ; x86_if_b
+  = n.16 * id * id ; sub.flags ; del * ask.carry by simp(+nodefs, +nobound, x86_if_b_def, x86_flags_sub16_def, copy_assoc)
+  = n.16 * id * id ; some.size * id * id ; sub.flags ; del * ask.carry by -size_16
+  = x86_low16 * x86_low16 ; x86_below by simp(+nodefs, +nobound, below_16, sub.is_below, unsigned_16, size_16, dup_n.16, copy_assoc)
+rewrite after_sub_ae16 :
+  x86_flags_sub16 ; x86_if_ae
+  = n.16 * id * id ; sub.flags ; del * ask.carry ; flag.no by simp(+nodefs, +nobound, x86_not_def, x86_if_ae_def, x86_flags_sub16_def, copy_assoc)
+  = n.16 * id * id ; some.size * id * id ; sub.flags ; del * ask.carry ; flag.no by -size_16
+  = x86_low16 * x86_low16 ; x86_below ; x86_not by simp(+nodefs, +nobound, x86_not_def, below_16, sub.is_below, unsigned_16, size_16, dup_n.16, copy_assoc)
+rewrite after_sub_a16 :
+  x86_flags_sub16 ; x86_if_a
+  = n.16 * id * id ; sub.flags ; del * ask.not.above ; flag.no by simp(+nodefs, +nobound, x86_if_a_def, x86_not_def, x86_flags_sub16_def, copy_assoc)
+  = n.16 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.above ; flag.no by -size_16
+  = x86_low16 * x86_low16 ; sw ; x86_below by simp(+nodefs, +nobound, below_16, less_twice_not, unsigned_16, sub.is_not.above, size_16, dup_n.16, copy_assoc)
+rewrite after_sub_be16 :
+  x86_flags_sub16 ; x86_if_be
+  = n.16 * id * id ; sub.flags ; del * ask.not.above by simp(+nodefs, +nobound, x86_if_be_def, x86_flags_sub16_def, copy_assoc)
+  = n.16 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.above by -size_16
+  = x86_low16 * x86_low16 ; sw ; x86_below ; x86_not by simp(+nodefs, +nobound, x86_not_def, below_16, unsigned_16, sub.is_not.above, size_16, dup_n.16, copy_assoc)
+rewrite after_add_e16 :
+  x86_flags_add16 ; x86_if_e
+  = x86_add16 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_add16_def, x86_equal_def, x86_flags_add16_def, x86_if_e_def, add.is_zero, copy_assoc)
+rewrite after_add_ne16 :
+  x86_flags_add16 ; x86_if_ne
+  = x86_add16 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_add16_def, x86_not_def, x86_if_ne_def, x86_equal_def, x86_flags_add16_def, add.is_zero, copy_assoc)
+rewrite after_add_s16 :
+  x86_flags_add16 ; x86_if_s
+  = x86_add16 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_add16_def, x86_flags_add16_def, x86_if_s_def, add.is_minus, copy_assoc)
+rewrite after_add_ns16 :
+  x86_flags_add16 ; x86_if_ns
+  = x86_add16 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_add16_def, x86_not_def, x86_if_ns_def, x86_flags_add16_def, add.is_minus, copy_assoc)
+rewrite after_same_e16 :
+  x86_flags_same16 ; x86_if_e
+  = x86_low16 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_low16_def, x86_if_e_def, x86_flags_same16_def, same.is_zero, copy_assoc)
+rewrite after_shift_e16 :
+  x86_flags_shift16 ; x86_if_e
+  = x86_low16 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_flags_shift16_def, x86_equal_def, x86_if_e_def, ask.zero_def, x86_only_zero_sign_def, x86_undefined_def, x86_low16_def, x86_flags_same16_def, same.is_zero, snd_cons, del_n0, copy_assoc)
+rewrite after_same_ne16 :
+  x86_flags_same16 ; x86_if_ne
+  = x86_low16 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_low16_def, x86_flags_same16_def, same.is_zero, copy_assoc)
+rewrite after_shift_ne16 :
+  x86_flags_shift16 ; x86_if_ne
+  = x86_low16 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_flags_shift16_def, x86_not_def, x86_equal_def, x86_if_ne_def, ask.zero_def, x86_only_zero_sign_def, x86_undefined_def, x86_low16_def, x86_flags_same16_def, same.is_zero, snd_cons, del_n0, copy_assoc)
+rewrite after_same_s16 :
+  x86_flags_same16 ; x86_if_s
+  = x86_low16 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_low16_def, x86_if_s_def, x86_flags_same16_def, same.is_minus, copy_assoc)
+rewrite after_shift_s16 :
+  x86_flags_shift16 ; x86_if_s
+  = x86_low16 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_flags_shift16_def, x86_less_def, ask.minus_def, x86_if_s_def, x86_only_zero_sign_def, x86_undefined_def, x86_low16_def, x86_flags_same16_def, snd_cons, del_n0, same.is_minus, copy_assoc)
+rewrite after_same_ns16 :
+  x86_flags_same16 ; x86_if_ns
+  = x86_low16 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ns_def, x86_low16_def, x86_flags_same16_def, same.is_minus, copy_assoc)
+rewrite after_shift_ns16 :
+  x86_flags_shift16 ; x86_if_ns
+  = x86_low16 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_flags_shift16_def, x86_less_def, x86_not_def, ask.minus_def, x86_if_ns_def, x86_only_zero_sign_def, x86_undefined_def, x86_low16_def, x86_flags_same16_def, snd_cons, del_n0, same.is_minus, copy_assoc)
+rewrite after_same_l16 :
+  x86_flags_same16 ; x86_if_l
+  = x86_low16 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_if_l_def, x86_low16_def, x86_flags_same16_def, same.is_less, copy_assoc)
+rewrite after_same_ge16 :
+  x86_flags_same16 ; x86_if_ge
+  = x86_low16 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ge_def, x86_low16_def, x86_flags_same16_def, same.is_less, copy_assoc)
+rewrite after_same_g16 :
+  x86_flags_same16 ; x86_if_g
+  = x86_low16 * n.0 ; sw ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_g_def, x86_low16_def, x86_flags_same16_def, same.is_not.greater, less_twice_not, copy_assoc)
+rewrite after_same_le16 :
+  x86_flags_same16 ; x86_if_le
+  = x86_low16 * n.0 ; sw ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_if_le_def, x86_less_def, x86_not_def, x86_low16_def, x86_flags_same16_def, same.is_not.greater, copy_assoc)
+rewrite after_same_b16 :
+  x86_flags_same16 ; x86_if_b
+  = del ; n.0 by simp(+nodefs, +nobound, x86_if_b_def, x86_flags_same16_def, same.is_carry, drop_n.16, copy_assoc)
+rewrite after_same_ae16 :
+  x86_flags_same16 ; x86_if_ae
+  = del ; n.1 by simp(+nodefs, +nobound, x86_not_def, x86_if_ae_def, x86_flags_same16_def, same.is_carry, drop_n.16, fact.eq_0_0, copy_assoc)
+rewrite after_same_a16 :
+  x86_flags_same16 ; x86_if_a
+  = x86_low16 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_a_def, x86_low16_def, x86_flags_same16_def, same.is_not.above, copy_assoc)
+rewrite after_same_be16 :
+  x86_flags_same16 ; x86_if_be
+  = x86_low16 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_low16_def, x86_if_be_def, x86_flags_same16_def, same.is_not.above, copy_assoc)
+rewrite after_sub_e32 :
+  x86_flags_sub32 ; x86_if_e
+  = x86_low32 * x86_low32 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_low32_def, x86_if_e_def, x86_flags_sub32_def, sub.is_equal, dup_n.32, copy_assoc)
+rewrite after_sub_ne32 :
+  x86_flags_sub32 ; x86_if_ne
+  = x86_low32 * x86_low32 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_low32_def, x86_flags_sub32_def, sub.is_equal, dup_n.32, copy_assoc)
+rewrite after_sub_s32 :
+  x86_flags_sub32 ; x86_if_s
+  = x86_sub32 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_sub32_def, x86_flags_sub32_def, x86_if_s_def, sub.is_minus, copy_assoc)
+rewrite after_sub_ns32 :
+  x86_flags_sub32 ; x86_if_ns
+  = x86_sub32 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ns_def, x86_sub32_def, x86_flags_sub32_def, sub.is_minus, copy_assoc)
+rewrite after_sub_l32 :
+  x86_flags_sub32 ; x86_if_l
+  = n.32 * id * id ; sub.flags ; del * ask.less by simp(+nodefs, +nobound, x86_if_l_def, x86_flags_sub32_def, copy_assoc)
+  = n.32 * id * id ; some.size * id * id ; sub.flags ; del * ask.less by -size_32
+  = x86_low32 * x86_low32 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_low32_def, sub.is_less, size_32, dup_n.32, copy_assoc)
+rewrite after_sub_ge32 :
+  x86_flags_sub32 ; x86_if_ge
+  = n.32 * id * id ; sub.flags ; del * ask.less ; flag.no by simp(+nodefs, +nobound, x86_not_def, x86_flags_sub32_def, x86_if_ge_def, copy_assoc)
+  = n.32 * id * id ; some.size * id * id ; sub.flags ; del * ask.less ; flag.no by -size_32
+  = x86_low32 * x86_low32 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_low32_def, sub.is_less, size_32, dup_n.32, copy_assoc)
+rewrite after_sub_g32 :
+  x86_flags_sub32 ; x86_if_g
+  = n.32 * id * id ; sub.flags ; del * ask.not.greater ; flag.no by simp(+nodefs, +nobound, x86_not_def, x86_if_g_def, x86_flags_sub32_def, copy_assoc)
+  = n.32 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.greater ; flag.no by -size_32
+  = x86_low32 * x86_low32 ; sw ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_low32_def, sub.is_not.greater, less_twice_not, size_32, dup_n.32, copy_assoc)
+rewrite after_sub_le32 :
+  x86_flags_sub32 ; x86_if_le
+  = n.32 * id * id ; sub.flags ; del * ask.not.greater by simp(+nodefs, +nobound, x86_if_le_def, x86_flags_sub32_def, copy_assoc)
+  = n.32 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.greater by -size_32
+  = x86_low32 * x86_low32 ; sw ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_low32_def, sub.is_not.greater, size_32, dup_n.32, copy_assoc)
+rewrite after_sub_b32 : x86_flags_sub32 ; x86_if_b
+  = n.32 * id * id ; sub.flags ; del * ask.carry by simp(+nodefs, x86_flags_sub32_def, x86_bit_def, x86_not_def, x86_if_b_def)
+  = n.32 * id * id ; some.size * id * id ; sub.flags ; del * ask.carry by -size_32
+  = n.32 * id * id ; some.size * id * id ; plain.two ; lt by sub.is_below
+  = n.32 * id * id ; plain.two ; lt by size_32
+  = (id * n.4294967296 ; mod) * (id * n.4294967296 ; mod) ; lt by simp(+nodefs, dup_n.32, unsigned_32)
+  = x86_low32 * x86_low32 ; x86_below by simp(+nodefs, x86_below_def, x86_not_def, below_32)
+rewrite after_sub_ae32 : x86_flags_sub32 ; x86_if_ae
+  = n.32 * id * id ; sub.flags ; del * ask.carry ; flag.no by simp(+nodefs, x86_flags_sub32_def, x86_bit_def, x86_not_def, x86_if_ae_def)
+  = n.32 * id * id ; some.size * id * id ; sub.flags ; del * ask.carry ; flag.no by -size_32
+  = n.32 * id * id ; some.size * id * id ; plain.two ; lt ; flag.no by sub.is_below
+  = n.32 * id * id ; plain.two ; lt ; flag.no by size_32
+  = (id * n.4294967296 ; mod) * (id * n.4294967296 ; mod) ; lt ; flag.no by simp(+nodefs, dup_n.32, unsigned_32)
+  = x86_low32 * x86_low32 ; x86_below ; x86_not by simp(+nodefs, x86_below_def, x86_not_def, below_32)
+rewrite after_sub_a32 : x86_flags_sub32 ; x86_if_a
+  = n.32 * id * id ; sub.flags ; del * ask.not.above ; flag.no by simp(+nodefs, x86_flags_sub32_def, x86_bit_def, x86_not_def, x86_if_a_def)
+  = n.32 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.above ; flag.no by -size_32
+  = n.32 * id * id ; some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no ; flag.no by sub.is_not.above
+  = n.32 * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no ; flag.no by size_32
+  = (id * n.4294967296 ; mod) * (id * n.4294967296 ; mod) ; sw ; lt ; flag.no ; flag.no by simp(+nodefs, dup_n.32, unsigned_32)
+  = (id * n.4294967296 ; mod) * (id * n.4294967296 ; mod) ; sw ; lt by less_twice_not
+  = x86_low32 * x86_low32 ; sw ; x86_below by simp(+nodefs, x86_below_def, x86_not_def, below_32)
+rewrite after_sub_be32 : x86_flags_sub32 ; x86_if_be
+  = n.32 * id * id ; sub.flags ; del * ask.not.above by simp(+nodefs, x86_flags_sub32_def, x86_bit_def, x86_not_def, x86_if_be_def)
+  = n.32 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.above by -size_32
+  = n.32 * id * id ; some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no by sub.is_not.above
+  = n.32 * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no by size_32
+  = (id * n.4294967296 ; mod) * (id * n.4294967296 ; mod) ; sw ; lt ; flag.no by simp(+nodefs, dup_n.32, unsigned_32)
+  = x86_low32 * x86_low32 ; sw ; x86_below ; x86_not by simp(+nodefs, x86_below_def, x86_not_def, below_32)
+rewrite after_add_e32 :
+  x86_flags_add32 ; x86_if_e
+  = x86_add32 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_flags_add32_def, x86_equal_def, x86_if_e_def, x86_add32_def, add.is_zero, copy_assoc)
+rewrite after_add_ne32 :
+  x86_flags_add32 ; x86_if_ne
+  = x86_add32 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_flags_add32_def, x86_not_def, x86_if_ne_def, x86_equal_def, x86_add32_def, add.is_zero, copy_assoc)
+rewrite after_add_s32 :
+  x86_flags_add32 ; x86_if_s
+  = x86_add32 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_add32_def, x86_add32_def, x86_if_s_def, add.is_minus, copy_assoc)
+rewrite after_add_ns32 :
+  x86_flags_add32 ; x86_if_ns
+  = x86_add32 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_flags_add32_def, x86_not_def, x86_add32_def, x86_if_ns_def, add.is_minus, copy_assoc)
+rewrite after_add_b32 : x86_flags_add32 ; x86_if_b
+  = n.32 * id * id ; add.flags ; del * ask.carry by simp(+nodefs, x86_flags_add32_def, x86_bit_def, x86_not_def, x86_if_b_def)
+  = n.32 * id * id ; some.size * id * id ; add.flags ; del * ask.carry by -size_32
+  = n.32 * id * id ; some.size * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr by add.is_carry
+  = n.32 * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr by size_32
+  = x86_carry32 by simp(+nodefs, dup_n.32, unsigned_32, x86_carry32_def, x86_equal_def, x86_less_def, x86_low32_def, x86_not_def)
+rewrite after_add_ae32 : x86_flags_add32 ; x86_if_ae
+  = n.32 * id * id ; add.flags ; del * ask.carry ; flag.no by simp(+nodefs, x86_flags_add32_def, x86_bit_def, x86_not_def, x86_if_ae_def)
+  = n.32 * id * id ; some.size * id * id ; add.flags ; del * ask.carry ; flag.no by -size_32
+  = n.32 * id * id ; some.size * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr ; flag.no by add.is_carry
+  = n.32 * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr ; flag.no by size_32
+  = x86_carry32 ; x86_not by simp(+nodefs, dup_n.32, unsigned_32, x86_carry32_def, x86_equal_def, x86_less_def, x86_low32_def, x86_not_def)
+rewrite after_adc_e32 :
+  x86_flags_adc32 ; x86_if_e
+  = id * id * x86_bit ; x86_adc32 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_bit_def, x86_adc32_def, x86_flags_adc32_def, x86_if_e_def, x86_add32_def, adc.is_zero, dup_n.32, copy_assoc)
+rewrite after_adc_ne32 :
+  x86_flags_adc32 ; x86_if_ne
+  = id * id * x86_bit ; x86_adc32 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_bit_def, x86_adc32_def, x86_flags_adc32_def, x86_add32_def, adc.is_zero, dup_n.32, copy_assoc)
+rewrite after_adc_s32 :
+  x86_flags_adc32 ; x86_if_s
+  = id * id * x86_bit ; x86_adc32 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_bit_def, x86_adc32_def, x86_flags_adc32_def, x86_if_s_def, x86_add32_def, adc.is_minus, dup_n.32, copy_assoc)
+rewrite after_adc_ns32 :
+  x86_flags_adc32 ; x86_if_ns
+  = id * id * x86_bit ; x86_adc32 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ns_def, x86_bit_def, x86_adc32_def, x86_flags_adc32_def, x86_add32_def, adc.is_minus, dup_n.32, copy_assoc)
+rewrite after_adc_b32 :
+  x86_flags_adc32 ; x86_if_b
+  = n.32 * id * id * (id * n.2 ; mod) ; adc.flags ; del * ask.carry by simp(+nodefs, +nobound, x86_bit_def, x86_flags_adc32_def, x86_if_b_def, copy_assoc)
+  = n.32 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; adc.flags ; del * ask.carry by -size_32
+  = id * id * x86_bit ; x86_carries32 by simp(+nodefs, +nobound, x86_bit_def, x86_carries32_def, adc.is_carry, unsigned_32, size_32, dup_n.32, copy_assoc)
+rewrite after_adc_ae32 :
+  x86_flags_adc32 ; x86_if_ae
+  = n.32 * id * id * (id * n.2 ; mod) ; adc.flags ; del * ask.carry ; flag.no by simp(+nodefs, +nobound, x86_not_def, x86_if_ae_def, x86_bit_def, x86_flags_adc32_def, copy_assoc)
+  = n.32 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; adc.flags ; del * ask.carry ; flag.no by -size_32
+  = id * id * x86_bit ; x86_carries32 ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_bit_def, x86_carries32_def, adc.is_carry, unsigned_32, size_32, dup_n.32, copy_assoc)
+rewrite after_sbb_e32 :
+  x86_flags_sbb32 ; x86_if_e
+  = id * id * x86_bit ; x86_sbb32 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_flags_sbb32_def, x86_equal_def, x86_bit_def, x86_sub32_def, x86_if_e_def, x86_sbb32_def, sbb.is_zero, dup_n.32, copy_assoc)
+rewrite after_sbb_ne32 :
+  x86_flags_sbb32 ; x86_if_ne
+  = id * id * x86_bit ; x86_sbb32 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_flags_sbb32_def, x86_equal_def, x86_if_ne_def, x86_bit_def, x86_sub32_def, x86_sbb32_def, sbb.is_zero, dup_n.32, copy_assoc)
+rewrite after_sbb_s32 :
+  x86_flags_sbb32 ; x86_if_s
+  = id * id * x86_bit ; x86_sbb32 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_sbb32_def, x86_bit_def, x86_sub32_def, x86_if_s_def, x86_sbb32_def, sbb.is_minus, dup_n.32, copy_assoc)
+rewrite after_sbb_ns32 :
+  x86_flags_sbb32 ; x86_if_ns
+  = id * id * x86_bit ; x86_sbb32 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_flags_sbb32_def, x86_if_ns_def, x86_bit_def, x86_sub32_def, x86_sbb32_def, sbb.is_minus, dup_n.32, copy_assoc)
+rewrite after_sbb_b32 : x86_flags_sbb32 ; x86_if_b
+  = n.32 * id * id * (id * n.2 ; mod) ; sbb.flags ; del * ask.carry by simp(+nodefs, x86_flags_sbb32_def, x86_bit_def, x86_not_def, x86_if_b_def)
+  = n.32 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; sbb.flags ; del * ask.carry by -size_32
+  = n.32 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; plain.two * id ; id * add ; lt by sbb.is_below
+  = n.32 * id * id * (id * n.2 ; mod) ; plain.two * id ; id * add ; lt by size_32
+  = id * id * x86_bit ; x86_borrows32 by simp(+nodefs, dup_n.32, unsigned_32, x86_bit_def, x86_borrows32_def, x86_equal_def, x86_less_def, x86_low32_def, x86_not_def)
+rewrite after_sbb_ae32 : x86_flags_sbb32 ; x86_if_ae
+  = n.32 * id * id * (id * n.2 ; mod) ; sbb.flags ; del * ask.carry ; flag.no by simp(+nodefs, x86_flags_sbb32_def, x86_bit_def, x86_not_def, x86_if_ae_def)
+  = n.32 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; sbb.flags ; del * ask.carry ; flag.no by -size_32
+  = n.32 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; plain.two * id ; id * add ; lt ; flag.no by sbb.is_below
+  = n.32 * id * id * (id * n.2 ; mod) ; plain.two * id ; id * add ; lt ; flag.no by size_32
+  = id * id * x86_bit ; x86_borrows32 ; x86_not by simp(+nodefs, dup_n.32, unsigned_32, x86_bit_def, x86_borrows32_def, x86_equal_def, x86_less_def, x86_low32_def, x86_not_def)
+rewrite after_same_e32 :
+  x86_flags_same32 ; x86_if_e
+  = x86_low32 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_flags_same32_def, x86_equal_def, x86_low32_def, x86_if_e_def, same.is_zero, copy_assoc)
+rewrite after_shift_e32 :
+  x86_flags_shift32 ; x86_if_e
+  = x86_low32 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_flags_same32_def, x86_equal_def, x86_if_e_def, x86_low32_def, x86_flags_shift32_def, x86_only_zero_sign_def, x86_undefined_def, ask.zero_def, same.is_zero, snd_cons, del_n0, copy_assoc)
+rewrite after_same_ne32 :
+  x86_flags_same32 ; x86_if_ne
+  = x86_low32 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_flags_same32_def, x86_not_def, x86_equal_def, x86_if_ne_def, x86_low32_def, same.is_zero, copy_assoc)
+rewrite after_shift_ne32 :
+  x86_flags_shift32 ; x86_if_ne
+  = x86_low32 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_flags_same32_def, x86_not_def, x86_equal_def, x86_if_ne_def, x86_low32_def, x86_flags_shift32_def, x86_only_zero_sign_def, x86_undefined_def, ask.zero_def, same.is_zero, snd_cons, del_n0, copy_assoc)
+rewrite after_same_s32 :
+  x86_flags_same32 ; x86_if_s
+  = x86_low32 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_same32_def, x86_low32_def, x86_if_s_def, same.is_minus, copy_assoc)
+rewrite after_shift_s32 :
+  x86_flags_shift32 ; x86_if_s
+  = x86_low32 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_same32_def, ask.minus_def, x86_low32_def, x86_if_s_def, x86_flags_shift32_def, x86_only_zero_sign_def, x86_undefined_def, snd_cons, del_n0, same.is_minus, copy_assoc)
+rewrite after_same_ns32 :
+  x86_flags_same32 ; x86_if_ns
+  = x86_low32 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_flags_same32_def, x86_not_def, x86_if_ns_def, x86_low32_def, same.is_minus, copy_assoc)
+rewrite after_shift_ns32 :
+  x86_flags_shift32 ; x86_if_ns
+  = x86_low32 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_flags_same32_def, x86_not_def, ask.minus_def, x86_if_ns_def, x86_low32_def, x86_flags_shift32_def, x86_only_zero_sign_def, x86_undefined_def, snd_cons, del_n0, same.is_minus, copy_assoc)
+rewrite after_same_l32 :
+  x86_flags_same32 ; x86_if_l
+  = x86_low32 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_same32_def, x86_if_l_def, x86_low32_def, same.is_less, copy_assoc)
+rewrite after_same_ge32 :
+  x86_flags_same32 ; x86_if_ge
+  = x86_low32 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_flags_same32_def, x86_not_def, x86_if_ge_def, x86_low32_def, same.is_less, copy_assoc)
+rewrite after_same_g32 :
+  x86_flags_same32 ; x86_if_g
+  = x86_low32 * n.0 ; sw ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_same32_def, x86_not_def, x86_low32_def, x86_if_g_def, same.is_not.greater, less_twice_not, copy_assoc)
+rewrite after_same_le32 :
+  x86_flags_same32 ; x86_if_le
+  = x86_low32 * n.0 ; sw ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_if_le_def, x86_flags_same32_def, x86_less_def, x86_not_def, x86_low32_def, same.is_not.greater, copy_assoc)
+rewrite after_same_b32 :
+  x86_flags_same32 ; x86_if_b
+  = del ; n.0 by simp(+nodefs, +nobound, x86_if_b_def, x86_flags_same32_def, same.is_carry, drop_n.32, copy_assoc)
+rewrite after_same_ae32 :
+  x86_flags_same32 ; x86_if_ae
+  = del ; n.1 by simp(+nodefs, +nobound, x86_flags_same32_def, x86_not_def, x86_if_ae_def, same.is_carry, fact.eq_0_0, drop_n.32, copy_assoc)
+rewrite after_same_a32 :
+  x86_flags_same32 ; x86_if_a
+  = x86_low32 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_flags_same32_def, x86_not_def, x86_equal_def, x86_if_a_def, x86_low32_def, same.is_not.above, copy_assoc)
+rewrite after_same_be32 :
+  x86_flags_same32 ; x86_if_be
+  = x86_low32 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_flags_same32_def, x86_equal_def, x86_low32_def, x86_if_be_def, same.is_not.above, copy_assoc)
+rewrite after_sub_e64 :
+  x86_flags_sub64 ; x86_if_e
+  = x86_low64 * x86_low64 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_flags_sub64_def, x86_if_e_def, x86_low64_def, sub.is_equal, dup_n.64, copy_assoc)
+rewrite after_sub_ne64 :
+  x86_flags_sub64 ; x86_if_ne
+  = x86_low64 * x86_low64 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_flags_sub64_def, x86_low64_def, sub.is_equal, dup_n.64, copy_assoc)
+rewrite after_sub_s64 :
+  x86_flags_sub64 ; x86_if_s
+  = x86_sub64 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_sub64_def, x86_if_s_def, x86_sub64_def, sub.is_minus, copy_assoc)
+rewrite after_sub_ns64 :
+  x86_flags_sub64 ; x86_if_ns
+  = x86_sub64 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ns_def, x86_flags_sub64_def, x86_sub64_def, sub.is_minus, copy_assoc)
+rewrite after_sub_l64 : x86_flags_sub64 ; x86_if_l
+  = n.64 * id * id ; sub.flags ; del * ask.less by simp(+nodefs, x86_flags_sub64_def, x86_bit_def, x86_not_def, x86_if_l_def)
+  = n.64 * id * id ; some.size * id * id ; sub.flags ; del * ask.less by -size_64
+  = n.64 * id * id ; some.size * id * id ; signed.two ; lt by sub.is_less
+  = n.64 * id * id ; signed.two ; lt by size_64
+  = x86_low64 * x86_low64 ; x86_less by simp(+nodefs, dup_n.64, unsigned_64, x86_equal_def, x86_less_def, x86_low64_def, x86_not_def)
+rewrite after_sub_ge64 : x86_flags_sub64 ; x86_if_ge
+  = n.64 * id * id ; sub.flags ; del * ask.less ; flag.no by simp(+nodefs, x86_flags_sub64_def, x86_bit_def, x86_not_def, x86_if_ge_def)
+  = n.64 * id * id ; some.size * id * id ; sub.flags ; del * ask.less ; flag.no by -size_64
+  = n.64 * id * id ; some.size * id * id ; signed.two ; lt ; flag.no by sub.is_less
+  = n.64 * id * id ; signed.two ; lt ; flag.no by size_64
+  = x86_low64 * x86_low64 ; x86_less ; x86_not by simp(+nodefs, dup_n.64, unsigned_64, x86_equal_def, x86_less_def, x86_low64_def, x86_not_def)
+rewrite after_sub_g64 :
+  x86_flags_sub64 ; x86_if_g
+  = n.64 * id * id ; sub.flags ; del * ask.not.greater ; flag.no by simp(+nodefs, +nobound, x86_not_def, x86_if_g_def, x86_flags_sub64_def, copy_assoc)
+  = n.64 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.greater ; flag.no by -size_64
+  = x86_low64 * x86_low64 ; sw ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_low64_def, sub.is_not.greater, size_64, less_twice_not, dup_n.64, copy_assoc)
+rewrite after_sub_le64 :
+  x86_flags_sub64 ; x86_if_le
+  = n.64 * id * id ; sub.flags ; del * ask.not.greater by simp(+nodefs, +nobound, x86_if_le_def, x86_flags_sub64_def, copy_assoc)
+  = n.64 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.greater by -size_64
+  = x86_low64 * x86_low64 ; sw ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_low64_def, sub.is_not.greater, size_64, dup_n.64, copy_assoc)
+rewrite after_sub_b64 : x86_flags_sub64 ; x86_if_b
+  = n.64 * id * id ; sub.flags ; del * ask.carry by simp(+nodefs, x86_flags_sub64_def, x86_bit_def, x86_not_def, x86_if_b_def)
+  = n.64 * id * id ; some.size * id * id ; sub.flags ; del * ask.carry by -size_64
+  = n.64 * id * id ; some.size * id * id ; plain.two ; lt by sub.is_below
+  = n.64 * id * id ; plain.two ; lt by size_64
+  = (id * n.18446744073709551616 ; mod) * (id * n.18446744073709551616 ; mod) ; lt by simp(+nodefs, dup_n.64, unsigned_64)
+  = x86_below by simp(+nodefs, x86_below_def, x86_not_def, x86_below_def)
+rewrite after_sub_ae64 : x86_flags_sub64 ; x86_if_ae
+  = n.64 * id * id ; sub.flags ; del * ask.carry ; flag.no by simp(+nodefs, x86_flags_sub64_def, x86_bit_def, x86_not_def, x86_if_ae_def)
+  = n.64 * id * id ; some.size * id * id ; sub.flags ; del * ask.carry ; flag.no by -size_64
+  = n.64 * id * id ; some.size * id * id ; plain.two ; lt ; flag.no by sub.is_below
+  = n.64 * id * id ; plain.two ; lt ; flag.no by size_64
+  = (id * n.18446744073709551616 ; mod) * (id * n.18446744073709551616 ; mod) ; lt ; flag.no by simp(+nodefs, dup_n.64, unsigned_64)
+  = x86_below ; x86_not by simp(+nodefs, x86_below_def, x86_not_def, x86_below_def)
+rewrite after_sub_a64 : x86_flags_sub64 ; x86_if_a
+  = n.64 * id * id ; sub.flags ; del * ask.not.above ; flag.no by simp(+nodefs, x86_flags_sub64_def, x86_bit_def, x86_not_def, x86_if_a_def)
+  = n.64 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.above ; flag.no by -size_64
+  = n.64 * id * id ; some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no ; flag.no by sub.is_not.above
+  = n.64 * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no ; flag.no by size_64
+  = (id * n.18446744073709551616 ; mod) * (id * n.18446744073709551616 ; mod) ; sw ; lt ; flag.no ; flag.no by simp(+nodefs, dup_n.64, unsigned_64)
+  = (id * n.18446744073709551616 ; mod) * (id * n.18446744073709551616 ; mod) ; sw ; lt by less_twice_not
+  = sw ; x86_below by simp(+nodefs, x86_below_def, x86_not_def, x86_below_def)
+rewrite after_sub_be64 : x86_flags_sub64 ; x86_if_be
+  = n.64 * id * id ; sub.flags ; del * ask.not.above by simp(+nodefs, x86_flags_sub64_def, x86_bit_def, x86_not_def, x86_if_be_def)
+  = n.64 * id * id ; some.size * id * id ; sub.flags ; del * ask.not.above by -size_64
+  = n.64 * id * id ; some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no by sub.is_not.above
+  = n.64 * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no by size_64
+  = (id * n.18446744073709551616 ; mod) * (id * n.18446744073709551616 ; mod) ; sw ; lt ; flag.no by simp(+nodefs, dup_n.64, unsigned_64)
+  = sw ; x86_below ; x86_not by simp(+nodefs, x86_below_def, x86_not_def, x86_below_def)
+rewrite after_add_e64 :
+  x86_flags_add64 ; x86_if_e
+  = x86_add64 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_flags_add64_def, x86_if_e_def, x86_add64_def, add.is_zero, copy_assoc)
+rewrite after_add_ne64 :
+  x86_flags_add64 ; x86_if_ne
+  = x86_add64 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_if_ne_def, x86_equal_def, x86_flags_add64_def, x86_add64_def, add.is_zero, copy_assoc)
+rewrite after_add_s64 :
+  x86_flags_add64 ; x86_if_s
+  = x86_add64 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_add64_def, x86_add64_def, x86_if_s_def, add.is_minus, copy_assoc)
+rewrite after_add_ns64 :
+  x86_flags_add64 ; x86_if_ns
+  = x86_add64 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ns_def, x86_flags_add64_def, x86_add64_def, add.is_minus, copy_assoc)
+rewrite after_add_b64 : x86_flags_add64 ; x86_if_b
+  = n.64 * id * id ; add.flags ; del * ask.carry by simp(+nodefs, x86_flags_add64_def, x86_bit_def, x86_not_def, x86_if_b_def)
+  = n.64 * id * id ; some.size * id * id ; add.flags ; del * ask.carry by -size_64
+  = n.64 * id * id ; some.size * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr by add.is_carry
+  = n.64 * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr by size_64
+  = x86_carry64 by simp(+nodefs, dup_n.64, unsigned_64, x86_carry64_def, x86_equal_def, x86_less_def, x86_low64_def, x86_not_def)
+rewrite after_add_ae64 : x86_flags_add64 ; x86_if_ae
+  = n.64 * id * id ; add.flags ; del * ask.carry ; flag.no by simp(+nodefs, x86_flags_add64_def, x86_bit_def, x86_not_def, x86_if_ae_def)
+  = n.64 * id * id ; some.size * id * id ; add.flags ; del * ask.carry ; flag.no by -size_64
+  = n.64 * id * id ; some.size * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr ; flag.no by add.is_carry
+  = n.64 * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr ; flag.no by size_64
+  = x86_carry64 ; x86_not by simp(+nodefs, dup_n.64, unsigned_64, x86_carry64_def, x86_equal_def, x86_less_def, x86_low64_def, x86_not_def)
+rewrite after_adc_e64 :
+  x86_flags_adc64 ; x86_if_e
+  = id * id * x86_bit ; x86_adc64 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_flags_adc64_def, x86_bit_def, x86_if_e_def, x86_add64_def, x86_adc64_def, adc.is_zero, dup_n.64, copy_assoc)
+rewrite after_adc_ne64 :
+  x86_flags_adc64 ; x86_if_ne
+  = id * id * x86_bit ; x86_adc64 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_bit_def, x86_flags_adc64_def, x86_add64_def, x86_adc64_def, adc.is_zero, dup_n.64, copy_assoc)
+rewrite after_adc_s64 :
+  x86_flags_adc64 ; x86_if_s
+  = id * id * x86_bit ; x86_adc64 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_adc64_def, x86_bit_def, x86_add64_def, x86_if_s_def, x86_adc64_def, adc.is_minus, dup_n.64, copy_assoc)
+rewrite after_adc_ns64 :
+  x86_flags_adc64 ; x86_if_ns
+  = id * id * x86_bit ; x86_adc64 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ns_def, x86_flags_adc64_def, x86_bit_def, x86_add64_def, x86_adc64_def, adc.is_minus, dup_n.64, copy_assoc)
+rewrite after_adc_b64 :
+  x86_flags_adc64 ; x86_if_b
+  = n.64 * id * id * (id * n.2 ; mod) ; adc.flags ; del * ask.carry by simp(+nodefs, +nobound, x86_bit_def, x86_flags_adc64_def, x86_if_b_def, copy_assoc)
+  = n.64 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; adc.flags ; del * ask.carry by -size_64
+  = id * id * x86_bit ; x86_carries64 by simp(+nodefs, +nobound, x86_bit_def, x86_carries64_def, adc.is_carry, unsigned_64, size_64, dup_n.64, copy_assoc)
+rewrite after_adc_ae64 :
+  x86_flags_adc64 ; x86_if_ae
+  = n.64 * id * id * (id * n.2 ; mod) ; adc.flags ; del * ask.carry ; flag.no by simp(+nodefs, +nobound, x86_not_def, x86_if_ae_def, x86_flags_adc64_def, x86_bit_def, copy_assoc)
+  = n.64 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; adc.flags ; del * ask.carry ; flag.no by -size_64
+  = id * id * x86_bit ; x86_carries64 ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_bit_def, x86_carries64_def, adc.is_carry, unsigned_64, size_64, dup_n.64, copy_assoc)
+rewrite after_sbb_e64 :
+  x86_flags_sbb64 ; x86_if_e
+  = id * id * x86_bit ; x86_sbb64 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_bit_def, x86_if_e_def, x86_sbb64_def, x86_sub64_def, x86_flags_sbb64_def, sbb.is_zero, dup_n.64, copy_assoc)
+rewrite after_sbb_ne64 :
+  x86_flags_sbb64 ; x86_if_ne
+  = id * id * x86_bit ; x86_sbb64 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_bit_def, x86_sbb64_def, x86_sub64_def, x86_flags_sbb64_def, sbb.is_zero, dup_n.64, copy_assoc)
+rewrite after_sbb_s64 :
+  x86_flags_sbb64 ; x86_if_s
+  = id * id * x86_bit ; x86_sbb64 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_bit_def, x86_sbb64_def, x86_if_s_def, x86_sub64_def, x86_flags_sbb64_def, sbb.is_minus, dup_n.64, copy_assoc)
+rewrite after_sbb_ns64 :
+  x86_flags_sbb64 ; x86_if_ns
+  = id * id * x86_bit ; x86_sbb64 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ns_def, x86_bit_def, x86_sbb64_def, x86_sub64_def, x86_flags_sbb64_def, sbb.is_minus, dup_n.64, copy_assoc)
+rewrite after_sbb_b64 : x86_flags_sbb64 ; x86_if_b
+  = n.64 * id * id * (id * n.2 ; mod) ; sbb.flags ; del * ask.carry by simp(+nodefs, x86_flags_sbb64_def, x86_bit_def, x86_not_def, x86_if_b_def)
+  = n.64 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; sbb.flags ; del * ask.carry by -size_64
+  = n.64 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; plain.two * id ; id * add ; lt by sbb.is_below
+  = n.64 * id * id * (id * n.2 ; mod) ; plain.two * id ; id * add ; lt by size_64
+  = id * id * x86_bit ; x86_borrows64 by simp(+nodefs, dup_n.64, unsigned_64, x86_bit_def, x86_borrows64_def, x86_equal_def, x86_less_def, x86_low64_def, x86_not_def)
+rewrite after_sbb_ae64 : x86_flags_sbb64 ; x86_if_ae
+  = n.64 * id * id * (id * n.2 ; mod) ; sbb.flags ; del * ask.carry ; flag.no by simp(+nodefs, x86_flags_sbb64_def, x86_bit_def, x86_not_def, x86_if_ae_def)
+  = n.64 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; sbb.flags ; del * ask.carry ; flag.no by -size_64
+  = n.64 * id * id * (id * n.2 ; mod) ; some.size * id * id * id ; plain.two * id ; id * add ; lt ; flag.no by sbb.is_below
+  = n.64 * id * id * (id * n.2 ; mod) ; plain.two * id ; id * add ; lt ; flag.no by size_64
+  = id * id * x86_bit ; x86_borrows64 ; x86_not by simp(+nodefs, dup_n.64, unsigned_64, x86_bit_def, x86_borrows64_def, x86_equal_def, x86_less_def, x86_low64_def, x86_not_def)
+rewrite after_same_e64 :
+  x86_flags_same64 ; x86_if_e
+  = x86_low64 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_if_e_def, x86_low64_def, x86_flags_same64_def, same.is_zero, copy_assoc)
+rewrite after_shift_e64 :
+  x86_flags_shift64 ; x86_if_e
+  = x86_low64 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_if_e_def, x86_flags_same64_def, x86_only_zero_sign_def, x86_undefined_def, x86_low64_def, x86_flags_shift64_def, ask.zero_def, same.is_zero, snd_cons, del_n0, copy_assoc)
+rewrite after_same_ne64 :
+  x86_flags_same64 ; x86_if_ne
+  = x86_low64 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_low64_def, x86_flags_same64_def, same.is_zero, copy_assoc)
+rewrite after_shift_ne64 :
+  x86_flags_shift64 ; x86_if_ne
+  = x86_low64 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_ne_def, x86_flags_same64_def, x86_only_zero_sign_def, x86_undefined_def, x86_low64_def, x86_flags_shift64_def, ask.zero_def, same.is_zero, snd_cons, del_n0, copy_assoc)
+rewrite after_same_s64 :
+  x86_flags_same64 ; x86_if_s
+  = x86_low64 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_flags_same64_def, x86_low64_def, x86_if_s_def, same.is_minus, copy_assoc)
+rewrite after_shift_s64 :
+  x86_flags_shift64 ; x86_if_s
+  = x86_low64 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, ask.minus_def, x86_if_s_def, x86_flags_same64_def, x86_only_zero_sign_def, x86_undefined_def, x86_low64_def, x86_flags_shift64_def, snd_cons, del_n0, same.is_minus, copy_assoc)
+rewrite after_same_ns64 :
+  x86_flags_same64 ; x86_if_ns
+  = x86_low64 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ns_def, x86_low64_def, x86_flags_same64_def, same.is_minus, copy_assoc)
+rewrite after_shift_ns64 :
+  x86_flags_shift64 ; x86_if_ns
+  = x86_low64 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, ask.minus_def, x86_if_ns_def, x86_flags_same64_def, x86_only_zero_sign_def, x86_undefined_def, x86_low64_def, x86_flags_shift64_def, snd_cons, del_n0, same.is_minus, copy_assoc)
+rewrite after_same_l64 :
+  x86_flags_same64 ; x86_if_l
+  = x86_low64 * n.0 ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_if_l_def, x86_low64_def, x86_flags_same64_def, same.is_less, copy_assoc)
+rewrite after_same_ge64 :
+  x86_flags_same64 ; x86_if_ge
+  = x86_low64 * n.0 ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_if_ge_def, x86_low64_def, x86_flags_same64_def, same.is_less, copy_assoc)
+rewrite after_same_g64 :
+  x86_flags_same64 ; x86_if_g
+  = x86_low64 * n.0 ; sw ; x86_less by simp(+nodefs, +nobound, x86_less_def, x86_not_def, x86_flags_same64_def, x86_if_g_def, x86_low64_def, same.is_not.greater, less_twice_not, copy_assoc)
+rewrite after_same_le64 :
+  x86_flags_same64 ; x86_if_le
+  = x86_low64 * n.0 ; sw ; x86_less ; x86_not by simp(+nodefs, +nobound, x86_if_le_def, x86_less_def, x86_not_def, x86_low64_def, x86_flags_same64_def, same.is_not.greater, copy_assoc)
+rewrite after_same_b64 :
+  x86_flags_same64 ; x86_if_b
+  = del ; n.0 by simp(+nodefs, +nobound, x86_if_b_def, x86_flags_same64_def, same.is_carry, drop_n.64, copy_assoc)
+rewrite after_same_ae64 :
+  x86_flags_same64 ; x86_if_ae
+  = del ; n.1 by simp(+nodefs, +nobound, x86_not_def, x86_if_ae_def, x86_flags_same64_def, same.is_carry, fact.eq_0_0, drop_n.64, copy_assoc)
+rewrite after_same_a64 :
+  x86_flags_same64 ; x86_if_a
+  = x86_low64 * n.0 ; x86_equal ; x86_not by simp(+nodefs, +nobound, x86_not_def, x86_equal_def, x86_if_a_def, x86_low64_def, x86_flags_same64_def, same.is_not.above, copy_assoc)
+rewrite after_same_be64 :
+  x86_flags_same64 ; x86_if_be
+  = x86_low64 * n.0 ; x86_equal by simp(+nodefs, +nobound, x86_equal_def, x86_flags_same64_def, x86_low64_def, x86_if_be_def, same.is_not.above, copy_assoc)
+rewrite after_zero_e : x86_flags_zero ; x86_if_e
+  = id * n.0 ; x86_equal by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_flags_zero_def, x86_if_e_def, x86_not_def, x86_undefined_def)
+rewrite after_zero_ne : x86_flags_zero ; x86_if_ne
+  = id * n.0 ; x86_equal ; x86_not by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_flags_zero_def, x86_if_ne_def, x86_not_def, x86_undefined_def)
+rewrite after_bit_b : x86_flags_bit ; x86_if_b
+  = id by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_flags_bit_def, x86_if_b_def, x86_not_def, x86_undefined_def)
+rewrite after_bit_ae : x86_flags_bit ; x86_if_ae
+  = x86_not by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_flags_bit_def, x86_if_ae_def, x86_not_def, x86_undefined_def)
+rewrite bit_below : x86_below ; x86_bit
+  = x86_below by simp(+nodefs, x86_below_def, x86_bit_def, x86_below_def, lt_mod_2, eq_mod_2)
+rewrite bit_below32 : x86_below32 ; x86_bit
+  = x86_below32 by simp(+nodefs, x86_below32_def, x86_bit_def, x86_below_def, lt_mod_2, eq_mod_2)
+rewrite bit_carry32 :
+  x86_carry32 ; x86_bit
+  = n.32 * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr * n.2 ; mod by simp(+nodefs, +nobound, x86_carry32_def, x86_bit_def, unsigned_32, dup_n.32, copy_assoc)
+  = n.32 * id * id ; some.size * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr * n.2 ; mod by -size_32
+  = x86_carry32 by simp(+nodefs, +nobound, x86_carry32_def, add.carry_bit, unsigned_32, size_32, dup_n.32, copy_assoc)
+rewrite bit_carry64 :
+  x86_carry64 ; x86_bit
+  = n.64 * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr * n.2 ; mod by simp(+nodefs, +nobound, x86_bit_def, x86_carry64_def, unsigned_64, dup_n.64, copy_assoc)
+  = n.64 * id * id ; some.size * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr * n.2 ; mod by -size_64
+  = x86_carry64 by simp(+nodefs, +nobound, x86_carry64_def, unsigned_64, add.carry_bit, size_64, dup_n.64, copy_assoc)
+rewrite bit_borrows64 : x86_borrows64 ; x86_bit
+  = x86_borrows64 by simp(+nodefs, x86_borrows64_def, x86_bit_def, x86_below_def, lt_mod_2, eq_mod_2)
+rewrite bit_bt64 : x86_bt64 ; x86_bit
+  = unsigned64 * (id * n.64 ; mod) ; shr ; id * n.2 ; id * copy ; mod * id ; mod by simp(+nodefs, x86_bt64_def, x86_bit_def, copy_n2)
+  = x86_bt64 by simp(+nodefs, mod_twice, x86_bt64_def)
+rewrite bit_equal : x86_equal ; x86_bit
+  = x86_equal by simp(+nodefs, x86_equal_def, x86_bit_def, x86_below_def, lt_mod_2, eq_mod_2)
+rewrite bit_less : x86_less ; x86_bit
+  = x86_less by simp(+nodefs, x86_less_def, x86_bit_def, x86_below_def, lt_mod_2, eq_mod_2)
+rewrite low_below32 :
+  x86_below32
+  = x86_low32 * x86_low32 ; x86_below by simp(+nodefs, +nobound, x86_zero32_def, x86_below32_def, x86_below_def, plain_wide_32_64, -below_32, copy_assoc)
+rewrite kept_e : x86_keep_carry ; x86_if_e
+  = x86_if_e * del by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_e_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+rewrite no_carry_e : x86_no_carry ; x86_if_e
+  = x86_if_e by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_e_def, x86_no_carry_def, x86_not_def, x86_undefined_def)
+rewrite kept_ne : x86_keep_carry ; x86_if_ne
+  = x86_if_ne * del by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_ne_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+rewrite no_carry_ne : x86_no_carry ; x86_if_ne
+  = x86_if_ne by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_ne_def, x86_no_carry_def, x86_not_def, x86_undefined_def)
+rewrite kept_s : x86_keep_carry ; x86_if_s
+  = x86_if_s * del by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_s_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+rewrite no_carry_s : x86_no_carry ; x86_if_s
+  = x86_if_s by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_s_def, x86_no_carry_def, x86_not_def, x86_undefined_def)
+rewrite kept_ns : x86_keep_carry ; x86_if_ns
+  = x86_if_ns * del by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_ns_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+rewrite no_carry_ns : x86_no_carry ; x86_if_ns
+  = x86_if_ns by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_ns_def, x86_no_carry_def, x86_not_def, x86_undefined_def)
+rewrite kept_l :
+  x86_keep_carry ; x86_if_l
+  = copy.crossed * del ; sw ; ((snd ; snd) ; snd) * fst ; flag.changed by simp(+nodefs, +nobound, x86_keep_carry_def, x86_if_l_def, ask.minus_def, ask.over_def, ask.less_def, copy_del_r, copy_del_l, snd_cons, del_cons, del_snd, copy.crossed_is, del_fst, fst_cons, copy_fst, copy_cons, copy_snd, copy_assoc)
+  = x86_if_l * del by simp(+nodefs, +nobound, x86_keep_carry_def, copy.crossed_def, x86_if_l_def, ask.minus_def, ask.over_def, ask.less_def, copy_del_r, copy_del_l, snd_cons, del_cons, del_snd, fst_cons, del_fst, copy_fst, copy_cons, copy_snd, copy_assoc)
+rewrite no_carry_l :
+  x86_no_carry ; x86_if_l
+  = copy.crossed ; sw ; ((snd ; snd) ; snd) * fst ; flag.changed by simp(+nodefs, +nobound, x86_undefined_def, x86_if_l_def, x86_no_carry_def, ask.minus_def, ask.over_def, ask.less_def, copy_del_r, copy_del_l, snd_cons, del_cons, del_snd, copy.crossed_is, del_n0, fst_cons, del_fst, copy_fst, copy_cons, copy_snd, copy_n0, copy_assoc)
+  = x86_if_l by simp(+nodefs, +nobound, copy.crossed_def, x86_undefined_def, x86_if_l_def, x86_no_carry_def, ask.minus_def, ask.over_def, ask.less_def, copy_del_r, copy_del_l, snd_cons, del_cons, del_snd, del_n0, del_fst, fst_cons, copy_fst, copy_cons, copy_snd, copy_n0, copy_assoc)
+rewrite kept_ge :
+  x86_keep_carry ; x86_if_ge
+  = copy.crossed * del ; sw ; (((snd ; snd) ; snd) * fst ; flag.changed) * n.0 ; eq by simp(+nodefs, +nobound, x86_not_def, x86_keep_carry_def, ask.minus_def, ask.over_def, x86_if_ge_def, ask.less_def, copy_del_r, copy_del_l, snd_cons, del_cons, del_snd, copy.crossed_is, del_fst, fst_cons, copy_fst, copy_cons, copy_snd, copy_assoc)
+  = x86_if_ge * del by simp(+nodefs, +nobound, x86_not_def, x86_keep_carry_def, copy.crossed_def, ask.minus_def, ask.over_def, x86_if_ge_def, ask.less_def, copy_del_r, copy_del_l, snd_cons, del_cons, del_snd, fst_cons, del_fst, copy_fst, copy_cons, copy_snd, copy_assoc)
+rewrite no_carry_ge :
+  x86_no_carry ; x86_if_ge
+  = copy.crossed ; sw ; (((snd ; snd) ; snd) * fst ; flag.changed) * n.0 ; eq by simp(+nodefs, +nobound, x86_not_def, x86_undefined_def, x86_no_carry_def, ask.minus_def, ask.over_def, x86_if_ge_def, ask.less_def, copy_del_r, copy_del_l, snd_cons, del_cons, del_snd, copy.crossed_is, del_n0, fst_cons, del_fst, copy_fst, copy_cons, copy_snd, copy_n0, copy_assoc)
+  = x86_if_ge by simp(+nodefs, +nobound, x86_not_def, copy.crossed_def, x86_undefined_def, x86_no_carry_def, ask.minus_def, ask.over_def, x86_if_ge_def, ask.less_def, copy_del_r, copy_del_l, snd_cons, del_cons, del_snd, del_n0, del_fst, fst_cons, copy_fst, copy_cons, copy_snd, copy_n0, copy_assoc)
+rewrite kept_g : x86_keep_carry ; x86_if_g
+  = (((copy ; id * copy) ; fst * (snd ; snd ; fst) * (snd ; snd ; snd) ; sw[1, 2, 0] ; id * flag.changed ; flag.or) ; flag.no) * del by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_assoc, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_g_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+  = (((copy ; id * copy) ; (snd ; snd ; fst) * (snd ; snd ; snd) * fst ; id * id * id ; id * flag.changed ; flag.or) ; flag.no) * del by -turn_copies_end_2
+  = x86_if_g * del by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_assoc, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_g_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+rewrite no_carry_g : x86_no_carry ; x86_if_g
+  = (((copy ; id * copy) ; fst * (snd ; snd ; fst) * (snd ; snd ; snd) ; sw[1, 2, 0] ; id * flag.changed ; flag.or) ; flag.no) by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_assoc, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_g_def, x86_no_carry_def, x86_not_def, x86_undefined_def)
+  = (((copy ; id * copy) ; (snd ; snd ; fst) * (snd ; snd ; snd) * fst ; id * id * id ; id * flag.changed ; flag.or) ; flag.no) by -turn_copies_end_2
+  = x86_if_g by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_assoc, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_g_def, x86_no_carry_def, x86_not_def, x86_undefined_def)
+rewrite kept_le : x86_keep_carry ; x86_if_le
+  = ((copy ; id * copy) ; fst * (snd ; snd ; fst) * (snd ; snd ; snd) ; sw[1, 2, 0] ; id * flag.changed ; flag.or) * del by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_assoc, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_le_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+  = ((copy ; id * copy) ; (snd ; snd ; fst) * (snd ; snd ; snd) * fst ; id * id * id ; id * flag.changed ; flag.or) * del by -turn_copies_end_2
+  = x86_if_le * del by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_assoc, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_le_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+rewrite no_carry_le : x86_no_carry ; x86_if_le
+  = ((copy ; id * copy) ; fst * (snd ; snd ; fst) * (snd ; snd ; snd) ; sw[1, 2, 0] ; id * flag.changed ; flag.or) by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_assoc, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_le_def, x86_no_carry_def, x86_not_def, x86_undefined_def)
+  = ((copy ; id * copy) ; (snd ; snd ; fst) * (snd ; snd ; snd) * fst ; id * id * id ; id * flag.changed ; flag.or) by -turn_copies_end_2
+  = x86_if_le by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_assoc, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_le_def, x86_no_carry_def, x86_not_def, x86_undefined_def)
+rewrite kept_b : x86_keep_carry ; x86_if_b
+  = del * x86_if_b by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_b_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+rewrite kept_ae : x86_keep_carry ; x86_if_ae
+  = del * x86_if_ae by simp(+nodefs, ask.carry_def, ask.less_def, ask.minus_def, ask.not.above_def, ask.not.greater_def, ask.over_def, ask.zero_def, copy_cons, copy_del_l, copy_del_r, copy_fst, copy_n0, copy_snd, del_cons, del_fst, del_n0, del_snd, fst_cons, snd_cons, x86_equal_def, x86_if_ae_def, x86_keep_carry_def, x86_not_def, x86_undefined_def)
+rewrite share_flags_sub8 :
+  x86_flags_sub8 ; copy
+  = copy * copy ; id * sw * id ; x86_flags_sub8 * x86_flags_sub8 by simp(+nodefs, +nobound, x86_flags_sub8_def, dup_n.8, copy_sub.flags, copy_assoc)
+rewrite share_flags_add8 :
+  x86_flags_add8 ; copy
+  = copy * copy ; id * sw * id ; x86_flags_add8 * x86_flags_add8 by simp(+nodefs, +nobound, x86_flags_add8_def, dup_n.8, copy_add.flags, copy_assoc)
+rewrite share_flags_same8 :
+  x86_flags_same8 ; copy
+  = copy ; x86_flags_same8 * x86_flags_same8 by simp(+nodefs, +nobound, x86_flags_same8_def, copy_same.flags, dup_n.8, copy_assoc)
+rewrite share_flags_shift8 :
+  x86_flags_shift8 ; copy
+  = copy ; x86_flags_shift8 * x86_flags_shift8 by simp(+nodefs, +nobound, x86_flags_shift8_def, x86_only_zero_sign_def, x86_undefined_def, share_flags_same8, copy_cons, copy_snd, copy_n0, copy_assoc)
+rewrite share_flags_sub16 :
+  x86_flags_sub16 ; copy
+  = copy * copy ; id * sw * id ; x86_flags_sub16 * x86_flags_sub16 by simp(+nodefs, +nobound, x86_flags_sub16_def, dup_n.16, copy_sub.flags, copy_assoc)
+rewrite share_flags_add16 :
+  x86_flags_add16 ; copy
+  = copy * copy ; id * sw * id ; x86_flags_add16 * x86_flags_add16 by simp(+nodefs, +nobound, x86_flags_add16_def, dup_n.16, copy_add.flags, copy_assoc)
+rewrite share_flags_same16 :
+  x86_flags_same16 ; copy
+  = copy ; x86_flags_same16 * x86_flags_same16 by simp(+nodefs, +nobound, x86_flags_same16_def, copy_same.flags, dup_n.16, copy_assoc)
+rewrite share_flags_shift16 :
+  x86_flags_shift16 ; copy
+  = copy ; x86_flags_shift16 * x86_flags_shift16 by simp(+nodefs, +nobound, x86_flags_shift16_def, x86_only_zero_sign_def, x86_undefined_def, share_flags_same16, copy_cons, copy_snd, copy_n0, copy_assoc)
+rewrite share_flags_sub32 :
+  x86_flags_sub32 ; copy
+  = copy * copy ; id * sw * id ; x86_flags_sub32 * x86_flags_sub32 by simp(+nodefs, +nobound, x86_flags_sub32_def, dup_n.32, copy_sub.flags, copy_assoc)
+rewrite share_flags_add32 :
+  x86_flags_add32 ; copy
+  = copy * copy ; id * sw * id ; x86_flags_add32 * x86_flags_add32 by simp(+nodefs, +nobound, x86_flags_add32_def, copy_add.flags, dup_n.32, copy_assoc)
+rewrite share_flags_same32 :
+  x86_flags_same32 ; copy
+  = copy ; x86_flags_same32 * x86_flags_same32 by simp(+nodefs, +nobound, x86_flags_same32_def, copy_same.flags, dup_n.32, copy_assoc)
+rewrite share_flags_shift32 :
+  x86_flags_shift32 ; copy
+  = copy ; x86_flags_shift32 * x86_flags_shift32 by simp(+nodefs, +nobound, x86_flags_shift32_def, x86_only_zero_sign_def, x86_undefined_def, share_flags_same32, copy_cons, copy_snd, copy_n0, copy_assoc)
+rewrite share_flags_sub64 :
+  x86_flags_sub64 ; copy
+  = copy * copy ; id * sw * id ; x86_flags_sub64 * x86_flags_sub64 by simp(+nodefs, +nobound, x86_flags_sub64_def, dup_n.64, copy_sub.flags, copy_assoc)
+rewrite share_flags_add64 :
+  x86_flags_add64 ; copy
+  = copy * copy ; id * sw * id ; x86_flags_add64 * x86_flags_add64 by simp(+nodefs, +nobound, x86_flags_add64_def, dup_n.64, copy_add.flags, copy_assoc)
+rewrite share_flags_same64 :
+  x86_flags_same64 ; copy
+  = copy ; x86_flags_same64 * x86_flags_same64 by simp(+nodefs, +nobound, x86_flags_same64_def, dup_n.64, copy_same.flags, copy_assoc)
+rewrite share_flags_shift64 :
+  x86_flags_shift64 ; copy
+  = copy ; x86_flags_shift64 * x86_flags_shift64 by simp(+nodefs, +nobound, x86_only_zero_sign_def, x86_undefined_def, x86_flags_shift64_def, share_flags_same64, copy_cons, copy_snd, copy_n0, copy_assoc)
+rewrite share_flags_adc32 :
+  x86_flags_adc32 ; copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86_flags_adc32 * x86_flags_adc32 by simp(+nodefs, +nobound, x86_bit_def, x86_flags_adc32_def, copy_adc.flags, copy_n2, copy_mod, dup_n.32, copy_assoc)
+rewrite share_flags_sbb32 :
+  x86_flags_sbb32 ; copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86_flags_sbb32 * x86_flags_sbb32 by simp(+nodefs, +nobound, x86_flags_sbb32_def, x86_bit_def, copy_n2, copy_mod, copy_sbb.flags, dup_n.32, copy_assoc)
+rewrite share_flags_adc64 :
+  x86_flags_adc64 ; copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86_flags_adc64 * x86_flags_adc64 by simp(+nodefs, +nobound, x86_flags_adc64_def, x86_bit_def, dup_n.64, copy_n2, copy_mod, copy_adc.flags, copy_assoc)
+rewrite share_flags_sbb64 :
+  x86_flags_sbb64 ; copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86_flags_sbb64 * x86_flags_sbb64 by simp(+nodefs, +nobound, x86_bit_def, x86_flags_sbb64_def, dup_n.64, copy_n2, copy_mod, copy_sbb.flags, copy_assoc)
+rewrite share_flags_zero : x86_flags_zero ; copy
+  = copy ; x86_flags_zero * x86_flags_zero by simp(+nodefs, x86_flags_zero_def, x86_undefined_def, copy_cons, copy_n0, copy_eq)
+rewrite share_flags_bit : x86_flags_bit ; copy
+  = copy ; x86_flags_bit * x86_flags_bit by simp(+nodefs, x86_flags_bit_def, x86_undefined_def, copy_cons, copy_n0, copy_eq)
+rewrite share_no_carry : x86_no_carry ; copy
+  = (copy ; copy * copy ; id * sw * id) ; ((fst * (snd ; snd) ; id * n.0 * id ; id * cons ; cons) * (fst * (snd ; snd) ; id * n.0 * id ; id * cons ; cons)) by simp(+nodefs, x86_no_carry_def, x86_undefined_def, copy_cons, copy_n0, copy_fst, copy_snd)
+  = (copy ; copy * copy) ; ((fst * (snd ; snd) ; id * n.0 * id ; id * cons ; cons) * (fst * (snd ; snd) ; id * n.0 * id ; id * cons ; cons)) by copy_twice
+  = copy ; x86_no_carry * x86_no_carry by simp(+nodefs, x86_no_carry_def, x86_undefined_def, copy_cons, copy_n0, copy_fst, copy_snd)
+rewrite share_keep_carry : x86_keep_carry ; copy
+  = (copy ; copy * copy ; id * sw * id) * copy ; sw[0, 1, 4, 2, 3, 5] ; ((fst * (snd ; snd) * (snd ; fst) ; id * sw ; id * cons ; cons) * (fst * (snd ; snd) * (snd ; fst) ; id * sw ; id * cons ; cons)) by simp(+nodefs, x86_keep_carry_def, x86_undefined_def, copy_cons, copy_n0, copy_fst, copy_snd)
+  = (copy ; copy * copy) * copy ; sw[0, 1, 4, 2, 3, 5] ; ((fst * (snd ; snd) * (snd ; fst) ; id * sw ; id * cons ; cons) * (fst * (snd ; snd) * (snd ; fst) ; id * sw ; id * cons ; cons)) by copy_twice
+  = copy * copy ; id * sw * id ; x86_keep_carry * x86_keep_carry by simp(+nodefs, x86_keep_carry_def, x86_undefined_def, copy_cons, copy_n0, copy_fst, copy_snd)

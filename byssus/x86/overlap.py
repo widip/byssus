@@ -12,12 +12,14 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Iterator, Optional
 
+from ..backed import items
 from ..diagram import Diagram, Unsupported, atom, box_graph, term
 from ..kernel.graph import Graph
 from ..kernel.rule import Rule
 from ..loader import Loaded
 from ..prove import ProofFailed, Step, until
 from ..rewriter import Try, names, pieces
+from . import walks
 from .said import Apart
 from .memory import STORES, size
 from .optimize import MAX_PIECES, Optimizer
@@ -221,7 +223,7 @@ class Pointers(Optimizer):
         raise Unsupported(f'{box[4:]} of an address is not supported here')
 
     def clear(self, name: str, a: Any, n: int, b: Any, k: int) -> str:
-        """n bytes at one place and k at another have none in common, as apart_from says."""
+        """n bytes at one place and k at another have none in common, by what was said about the pointers."""
         labels = [self.const_label(v) for v in (a, n, b, k)]
         start = self.applied('mem.apart', labels)
         if isinstance(a, int):
@@ -306,48 +308,25 @@ class Pointers(Optimizer):
 
     def stored_back(self, g: Graph) -> Iterator[Try]:
         """A store that writes what was loaded from the same place, where nothing wrote to that place in between."""
-        def producer(v: int) -> Optional[int]:
-            return next(iter(g.in_edges(v)), None)
-
         if names(g)['x86_memory']:               # it goes down to where the memory is handed back, or goes away
             yield from self.uncut_loads(g)
             yield from ('memory_twice', *(f'memory_{r}{n}' for r in ('stored', 'read') for n in ('', 8, 16, 32)), self.dup('x86_memory', 1))
-        for e in sorted(g.edges()):
-            top = self.store_at(g, e)
-            if top is None:
-                continue
-            value = self.copies(g, g.source(e)[0])
-            f = producer(g.source(value[0][0])[0] if value else g.source(e)[0])
-            if f is None or str(g.edge_data(f).value) != 'x86_load64' or self.label(g, g.source(f)[0]) != top[1]:
-                continue
-            between, edges = [], [e]             # the last one first
-            v = g.source(e)[2]
-            while not self.copies(g, v) and (h := producer(v)) is not None:
-                below = self.store_at(g, h)
-                if below is None or not self.apart_from(*top, *below):
-                    break
-                between.append(below)
-                edges.append(h)
-                v = g.source(h)[2]
-            top_of = producer(v)
-            clean = top_of is not None and str(g.edge_data(top_of).value) == 'x86_memory'
-            if top_of is not None and clean:
-                v = g.source(top_of)[0]
-                edges.append(top_of)
-            one, two = self.copies(g, g.source(f)[1]), self.copies(g, v)
-            if not one or not two or one[0][0] != two[0][0]:
-                continue                         # they do not look at the same memory
-            if step := self.together(g, g.source(f)[1], v):
-                yield step
-                return
-            if value and (step := self.first(value)):
-                yield step
-                return
-            if between:                          # down to the memory that was read, past the stores to other places
-                yield self.swap(top, between[0]), (e, edges[1])
-                return
-            yield self.back(top[1], bool(value), clean), (f, *edges)
+        found = self.walk(g, STORES, walks.back, walks.next_back)
+        if not found:
             return
+        what, x = found
+        if what == 'step':
+            yield self.step(g, what, x)
+        elif what == 'turn':
+            yield '-copy_comm', (x,)
+        elif what == 'swap':
+            top, below = [self.store_at(g, e) for e in x]
+            assert top and below
+            yield self.swap(top, below), x
+        else:
+            copied, (clean, edges) = x
+            f, *stores = items(edges)
+            yield self.back(self.label(g, g.source(f)[0]), bool(copied), bool(clean)), (f, *stores)
 
     def back(self, at: str, shared: bool, clean: bool) -> str:
         """memory -> memory (, what is there): load and store the same number, maybe with x86_memory before the store."""

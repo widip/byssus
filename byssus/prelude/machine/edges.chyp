@@ -1,0 +1,47 @@
+# The numbers where a word of n bits begins and ends, for tests: most mistakes about machine numbers show there. The size n is a wire, no size is
+# written here; x86/edges.chyp puts in the one of a register.
+#
+# `word.edges` has numbers that fit in n bits with a sign, and `word.beyond` the first ones that don't. `word.edges.all` also has the edges of the
+# shorter words inside, of half as many bits each time and down to 8: for n = 64 those of 32, 16 and 8. All of its numbers fit in n bits.
+# tests/edges.py gives them to the tests as Python lists, and tests/test_edges.py asks for sizes from 4 to 128 if they fit or not.
+import lib.list
+import lib.machine.word
+
+gen n.2 : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.7 : 0 -> 1
+gen n.8 : 0 -> 1
+gen quote.edges.half : 0 -> 1
+gen quote.edges.none : 0 -> 1
+gen word.edges.inside : 1 -> 1
+
+let edges.list4 = id * id * id * list1 ; pair4                         # four numbers -> their list
+let edges.minus = n.0 * id ; sub                                       # x -> -x
+let edges.next = id * n.1 ; add
+let edges.before = id * n.1 ; sub
+
+# ------------------------------------------------------------ the numbers, by their names
+def word.highest = word.top                                            # n -> 2^(n - 1) - 1
+def word.lowest = word.half ; edges.minus                              # n -> -2^(n - 1)
+def word.whole = word.top ; twos.whole                                 # n -> 2^n, how many words there are
+def word.quarter = n.1 * (id * n.2 ; sub) ; shl                        # n -> 2^(n - 2): twice this is the first that is too large
+
+# ------------------------------------------------------------ the lists
+def edges.small = n.0 * n.1 * (n.1 ; edges.minus) * n.2 ; edges.list4 ; id * ((n.2 ; edges.minus) * n.3 * n.7 * (n.7 ; edges.minus) ; edges.list4) ; list.join
+let edges.of.top = copy ; id * edges.before ; id * list1 ; cons        # x -> x, x - 1
+let edges.of.bottom = copy ; id * edges.next ; id * list1 ; cons       # x -> x, x + 1
+# --- n -> the highest, the lowest and the one next to each, both quarters, and n and n - 1, which are the largest shifts
+def word.limits.high = copy ; (word.highest ; edges.of.top) * (word.quarter ; copy ; id * edges.minus ; id * list1 ; cons) ; list.join
+def word.limits.low = copy ; (word.lowest ; edges.of.bottom) * edges.of.top ; list.join
+def word.limits = copy ; word.limits.high * word.limits.low ; list.join
+# --- n -> 2^(n - 1) and -2^(n - 1) - 1, next to what fits; 2^n - 1, 2^n, 2^n + 1 and -2^n, where a word without a sign ends
+def word.beyond.half = copy ; word.half * (word.lowest ; edges.before ; list1) ; cons
+def word.beyond.whole = word.whole ; copy ; (copy ; edges.before * id) * (copy ; edges.next * edges.minus) ; edges.list4
+def word.beyond = copy ; word.beyond.half * word.beyond.whole ; list.join
+def word.edges = edges.small * word.limits ; list.join
+
+# --- n -> the edges of the words of n / 2, n / 4, ... bits, those that don't fit in them too
+def edges.none = del ; n.0
+def edges.half = id * n.2 ; div ; copy ; (copy ; word.limits * word.beyond ; list.join) * word.edges.inside ; list.join
+def word.edges.inside = copy ; (n.8 * id ; lt) * quote.edges.half * quote.edges.none * id ; branch
+def word.edges.all = copy ; word.edges * word.edges.inside ; list.join

@@ -1,17 +1,19 @@
-"""Draws the programs of the translator as Chyp diagrams, function by function. make.py builds on it.
+"""Draws the programs of the translator as Chyp diagrams, function by function.
 
 byssus itself does this in byssus/written.py, for whole programs that its supercompiler made.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
-from byssus.diagram import Diagram, Unsupported, is_quote
-from byssus.export import Function, Module, part
-from byssus.kernel.graph import Graph
-from byssus.needed import worked_out
-from byssus.runtime import param_vars
-from byssus.values import Name
+from ..diagram import Diagram, Unsupported, is_quote
+from ..export import Function, Module, part
+from ..kernel.graph import Graph
+from ..needed import worked_out
+from ..runtime import param_vars
+from ..values import Name
+from .letters import text
 
 
 def called(key: Any) -> str:
@@ -188,3 +190,59 @@ def expr_vars(e: Any, out: list[int]) -> None:
         expr_vars(e[1][1], out)
     elif e[0] in ('fst', 'snd'):
         expr_vars(e[1], out)
+
+
+# ------------------------------------------------------------ whole programs, as the translator gives them
+PRIMS = ('fst', 'snd')
+
+
+def is_letters(v):
+    n = 0
+    while type(v) is tuple:
+        if type(v[0]) is not int or not 0 < v[0] < 256:
+            return False
+        v, n = v[1], n + 1
+    return v == 0 and n > 0
+
+
+def spelled(v):
+    return int.from_bytes(text(v).encode(), 'little')
+
+
+def boxes(v):
+    """fst and snd are boxes of Chyp already."""
+    if type(v) is not tuple:
+        return v
+    if v[0] == 'call' and type(v[1]) is tuple and is_letters(v[1][0]) and text(v[1][0]) in PRIMS:
+        return ('op', (text(v[1][0]), boxes(v[1][1])))
+    if v[0] == 'if' and v[1][1][1][1] == 0:
+        t, (a, (b, _)) = v[1]
+        return ('if', (boxes(t), (boxes(a), (boxes(b), ((('id', 0), ('id', 0)), ('S', 0))))))
+    return (boxes(v[0]), boxes(v[1]))
+
+
+class Writer(Exporter):
+    def __init__(self, functions, prefix):
+        super().__init__(('rec', (functions, 0)), '')
+        self.prefix, self.loops = prefix, {}
+        for key in reversed(self.table):          # the first loop that is made is the inner one
+            if type(key[0]) is int:
+                self.names[key] = prefix + text(key)
+            else:
+                n = self.loops[key[0]] = self.loops.get(key[0], 0) + 1
+                self.names[key] = f'{prefix}{text(key[0])}.loop{n if n > 1 else ""}'
+
+    def shape(self, d, s, env):
+        if s[0] == 'S' and is_letters(s[1]) and s[1][1] != 0:
+            return d.box('spell', [d.box(f'n.{spelled(s[1])}', [])[0]])[0]
+        return super().shape(d, s, env)
+
+    def write(self, key):
+        """The function and the sides of its choices, as Chyp definitions."""
+        self.module, self.name, self.fresh = Module(''), self.names[key], 0
+        self.function(self.name, *self.table[key], None)
+        return self.module.functions
+
+
+def rename(t):
+    return re.sub(r'_(then|else)(\d+)\b', r'.\1\2', t)

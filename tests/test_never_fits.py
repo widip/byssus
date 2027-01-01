@@ -15,8 +15,8 @@ from byssus.x86 import build, holding, write
 from byssus.x86.build import compile_program
 from byssus.x86.moves import NEVER, never, rest
 from byssus.x86.readback import Differs, read_back
+from edges import TOP
 
-TOP = 2**63
 ERROR = 'a number does not fit in 64 bits\n'
 HEAD = """import lib.process
 import lib.io

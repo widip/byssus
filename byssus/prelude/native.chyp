@@ -45,7 +45,7 @@ gen quote.mod.rest : 0 -> 1
 
 
 # --- a, b -> quotient, remainder, both rounded towards 0
-def divide = copy * id ; sw[2, 0, 1] ; id * id * x86.cqto ; x86.idivq ; id * id * del * del * del * del
+def divide = copy * id ; sw[2, 0, 1] ; id * id * x86.cqto ; x86.idivq ; id * id * del
 
 def div.by.zero = del ; n.0
 def div.by.minus.one = fst ; n.0 * id ; native_sub
@@ -98,3 +98,61 @@ def native_shl = cons ; copy ; (snd ; copy ; (n.m1 * id ; lt) * (id * n.65537 ; 
 def shr.near = unpair ; id * (copy ; (n.0 * id ; lt) * id * n.0 ; ite ; two.to) ; div
 def shr.far  = fst ; (id * n.0 ; lt) * n.m1 * n.0 ; ite
 def native_shr = cons ; copy ; (snd ; n.62 * id ; lt) * quote.shr.far * quote.shr.near * id ; branch
+
+# ------------------------------------------------------------ cutting a number to n bits, where n is only known when the program runs
+# n, x -> x cut to n bits, with a sign: x times 2 to the 64 - n, of which 64 bits are kept, and divided by the same again. For n from 1 to 63.
+gen n.63 : 0 -> 1
+gen n.m2 : 0 -> 1
+gen quote.wrap.up : 0 -> 1
+gen quote.wrap.near : 0 -> 1
+gen quote.wrap.whole : 0 -> 1
+def wrap.back = sw ; div ; id * n.2 ; div
+def wrap.near = unpair ; (n.63 * id ; sub ; two.to ; copy) * id ; id * (n.64 * mul ; wrap ; n.64 * (id * n.2 ; mul) ; wrap) ; wrap.back
+# --- a number has 64 bits here, so more change nothing. Chyp's wrap gives 0 for n below 1 or above 65536
+def wrap.whole = snd
+def wrap.up = copy ; (fst ; id * n.64 ; lt) * quote.wrap.near * quote.wrap.whole * id ; branch
+def native_wrap = cons ; copy ; (fst ; copy ; (n.0 * id ; lt) * (id * n.65537 ; lt) ; band) * quote.wrap.up * quote.shl.none * id ; branch
+
+# ------------------------------------------------------------ the flags of machine/flags.chyp for 64 bits
+# There the exact answer is cut in two ways, and it can have 65 bits. Here the flags come from the signs of a, b and the answer s, as a processor does it:
+# a sum overflowed if both have the other sign than s, and it carried if two of (a, b, not s) have their first bit set.
+gen quote.native_flags.add : 0 -> 1
+gen quote.native_flags.sub : 0 -> 1
+gen quote.native_flags.adc : 0 -> 1
+gen quote.native_flags.sbb : 0 -> 1
+gen quote.native_flags.same : 0 -> 1
+gen quote.native_flags.any.add : 0 -> 1
+gen quote.native_flags.any.sub : 0 -> 1
+gen quote.native_flags.any.adc : 0 -> 1
+gen quote.native_flags.any.sbb : 0 -> 1
+gen quote.native_flags.any.same : 0 -> 1
+let flags.bits.not = id * n.m1 ; bxor
+let flags.bits.two.of = copy * copy * id ; id * sw * id * id ; band * bor * id ; id * band ; bor        # each bit that two of the three have
+let flags.bits.first = id * n.0 ; lt                                                                  # the first bit is the sign
+let flags.differ = bxor * bxor ; band ; flags.bits.first
+def flags.sum.over = id * id * copy ; id * sw * id ; flags.differ                               # a, b, s
+def flags.sum.carry = id * id * flags.bits.not ; flags.bits.two.of ; flags.bits.first
+def flags.difference.over = copy * id * id ; id * sw * id ; flags.differ
+def flags.difference.carry = flags.bits.not * id * id ; flags.bits.two.of ; flags.bits.first
+let flags.parts = copy * copy * (copy ; copy * copy) ; sw[0, 2, 4, 1, 3, 5, 6, 7]                 # a, b, s -> a, b, s, a, b, s, s, s
+def flags.of.sum = flags.parts ; flags.sum.over * flags.sum.carry * id * flag.zero.minus ; sw[2, 0, 1, 3] ; id * id * cons ; id * cons ; cons
+def flags.of.difference = flags.parts ; flags.difference.over * flags.difference.carry * id * flag.zero.minus ; sw[2, 0, 1, 3] ; id * id * cons ; id * cons ; cons
+let flags.with = copy * copy * id ; id * sw * id * id                                             # a, b, carry -> a, b, a, b, carry
+# --- these take (n . (a . b)) or (n . (a . (b . carry)))
+def native_flags.add = snd ; unpair ; copy * copy ; id * sw * id ; id * id * (n.64 * add ; wrap) ; flags.of.sum
+def native_flags.sub = snd ; unpair ; copy * copy ; id * sw * id ; id * id * (n.64 * sub ; wrap) ; flags.of.difference
+def native_flags.adc = snd ; unpair3 ; flags.with ; id * id * (n.64 * add ; wrap) * id ; id * id * (n.64 * add ; wrap) ; flags.of.sum
+def native_flags.sbb = snd ; unpair3 ; flags.with ; id * id * (n.64 * sub ; wrap) * id ; id * id * (n.64 * sub ; wrap) ; flags.of.difference
+def native_flags.same = snd ; copy ; id * (flag.zero.minus ; n.0 * n.0 * id ; id * cons ; cons) ; cons
+def native_flags.any.add = unpair3 ; add.flags ; cons
+def native_flags.any.sub = unpair3 ; sub.flags ; cons
+def native_flags.any.adc = unpair4 ; adc.flags ; cons
+def native_flags.any.sbb = unpair4 ; sbb.flags ; cons
+def native_flags.any.same = unpair ; same.flags ; cons
+def native_add.flags = copy * cons ; (id * n.64 ; eq) * quote.native_flags.add * quote.native_flags.any.add * cons ; branch ; unpair
+def native_sub.flags = copy * cons ; (id * n.64 ; eq) * quote.native_flags.sub * quote.native_flags.any.sub * cons ; branch ; unpair
+def native_same.flags = copy * id ; (id * n.64 ; eq) * quote.native_flags.same * quote.native_flags.any.same * cons ; branch ; unpair
+# --- the carry that goes in is 0 or 1. With any other, the exact answer is worked out as for other sizes, and it may be too large
+let flags.carry.in = id * (id * n.m2 ; band ; id * n.0 ; eq) ; (id * n.64 ; eq) * id ; band               # n, carry -> 1 for the short way
+def native_adc.flags = copy * id * id * copy ; id * sw[3, 0, 1, 2, 4] ; flags.carry.in * quote.native_flags.adc * quote.native_flags.any.adc * (id * (id * cons ; cons) ; cons) ; branch ; unpair
+def native_sbb.flags = copy * id * id * copy ; id * sw[3, 0, 1, 2, 4] ; flags.carry.in * quote.native_flags.sbb * quote.native_flags.any.sbb * (id * (id * cons ; cons) ; cons) ; branch ; unpair

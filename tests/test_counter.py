@@ -116,7 +116,7 @@ def compare(text, folder):
                 apart.setdefault((a - b) % 2**32, set()).add((names[n] - names[m]) % 2**32)
     top, unset = rows[0][1][7], set()
     for (k, regs), state in zip(rows, states):
-        for reg, real, model in zip(ORDER, regs, unlisted(state, 23)[1:]):
+        for reg, real, model in zip(ORDER, regs, unlisted(state, 20)[1:]):
             if reg not in unset:
                 same = {model, model + 16 + top, code.get(model), *(at + model - a for a, at in data.items() if a <= model)}
                 assert real in same or real % 2**32 in apart.get(model % 2**32, ()), (src.code[k], reg)
@@ -281,7 +281,7 @@ def test_known_code_and_execute(text, gone, tmp_path):
             tries = [rest]
             if gone:                                    # other registers too, small so that the loop ends soon
                 for _ in range(3):
-                    vs = unlisted(rest, 22)
+                    vs = unlisted(rest, 19)
                     v = vs[-1]
                     for x in reversed([*(rng.randint(1, 9) for _ in range(7)), *vs[7:-1]]):
                         v = (x, v)
@@ -337,7 +337,7 @@ def test_command(tmp_path, capsys):
     ('.L1:\n\tjmp .L1\n', 'still running'),
     ('\tmovl $1, %eax\n\tmovl $1, %edi\n\tsyscall\n\tmovq %rcx, %rax\n', 'uses rcx, which has no value'),
     ('\tmovdqa %xmm0, %xmm1\n', 'line 3: vector instructions'),
-    ('\taddq $1, %rax\n\tadcq $1, %rbx\n', 'carry flag'),
+    ('\tmovl $1, %eax\n\tshlq $2, %rax\n\tadcq $1, %rbx\n', 'carry flag'),
     ('\tcpuid\n', 'cpuid'),
 ])
 def test_refusals(body, message, tmp_path):

@@ -14,6 +14,7 @@ import re
 from collections import Counter
 from typing import Any, Callable, Iterator, Optional
 
+from ..backed import as_list
 from ..diagram import Diagram, Unsupported, box_graph, term
 from ..kernel.graph import Graph
 from ..kernel.matcher import find_iso
@@ -23,13 +24,15 @@ from ..loader import LIBRARY, Loaded, library, prim_name, topological
 from ..numbers import magic, power_of_two
 from ..prove import ProofFailed, Step, by_lines, until
 from ..rewriter import LAWS, Part, Rewriter, Try, build, names, pieces, redraw, stages
+from . import walks
 from .choices import Choices
+from .decide import CUTS as SPANS, within
 from .idioms import Idioms
 from .memory import STORES, Memory
 from .multiples import Multiples
 from .parted import parted, stored_at
-from .paths import Paths
-from .ranges import Ranges
+from .paths import DECIDED, PARITY, Paths
+from .ranges import Ranges, digest, inside
 from .sums import SUMS, box_at, next_known, next_last, next_shifts, parts, tree
 from .terms import join, meet, pair
 from .words import Words
@@ -48,9 +51,11 @@ KNOWN = {'xor_same', 'xor_same_r', 'xor_same_low', 'xor_same_low_r', 'xor_same_l
 FACTS = {'add64_low', 'sub64_low', 'mul64_low', 'mul64_add', 'mul64_add_r', 'mul64_regroup', 'sub64_as_sum',
          'law_mul_add', 'law_sub', 'law_shl'}                         # only used in proofs
 DIVISIONS = {'x86_div': 'div', 'x86_rem': 'rem', 'x86_udiv64': 'udiv', 'x86_urem64': 'urem'}
+SIGNS = {'x86_wide32': 'x86_sar32', 'x86_wide64': 'x86_sar64'}      # the upper half before a division
 LATE = ('x86/arithmetic/carry.chyp', 'x86/bit/optimize.chyp', 'x86/transfer/optimize.chyp')               # tried when known numbers have been worked out
 RECENT = {'x86/bit/count.chyp': 2, 'x86/bmi/optimize.chyp': 3}              # late too, from this x86-64 version on: --march
-OTHERS = ('x86/memory/overlap.chyp', 'x86/flags/choices.chyp', 'x86/flags/ranges.chyp', 'x86/flags/paths.chyp')      # for the files of those names
+SHORT = 'x86/arithmetic/division32.chyp'         # used by `short_divisions`
+OTHERS = (SHORT, 'x86/memory/overlap.chyp', 'x86/flags/choices.chyp', 'x86/flags/ranges.chyp', 'x86/flags/paths.chyp', 'x86/flags/parity.chyp')      # for the files of those names
 BY_RULES = {f'{n}_by_{w}' for n in DIVISIONS.values() for w in ('magic', 'shift', 'mask', 'div')} | {'rem_is_0', 'urem_is_0', 'rem_is_0_mask'}      # by `divisions`
 MIN_MAX = [f'x86_{m}64' for m in ('min', 'max', 'umin', 'umax')]
 ORDERING = {'xor_assoc', 'xor_comm', 'xor_swap', 'mul_comm', 'uhigh_comm', 'high_comm',
@@ -118,9 +123,11 @@ class Optimizer(Rewriter, Memory):
         self.products = [n for k, n in here if files[k] == PRODUCTS]
         self.openings = [n for k, n in here if files[k] == SEARCH]
         self.late = [n for f in (*LATE, *(f for f, v in RECENT.items() if v <= version)) for k, n in here if files[k] == f]
+        self.short = [n for k, n in here if files[k] == SHORT]
         self.choices, self.ranges, self.paths, self.words = Choices(self), Ranges(self), Paths(self), Words(self)
         self.idioms, self.xors, self.divides = Idioms(self), Xors(self), Multiples(self)
         self.same_form = [n for k, n in here if files[k] in EQUAL]
+        self.needless: set[str] = set()    # what ends with a test whose two sides give the same
         self.loop_starts = self.headers()
         self.open: set[tuple[str, tuple[int, ...]]] = set()    # places in a loop's input that vary
         self.slots: dict[tuple[str, tuple[int, ...]], set[tuple[str, str]]] = {}   # stores that a loop's memory has
@@ -161,6 +168,9 @@ class Optimizer(Rewriter, Memory):
         self.todo: list[tuple[str, int]] = [(self.out, left)]
         while self.todo:
             self.define(*self.todo.pop())
+        if found := {n for n in self.alike() if n not in self.needless}:
+            self.needless |= found
+            raise Widen
         self.result = self.parts[0].body
 
     def fixed(self, count: int) -> int:
@@ -187,18 +197,21 @@ class Optimizer(Rewriter, Memory):
             self.open_header(steps)
         self.settle(steps)
         self.arrange_operands(steps)
+        apart = False
         while header := self.header(steps[-1][0]):
             # go round once more; if that ends at an unknown test, keep the loop
             ahead = list(steps)
             self.open_header(ahead)
             self.settle(ahead)
-            if self.undecided(ahead[-1][0]):
+            # a test before the loop may answer one inside it, for the first time round: that one is written apart, once
+            shown = any(rule in DECIDED for _, rule in ahead[len(steps):])
+            if shown and apart or self.undecided(ahead[-1][0]) and not shown:
                 break
-            steps = ahead
+            steps, apart = ahead, apart or shown
         if header:
             self.arrange(steps, header)
             header = self.header(steps[-1][0])
-        elif self.choosing and self.undecided(steps[-1][0]):
+        elif self.undecided(steps[-1][0]) and not self.one_answer(steps, name) and self.choosing:
             self.as_choice(steps)
         if self.searching:
             self.explore(steps)
@@ -208,6 +221,8 @@ class Optimizer(Rewriter, Memory):
         while box := next((b for b in MIN_MAX if b in names(steps[-1][0])), None):      # there is no instruction for these
             steps.append((self.apply(steps[-1][0], box + '_def', None), box + '_def'))
         header = self.header(steps[-1][0])
+        if not header and self.paths.bits and (bit := self.paths.cut_first(steps[-1][0])) is not None:
+            steps.append((self.apply(steps[-1][0], '-bit_low64', bit), '-bit_low64'))
         g = self.tidy(steps[-1][0], steps)
         if header:
             goal = self.cut_loop(g, header)
@@ -224,6 +239,43 @@ class Optimizer(Rewriter, Memory):
         if not find_iso(end, g):
             raise ProofFailed(f'{name}: the two sides end up different:\n  {term(g)}\n  {term(end)}')
         self.parts.append(Part(name, start, steps, back, goal))
+
+    def alike(self) -> Iterator[str]:
+        """The new definitions that end with a test, where both sides give the same whatever they are given."""
+        bodies = {p.name: p.body for p in self.parts}
+        for p in self.parts:
+            sides = [bodies[n] for l in names(p.body) if (n := l.removeprefix('quote.')) in bodies and n != l]
+            if self.undecided(p.body) and len(sides) == 2 and len(names(sides[0])) == 2 and names(sides[0])['del'] and find_iso(*sides):
+                yield p.name
+
+    def one_answer(self, steps: list[Step], name: str) -> bool:
+        """Do without the test at the end, if both sides give the same once each knows what the test has shown. To compare
+        programs this is tried always, and otherwise after the two sides were found to be alike."""
+        if not (name in self.needless or self.widening) or not self.paths.on or not self.ends_soon(steps[-1][0]):
+            return False
+        before = dict(self.rules), dict(self.gens), list(self.support), list(self.todo), self.arguments, self.lemma_steps
+        ahead = list(steps)
+        g = self.tidy(ahead[-1][0], ahead)
+        goal = self.cut_test(g, name)
+        news = [n for n, _ in self.todo[len(before[3]):]]
+        g = self.tidy(self.apart_cuts(g, ahead), ahead)
+        back: list[Step] = []
+        if self.shown and find_iso(self.close(goal, back), g):
+            for (_, r), h in zip(back[::-1], [*(h for h, _ in back[-2::-1]), goal]):
+                ahead.append((h, r[1:] if r.startswith('-') else '-' + r))
+            for r in ('run_ite', *(r for n in news for r in (self.run_quote(n), n + '_spec'))):
+                ahead.append((self.apply(ahead[-1][0], r, None), r))
+            self.settle(ahead)
+            while h := next(self.results(ahead[-1][0], '-x86_choose_def'), None):
+                ahead.append((h, '-x86_choose_def'))
+                self.settle(ahead)
+            left = names(ahead[-1][0])
+            if not any(b in ('run', 'ite', 'x86_choose') or b.startswith(('quote.', 'x86_when_')) for b in left):
+                del self.todo[len(before[3]):]
+                steps[:] = ahead
+                return True
+        self.rules, self.gens, self.support, self.todo, self.arguments, self.lemma_steps = before
+        return False
 
     def as_choice(self, steps: list[Step]) -> None:
         """Do both sides of a test and choose, instead of going one way, where both sides only give values that are there
@@ -555,6 +607,7 @@ class Optimizer(Rewriter, Memory):
         found: list[int] = []
         shape = self.shape(g, given, d, wire, found, '', ())
         shown = self.paths.shown(g, ite, wire, found)
+        self.shown = shown is not None
         first = shown.first if shown else []
         # each value once, in an order that does not depend on how the compiler wrote the test and the branches
         leaves = [*dict.fromkeys(first), *sorted(set(found) - set(first), key=self.spelled(d))]
@@ -586,8 +639,10 @@ class Optimizer(Rewriter, Memory):
             c = Diagram(1)
             w = c.box('ite', [c.inputs[0], *(c.box('quote.' + n, [])[0] for n in news)])
             self.choose = self.add_lemma(f'choose_{news[0]}', c.graph(w), by)
-        if shown:
-            self.paths.alone(d, shown.first)
+        if shown and shown.short:
+            self.paths.test_last(d, shown)
+        elif shown:
+            self.paths.alone(d, shown.first, shown.parity)
         quotes = [d.box('quote.' + n, [])[0] for n in news]
         code = d.box('ite', [wire[g.source(ite)[0]], *quotes])[0]
         self.pre = pre
@@ -668,6 +723,8 @@ class Optimizer(Rewriter, Memory):
             yield from self.divides.steps(g)
         if 'div_by_magic' in self.rules:      # and x86/arithmetic/division.chyp
             yield from self.divisions(g)
+        if self.short and not self.inside:    # x86/arithmetic/division32.chyp. In a block, a number that will be known is not known yet
+            yield from self.short_divisions(g)
         if 'sub_is_0' in self.rules and not self.divides.busy and not self.inside:       # last: a remainder is seen by its difference
             yield 'sub_is_0'
 
@@ -682,12 +739,16 @@ class Optimizer(Rewriter, Memory):
 
     def gather(self, g: Graph) -> Iterator[Try]:
         """`x86_and` of a number with itself: when there are more copies of the number,
-        make the two that meet here come from one copy box, where the rule sees them."""
+        make the two that meet here come from one copy box, where the rule sees them. And the same for `cltd`."""
         def producer(v: int) -> Optional[int]:
             return next(iter(g.in_edges(v)), None)
 
         for e in sorted(g.edges()):
             box = str(g.edge_data(e).value)
+            if box in SIGNS and 'wide_sign32' in self.rules:
+                if step := self.sign_joined(g, e):
+                    yield step
+                    return
             if box not in ('x86_and', 'x86_or', 'x86_shld64', 'x86_shld32'):
                 continue
             a, b = g.source(e)[:2]
@@ -698,6 +759,41 @@ class Optimizer(Rewriter, Memory):
             if step := self.together(g, a, b):
                 yield step
                 return
+
+    def sign_joined(self, g: Graph, e: int) -> Optional[tuple[str, tuple[int, ...]]]:
+        """What `cltd` and `cqto` make, the sign of a number in the upper half and that number: make the two come from one copy box, where
+        the rules see them. Where the number was made twice, which other rules do, the lemma says it for the box that makes it."""
+        box = str(g.edge_data(e).value)
+        a, b = g.source(e)
+        sign = next(iter(g.in_edges(a)), None)
+        if sign is None or str(g.edge_data(sign).value) != SIGNS[box] or self.const_value(self.label(g, g.source(sign)[1])) != (True, int(box[len('x86_wide'):]) - 1):
+            return None
+        a = g.source(sign)[0]
+        one, two = [next(iter(g.in_edges(v)), None) for v in (a, b)]
+        made = self.label(g, a)
+        if one is None or two is None or one == two or made != self.label(g, b) or not made.startswith('x86_') or len(g.source(one)) > 2:
+            return self.together(g, a, b)
+        known = []
+        for v, w in zip(g.source(one), g.source(two)):
+            known.append(self.label(g, v) if self.const_value(self.label(g, v))[0] and self.label(g, v) == self.label(g, w) else '')
+            if not known[-1]:
+                if step := self.together(g, v, w):
+                    return step
+                if not self.from_one_copy(g, v, w):
+                    return None
+        if box == 'x86_wide64':
+            return None                      # wide_sign64_low32, ... say it for the cuts
+        d = Diagram(known.count(''))
+        pairs = [d.box('copy', [v], 2) for v in d.inputs]
+        ins = [[d.box(k, [])[0] if k else pairs[known[:i].count('')][side] for i, k in enumerate(known)] for side in (0, 1)]
+        upper = d.box('x86_sar32', [d.box(made, ins[0])[0], d.box(self.const_label(31), [])[0]])[0]
+        start = d.graph(d.box(box, [upper, d.box(made, ins[1])[0]]))
+        apart = [self.dup(k, 0) for k in known if k]
+        return self.add_lemma('_'.join(['wide_sign32', made, *filter(None, known)]), start, [*('-' + r for r in apart), '-' + self.dup(made, len(known)), 'wide_sign32']), (one, two, sign, e)
+
+    def from_one_copy(self, g: Graph, v: int, w: int) -> bool:
+        above = [next(iter(g.in_edges(x)), None) for x in (v, w)]
+        return above[0] is not None and above[0] == above[1]
 
     def together(self, g: Graph, a: int, b: int) -> Optional[tuple[str, tuple[int, ...]]]:
         """The next step to make two copies of one value come from one copy box, a first.
@@ -883,6 +979,62 @@ class Optimizer(Rewriter, Memory):
             yield (self.words.divided(g, rule, box, by, place) if above else rule), place
             return
 
+    def short_divisions(self, g: Graph) -> Iterator[Try]:
+        """The rules of x86/arithmetic/division32.chyp. They look for a cut to 32 bits, which is gone where a number is known, or known
+        to be small. So first those, with the cut written again and taken away again in one lemma."""
+        r = self.ranges
+        for e in sorted(g.edges()):
+            box = str(g.edge_data(e).value)
+            if box not in DIVISIONS:
+                continue
+            cut = 'x86_low32' if box in ('x86_div', 'x86_rem') else 'x86_zero32'
+            made = [r.made(g, v) for v in g.source(e)]
+            args = [r.labels(g, x) for x in made]
+            bare = [x for x in args if x[0] != cut]
+            after = next(iter(g.out_edges(g.target(e)[0])), None)
+            last = '' if after is None else str(g.edge_data(after).value)
+            rule = {'x86_div': {'x86_zero32': 'quot_zero', 'x86_low32': 'quot_low'}.get(last, ''), 'x86_rem': 'rem_is_short',
+                    'x86_udiv64': 'uquot_zero', 'x86_urem64': 'urest_zero'}[box]
+            if box == 'x86_div' and not bare and last == 'copy' and self.all_short(g, g.target(e)[0]):
+                yield self.dup(box, 2), (after, e)          # a quotient for each use, which are one again when written as assembly
+                return
+            if not rule or not bare or len(bare) == 2 and bare[0] == bare[1] or not all(isinstance(x, tuple) and within(r.span(x), SPANS[cut]) for x in bare):
+                continue
+            if shared := walks.look(walks.again, walks.shared, g, self.const_value, e, as_list(made)):
+                yield self.step(g, *shared)
+                return
+            place = [e, *(f for x in made for f in inside(x))]
+            start = r.start(box, args)
+            if box == 'x86_div' and after is not None:
+                start = start >> box_graph(last, 1, 1)
+                place.append(after)
+            yield self.add_lemma(digest(rule, *args), start, [*('-' + self.uncut_small(cut, x) for x in bare), rule]), tuple(place)
+            return
+        yield from self.short
+
+    def all_short(self, g: Graph, v: int) -> bool:
+        """Whether division32.chyp has a rule for every use of this quotient."""
+        f = next(iter(g.out_edges(v)), None)
+        if f is None:
+            return False
+        box, side = str(g.edge_data(f).value), list(g.source(f)).index(v)
+        if box == 'copy':
+            return all(self.all_short(g, w) for w in g.target(f))
+        after = next(iter(g.out_edges(g.target(f)[0])), None)
+        cut = '' if after is None else {'x86_low32': '_low', 'x86_zero32': '_zero'}.get(str(g.edge_data(after).value), '')
+        short = f'quot_{box[len("x86_"):]}'
+        return box in ('x86_low32', 'x86_zero32') or side < 2 and any(f'{short}{c}_{"lr"[side]}' in self.rules for c in {'', cut})
+
+    def uncut_small(self, cut: str, x: Any) -> str:
+        """The rule that this cut does nothing to x, which is known to be small."""
+        known, c = self.const_value(x[0])
+        if known:
+            return self.result_of(cut, [c])
+        found = self.ranges.use(cut, [x])
+        assert found is not None
+        rule, numbers, facts = found
+        return self.ranges.lemma(digest(rule, x), self.ranges.start(cut, [x]), rule, numbers, facts)
+
     def divide(self, box: str, by: str, extra: list[int], rule: str, is_0: bool = False) -> str:
         """The rule for this divisor, with the numbers that fit it put in."""
         def slow(d: Diagram) -> int:
@@ -955,7 +1107,7 @@ class Optimizer(Rewriter, Memory):
             elif box == 'copy' and known[0][0]:
                 yield self.dup(before[0], 0)
             elif before and all(k and isinstance(v, int) for k, v in known):
-                if prim_name(box) in ('mul', 'add', 'sub'):
+                if prim_name(box) in ('mul', 'add', 'sub', 'shr'):
                     yield self.fact(prim_name(box) or '', [v for _, v in known])
                 elif (box.startswith(('x86_', 'mem.')) or prim_name(box) in ('eq', 'lt')) and not box.startswith('x86_store'):
                     yield self.result_of(box, [v for _, v in known])
@@ -1050,6 +1202,8 @@ class Optimizer(Rewriter, Memory):
             imports.append('lib.x86.memory.pointers')
         if any(l.startswith('x86_when_') for l in labels):
             imports.append('lib.x86.flags.paths')
+        if any(l in PARITY for l in labels):
+            imports.append('lib.x86.flags.parity')
         return imports
 
 

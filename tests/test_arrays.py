@@ -68,8 +68,8 @@ def scans(f, xs):
     return out
 
 
-def taken(k, xs):
-    padded = xs + [0] * (abs(k) - len(xs)) if k >= 0 else [0] * (-k - len(xs)) + xs
+def taken(k, xs, pad=0):
+    padded = xs + [pad] * (abs(k) - len(xs)) if k >= 0 else [pad] * (-k - len(xs)) + xs
     return padded[:k] if k >= 0 else padded[len(padded) + k:]
 
 
@@ -81,11 +81,34 @@ def test_boxes_of_apl(folder):
         k = rng.randrange(-8, 9)
         assert call('array.reverse', lst(b)) == lst(b[::-1])
         assert call('array.take', k, lst(b)) == lst(taken(k, b))
+        assert call('array.take.or', 7, k, lst(b)) == lst(taken(k, b, 7))
         assert call('array.drop', k, lst(b)) == lst(b[k:] if k >= 0 else b[:k])
         assert call('array.outer', less, lst(b), lst(c)) == lst([x - y for x in b for y in c])
         assert call('array.scan', less, lst(b)) == lst(scans(lambda x, y: x - y, b))
+        assert call('array.highs', lst(b)) == lst(scans(max, b)) and call('array.lows', lst(b)) == lst(scans(min, b))
+        assert call('array.highest', lst(b)) == max(b, default=0) and call('array.lowest', lst(b)) == min(b, default=0)
     assert call('array.scan', less, lst([4, 'a', (1, 2), 1])) == lst([4, 4, 4, 3])       # what is not a number counts as 0
     assert call('array.reverse', lst(['a', 1])) == lst([1, 0])
+
+
+def rows(sizes, b):
+    """b cut in rows: a size below 0 counts as 0, and a row ends where b ends"""
+    out, at = [], 0
+    for n in sizes:
+        out.append(b[at:at + max(n, 0)])
+        at += len(out[-1])
+    return out
+
+
+def test_folds_of_rows(folder):
+    rt, call = runtime(write(folder, 'm', 'gen quote.less : 0 -> 1\ndef less = sub', False))
+    rng = random.Random(4)
+    for _ in range(80):
+        sizes, b = [rng.randrange(-1, 5) for _ in range(rng.randrange(5))], [rng.randrange(-9, 10) for _ in range(rng.randrange(9))]
+        cut = rows(sizes, b)
+        assert call('array.fold.rows', rt.quotes['less'], 7, lst(sizes), lst(b)) == lst([7 - sum(r) for r in cut])
+        assert call('array.rows.end', len(sizes), lst(sizes), len(b)) == sum(map(len, cut))
+        assert call('array.rows.flat', rt.quotes['less'], 7, len(sizes), lst(sizes), len(b), lst(b)) == 7 - sum(map(sum, cut))
 
 
 def product(k, p, q, b, c):
@@ -145,12 +168,12 @@ def test_laws_on_arrays(folder):
     text = 'import lib.array_laws\n'
     rules = ('size_sized', 'at_sized', 'size_stored', 'at_stored', 'add_turn', 'add_group', 'mul_turn', 'mul_group', 'times_add', 'size_count', 'sizes_count', 'at_number',
              'at_place', 'at_inside', 'run_reverse_at', 'run_take_at', 'reverse_add', 'reverse_take', 'reverse_drop', 'take_drop', 'outer_sum',
-             'scan_times', 'scan_add', 'matmul_group', 'matmul_three', 'matmul_left', 'matmul_right')
+             'scan_times', 'scan_add', 'rows_sum', 'matmul_group', 'matmul_three', 'matmul_left', 'matmul_right')
     prog = load(os.path.join(HERE, '..', 'examples', 'native', 'lib', 'array_laws.chyp'))
     kinds = {'size_sized': 'nf', 'at_sized': 'nfi', 'size_stored': 'a', 'at_stored': 'ai', 'add_turn': 'aa', 'add_group': 'aaa',
              'mul_turn': 'aa', 'mul_group': 'aaa', 'times_add': 'naa', 'size_count': 'a', 'sizes_count': 'aa', 'at_number': 'ai', 'at_place': 'ai',
              'at_inside': 'ai', 'run_reverse_at': 'pi', 'run_take_at': 'pi', 'reverse_add': 'aa', 'reverse_take': 'ka', 'reverse_drop': 'ka',
-             'take_drop': 'ka', 'outer_sum': 'aa', 'scan_times': 'ka', 'scan_add': 'aa',
+             'take_drop': 'ka', 'outer_sum': 'aa', 'scan_times': 'ka', 'scan_add': 'aa', 'rows_sum': 'aa',
              'matmul_group': 'mmmmaaa', 'matmul_three': 'mmmmaaa', 'matmul_left': 'mmmmmmaaa', 'matmul_right': 'mmmammmaa'}
     for r in rules:
         rule = prog.state.rules['array_' + r]
@@ -381,6 +404,15 @@ def main = two.arrays ; (copy * copy ; sw[0, 2, 1, 3] ; e * g ; copy * id ; id *
 
 
 @needs_tools
+def test_a_sum_that_is_worked_out_needs_no_cut(folder):
+    """x - 0 is x, so nothing is left there for `wrap` to be one instruction with."""
+    path = write(folder, 'some', 'gen n.7 : 0 -> 1\ndef main = two.arrays ; (del * id ; copy ; (n.7 * id ; array.take ; array.sum) * id ; array.times) * id ; print.value\n')
+    assert main(['compile', path]) == 0
+    for args in ('1 2 3 4', '', '1 -2 3 4 5 -6', ' '.join(map(str, range(18)))):
+        assert native(path, *args.split()) == reference(path, *args.split()), args
+
+
+@needs_tools
 @pytest.mark.parametrize('body', [
     'copy ; WIDE * id ; quote.array.plus * id * id ; array.outer',
     'copy ; id * WIDE ; quote.array.plus * id * id ; array.outer',
@@ -444,6 +476,97 @@ def main = one.array ; (copy ; (id * n.0 ; array.at) * (n.1 * id ; array.drop ; 
         for k in (0, 2, 4, 14, -1, -4, -13):
             args = [str(k), *(str(rng.randrange(-6, 7)) for _ in range(n))]
             assert native(path, *args) == reference(path, *args), args
+
+
+@needs_tools
+@pytest.mark.parametrize('seed', range(3))
+def test_loops_over_rows(folder, seed):
+    """array.fold of what array.fold.rows gives, and its numbers, with programs for which the order matters."""
+    strict(folder)
+    rng = random.Random(3100 + seed)
+    names = ['quote.array.minus', 'quote.f', 'quote.array.plus', 'quote.array.product', '(n.7 ; quote.g * id ; pev)']
+    f, start = [rng.choice(names) for _ in range(6)], [rng.choice(['n.0', 'n.1', 'n.7']) for _ in range(6)]
+    sizes = rng.choice(['id', 'array.reverse', 'copy ; array.add'])
+    change = rng.choice(['id', 'array.reverse', 'n.3 * id ; array.times', 'n.m2 * id ; array.drop'])
+
+    def folded(k):
+        return f'({f[k]} * {start[k]} * ({sizes}) * ({change}) ; array.fold.rows)'
+    path = write(folder, 'rows', f'''
+gen n.7 : 0 -> 1
+gen n.m2 : 0 -> 1
+gen n.100 : 0 -> 1
+gen quote.f : 0 -> 1
+gen quote.g : 0 -> 1
+gen quote.pairs : 0 -> 1
+def f = (id * n.3 ; mul ; id * n.100 ; mod) * id ; sub
+def g = id * (id * n.100 ; mod) * id ; id * add ; sub
+def pairs = cons
+let two = copy * copy ; id * sw * id
+def sums = quote.array.plus * n.0 * (quote.array.plus * n.0 * id * id ; array.fold.rows) ; array.fold
+def products = quote.array.product * n.7 * (quote.array.product * n.1 * ({sizes}) * id ; array.fold.rows) ; array.fold
+def rest = two ; ({folded(0)} ; copy ; array.sum * id ; cons) * ({f[1]} * {start[1]} * {folded(2)} ; array.fold) ; cons
+def pairs.too = two ; (quote.pairs * n.7 * {folded(3)} ; array.fold) * ({f[4]} * n.1 * {folded(5)} ; array.fold) ; cons
+def all = two ; (two ; sums * products ; cons) * (two ; rest * pairs.too ; cons) ; cons
+def main = one.array ; (copy ; (id * n.0 ; array.at ; copy) * (n.1 * id ; array.drop ; array.stored ; copy) ; id * sw * id ; array.take * array.drop ; all) * id ; print.value
+''')
+    assert main(['compile', path]) == 0
+    assert '# heap.array.rows.flat (' in (folder / 'build' / 'rows.s').read_text()
+    for k in (0, 1, 2, 3, 5):
+        for n in (0, 1, 4, 9):
+            args = [str(k), *(str(rng.randrange(-1, 4)) for _ in range(k)), *(str(rng.randrange(-3, 4)) for _ in range(n))]
+            assert native(path, *args) == reference(path, *args), args
+
+
+@needs_tools
+def test_one_loop_over_rows_stops_where_the_rows_do(folder):
+    """One loop meets other sums on its way. If one of them does not fit, the rows are added one by one, so an answer is not lost."""
+    path = write(folder, 'sums', '''
+def sums = quote.array.plus * n.0 * (quote.array.plus * n.0 * id * id ; array.fold.rows) ; array.fold
+def main = one.array ; (copy ; (id * n.0 ; array.at ; copy) * (n.1 * id ; array.drop ; array.stored ; copy) ; id * sw * id ; array.take * array.drop ; sums) * id ; print
+''')
+    assert main(['compile', path]) == 0
+    # one pass over the numbers, with one addition and nothing else for each
+    loops = [p for p in (folder / 'build' / 'sums.s').read_text().split('heap.array.rows.flat:')[1].split('\n\n') if '# counted.more ' in p]
+    assert [x.split()[0] for x in loops[0].split(':\n')[-1].splitlines()] == ['movq', 'addq', 'jo', 'addq', 'cmpq', 'jl']
+    big = 2**63 - 1
+
+    def fits(sizes, b):
+        total = 0
+        for row in rows(sizes, b):
+            here = 0
+            for x in row:
+                here += x
+                if not -big - 1 <= here <= big:
+                    return None
+            total += here
+            if not -big - 1 <= total <= big:
+                return None
+        return total
+    rng, lost = random.Random(8), 0
+    given = [([1, 2], [big, 1, -1]), ([1, 1], [big, 1]), ([2, 1], [big, 1, -1]), ([1, 2, 1], [-big, -5, 4, 1])]
+    given += [([rng.randrange(4) for _ in range(3)], [rng.choice([big, -big, big // 2, 5, -7]) for _ in range(rng.randrange(8))]) for _ in range(40)]
+    for sizes, b in given:
+        status, out, err = native(path, *map(str, [len(sizes), *sizes, *b]))
+        want = fits(sizes, b)
+        assert (status, out) == ((0, b'%d\n' % want) if want is not None else (1, b'')), (sizes, b, err)
+        lost += want is None
+    assert 5 < lost < 40
+
+
+@needs_tools
+def test_a_row_of_a_matrix_is_read_in_three_loops(folder):
+    """array.take of array.drop or of array.reverse reads the numbers that are there without asking for each one."""
+    path = write(folder, 'part', '''
+gen n.7 : 0 -> 1
+def part = (id * n.7 ; mul) * id ; array.drop ; n.7 * id ; array.take ; array.sum
+def back = id * array.reverse ; array.take ; quote.array.minus * n.0 * id ; array.fold
+def main = one.array ; (copy ; (id * n.0 ; array.at ; copy) * copy ; id * sw * id ; part * back ; cons) * id ; print.value
+''')
+    assert main(['compile', path]) == 0
+    assert 'array.at' not in (folder / 'build' / 'part.s').read_text().split('part:')[1].split('back:')[0].replace('array.at.or', '')
+    for args in ([], [0], [1, *range(30)], [2, *range(16)], [-1, 4, 5], [3, 1], [-30, 2, 9]):
+        args = [str(a) for a in args]
+        assert native(path, *args) == reference(path, *args), args
 
 
 @needs_tools
@@ -674,8 +797,25 @@ def test_sieve(folder):
 
 
 @needs_tools
+def test_highest_and_padding(folder):
+    """The boxes for the larger and the smaller of two, and a take with a number of one's own where the array has no more."""
+    path = write(folder, 'high', '''
+gen n.9 : 0 -> 1
+gen n.m3 : 0 -> 1
+def padded = copy ; (n.9 * n.4 * id ; array.take.or ; array.stored) * (n.9 * n.m3 * id ; array.take.or ; array.stored) ; cons
+def so.far = copy ; array.highs * array.lows ; array.add ; array.stored
+def ends = copy ; array.highest * array.lowest ; cons
+def main = one.array ; (copy ; (copy ; padded * so.far ; cons) * ends ; cons) * id ; print.value''')
+    assert main(['compile', path]) == 0
+    for args in ([], [5], [-5, -7], [3, 1, 4, 1, 5], [2, 2, -9, 8, 0, 1]):
+        args = [str(a) for a in args]
+        assert native(path, *args) == reference(path, *args), args
+
+
+@needs_tools
 def test_examples_from_apl(folder):
     cases = {'average': ([3, 1, 4, 1, 6], [], [-7, 2]), 'totals': ([3, 1, 4, 1, 5], [], [7]), 'table': ([3], [0], [-2], [9]),
+             'weeks': ([3, 1, 4, 1, 5, 9, 2, 6, 5, 3], [], [4], list(range(14)), list(range(22))),
              'water': ([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], [5, 0, 5], [], [1, 2, 3], [3, 0, 1, 0, 2, 4, 1, 3])}
     for name, inputs in cases.items():
         shutil.copy(os.path.join(EXAMPLES, name + '.chyp'), folder)

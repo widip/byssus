@@ -29,6 +29,8 @@ RUNS = 60                 # of a rule, on inputs of any form
 ALIKE = 300               # and on few values, given more than once, with pairs and symbols among them
 LISTS = 300               # and on programs and lists
 SIZED = 36                # and on longer lists, and trees
+SMALLER = 400             # more runs to find a small input for a rule that is false
+GROWN = 80                # and on inputs that grow, up to 40 items or leaves
 NEAR = 2000               # and on numbers near the ones in the rule: a false rule is often false only there
 SECONDS = 1.0             # for one input
 AGAIN = 5.0               # for the side that gave nothing in that time while the other did: a busy machine can stop for a second
@@ -204,8 +206,8 @@ def tried(prog: Loaded, rt: Runtime, name: str, before: Optional[Proved] = None)
     key = whole(prog, rule)
     if key not in TRIED:
         TRIED[key] = ('held', '') if before is not None and before.did_hold(name, key) else try_rule(prog, rt, rule)
-        if before is not None and TRIED[key][0] == 'held':
-            before.holds(name, key)
+    if before is not None and TRIED[key][0] == 'held':
+        before.holds(name, key)
     return TRIED[key]
 
 
@@ -458,6 +460,80 @@ def sized(rng: random.Random, numbers: list[int], n: int, runs: int) -> Iterator
         yield [one(size) if n == 1 or rng.random() < 0.6 else rng.choice([0, 1, 2, ('op', 'fst'), ('op', 'add')]) for _ in range(n)]
 
 
+def grown(rng: random.Random, n: int, runs: int) -> Iterator[list[Any]]:
+    """Inputs that get larger from one to the next, as QuickCheck does it: lists of up to `runs` / 2 items, trees with so many leaves in any shape, rows of
+    pairs that go on to the left, numbers of that size, and programs made of others."""
+    programs = [('op', o) for o in ('fst', 'snd', 'pairp', 'add', 'sub', 'mul', 'eq', 'lt')] + [('id', 0), ('const', 1)]
+
+    def program(k: int) -> Any:
+        if k < 2 or rng.random() < 0.4:
+            return rng.choice(programs)
+        return (rng.choice(['seq', 'fork']), (program(k // 2), program(k // 2)))
+
+    def leaf(k: int) -> Any:
+        return rng.randint(-k, k) if rng.random() < 0.9 else rng.choice(['a', (1, 2), 0])
+
+    def tree(k: int) -> Any:
+        if k < 2:
+            return leaf(3)
+        left = rng.randint(1, k - 1)
+        return (tree(left), tree(k - left))
+
+    def one(k: int) -> Any:
+        r = rng.random()
+        if r < 0.25:
+            return program(min(k, 8))
+        if r < 0.7:
+            x: Any = 0
+            for _ in range(rng.choice([k, k, rng.randint(0, k)])):
+                x = (leaf(k), x)
+            return x
+        if r < 0.8:
+            return tree(k)
+        if r < 0.87:
+            x = leaf(k)
+            for _ in range(k):
+                x = (x, leaf(3))
+            return x
+        return leaf(k)
+    for k in range(runs):
+        yield [one(k // 2 + 1) for _ in range(n)]
+
+
+def smaller(x: Any) -> Iterator[Any]:
+    """Values that are simpler than this one, the simplest first."""
+    if type(x) is tuple:
+        if type(x[0]) is str:                  # a program stays whole
+            return
+        yield 0
+        yield x[0]
+        yield x[1]
+        yield from ((x[0], y) for y in smaller(x[1]))
+        yield from ((y, x[1]) for y in smaller(x[0]))
+    elif x != 0:
+        yield 0
+        if type(x) is int and abs(x) > 1:
+            yield from (x // 2 if x > 0 else -(-x // 2), x - 1 if x > 0 else x + 1)
+
+
+def shortest(args: list[Any], breaks: Callable[[list[Any]], bool], tries: int = SMALLER) -> list[Any]:
+    """The same failure on smaller inputs: takes a smaller value for one input as long as the rule stays false."""
+    found = True
+    while found and tries > 0:
+        found = False
+        for i, x in enumerate(args):
+            for y in smaller(x):
+                tries -= 1
+                if tries < 0:
+                    break
+                if breaks(new := [*args[:i], y, *args[i + 1:]]):
+                    args, found = new, True
+                    break
+            if found:
+                break
+    return args
+
+
 def packed(args: list[Any]) -> Any:
     x: Any = args[-1] if args else 0
     for a in reversed(args[:-1]):
@@ -501,7 +577,7 @@ def try_rule(prog: Loaded, rt: Runtime, rule: Rule, runs: int = RUNS, close: int
     if n:
         numbers = numbers_in(prog, rule)
         inputs = chain(inputs, alike(random.Random(3), n, ALIKE), lists(random.Random(4), n, LISTS), sized(random.Random(5), numbers, n, SIZED),
-                       near(random.Random(1), numbers, n, close))
+                       grown(random.Random(6), n, GROWN), near(random.Random(1), numbers, n, close))
     for args in inputs:
         x = packed(args)
         try:
@@ -525,6 +601,15 @@ def try_rule(prog: Loaded, rt: Runtime, rule: Rule, runs: int = RUNS, close: int
             continue
         done += 1
         if left != right:
+            def breaks(other: list[Any]) -> bool:
+                try:
+                    a, b = (answer(rt, side, packed(other), SECONDS / 20) for side in sides)
+                except RunError:
+                    return False
+                return a is not NoAnswer and b is not NoAnswer and a != b
+            args = shortest(args, breaks)
+            given = show_inputs(args, 80) or 'no input'
+            left, right = (answer(rt, side, packed(args), AGAIN) for side in sides)
             return 'false', f'on {given} the sides give {show_value(left, 80)} and {show_value(right, 80)}'
     return ('slow' if done else 'endless', endless) if endless else ('held', '') if done else ('unknown', '')
 

@@ -1,0 +1,199 @@
+# Optimizing division of 32 bits by a number that is not known.
+#
+# idivl and divl are much faster than idivq and divq on many processors. These rules are tried when known numbers have
+# been worked out, because dividing by one of those needs no division at all: see division.chyp.
+# Where nothing is cut to 32 bits any more, x86_div and x86_udiv64 stay, and idivq or divq does it.
+import lib.x86.registers.width
+
+# --- with a sign. The answer of -2^31 / -1 does not fit in 32 bits, so a quotient has to be cut there already; a remainder always fits
+# (rem_is_short: proved in derived/division32.chyp)
+rewrite quot_zero : x86_low32 * x86_low32 ; x86_div ; x86_zero32
+  = x86_quot32 by -x86_quot32_def
+rewrite quot_low : x86_low32 * x86_low32 ; x86_div ; x86_low32
+  = x86_low32 * x86_low32 ; x86_div ; x86_zero32 ; x86_low32 by -low32_zero32
+  = x86_quot32 ; x86_low32 by -x86_quot32_def
+rewrite rest_zero : x86_low32 * x86_low32 ; x86_rem ; x86_zero32
+  = x86_rest32 by -x86_rest32_def
+rule rem_is_short : x86_low32 * x86_low32 ; x86_rem = x86_rest32 ; x86_low32
+
+# --- without
+rewrite uquot_zero : x86_zero32 * x86_zero32 ; x86_udiv64
+  = x86_zero32 * x86_zero32 ; x86_udiv64 ; x86_zero32 by -zero_udiv64
+  = x86_zero32 * x86_zero32 ; x86_udiv64 ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_udiv32 ; x86_zero32 by -udiv32_wide
+  = x86_uquot32 by -x86_uquot32_def
+rewrite urest_zero : x86_zero32 * x86_zero32 ; x86_urem64
+  = x86_zero32 * x86_zero32 ; x86_urem64 ; x86_zero32 by -zero_urem64_l
+  = x86_zero32 * x86_zero32 ; x86_urem64 ; x86_low32 ; x86_zero32 by -zero32_low32
+  = x86_urem32 ; x86_zero32 by -urem32_wide
+  = x86_urest32 by -x86_urest32_def
+
+# --- they look at the last 32 bits, so a cut before them does not count
+rewrite quot32_low_l : x86_low32 * id ; x86_quot32
+  = x86_low32 * id ; x86_low32 * x86_low32 ; x86_div ; x86_zero32 by x86_quot32_def
+  = x86_low32 * x86_low32 ; x86_div ; x86_zero32 by low32_low32
+  = x86_quot32 by -x86_quot32_def
+rewrite quot32_zero_l : x86_zero32 * id ; x86_quot32
+  = x86_zero32 * id ; x86_low32 * x86_low32 ; x86_div ; x86_zero32 by x86_quot32_def
+  = x86_low32 * x86_low32 ; x86_div ; x86_zero32 by low32_zero32
+  = x86_quot32 by -x86_quot32_def
+rewrite quot32_low_r : id * x86_low32 ; x86_quot32
+  = id * x86_low32 ; x86_low32 * x86_low32 ; x86_div ; x86_zero32 by x86_quot32_def
+  = x86_low32 * x86_low32 ; x86_div ; x86_zero32 by low32_low32
+  = x86_quot32 by -x86_quot32_def
+rewrite quot32_zero_r : id * x86_zero32 ; x86_quot32
+  = id * x86_zero32 ; x86_low32 * x86_low32 ; x86_div ; x86_zero32 by x86_quot32_def
+  = x86_low32 * x86_low32 ; x86_div ; x86_zero32 by low32_zero32
+  = x86_quot32 by -x86_quot32_def
+rewrite rest32_low_l : x86_low32 * id ; x86_rest32
+  = x86_low32 * id ; x86_low32 * x86_low32 ; x86_rem ; x86_zero32 by x86_rest32_def
+  = x86_low32 * x86_low32 ; x86_rem ; x86_zero32 by low32_low32
+  = x86_rest32 by -x86_rest32_def
+rewrite rest32_zero_l : x86_zero32 * id ; x86_rest32
+  = x86_zero32 * id ; x86_low32 * x86_low32 ; x86_rem ; x86_zero32 by x86_rest32_def
+  = x86_low32 * x86_low32 ; x86_rem ; x86_zero32 by low32_zero32
+  = x86_rest32 by -x86_rest32_def
+rewrite rest32_low_r : id * x86_low32 ; x86_rest32
+  = id * x86_low32 ; x86_low32 * x86_low32 ; x86_rem ; x86_zero32 by x86_rest32_def
+  = x86_low32 * x86_low32 ; x86_rem ; x86_zero32 by low32_low32
+  = x86_rest32 by -x86_rest32_def
+rewrite rest32_zero_r : id * x86_zero32 ; x86_rest32
+  = id * x86_zero32 ; x86_low32 * x86_low32 ; x86_rem ; x86_zero32 by x86_rest32_def
+  = x86_low32 * x86_low32 ; x86_rem ; x86_zero32 by low32_zero32
+  = x86_rest32 by -x86_rest32_def
+rewrite uquot32_low_l : x86_low32 * id ; x86_uquot32
+  = x86_low32 * id ; x86_zero32 * x86_zero32 ; x86_udiv64 by -uquot_zero
+  = x86_zero32 * x86_zero32 ; x86_udiv64 by zero32_low32
+  = x86_uquot32 by uquot_zero
+rewrite uquot32_zero_l : x86_zero32 * id ; x86_uquot32
+  = x86_zero32 * id ; x86_zero32 * x86_zero32 ; x86_udiv64 by -uquot_zero
+  = x86_zero32 * x86_zero32 ; x86_udiv64 by zero32_zero32
+  = x86_uquot32 by uquot_zero
+rewrite uquot32_low_r : id * x86_low32 ; x86_uquot32
+  = id * x86_low32 ; x86_zero32 * x86_zero32 ; x86_udiv64 by -uquot_zero
+  = x86_zero32 * x86_zero32 ; x86_udiv64 by zero32_low32
+  = x86_uquot32 by uquot_zero
+rewrite uquot32_zero_r : id * x86_zero32 ; x86_uquot32
+  = id * x86_zero32 ; x86_zero32 * x86_zero32 ; x86_udiv64 by -uquot_zero
+  = x86_zero32 * x86_zero32 ; x86_udiv64 by zero32_zero32
+  = x86_uquot32 by uquot_zero
+rewrite urest32_low_l : x86_low32 * id ; x86_urest32
+  = x86_low32 * id ; x86_zero32 * x86_zero32 ; x86_urem64 by -urest_zero
+  = x86_zero32 * x86_zero32 ; x86_urem64 by zero32_low32
+  = x86_urest32 by urest_zero
+rewrite urest32_zero_l : x86_zero32 * id ; x86_urest32
+  = x86_zero32 * id ; x86_zero32 * x86_zero32 ; x86_urem64 by -urest_zero
+  = x86_zero32 * x86_zero32 ; x86_urem64 by zero32_zero32
+  = x86_urest32 by urest_zero
+rewrite urest32_low_r : id * x86_low32 ; x86_urest32
+  = id * x86_low32 ; x86_zero32 * x86_zero32 ; x86_urem64 by -urest_zero
+  = x86_zero32 * x86_zero32 ; x86_urem64 by zero32_low32
+  = x86_urest32 by urest_zero
+rewrite urest32_zero_r : id * x86_zero32 ; x86_urest32
+  = id * x86_zero32 ; x86_zero32 * x86_zero32 ; x86_urem64 by -urest_zero
+  = x86_zero32 * x86_zero32 ; x86_urem64 by zero32_zero32
+  = x86_urest32 by urest_zero
+
+# --- and the upper half of the answer is 0 already
+rewrite zero_quot32 : x86_quot32 ; x86_zero32
+  = x86_low32 * x86_low32 ; x86_div ; x86_zero32 ; x86_zero32 by x86_quot32_def
+  = x86_low32 * x86_low32 ; x86_div ; x86_zero32 by zero32_zero32
+  = x86_quot32 by -x86_quot32_def
+rewrite zero_rest32 : x86_rest32 ; x86_zero32
+  = x86_low32 * x86_low32 ; x86_rem ; x86_zero32 ; x86_zero32 by x86_rest32_def
+  = x86_low32 * x86_low32 ; x86_rem ; x86_zero32 by zero32_zero32
+  = x86_rest32 by -x86_rest32_def
+rewrite zero_uquot32 : x86_uquot32 ; x86_zero32
+  = x86_zero32 * x86_zero32 ; x86_udiv64 ; x86_zero32 by -uquot_zero
+  = x86_zero32 * x86_zero32 ; x86_udiv64 by zero_udiv64
+  = x86_uquot32 by uquot_zero
+rewrite zero_urest32 : x86_urest32 ; x86_zero32
+  = x86_zero32 * x86_zero32 ; x86_urem64 ; x86_zero32 by -urest_zero
+  = x86_zero32 * x86_zero32 ; x86_urem64 by zero_urem64_l
+  = x86_urest32 by urest_zero
+
+# --- a cut quotient whose cut was dropped, because what comes after it looks at the last 32 bits
+rewrite quot_sar32_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_sar32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_sar32 by -sar32_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_sar32 by quot_low
+  = x86_quot32 * id ; x86_sar32 by sar32_low_l
+rewrite quot_quot32_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_quot32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_quot32 by -quot32_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_quot32 by quot_low
+  = x86_quot32 * id ; x86_quot32 by quot32_low_l
+rewrite quot_quot32_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_quot32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_quot32 by -quot32_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_quot32 by quot_low
+  = id * x86_quot32 ; x86_quot32 by quot32_low_r
+rewrite quot_rest32_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_rest32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_rest32 by -rest32_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_rest32 by quot_low
+  = x86_quot32 * id ; x86_rest32 by rest32_low_l
+rewrite quot_rest32_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_rest32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_rest32 by -rest32_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_rest32 by quot_low
+  = id * x86_quot32 ; x86_rest32 by rest32_low_r
+rewrite quot_uquot32_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_uquot32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_uquot32 by -uquot32_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_uquot32 by quot_low
+  = x86_quot32 * id ; x86_uquot32 by uquot32_low_l
+rewrite quot_uquot32_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_uquot32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_uquot32 by -uquot32_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_uquot32 by quot_low
+  = id * x86_quot32 ; x86_uquot32 by uquot32_low_r
+rewrite quot_urest32_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_urest32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_urest32 by -urest32_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_urest32 by quot_low
+  = x86_quot32 * id ; x86_urest32 by urest32_low_l
+rewrite quot_urest32_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_urest32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_urest32 by -urest32_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_urest32 by quot_low
+  = id * x86_quot32 ; x86_urest32 by urest32_low_r
+rewrite quot_add64_low_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_add64 ; x86_low32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_add64 ; x86_low32 by -low_add64_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_add64 ; x86_low32 by quot_low
+  = x86_quot32 * id ; x86_add64 ; x86_low32 by low_add64_low_l
+rewrite quot_add64_low_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_add64 ; x86_low32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_add64 ; x86_low32 by -low_add64_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_add64 ; x86_low32 by quot_low
+  = id * x86_quot32 ; x86_add64 ; x86_low32 by low_add64_low_r
+rewrite quot_add64_zero_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_add64 ; x86_zero32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_add64 ; x86_zero32 by -zero_add64_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_add64 ; x86_zero32 by quot_low
+  = x86_quot32 * id ; x86_add64 ; x86_zero32 by zero_add64_low_l
+rewrite quot_add64_zero_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_add64 ; x86_zero32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_add64 ; x86_zero32 by -zero_add64_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_add64 ; x86_zero32 by quot_low
+  = id * x86_quot32 ; x86_add64 ; x86_zero32 by zero_add64_low_r
+rewrite quot_sub64_low_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_sub64 ; x86_low32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_sub64 ; x86_low32 by -low_sub64_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_sub64 ; x86_low32 by quot_low
+  = x86_quot32 * id ; x86_sub64 ; x86_low32 by low_sub64_low_l
+rewrite quot_sub64_low_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_sub64 ; x86_low32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_sub64 ; x86_low32 by -low_sub64_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_sub64 ; x86_low32 by quot_low
+  = id * x86_quot32 ; x86_sub64 ; x86_low32 by low_sub64_low_r
+rewrite quot_sub64_zero_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_sub64 ; x86_zero32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_sub64 ; x86_zero32 by -zero_sub64_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_sub64 ; x86_zero32 by quot_low
+  = x86_quot32 * id ; x86_sub64 ; x86_zero32 by zero_sub64_low_l
+rewrite quot_sub64_zero_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_sub64 ; x86_zero32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_sub64 ; x86_zero32 by -zero_sub64_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_sub64 ; x86_zero32 by quot_low
+  = id * x86_quot32 ; x86_sub64 ; x86_zero32 by zero_sub64_low_r
+rewrite quot_mul64_low_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_mul64 ; x86_low32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_mul64 ; x86_low32 by -low_mul64_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_mul64 ; x86_low32 by quot_low
+  = x86_quot32 * id ; x86_mul64 ; x86_low32 by low_mul64_low_l
+rewrite quot_mul64_low_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_mul64 ; x86_low32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_mul64 ; x86_low32 by -low_mul64_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_mul64 ; x86_low32 by quot_low
+  = id * x86_quot32 ; x86_mul64 ; x86_low32 by low_mul64_low_r
+rewrite quot_mul64_zero_l : (x86_low32 * x86_low32 ; x86_div) * id ; x86_mul64 ; x86_zero32
+  = (x86_low32 * x86_low32 ; x86_div ; x86_low32) * id ; x86_mul64 ; x86_zero32 by -zero_mul64_low_l
+  = (x86_quot32 ; x86_low32) * id ; x86_mul64 ; x86_zero32 by quot_low
+  = x86_quot32 * id ; x86_mul64 ; x86_zero32 by zero_mul64_low_l
+rewrite quot_mul64_zero_r : id * (x86_low32 * x86_low32 ; x86_div) ; x86_mul64 ; x86_zero32
+  = id * (x86_low32 * x86_low32 ; x86_div ; x86_low32) ; x86_mul64 ; x86_zero32 by -zero_mul64_low_r
+  = id * (x86_quot32 ; x86_low32) ; x86_mul64 ; x86_zero32 by quot_low
+  = id * x86_quot32 ; x86_mul64 ; x86_zero32 by zero_mul64_low_r

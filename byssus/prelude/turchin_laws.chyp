@@ -1,6 +1,7 @@
 # Why the steps of a supercompiler after Turchin (turchin.chyp, and the growing calls in supercompiler.chyp) are allowed,
 # as laws about composition. A configuration is a diagram: values for the variables, a shape, a call, and what waits.
 import lib.laws
+import lib.category.numbers.given
 
 gen values : 1 -> 2       # what the variables are
 gen shape : 2 -> 1        # the shape of an input with two variables
@@ -51,3 +52,21 @@ rewrite learn_not :
   copy * copy * id ; id * sw * id * id ; eq * eq * id ; id * sw ; ite
   = eq * id ; copy * id ; id * sw ; ite by -copy_eq
   = eq * id * n.0 ; ite by ite_zero
+
+# What a test of a remainder shows. If x is 0, then x mod 2 is 0, so where x mod 2 is not 0, x is not 0 (and not a pair, which is read as 0).
+# x: x mod 2 if x is 0, and otherwise 0
+rewrite odd_not_0 :
+  copy * n.0 * n.2 * n.0 ; id * sw * id * id ; eq * mod * id ; ite
+  = copy * n.0 * n.0 * n.2 * n.0 ; id * sw * id * id * id ; eq * id * id * id * id ; copy * id * id * id * id ; id * ite * id * id ; id * mod * id ; ite by -given_mod_l
+  = copy * n.0 * n.0 * n.0 * n.2 * n.0 ; id * sw * id * id * id * id ; eq * copy * id * id * id * id ; id * id * sw * id * id * id ; id * eq * id * id * id * id ; id * ite * id * id ; id * mod * id ; ite by simp(+nodefs, copy_eq, copy_n0, copy_assoc)
+  = copy * n.0 * n.0 * n.0 * n.2 * n.0 ; id * sw * id * id * id * id ; eq * id * copy * id * id * id ; id * eq * id * id * id * id ; id * ite * id * id ; id * mod * id ; ite by ite_equal
+  = copy * n.0 * n.0 * n.0 * n.0 * n.2 * n.0 ; id * sw * id * id * id * id * id ; eq * eq * id * id * id * id ; id * ite * id * id ; id * mod * id ; ite by simp(+nodefs, copy_n0)
+  = copy * n.0 * n.0 * n.0 * n.2 * n.0 ; id * sw * id * id * id * id ; eq * eq * copy * id * id ; id * ite * id * id ; id * mod * id ; ite by -copy_n0
+  = copy * n.0 * n.0 * n.0 * n.2 * n.0 ; id * sw * id * id * id * id ; eq * eq * id * id * id ; id * del * id * id * id ; id * mod * id ; ite by ite_same
+  = id * n.0 * n.0 * n.2 * n.0 ; eq * mod * id ; ite by simp(+nodefs, del_eq, copy_del_r, del_n0)
+  = id * n.0 * n.0 * n.2 * n.0 ; eq * id * del * id ; ite by mod_none
+  = id * n.0 * n.0 * n.0 ; eq * id * id ; ite by simp(+nodefs, del_n2)
+  = id * n.0 * n.0 ; eq * copy ; ite by -copy_n0
+  = id * n.0 * n.0 ; eq * id ; del * id by ite_same
+  = del * n.0 by simp(+nodefs, del_eq, del_n0)
+# And x + c has the remainder of (x mod m) + c: that is mod_add_l in category/numbers/division.chyp.

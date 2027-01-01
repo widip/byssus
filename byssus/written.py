@@ -28,7 +28,7 @@ OTHERS = {'stays': ('unread.stays', 2), 'symsize': ('symsize', 1), 'symbyte': ('
 
 def symsize(word: str) -> int:
     """How many characters a symbol has."""
-    return len(word.encode())
+    return len(word.encode()) if isinstance(word, str) else 0
 
 
 def symbyte(word: str, i: int) -> int:
@@ -887,6 +887,10 @@ def label_text(label, own, out):
         return constant(x, out)
     if label[0] == 'quoted':
         return label_text(x, own, (46, say(spelled('quote'), out)))
+    if label[0] == 'def':                # a definition of the source, see proving.py
+        return say(spelled(x[1]), out)
+    if label[0] == 'val':
+        return say(digits(x), say(spelled('val'), out))
     out = say(own, out)
     if label[0] == 'own':
         return out
