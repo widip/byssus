@@ -16,7 +16,7 @@ EXAMPLES = pathlib.Path(__file__).parent.parent / 'examples' / 'native'
 MESSAGES = {1: 'this program takes another number of arguments', 2: 'an argument is not a whole number',
             3: 'a number does not fit in 64 bits', 4: 'the recursion is too deep', 5: 'there is no memory left for more pairs',
             6: 'a program from memory uses an operation that is not supported yet', 7: 'two values that have to be the same are not',
-            8: 'the output cannot be written'}
+            8: 'the output cannot be written', 9: 'an argument does not fit in 64 bits'}
 DEEP = """
 gen deep : 1 -> 1
 gen quote.deep.more : 0 -> 1
@@ -29,13 +29,15 @@ def deep = copy ; (id * quote.deep.more * quote.deep.end ; ite) * id ; run
 # to an address, and the compiler does not know that this always fits.
 PROGRAMS = {
     'nothing': ('def main = del * del * n.0 * id ; cons', set(), {}),
-    'count': ('def main = one.argument ; del * id ; n.0 * id ; cons', {1, 2, 3}, {(): 1, (1, 2): 1, ('x',): 2, (10 ** 30,): 3}),
+    'count': ('def main = one.argument ; del * id ; n.0 * id ; cons', {1, 2, 3, 9}, {(): 1, (1, 2): 1, ('x',): 2, (10 ** 30,): 9, (-10 ** 30,): 9, (2 ** 63,): 9, (-2 ** 63 - 1,): 9}),
     'only_five': ('def main = (id * n.1 ; eq ; five.if.0) * del * id ; cons', {5}, {(1,): 5}),
-    'gap': ('def main = one.argument ; five.if.0 * id ; cons', {1, 2, 3, 5}, {(0,): 5, (): 1, ('x',): 2}),
-    'equal': ('def main = two.arguments ; must.equal * id ; cons', {1, 2, 3, 7}, {(1, 2): 7, (1,): 1, (1, 'x'): 2}),
-    'deep': ('def main = one.argument ; deep * id ; print', {1, 2, 3, 4, 8}, {(10 ** 9,): 4, ('x',): 2}),
-    'any': ('def main = one.argument ; stop.if.not.0 * id ; cons', {1, 2, 3, 4, 5, 6, 7, 8}, {(n,): n for n in range(1, 9)}),
-    'equal_quoted': ('def main = two.arguments ; (cons ; quote.pair.same * id ; run) * id ; print', {1, 2, 3, 7, 8}, {(1, 2): 7}),
+    'gap': ('def main = one.argument ; five.if.0 * id ; cons', {1, 2, 3, 5, 9}, {(0,): 5, (): 1, ('x',): 2}),
+    # the same number is too large as an argument, or when the program works it out
+    'twice': ('def main = one.argument ; (copy ; add) * id ; print', {1, 2, 3, 8, 9}, {(2 ** 63,): 9, (2 ** 62,): 3, (-2 ** 62 - 1,): 3, (-2 ** 63 - 1,): 9, ('9' * 30 + 'x',): 9, ('x',): 2}),
+    'equal': ('def main = two.arguments ; must.equal * id ; cons', {1, 2, 3, 7, 9}, {(1, 2): 7, (1,): 1, (1, 'x'): 2}),
+    'deep': ('def main = one.argument ; deep * id ; print', {1, 2, 3, 4, 8, 9}, {(10 ** 9,): 4, ('x',): 2}),
+    'any': ('def main = one.argument ; stop.if.not.0 * id ; cons', {1, 2, 3, 4, 5, 6, 7, 8, 9}, {(n,): n for n in range(1, 10)}),
+    'equal_quoted': ('def main = two.arguments ; (cons ; quote.pair.same * id ; run) * id ; print', {1, 2, 3, 7, 8, 9}, {(1, 2): 7}),
 }
 HELP = """import lib.process
 gen quote.five : 0 -> 1
@@ -77,8 +79,8 @@ def test_programs(folder, name):
         assert (r.returncode, r.stderr) == (1, MESSAGES[k] + '\n'), args
 
 
-@pytest.mark.parametrize('name, troubles', [('fact', {1, 2, 3, 8}), ('fib', {1, 2, 3, 4, 8}), ('lists', {1, 2, 3, 5, 8}), ('reverse', {1, 2, 3, 4, 5, 8}),
-                                            ('square', {1, 2, 3, 7, 8}), ('steps', {1, 2, 3, 4, 5, 6, 7, 8})])
+@pytest.mark.parametrize('name, troubles', [('fact', {1, 2, 3, 8, 9}), ('fib', {1, 2, 3, 4, 8, 9}), ('lists', {1, 2, 3, 5, 8, 9}), ('reverse', {1, 2, 3, 4, 5, 8, 9}),
+                                            ('square', {1, 2, 3, 7, 8, 9}), ('steps', {1, 2, 3, 4, 5, 6, 7, 8, 9})])
 def test_examples(folder, name, troubles):
     (folder / f'{name}.chyp').write_text((EXAMPLES / f'{name}.chyp').read_text())
     carried, code = compiled(folder / f'{name}.chyp')
@@ -86,6 +88,21 @@ def test_examples(folder, name, troubles):
     # and read from the assembly, whatever the compiler thought: every reason that is loaded has its message
     loaded = {int(n) for n in re.findall(r'movq\t\$(\d+), %rdx\n\tret', code)} - {0}
     assert loaded <= carried
+
+
+def test_an_argument_of_an_array(folder):
+    (folder / 'total.chyp').write_text('import lib.array_native\ndef main = one.array ; array.sum * id ; print\n')
+    compile_program(str(folder / 'total.chyp'))
+    for args, k in ((1, 2 ** 63, 3), 9), ((2 ** 62, 2 ** 62), 3), ((1, 'x'), 2):
+        r = subprocess.run([folder / 'build' / 'total', *map(str, args)], capture_output=True, text=True, timeout=30)
+        assert (r.returncode, r.stderr) == (1, MESSAGES[k] + '\n'), args
+
+
+def test_a_number_that_is_typed_is_not_an_argument(folder):
+    (folder / 'sum.chyp').write_text((EXAMPLES / 'sum.chyp').read_text())
+    compile_program(str(folder / 'sum.chyp'))
+    r = subprocess.run([folder / 'build' / 'sum'], input=f'1\n{2 ** 63}\n', capture_output=True, text=True, timeout=30)
+    assert (r.returncode, r.stderr) == (1, MESSAGES[3] + '\n')
 
 
 def test_a_forgotten_trouble_is_noticed(folder, monkeypatch):

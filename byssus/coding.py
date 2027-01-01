@@ -86,6 +86,9 @@ def called(program, args, out, stays, s):
             return one_out(out[0], x, stays, s)
         r = share(x, s)
         return many_out(out, r[0], has_to_run(r[0], r[1]) if stays else r[1])
+    if stays:                                    # it gives nothing, and runs all the same
+        r = share(x, s)
+        return has_to_run(r[0], r[1])
     return s
 
 
@@ -262,3 +265,71 @@ def written(s, outputs, many):
 @backed(FILE, 'coding.code', AS_IS)
 def code(boxes, inputs, outputs):
     return written(all_boxes(boxes, first_state(inputs)), outputs, size(inputs))
+
+
+# ---------- the same, where everything runs that is drawn, to see whether it ends
+def note_all(l, table):
+    while type(l) is tuple:
+        table = put(l[0], 1, table)
+        l = l[1]
+    return table
+
+
+def one_noted(l, table):
+    while type(l) is tuple:
+        if get(l[0], table):
+            return 1
+        l = l[1]
+    return 0
+
+
+def is_one_of(name, names):
+    while type(names) is tuple:
+        if names[0] == name:
+            return 1
+        names = names[1]
+    return 0
+
+
+# is it a box of Chyp itself?
+def has_a_meaning(name):
+    if is_one_of(name, ('run', ('pev', ('comp', ('ite', ('body', ('dyn', ('cons', ('fst', ('snd', ('pairp', 0))))))))))):
+        return 1
+    if is_one_of(name, ('eq', ('lt', ('add', ('sub', ('mul', ('div', ('mod', ('assoc', ('stop', ('checked', 0))))))))))):
+        return 1
+    return is_one_of(name, ('band', ('bor', ('bxor', ('shl', ('shr', ('wrap', ('peek', ('poke', ('symsize', ('symbyte', 0)))))))))))
+
+
+# a box without a meaning may do anything, so it is taken for `stop`, which doesn't count as something that ends
+def what_runs(what):
+    if what[0] != 'prim':
+        return what
+    return what if has_a_meaning(what[1]) else ('call', ('op', 'stop'))
+
+
+# a box whose results nobody uses has to run
+def made_to_run(b):
+    return (b[0], (b[1][0], (b[1][1][0], 1)))
+
+
+def all_to_run(boxes, outputs):
+    back = 0
+    while type(boxes) is tuple:
+        back = (boxes[0], back)
+        boxes = boxes[1]
+    needed = note_all(outputs, 0)
+    while type(back) is tuple:
+        b = (what_runs(back[0][0]), back[0][1])
+        if one_noted(b[1][1][0], needed):
+            needed = note_all(b[1][0], needed)
+        else:
+            b = made_to_run(b)
+        boxes = (b, boxes)
+        back = back[1]
+    return boxes
+
+
+# the program of a diagram as `code` gives it, which also runs what the diagram erases
+@backed(FILE, 'coding.whole', AS_IS)
+def whole(boxes, inputs, outputs):
+    return code(all_to_run(boxes, outputs), inputs, outputs)

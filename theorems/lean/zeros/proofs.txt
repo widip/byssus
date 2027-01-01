@@ -1,0 +1,218 @@
+/-! ## Proofs, by hand -/
+
+/-! ### What the granted laws rest on
+
+The proofs of `bounded_of_small` and `no_zero` are those of `New.Data.primeRemainder_le`, `New.eventually_primeRemainder_natCast_le`, `New.eventually_primeRemainder_le_mul_rpow` and `New.grh` in
+src/New/Reduction/OneSidedBound.lean of github.com/leanprover-community/riemann-hypothesis, commit cd18123 (Levent Alpöge, Apache-2.0), changed in one way: what comes before in the chain is a hypothesis here,
+so that each granted law is proved without the main inequality and without the Riemann hypothesis. -/
+
+lemma primeRemainder_le_of_small {P : New.Parameters} (D : New.Data P) (h : Small D) :
+    New.primeRemainder P.d P.q₀ D.x ≤ P.q₀.totient * D.logB ^ 6 / D.m +
+      |New.primeRemainder P.d P.q₀ D.x₁| + D.logB * |New.primeRemainder P.d 1 D.x₁| := by
+  have h_log : 0 < D.logB := New.Data.HasLogBound.pos D
+  have h_share : ((D.aPlaces).card : ℝ) ≤ (D.bPlaces).card * D.logB := by
+    rw [D.card_aPlaces]
+    exact D.towerDeg_le_card_bPlaces_mul
+  have ha_pos : (0 : ℝ) < (D.aPlaces).card := by rw [D.card_aPlaces]; exact New.Data.HasLogBound.pos D
+  have hb_pos : (0 : ℝ) < (D.bPlaces).card := (mul_pos_iff_of_pos_right h_log).1 (ha_pos.trans_le h_share)
+  have h_main : D.m * D.totalRemainder ≤ P.q₀.totient * ((D.aPlaces).card : ℝ) * D.a * D.logB ^ 5 := by
+    refine h.trans_eq ?_
+    rw [D.f_eq_card_aPlaces_mul, Nat.cast_mul]
+    ring
+  exact TauCeti.primeRemainder_le_of_two_cutoff_identity (New.Data.HasLogBound.pos D) (New.Data.HasLogBound.pos D) ha_pos.le hb_pos (Nat.cast_nonneg P.q₀.totient)
+    h_share D.totalRemainder_eq h_main
+
+lemma integers_of_small (P : New.Parameters) (h : ∀ D : New.Data P, Small D) {ε : ℝ} (hε : 0 < ε) (hε_lt : ε < 1 / 100) :
+    ∀ᶠ x : ℕ in atTop, New.primeRemainder P.d P.q₀ x ≤ (64 * P.q₀.totient + 3) * (x : ℝ) ^ (-1 / 2 + 6 * ε) := by
+  obtain ⟨B, hB⟩ : ∃ B : ℕ, 24 / ε ≤ B := exists_nat_ge _
+  have hd : P.d ≠ 2 := (lt_trans (by decide : 2 < 64) P.sixty_four_lt_d).ne'
+  have decay (q : ℕ) [NeZero q] (hq : q.Coprime P.d) :
+      ∀ᶠ y : ℝ in atTop, |New.primeRemainder P.d q y| ≤ log y ^ (-(B : ℝ)) := by
+    filter_upwards [tendsto_log_atTop.eventually (New.eventually_abs_primeRemainder_exp_le_inv_pow hd hq B), eventually_gt_atTop (1 : ℝ)] with y hy hy_one
+    simpa only [exp_log (zero_lt_one.trans hy_one), rpow_neg (log_pos hy_one).le, rpow_natCast, one_div] using hy
+  rw [neg_div]
+  refine TauCeti.eventually_le_rpow_natCast_of_two_cutoffs (Nat.cast_nonneg P.q₀.totient)
+    (by simpa only [mul_comm] using (div_le_iff₀ hε).1 hB) (decay _ (P.coprime_q₁_d 0).coprime_mul_right) (decay 1 P.d.coprime_one_left) ?_
+  filter_upwards [New.eventually_exists_data P hε hε_lt] with x ⟨D, hx, _, _, hm, _, h_logX₁, h_logB⟩
+  refine ⟨D.x₁, exp_pos _, D.logB, (New.Data.HasLogBound.pos D).le, D.m, ?_, h_logB.2, hm.1.2, ?_⟩
+  · simpa only [New.Data.x₁, log_exp] using h_logX₁
+  · simpa only [New.Data.x, D.exp_logX, hx] using primeRemainder_le_of_small D (h D)
+
+lemma bounded_of_small (c : Case) (h : ∀ D : New.Data c.params, Small D) : c.Bounded := by
+  haveI : NeZero c.q := ⟨c.pos.ne'⟩
+  haveI : Fact c.d.Prime := ⟨c.prime⟩
+  have hε : (0 : ℝ) < 1 / ((c.n : ℝ) + 1) := by positivity
+  show ∃ C : ℝ, ∀ᶠ y : ℝ in atTop, New.primeRemainder c.d c.q y ≤ C * y ^ (-1 / 2 + 1 / ((c.n : ℝ) + 1))
+  generalize 1 / ((c.n : ℝ) + 1) = ε at hε
+  refine ⟨128 * c.q.totient + 32, ?_⟩
+  obtain ⟨δ, hδ, hδ_lt, hδε⟩ : ∃ δ > (0 : ℝ), δ < 1 / 100 ∧ 6 * δ ≤ ε := by
+    refine ⟨min (1 / 200) (ε / 6), by positivity, ?_, ?_⟩
+    · exact (min_le_left _ _).trans_lt (by norm_num)
+    · exact (le_div_iff₀' (by norm_num)).mp (min_le_right _ _)
+  set C : ℝ := 64 * c.q.totient + 3
+  set t : ℝ := -1 / 2 + 6 * δ with ht
+  have ht_ge : -1 ≤ t := by linarith only [ht, hδ]
+  have ht_le : t ≤ 0 := by linarith only [ht, hδ_lt]
+  have h_integer_bound : ∀ᶠ y : ℝ in atTop, New.primeRemainder c.d c.q ⌊y⌋₊ ≤ C * (⌊y⌋₊ : ℝ) ^ t :=
+    tendsto_nat_floor_atTop.eventually (integers_of_small c.params h hδ hδ_lt)
+  filter_upwards [h_integer_bound, eventually_ge_atTop 2] with y hy_floor hy
+  have hy_one : 1 ≤ y := one_le_two.trans hy
+  calc New.primeRemainder c.d c.q y
+      ≤ New.primeRemainder c.d c.q ⌊y⌋₊ + 26 / y := sub_le_iff_le_add'.1 (New.primeRemainder_sub_primeRemainder_floor_le hy)
+    _ ≤ C * (⌊y⌋₊ : ℝ) ^ t + 26 * y ^ (-1 : ℝ) := by grw [hy_floor, rpow_neg_one, div_eq_mul_inv]
+    _ ≤ C * (2 * y ^ t) + 26 * y ^ t := by
+        gcongr
+        exact New.natFloor_rpow_le_two_mul_rpow hy ht_ge ht_le
+    _ = (128 * c.q.totient + 32) * y ^ t := by dsimp [C]; ring
+    _ ≤ (128 * c.q.totient + 32) * y ^ (-1 / 2 + ε) :=
+      mul_le_mul_of_nonneg_left (rpow_le_rpow_of_exponent_le hy_one (add_le_add le_rfl hδε)) (by positivity)
+
+lemma no_zero {n : ℕ} (χ : DirichletCharacter ℂ (n + 1)) (ρ : ℂ) (hρ : 1 / 2 < ρ.re) (hp : ¬ (χ = 1 ∧ ρ = 1))
+    (h : ∀ c : Case, c.q = 18480 * (n + 1) → c.Bounded) : χ.LFunction ρ ≠ 0 := by
+  have h_pole : χ ≠ 1 ∨ ρ ≠ 1 := not_and_or.1 hp
+  obtain rfl | hρ_ne := eq_or_ne ρ 1
+  · exact χ.LFunction_ne_zero_of_one_le_re h_pole le_rfl
+  obtain ⟨k, hk⟩ := exists_nat_one_div_lt (sub_pos.2 hρ)
+  have hk0 : (0 : ℝ) < 1 / ((k : ℝ) + 1) := by positivity
+  obtain ⟨d₀, hd₀⟩ : ∃ d₀ : ℕ, d₀ + 1 = 9240 * (n + 1) := ⟨9240 * (n + 1) - 1, by omega⟩
+  have hd₀_cop : d₀.Coprime (18480 * (n + 1)) := by
+    have h_two : d₀.Coprime 2 := (Nat.odd_iff.2 (by omega)).coprime_two_right
+    have h_eq : 18480 * (n + 1) = 2 * (d₀ + 1) := by omega
+    rw [h_eq]
+    exact h_two.mul_right (by simp)
+  have h_bound (d : Nat.Primes) (hd : (d : ℕ) ≡ d₀ [MOD 18480 * (n + 1)]) :
+      ∃ A : ℝ, ∀ᶠ x : ℝ in atTop, New.primeRemainder d (18480 * (n + 1)) x ≤ A * x ^ ((1 / 2 + 1 / ((k : ℝ) + 1)) - 1) := by
+    have hd₀_eq : d₀ = 18480 * (n + 1) / 2 - 1 := by omega
+    rw [hd₀_eq] at hd
+    have := h ⟨18480 * (n + 1), d, k, by positivity, dvd_mul_right _ _, d.2, hd⟩ rfl
+    have e : (1 / 2 + 1 / ((k : ℝ) + 1)) - 1 = -1 / 2 + 1 / ((k : ℝ) + 1) := by ring
+    rw [e]
+    exact this
+  have h_induced : (χ.changeLevel (dvd_mul_left (n + 1) 18480)).LFunction ρ ≠ 0 :=
+    New.LFunction_ne_zero_of_primeRemainder_le (by omega) (by omega) hd₀_cop (by linarith) h_bound _ hρ_ne (by linarith)
+  rw [DirichletCharacter.LFunction_changeLevel _ χ h_pole] at h_induced
+  exact left_ne_zero_of_mul h_induced
+
+lemma reflected {n : ℕ} (χ : DirichletCharacter ℂ (n + 1)) {s : ℂ} (h0 : 0 < s.re) (h1 : s.re < 1) (h : χ.LFunction s = 0) :
+    χ.LFunction (1 - (starRingEnd ℂ) s) = 0 := by
+  simpa [h0, h1, h] using χ.LFunction_one_sub_conj_eq_zero_iff (s := s) h0 h1
+
+lemma strip_of_zero {s : ℂ} (hz : riemannZeta s = 0) (hn : ¬ ∃ n : ℕ, s = -2 * ((n : ℂ) + 1)) (h1 : s ≠ 1) : 0 < s.re ∧ s.re < 1 :=
+  TauCeti.re_mem_Ioo_of_riemannZeta_eq_zero hz hn
+
+/-! ### The laws -/
+
+lemma tt_or (p q : Prop) : b_or (tt p) (tt q) = tt (p ∨ q) := by
+  by_cases p <;> by_cases q <;> simp [b_or, tt, *]
+lemma tt_and (p q : Prop) : b_and (tt p) (tt q) = tt (p ∧ q) := by
+  by_cases p <;> by_cases q <;> simp [b_and, tt, *]
+lemma tt_not (p : Prop) : b_not (tt p) = tt (¬ p) := by
+  by_cases p <;> simp [b_not, tt, *]
+lemma all_tt : b_all = tt True := by simp [b_all, tt]
+lemma tt_eq (p q : Prop) : tt p = tt q ↔ (p ↔ q) := by
+  by_cases p <;> by_cases q <;> simp [tt, *, Set.univ_eq_empty_iff, (Set.univ_nonempty (α := ℕ)).ne_empty, (Set.univ_nonempty (α := ℕ)).ne_empty.symm]
+lemma when_tt (x y : ℝ) (p q : Prop) : b_when x y (tt p) (tt q) = tt (if x = y then p else q) := by
+  by_cases h : x = y <;> simp [b_when, h]
+/-- upto, as numbers/compared defines it, is "at most" -/
+lemma upto_tt (x y : ℝ) : b_upto x y = tt (x ≤ y) := by
+  rw [b_upto, all_tt, tt_not, when_tt, tt_eq]
+  by_cases h : x ≤ y
+  · simp [b_above, b_r_max, b_r_add, b_r_neg, b_r_0, h]
+  · have : ¬ max 0 (x + -y) = 0 := by rw [max_eq_right (by linarith)]; intro h'; exact h (by linarith)
+    simp [b_above, b_r_max, b_r_add, b_r_neg, b_r_0, h, this]
+macro "truth" : tactic => `(tactic| simp only [b_right, b_left, b_on_line, b_strip, b_small_rest, upto_tt, b_vanishes, b_is_one, b_even_negative, b_principal, b_bounded, all_tt, tt_or, tt_and, tt_not, tt_eq,
+  b_real_zero, b_real_one, b_r_0, b_r_1, b_half])
+
+theorem p_re_mirror : law_re_mirror := fun s ↦ by
+  simp [b_re, b_mirror, b_real_sub, b_real_one, b_r_add, b_r_neg, b_r_1, sub_eq_add_neg]
+theorem p_half_twice : law_half_twice := by
+  norm_num [law_half_twice, b_real_add, b_half, b_real_one, b_r_add, b_r_1]
+theorem p_one_re : law_one_re := fun s ↦ by
+  truth
+  constructor
+  · rintro (h | h)
+    · simp [b_re, h]
+    · exact h
+  · exact Or.inr
+
+/-- the functional equation -/
+theorem p_zero_mirror : law_zero_mirror := fun s x ↦ by
+  truth
+  refine ⟨?_, Or.inr⟩
+  rintro (⟨⟨h0, h1⟩, hz⟩ | h)
+  · have := reflected (read x : Character).2 (s := points s) (by simpa [b_re] using h0) (by simpa [b_re] using h1) hz
+    simpa [b_mirror] using this
+  · exact h
+
+lemma read_zeta (s : ℂ) : DirichletCharacter.LFunction (read b_zeta : Character).2 s = riemannZeta s := by
+  rw [b_zeta, read_code]
+  exact congrFun (DirichletCharacter.LFunction_modOne_eq (χ := (1 : DirichletCharacter ℂ 1))) s
+/-- the zeros of the zeta function outside the strip. It doesn't use the Riemann hypothesis -/
+theorem p_zeta_strip : law_zeta_strip := fun s ↦ by
+  truth
+  rw [read_zeta]
+  refine ⟨?_, Or.inr⟩
+  rintro (⟨hz, hn, h1⟩ | h)
+  · have := strip_of_zero hz hn h1
+    exact ⟨not_le.2 this.1, not_le.2 this.2⟩
+  · exact h
+
+/-- from the main inequality for all data to the bound. It doesn't use that the main inequality holds -/
+theorem p_bound_from_remainder : law_bound_from_remainder := fun w ↦ by
+  truth
+  refine ⟨?_, Or.inr⟩
+  rintro (h | h)
+  · refine bounded_of_small _ fun D ↦ ?_
+    by_contra hD
+    have hex : ∃ D : New.Data (read w : Case).params, ¬ Small D := ⟨D, hD⟩
+    have hd : ¬ Small (data w) := by rw [data, dif_pos hex]; exact hex.choose_spec
+    refine hd ?_
+    simp only [b_rest, b_error, b_scale, b_data_for, b_real_times, b_r_mul] at h
+    exact h.trans_eq (by ring)
+  · exact h
+
+/-- the criterion. It doesn't use that the bound holds -/
+theorem p_no_zero_right : law_no_zero_right := fun x s ↦ by
+  truth
+  refine ⟨?_, Or.inr⟩
+  rintro (⟨hb, hr, hp⟩ | h)
+  · refine no_zero (read x : Character).2 (points s) (not_le.1 hr) hp fun c hc ↦ ?_
+    by_contra hn
+    have hex : ∃ c : Case, c.q = 18480 * ((read x : Character).1 + 1) ∧ ¬ c.Bounded := ⟨c, hc, hn⟩
+    rw [b_case_for, dif_pos hex, read_code] at hb
+    exact hex.choose_spec.2 hb
+  · exact h
+
+/-! The theorems of zeros/riemann and zeros/comparison: that they are true, and that they say what the Lean proof says. -/
+theorem p_main_inequality : law_main_inequality := fun w ↦ by
+  truth
+  refine iff_true_intro ?_
+  simp only [b_rest, b_error, b_scale, b_real_times, b_r_mul]
+  exact (New.star_inequality (data w)).trans_eq (by ring)
+/-- the Riemann hypothesis in Chyp is mathlib's -/
+theorem riemann_says : law_riemann ↔ RiemannHypothesis := by
+  have key (s : ℝ) : (b_or (b_and (b_vanishes b_zeta s) (b_and (b_not (b_even_negative s)) (b_not (b_is_one s)))) (b_on_line s) = b_on_line s) ↔
+      (riemannZeta (points s) = 0 → (¬ ∃ n : ℕ, points s = -2 * ((n : ℂ) + 1)) → points s ≠ 1 → (points s).re = 1 / 2) := by
+    truth
+    rw [read_zeta]
+    have : (b_re s ≤ 1 / 2 ∧ 1 / 2 ≤ b_re s) ↔ (points s).re = 1 / 2 := by rw [b_re]; exact le_antisymm_iff.symm
+    rw [this]; tauto
+  constructor
+  · intro h s; simpa using (key (points.symm s)).1 (h _)
+  · intro h s; exact (key s).2 (h (points s))
+/-- and so is the generalized one -/
+theorem generalized_says : law_generalized_riemann ↔ DirichletLZerosOnLine := by
+  have key (s x : ℝ) : (b_or (b_and (b_strip s) (b_vanishes x s)) (b_on_line s) = b_on_line s) ↔
+      (0 < (points s).re → (points s).re < 1 → DirichletCharacter.LFunction (read x : Character).2 (points s) = 0 → (points s).re = 1 / 2) := by
+    truth
+    have : (b_re s ≤ 1 / 2 ∧ 1 / 2 ≤ b_re s) ↔ (points s).re = 1 / 2 := by rw [b_re]; exact le_antisymm_iff.symm
+    rw [this, b_re, not_le, not_le]; tauto
+  constructor
+  · intro h N hN χ s
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hN.out
+    have := (key (points.symm s) (code (⟨n, χ⟩ : Character))).1 (h _ _)
+    rw [read_code] at this
+    simpa using this
+  · intro h s x; exact (key s x).2 (h _ (read x : Character).2 (points s))
+theorem p_riemann : law_riemann := riemann_says.2 riemannHypothesis
+theorem p_generalized_riemann : law_generalized_riemann := generalized_says.2 LFunction_eq_zero_re

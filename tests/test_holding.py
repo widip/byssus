@@ -7,8 +7,8 @@ import pytest
 from byssus.backed import as_list, backend, items
 from byssus.x86 import holding
 from byssus.x86.moves import SPANS, span
+from edges import TOP
 
-TOP = 2**63
 
 
 def both(fn, *args):

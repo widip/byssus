@@ -11,25 +11,32 @@ import pytest
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, 'tools'))
 pytest.importorskip('chyp.parser')
-from theories import CASES, copies, terms       # noqa: E402
+from theories import copies, terms       # noqa: E402
+from zeros_in_lean import read_once       # noqa: E402
 
-GRANTED = ['real_order', 'admissible_data', 'short_forms', 'composite_lifts', 'lift_sizes', 'seesaw', 'lift_losses', 'few_collisions', 'marked_lifts', 'hecke_divisors', 'level_lifts', 'poincare_series', 'poincare_moments', 'enough_forms', 'long_form_sizes', 'prime_sums', 'twist_losses', 'galois_representations', 'main_summands', 'twisting', 'good_lattices', 'lattice_terms', 'twist_measures', 'integral_measures', 'euler_factors', 'measure_values', 'twisted_lvalues', 'theta_norms', 'period_norms', 'selmer_lattices', 'lvalue_systems', 'tied_primes', 'twist_polynomials', 'roots_of_unity', 'twist_characters', 'local_defects', 'ribet_columns', 'auxiliary_primes', 'lift_denominators', 'twist_gluing', 'comparison_operators', 'hecke_values', 'auxiliary_forms', 'number_sizes', 'product_formula', 'height_products', 'twist_ratios', 'gram_determinants', 'completed_families', 'determinants', 'cleared_families', 'operators', 'lift_operators', 'bound_from_remainder', 'one_sided_criterion', 'functional_equation', 'zeta_zeros']
-MINE = 'numbers/estimates', 'zeros/plane', 'zeros/galois', 'zeros/values', 'zeros/systems', 'zeros/selmer', 'zeros/twisting', 'zeros/good_twists', 'numbers/heights', 'zeros/operators', 'zeros/lift_costs', 'zeros/index_places', 'zeros/covolumes', 'zeros/long_forms', 'zeros/composite', 'zeros/short_forms', 'zeros/enough_forms', 'zeros/comparison', 'zeros/riemann'
+GRANTED = ['admissible_data', 'short_forms', 'composite_lifts', 'lift_sizes', 'seesaw', 'lift_losses', 'few_collisions', 'marked_lifts', 'hecke_divisors', 'level_lifts', 'poincare_series', 'poincare_moments', 'enough_forms', 'long_form_sizes', 'prime_sums', 'twist_losses', 'galois_representations', 'main_summands', 'twisting', 'good_lattices', 'lattice_terms', 'twist_measures', 'integral_measures', 'euler_factors', 'measure_values', 'twisted_lvalues', 'theta_norms', 'period_norms', 'selmer_lattices', 'lvalue_systems', 'tied_primes', 'twist_polynomials', 'roots_of_unity', 'twist_characters', 'local_defects', 'ribet_columns', 'auxiliary_primes', 'lift_denominators', 'twist_gluing', 'comparison_operators', 'hecke_values', 'auxiliary_forms', 'number_sizes', 'product_formula', 'height_products', 'twist_ratios', 'gram_determinants', 'completed_families', 'determinants', 'cleared_families', 'operators', 'lift_operators', 'bound_from_remainder', 'one_sided_criterion', 'functional_equation', 'zeta_zeros']
+MINE = 'numbers/compared', 'numbers/estimates', 'zeros/plane', 'zeros/galois', 'zeros/values', 'zeros/systems', 'zeros/selmer', 'zeros/twisting', 'zeros/good_twists', 'numbers/heights', 'zeros/operators', 'zeros/lift_costs', 'zeros/index_places', 'zeros/covolumes', 'zeros/long_forms', 'zeros/composite', 'zeros/short_forms', 'zeros/enough_forms', 'zeros/comparison', 'zeros/riemann'
 
 
 @functools.cache
 def equations():
     """all rules and theorems of zeros/ and below that are about values, as terms"""
     import re
-    names = set()
+    names, reals = set(), set()
     for m in [f'granted/{g}' for g in GRANTED] + [f'{t}/{f}' for t in MINE for f in ('given', 'says')]:
         with open(os.path.join(HERE, m + '.chyp')) as f:
-            names |= {n + '_def' * (k == 'def') for k, n in re.findall(r'(?m)^(rule|def) (\S+)', f.read())}
+            new = {n + '_def' * (k == 'def') for k, n in re.findall(r'(?m)^(rule|def) (\S+)', f.read())}
+        names |= new
+        reals |= new if 'numbers/compared' in m else set()
+    state = read_once([f'{t}/{f}' for t in MINE for f in ('given', 'says')])
+    assert names <= set(state.rules)
     out = {}
-    for t in MINE:
-        for n, r in CASES[t].rules.items():
-            if n in names and not copies(r.lhs):
-                out[n] = terms(r.lhs)[0], terms(r.rhs)[0]
+    for n in names:
+        r = state.rules[n]
+        if not copies(r.lhs):
+            a, b = terms(r.lhs)[0], terms(r.rhs)[0]
+            if n not in reals or boxes(a) | boxes(b) <= set(WORLD):          # of what is proved about real numbers, only what zeros/ uses
+                out[n] = a, b
     return out
 
 
@@ -52,7 +59,7 @@ WORLD = {
     'zeta': lambda: 'zeta', 'principal': lambda x: x == 'zeta',
     'vanishes': lambda x, s: on_the_line(point(s)) and point(s)[2] % 2 == 1 or x == 'zeta' and WORLD['even.negative'](s),
     'case.for': lambda x, s: 'case', 'bounded': lambda w: True, 'data.for': lambda w: 'data',
-    'dim': lambda d: 10, 'most': lambda d: 9, 'scale': lambda d: 600, 'width': lambda d: 1201, 'error': lambda d: 3, 'main': lambda d: 7, 'rest': lambda d: 5,
+    'dim': lambda d: 10, 'most.dim': lambda d: 9, 'scale': lambda d: 600, 'width': lambda d: 1201, 'error': lambda d: 3, 'main': lambda d: 7, 'rest': lambda d: 5,
     'enough': lambda d: 'few', 'spans': lambda d, t: 9 if t == 'few' else 2, 'count': lambda d, t: 11 * WORLD['how.many'](t), 'unfolded': lambda d: True, 'bad.rare': lambda d: True, 'target.bounded': lambda d: True, 'group.moment': lambda d: True,
     'near.isometry': lambda d: True, 'small.moment': lambda d: True, 'spreads': lambda d: True, 'chosen': lambda d, t: ('family', t), 'sources': lambda d, t: t, 'translated': lambda d, f: ('family', f), 'projected': lambda d, f: 'projected', 'short.sources': lambda d, f: True, 'from.translates': lambda d, f, t: f == t,
     'gains': lambda d: 4, 'gain.log': lambda d: 99, 'loose': lambda d: 1, 'allowed.loss': lambda d: 1, 'source.basis': lambda d: 'source', 'ramified.dim': lambda d: 11,
@@ -139,7 +146,7 @@ def broken(world, tries=1000):
 
 
 def test_all_rules_are_read():
-    assert len(equations()) > 50 and {'re_mirror', 'long_forms', 'riemann', 'upto_cancel', 'chosen_covolume'} <= set(equations())
+    assert len(equations()) > 50 and {'upto_any', 'upto_through', 'upto_times', 'upto_add', 'less.off', 'real.times_sub', 'real.one_times', 're_mirror', 'long_forms', 'riemann', 'upto_cancel', 'chosen_covolume'} <= set(equations())
 
 
 def test_no_rule_contradicts_another():

@@ -1,0 +1,429 @@
+# prime.by(c, n) = is.prime(n) for any choice c: whichever rule is picked, the answer is that of trying all divisors.
+#
+# It rests on the four granted theorems, on the laws of byssus, and on nothing about `choice`, the program that picks. The last theorem is `prime_is`.
+# Each rewrite has its claim as a term above it. The steps were written by a program and are judged by Chyp.
+import prime
+import granted_lucas_lehmer
+import granted_pocklington
+import granted_fermat
+import granted_strong_bases
+import lib.laws
+import lib.machine.chosen
+
+def finish.from = unpair ; finish
+gen quote.finish.from : 0 -> 1
+def prime.from = snd ; is.prime
+gen quote.prime.from : 0 -> 1
+
+# ------------------------------------------------------------ programs by their names, and values that are copied or erased. Every box that is erased here is known to end
+rule run_finish.trying : quote.finish.trying * id ; run = finish.trying
+rule copy_finish.trying : quote.finish.trying ; copy = quote.finish.trying * quote.finish.trying
+rule drop_finish.trying : quote.finish.trying ; del = id0
+rule run_finish.known : quote.finish.known * id ; run = finish.known
+rule copy_finish.known : quote.finish.known ; copy = quote.finish.known * quote.finish.known
+rule drop_finish.known : quote.finish.known ; del = id0
+rule run_settle.lucas : quote.settle.lucas * id ; run = settle.lucas
+rule copy_settle.lucas : quote.settle.lucas ; copy = quote.settle.lucas * quote.settle.lucas
+rule drop_settle.lucas : quote.settle.lucas ; del = id0
+rule run_settle.pocklington : quote.settle.pocklington * id ; run = settle.pocklington
+rule copy_settle.pocklington : quote.settle.pocklington ; copy = quote.settle.pocklington * quote.settle.pocklington
+rule drop_settle.pocklington : quote.settle.pocklington ; del = id0
+rule run_answer.yes : quote.answer.yes * id ; run = answer.yes
+rule copy_answer.yes : quote.answer.yes ; copy = quote.answer.yes * quote.answer.yes
+rule drop_answer.yes : quote.answer.yes ; del = id0
+rule run_settle.fermat : quote.settle.fermat * id ; run = settle.fermat
+rule copy_settle.fermat : quote.settle.fermat ; copy = quote.settle.fermat * quote.settle.fermat
+rule drop_settle.fermat : quote.settle.fermat ; del = id0
+rule run_answer.no : quote.answer.no * id ; run = answer.no
+rule copy_answer.no : quote.answer.no ; copy = quote.answer.no * quote.answer.no
+rule drop_answer.no : quote.answer.no ; del = id0
+rule run_settle.strong : quote.settle.strong * id ; run = settle.strong
+rule copy_settle.strong : quote.settle.strong ; copy = quote.settle.strong * quote.settle.strong
+rule drop_settle.strong : quote.settle.strong ; del = id0
+rule run_settle.bases : quote.settle.bases * id ; run = settle.bases
+rule copy_settle.bases : quote.settle.bases ; copy = quote.settle.bases * quote.settle.bases
+rule drop_settle.bases : quote.settle.bases ; del = id0
+rule run_unknown : quote.unknown * id ; run = unknown
+rule copy_unknown : quote.unknown ; copy = quote.unknown * quote.unknown
+rule drop_unknown : quote.unknown ; del = id0
+rule run_outcome.trying : quote.outcome.trying * id ; run = outcome.trying
+rule copy_outcome.trying : quote.outcome.trying ; copy = quote.outcome.trying * quote.outcome.trying
+rule drop_outcome.trying : quote.outcome.trying ; del = id0
+rule run_outcome.settled : quote.outcome.settled * id ; run = outcome.settled
+rule copy_outcome.settled : quote.outcome.settled ; copy = quote.outcome.settled * quote.outcome.settled
+rule drop_outcome.settled : quote.outcome.settled ; del = id0
+rule run_finish.from : quote.finish.from * id ; run = finish.from
+rule copy_finish.from : quote.finish.from ; copy = quote.finish.from * quote.finish.from
+rule drop_finish.from : quote.finish.from ; del = id0
+rule run_prime.from : quote.prime.from * id ; run = prime.from
+rule copy_prime.from : quote.prime.from ; copy = quote.prime.from * quote.prime.from
+rule drop_prime.from : quote.prime.from ; del = id0
+rule copy_trying : s.trying_divisors ; copy = s.trying_divisors * s.trying_divisors
+rule drop_trying : s.trying_divisors ; del = id0
+rule copy_is.prime : is.prime ; copy = copy ; is.prime * is.prime
+rule drop_is.prime : is.prime ; del = del
+rule copy_mersenne : mersenne ; copy = copy ; mersenne * mersenne
+rule drop_mersenne : mersenne ; del = del
+rule copy_lucas.passes : lucas.passes ; copy = copy ; lucas.passes * lucas.passes
+rule drop_lucas.passes : lucas.passes ; del = del
+rule copy_pocklington : pocklington ; copy = copy ; pocklington * pocklington
+rule drop_pocklington : pocklington ; del = del
+rule copy_fermat.fails : fermat.fails ; copy = copy * copy ; sw[0, 2, 1, 3] ; fermat.fails * fermat.fails
+rule drop_fermat.fails : fermat.fails ; del = del * del
+rule copy_strong.fits : strong.fits ; copy = copy * copy ; sw[0, 2, 1, 3] ; strong.fits * strong.fits
+rule drop_strong.fits : strong.fits ; del = del * del
+rule copy_strong.all : strong.all ; copy = copy * copy ; sw[0, 2, 1, 3] ; strong.all * strong.all
+rule drop_strong.all : strong.all ; del = del * del
+rule copy_lucas.fits : lucas.fits ; copy = copy ; lucas.fits * lucas.fits
+rule drop_lucas.fits : lucas.fits ; del = del
+rule copy_pocklington.asked : pocklington.asked ; copy = copy ; pocklington.asked * pocklington.asked
+rule drop_pocklington.asked : pocklington.asked ; del = del
+rule copy_fermat.asked : fermat.asked ; copy = copy ; fermat.asked * fermat.asked
+rule drop_fermat.asked : fermat.asked ; del = del
+rule copy_strong.asked : strong.asked ; copy = copy ; strong.asked * strong.asked
+rule drop_strong.asked : strong.asked ; del = del
+rule drop_choice : choice ; del = del
+# arithmetic
+rule zero_not_2 : n.0 * n.2 ; eq = n.0
+rule one_not_2 : n.1 * n.2 ; eq = n.0
+rule two_is_2 : n.2 * n.2 ; eq = n.1
+
+# finish(x, ite(y, z, w)) = ite(y, finish(x, z), finish(x, w))
+rewrite finish_ite : id * ite ; finish
+  = sw * id * id ; copy * id * copy * copy ; id * sw[2, 4, 1, 0, 3] * id ; ite * id * ite ; del * finish by simp(+nodefs, del_ite, copy_del_l)
+  = id * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * ite * ite ; cons * id ; fst * id ; finish by -fst_cons
+  = copy * copy * copy * copy ; id * id * id * sw[1, 3, 0, 2] * id ; id * del * ite * ite ; cons * id ; fst * id ; finish by simp(+nodefs, copy_del_r)
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; id * ite * id * ite ; cons * cons ; fst * snd ; finish by -snd_cons
+  = id * ite ; cons ; copy ; fst * snd ; finish by simp(+nodefs, copy_cons, copy_ite)
+  = id * ite ; cons ; finish.from by -finish.from_def
+  = quote.finish.from * id * ite ; id * cons ; run by -run_finish.from
+  = quote.finish.from * copy * id * cons ; id * id * sw * id ; copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; chosen.left * id * chosen.right * id ; sw * id * id ; ite * id ; run by chosen
+  = quote.finish.from * copy * id * quote.finish.from * cons ; id * id * sw[1, 2, 0] * id ; chosen.left * id * chosen.right * id ; sw * id * id ; ite * id ; run by simp(+nodefs, copy_finish.from)
+  = quote.finish.from * copy * id * quote.finish.from * cons ; id * id * sw[1, 2, 0] * id ; chosen.left * id * chosen.right * copy ; sw * sw * id ; id * run * run ; ite by run_ite
+  = sw * id * id ; quote.finish.from * id * quote.finish.from * copy * copy * copy ; sw * sw * id * id * sw * id ; id * chosen.left * chosen.right * cons * cons ; id * id * sw * id ; id * run * run ; ite by simp(+nodefs, copy_cons)
+  = sw * id * id ; quote.finish.from * id * quote.finish.from * copy * copy * copy ; id * id * sw * id * id * sw * id ; id * id * id * chosen.right * cons * cons ; id * id * id * sw * id ; id * id * id * fst * run ; id * id * cons * id ; sw * id * id ; id * run * id ; ite by chosen_left
+  = sw * id * id ; quote.finish.from * id * copy * quote.finish.from * copy * copy ; id * id * sw[5, 0, 3, 2, 1, 4] * id ; id * id * del * cons * chosen.right * cons ; sw * id * id * id ; id * run * run ; ite by fst_cons
+  = sw * id * id ; quote.finish.from * id * copy * quote.finish.from * copy * id ; id * id * id * sw[2, 1, 0] * id * id ; id * id * cons * chosen.right * cons ; sw * id * id * id ; id * run * run ; ite by simp(+nodefs, copy_del_l)
+  = quote.finish.from * quote.finish.from * copy * id * copy * id ; id * sw[1, 4, 0, 3, 2] * id * id ; id * cons * id * id * id * cons ; id * id * sw * id * id ; run * id * id * id * snd ; sw * id * id * id ; id * id * id * cons ; id * id * run ; ite by chosen_right
+  = sw * id * id ; quote.finish.from * id * copy * quote.finish.from * copy * id ; id * id * sw[4, 0, 3, 2, 1] * id ; id * id * del * cons * id * cons ; sw * id * id * id ; id * run * run ; ite by snd_cons
+  = sw * id * id ; quote.finish.from * id * copy * quote.finish.from * id * id ; id * id * id * sw[2, 1, 0] * id ; id * id * cons * id * cons ; sw * id * id * id ; id * run * run ; ite by simp(+nodefs, copy_del_r)
+  = sw * id * id ; id * copy * quote.finish.from * id * id ; id * id * sw[2, 1, 0] * id ; id * cons * id * cons ; id * finish.from * run ; ite by run_finish.from
+  = id * sw * id ; quote.finish.from * copy * id * id * id ; sw[1, 3, 0, 4, 2] * id ; cons * id * id * cons ; id * sw * id ; copy * id * run ; id * sw * id ; fst * id * snd * id ; sw * id * id ; id * finish * id ; ite by finish.from_def
+  = quote.finish.from * copy * id * copy * id ; sw[1, 4, 0, 3, 2] * id * id ; cons * id * id * copy * id * id ; id * sw * id * sw * id ; fst * id * id * cons * cons ; id * id * sw * id ; id * id * snd * run ; sw * id * id ; id * finish * id ; ite by simp(+nodefs, copy_cons, copy_assoc)
+  = sw * id * id ; id * quote.finish.from * copy * copy * id ; id * id * id * sw * id * id ; id * id * cons * copy * id * id ; sw[3, 0, 2, 1] * sw * id ; del * id * fst * id * id * cons ; id * id * sw * id ; id * finish * run ; ite by snd_cons
+  = sw * id * id ; id * copy * quote.finish.from * copy * id ; id * id * sw[2, 1, 0] * sw ; id * cons * id * cons * id ; id * fst * run * id ; id * id * sw ; id * finish * id ; ite by simp(+nodefs, copy_del_l)
+  = sw * id * id ; id * copy * copy * quote.finish.from * id ; id * sw[2, 0, 3, 4, 1] * id ; id * del * finish * id * cons ; id * id * run ; ite by fst_cons
+  = sw * id * id ; id * copy * quote.finish.from * id * id ; id * id * sw[2, 1, 0] * id ; id * finish * id * cons ; id * id * run ; ite by simp(+nodefs, copy_del_l)
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * finish * cons ; id * id * finish.from ; ite by run_finish.from
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * finish * cons ; id * id * copy ; id * id * fst * snd ; id * id * finish ; ite by finish.from_def
+  = id * sw * id ; copy * id * id * copy ; id * sw[1, 2, 0] * id * id ; finish * id * copy * id * id ; id * id * id * sw * id ; id * id * cons * cons ; id * id * fst * snd ; sw * id * id ; id * id * finish ; ite by simp(+nodefs, copy_cons)
+  = copy * id * id * copy ; sw[1, 2, 0] * id * id * id ; copy * id * finish * id * id ; sw[1, 2, 3, 0] * id * id ; del * id * id * cons * id ; id * id * fst * id ; id * id * finish ; ite by snd_cons
+  = sw * id * id ; id * copy * id * copy ; id * id * sw * id * id ; id * finish * cons * id ; id * id * fst * id ; id * id * finish ; ite by simp(+nodefs, copy_del_r)
+  = sw * id * id ; id * copy * id * copy ; id * sw[3, 0, 2, 1] * id ; id * del * finish * finish ; ite by fst_cons
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * finish * finish ; ite by simp(+nodefs, copy_del_l)
+
+# is.prime(ite(x, y, z)) = ite(x, is.prime(y), is.prime(z))
+rewrite prime_ite : ite ; is.prime
+  = n.0 * ite ; del * is.prime by simp(+nodefs, del_n0)
+  = n.0 * ite ; cons ; snd ; is.prime by -snd_cons
+  = n.0 * ite ; cons ; prime.from by -prime.from_def
+  = quote.prime.from * n.0 * ite ; id * cons ; run by -run_prime.from
+  = quote.prime.from * n.0 * id * cons ; copy * copy * id * id ; id * sw[1, 3, 0, 2] * id ; chosen.left * id * chosen.right * id ; sw * id * id ; ite * id ; run by chosen
+  = quote.prime.from * n.0 * id * quote.prime.from * n.0 * cons ; chosen.left * id * chosen.right * id ; sw * id * id ; ite * id ; run by simp(+nodefs, copy_prime.from, copy_n0)
+  = quote.prime.from * n.0 * id * quote.prime.from * n.0 * cons ; chosen.left * id * chosen.right * copy ; sw * sw * id ; id * run * run ; ite by run_ite
+  = id * quote.prime.from * n.0 * quote.prime.from * n.0 * copy * copy ; id * id * id * sw[2, 4, 0, 1, 3] * id ; id * chosen.left * cons * chosen.right * cons ; id * run * run ; ite by simp(+nodefs, copy_cons)
+  = quote.prime.from * n.0 * id * quote.prime.from * n.0 * copy * copy ; id * id * id * id * id * id * sw * id ; id * id * id * chosen.right * cons * cons ; id * sw * sw * id ; id * id * id * fst * run ; sw * id * id * id ; id * id * cons * id ; id * run * id ; ite by chosen_left
+  = quote.prime.from * id * n.0 * quote.prime.from * n.0 * copy * copy ; id * id * sw[5, 0, 3, 1, 2, 4] * id ; id * id * del * cons * chosen.right * cons ; sw * id * id * id ; id * run * run ; ite by fst_cons
+  = quote.prime.from * id * n.0 * quote.prime.from * n.0 * copy * id ; id * id * id * sw[2, 0, 1] * id * id ; id * id * cons * chosen.right * cons ; sw * id * id * id ; id * run * run ; ite by simp(+nodefs, copy_del_l)
+  = quote.prime.from * n.0 * quote.prime.from * id * n.0 * copy * id ; id * id * sw[3, 0, 1, 2] * id * id ; id * cons * id * id * id * cons ; run * id * id * id * snd ; id * sw * id * id ; id * id * id * cons ; sw * id * id ; id * id * run ; ite by chosen_right
+  = quote.prime.from * id * n.0 * copy * quote.prime.from * n.0 * id ; id * id * sw[2, 0, 1] * id * id * id ; id * id * del * cons * id * cons ; sw * id * id * id ; id * run * run ; ite by snd_cons
+  = quote.prime.from * id * n.0 * quote.prime.from * id * n.0 * id ; id * id * id * sw * id * id ; id * id * cons * id * cons ; sw * id * id * id ; id * run * run ; ite by simp(+nodefs, copy_del_r)
+  = id * n.0 * quote.prime.from * id * n.0 * id ; id * id * sw * id * id ; id * cons * id * cons ; id * prime.from * run ; ite by run_prime.from
+  = n.0 * id * id * quote.prime.from * n.0 * id ; id * sw * id * id * id ; cons * id * id * cons ; snd * id * run ; is.prime * id * id ; sw * id ; ite by prime.from_def
+  = n.0 * id * quote.prime.from * is.prime * n.0 * id ; id * id * sw * id * id ; del * id * id * id * cons ; id * id * run ; ite by snd_cons
+  = id * quote.prime.from * is.prime * n.0 * id ; id * id * id * cons ; id * sw * id ; id * id * run ; ite by simp(+nodefs, del_n0)
+  = id * is.prime * n.0 * id ; id * id * cons ; id * id * prime.from ; ite by run_prime.from
+  = id * is.prime * n.0 * id ; id * id * cons ; id * id * snd ; id * id * is.prime ; ite by prime.from_def
+  = n.0 * id * is.prime * is.prime ; del * ite by snd_cons
+  = id * is.prime * is.prime ; ite by simp(+nodefs, del_n0)
+
+# finish(x, y) = ite(eq(y, 2), is.prime(x), y)
+rewrite finish_is : finish
+  = n.2 * quote.finish.trying * quote.finish.known * id * copy ; sw[4, 0, 1, 2, 3] * id ; eq * id * id * cons ; ite * id ; run by finish_def
+  = n.2 * quote.finish.trying * quote.finish.known * id * copy ; sw[4, 0, 1, 2, 3] * id ; eq * id * id * cons ; id * id * id * copy ; id * id * sw * id ; id * run * run ; ite by run_ite
+  = n.2 * quote.finish.trying * quote.finish.known * copy * copy ; sw[5, 0, 1, 2, 3, 4] * id ; eq * id * id * id * id * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * run * run ; ite by simp(+nodefs, copy_cons)
+  = n.2 * copy * quote.finish.known * copy ; sw[4, 0, 1, 3, 2] * id ; eq * id * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * cons * id * cons ; id * finish.trying * run ; ite by run_finish.trying
+  = n.2 * quote.finish.known * copy * copy ; sw[4, 0, 1, 2, 3] * id ; eq * id * id * id * copy ; id * id * id * sw * id ; id * id * cons * cons ; id * sw * id ; id * copy * run ; id * sw * id ; id * snd * fst * id ; id * del * is.prime * id ; ite by finish.trying_def
+  = n.2 * quote.finish.known * copy * copy ; sw[4, 0, 1, 2, 3] * id ; eq * id * id * id * copy ; id * id * id * sw * id ; id * id * cons * cons ; id * sw * id ; id * fst * run ; id * is.prime * id ; ite by simp(+nodefs, copy_cons, del_snd, del_cons, copy_assoc, copy_del_l)
+  = n.2 * copy * quote.finish.known * copy ; sw[4, 0, 1, 3, 2] * id ; eq * is.prime * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * id * del * id * cons ; id * id * run ; ite by fst_cons
+  = n.2 * copy * quote.finish.known * copy ; sw[4, 0, 1, 3, 2] * id ; eq * is.prime * id * cons ; id * id * run ; ite by simp(+nodefs, copy_del_l)
+  = n.2 * copy * copy ; sw[3, 0, 1, 2] * id ; eq * is.prime * cons ; id * id * finish.known ; ite by run_finish.known
+  = n.2 * copy * copy ; sw[3, 0, 1, 2] * id ; eq * is.prime * cons ; id * id * copy ; id * id * sw ; id * id * snd * fst ; ite * del by finish.known_def
+  = n.2 * copy * copy ; sw[3, 0, 1, 2] * id ; eq * is.prime * cons ; id * id * snd ; ite by simp(+nodefs, copy_cons, del_fst, del_cons, copy_del_l)
+  = n.2 * copy * copy ; sw[3, 0, 2, 1] * id ; eq * del * is.prime * id ; ite by snd_cons
+  = n.2 * is.prime * copy ; sw[2, 0, 1] * id ; eq * id * id ; ite by simp(+nodefs, copy_del_r)
+
+# finish(x, 0) = 0
+rewrite finish_0 : id * n.0 ; finish
+  = n.0 * n.2 * is.prime ; copy * id * id ; id * sw[1, 2, 0] ; eq * id * id ; ite by finish_is
+  = n.0 * n.2 * is.prime * n.0 ; eq * id * id ; ite by simp(+nodefs, copy_n0)
+  = n.0 * is.prime * n.0 ; ite by zero_not_2
+  = is.prime * n.0 ; del * id by ite_0
+  = n.0 * del by simp(+nodefs, drop_is.prime)
+
+# finish(x, 1) = 1
+rewrite finish_1 : id * n.1 ; finish
+  = n.1 * n.2 * is.prime ; copy * id * id ; id * sw[1, 2, 0] ; eq * id * id ; ite by finish_is
+  = n.1 * n.2 * is.prime * n.1 ; eq * id * id ; ite by simp(+nodefs, copy_n1)
+  = n.0 * is.prime * n.1 ; ite by one_not_2
+  = is.prime * n.1 ; del * id by ite_0
+  = n.1 * del by simp(+nodefs, drop_is.prime)
+
+# finish(x, 2) = is.prime(x)
+rewrite finish_2 : id * n.2 ; finish
+  = n.2 * n.2 * is.prime ; copy * id * id ; id * sw[1, 2, 0] ; eq * id * id ; ite by finish_is
+  = n.2 * n.2 * is.prime * n.2 ; eq * id * id ; ite by simp(+nodefs, copy_n2)
+  = n.1 * is.prime * n.2 ; ite by two_is_2
+  = is.prime * n.2 ; id * del by ite_1
+  = is.prime by simp(+nodefs, del_n2)
+
+# finish(x, eq(y, z)) = eq(y, z)
+rewrite finish_eq : id * eq ; finish
+  = id * n.1 * eq * n.0 ; id * sw * id ; id * ite ; finish by -eq_or_not
+  = sw[1, 2, 0] ; eq * n.1 * copy * n.0 ; id * sw * id * id ; id * finish * finish ; ite by finish_ite
+  = n.1 * copy * eq * n.0 ; sw * sw * id ; del * id * id * finish ; sw * id ; ite by finish_1
+  = n.1 * id * eq * n.0 ; id * sw * id ; id * id * finish ; sw * id ; ite by simp(+nodefs, copy_del_l)
+  = del * eq * n.1 * n.0 ; ite by finish_0
+  = del * eq by eq_or_not
+
+# finish(x, is.prime(x)) = is.prime(x)
+rewrite finish_prime : copy ; id * is.prime ; finish
+  = n.2 * copy ; id * is.prime * is.prime ; id * id * copy ; sw[2, 0, 1] * id ; eq * id * id ; ite by finish_is
+  = n.2 * copy ; id * is.prime * copy ; id * sw * id ; id * is.prime * id * is.prime ; sw * id * id ; eq * id * id ; ite by simp(+nodefs, copy_is.prime)
+  = n.2 * copy ; sw * id ; is.prime * id * copy ; eq * is.prime * is.prime ; ite by copy_swap
+  = n.2 * copy ; sw * id ; is.prime * id * is.prime ; eq * copy ; ite by simp(+nodefs, copy_is.prime)
+  = n.2 * copy ; sw * id ; is.prime * id * is.prime ; eq * id ; del * id by ite_same
+  = is.prime by simp(+nodefs, del_eq, drop_is.prime, del_n2, copy_del_l)
+
+# finish(x, lucas.passes(y)) = lucas.passes(y)
+rewrite finish_lucas.passes : id * lucas.passes ; finish
+  = id * n.0 * n.2 * n.4 * copy ; id * id * sw[3, 0, 1, 2] ; id * id * sub * id * mersenne ; id * id * cons * id ; id * id * sw ; id * id * cons ; id * id * rounds ; id * sw ; id * eq ; finish by lucas.passes_def
+  = del * copy * n.2 * n.4 * n.0 ; mersenne * sub * id * id ; id * cons * id ; cons * id ; rounds * id ; eq by finish_eq
+  = del * lucas.passes by -lucas.passes_def
+
+# finish(x, strong.all(z, y)) = strong.all(z, y)
+rewrite finish_strong.all : id * sw ; id * strong.all ; finish
+  = id * n.1 * copy * id ; id * sw * id * id ; id * bases * id * cons ; id * id * sw ; id * cons * id ; id * strong.each * id ; id * eq ; finish by strong.all_def
+  = del * copy * n.1 * id ; id * id * sw ; bases * cons * id ; cons * id ; strong.each * id ; eq by finish_eq
+  = id * sw ; del * strong.all by -strong.all_def
+
+# ite(x, ite(x, y, z), y) = y
+rewrite agreed : copy * copy * id ; id * id * id * sw ; id * ite * id ; ite
+  = id * sw ; id * del * copy ; ite by ite_then_then
+  = del * id * del by ite_same
+
+# ite(eq(x, y), is.prime(x), is.prime(y)) = is.prime(y)
+rewrite same_prime : copy * copy ; id * sw * id ; eq * is.prime * is.prime ; ite
+  = copy * copy ; id * sw * id ; eq * id * id ; ite ; is.prime by -prime_ite
+  = id * copy ; id * copy * id ; eq * id * id ; ite ; is.prime by ite_equal
+  = id * copy ; eq * copy ; ite ; is.prime by simp(+nodefs, copy_assoc)
+  = id * copy ; eq * is.prime ; del * id by ite_same
+  = del * is.prime by simp(+nodefs, del_eq, copy_del_l)
+
+# ite(ite(lt(2, y), eq(mersenne(y), x), 0), lucas.passes(y), is.prime(x)) = is.prime(x)
+rewrite by_lucas : n.2 * copy * n.0 * copy ; id * sw[3, 0, 2, 1] * id ; lt * id * id * is.prime * copy ; id * id * sw[2, 0, 1] * id ; id * id * mersenne * id * id * lucas.passes ; id * sw * id * id * id ; id * eq * id * id * id ; id * id * id * sw ; ite * id * id ; ite
+  = n.2 * n.0 * copy * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * id * is.prime * copy ; id * id * id * sw * id ; id * id * id * mersenne * copy * lucas.passes ; id * sw[2, 1, 0] * id * sw ; id * eq * id * id * copy * id ; id * id * sw[2, 1, 0] * id * id ; id * ite * ite ; ite by ite_ite
+  = n.2 * n.0 * copy * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * id * copy * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * id * mersenne * is.prime * is.prime * copy ; id * sw[2, 1, 0] * id * sw * id ; id * eq * id * id * lucas.passes * id * lucas.passes ; id * id * sw[2, 1, 0] * sw ; id * ite * ite ; ite by simp(+nodefs, copy_lucas.passes, copy_is.prime)
+  = n.2 * copy * copy ; id * sw[2, 0, 1] * id ; lt * id * copy * copy ; id * id * sw[2, 0, 3, 1] ; id * id * mersenne * is.prime * copy * is.prime ; id * sw * sw[2, 0, 1] * id ; id * eq * lucas.passes * id * lucas.passes * id ; id * sw * sw * id ; id * del * ite * id ; ite by ite_0
+  = n.2 * copy * copy ; id * sw[2, 0, 1] * id ; lt * id * copy * copy ; id * id * sw[2, 0, 3, 1] ; id * id * mersenne * is.prime * lucas.passes * is.prime ; id * sw * id * id * id ; id * eq * id * id * id ; id * id * sw * id ; id * ite * id ; ite by simp(+nodefs, drop_lucas.passes, copy_del_r)
+  = n.2 * copy * n.2 * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * copy * id * copy ; id * id * sw[3, 0, 2, 1] * id ; id * id * mersenne * is.prime * id * is.prime * copy ; id * sw * id * id * sw * id ; id * eq * id * lt * id * copy ; id * id * id * id * id * mersenne * lucas.passes ; id * id * id * id * sw * id ; id * id * id * id * is.prime * id * id ; id * id * id * id * id * sw ; id * id * id * ite * id ; id * id * sw * id ; id * ite * id ; ite by -lucas_lehmer
+  = n.2 * n.2 * copy * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * id * copy * copy ; id * id * sw[3, 0, 1, 2] * id ; id * lt * id * is.prime * is.prime * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * id * mersenne * id * id * copy ; id * id * sw * id * sw * id ; id * id * eq * id * mersenne * id * lucas.passes ; id * id * id * sw * sw ; id * id * id * is.prime * id * id * id ; id * sw * id * sw * id ; id * id * ite * id * id ; id * ite * id ; ite by copy_swap
+  = n.2 * n.2 * copy * copy ; id * sw[3, 1, 0, 2] * id ; lt * id * id * copy * copy ; id * id * id * sw[2, 0, 3, 1] ; id * id * lt * is.prime * copy * is.prime ; id * id * id * id * mersenne * copy * id ; id * id * id * sw[2, 1, 0] * id * id ; id * id * id * mersenne * is.prime * id * lucas.passes * id ; id * sw[2, 0, 1] * id * sw * id ; id * eq * ite * id * id ; id * ite * id ; ite by copy_swap
+  = n.2 * n.2 * copy * copy ; id * sw[3, 1, 0, 2] * id ; lt * id * id * copy * copy ; id * id * id * sw[2, 0, 3, 1] ; id * id * lt * is.prime * copy * is.prime ; id * id * id * id * mersenne * copy * id ; id * id * id * sw[3, 1, 0, 2] * id ; id * id * id * mersenne * is.prime * id * lucas.passes * id ; id * sw[2, 0, 1] * id * sw * id ; id * eq * ite * id * id ; id * ite * id ; ite by copy_comm
+  = n.2 * copy * n.2 * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * copy * id * copy ; id * id * id * sw[1, 2, 0] * id ; id * id * is.prime * lt * is.prime * copy ; id * id * copy * id * id * mersenne * copy ; id * sw * sw * sw[3, 0, 1, 2] ; id * id * id * id * id * mersenne * id * is.prime * lucas.passes ; id * id * sw[1, 3, 0, 2] * sw * id ; id * id * id * eq * id * id * id * id ; id * sw * id * sw * id * id ; id * id * id * copy * id * id * id * id ; id * id * sw[1, 3, 0, 2] * sw[2, 0, 1] ; id * id * ite * ite * id ; id * ite * id ; ite by ite_in_then
+  = n.2 * copy * n.2 * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * copy * id * copy ; id * id * id * copy * lt * copy ; id * id * sw * sw * id * id ; id * id * is.prime * id * id * copy * mersenne * copy ; id * id * id * sw * id * sw[1, 3, 0, 2] ; id * id * id * id * id * is.prime * is.prime * copy * is.prime * lucas.passes ; id * id * sw * sw[3, 0, 2, 1] * id * id * id ; id * id * id * id * mersenne * id * id * id * mersenne * id * id ; id * sw[1, 3, 0, 2] * sw[1, 3, 0, 2] * sw ; id * id * eq * id * id * eq * id * id * id ; id * id * id * sw * id * sw * id ; id * id * ite * ite * id ; id * ite * id ; ite by simp(+nodefs, copy_eq, copy_is.prime, copy_mersenne, copy_assoc)
+  = n.2 * copy * n.2 * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * copy * id * copy ; id * id * is.prime * copy * lt * copy ; id * id * id * id * sw * id * id ; id * id * id * id * id * copy * mersenne * copy ; id * id * id * sw * id * sw[1, 3, 0, 2] ; id * id * id * id * id * is.prime * is.prime * copy * is.prime * lucas.passes ; id * id * sw * sw[3, 0, 2, 1] * id * id * id ; id * id * id * id * mersenne * id * id * id * mersenne * id * id ; id * sw[1, 3, 0, 2] * sw[1, 3, 0, 2] * sw ; id * id * eq * id * id * eq * id * id * id ; id * id * id * sw * id * sw * id ; id * id * ite * ite * id ; id * ite * id ; ite by copy_swap
+  = n.2 * copy * n.2 * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * copy * id * copy ; id * id * is.prime * copy * lt * copy ; id * id * id * id * sw[2, 1, 0] * id ; id * id * id * id * mersenne * id * copy * copy ; id * id * id * sw[5, 0, 1, 2, 3, 4] * id ; id * id * id * mersenne * id * is.prime * id * is.prime * is.prime * copy ; id * sw[2, 0, 1] * sw[1, 2, 0] * id * sw[2, 0, 1] ; id * eq * id * id * id * id * id * mersenne * id * lucas.passes ; id * id * sw * id * sw[2, 0, 1] * sw ; id * ite * id * eq * id * id * id ; id * id * id * id * sw * id ; id * id * id * ite * id ; id * sw * id * id ; id * ite * id ; ite by copy_swap
+  = n.2 * copy * n.2 * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * copy * id * copy ; id * id * id * id * sw[2, 0, 1] ; id * id * is.prime * copy * copy * lt ; id * id * id * sw[2, 0, 1] * sw ; id * id * id * mersenne * id * copy * id * copy ; id * sw[2, 0, 1] * id * sw[3, 0, 2, 1] * id ; id * eq * id * id * mersenne * is.prime * id * is.prime * copy ; id * id * id * sw * sw * sw[2, 0, 1] ; id * id * id * is.prime * id * id * id * mersenne * id * lucas.passes ; id * id * sw * sw[1, 3, 0, 2] * sw ; id * ite * id * eq * id * id * id ; id * id * id * id * sw * id ; id * id * id * ite * id ; id * sw * id * id ; id * ite * id ; ite by copy_swap
+  = n.2 * copy * n.2 * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * copy * id * copy ; id * id * id * id * sw[2, 0, 1] ; id * id * is.prime * copy * copy * lt ; id * id * id * sw[2, 0, 1] * sw ; id * id * id * mersenne * id * copy * id * copy ; id * sw[2, 0, 1] * id * sw[3, 0, 2, 1] * id ; id * eq * id * id * mersenne * is.prime * id * is.prime * copy ; id * id * id * sw * sw * sw * id ; id * id * id * is.prime * id * id * id * mersenne * id * lucas.passes ; id * id * sw * sw[1, 3, 0, 2] * sw ; id * ite * id * eq * id * id * id ; id * id * id * id * sw * id ; id * id * id * ite * id ; id * sw * id * id ; id * ite * id ; ite by copy_comm
+  = n.2 * copy * copy ; id * sw[2, 0, 1] * id ; lt * id * copy * copy ; id * id * sw[2, 0, 1] * id ; copy * id * mersenne * is.prime * copy * copy ; id * id * sw * id * id * sw * id ; id * id * eq * id * id * mersenne * copy * copy ; id * id * id * id * sw * sw[2, 0, 1] * id ; id * id * id * id * is.prime * id * mersenne * is.prime * is.prime * lucas.passes ; id * id * id * sw * sw * id * sw ; id * id * ite * eq * id * id * id ; id * id * id * id * sw * id ; id * id * id * ite * id ; id * ite * id ; ite by simp(+nodefs, copy_lt, copy_n2, copy_assoc)
+  = n.2 * copy * copy ; id * sw[2, 0, 1] * id ; lt * id * copy * copy ; id * id * sw[2, 0, 1] * id ; id * id * mersenne * is.prime * copy * copy ; id * sw * id * sw[2, 0, 1] * id ; id * eq * id * mersenne * id * copy * copy ; id * id * id * id * sw[2, 0, 3, 1] * id ; id * id * id * is.prime * is.prime * id * mersenne * is.prime * lucas.passes ; id * id * sw * id * sw * id * id ; id * ite * id * eq * id * id ; id * id * id * id * sw ; ite * ite ; id * del by ite_then_then
+  = n.2 * copy * copy ; id * sw[2, 0, 1] * id ; lt * id * copy * copy ; id * id * sw[2, 0, 3, 1] ; id * id * mersenne * is.prime * mersenne * is.prime ; id * sw * id * id * id ; id * eq * id * is.prime * id ; id * id * sw * id ; id * ite * id ; ite by simp(+nodefs, del_ite, del_eq, drop_lucas.passes, drop_is.prime, drop_mersenne, copy_del_l, copy_del_r)
+  = n.2 * copy * copy ; id * sw[2, 0, 1] * id ; lt * copy * is.prime * mersenne ; id * id * id * sw ; id * id * is.prime * copy * id ; id * sw[2, 0, 1] * id * id ; id * eq * id * is.prime * id ; id * id * sw * id ; id * ite * id ; ite by simp(+nodefs, copy_mersenne, copy_assoc)
+  = n.2 * copy * copy ; id * sw[2, 0, 1] * id ; lt * is.prime * is.prime * mersenne ; ite * del by same_prime
+  = sw ; n.2 * id * copy ; lt * is.prime * is.prime ; ite by simp(+nodefs, drop_mersenne, copy_del_r)
+  = sw ; n.2 * id * is.prime ; lt * copy ; ite by simp(+nodefs, copy_is.prime)
+  = sw ; n.2 * id * is.prime ; lt * id ; del * id by ite_same
+  = is.prime * del by simp(+nodefs, del_lt, del_n2)
+
+# ite(pocklington(cons(fst(x), cons(fst(snd(snd(x))), fst(snd(snd(snd(x))))))), 1, is.prime(fst(x))) = is.prime(fst(x))
+rewrite by_pocklington : n.1 * copy ; sw * id ; fst * id * copy ; id * id * snd * copy ; id * id * snd * snd * fst ; id * id * fst * snd * is.prime ; id * id * id * snd * id ; id * id * id * fst * id ; id * id * cons * id ; id * sw * id ; cons * id * id ; pocklington * id * id ; ite
+  = copy * n.1 ; fst * copy * id ; id * snd * copy * id ; id * snd * snd * copy * id ; id * id * sw * id * id ; id * fst * fst * snd * copy * id ; id * id * id * snd * snd * copy * id ; id * id * id * id * id * id * sw ; id * id * id * fst * snd * snd * id * fst ; id * sw * id * id * id * id * id ; id * id * cons * fst * snd * id * is.prime ; sw * id * id * id * id * id ; id * cons * id * snd * id * id ; id * sw * id * id * id ; id * id * pocklington * fst * id * id ; id * id * sw * id * id ; id * cons * ite ; cons * id ; del * id by simp(+nodefs, del_cons, del_fst, del_snd, copy_del_l)
+  = n.1 * copy ; sw * id ; fst * id * copy ; id * id * snd * copy ; id * id * snd * snd * copy ; id * id * fst * snd * fst * copy ; id * id * id * snd * id * snd * copy ; id * id * id * fst * id * snd * snd * fst ; id * id * cons * id * fst * snd * is.prime ; id * sw * id * id * id * id ; cons * id * id * id * snd * id ; pocklington * id * id * id * fst * id ; id * id * id * cons * id ; id * id * cons * id ; id * id * copy * id ; id * id * pocklington * fst * id ; id * sw * id * id ; id * id * id * is.prime * id ; id * id * sw * id ; id * ite * id ; ite by -pocklington_prime
+  = n.1 * copy ; sw * id ; fst * id * copy ; id * id * snd * copy ; id * id * snd * snd * copy ; id * id * fst * snd * fst * copy ; id * id * id * snd * id * fst * copy ; id * id * id * id * id * sw * id ; id * id * id * fst * id * snd * id * copy ; id * id * cons * id * snd * id * snd * copy ; id * sw * id * id * id * sw * id ; cons * id * id * fst * id * snd * snd * copy ; pocklington * id * id * id * id * snd * fst * snd * fst ; id * id * id * id * id * snd * id * snd * is.prime ; id * id * id * id * id * fst * id * snd * id ; id * id * id * id * sw * id * id * id ; id * id * id * cons * id * id * fst * id ; id * id * cons * id * cons * id ; id * id * pocklington * cons * id ; id * id * id * fst * id ; id * sw * id * id ; id * id * id * is.prime * id ; id * id * sw * id ; id * ite * id ; ite by simp(+nodefs, copy_cons, copy_fst, copy_snd, copy_assoc)
+  = n.1 * copy ; sw * id ; fst * id * copy ; id * id * snd * copy ; id * id * snd * snd * copy ; id * id * fst * snd * fst * copy ; id * id * id * snd * id * snd * copy ; id * id * id * fst * id * snd * fst * copy ; id * id * id * id * id * id * id * sw ; id * id * cons * id * fst * id * copy * snd ; id * sw * id * id * sw * sw ; cons * id * id * id * snd * id * snd * copy ; pocklington * id * id * id * snd * id * fst * snd * fst ; id * id * id * id * snd * id * id * snd * is.prime ; id * id * id * id * fst * id * id * snd * id ; id * id * id * cons * id * id * fst * id ; id * id * cons * id * cons * id ; id * id * pocklington * cons * id ; id * id * id * fst * id ; id * sw * id * id ; id * id * id * is.prime * id ; id * id * sw * id ; id * ite * id ; ite by copy_swap
+  = n.1 * copy ; sw * id ; fst * id * copy ; id * id * snd * copy ; id * id * snd * snd * copy ; id * id * fst * snd * fst * copy ; id * id * id * snd * id * snd * copy ; id * id * id * fst * id * snd * fst * copy ; id * id * id * id * id * id * sw * id ; id * id * cons * id * fst * snd * id * copy ; id * sw * id * id * id * id * id * id ; cons * id * id * id * snd * id * snd * copy ; pocklington * id * id * id * snd * id * snd * snd * fst ; id * id * id * id * fst * id * fst * snd * is.prime ; id * id * id * cons * id * id * snd * id ; id * id * cons * id * id * fst * id ; id * id * pocklington * id * cons * id ; id * id * id * cons * id ; id * id * id * fst * id ; id * sw * id * id ; id * id * id * is.prime * id ; id * id * sw * id ; id * ite * id ; ite by copy_swap
+  = n.1 * copy ; sw * id ; fst * id * copy ; id * id * snd * copy ; id * id * snd * snd * copy ; id * id * fst * snd * fst * copy ; id * id * id * snd * id * snd * copy ; id * id * id * fst * id * snd * snd * copy ; id * id * cons * id * fst * snd * fst * copy ; id * sw * id * id * id * id * id * id ; cons * id * id * id * snd * id * snd * copy ; pocklington * id * id * id * fst * id * snd * snd * fst ; id * id * id * cons * id * fst * snd * is.prime ; id * id * cons * id * id * snd * id ; id * id * pocklington * id * id * fst * id ; id * id * id * id * cons * id ; id * id * id * cons * id ; id * id * id * fst * id ; id * sw * id * id ; id * id * id * is.prime * id ; id * id * sw * id ; id * ite * id ; ite by copy_swap
+  = n.1 * copy ; sw * id ; fst * id * copy ; id * id * snd * copy ; id * id * snd * snd * copy ; id * id * fst * snd * fst * copy ; id * id * id * snd * id * snd * copy ; id * id * id * fst * id * snd * snd * copy ; id * id * cons * id * fst * snd * fst * copy ; id * sw * id * id * id * id * id * id ; cons * id * id * id * snd * is.prime * snd * copy ; id * id * id * id * id * id * id * sw ; pocklington * id * id * id * fst * id * snd * fst * snd ; id * id * id * cons * id * fst * is.prime * snd ; id * id * cons * id * id * id * snd ; id * sw * id * id * id * id ; id * pocklington * id * id * id * id * fst ; id * id * sw * sw * id ; id * ite * id * cons ; ite * del by fst_cons
+  = n.1 * copy ; sw * id ; fst * id * copy ; id * id * snd * copy ; id * id * snd * snd * copy ; id * id * fst * snd * fst * copy ; id * id * id * snd * id * snd * copy ; id * id * id * fst * id * snd * snd * copy ; id * id * cons * id * fst * snd * fst * fst ; id * sw * id * id * id * id * id ; cons * id * id * id * snd * is.prime * is.prime ; pocklington * id * id * id * fst * id * id ; id * id * id * cons * id * id ; id * id * cons * id * id ; id * sw * id * id ; id * pocklington * id * id * id ; id * id * sw * id ; id * ite * id ; ite by simp(+nodefs, del_cons, del_fst, del_snd, copy_del_l)
+  = copy * n.1 ; fst * copy * id ; id * snd * copy * id ; id * snd * fst * copy * id ; id * id * sw * id * id ; id * fst * snd * id * copy * id ; id * id * snd * id * snd * copy * id ; id * id * snd * id * snd * snd * copy * id ; id * id * id * id * id * id * id * sw ; id * id * fst * id * fst * snd * fst * id * fst ; id * cons * id * id * snd * is.prime * id * is.prime ; cons * id * id * fst * id * id * id ; pocklington * id * cons * id * id * id ; id * cons * id * id * id ; id * pocklington * id * id * id ; id * ite * id ; ite by copy_swap
+  = copy * n.1 ; fst * copy * id ; id * snd * copy * id ; id * snd * fst * copy * id ; id * fst * id * snd * copy * id ; id * id * id * sw * id * id ; id * id * id * snd * snd * copy * id ; id * id * id * snd * fst * snd * copy * id ; id * id * id * id * id * id * id * sw ; id * id * id * snd * id * snd * fst * id * fst ; id * id * id * fst * id * snd * is.prime * id * is.prime ; id * id * sw * id * id * id * id * id ; id * cons * id * id * fst * id * id * id ; cons * id * cons * id * id * id ; pocklington * cons * id * id * id ; id * pocklington * id * id * id ; id * ite * id ; ite by copy_swap
+  = copy * n.1 ; fst * copy * id ; id * fst * copy * id ; id * sw * id * id ; id * snd * id * copy * id ; id * snd * id * snd * copy * id ; id * id * id * sw * id * id ; id * fst * id * snd * snd * copy * id ; id * id * id * snd * fst * snd * copy * id ; id * id * id * id * id * id * id * sw ; id * id * id * snd * id * snd * fst * id * fst ; id * id * id * fst * id * snd * is.prime * id * is.prime ; id * id * sw * id * id * id * id * id ; id * cons * id * id * fst * id * id * id ; cons * id * cons * id * id * id ; pocklington * cons * id * id * id ; id * pocklington * id * id * id ; id * ite * id ; ite by copy_swap
+  = copy * n.1 ; fst * copy * id ; id * snd * copy * id ; id * snd * snd * fst * id ; id * fst * snd * is.prime * id ; id * id * snd * copy * id ; id * id * id * id * sw ; id * id * fst * id * id * id ; id * cons * id * id * id ; cons * id * id * id ; pocklington * id * id * id ; copy * id * id * id ; id * ite * id ; ite by simp(+nodefs, copy_pocklington, copy_is.prime, copy_cons, copy_fst, copy_snd, copy_assoc)
+  = copy * n.1 ; id * sw ; fst * del * copy ; id * snd * copy ; id * snd * snd * fst ; id * fst * snd * is.prime ; id * id * snd * id ; id * id * fst * id ; id * cons * id ; cons * id ; pocklington * id ; del * id by agreed
+  = fst ; is.prime by simp(+nodefs, drop_pocklington, del_n1, del_cons, del_fst, del_snd, copy_del_l)
+
+# ite(fermat.fails(x, y), 0, is.prime(x)) = is.prime(x)
+rewrite by_fermat : copy * n.0 * id ; id * sw[2, 1, 0] ; fermat.fails * id * is.prime ; ite
+  = copy * copy * n.0 ; id * sw[1, 2, 3, 0] ; fermat.fails * del * id * copy ; id * sw * id ; id * del * id * is.prime ; ite by simp(+nodefs, copy_del_l, copy_del_r)
+  = copy * copy * n.0 ; id * sw * id * id ; fermat.fails * copy * id * id ; id * id * sw * id ; id * copy * id * is.prime * id ; id * id * sw * sw ; id * fermat.fails * is.prime * id * id ; id * ite * id ; ite by -fermat
+  = copy * n.0 * copy ; id * sw[2, 0, 1] * id ; fermat.fails * copy * id * id ; id * sw * sw ; id * copy * fermat.fails * id ; id * id * sw * id ; id * is.prime * id * is.prime * id ; id * sw * sw ; id * ite * id ; ite by simp(+nodefs, copy_assoc)
+  = copy * n.0 * id ; id * sw[2, 1, 0] ; fermat.fails * id * is.prime ; copy * id * copy ; id * id * sw * id ; id * ite * id ; ite by simp(+nodefs, copy_fermat.fails, copy_is.prime, copy_assoc)
+  = n.0 * copy * id ; id * id * sw ; del * fermat.fails * is.prime ; del * id by agreed
+  = is.prime * del by simp(+nodefs, drop_fermat.fails, del_n0, copy_del_l)
+
+# ite(strong.fits(x, y), strong.all(x, y), is.prime(x)) = is.prime(x)
+rewrite by_bases : copy * copy ; id * sw * id ; strong.fits * copy * id ; id * id * sw ; id * strong.all * is.prime ; ite
+  = copy * copy ; id * sw * id ; strong.fits * copy * copy ; id * id * sw * id ; id * copy * id * is.prime * id ; id * id * sw * sw ; id * strong.fits * copy * id * id ; id * id * is.prime * strong.all * id ; id * ite * id ; ite by -strong_bases
+  = copy * copy ; id * sw * id ; strong.fits * copy * copy ; id * id * sw * id ; id * strong.fits * copy * id ; id * id * is.prime * copy * id ; id * id * id * id * sw ; id * id * id * strong.all * is.prime ; id * ite * id ; ite by simp(+nodefs, copy_assoc)
+  = copy * copy ; id * sw * id ; strong.fits * copy * copy ; id * sw * id * id ; id * copy * strong.fits * id ; id * id * sw * id ; id * is.prime * id * copy * id ; id * id * id * sw[1, 2, 0] ; id * id * id * strong.all * is.prime ; id * sw * id * id ; id * ite * id ; ite by copy_comm
+  = copy * copy ; id * sw * id ; strong.fits * copy * id ; copy * is.prime * strong.all ; id * id * copy * id ; id * id * id * sw ; id * ite * id ; ite by simp(+nodefs, copy_strong.fits, copy_is.prime, copy_assoc)
+  = copy * copy ; id * sw * id ; strong.fits * copy * id ; del * is.prime * strong.all ; id * del by agreed
+  = is.prime * del by simp(+nodefs, drop_strong.fits, drop_strong.all, copy_del_l, copy_del_r)
+
+# finish(fst(x), settle.strong(x)) = is.prime(fst(x))
+rewrite settle_4 : copy ; fst * settle.strong ; finish
+  = copy * quote.settle.bases * quote.unknown ; fst * copy * id * id ; id * id * sw * id ; id * strong.asked * id * id * id ; id * id * id * sw ; id * ite * id ; id * run ; finish by settle.strong_def
+  = copy * quote.settle.bases * quote.unknown ; fst * copy * id * id ; id * id * sw * id ; id * strong.asked * id * copy * id ; id * id * id * id * sw ; id * id * run * run ; id * ite ; finish by run_ite
+  = quote.unknown * copy ; sw * id ; fst * id * copy ; id * sw * id ; id * strong.asked * id * copy ; id * id * sw * id ; id * id * settle.bases * run ; id * ite ; finish by run_settle.bases
+  = copy ; fst * copy ; id * strong.asked * copy ; id * id * settle.bases * unknown ; id * ite ; finish by run_unknown
+  = copy ; fst * copy ; copy * strong.asked * copy ; id * sw * id * id ; id * id * id * settle.bases * unknown ; sw * sw * id ; id * finish * finish ; ite by finish_ite
+  = copy ; fst * copy ; id * fst * copy ; id * sw * id ; id * strong.asked * id * copy ; id * id * id * settle.bases * unknown ; sw * sw * id ; id * finish * finish ; ite by simp(+nodefs, copy_fst, copy_assoc)
+  = copy ; fst * copy ; sw * id ; strong.asked * id * copy ; id * id * fst * copy ; id * id * sw * id ; id * id * settle.bases * id * unknown ; id * finish * finish ; ite by copy_swap
+  = copy ; strong.asked * copy ; id * fst * copy ; id * id * fst * copy ; id * id * sw * id ; id * id * settle.bases * id * unknown ; id * finish * finish ; ite by copy_swap
+  = copy ; strong.asked * copy ; id * fst * copy ; id * id * settle.bases * copy ; id * finish * fst * unknown ; id * id * finish ; ite by copy_swap
+  = copy ; strong.asked * copy ; id * fst * copy ; id * id * copy * copy ; id * id * fst * snd * fst * unknown ; id * id * id * copy * finish ; id * id * sw * id * id ; id * id * fst * id * snd * id ; id * id * del * id * copy * id ; id * id * sw * id * id ; id * id * fst * id * snd * id ; id * id * del * id * copy * id ; id * id * sw * id * id ; id * id * fst * id * snd * id ; id * sw * id * id * id ; id * del * id * strong.all * id ; id * finish * id ; ite by settle.bases_def
+  = copy ; strong.asked * copy ; id * fst * copy ; id * id * fst * copy ; id * id * id * snd * copy ; id * id * id * snd * fst * unknown ; id * id * id * snd * finish ; id * id * id * snd * id ; id * id * strong.all * id ; id * finish * id ; ite by simp(+nodefs, copy_snd, del_fst, del_snd, copy_assoc, copy_del_l)
+  = copy ; strong.asked * copy ; id * fst * copy ; id * id * snd * copy ; id * id * sw * id ; id * id * fst * snd * copy ; id * id * id * snd * fst * unknown ; id * id * id * snd * finish ; id * id * strong.all * id ; id * finish * id ; ite by copy_swap
+  = copy ; strong.asked * copy ; id * fst * copy ; id * del * snd * copy ; id * sw * id ; id * fst * snd * copy ; id * id * snd * fst * unknown ; id * id * snd * finish ; id * strong.all * id ; ite by finish_strong.all
+  = copy ; strong.asked * copy ; id * snd * copy ; id * sw * id ; id * fst * snd * copy ; id * id * snd * fst * unknown ; id * id * snd * finish ; id * strong.all * id ; ite by simp(+nodefs, del_fst, copy_del_l)
+  = copy ; strong.asked * copy ; id * fst * copy ; id * id * snd * copy ; id * id * snd * fst * unknown ; id * id * snd * finish ; id * id * snd * id ; id * strong.all * id ; ite by copy_swap
+  = n.2 * copy ; sw * id ; strong.asked * id * copy ; id * sw * id ; id * fst * id * copy ; id * id * sw * id ; id * id * snd * id * copy ; id * id * id * sw[2, 0, 1] ; id * id * snd * cons * fst ; id * id * snd * snd * id ; id * id * id * sw ; id * id * snd * finish ; id * strong.all * id ; ite by unknown_def
+  = n.2 * copy ; sw * id ; strong.asked * id * copy ; id * id * fst * copy ; id * sw * id * id ; id * id * id * snd * copy ; id * id * sw[3, 1, 0, 2] ; id * id * del * snd * id * fst ; id * id * id * sw ; id * id * snd * finish ; id * id * snd * id ; id * strong.all * id ; ite by snd_cons
+  = n.2 * copy ; sw * id ; strong.asked * id * copy ; id * id * fst * copy ; id * sw * sw ; id * id * id * fst * snd ; id * id * sw * id ; id * id * finish * snd ; id * id * id * snd ; id * id * id * snd ; id * id * sw ; id * strong.all * id ; ite by simp(+nodefs, copy_del_r)
+  = copy ; strong.asked * copy ; id * fst * copy ; id * id * snd * fst ; id * id * snd * is.prime ; id * id * snd * id ; id * id * snd * id ; id * strong.all * id ; ite by finish_2
+  = copy ; copy * copy ; fst * snd * fst * copy ; id * copy * id * snd * fst ; sw * id * id * id * id ; fst * id * snd * id * snd * is.prime ; del * id * copy * id * snd * id ; sw * id * id * id * id ; fst * id * snd * id * snd * id ; del * id * copy * strong.all * id ; sw * id * id * id ; fst * id * snd * id * id ; del * strong.fits * id * id ; ite by strong.asked_def
+  = copy ; fst * copy ; id * snd * copy ; id * snd * fst * copy ; id * snd * id * snd * fst ; id * snd * id * snd * is.prime ; strong.fits * id * snd * id ; id * id * snd * id ; id * strong.all * id ; ite by simp(+nodefs, copy_snd, del_fst, del_snd, copy_assoc, copy_del_l)
+  = copy ; fst * copy ; id * snd * copy ; id * snd * fst * copy ; id * id * id * sw ; id * snd * id * snd * fst ; id * snd * id * snd * is.prime ; strong.fits * id * snd * id ; id * id * snd * id ; id * strong.all * id ; ite by copy_comm
+  = copy ; fst * copy ; id * fst * copy ; id * sw * id ; id * snd * id * copy ; id * id * id * sw ; id * snd * id * snd * fst ; id * snd * id * snd * is.prime ; id * snd * id * snd * id ; strong.fits * id * snd * id ; id * strong.all * id ; ite by copy_swap
+  = copy ; fst * copy ; id * fst * copy ; id * id * fst * copy ; id * id * sw * id ; id * id * snd * is.prime * snd ; id * id * snd * id * snd ; id * id * snd * id * snd ; id * id * snd * id * snd ; id * sw * sw ; strong.fits * strong.all * id ; ite by copy_swap
+  = copy ; fst * snd ; copy * snd ; id * copy * snd ; id * id * sw ; id * id * snd * is.prime ; id * id * copy * id ; id * sw * id * id ; strong.fits * strong.all * id ; ite by simp(+nodefs, copy_fst, copy_snd, copy_assoc)
+  = copy ; fst * snd ; is.prime * snd ; id * snd ; id * snd ; id * del by by_bases
+  = fst ; is.prime by simp(+nodefs, del_snd, copy_del_r)
+
+# finish(fst(x), settle.fermat(x)) = is.prime(fst(x))
+rewrite settle_3 : copy ; fst * settle.fermat ; finish
+  = copy * quote.answer.no * quote.settle.strong ; fst * copy * id * id ; id * id * sw * id ; id * fermat.asked * id * id * id ; id * id * id * sw ; id * ite * id ; id * run ; finish by settle.fermat_def
+  = copy * quote.answer.no * quote.settle.strong ; fst * copy * id * id ; id * id * sw * id ; id * fermat.asked * id * copy * id ; id * id * id * id * sw ; id * id * run * run ; id * ite ; finish by run_ite
+  = quote.settle.strong * copy ; sw * id ; fst * id * copy ; id * sw * id ; id * fermat.asked * id * copy ; id * id * sw * id ; id * id * answer.no * run ; id * ite ; finish by run_answer.no
+  = copy ; fst * copy ; id * fermat.asked * copy ; id * id * answer.no * settle.strong ; id * ite ; finish by run_settle.strong
+  = copy ; fst * copy ; copy * fermat.asked * copy ; id * sw * id * id ; id * id * id * answer.no * settle.strong ; sw * sw * id ; id * finish * finish ; ite by finish_ite
+  = copy ; fst * copy ; id * fst * copy ; id * sw * id ; id * fermat.asked * id * copy ; id * id * id * answer.no * settle.strong ; sw * sw * id ; id * finish * finish ; ite by simp(+nodefs, copy_fst, copy_assoc)
+  = copy ; fst * copy ; sw * id ; fermat.asked * id * copy ; id * id * fst * copy ; id * id * sw * id ; id * id * answer.no * id * settle.strong ; id * finish * finish ; ite by copy_swap
+  = copy ; fermat.asked * copy ; id * fst * copy ; id * id * fst * copy ; id * id * sw * id ; id * id * answer.no * id * settle.strong ; id * finish * finish ; ite by copy_swap
+  = copy ; fermat.asked * copy ; id * fst * copy ; id * id * answer.no * copy ; id * finish * fst * settle.strong ; id * id * finish ; ite by copy_swap
+  = n.0 * copy ; sw * id ; fermat.asked * id * copy ; id * sw * id ; id * fst * id * copy ; id * id * sw * id ; id * id * cons * copy ; id * id * snd * fst * settle.strong ; id * finish * finish ; ite by answer.no_def
+  = copy * n.0 ; fermat.asked * copy * id ; id * fst * copy * id ; id * sw * sw ; id * del * finish * copy ; id * id * fst * settle.strong ; id * id * finish ; ite by snd_cons
+  = copy * n.0 ; fermat.asked * copy * id ; id * id * sw ; id * fst * id * copy ; id * finish * fst * settle.strong ; id * id * finish ; ite by simp(+nodefs, copy_del_l)
+  = copy * n.0 ; fermat.asked * copy * id ; id * id * sw ; id * fst * id * copy ; id * del * id * fst * settle.strong ; id * id * finish ; ite by finish_0
+  = copy * n.0 ; fermat.asked * copy * id ; id * id * sw ; id * fst * id * settle.strong ; id * sw * id ; id * id * finish ; ite by simp(+nodefs, del_fst, copy_del_l)
+  = n.0 * copy ; sw * id ; fermat.asked * id * fst ; id * id * is.prime ; ite by settle_4
+  = n.0 * copy ; id * copy * fst ; sw * id * id ; fst * id * snd * is.prime ; id * id * copy * id ; id * id * fst * snd * id ; id * id * del * copy * id ; id * id * id * sw ; id * id * fst * id * snd ; id * sw * id * id ; fermat.fails * id * id * copy ; ite * fst * snd ; id * del * del by fermat.asked_def
+  = n.0 * copy ; sw * id ; fst * id * copy ; id * id * snd * fst ; id * id * snd * is.prime ; id * id * fst * id ; id * sw * id ; fermat.fails * id * id ; ite by simp(+nodefs, copy_snd, del_fst, del_snd, copy_assoc, copy_del_l)
+  = copy * n.0 ; fst * copy * id ; id * sw * id ; id * snd * fst * id ; id * snd * is.prime * id ; id * fst * id * id ; id * id * sw ; fermat.fails * id * id ; ite by copy_comm
+  = copy * n.0 ; fst * snd * id ; copy * snd * id ; id * sw * id ; id * fst * is.prime * id ; id * id * sw ; fermat.fails * id * id ; ite by simp(+nodefs, copy_fst, copy_assoc)
+  = copy ; fst * snd ; is.prime * snd ; id * fst ; id * del by by_fermat
+  = fst ; is.prime by simp(+nodefs, del_fst, del_snd, copy_del_r)
+
+# finish(fst(x), settle.pocklington(x)) = is.prime(fst(x))
+rewrite settle_2 : copy ; fst * settle.pocklington ; finish
+  = copy * quote.answer.yes * quote.settle.fermat ; fst * copy * id * id ; id * id * sw * id ; id * pocklington.asked * id * id * id ; id * id * id * sw ; id * ite * id ; id * run ; finish by settle.pocklington_def
+  = copy * quote.answer.yes * quote.settle.fermat ; fst * copy * id * id ; id * id * sw * id ; id * pocklington.asked * id * copy * id ; id * id * id * id * sw ; id * id * run * run ; id * ite ; finish by run_ite
+  = quote.settle.fermat * copy ; sw * id ; fst * id * copy ; id * sw * id ; id * pocklington.asked * id * copy ; id * id * sw * id ; id * id * answer.yes * run ; id * ite ; finish by run_answer.yes
+  = copy ; fst * copy ; id * pocklington.asked * copy ; id * id * answer.yes * settle.fermat ; id * ite ; finish by run_settle.fermat
+  = copy ; fst * copy ; copy * pocklington.asked * copy ; id * sw * id * id ; id * id * id * answer.yes * settle.fermat ; sw * sw * id ; id * finish * finish ; ite by finish_ite
+  = copy ; fst * copy ; id * fst * copy ; id * sw * id ; id * pocklington.asked * id * copy ; id * id * id * answer.yes * settle.fermat ; sw * sw * id ; id * finish * finish ; ite by simp(+nodefs, copy_fst, copy_assoc)
+  = copy ; fst * copy ; sw * id ; pocklington.asked * id * copy ; id * id * fst * copy ; id * id * sw * id ; id * id * answer.yes * id * settle.fermat ; id * finish * finish ; ite by copy_swap
+  = copy ; pocklington.asked * copy ; id * fst * copy ; id * id * fst * copy ; id * id * sw * id ; id * id * answer.yes * id * settle.fermat ; id * finish * finish ; ite by copy_swap
+  = copy ; pocklington.asked * copy ; id * fst * copy ; id * id * answer.yes * copy ; id * finish * fst * settle.fermat ; id * id * finish ; ite by copy_swap
+  = n.1 * copy ; sw * id ; pocklington.asked * id * copy ; id * sw * id ; id * fst * id * copy ; id * id * sw * id ; id * id * cons * copy ; id * id * snd * fst * settle.fermat ; id * finish * finish ; ite by answer.yes_def
+  = copy * n.1 ; pocklington.asked * copy * id ; id * fst * copy * id ; id * sw * sw ; id * del * finish * copy ; id * id * fst * settle.fermat ; id * id * finish ; ite by snd_cons
+  = copy * n.1 ; pocklington.asked * copy * id ; id * id * sw ; id * fst * id * copy ; id * finish * fst * settle.fermat ; id * id * finish ; ite by simp(+nodefs, copy_del_l)
+  = copy * n.1 ; pocklington.asked * copy * id ; id * id * sw ; id * fst * id * copy ; id * del * id * fst * settle.fermat ; id * id * finish ; ite by finish_1
+  = copy * n.1 ; pocklington.asked * copy * id ; id * id * sw ; id * fst * id * settle.fermat ; id * sw * id ; id * id * finish ; ite by simp(+nodefs, del_fst, copy_del_l)
+  = n.1 * copy ; sw * id ; pocklington.asked * id * fst ; id * id * is.prime ; ite by settle_3
+  = n.1 * copy ; id * copy * fst ; sw * id * id ; fst * id * snd * is.prime ; id * id * copy * id ; id * id * fst * snd * id ; id * id * del * copy * id ; id * id * fst * snd * id ; id * sw * id * id ; id * id * id * copy * id ; id * id * sw[2, 0, 1] * id ; id * id * snd * id * fst * id ; id * sw * sw * id ; id * del * cons * id * id ; cons * id * id ; pocklington * id * id ; ite by pocklington.asked_def
+  = n.1 * copy ; sw * id ; fst * id * copy ; id * id * snd * copy ; id * id * snd * snd * fst ; id * id * fst * snd * is.prime ; id * id * id * snd * id ; id * id * id * fst * id ; id * id * cons * id ; id * sw * id ; cons * id * id ; pocklington * id * id ; ite by simp(+nodefs, copy_snd, del_fst, del_snd, copy_assoc, copy_del_l)
+  = fst ; is.prime by by_pocklington
+
+# finish(fst(x), settle(x)) = is.prime(fst(x))
+rewrite settle_1 : copy ; fst * settle ; finish
+  = copy * quote.settle.lucas * quote.settle.pocklington ; fst * copy * id * id ; id * id * sw * id ; id * lucas.fits * id * id * id ; id * id * id * sw ; id * ite * id ; id * run ; finish by settle_def
+  = copy * quote.settle.lucas * quote.settle.pocklington ; fst * copy * id * id ; id * id * sw * id ; id * lucas.fits * id * copy * id ; id * id * id * id * sw ; id * id * run * run ; id * ite ; finish by run_ite
+  = quote.settle.pocklington * copy ; sw * id ; fst * id * copy ; id * sw * id ; id * lucas.fits * id * copy ; id * id * sw * id ; id * id * settle.lucas * run ; id * ite ; finish by run_settle.lucas
+  = copy ; fst * copy ; id * lucas.fits * copy ; id * id * settle.lucas * settle.pocklington ; id * ite ; finish by run_settle.pocklington
+  = copy ; fst * copy ; copy * lucas.fits * copy ; id * sw * id * id ; id * id * id * settle.lucas * settle.pocklington ; sw * sw * id ; id * finish * finish ; ite by finish_ite
+  = copy ; fst * copy ; id * fst * copy ; id * sw * id ; id * lucas.fits * id * copy ; id * id * id * settle.lucas * settle.pocklington ; sw * sw * id ; id * finish * finish ; ite by simp(+nodefs, copy_fst, copy_assoc)
+  = copy ; fst * copy ; sw * id ; lucas.fits * id * copy ; id * id * fst * copy ; id * id * sw * id ; id * id * settle.lucas * id * settle.pocklington ; id * finish * finish ; ite by copy_swap
+  = copy ; lucas.fits * copy ; id * fst * copy ; id * id * fst * copy ; id * id * sw * id ; id * id * settle.lucas * id * settle.pocklington ; id * finish * finish ; ite by copy_swap
+  = copy ; lucas.fits * copy ; id * fst * copy ; id * id * settle.lucas * copy ; id * finish * fst * settle.pocklington ; id * id * finish ; ite by copy_swap
+  = copy ; lucas.fits * copy ; id * fst * copy ; id * id * copy * copy ; id * sw * id * id * id ; id * fst * id * snd * fst * settle.pocklington ; id * del * id * copy * finish ; id * id * id * sw ; id * id * fst * id * snd ; id * id * lucas.passes * id * copy ; id * finish * id * fst * snd ; ite * del * copy ; id * fst * snd ; id * del * del by settle.lucas_def
+  = copy ; lucas.fits * copy ; id * fst * copy ; id * id * snd * copy ; id * id * fst * fst * settle.pocklington ; id * id * lucas.passes * finish ; id * finish * id ; ite by simp(+nodefs, copy_snd, del_fst, del_snd, copy_assoc, copy_del_l)
+  = copy ; lucas.fits * copy ; id * fst * copy ; id * del * snd * copy ; id * fst * fst * settle.pocklington ; id * lucas.passes * finish ; ite by finish_lucas.passes
+  = copy ; lucas.fits * copy ; id * snd * copy ; id * fst * fst * settle.pocklington ; id * lucas.passes * finish ; ite by simp(+nodefs, del_fst, copy_del_l)
+  = copy ; lucas.fits * copy ; id * snd * fst ; id * fst * is.prime ; id * lucas.passes * id ; ite by settle_2
+  = n.2 * n.0 * copy ; id * id * copy * copy ; id * id * fst * snd * snd * fst ; id * id * id * copy * fst * is.prime ; id * id * sw * id * id * id ; id * id * fst * id * snd * lucas.passes * id ; id * id * copy * id * copy * id * id ; id * sw * sw[2, 0, 1] * id * id * id ; lt * id * fst * mersenne * id * snd * id * id ; id * sw * id * id * id * id * id ; id * del * id * eq * copy * id * id ; sw[3, 0, 2, 1] * id * id * id ; fst * ite * snd * id * id ; id * sw * id * id ; del * del * ite by lucas.fits_def
+  = n.2 * copy * n.0 ; id * fst * copy * id ; id * sw * id * id ; id * snd * id * copy * id ; id * fst * id * snd * copy * id ; id * id * sw * id * sw ; lt * fst * id * snd * id * fst ; id * mersenne * id * fst * id * is.prime ; id * id * id * sw * id ; id * eq * id * lucas.passes * id ; ite * id * id ; ite by simp(+nodefs, copy_snd, copy_fst, del_fst, del_snd, copy_assoc, copy_del_l)
+  = n.2 * n.0 * copy ; id * sw * id ; id * snd * id * copy ; id * fst * id * fst * copy ; id * id * sw[2, 1, 0] * id ; lt * snd * id * id * copy ; id * fst * id * id * snd * fst ; id * mersenne * id * id * fst * is.prime ; id * eq * id * lucas.passes * id ; ite * id * id ; ite by copy_swap
+  = n.2 * n.0 * copy ; id * sw * id ; id * snd * id * copy ; id * fst * id * snd * copy ; id * id * sw * id * id ; lt * fst * id * fst * copy ; id * id * sw * id * id ; id * mersenne * id * id * snd * fst ; id * eq * id * fst * is.prime ; ite * lucas.passes * id ; ite by copy_swap
+  = copy * n.2 * n.0 ; id * sw * id ; snd * id * copy * id ; fst * id * snd * copy * id ; sw * id * id * sw ; lt * fst * fst * id * copy ; id * id * id * id * sw ; id * mersenne * id * id * snd * fst ; id * eq * id * fst * is.prime ; ite * lucas.passes * id ; ite by copy_comm
+  = copy * n.2 * n.0 ; id * sw * id ; snd * id * copy * id ; fst * id * fst * copy * id ; sw * id * id * sw ; lt * id * snd * id * copy ; id * id * id * id * sw ; id * id * fst * id * snd * fst ; id * id * mersenne * id * fst * is.prime ; id * sw * id * id * id ; id * eq * id * lucas.passes * id ; ite * id * id ; ite by copy_swap
+  = copy * n.2 * n.0 ; id * sw * id ; snd * id * copy * id ; fst * id * fst * copy * id ; sw * id * id * id * id ; lt * id * fst * copy * id ; id * id * sw * sw ; id * id * snd * is.prime * id * snd ; id * id * fst * id * id * fst ; id * id * id * sw * id ; id * id * mersenne * id * id * lucas.passes ; id * sw * id * sw ; id * eq * id * id * id ; ite * id * id ; ite by copy_swap
+  = n.2 * copy * n.0 ; id * fst * copy * id ; id * sw * id * id ; id * snd * id * copy * id ; id * fst * id * fst * copy * id ; id * id * id * sw * sw ; lt * id * snd * is.prime * id * snd ; id * id * fst * id * id * fst ; id * id * id * sw * id ; id * id * mersenne * id * id * lucas.passes ; id * sw * id * sw ; id * eq * id * id * id ; ite * id * id ; ite by copy_swap
+  = n.2 * copy * n.0 ; id * fst * copy * id ; id * id * fst * copy * id ; id * id * sw * id * id ; id * id * snd * is.prime * copy * id ; id * id * id * id * id * sw ; id * id * fst * id * snd * id * snd ; id * sw * sw * id * id ; lt * id * fst * id * id * fst ; id * id * id * sw * id ; id * id * mersenne * id * id * lucas.passes ; id * sw * id * sw ; id * eq * id * id * id ; ite * id * id ; ite by copy_swap
+  = n.2 * copy * n.0 ; id * fst * snd * id ; id * copy * fst * id ; id * id * is.prime * copy * id ; id * sw[2, 0, 1] * id * id ; lt * id * id * copy * id ; id * id * sw[1, 3, 0, 2] ; id * id * mersenne * id * id * lucas.passes ; id * sw * id * sw ; id * eq * id * id * id ; ite * id * id ; ite by simp(+nodefs, copy_fst, copy_snd, copy_assoc)
+  = copy ; fst * snd ; is.prime * fst ; id * del by by_lucas
+  = fst ; is.prime by simp(+nodefs, del_fst, del_snd, copy_del_r)
+
+# prime.by(x, y) = is.prime(y)
+rewrite prime_by : prime.by
+  = sw ; copy * id ; id * outcome ; finish by prime.by_def
+  = s.trying_divisors * copy * quote.outcome.trying * quote.outcome.settled * copy ; sw * sw * sw * id ; snd * id * id * snd * id * id * id ; id * id * id * sw[1, 2, 0] * id ; fst * id * id * id * id * snd * id ; id * id * sw * id * sw ; eq * id * id * id * cons ; sw * id * id * id ; id * ite * id ; id * run ; finish by outcome_def
+  = s.trying_divisors * quote.outcome.trying * quote.outcome.settled * copy * copy ; id * id * sw * sw * id ; id * id * snd * id * id * snd * id ; id * sw * id * id * id * id ; id * fst * id * id * id * snd * id ; sw * id * id * id * sw ; eq * id * id * id * cons ; id * id * sw * id ; id * id * id * id * copy ; id * sw * sw * id ; id * id * run * run ; sw * id * id ; id * ite ; finish by run_ite
+  = s.trying_divisors * quote.outcome.trying * quote.outcome.settled * copy * copy ; id * id * sw * id * id * id ; id * id * snd * id * copy * id * copy ; id * sw * sw[1, 3, 0, 2] * id * id ; id * fst * id * snd * id * id * snd * id * id ; sw * id * sw * id * sw * id ; eq * id * id * snd * id * id * snd * id ; id * id * id * sw[2, 0, 1] * sw ; id * id * id * cons * id * cons ; id * sw * id * id * id ; id * id * run * run ; sw * id * id ; id * ite ; finish by simp(+nodefs, copy_cons, copy_snd)
+  = s.trying_divisors * copy * quote.outcome.settled * copy ; sw * sw * id * id ; snd * id * id * copy * id * copy ; id * id * id * id * sw * id * id ; fst * id * id * snd * id * snd * id * id ; id * id * id * sw * sw * id ; eq * id * id * snd * id * snd * id ; id * sw * sw * sw ; id * id * id * cons * cons ; sw * sw * id ; id * id * outcome.trying * run ; id * ite ; finish by run_outcome.trying
+  = s.trying_divisors * copy * copy ; sw * id * id * id ; snd * id * copy * id * copy ; id * id * id * sw * id * id ; fst * id * snd * id * snd * id * id ; id * id * sw * sw * id ; eq * id * snd * id * snd * id ; id * id * sw * sw ; id * id * cons * cons ; id * id * outcome.trying * outcome.settled ; sw * id * id ; id * ite ; finish by run_outcome.settled
+  = copy * s.trying_divisors * copy ; id * sw * id * id ; snd * id * copy * copy * copy ; id * id * id * sw * sw * id ; fst * id * snd * id * snd * id * id * id ; id * id * sw * sw[1, 2, 0] * id ; eq * id * snd * id * id * snd * id ; id * id * sw * id * sw ; id * id * cons * id * cons ; id * id * outcome.trying * id * outcome.settled ; id * finish * finish ; ite by finish_ite
+  = copy * s.trying_divisors * copy ; id * sw * id * id ; snd * id * copy * id * copy ; id * id * id * sw * id * id ; fst * id * snd * id * snd * id * copy ; id * id * sw * sw[2, 1, 0] * id ; eq * id * snd * id * id * snd * id ; id * id * sw * id * sw ; id * id * cons * id * cons ; id * id * outcome.trying * id * outcome.settled ; id * finish * finish ; ite by simp(+nodefs, copy_assoc)
+  = copy * s.trying_divisors * copy ; id * sw * id * id ; snd * id * copy * id * copy ; id * id * id * sw[1, 2, 0] * id ; fst * id * snd * id * id * snd * copy ; id * id * sw * id * sw * id ; eq * id * snd * id * id * snd * id ; id * id * sw * id * sw ; id * id * cons * id * cons ; id * id * outcome.trying * id * outcome.settled ; id * finish * finish ; ite by copy_swap
+  = copy * s.trying_divisors * copy ; id * sw * id * id ; snd * id * copy * id * copy ; id * id * id * sw[1, 2, 0] * id ; fst * id * snd * id * id * snd * copy ; id * id * sw * id * sw * id ; eq * id * snd * id * id * snd * id ; id * id * sw * id * sw ; id * id * cons * id * cons ; id * id * fst * id * outcome.settled ; id * id * is.prime * finish ; id * finish * id ; ite by outcome.trying_def
+  = s.trying_divisors * copy * copy ; sw * id * id * id ; snd * id * copy * id * copy ; id * id * id * sw[1, 2, 0] * id ; fst * id * snd * id * is.prime * snd * copy ; id * id * id * id * id * sw * id ; eq * snd * finish * id * snd * id ; id * id * id * id * sw ; id * del * id * id * cons ; id * id * id * outcome.settled ; id * id * finish ; ite by fst_cons
+  = s.trying_divisors * copy * copy ; sw * sw * id ; snd * id * id * snd * copy ; id * id * id * sw * id ; fst * id * id * is.prime * snd * copy ; id * id * id * id * sw[1, 2, 0] ; eq * finish * id * cons ; id * id * id * outcome.settled ; id * id * finish ; ite by simp(+nodefs, del_snd, copy_del_l)
+  = s.trying_divisors * copy * copy ; sw * sw * id ; snd * id * copy * snd * copy ; id * id * id * id * sw * id ; fst * id * id * is.prime * id * snd * id ; id * id * id * id * id * sw ; eq * finish * id * cons ; id * id * id * outcome.settled ; id * id * finish ; ite by simp(+nodefs, copy_assoc)
+  = s.trying_divisors * copy * copy ; sw * sw * id ; snd * id * is.prime * snd * copy ; id * id * id * sw * id ; fst * id * id * id * snd * id ; id * id * id * id * sw ; eq * id * id * cons ; id * id * id * outcome.settled ; id * id * finish ; ite by finish_prime
+  = s.trying_divisors * copy * copy ; sw * sw * id ; snd * id * is.prime * snd * copy ; id * id * id * sw * id ; fst * id * id * id * snd * id ; id * id * id * id * sw ; eq * id * id * cons ; id * id * id * settle ; id * id * finish ; ite by outcome.settled_def
+  = s.trying_divisors * copy * copy ; sw * id * id * id ; snd * id * copy * is.prime * copy ; id * id * id * sw * id * id ; fst * id * snd * id * snd * id * id ; id * id * id * id * sw * id ; eq * snd * id * id * snd * id ; id * id * id * id * sw ; id * del * id * id * cons ; id * id * id * settle ; id * id * finish ; ite by simp(+nodefs, del_snd, copy_del_l)
+  = s.trying_divisors * copy * copy ; sw * id * id * id ; snd * id * copy * is.prime * copy ; id * id * id * sw * id * id ; fst * id * snd * id * snd * id * id ; id * id * sw * sw * id ; eq * id * snd * id * snd * id ; id * id * sw * sw ; id * id * cons * cons ; id * id * fst * settle ; id * id * finish ; ite by -fst_cons
+  = s.trying_divisors * copy * copy ; sw * sw * id ; snd * id * is.prime * snd * id ; fst * id * id * snd * id ; id * id * id * sw ; eq * id * cons ; id * id * copy ; id * id * fst * settle ; id * id * finish ; ite by simp(+nodefs, copy_cons, copy_snd)
+  = s.trying_divisors * copy * copy ; sw * sw * id ; snd * id * is.prime * snd * id ; fst * id * id * snd * id ; id * id * id * sw ; eq * id * cons ; id * id * fst ; id * id * is.prime ; ite by settle_1
+  = s.trying_divisors * copy * copy ; sw * id * id * id ; snd * id * snd * is.prime * is.prime ; fst * id * snd * id * id ; eq * del * id * id ; ite by fst_cons
+  = snd * s.trying_divisors * copy ; fst * id * is.prime * is.prime ; eq * id * id ; ite by simp(+nodefs, del_snd, copy_del_r)
+  = snd * s.trying_divisors * is.prime ; fst * id * copy ; eq * id * id ; ite by simp(+nodefs, copy_is.prime)
+  = snd * s.trying_divisors * is.prime ; fst * id * id ; eq * id ; del * id by ite_same
+  = del * is.prime by simp(+nodefs, del_eq, del_fst, drop_trying, del_snd)
+
+# prime(x) = is.prime(x)
+rewrite prime_is : prime
+  = copy ; choice * id ; prime.by by prime_def
+  = copy ; choice * is.prime ; del * id by prime_by
+  = is.prime by simp(+nodefs, drop_choice, copy_del_l)

@@ -28,6 +28,7 @@ gen n.900001 : 0 -> 1
 gen n.900002 : 0 -> 1
 gen n.1000000 : 0 -> 1
 gen n.m1 : 0 -> 1
+gen s.own : 0 -> 1
 gen s.add : 0 -> 1
 gen s.assoc : 0 -> 1
 gen s.band : 0 -> 1
@@ -60,6 +61,7 @@ gen s.mod : 0 -> 1
 gen s.mul : 0 -> 1
 gen s.name : 0 -> 1
 gen s.op : 0 -> 1
+gen s.own : 0 -> 1
 gen s.pairp : 0 -> 1
 gen s.par : 0 -> 1
 gen s.peek : 0 -> 1
@@ -84,6 +86,7 @@ gen quote.boxed.run : 0 -> 1
 gen quote.boxes : 0 -> 1
 gen quote.boxes.ask.body : 0 -> 1
 gen quote.boxes.ask.checked : 0 -> 1
+gen quote.boxes.ask.fst : 0 -> 1
 gen quote.boxes.ask.lone : 0 -> 1
 gen quote.boxes.ask.missing : 0 -> 1
 gen quote.boxes.ask.pairp : 0 -> 1
@@ -99,11 +102,14 @@ gen quote.boxes.ask.wrap : 0 -> 1
 gen quote.boxes.body : 0 -> 1
 gen quote.boxes.checked : 0 -> 1
 gen quote.boxes.first : 0 -> 1
+gen quote.boxes.get : 0 -> 1
 gen quote.boxes.is.pair : 0 -> 1
 gen quote.boxes.lone : 0 -> 1
 gen quote.boxes.missing : 0 -> 1
+gen quote.boxes.own : 0 -> 1
 gen quote.boxes.peek : 0 -> 1
 gen quote.boxes.poke : 0 -> 1
+gen quote.boxes.put : 0 -> 1
 gen quote.boxes.second : 0 -> 1
 gen quote.boxes.shl : 0 -> 1
 gen quote.boxes.shr : 0 -> 1
@@ -138,6 +144,7 @@ gen quote.made.single : 0 -> 1
 gen quote.names : 0 -> 1
 gen quote.names.found : 0 -> 1
 gen quote.names.none : 0 -> 1
+gen quote.names.zero : 0 -> 1
 gen quote.picked.end : 0 -> 1
 gen quote.picked.more : 0 -> 1
 gen quote.ready.not : 0 -> 1
@@ -182,7 +189,7 @@ def then = copy3 * copy3 ; sw[0, 3, 4, 1, 2, 5] ; is.id * id * is.id * id * (s.s
 # --- the pair of f and g. If they are the two parts of what p gives, it is p. For fst and snd in a file that would be wrong: they give 0 and 0 for a
 # number, and the pair of those is not the number. So the parts that this file takes, always of a pair, have names of their own until the end
 let split.is.first = copy4 ; (id * make.first ; eq) * make.id * ((fst ; id * s.seq ; eq) * (snd ; snd ; id * make.first ; eq) ; mul) * (snd ; fst) ; id * id * (id * id * n.0 ; ite) ; ite
-def fork = copy * copy ; id * sw * id ; ((split.is.first ; copy3) * id ; id * id * sw ; (pairp * ((id * make.second ; then) * id ; eq) ; mul) * id) * make.fork ; ite
+def fork = copy * copy ; sw[0, 2, 1, 3] ; split.is.first * id * make.fork ; copy3 * id * id ; sw[0, 1, 3, 2, 4] ; id * (id * make.second ; then) * id * id * id ; id * id * id * id * id ; pairp * eq * id * id ; mul * id * id ; ite
 
 # ------------------------------------------------------------ from a diagram to a program
 # While it is made, a program is (what was done so far . the wires). A wire is (n.0 . program) if there is work to do for it, (n.1 . program)
@@ -223,7 +230,7 @@ let is.const = fst ; id * s.const ; eq
 let is.choice = copy4 ; (fst ; snd ; copy ; (snd ; id * (s.ite ; make.op) ; eq) * (fst ; is.fork) ; mul) * (choice.both ; is.fork) * (choice.yes ; is.const) * (choice.no ; is.const) ; mul * mul ; mul
 def run.known = unpair ; sw ; id * snd ; then
 def run.choice = copy3 ; choice.test * (copy ; snd * (choice.yes ; snd) ; then) * (copy ; snd * (choice.no ; snd) ; then) ; pair3 ; s.if * id ; cons
-def run.look = copy ; is.choice * quote.run.choice * quote.run.other * id ; branch
+def run.look = copy ; (is.choice * quote.run.choice * quote.run.other ; ite) * id ; run
 def run.made = copy ; (fst ; is.const) * quote.run.known * quote.run.look * id ; branch
 def run.other = unpair ; fork ; id * (s.run ; make.op) ; then
 
@@ -237,7 +244,7 @@ def made.id = snd ; snd
 def picked.more = unpair3 ; unpair * copy * id ; sw[1, 2, 3, 0, 4] ; id * id * list.at * id ; pair4 ; picked
 def picked.end = snd ; snd ; list.turn
 def picked = copy ; (fst ; pairp) * quote.picked.more * quote.picked.end * id ; branch
-def made.perm = unpair4 ; copy * copy3 * id * copy3 ; sw[5, 6, 2, 0, 7, 3, 1, 8, 4] ; id * list.take * (id * list.skip ; id * list1 ; cons ; picked) * (sw[1, 2, 0] ; id * (id * list.size ; add) ; list.skip) ; made.close
+def made.perm = unpair4 ; copy * (copy ; id * copy) * id * (copy ; id * copy) ; sw[5, 6, 2, 0, 7, 3, 1, 8, 4] ; id * list.take * (id * list.skip ; id * list1 ; cons ; picked) * (sw[1, 2, 0] ; id * (id * list.size ; add) ; list.skip) ; made.close
 def made.const = unpair4 ; id * copy * id * copy ; sw[3, 4, 1, 0, 5, 2] ; id * list.take * (make.const ; wire.const ; list1) * list.skip ; made.close
 let make.missing = make.const * (s.missing ; make.op) ; then                 # number -> the program that stops with it
 def made.large = unpair4 ; del * copy * id * copy ; sw[2, 3, 0, 4, 1] ; id * list.take * (n.3 ; make.missing ; wire.work ; list1) * list.skip ; made.close
@@ -245,7 +252,7 @@ def made.large = unpair4 ; del * copy * id * copy ; sw[2, 3, 0, 4, 1] ; id * lis
 def ready.not = unpair3 ; id * settle ; pair3
 def ready.yes = id
 let ready = copy ; (unpair3 ; id * del * id ; sw ; list.skip ; fst ; fst) * quote.ready.yes * quote.ready.not * id ; branch
-def made.copy = snd ; ready ; unpair3 ; copy3 * id * copy3 ; sw[3, 4, 0, 5, 1, 6, 2] ; id * list.take * (list.skip ; fst ; copy ; id * list1 ; cons) * (id * (id * n.1 ; add) ; list.skip) ; made.close
+def made.copy = snd ; ready ; unpair3 ; (copy ; id * copy) * id * (copy ; id * copy) ; sw[3, 4, 0, 5, 1, 6, 2] ; id * list.take * (list.skip ; fst ; copy ; id * list1 ; cons) * (id * (id * n.1 ; add) ; list.skip) ; made.close
 def made.del = snd ; ready ; unpair3 ; copy * id * copy ; sw[2, 3, 0, 4, 1] ; id * list.take * (id * (id * n.1 ; add) ; list.skip) ; id * list.join ; cons
 # the program of what goes in, the program of the box -> both, one after the other
 let two.wires = unpair ; snd * (fst ; snd)
@@ -255,7 +262,7 @@ def boxed = cons ; copy ; (snd ; id * (s.run ; make.op) ; eq) * quote.boxed.run 
 # (outputs . (where . (done . (before . (this . after))))), where only the wire `this` is new
 def made.single = snd ; snd ; unpair4 ; id * id * list1 * id ; made.close
 def made.several = unpair3 ; id * id * unpair4 ; sw[0, 1, 2, 4, 3, 5] ; id * id * (id * (id * list.join ; cons) ; settle ; id * unpair) ; id * copy * id * id * copy ; sw[3, 5, 1, 4, 0, 6, 2] ; id * list.take * (snd * id ; cons ; ways) * list.skip ; made.close
-def made.any = unpair4 ; unpair4 * id * id * id ; id * copy * id * id * copy4 * id * copy3 ; sw[3, 5, 9, 10, 6, 11, 7, 1, 4, 0, 12, 8, 2] ; id * id * id * list.take * ((list.skip * id ; list.take) * (copy * id ; id * id * make.call ; ite) ; boxed ; wire.work) * (id * add ; list.skip) ; id * id * id * pair3 ; pair4 ; copy ; (fst ; id * n.1 ; eq) * quote.made.single * quote.made.several * id ; branch
+def made.any = unpair4 ; unpair4 * id * id * id ; id * copy * id * id * (copy ; copy * copy) * id * (copy ; id * copy) ; sw[3, 5, 9, 10, 6, 11, 7, 1, 4, 0, 12, 8, 2] ; id * id * id * list.take * ((list.skip * id ; list.take) * (copy * id ; id * id * make.call ; ite) ; boxed ; wire.work) * (id * add ; list.skip) ; id * id * id * (id * cons ; cons) ; id * pair3 ; cons ; copy ; ((fst ; id * n.1 ; eq) * quote.made.single * quote.made.several ; ite) * id ; run
 def made.call = copy ; (fst ; snd ; snd ; snd ; copy ; (id * s.copy ; eq) * quote.made.copy * ((id * s.del ; eq) * quote.made.del * quote.made.any ; ite)) * id ; branch
 def made.kinds = (s.seq * quote.made.seq ; cons) * (s.par * quote.made.par ; cons) * (s.call * quote.made.call ; cons) * (s.perm * quote.made.perm ; cons) * (s.const * quote.made.const ; cons) * (s.id * quote.made.id ; cons) * ((s.large * quote.made.large ; cons) ; list1) ; pair7
 def made = unpair ; unpair * id ; (id * made.kinds ; assoc) * cons ; run      # (node . (where . (done . wires)))
@@ -270,16 +277,17 @@ def final = copy ; (fst ; final.kind) * id ; run
 # how many inputs, node -> the program
 # What runs a program may give it a number where it wants several inputs. Then they are all 0, so the inputs are taken with fst and snd
 def input.part = unpair ; id * final ; cons
-def program.of = sw ; id * (quote.input.part * (make.id * id ; cons ; ways) ; list.map) ; id * n.0 * make.id * id ; pair4 ; made ; unpair ; id * tuple ; then ; final
+def program.of = sw ; id * (quote.input.part * (make.id * id ; cons ; ways) ; list.map) ; id * (n.0 * (make.id * id ; cons) ; cons) ; cons ; made ; unpair ; id * tuple ; then ; final
 
 # ------------------------------------------------------------ what the interpreter needs to know: names, boxes, and the table
 # Both get (how . (name . input)), and give the answer. A quoted definition that nobody wrote stops the program
 let undefined.from = n.900001
 let how.table = snd ; snd
 def names.none = del ; undefined.from ; stop
+def names.zero = del ; n.0                                                    # a program that somebody made may have something else where the name should be. As in Python
 def names.found = unpair ; entry.program * unpair ; sw[1, 0, 2] ; heap.run.with
 let names.look = unpair ; how.table * (fst ; copy ; is.name * snd * n.0 ; ite) ; sw ; dict.at
-def names = copy ; names.look * (unpair ; id * snd ; cons) ; copy * id ; pairp * quote.names.found * quote.names.none * cons ; branch
+def names = (copy ; id * copy) ; names.look * (snd ; fst ; is.name) * (unpair ; id * snd ; cons) ; copy * id * id ; id * sw * id ; (pairp * quote.names.found * (id * quote.names.none * quote.names.zero ; ite) ; ite) * cons ; run
 # A symbol and a name are pairs here, so some boxes are other ones than in a compiled program
 def boxes.first = snd ; snd ; value.first
 def boxes.second = snd ; snd ; value.second
@@ -314,7 +322,7 @@ def boxes.checked = copy ; (quote.checked.inside * id * n.0 ; checked ; unpair) 
 let is.lone = copy ; is.symbol * is.name ; add
 let boxes.lone.two = copy ; (snd ; is.lone) * (fst ; n.1 * (id * s.dyn ; eq) ; sub) ; mul          # these take (name . input)
 let boxes.lone.answers = unpair ; (id * s.ite ; eq) * (snd ; is.lone) ; mul
-def boxes.lone = unpair ; id * (fst ; id * n.0) ; pair3 ; heap.run.do
+def boxes.lone = unpair ; id * (fst ; id * n.0 ; cons) ; cons ; heap.run.do
 def boxes.ask.lone = copy ; (snd ; copy ; boxes.lone.two * boxes.lone.answers ; add) * quote.boxes.lone * quote.heap.run.do * id ; branch
 def boxes.ask.checked = copy ; (snd ; fst ; id * s.checked ; eq) * quote.boxes.checked * quote.boxes.ask.lone * id ; branch
 def boxes.ask.poke = copy ; (snd ; fst ; id * s.poke ; eq) * quote.boxes.poke * quote.boxes.ask.checked * id ; branch
@@ -330,7 +338,13 @@ def boxes.ask.symsize = copy ; (snd ; fst ; id * s.symsize ; eq) * quote.boxes.s
 def boxes.ask.pairp = copy ; (snd ; fst ; id * s.pairp ; eq) * quote.boxes.is.pair * quote.boxes.ask.symsize * id ; branch
 def boxes.ask.snd = copy ; (snd ; fst ; id * s.snd ; eq) * quote.boxes.second * quote.boxes.ask.pairp * id ; branch
 def boxes.ask.fst = copy ; (snd ; fst ; id * s.fst ; eq) * quote.boxes.first * quote.boxes.ask.snd * id ; branch
-def boxes = boxes.ask.fst
+# --- two definitions of lib/compiler/table.chyp that this program has compiled, too. special.chyp puts these in the place of calls to them, because
+# the writer and the proof finder of the library spend most of their time there. Nobody can write such a box: a symbol that is typed here is a pair
+let own.box = s.own * id ; cons ; s.op * id ; cons                           # number -> the program that is this box
+def boxes.get = snd ; snd ; unpair ; table.get
+def boxes.put = snd ; snd ; unpair ; table.put
+def boxes.own = copy ; (snd ; fst ; snd) * quote.boxes.put * quote.boxes.get * id ; branch              # 1 is table.put, and 0 is table.get
+def boxes = copy ; (snd ; fst ; fst ; id * s.own ; eq) * quote.boxes.own * quote.boxes.ask.fst * id ; branch
 let how = quote.names * quote.boxes * id ; pair3
 
 # table, node without inputs, how many outputs -> list of what comes out
@@ -341,14 +355,14 @@ let node.run = sw[3, 0, 2, 1, 4] ; id * how * program.of * value.close ; id * he
 # ------------------------------------------------------------ the boxes that need no def
 # name, inputs, outputs, fixed, program, table -> the table with this box
 let basic.add = string.of * id * id * cons * id ; id * (s.free * id * id * id ; pair4) * id ; dict.put
-def basic.op = unpair3 ; id * (copy3 * id ; sw[0, 3, 1, 2]) ; sw[1, 2, 3, 4, 0] ; id * (id * n.1) * make.op * make.op * id ; basic.add        # (table . (name . inputs))
-def basic.two = unpair ; id * id * n.2 ; pair3 ; basic.op
+def basic.op = unpair ; id * (unpair ; (copy ; id * copy) * id ; sw[0, 3, 1, 2]) ; sw[1, 2, 3, 4, 0] ; id * (id * n.1) * make.op * make.op * id ; basic.add        # (table . (name . inputs))
+def basic.two = unpair ; id * (id * n.2 ; cons) ; cons ; basic.op
 def basic.names.1 = s.pev * s.comp * s.eq * (s.lt ; list1) ; pair4
 def basic.names.2 = s.add * s.sub * s.mul * (s.div ; list1) ; pair4
 def basic.names.3 = s.mod * s.assoc * s.band * (s.bor ; list1) ; pair4
 def basic.names.4 = s.bxor * s.symbyte * (s.run ; list1) ; pair3
 def basic.names.5 = s.wrap * s.shl * (s.shr ; list1) ; pair3
-def basic.names.6 = s.peek * s.poke * n.0 ; pair3
+def basic.names.6 = s.peek * s.poke ; list2
 def basic.others = (s.fst * n.1 ; cons) * (s.snd * n.1 ; cons) * (s.pairp * n.1 ; cons) * (s.symsize * n.1 ; cons) * (s.stop * n.1 ; cons) * (s.body * n.1 ; cons) * (s.checked * n.3 ; cons) * ((s.ite * n.3 ; cons) ; list1) ; id * pair7 ; cons
 let basic.fill = quote.basic.two * id * id ; list.fold                       # table, names -> table
 def basic.same = (s.cons * n.2 * n.1 * make.id * make.id) * id ; basic.add ; (s.dyn * n.1 * n.1 * make.id * make.id) * id ; basic.add ; (s.copy * n.1 * n.2 * s.copy * (make.id * make.id ; make.fork)) * id ; basic.add ; (s.del * n.1 * n.0 * s.del * (n.0 ; make.const)) * id ; basic.add

@@ -14,6 +14,7 @@ from byssus.cli import main
 from byssus.loader import load
 from byssus.runtime import Runtime
 from byssus.specialize import PRELUDE
+from edges import PLAIN
 
 FILES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'examples', 'rapidhash')
 TWO = ['paddq', 'pmuludq', 'pxor', 'pand', 'por', 'punpcklqdq', 'punpckhqdq']
@@ -56,7 +57,7 @@ def test_every_instruction(tmp_path):
         (tmp_path / 'f.chyp').write_text(text)
         rt = Runtime(load(str(tmp_path / 'f.chyp')))
         for _ in range(12):
-            words = [r.choice([r.getrandbits(64), r.getrandbits(64), 0, 2**64 - 1, 2**63, 2**32 - 1, 2**31]) for _ in range(8)]
+            words = [r.choice([r.getrandbits(64), r.getrandbits(64), r.choice(PLAIN), r.choice(PLAIN)]) for _ in range(8)]
             a, out = (ctypes.c_uint64 * 8)(*words), (ctypes.c_uint64 * 4)()
             lib[f'f{i}'](out, a)
             mem = 0

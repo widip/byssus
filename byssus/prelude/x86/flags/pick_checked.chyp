@@ -1,159 +1,105 @@
 # Which instruction does what, for `byssus compile`: tests.
+#
+# In a program that `compile` accepts every number on a wire is a word, so it writes x86_low64 in front of each comparison before it uses these rules,
+# and takes away what is left of them at the end. The flags of `cmpq` are those of its operands cut to 64 bits, as they are in the processor.
 import lib.x86.shift.pick_checked
+import lib.x86.flags.laws
 
-rewrite pick_eq : eq
-  = eq * n.2 ; mod by -eq_mod_2
-  = eq * n.1 ; band by -mask_1
-  = x86_equal * n.1 ; band by -x86_equal_def
-  = n.1 * x86_equal ; band by and_turn
-  = n.1 * copy * id ; id * id * sw ; id * x86_equal * copy ; band * del * del by simp(+nodefs, copy_del_l, copy_del_r)
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; n.1 * x86.if_e ; band by -x86.if_e_def
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; x86.if_e * n.1 ; band by and_turn
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; x86.if_e * n.2 ; mod by mask_1
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; (x86.if_e * n.2 ; mod) * n.256 ; mod by -bit_plain
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; (x86.if_e * n.1 ; band) * n.256 ; mod by -mask_1
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; (n.1 * x86.if_e ; band) * n.256 ; mod by -and_turn
-  = n.1 * copy * n.256 * id ; sw[2, 0, 3, 1] * id ; copy * id * id * x86_equal ; id * id * id * sw ; del * del * band * id ; mod by x86.if_e_def
-  = (n.1 * x86_equal ; band) * n.256 ; mod by simp(+nodefs, copy_del_l, copy_del_r)
-  = (x86_equal * n.1 ; band) * n.256 ; mod by -and_turn
-  = (eq * n.1 ; band) * n.256 ; mod by x86_equal_def
-  = (eq * n.2 ; mod) * n.256 ; mod by mask_1
-  = eq * n.256 ; mod by eq_mod_2
-  = x86_equal * n.256 ; mod by -x86_equal_def
-  = copy * copy ; sw[1, 3, 0, 2] ; n.0 * x86_sub64 * id * id ; del * del * id * id ; x86_equal * n.256 ; mod by simp(+nodefs, del_n0, drop_x86_sub64, copy_del_r)
-  = copy * copy ; id * sw * id ; (id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod by -x86.if_e_def
-  = copy * copy ; id * sw * id ; ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) * n.0 ; add by -mod_number
-  = copy * copy ; id * sw * id ; n.0 * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by turn_add
-  = copy * copy ; id * sw * id ; (n.0 * n.0 ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -fact.sub_0_0
-  = copy * copy ; id * sw * id ; (n.0 * (n.18446744073709551616 * n.0 ; eq) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -fact.eq_18446744073709551616_0
-  = copy * copy ; id * sw * id ; (n.0 * ((n.18446744073709551616 * n.0 ; eq) * n.2 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -eq_mod_2
-  = copy * copy ; id * sw * id ; (n.0 * ((n.18446744073709551616 * n.0 ; eq) * n.1 ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -mask_1
-  = copy * copy ; id * sw * id ; (n.0 * ((n.18446744073709551616 * n.0 ; x86_equal) * n.1 ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -x86_equal_def
-  = copy * copy ; id * sw * id ; (n.0 * (n.1 * (n.18446744073709551616 * n.0 ; x86_equal) ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by and_turn
-  = copy * copy ; id * sw * id ; (n.0 * (n.1 * (n.18446744073709551616 * n.0 ; eq) ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by x86_equal_def
-  = copy * copy ; id * sw * id ; (n.0 * (n.1 * n.0 ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by fact.eq_18446744073709551616_0
-  = copy * copy ; id * sw * id ; (n.0 * (n.0 * n.1 ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -and_turn
-  = copy * copy ; id * sw * id ; (n.0 * (n.0 * n.2 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by mask_1
-  = copy * copy ; id * sw * id ; (n.0 * ((n.0 * n.2 ; mod) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -bit_plain
-  = copy * copy ; id * sw * id ; (n.0 * ((n.0 * n.1 ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -mask_1
-  = copy * copy ; id * sw * id ; (n.0 * ((n.1 * n.0 ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by and_turn
-  = copy * copy ; id * sw * id ; (n.0 * ((n.1 * (n.18446744073709551616 * n.0 ; eq) ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -fact.eq_18446744073709551616_0
-  = copy * copy ; id * sw * id ; (n.0 * ((n.1 * (n.18446744073709551616 * n.0 ; x86_equal) ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -x86_equal_def
-  = copy * copy ; id * sw * id ; (n.0 * (((n.18446744073709551616 * n.0 ; x86_equal) * n.1 ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by -and_turn
-  = copy * copy ; id * sw * id ; (n.0 * (((n.18446744073709551616 * n.0 ; eq) * n.1 ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by x86_equal_def
-  = copy * copy ; id * sw * id ; (n.0 * (((n.18446744073709551616 * n.0 ; eq) * n.2 ; mod) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by mask_1
-  = copy * copy ; id * sw * id ; (n.0 * ((n.18446744073709551616 * n.0 ; eq) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by eq_mod_2
-  = copy * copy ; id * sw * id ; (n.0 * (n.0 * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by fact.eq_18446744073709551616_0
-  = copy * copy ; n.0 * id * id * id * id ; copy * id * id * id * id ; id * id * id * sw * id ; (id * (id * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_e) * n.256 ; mod) ; add by simp(+nodefs, copy_n0)
-  = copy * copy ; id * sw * id ; n.0 * (id * id * n.0 * x86_sub64 ; x86.if_e) ; x86_put8 by -x86_put8_def
-  = copy * copy ; id * sw * id ; (id * id * n.0 * x86_sub64 ; x86.if_e) * n.0 ; x86.set by -x86.set_def
-  = sw ; x86.cmpq ; x86.if_e * n.0 ; x86.set by simp(+nodefs, x86.cmpq_def)
-rewrite pick_lt : lt
-  = lt * n.2 ; mod by -lt_mod_2
-  = lt * n.1 ; band by -mask_1
-  = x86_less * n.1 ; band by -x86_less_def
-  = n.1 * x86_less ; band by and_turn
-  = n.1 * copy * id ; id * sw * id ; id * del * x86_less ; band by simp(+nodefs, copy_del_r)
-  = copy * id ; n.1 * (id * x86_if_set ; x86_less) ; band by -x86_if_set_def
-  = n.1 * copy * id ; id * id * copy * id ; id * sw[2, 0, 1] * id ; id * del * id * x86_if_set ; id * x86_less ; band by simp(+nodefs, copy_del_r)
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; n.1 * x86.if_l ; band by -x86.if_l_def
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; x86.if_l * n.1 ; band by and_turn
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; x86.if_l * n.2 ; mod by mask_1
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; (x86.if_l * n.2 ; mod) * n.256 ; mod by -bit_plain
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; (x86.if_l * n.1 ; band) * n.256 ; mod by -mask_1
-  = (copy ; id * copy) * id ; id * sw[2, 0, 1] ; (n.1 * x86.if_l ; band) * n.256 ; mod by -and_turn
-  = n.256 * copy * n.1 * id ; sw * id * id * id ; id * id * copy * id * id ; sw[3, 0, 4, 1, 2] * id ; del * id * id * id * x86_if_set ; sw * sw ; id * x86_less * id ; band * id ; mod by x86.if_l_def
-  = copy * id ; (n.1 * (id * x86_if_set ; x86_less) ; band) * n.256 ; mod by simp(+nodefs, copy_del_r)
-  = copy * n.1 * n.256 * id ; sw[1, 2, 0] * sw ; del * id * x86_less * id ; band * id ; mod by x86_if_set_def
-  = (n.1 * x86_less ; band) * n.256 ; mod by simp(+nodefs, copy_del_r)
-  = (x86_less * n.1 ; band) * n.256 ; mod by -and_turn
-  = (lt * n.1 ; band) * n.256 ; mod by x86_less_def
-  = (lt * n.2 ; mod) * n.256 ; mod by mask_1
-  = lt * n.256 ; mod by lt_mod_2
-  = x86_less * n.256 ; mod by -x86_less_def
-  = n.0 * id * id ; del * id * id ; x86_less * n.256 ; mod by simp(+nodefs, del_n0)
-  = (id * (n.0 * id ; x86_if_set) ; x86_less) * n.256 ; mod by -x86_if_set_def
-  = copy * copy ; sw[1, 3, 0, 2] ; x86_sub64 * id * id ; del * id * id ; (id * (n.0 * id ; x86_if_set) ; x86_less) * n.256 ; mod by simp(+nodefs, drop_x86_sub64, copy_del_r)
-  = copy * copy ; id * sw * id ; (id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod by -x86.if_l_def
-  = copy * copy ; id * sw * id ; ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) * n.0 ; add by -mod_number
-  = copy * copy ; id * sw * id ; n.0 * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by turn_add
-  = copy * copy ; id * sw * id ; (n.0 * n.0 ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by -fact.sub_0_0
-  = copy * copy ; id * sw * id ; (n.0 * (n.18446744073709551616 * n.0 ; eq) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by -fact.eq_18446744073709551616_0
-  = copy * copy ; id * sw * id ; (n.0 * ((n.18446744073709551616 * n.0 ; eq) * n.2 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by -eq_mod_2
-  = copy * copy ; id * sw * id ; (n.0 * ((n.18446744073709551616 * n.0 ; eq) * n.1 ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by -mask_1
-  = copy * copy ; id * sw * id ; (n.0 * (n.1 * (n.18446744073709551616 * n.0 ; eq) ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by and_turn
-  = copy * copy ; id * sw * id ; (n.0 * (n.1 * n.0 ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by fact.eq_18446744073709551616_0
-  = copy * copy ; id * sw * id ; (n.0 * (n.0 * n.1 ; band) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by -and_turn
-  = copy * copy ; id * sw * id ; (n.0 * (n.0 * n.2 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by mask_1
-  = copy * copy ; id * sw * id ; (n.0 * ((n.0 * n.2 ; mod) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by -bit_plain
-  = copy * copy ; id * sw * id ; (n.0 * ((n.0 * n.1 ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by -mask_1
-  = copy * copy ; id * sw * id ; (n.0 * ((n.1 * n.0 ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by and_turn
-  = copy * copy ; id * sw * id ; (n.0 * ((n.1 * (n.18446744073709551616 * n.0 ; eq) ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by -fact.eq_18446744073709551616_0
-  = copy * copy ; id * sw * id ; (n.0 * (((n.18446744073709551616 * n.0 ; eq) * n.1 ; band) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by -and_turn
-  = copy * copy ; id * sw * id ; (n.0 * (((n.18446744073709551616 * n.0 ; eq) * n.2 ; mod) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by mask_1
-  = copy * copy ; id * sw * id ; (n.0 * ((n.18446744073709551616 * n.0 ; eq) * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by eq_mod_2
-  = copy * copy ; id * sw * id ; (n.0 * (n.0 * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by fact.eq_18446744073709551616_0
-  = copy * copy ; n.0 * id * id * id * id ; copy * id * id * id * id ; id * id * id * sw * id ; (id * (id * n.256 ; mod) ; sub) * ((id * id * n.0 * x86_sub64 ; x86.if_l) * n.256 ; mod) ; add by simp(+nodefs, copy_n0)
-  = copy * copy ; id * sw * id ; n.0 * (id * id * n.0 * x86_sub64 ; x86.if_l) ; x86_put8 by -x86_put8_def
-  = copy * copy ; id * sw * id ; (id * id * n.0 * x86_sub64 ; x86.if_l) * n.0 ; x86.set by -x86.set_def
-  = sw ; x86.cmpq ; x86.if_l * n.0 ; x86.set by simp(+nodefs, x86.cmpq_def)
+# --- `set` keeps an answer that is 0 or 1
+rewrite set_bit : (id * n.2 ; mod) * n.0 ; x86.set
+  = (id * n.2 ; mod) * n.0 ; sw ; x86_put8 by x86.set_def
+  = n.0 * (id * n.2 ; mod) ; copy * id ; (id * (id * n.256 ; mod) ; sub) * (id * n.256 ; mod) ; add by x86_put8_def
+  = (n.0 * (n.0 * n.256 ; mod) ; sub) * ((id * n.2 ; mod) * n.256 ; mod) ; add by simp(+nodefs, copy_n0)
+  = (id * n.2 ; mod) * n.256 ; mod by set_low
+  = id * n.2 ; mod by bit_plain
+rewrite set_eq : eq * n.0 ; x86.set
+  = (eq * n.2 ; mod) * n.0 ; x86.set by -eq_mod_2
+  = eq * n.2 ; mod by set_bit
+  = eq by eq_mod_2
+rewrite set_lt : lt * n.0 ; x86.set
+  = (lt * n.2 ; mod) * n.0 ; x86.set by -lt_mod_2
+  = lt * n.2 ; mod by set_bit
+  = lt by lt_mod_2
+rewrite set_equal : x86_equal * n.0 ; x86.set
+  = eq * n.0 ; x86.set by x86_equal_def
+  = eq by set_eq
+  = x86_equal by -x86_equal_def
+rewrite set_less : x86_less * n.0 ; x86.set
+  = lt * n.0 ; x86.set by x86_less_def
+  = lt by set_lt
+  = x86_less by -x86_less_def
+
+# --- a comparison
+rewrite pick_eq : x86_low64 * x86_low64 ; eq
+  = x86_low64 * x86_low64 ; x86_equal by -x86_equal_def
+  = (x86_low64 * x86_low64 ; x86_equal) * n.0 ; x86.set by -set_equal
+  = (x86_flags_sub64 ; x86_if_e) * n.0 ; x86.set by -after_sub_e64
+  = sw ; x86.cmpq ; x86.if_e * n.0 ; x86.set by simp(+nodefs, x86.cmpq_def, x86.if_e_def)
+rewrite pick_lt : x86_low64 * x86_low64 ; lt
+  = x86_low64 * x86_low64 ; x86_less by -x86_less_def
+  = (x86_low64 * x86_low64 ; x86_less) * n.0 ; x86.set by -set_less
+  = (x86_flags_sub64 ; x86_if_l) * n.0 ; x86.set by -after_sub_l64
+  = sw ; x86.cmpq ; x86.if_l * n.0 ; x86.set by simp(+nodefs, x86.cmpq_def, x86.if_l_def)
+rewrite low_eq : eq ; x86_low64
+  = (eq * n.256 ; mod) ; x86_low64 by -plain_eq8
+  = n.64 * (eq * n.256 ; mod) ; wrap by x86_low64_def
+  = eq * n.256 ; mod by plain_fits_8_64
+  = eq by plain_eq8
+rewrite low_lt : lt ; x86_low64
+  = (lt * n.256 ; mod) ; x86_low64 by -plain_lt8
+  = n.64 * (lt * n.256 ; mod) ; wrap by x86_low64_def
+  = lt * n.256 ; mod by plain_fits_8_64
+  = lt by plain_lt8
+
 # --- `truth` is where a program branches, or picks one of two numbers: no need for a 0 or 1 in a register
-rewrite pick_jump_e : x86.if_e * n.0 ; x86.set ; truth
-  = (n.0 * x86.if_e ; x86_put8) ; truth by x86.set_def
-  = n.0 * id * id * id * id ; copy * id * id * id * id ; ((id * (id * n.256 ; mod) ; sub) * (x86.if_e * n.256 ; mod) ; add) ; truth by x86_put8_def
-  = ((n.0 * (n.0 * n.256 ; mod) ; sub) * (x86.if_e * n.256 ; mod) ; add) ; truth by simp(+nodefs, copy_n0)
-  = (x86.if_e * n.256 ; mod) ; truth by set_low
-  = id * id * del * del ; (x86_equal * n.256 ; mod) ; truth by x86.if_e_def
-  = id * id * del * del ; (eq * n.256 ; mod) ; truth by x86_equal_def
-  = id * id * del * del ; eq ; truth by plain_eq8
-  = id * id * del * del ; (eq * n.0 ; eq) * n.0 ; eq by truth_def
-  = id * id * del * del ; eq by equal_twice_not
-  = id * id * del * del ; x86_equal by -x86_equal_def
-  = x86.if_e by -x86.if_e_def
-rewrite pick_jump_l : x86.if_l * n.0 ; x86.set ; truth
-  = (n.0 * x86.if_l ; x86_put8) ; truth by x86.set_def
-  = n.0 * id * id * id * id ; copy * id * id * id * id ; ((id * (id * n.256 ; mod) ; sub) * (x86.if_l * n.256 ; mod) ; add) ; truth by x86_put8_def
-  = ((n.0 * (n.0 * n.256 ; mod) ; sub) * (x86.if_l * n.256 ; mod) ; add) ; truth by simp(+nodefs, copy_n0)
-  = (x86.if_l * n.256 ; mod) ; truth by set_low
-  = id * id * id * del ; id * sw ; ((id * x86_if_set ; x86_less) * n.256 ; mod) ; truth by x86.if_l_def
-  = id * id * del * del ; (x86_less * n.256 ; mod) ; truth by x86_if_set_def
-  = id * id * del * del ; (lt * n.256 ; mod) ; truth by x86_less_def
-  = id * id * del * del ; lt ; truth by plain_lt8
-  = id * id * del * del ; (lt * n.0 ; eq) * n.0 ; eq by truth_def
-  = id * id * del * del ; lt by less_twice_not
-  = id * id * del * del ; x86_less by -x86_less_def
-  = id * id * id * del ; id * sw ; id * x86_if_set ; x86_less by -x86_if_set_def
-  = x86.if_l by -x86.if_l_def
-rewrite pick_jump : truth
-  = (id * n.0 ; eq) * n.0 ; eq by truth_def
-  = (id * n.0 ; eq) ; x86_not by -x86_not_def
-  = (id * n.0 ; x86_equal) ; x86_not by -x86_equal_def
-  = copy ; sw ; n.0 * (id * n.0 ; x86_sub64) * id ; del * del * id ; (id * n.0 ; x86_equal) ; x86_not by simp(+nodefs, del_n0, drop_x86_sub64, copy_del_r)
-  = copy ; id * n.0 * n.0 * (id * n.0 ; x86_sub64) ; x86.if_ne by -x86.if_ne_def
-  = n.0 * id ; x86.cmpq ; x86.if_ne by simp(+nodefs, x86.cmpq_def, copy_n0)
+rewrite pick_jump_e : x86.cmpq ; x86.if_e * n.0 ; x86.set ; x86_low64 ; truth
+  = sw ; (x86_flags_sub64 ; x86_if_e) * n.0 ; x86.set ; x86_low64 ; truth by simp(+nodefs, x86.cmpq_def, x86.if_e_def)
+  = sw ; (x86_low64 * x86_low64 ; x86_equal) * n.0 ; x86.set ; x86_low64 ; truth by after_sub_e64
+  = sw ; x86_low64 * x86_low64 ; x86_equal ; x86_low64 ; truth by set_equal
+  = sw ; x86_low64 * x86_low64 ; eq ; x86_low64 ; truth by x86_equal_def
+  = sw ; x86_low64 * x86_low64 ; eq ; truth by low_eq
+  = sw ; x86_low64 * x86_low64 ; x86_equal ; truth by -x86_equal_def
+  = sw ; x86_low64 * x86_low64 ; eq ; truth by x86_equal_def
+  = sw ; x86_low64 * x86_low64 ; (eq * n.0 ; eq) * n.0 ; eq by truth_def
+  = sw ; x86_low64 * x86_low64 ; eq by equal_twice_not
+  = sw ; x86_low64 * x86_low64 ; x86_equal by -x86_equal_def
+  = sw ; x86_flags_sub64 ; x86_if_e by -after_sub_e64
+  = x86.cmpq ; x86.if_e by simp(+nodefs, x86.cmpq_def, x86.if_e_def)
+rewrite pick_jump_l : x86.cmpq ; x86.if_l * n.0 ; x86.set ; x86_low64 ; truth
+  = sw ; (x86_flags_sub64 ; x86_if_l) * n.0 ; x86.set ; x86_low64 ; truth by simp(+nodefs, x86.cmpq_def, x86.if_l_def)
+  = sw ; (x86_low64 * x86_low64 ; x86_less) * n.0 ; x86.set ; x86_low64 ; truth by after_sub_l64
+  = sw ; x86_low64 * x86_low64 ; x86_less ; x86_low64 ; truth by set_less
+  = sw ; x86_low64 * x86_low64 ; lt ; x86_low64 ; truth by x86_less_def
+  = sw ; x86_low64 * x86_low64 ; lt ; truth by low_lt
+  = sw ; x86_low64 * x86_low64 ; x86_less ; truth by -x86_less_def
+  = sw ; x86_low64 * x86_low64 ; lt ; truth by x86_less_def
+  = sw ; x86_low64 * x86_low64 ; (lt * n.0 ; eq) * n.0 ; eq by truth_def
+  = sw ; x86_low64 * x86_low64 ; lt by less_twice_not
+  = sw ; x86_low64 * x86_low64 ; x86_less by -x86_less_def
+  = sw ; x86_flags_sub64 ; x86_if_l by -after_sub_l64
+  = x86.cmpq ; x86.if_l by simp(+nodefs, x86.cmpq_def, x86.if_l_def)
+rewrite pick_jump : x86_low64 ; truth
+  = (x86_low64 * n.0 ; eq) * n.0 ; eq by truth_def
+  = (x86_low64 * n.0 ; x86_equal) ; x86_not by simp(+nodefs, x86_equal_def, x86_not_def)
+  = (x86_low64 * (n.64 * n.0 ; wrap) ; x86_equal) ; x86_not by -fact.wrap_64_0
+  = (x86_low64 * (n.0 ; x86_low64) ; x86_equal) ; x86_not by -x86_low64_def
+  = id * n.0 ; (x86_flags_sub64 ; x86_if_e) ; x86_not by -after_sub_e64
+  = n.0 * id ; x86.cmpq ; x86.if_ne by simp(+nodefs, x86.cmpq_def, x86.if_ne_def, x86_if_ne_def, x86_if_e_def)
 
 # --- operands that may change places
 rewrite turn_e : sw ; x86.cmpq ; x86.if_e
-  = copy * copy ; id * sw * id ; id * id * n.0 * x86_sub64 ; x86.if_e by simp(+nodefs, x86.cmpq_def)
-  = copy * copy ; sw[1, 3, 0, 2] ; n.0 * x86_sub64 * id * id ; del * del * id * id ; x86_equal by x86.if_e_def
-  = x86_equal by simp(+nodefs, del_n0, drop_x86_sub64, copy_del_r)
-  = eq by x86_equal_def
-  = sw ; eq by -eq_swap
-  = sw ; x86_equal by -x86_equal_def
-  = copy * copy ; sw[3, 1, 0, 2] ; n.0 * x86_sub64 * id * id ; del * del * id * id ; sw ; x86_equal by simp(+nodefs, del_n0, drop_x86_sub64, copy_del_r)
-  = copy * copy ; sw[2, 0, 3, 1] ; id * id * n.0 * x86_sub64 ; x86.if_e by -x86.if_e_def
-  = x86.cmpq ; x86.if_e by simp(+nodefs, x86.cmpq_def)
+  = x86_flags_sub64 ; x86_if_e by simp(+nodefs, x86.cmpq_def, x86.if_e_def)
+  = x86_low64 * x86_low64 ; x86_equal by after_sub_e64
+  = x86_low64 * x86_low64 ; eq by x86_equal_def
+  = sw ; x86_low64 * x86_low64 ; eq by -eq_swap
+  = sw ; x86_low64 * x86_low64 ; x86_equal by -x86_equal_def
+  = sw ; x86_flags_sub64 ; x86_if_e by -after_sub_e64
+  = x86.cmpq ; x86.if_e by simp(+nodefs, x86.cmpq_def, x86.if_e_def)
 rewrite turn_l : sw ; x86.cmpq ; x86.if_l
-  = copy * copy ; id * sw * id ; id * id * n.0 * x86_sub64 ; x86.if_l by simp(+nodefs, x86.cmpq_def)
-  = copy * copy ; sw[1, 3, 0, 2] ; x86_sub64 * id * id ; del * id * id ; id * (n.0 * id ; x86_if_set) ; x86_less by x86.if_l_def
-  = id * (n.0 * id ; x86_if_set) ; x86_less by simp(+nodefs, drop_x86_sub64, copy_del_r)
-  = n.0 * id * id ; del * id * id ; x86_less by x86_if_set_def
-  = x86_less by simp(+nodefs, del_n0)
-  = n.0 * id * id ; del * id * id ; x86_less by simp(+nodefs, del_n0)
-  = (n.0 * id ; x86_if_set) * id ; x86_less by -x86_if_set_def
-  = copy * copy ; sw[3, 1, 0, 2] ; x86_sub64 * id * id ; del * id * id ; (n.0 * id ; x86_if_set) * id ; x86_less by simp(+nodefs, drop_x86_sub64, copy_del_r)
-  = copy * copy ; sw[2, 0, 3, 1] ; id * id * n.0 * x86_sub64 ; x86.if_g by -x86.if_g_def
-  = x86.cmpq ; x86.if_g by simp(+nodefs, x86.cmpq_def)
+  = x86_flags_sub64 ; x86_if_l by simp(+nodefs, x86.cmpq_def, x86.if_l_def)
+  = x86_low64 * x86_low64 ; x86_less by after_sub_l64
+  = sw ; x86_flags_sub64 ; x86_if_g by -after_sub_g64
+  = x86.cmpq ; x86.if_g by simp(+nodefs, x86.cmpq_def, x86.if_g_def)
 
 # --- check that two values are the same
 # `must.equal` gives a, if a = b, and stops the program if not. So after it a, b and its answer are one
@@ -179,13 +125,19 @@ rewrite pick_same_t : copy ; sw ; must.equal
   = id by pick_same
 
 # --- compare, and jump to the end of the program if they are not equal
-def x86.cmpq.jne = copy * copy ; id * sw * id ; (x86.cmpq ; x86.if_e) * del * id ; id * quote.same * quote.not.equal * id ; branch
-rewrite pick_check : must.equal
-  = copy * id ; sw[1, 2, 0] ; (eq * quote.same * quote.not.equal ; ite) * id ; run by must.equal_def
-  = copy * id ; sw[1, 2, 0] ; (eq * quote.same * quote.not.equal ; x86_choose) * id ; run by -x86_choose_def
-  = copy * id ; sw[1, 2, 0] ; (x86_equal * quote.same * quote.not.equal ; x86_choose) * id ; run by -x86_equal_def
-  = copy * id ; id * sw ; (x86_equal * quote.same * quote.not.equal ; x86_choose) * id ; run by copy_comm
-  = (copy ; id * copy) * copy ; sw[1, 4, 0, 2, 3] ; n.0 * x86_sub64 * id * id * id ; del * del * id * id * id ; id * sw ; (x86_equal * quote.same * quote.not.equal ; x86_choose) * id ; run by simp(+nodefs, del_n0, drop_x86_sub64, copy_del_l, copy_del_r)
-  = (copy ; id * copy) * copy ; id * sw[2, 0, 3, 1] ; ((id * id * n.0 * x86_sub64 ; x86.if_e) * quote.same * quote.not.equal ; x86_choose) * id ; run by -x86.if_e_def
-  = (copy ; id * copy) * copy ; id * sw[2, 0, 3, 1] ; ((id * id * n.0 * x86_sub64 ; x86.if_e) * quote.same * quote.not.equal ; ite) * id ; run by x86_choose_def
-  = sw ; x86.cmpq.jne by simp(+nodefs, x86.cmpq.jne_def, x86.cmpq_def, copy_assoc, copy_del_r)
+def x86.cmpq.jne = copy * copy ; id * sw * id ; (x86.cmpq ; x86.if_e) * del * x86_low64 ; id * quote.same * quote.not.equal * id ; branch
+rewrite pick_check : x86_low64 * x86_low64 ; must.equal
+  = x86_low64 * x86_low64 ; copy * id ; sw[1, 2, 0] ; (eq * quote.same * quote.not.equal ; ite) * id ; run by must.equal_def
+  = copy * id ; sw[1, 2, 0] ; ((x86_low64 * x86_low64 ; eq) * quote.same * quote.not.equal ; ite) * x86_low64 ; run by simp(+nodefs, dup_x86_low64)
+  = copy * id ; sw[1, 2, 0] ; ((x86_low64 * x86_low64 ; x86_equal) * quote.same * quote.not.equal ; ite) * x86_low64 ; run by -x86_equal_def
+  = copy * id ; sw[1, 2, 0] ; ((x86_flags_sub64 ; x86_if_e) * quote.same * quote.not.equal ; ite) * x86_low64 ; run by -after_sub_e64
+  = copy * id ; id * sw ; ((x86_flags_sub64 ; x86_if_e) * quote.same * quote.not.equal ; ite) * x86_low64 ; run by copy_comm
+  = sw ; x86.cmpq.jne by simp(+nodefs, x86.cmpq.jne_def, x86.cmpq_def, x86.if_e_def, copy_del_l, copy_del_r)
+
+# --- asking whether the answer of a test is 0 is the opposite test, as in `while b != 0` of Python
+rule pick_no_e  : x86.cmpq ; x86.if_e * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e = x86.cmpq ; x86.if_ne
+rule pick_no_l  : x86.if_l * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e = x86.if_ge
+rule pick_no_ne : x86.cmpq ; x86.if_ne * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e = x86.cmpq ; x86.if_e
+rule pick_no_ge : x86.if_ge * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e = x86.if_l
+rule turn_ne : sw ; x86.cmpq ; x86.if_ne = x86.cmpq ; x86.if_ne
+rule turn_ge : sw ; x86.cmpq ; x86.if_ge = x86.cmpq ; x86.if_le

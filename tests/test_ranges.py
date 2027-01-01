@@ -11,9 +11,8 @@ from byssus.cli import main
 from byssus.loader import Translator, load
 from byssus.runtime import Runtime, deeply
 from byssus.specialize import PRELUDE
+from edges import BEYOND, EDGES, TOP
 
-TOP = 2**63
-EDGES = [0, 1, -1, 2, 7, 8, 16, 63, 64, 127, 128, -128, 255, 256, 32767, 32768, 65535, 65536, 2**31 - 1, 2**31, -2**31, 2**32, 2**62, TOP - 1, -TOP]
 
 
 @pytest.fixture
@@ -89,7 +88,7 @@ def holds(rules, rng, rule, times):
 def test_what_a_range_is():
     """x86_between and x86_covers decide what the rules may do, so they are compared with Python."""
     call, rng = Rules('ranges').rt.call, random.Random(8)
-    wide = EDGES + [TOP, -TOP - 1, 2 * TOP, 2 * TOP + 7]
+    wide = EDGES + BEYOND + [2 * TOP + 7]
     for _ in range(3000):
         x, lo, hi = [near(rng, rng.choice(EDGES)) if rng.random() < 0.6 else rng.choice(wide) for _ in range(3)]
         assert call('x86_between', [x, lo, hi]) == (-TOP <= lo <= x <= hi < TOP), (x, lo, hi)
@@ -173,6 +172,9 @@ CASES = {
     'without a sign': ('\tcmpq\t$7, %rdi\n\tja\t.L2\n\tandq\t$7, %rdi\n\tmovq\t%rdi, %rax\n\tret\n.L2:\n\tmovl\t$0, %eax\n\tret\n', 6, 'andq', 1),
     # if (x == 5) return x * y; return y;
     'an equal number': ('\tcmpq\t$5, %rdi\n\tjne\t.L2\n\tmovq\t%rdi, %rax\n\timulq\t%rsi, %rax\n\tret\n.L2:\n\tmovq\t%rsi, %rax\n\tret\n', 6, 'imulq', 2),
+    # if ((unsigned) x <= 1000) { y ^= x; return ((unsigned) x * 2^32 >> 64) + y; } return y + 7;
+    'a product that fits, and the rest': ('\tmovl\t%edi, %eax\n\tcmpl\t$1000, %edi\n\tja\t.L2\n\txorq\t%rdi, %rsi\n\tmovabsq\t$4294967296, %rcx\n\tmulq\t%rcx\n'
+                                          '\tleaq\t(%rdx,%rsi), %rax\n\tret\n.L2:\n\tleaq\t7(%rsi), %rax\n\tret\n', 9, 'mul', 2),
 }
 
 
@@ -203,3 +205,29 @@ def test_a_last_argument_that_is_not_needed(work):
     # (y & 0) + x: y is not used in what is written
     code, old, _ = optimized(work, '\tandq\t$0, %rsi\n\tleaq\t(%rdi,%rsi), %rax\n\tret\n')
     assert code == ['movq %rdi, %rax', 'ret'] and old(3, 4) == 3
+
+
+# x <= MOST ? (x * 11808276480) >> 64 : 0, for a test of 32 or of 64 bits. 1562187682 * 11808276480 is the last product below 2^64
+FITS = '\tmov%s\t%s\n\tcmp%s\t$%d, %s\n\tja\t.L2\n\tmovabsq\t$11808276480, %%rcx\n\tmulq\t%%rcx\n\tmovq\t%%rdx, %%rax\n\tret\n.L2:\n\txorl\t%%eax, %%eax\n\tret\n'
+WIDTHS = {'l': ('%edi, %eax', '%edi'), 'q': ('%rdi, %rax', '%rdi')}
+LAST = 1562187682
+
+
+@pytest.mark.parametrize('size', WIDTHS)
+def test_a_product_that_always_fits(work, size):
+    copy, x = WIDTHS[size]
+    code, old, new = optimized(work, FITS % (size, copy, size, LAST, x))
+    assert len(code) == 2 and new(LAST) == old(LAST) == old(LAST + 1) == 0, code
+    r = quick(lambda: check_file(str(work / 'fast_proof.chyp')))
+    assert r.ok and not r.assumed
+    code, old, new = optimized(work, FITS % (size, copy, size, LAST + 1, x))
+    assert any(l.startswith('mul') for l in code) and new(LAST + 1) == old(LAST + 1) == 1 and new(LAST) == 0
+
+
+@pytest.mark.parametrize('size', WIDTHS)
+def test_two_programs_where_the_product_always_fits(work, monkeypatch, size):
+    monkeypatch.chdir(work)
+    copy, x = WIDTHS[size]
+    for most, code in ((LAST, 0), (LAST + 1, 1)):
+        (work / 'in.s').write_text(f'\t.globl\tf\nf:\n{FITS % (size, copy, size, most, x)}\t.globl\tzero\nzero:\n\txorl\t%eax, %eax\n\tret\n')
+        assert main(['equal', str(work / 'in.s'), 'f', str(work / 'in.s'), 'zero', '--as', 'same']) == code

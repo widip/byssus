@@ -11,14 +11,14 @@ from byssus.x86 import build
 from byssus.cli import main
 from byssus.loader import Translator, load
 from byssus.runtime import Runtime, Stopped, _poke, deeply
+from edges import FEW, HIGH, LOW
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRELUDE = os.path.join(HERE, '..', 'byssus', 'prelude')
 EXAMPLES = os.path.join(HERE, '..', 'examples', 'native')
 needs_tools = pytest.mark.skipif(not (shutil.which('as') and shutil.which('ld')) or os.uname().machine != 'x86_64',
                                  reason='needs as and ld on x86-64')
-LOW, HIGH = -2**63, 2**63 - 1
-EDGES = [0, 1, -1, 2, -2, 3, 7, -7, 10, 47, 58, 2**31, -2**31 - 1, 3037000500, 2**62, -2**62, HIGH, LOW]
+EDGES = [*FEW, 10, 47, 58, 2**31, -2**31 - 1, 3037000500]          # the characters next to the digits, and a square that is too large
 STACK = 1 << 20
 
 
@@ -70,6 +70,7 @@ def folder(tmp_path):
 
 
 TOO_BIG = (1, b'', b'a number does not fit in 64 bits\n')
+BIG_ARGUMENT = (1, b'', b'an argument does not fit in 64 bits\n')
 
 
 @needs_tools
@@ -90,7 +91,8 @@ def test_examples(folder, name, runs, too_big):
     for args in runs:
         assert native(path, *args.split()) == reference(path, *args.split()), args
     for args in too_big:
-        assert native(path, *args.split()) == TOO_BIG, args
+        fits = all(LOW <= int(a) <= HIGH for a in args.split())
+        assert native(path, *args.split()) == (TOO_BIG if fits else BIG_ARGUMENT), args
 
 
 def test_rules_at_the_edges_of_64_bits(folder):
@@ -123,7 +125,7 @@ def test_rules_at_the_edges_of_64_bits(folder):
                 args = [*args[:2], 1, *args[3:]][:n]
             assert result(left, args) == result(right, args), (name, args)
         count += 1
-    assert count == 49
+    assert count == 74
 
 
 def test_arithmetic(folder):
@@ -430,6 +432,9 @@ def test_programs_from_memory(folder):
     assert native(path, '-1') == reference(path, '-1') == (0, b'-2\n', b'')
     path.write_text(BY_HAND.replace('s.add', 's.shl'))
     assert main(['compile', str(path)]) == 0
+    assert native(path, '-1') == reference(path, '-1') and native(path, '-1')[0] == 0
+    path.write_text(BY_HAND.replace('s.add', 's.peek'))
+    assert main(['compile', str(path)]) == 0
     assert native(path, '-1') == (1, b'', b'a program from memory uses an operation that is not supported yet\n')
 
 
@@ -564,7 +569,7 @@ def test_interpreter_in_python(folder):
     rt = Runtime(load(str(folder / 'i.chyp')))
     rng = random.Random(1)
     quoted = rt.quotes['heap.assoc']
-    ops = ['fst', 'snd', 'pairp', 'eq', 'lt', 'add', 'sub', 'mul', 'div', 'mod', 'ite', 'run', 'assoc', 'dyn', 'pev', 'comp', 'band', 'bor', 'bxor', 'body', 'zork']
+    ops = ['fst', 'snd', 'pairp', 'eq', 'lt', 'add', 'sub', 'mul', 'div', 'mod', 'ite', 'run', 'assoc', 'dyn', 'pev', 'comp', 'band', 'bor', 'bxor', 'shl', 'shr', 'wrap', 'body', 'zork']
 
     def value(depth):
         if depth and rng.random() < .7:
@@ -593,10 +598,10 @@ def test_every_operation_of_the_interpreter(folder):
     lists = [(k, ((1, 'one'), ((2, 'two'), ((1, 'again'), rest)))) for k in (1, 2, 3, 'x') for rest in (0, 7, (3, ((3, 'three'), 0)))]
     inputs = {'ite': [(c, x) for c in (0, 1, (0, 0)) for x in (5, (5, 6))], 'run': [(add, (2, 3)), (step, 4), (5, 6)], 'pev': [(add, 2), (add, (1, 2))],
               'comp': [(add, ('op', 'pairp')), (step, add)], 'body': [step[1], step, 'red'], 'assoc': lists}
-    for name in ['fst', 'snd', 'pairp', 'eq', 'lt', 'add', 'sub', 'mul', 'div', 'mod', 'ite', 'run', 'assoc', 'dyn', 'pev', 'comp', 'band', 'bor', 'bxor', 'body', 'zork', 5]:
+    for name in ['fst', 'snd', 'pairp', 'eq', 'lt', 'add', 'sub', 'mul', 'div', 'mod', 'ite', 'run', 'assoc', 'dyn', 'pev', 'comp', 'band', 'bor', 'bxor', 'shl', 'shr', 'wrap', 'body', 'zork', 5]:
         for x in [*inputs.get(name, []), *two, 0, 9]:
             assert rt.call('heap.run', [('op', name), x]) == rt.run_code(('op', name), x), (name, x)
-    for name, reason in [('stop', 9), *((n, 6) for n in ('shl', 'shr', 'wrap', 'peek', 'poke', 'checked'))]:
+    for name, reason in [('stop', 9), *((n, 6) for n in ('peek', 'poke', 'checked'))]:
         with pytest.raises(Stopped) as e:
             rt.call('heap.run', [('op', name), 9])
         assert e.value.args[0] == reason, name

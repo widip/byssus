@@ -13,12 +13,12 @@ from typing import Any, Callable, Iterator, Optional
 
 from . import folds
 from .diagram import Diagram, box_graph, term
-from .ends import erasable, look
+from .ends import erasable, look, only, opened, throws_away
 from .kernel.graph import Graph
 from .kernel.matcher import find_iso
 from .kernel.parts import ApplyTacticPart, RewritePart
 from .kernel.rule import Rule
-from .loader import LIBRARY, PRIMS, Loaded, ProgramError, StepReport, Translator, check_imported, check_proofs, constant, load, named, prim_name, used_rules
+from .loader import LIBRARY, PRIMS, Loaded, ProgramError, StepReport, Translator, check_imported, check_proofs, constant, load, named, prim_name, topological, used_rules
 from .proved import Proved
 from .runtime import Runtime, RunError, Stopped, _poke
 from .specialize import PRELUDE
@@ -29,6 +29,8 @@ RUNS = 60                 # of a rule, on inputs of any form
 ALIKE = 300               # and on few values, given more than once, with pairs and symbols among them
 LISTS = 300               # and on programs and lists
 SIZED = 36                # and on longer lists, and trees
+SMALLER = 400             # more runs to find a small input for a rule that is false
+GROWN = 80                # and on inputs that grow, up to 40 items or leaves
 NEAR = 2000               # and on numbers near the ones in the rule: a false rule is often false only there
 SECONDS = 1.0             # for one input
 AGAIN = 5.0               # for the side that gave nothing in that time while the other did: a busy machine can stop for a second
@@ -140,7 +142,7 @@ def judge_rules(prog: Loaded, rep: FileReport, used: set[str], before: Optional[
         if verdict == 'unknown' and (says := boxes_given(rule, given)):
             verdict, detail = with_meanings(prog, rule, given)
             detail += f' (rule {given[says[0]].name} already says what {says[0]} is)'
-        if verdict in ('held', 'slow') and name in used and rule.lhs.inputs() and not chooses(rule) and not ours(prog.state.where[name][0]):
+        if verdict in ('held', 'slow') and name in used and rule.lhs.inputs() and not chooses(rule) and not ours_here(prog, name):
             rep.trusted.append(name)
         if verdict == 'false':
             rep.errors.append((*prog.state.where[name], f"rule {name} is false: {detail}"))
@@ -176,23 +178,44 @@ def with_meanings(prog: Loaded, rule: Rule, given: dict[str, Rule]) -> tuple[str
         if box not in new:
             new[box] = given[box].rhs
             todo += boxes_given(given[box], {b: r for b, r in given.items() if b not in new})
-    state = copy.copy(prog.state)
-    state.defs = {**prog.defs, **new}
-    more = Loaded(prog.path, state)
-    tr = Translator(more)
-    tr.run()
+    more = with_boxes(prog, new)
     if more.errors:                              # some box in them has no meaning
         return 'unknown', ''
     return try_rule(more, Runtime(more), rule)
 
 
+def with_boxes(prog: Loaded, new: dict[str, Graph]) -> Loaded:
+    """The same file, where these boxes have a def."""
+    state = copy.copy(prog.state)
+    state.defs = {**prog.defs, **new}
+    more = Loaded(prog.path, state)
+    Translator(more).run()
+    return more
+
+
 def ours(path: str) -> bool:
     """Is this a file of byssus's library, as byssus ships it?"""
+    path = os.path.abspath(path)
     if path.startswith(PRELUDE + os.sep):
         return True
     _, found, inside = path.rpartition(f'{os.sep}{LIBRARY}{os.sep}')
     shipped = os.path.join(PRELUDE, inside)
     return bool(found) and os.path.isfile(shipped) and filecmp.cmp(path, shipped, shallow=False)
+
+
+def ours_here(prog: Loaded, name: str) -> bool:
+    """Is this a rule of the library about what the library says? Not if a file of the program says what one of its boxes is, with a def or a rule."""
+    st = prog.state
+    boxes, rules = equations(prog)
+    said = {**{meant(labels(st.rules[n].lhs)[0]): n for n in rules}, **{d: d for d in prog.defs}}
+    seen: set[str] = set()
+    todo = labels(st.rules[name].lhs) + labels(st.rules[name].rhs)
+    while todo:
+        box = meant(todo.pop())
+        if box in said and box not in seen:
+            seen.add(box)
+            todo += labels(prog.defs[box] if box in prog.defs else boxes[box])
+    return all(n in st.where and ours(st.where[n][0]) for n in [name, *(said[b] for b in seen)])
 
 
 TRIED: dict[Any, tuple[str, str]] = {}          # what came out for a rule, because many files use the same ones, or copies of them
@@ -204,8 +227,8 @@ def tried(prog: Loaded, rt: Runtime, name: str, before: Optional[Proved] = None)
     key = whole(prog, rule)
     if key not in TRIED:
         TRIED[key] = ('held', '') if before is not None and before.did_hold(name, key) else try_rule(prog, rt, rule)
-        if before is not None and TRIED[key][0] == 'held':
-            before.holds(name, key)
+    if before is not None and TRIED[key][0] == 'held':
+        before.holds(name, key)
     return TRIED[key]
 
 
@@ -273,30 +296,24 @@ def same(rule: Rule, lhs: Graph, rhs: Graph) -> bool:
 
 
 def introduces(rule: Rule, prog: Loaded, earlier: set[str]) -> Optional[str]:
-    """A rule may name a new box: `new = something not using it`, once."""
+    """A rule may name a new box: `new = something not using it`, once. That `quote.f` is something says what `f` does, and the other way round,
+    so only one of them can be new."""
     l = labels(rule.lhs)
     if len(l) != 1 or rule.lhs.num_vertices() != len(rule.lhs.inputs()) + len(rule.lhs.outputs()):
         return None
     new = l[0]
+    said = {meant(b) for b in earlier}
     c = constant(new)
-    taken = prim_name(new) is not None or new in prog.defs or new in earlier
-    if isinstance(c, Name):
-        taken = taken or c.name in prog.defs or c.name in earlier
-    elif c is not None:
-        taken = True
-    if taken:
+    if c is not None and not isinstance(c, Name) or prim_name(meant(new)) is not None or meant(new) in prog.defs or meant(new) in said:
         return None
-    used = set(labels(rule.rhs))
     # everything on the right must have a meaning already, or be a box that is never given one
-    for u in used:
+    for u in set(labels(rule.rhs)):
         cu = constant(u)
-        if u in PRIMS or u in prog.defs or u in earlier:
-            continue
-        if isinstance(cu, Name) and (cu.name in prog.defs or cu.name in earlier):
+        if u in PRIMS or meant(u) in prog.defs or meant(u) in said:
             continue
         if cu is not None and not isinstance(cu, Name):
             continue
-        if cu is None and u != new and prim_name(u) is None and not any(labels(prog.state.rules[n].lhs) == [u] for n in prog.state.stated):
+        if cu is None and u != meant(new) and prim_name(u) is None and not any([meant(b) for b in labels(prog.state.rules[n].lhs)] == [u] for n in prog.state.stated):
             continue
         return None
     return new
@@ -458,6 +475,80 @@ def sized(rng: random.Random, numbers: list[int], n: int, runs: int) -> Iterator
         yield [one(size) if n == 1 or rng.random() < 0.6 else rng.choice([0, 1, 2, ('op', 'fst'), ('op', 'add')]) for _ in range(n)]
 
 
+def grown(rng: random.Random, n: int, runs: int) -> Iterator[list[Any]]:
+    """Inputs that get larger from one to the next, as QuickCheck does it: lists of up to `runs` / 2 items, trees with so many leaves in any shape, rows of
+    pairs that go on to the left, numbers of that size, and programs made of others."""
+    programs = [('op', o) for o in ('fst', 'snd', 'pairp', 'add', 'sub', 'mul', 'eq', 'lt')] + [('id', 0), ('const', 1)]
+
+    def program(k: int) -> Any:
+        if k < 2 or rng.random() < 0.4:
+            return rng.choice(programs)
+        return (rng.choice(['seq', 'fork']), (program(k // 2), program(k // 2)))
+
+    def leaf(k: int) -> Any:
+        return rng.randint(-k, k) if rng.random() < 0.9 else rng.choice(['a', (1, 2), 0])
+
+    def tree(k: int) -> Any:
+        if k < 2:
+            return leaf(3)
+        left = rng.randint(1, k - 1)
+        return (tree(left), tree(k - left))
+
+    def one(k: int) -> Any:
+        r = rng.random()
+        if r < 0.25:
+            return program(min(k, 8))
+        if r < 0.7:
+            x: Any = 0
+            for _ in range(rng.choice([k, k, rng.randint(0, k)])):
+                x = (leaf(k), x)
+            return x
+        if r < 0.8:
+            return tree(k)
+        if r < 0.87:
+            x = leaf(k)
+            for _ in range(k):
+                x = (x, leaf(3))
+            return x
+        return leaf(k)
+    for k in range(runs):
+        yield [one(k // 2 + 1) for _ in range(n)]
+
+
+def smaller(x: Any) -> Iterator[Any]:
+    """Values that are simpler than this one, the simplest first."""
+    if type(x) is tuple:
+        if type(x[0]) is str:                  # a program stays whole
+            return
+        yield 0
+        yield x[0]
+        yield x[1]
+        yield from ((x[0], y) for y in smaller(x[1]))
+        yield from ((y, x[1]) for y in smaller(x[0]))
+    elif x != 0:
+        yield 0
+        if type(x) is int and abs(x) > 1:
+            yield from (x // 2 if x > 0 else -(-x // 2), x - 1 if x > 0 else x + 1)
+
+
+def shortest(args: list[Any], breaks: Callable[[list[Any]], bool], tries: int = SMALLER) -> list[Any]:
+    """The same failure on smaller inputs: takes a smaller value for one input as long as the rule stays false."""
+    found = True
+    while found and tries > 0:
+        found = False
+        for i, x in enumerate(args):
+            for y in smaller(x):
+                tries -= 1
+                if tries < 0:
+                    break
+                if breaks(new := [*args[:i], y, *args[i + 1:]]):
+                    args, found = new, True
+                    break
+            if found:
+                break
+    return args
+
+
 def packed(args: list[Any]) -> Any:
     x: Any = args[-1] if args else 0
     for a in reversed(args[:-1]):
@@ -501,7 +592,7 @@ def try_rule(prog: Loaded, rt: Runtime, rule: Rule, runs: int = RUNS, close: int
     if n:
         numbers = numbers_in(prog, rule)
         inputs = chain(inputs, alike(random.Random(3), n, ALIKE), lists(random.Random(4), n, LISTS), sized(random.Random(5), numbers, n, SIZED),
-                       near(random.Random(1), numbers, n, close))
+                       grown(random.Random(6), n, GROWN), near(random.Random(1), numbers, n, close))
     for args in inputs:
         x = packed(args)
         try:
@@ -525,6 +616,15 @@ def try_rule(prog: Loaded, rt: Runtime, rule: Rule, runs: int = RUNS, close: int
             continue
         done += 1
         if left != right:
+            def breaks(other: list[Any]) -> bool:
+                try:
+                    a, b = (answer(rt, side, packed(other), SECONDS / 20) for side in sides)
+                except RunError:
+                    return False
+                return a is not NoAnswer and b is not NoAnswer and a != b
+            args = shortest(args, breaks)
+            given = show_inputs(args, 80) or 'no input'
+            left, right = (answer(rt, side, packed(args), AGAIN) for side in sides)
             return 'false', f'on {given} the sides give {show_value(left, 80)} and {show_value(right, 80)}'
     return ('slow' if done else 'endless', endless) if endless else ('held', '') if done else ('unknown', '')
 
@@ -546,13 +646,13 @@ def runs_on_one_side(prog: Loaded, rt: Runtime, rule: Rule, runs: int = 200) -> 
     """Whether some program is run by one side and not by the other. The programs given here leave with `stop`, and that shows."""
     try:
         sides = coded(prog, rule)
-    except ProgramError:
+    except ProgramError:                         # a box in it has no meaning, so the rule is named as assumed
         return False
     n, rng = len(rule.lhs.inputs()), random.Random(2)
 
-    def stops(code: Any, x: Any) -> Optional[bool]:
+    def stops(code: Any, x: Any, seconds: float) -> Optional[bool]:
         try:
-            within(SECONDS, lambda: rt.run_code(code, x))
+            within(seconds, lambda: rt.run_code(code, x))
         except Stopped:
             return True
         except (TooSlow, RecursionError, RunError):
@@ -564,15 +664,24 @@ def runs_on_one_side(prog: Loaded, rt: Runtime, rule: Rule, runs: int = 200) -> 
         if r < 0.5:
             return rng.choice([('op', 'stop'), ('op', 'stop'), ('op', 'fst'), ('op', 'add'), ('op', 'snd'), *SOMETIMES])
         return rng.randrange(-1, 4) if r < 0.9 else (value(), value())
+    wait = SECONDS
     for _ in range(runs):
         x = packed([value() for _ in range(n)])
-        if {stops(code, x) for code in sides} == {True, False}:
+        left = stops(sides[0], x, wait)
+        right = None if left is None else stops(sides[1], x, wait)         # where one side gives nothing, the other can't tell them apart
+        if None not in (left, right) and left != right:
             return True
+        if left is None or right is None:
+            # A program that goes on for ever does so on many inputs, so don't wait a second each time. A rule that only shows with one that takes longer
+            # than this to stop is missed here, so its step isn't refused, but the report still names the rule as assumed or as only tried
+            wait = SECONDS / 20
     return False
 
 
 def one_sided(prog: Loaded, names: set[str]) -> set[str]:
     """Those of these rules that run a program on one side only. That erasing a result is one of them is judged by itself."""
+    boxes = equations(prog)[0]
+    prog = with_boxes(prog, boxes) if boxes else prog
     rt = Runtime(prog)
     running = {'run', 'checked'}
     grown = True
@@ -595,6 +704,7 @@ def is_run_ite(rule: Rule) -> bool:
 
 
 INPUT = 'runs a program that it gets, and that one may never end'
+ONLY_THEN = 'runs a program that is only known while running'
 
 
 def erases(rule: Rule) -> Optional[Graph]:
@@ -605,18 +715,14 @@ def erases(rule: Rule) -> Optional[Graph]:
     return opened(l)
 
 
-def opened(g: Graph) -> Graph:
-    """The same boxes, giving also what they erase."""
-    g = g.copy()
-    gone = []
-    for e in list(g.edges()):
-        if str(g.edge_data(e).value) == 'del':
-            v = g.source(e)[0]
-            g.remove_edge(e)
-            if v not in g.inputs():
-                gone.append(v)
-    g.set_outputs([*g.outputs(), *gone])
-    return g
+def worked_out(g: Graph, ids: dict[Any, int]) -> dict[int, int]:
+    """A number for what each wire carries, the same for the same boxes on the same inputs."""
+    said = {v: ids.setdefault(i, len(ids)) for i, v in enumerate(g.inputs())}
+    for e in topological(g):
+        label, given = str(g.edge_data(e).value), tuple(said[v] for v in g.source(e))
+        for i, v in enumerate(g.target(e)):
+            said[v] = given[0] if label == 'copy' else ids.setdefault((label, i, given), len(ids))
+    return said
 
 
 def part(g: Graph, v: int, place: tuple[int, ...]) -> tuple[Graph, int]:
@@ -629,6 +735,36 @@ def part(g: Graph, v: int, place: tuple[int, ...]) -> tuple[Graph, int]:
     return g, v
 
 
+def equations(prog: Loaded) -> tuple[dict[str, Graph], set[str]]:
+    """The boxes without a def that a stated equation says what they are, and the names of those equations. What `quote.f` is says what `f` does: it runs that."""
+    st = prog.state
+    found: dict[str, Graph] = {}
+    names, quoted = set(), {}
+    for name in st.stated:
+        rule = st.rules[name]
+        left = labels(rule.lhs)
+        if len(left) != 1 or rule.lhs.num_vertices() != len(rule.lhs.inputs()) + len(rule.lhs.outputs()) or left[0] in labels(rule.rhs):
+            continue
+        box, c = left[0], constant(left[0])
+        if c is None and prim_name(box) is None and box not in prog.defs and box not in found:
+            found[box] = rule.rhs
+            names.add(name)
+        elif isinstance(c, Name) and c.name not in prog.defs and c.name not in quoted:
+            quoted[str(c.name)] = (name, rule.rhs)
+    for box, (name, g) in quoted.items():
+        if box in found:                      # nobody looks whether the two say the same, so it counts as one that may never end
+            found[box] = box_graph(box, len(found[box].inputs()), len(found[box].outputs()))
+            continue
+        names.add(name)
+        g = g.copy()
+        given, out = g.add_vertex(), g.add_vertex()
+        g.add_edge([g.outputs()[0], given], [out], 'run')
+        g.set_inputs([given])
+        g.set_outputs([out])
+        found[box] = g
+    return found, names
+
+
 class Endings:
     """Which boxes may be erased: `f ; del = del` says that f ends on every input, because erasing its result is then the
     same as never running it. With a program that runs forever, that proves 0 = 1."""
@@ -636,44 +772,48 @@ class Endings:
     def __init__(self, prog: Loaded) -> None:
         self.prog = prog
         self.runs_both: dict[str, bool] = {}
-        st = prog.state
         self.tr = Translator(prog)
         self.tr.kinds()
         self.tr.comp_branch.setdefault('?', -1)
         self.codes = dict(prog.codes)
-        graphs = dict(prog.defs)
-        for name in st.stated:            # a proof file introduces a new box by an equation
-            rule = st.rules[name]
-            left = labels(rule.lhs)
-            if len(left) == 1 and rule.lhs.num_vertices() == len(rule.lhs.inputs()) + len(rule.lhs.outputs()) \
-                    and prim_name(left[0]) is None and len(rule.lhs.outputs()) == 1 \
-                    and (constant(left[0]) is None or isinstance(constant(left[0]), Name)) \
-                    and meant(left[0]) not in graphs and left[0] not in labels(rule.rhs):
-                graphs[meant(left[0])] = rule.rhs
+        boxes, self.says_what = equations(prog)
+        graphs = {**prog.defs, **boxes}
         # the boxes that a proof file introduces mean something only here
         self.tr.defs = graphs
         self.tr.cyclic = set(self.tr.cyclic) | (set(graphs) - set(prog.defs))
         hidden = {}
+        self.no_meaning = set()               # those that can't run, because some box in them has no meaning
         for name, g in graphs.items():
             try:
                 if name not in self.codes:
-                    self.codes[name] = self.tr.translate('?', g)
-                if 'del' in labels(g):
-                    hidden[name] = self.tr.translate('?', opened(g))
-            except (ProgramError, KeyError):
-                pass
+                    self.codes[name] = self.tr.translate('?', g, throws_away(graphs, g))
+            except ProgramError:
+                self.no_meaning.add(name)
+        self.tr.no_errors = True              # the other boxes in them may still go round for ever
+        for name, g in graphs.items():
+            try:
+                if name in self.no_meaning:
+                    self.codes[name] = self.tr.translate('?', g, throws_away(graphs, g))
+                if any(not g.target(e) for e in g.edges()):
+                    hidden[name] = self.tr.translate('?', opened(g, graphs))
+            except ProgramError:              # the boxes stand in a circle
+                self.codes[name] = ('call', Name(name))
+        self.tr.no_errors = False
         self.codes.update(folds.known(graphs))
         self.bad, self.needs = erasable(self.codes, hidden)
+        for name in boxes.keys() & self.bad.keys():
+            if labels(boxes[name]) == [name]:
+                self.bad[name] = f'is what one rule says, and another rule says what quote.{name} is'
 
     def blame(self, g: Graph) -> str:
-        """Why these boxes may not be erased, or ''."""
-        for l in labels(g):
-            if constant(l) is None and prim_name(l) is None and l not in self.codes:
-                return ''                 # a box without a meaning: the rule is what is said about it
+        """Why these boxes may not be erased, or ''. Nothing is said of a box without a meaning: only the rules say what it is."""
         try:
+            self.tr.no_errors = True
             code = self.tr.translate('?', g)
-        except (ProgramError, KeyError):
-            return ''
+        except ProgramError as e:
+            return f'has no meaning here ({e})'
+        finally:
+            self.tr.no_errors = False
         boxes = [l for l in labels(g) if l in self.codes]
         if len(boxes) == 1 and boxes[0] in self.bad:
             return self.bad[boxes[0]]
@@ -722,13 +862,39 @@ class Endings:
             if run:
                 return f'has no meaning here ({e})'
             return next((self.bad[l] for l in labels(g) if l in self.bad), '')
-        needs, why = look(code, self.codes, self.needs, self.bad, run=run)
+        codes = {n: c for n, c in self.codes.items() if n not in self.no_meaning} if self.no_meaning else self.codes
+        needs, why = look(code, codes, self.needs, self.bad, run=run)
         return why or (INPUT if needs else '')
 
     def thrown_away(self, g: Graph) -> str:
         """Why this diagram erases something not known to end, or ''."""
-        return next((why for e in g.edges() if str(g.edge_data(e).value) == 'del'
-                     if (why := self.program(g, g.source(e)[0], run=False))), '')
+        all_of_it = opened(g, self.tr.defs)
+        return next((why for v in all_of_it.outputs()[len(g.outputs()):] if (why := self.program(all_of_it, v, run=False))), '')
+
+    def dropped(self, rule: Rule, every: bool = False) -> tuple[list[str], str]:
+        """The boxes that a side of this rule runs although nobody uses what they give, if they are not known to end and the other side doesn't
+        run the same. And why. Such a rule may turn a program that never ends into one that does, whatever else it says. With `every`, also
+        the boxes whose results are used: then the two sides may still do the same, for another reason."""
+        sides = [opened(g, self.tr.defs) for g in (rule.lhs, rule.rhs)]
+        ids: dict[Any, int] = {}
+        both = [worked_out(g, ids) for g in sides]
+        for g, old, mine, others in zip(sides, (rule.lhs, rule.rhs), both, both[::-1]):
+            there = set(others.values())
+            if gone := [v for v in g.outputs()[0 if every else len(old.outputs()):] if mine[v] not in there]:
+                g = only(g, gone)
+                if why := self.blame(g):
+                    return [l for l in labels(g) if l != 'copy'], why
+        return [], ''
+
+    def without_meaning(self, gs: list[Graph]) -> set[str]:
+        """The boxes in these diagrams, and in what they call, that nothing says what they are. What they only quote doesn't run."""
+        seen: set[str] = set()
+        todo = [l for g in gs for l in labels(g)]
+        while todo:
+            if (l := todo.pop()) not in seen and constant(l) is None and prim_name(l) is None:
+                seen.add(l)
+                todo += labels(self.tr.defs[l]) if l in self.tr.defs else []
+        return seen - self.tr.defs.keys()
 
     def chosen(self, g: Graph) -> bool:
         """Is one of the two answers that an `ite` chooses from not known to end?"""
@@ -750,7 +916,8 @@ class Endings:
 def judge_endings(prog: Loaded, rep: FileReport, used: set[str]) -> None:
     st = prog.state
     here = {n for n in st.stated if st.where[n][0] == prog.path}
-    claims = {n: g for n in st.stated if n in here | used and (g := erases(st.rules[n])) is not None}
+    rules = [n for n in st.stated if n in here | used]
+    claims = [n for n in rules if any(not g.target(e) for g in (st.rules[n].lhs, st.rules[n].rhs) for e in g.edges())]
     parts: list[tuple[str, RewritePart | ApplyTacticPart]] = []
     for p in st.parts:
         if isinstance(p, (RewritePart, ApplyTacticPart)):
@@ -760,13 +927,29 @@ def judge_endings(prog: Loaded, rep: FileReport, used: set[str]) -> None:
     named = {str(a).removeprefix('-') for _, p in parts for a in p.tactic_args}
     one = one_sided(prog, named)
     steps = [(f, p) for f, p in parts if one & {str(a).removeprefix('-') for a in p.tactic_args}]
-    if not claims and not steps:
+    if not rules and not steps:
         return
     ends = Endings(prog)
-    for n, g in claims.items():
-        if why := ends.blame(g):
-            what = ' ; '.join(l for l in labels(g) if l != 'copy')
-            rep.errors.append((*st.where[n], f'rule {n} erases {what}, which is not known to end: it {why}'))
+    for n in claims:
+        boxes, why = ends.dropped(st.rules[n])
+        if why and n not in ends.says_what:
+            rep.errors.append((*st.where[n], f'rule {n} erases {" ; ".join(boxes)}, which is not known to end: it {why}'))
+    # A quote is a value, so it may always be erased. Then what a rule says it is has to be one as well
+    for n in rules:
+        if len(left := labels(st.rules[n].lhs)) == 1 and isinstance(constant(left[0]), Name) and (why := ends.blame(st.rules[n].rhs)):
+            rep.errors.append((*st.where[n], f'rule {n} says that {left[0]} is something that is not known to end: it {why}'))
+    # What is assumed about a box without a meaning may say that it never ends. Then a rule that erases it is one more thing to assume
+    about = {n: ends.without_meaning([st.rules[n].lhs, st.rules[n].rhs]) for n in rep.assumed + claims if n in st.rules}
+    rep.assumed += [n for n in claims if n not in rep.assumed and any(about[n] & about[m] for m in rep.assumed if m in about)]
+    # And where one side calls what may go round for ever, and the other one doesn't, that the two gave the same on examples is not enough, unless
+    # there is nothing else to try: without inputs both sides ended
+    for n in rules:
+        if n in rep.assumed or n in claims or n in ends.says_what or not st.rules[n].lhs.inputs() or by_form(st.rules[n]) or ours_here(prog, n) or any(f'rule {n} ' in e[2] for e in rep.errors):
+            continue
+        if (why := ends.dropped(st.rules[n], every=True)[1]) and INPUT not in why and ONLY_THEN not in why:
+            rep.assumed.append(n)
+            rep.tested -= n in here
+            rep.trusted = [m for m in rep.trusted if m != n]
     # `run_ite` runs both programs and then takes one answer. That is still right for a program that may never end if we read
     # `ite` as working out only the answer it takes. Read so, a rule is right as long as nothing that may never end is erased.
     # Both readings are the same where no `ite` chooses from such an answer, so only the other steps are looked at.

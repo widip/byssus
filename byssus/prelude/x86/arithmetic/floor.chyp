@@ -1,0 +1,28 @@
+# Dividing by a known number for `byssus compile`, where div rounds down and mod is never below 0.
+#
+# The rules of division.chyp are about idivq, which rounds towards 0. These are about div and mod themselves, with the
+# same tests and the same numbers: a rule asks whether m and s fit d, and the proof works the answer out. For a
+# number x below 0, -x - 1 is not below 0, and x / d is -((-x - 1) / d) - 1 when it is rounded down. In two's complement
+# -x - 1 is x with every bit turned, which is `xorq` with the sign of x.
+#
+# A box x86_low64 in front says that the number on a wire is one of 64 bits, as every number in a register is.
+# The rules are proved in x86/arithmetic/derived/floor.chyp, which is a file of its own because `compile` would read and
+# check the proofs each time. tests/test_floor.py also tries them on many numbers, and on every number of a small word.
+import lib.x86.arithmetic.division
+import lib.x86.shift.none
+import lib.native
+
+gen n.9223372036854775808 : 0 -> 1
+
+# x -> x or -x - 1, whichever is not below 0, and the sign of x
+let by.turned = copy ; id * (by.sign ; copy) ; x86_xor * id
+# x, m, s -> x / d rounded down, where m and s fit d
+def x86_by_floor = by.turned * id * id ; id * sw[1, 2, 0] ; ((id * x86_low64 ; x86_uhigh64) * id ; x86_shr64) * id ; x86_xor
+# x, d -> what is left over
+def x86_by_left = copy * copy ; id * div * id ; id * x86_mul64 ; x86_sub64
+let by.half_word = copy ; by.above * (id * n.9223372036854775808 ; lt) ; mul   # 1 if 0 < d < 2^63
+
+rule floor_by_magic : (x86_low64 * id ; div) * del * del = by.try_m ; x86_fits_div * x86_by_floor * div ; ite
+rule floor_by_shift : (x86_low64 * id ; div) * del = by.try_s ; x86_is_power * x86_sar64 * div ; ite
+rule left_by_mask   : (x86_low64 * id ; mod) * del = by.try_s ; x86_is_power * (id * by.mask ; x86_and) * mod ; ite
+rule left_by_div    : x86_low64 * id ; mod = x86_low64 * id ; by.try_d ; by.half_word * x86_by_left * mod ; ite

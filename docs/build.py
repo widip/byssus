@@ -107,13 +107,15 @@ def facts() -> dict[str, str]:
     about = [f'x86/{f}' for f in FILES]        # and the laws about numbers and words that those of x86 are proved from
     about += [os.path.relpath(f, prelude).removesuffix('.chyp') for part in ('machine', 'category/numbers') for f in glob.glob(f'{prelude}/{part}/**/*.chyp', recursive=True)
               if re.search('(?m)^rule ', open(f).read())]
-    with ThreadPoolExecutor(3) as pool:
-        checked = pool.submit(run, f'byssus check --json {prelude}', ROOT)
-        proved = sum(pool.map(z3, about))
-        report = json.loads(checked.result())
+    found = sorted(glob.glob(f'{prelude}/**/*.chyp', recursive=True), key=os.path.getsize, reverse=True)       # the long proofs first
+    with ThreadPoolExecutor(os.cpu_count()) as pool:                                      # a file at a time: one process for all took more than half an hour
+        checked = pool.map(lambda f: json.loads(run(f'byssus check --json {f}', ROOT)), found)
+        proofs = pool.map(z3, about)
+        report, proved = [r for rs in checked for r in rs], sum(proofs)
+    assert len(report) == len(found)
     assert all(r['ok'] for r in report)
     assumed = {rule for r in report for rule in r['rules_assumed']}
-    assumed -= {'other_is_right'}            # what the theorem of double_compiling.chyp supposes, as its page text says
+    assumed -= {'other_is_right', 'pure.del_where'}     # what the theorem of double_compiling.chyp supposes, and what test_trust.py looks at, as the page says
     assert all(rule.startswith(INDUCTION) for rule in assumed), assumed
     files = [os.path.join(d, f) for d, _, names in os.walk(prelude) for f in names]
     kernel = [os.path.join(d, f) for d, _, names in os.walk(os.path.join(ROOT, 'byssus', 'kernel')) for f in names if f.endswith('.py')]

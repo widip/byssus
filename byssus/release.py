@@ -77,11 +77,11 @@ class Calls:
             return None if value is None else (value,)
         return None
 
-    def found(self, folder: str) -> list[tuple[str, int, str, tuple[Any, ...], bool]]:
+    def found(self, folder: str, root: str = 'main') -> list[tuple[str, int, str, tuple[Any, ...], bool]]:
         """(definition, box in it, what it calls, what is known, whether that is all) for the calls in the files of this folder that can
         be specialized. The inputs of a box are (a . (b . c)), and what is known are the first parts of that, also inside the last input."""
         out = []
-        for name in sorted(self.reached('main') & self.prog.defs.keys()):
+        for name in sorted(self.reached(root) & self.prog.defs.keys()):
             g = self.prog.defs[name]
             if not self.prog.state.where[name][0].startswith(folder + os.sep) or self.in_library(name, folder):
                 continue
@@ -165,10 +165,10 @@ def compared(rt: Runtime, made: Runtime, name: str, known: tuple[Any, ...], out:
     return '' if tried else 'there was no input to compare it on'
 
 
-def specialize_calls(prog: Loaded, folder: str, build: str, stem: str) -> tuple[int, int]:
-    """Specialize the calls in `prog` that can be, in place, and say what was done. How many calls that were, of how many."""
+def specialize_calls(prog: Loaded, folder: str, build: str, stem: str, root: str = 'main') -> tuple[int, int]:
+    """Specialize the calls in `prog` that `root` leads to and that can be, in place, and say what was done. How many calls that were, of how many."""
     calls = Calls(prog)
-    found = calls.found(folder)
+    found = calls.found(folder, root)
     wanted: dict[Any, list[tuple[str, int]]] = {}
     for name, e, box, first, every in found:
         wanted.setdefault((box, first, every), []).append((name, e))

@@ -174,10 +174,15 @@ def _copy_record(data: Any) -> Any:
     """
     kind = type(data)
     new = object.__new__(kind)
-    fields = new.__dict__
-    fields.update(data.__dict__)
-    for name in ('s', 't') if kind is EData else ('in_edges', 'out_edges', 'in_indices', 'out_indices'):
-        fields[name] = fields[name].copy()
+    fields = new.__dict__ = data.__dict__.copy()
+    if kind is EData:
+        fields['s'] = fields['s'].copy()
+        fields['t'] = fields['t'].copy()
+    else:
+        fields['in_edges'] = fields['in_edges'].copy()
+        fields['out_edges'] = fields['out_edges'].copy()
+        fields['in_indices'] = fields['in_indices'].copy()
+        fields['out_indices'] = fields['out_indices'].copy()
     if type(fields['value']) not in (str, type(None)):
         fields['value'] = copy.deepcopy(fields['value'])
     return new

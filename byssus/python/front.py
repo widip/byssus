@@ -1,18 +1,15 @@
-"""From a Python file as people write it to Chyp definitions to read: what comes before and after the translator in python/to_chyp.py.
+"""From a Python file as people write it to Chyp definitions to read: what comes before and after the translator in translator.py.
 
 - What the translator doesn't know is refused, with the line and the reason (Checker).
 - `print` works where Python lets it: the world goes through every function that prints or calls one that does (Worlds).
 - Names that the library of byssus has are changed (names_for).
 What Python does beyond this (floats, texts as values, dicts, objects, exceptions, closures) stays outside: Chyp doesn't have it."""
-import ast, os, re, sys, warnings
-here = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [here, os.path.join(here, 'python')]
-import make
-import translator as T
-from letters import letters, text
-from byssus.diagram import term
+import ast, os, re, warnings
+from . import exporter, translator as T
+from .letters import letters, text
+from ..diagram import term
+from ..specialize import PRELUDE
 
-PRELUDE = os.path.join(os.path.dirname(sys.modules['byssus'].__file__), 'prelude')
 WORDS = set()
 _t = T.words()
 while _t:
@@ -80,6 +77,8 @@ def fresh(name, used):
 
 
 class Function:
+    note = ''                                  # said above its definitions instead of its lines in the file
+
     def __init__(self, node, body):
         self.node, self.name, self.body = node, node.name, body
         self.inputs = [a.arg for a in node.args.args]
@@ -91,14 +90,15 @@ class Function:
 class Checker:
     def __init__(self, source, file):
         self.source, self.file, self.reasons, self.functions, self.start = source, file, {}, {}, None
-        self.has_letters = False
+        self.has_letters, self.taken = False, set(taken())
 
     def no(self, node, why):
         n = getattr(node, 'lineno', 1)
         what = (ast.get_source_segment(self.source, node) or '').split('\n')[0].strip() if hasattr(node, 'lineno') else ''
         self.reasons.setdefault((n, why), what if len(what) <= 60 else what[:57] + '...')
 
-    def run(self):
+    def run(self, numbers=False):
+        """numbers: only numbers come in, as from C"""
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
@@ -138,6 +138,9 @@ class Checker:
             self.no(tree, 'there is no function here')
         if self.reasons:
             raise Refused(self.file, [(n, what, why) for (n, why), what in sorted(self.reasons.items(), key=lambda r: r[0][0])])
+        from .kinds import Kinds
+        self.numbers = numbers and not (self.prints or self.start or 'main' in self.functions)       # a function for C
+        Kinds(self, self.numbers)
         if self.start:
             self.prints.add('')
         return self
@@ -432,6 +435,38 @@ def is_conditional_text(e):
     return isinstance(e, ast.IfExp) and any(is_text(x) or is_conditional_text(x) for x in (e.body, e.orelse))
 
 
+def taken():
+    """the words of small Python"""
+    t = T.taken()
+    while t:
+        yield text(t[0])
+        t = t[1]
+
+
+# ------------------------------------------------------------ what stops the program. kinds.py says where
+# check -> (its name in Chyp, what it does, the same in small Python). STOP is the box of Chyp
+CHECKS = {
+    '.number': ('py.number', 'the same number. It stops for anything else, as a sum does in Python', '''def NAME(a):
+    if type(a) is int:
+        return a
+    return STOP(6)'''),
+    '.pair': ('py.pair', 'the same pair. It stops for anything else, which has nothing inside', '''def NAME(a):
+    if type(a) is tuple:
+        return a
+    return STOP(6)'''),
+    '.divisor': ('py.divisor', 'the same number. It stops for 0, since nothing can be divided by it, and for what is no number', '''def NAME(a):
+    if type(a) is int and a != 0:
+        return a
+    return STOP(6)'''),
+    '.shift': ('py.shift', 'the same number. It stops below 0, since bits are not shifted by less than nothing, and for what is no number', '''def NAME(a):
+    if type(a) is int and a >= 0:
+        return a
+    return STOP(6)'''),
+}
+STOP = 6                                       # an operation that is not supported, as in process.chyp
+STOPPED = 'it divides by 0, takes a pair or a text for a number or a number for a pair, or shifts by a number below 0. Python stops there with an error, or joins or compares pairs, which is not translated'
+
+
 # ------------------------------------------------------------ the world, through every function that prints
 class Worlds:
     """Makes small Python without print. The world is one more input, the last, and comes back beside the answer: (answer, world).
@@ -441,15 +476,16 @@ class Worlds:
         self.c, self.functions, self.prints = checked, checked.functions, checked.prints
         every = list(self.functions.values()) + ([checked.start] if checked.start else [])
         self.used = {*self.functions, *RESERVED, *(n for f in every for n in (*f.inputs, *(x.id for x in nodes(f.body, ast.Name))))}
-        self.used |= {text(n) for n in self.taken()}
+        self.used |= set(taken())
+        self.helpers, self.made = {}, []                         # check -> its name here, and what it does
         self.world, self.texts, self.boxes = fresh('world', self.used), {}, {}
         self.every = every
 
-    def taken(self):
-        t = T.taken()
-        while t:
-            yield t[0]
-            t = t[1]
+    def helper(self, check):
+        if check not in self.helpers:
+            self.helpers[check] = own = fresh(CHECKS[check][0].replace('.', '_'), self.used)
+            self.made.append(CHECKS[check][2].replace('NAME', own).replace('STOP', self.box('stop', 'stop', 1)))
+        return self.helpers[check]
 
     def box(self, name, chyp, inputs):
         """a function that stands for a box of Chyp"""
@@ -479,7 +515,7 @@ class Worlds:
                 node.body.append(ast.Return(self.name(self.world)))
             out.append(node)
         stubs = [ast.parse(f'def {k}({", ".join("abc"[:n - 1])}{", " if n > 1 else ""}w):\n    return w').body[0] for k, (_, n) in self.boxes.items()]
-        text = '\n\n\n'.join(ast.unparse(ast.fix_missing_locations(n)) for n in stubs + out) + '\n'
+        text = '\n\n\n'.join([ast.unparse(ast.fix_missing_locations(n)) for n in stubs + out] + self.made) + '\n'
         return re.sub(r'^( *)\((\w+), (\w+)\) = ', r'\1\2, \3 = ', text, flags=re.M)       # Python 3.10 writes (a, b) = ...
 
     def name(self, n, store=False):
@@ -561,6 +597,9 @@ class Worlds:
         return before + [self.assign([to or self.new(), self.world], c)]
 
     def expression(self, e):
+        if called(e) in CHECKS:
+            b, x = self.expression(e.args[0])
+            return b, ast.Call(self.name(self.helper(called(e))), [x], [])
         if isinstance(e, ast.Name):
             return [], self.name(self.names.get(e.id, e.id))
         if isinstance(e, ast.Constant):
@@ -670,7 +709,7 @@ def is_number(e, names):
     """surely a number, whatever comes in"""
     if isinstance(e, ast.IfExp):
         return is_number(e.body, names) and is_number(e.orelse, names)
-    return isinstance(e, (ast.BinOp, ast.UnaryOp)) or isinstance(e, ast.Constant) and type(e.value) is int or isinstance(e, ast.Name) and e.id in names
+    return getattr(e, 'number', False) or isinstance(e, (ast.BinOp, ast.UnaryOp)) or isinstance(e, ast.Constant) and type(e.value) is int or isinstance(e, ast.Name) and e.id in names
 
 
 def numbers(f):
@@ -735,9 +774,9 @@ def library(module='lib.process'):
     return _library[module]
 
 
-def names_for(functions, start, wrapped):
+def names_for(functions, start, wrapped, helpers_too=()):
     """name in Python -> name in Chyp, and what to say about it. What the library has, or Chyp itself, can't be used again."""
-    lib, out, notes, used = library(), {}, [], set()
+    lib, out, notes, used = library(), {}, [], {*helpers_too}
     lib_first = {n.split('.')[0] for n in lib if re.search(r'\.(loop\d*|then\d+|else\d+)\b', n)}
     for n in functions:
         new = n
@@ -756,7 +795,7 @@ def names_for(functions, start, wrapped):
     return out, notes
 
 
-class Writer(make.Writer):
+class Writer(exporter.Writer):
     def __init__(self, functions, names, boxes):
         super().__init__(choices(functions), '')
         for key in self.table:
@@ -778,7 +817,7 @@ class Writer(make.Writer):
 
 
 def choices(v):
-    """as make.boxes, but fst and snd are functions like any other here"""
+    """as exporter.boxes, but fst and snd are functions like any other here"""
     if type(v) is not tuple:
         return v
     if v[0] == 'if' and v[1][1][1][1] == 0:
@@ -787,16 +826,22 @@ def choices(v):
     return (choices(v[0]), choices(v[1]))
 
 
-def small(source, file='file.py'):
+def small(source, file='file.py', numbers=False):
     """(the checked file, the same without print in small Python, Worlds)"""
-    checked = Checker(source, file).run()
+    checked = Checker(source, file).run(numbers)
     worlds = Worlds(checked)
     return checked, ('from letters import letters\n\n\n' if checked.has_letters else '') + worlds.run(), worlds
 
 
 def translate(source, file='file.py'):
     """a Chyp file. Raises Refused, with the lines and the reasons"""
-    checked, simple, worlds = small(source, file)
+    return translated(source, file)[0]
+
+
+def translated(source, file='file.py', numbers=False):
+    """(a Chyp file, {function in Python: its name there}). numbers: only numbers come in, as from C"""
+    checked, simple, worlds = small(source, file, numbers)
+    checks = {n: CHECKS[k][:2] for k, n in worlds.helpers.items()}
     made = T.functions_of(T.read_functions(T.pieces(letters(simple))))
     assert made, f'front.py let something through that the translator does not know:\n{simple}'
     start = checked.start
@@ -810,10 +855,19 @@ def translate(source, file='file.py'):
     elif f and 'main' in checked.prints and (len(f.inputs) == 0 or len(f.inputs) == 2 and not f.gives):
         entry = f
     order = [g.python for g in worlds.every if not (g is start and entry is not start)]
-    names, notes = names_for(order, start.python if start else None, entry is not None)
-    w = Writer(made, {**names, **({start.python: 'py.start'} if start else {})}, worlds.boxes)
+    names, notes = names_for(order, start.python if start else None, entry is not None, {c for c, _ in checks.values()})
+    w = Writer(made, {**names, **{n: c for n, (c, _) in checks.items()}, **({start.python: 'py.start'} if start else {})}, worlds.boxes)
     parts, defs = [], []
     lines = source.splitlines()
+
+    def definitions(name):
+        mine = [k for k in w.table if text(k if type(k[0]) is int else k[0]) == name]
+        here = [d for k in sorted(mine, key=lambda k: type(k[0]) is int) for d in reversed(w.write(k))]
+        defs.extend(here)
+        return [f'def {n} = {t}' for n, _, t in here]
+
+    for n, (_, what) in checks.items():
+        parts.append('\n'.join([f'# {what}'] + definitions(n)))
     for g in worlds.every:
         if g.python not in order:
             continue
@@ -821,10 +875,8 @@ def translate(source, file='file.py'):
         first = g.node.lineno
         while g is not start and first > 1 and lines[first - 2].startswith('#'):
             first -= 1
-        mine = [k for k in w.table if text(k if type(k[0]) is int else k[0]) == g.python]
-        made_here = [d for k in sorted(mine, key=lambda k: type(k[0]) is int) for d in reversed(w.write(k))]
-        defs += made_here
-        parts.append('\n'.join(['# ' + l if l else '#' for l in lines[first - 1:last]] + [f'def {n} = {t}' for n, _, t in made_here]))
+        said = ['# ' + g.note] if g.note else ['# ' + l if l else '#' for l in lines[first - 1:last]]
+        parts.append('\n'.join(said + definitions(g.python)))
     # what print needs
     needed = [c for c, _ in worlds.boxes.values() if c in HELPERS]
     if 'py.write' in needed:
@@ -850,5 +902,7 @@ def translate(source, file='file.py'):
     spells = any(re.search(r'(?<![\w.])spell(?![\w.])', t) for _, _, t in every)
     gens = sorted([f'gen {c} : 0 -> 1' for c in constants] + [f'gen {n} : {i} -> 1' for n, i, _ in every])
     bits = any(re.search(r'(?<![\w.])(band|bor|bxor|shl|shr)(?![\w.])', t) for _, _, t in every)
-    head = [f'# Made from {os.path.basename(file)}'] + ['# ' + n for n in notes]
-    return '\n'.join(head + ['import lib.process' if prints else 'import lib.run'] + ['import lib.bits'] * (bits and not prints) + (['import spell'] if spells else []) + [''] + gens + [''] + ['\n\n'.join(parts)]) + '\n'
+    stops = any(re.search(r'(?<![\w.])stop(?![\w.])', t) for _, _, t in every)
+    head = [f'# Made from {os.path.basename(file)}'] + ['# Only numbers come in, as from C. `byssus run` has the checks for anything else.'] * checked.numbers + ['# ' + n for n in notes]
+    chyp = '\n'.join(head + ['import lib.process' if prints else 'import lib.run'] + ['import lib.native'] * (stops and not prints) + ['import lib.bits'] * (bits and not prints) + (['import spell'] if spells else []) + [''] + gens + [''] + ['\n\n'.join(parts)]) + '\n'
+    return chyp, {n: names[n] for n, f in checked.functions.items() if not f.note}

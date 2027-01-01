@@ -1,0 +1,120 @@
+/- Written by tools/zeros_in_lean.py. What each box means is from lean/zeros/boxes.txt, the proofs from lean/zeros/proofs.txt, and all definitions and laws from the Chyp files. -/
+import Mathlib
+import New.Main
+import Main
+import New.Reduction.OneSidedBound
+import New.Reduction.MainInequality
+import New.Reduction.PrimeSums
+import New.Reduction.Data.Existence
+import New.Reduction.Data.Magnitudes
+import New.Reduction.Zeros.Criterion
+import New.Reduction.Zeros.PrimeNumberTheorem
+import TauCeti.NumberTheory.DirichletCharacter.LFunction.ZeroReflection
+import TauCeti.NumberTheory.LSeries.RiemannZeta.Meromorphic
+import TauCeti.NumberTheory.LFunctions.Zeros.OneSidedBound.IntegerEstimate
+import TauCeti.NumberTheory.LFunctions.Zeros.OneSidedBound.TwoCutoffs
+
+set_option linter.all false
+set_option maxHeartbeats 1000000
+
+noncomputable section
+open Classical Filter Real
+namespace Zeros
+
+/-! ## What the boxes mean
+
+Chyp's wires have one kind, so every wire is a real number here. What is no number is written down as one: a point of the plane by a one-to-one map from the real numbers onto it, a truth value as
+one of the two sets "all" and "none" among all sets of whole numbers, characters and cases by numbers that stand for them. Nobody has to know which number stands for what. -/
+
+/-- all sets of whole numbers, as real numbers. They are a Boolean algebra, as logic/boolean asks of every wire -/
+def sets : Set ℕ ≃ ℝ := Classical.choice (Cardinal.eq.1 (by rw [Cardinal.mk_set, Cardinal.mk_real]; simp))
+def points : ℝ ≃ ℂ := Classical.choice (Cardinal.eq.1 (by rw [Cardinal.mk_real, Cardinal.mk_complex]))
+/-- the truth value of a statement -/
+def tt (p : Prop) : ℝ := if p then sets Set.univ else sets ∅
+
+def b_all : ℝ := sets Set.univ
+def b_not (x : ℝ) : ℝ := sets (sets.symm x)ᶜ
+def b_or (x y : ℝ) : ℝ := sets (sets.symm x ∪ sets.symm y)
+def b_and (x y : ℝ) : ℝ := sets (sets.symm x ∩ sets.symm y)
+def b_when (x y z w : ℝ) : ℝ := if x = y then z else w
+def b_r_0 : ℝ := 0
+def b_r_1 : ℝ := 1
+def b_r_add (x y : ℝ) : ℝ := x + y
+def b_r_mul (x y : ℝ) : ℝ := x * y
+def b_r_max (x y : ℝ) : ℝ := max x y
+def b_r_neg (x : ℝ) : ℝ := -x
+def b_r_inv (x : ℝ) : ℝ := x⁻¹
+def b_half : ℝ := 1 / 2
+def b_re (s : ℝ) : ℝ := (points s).re
+/-- 1 minus the conjugate -/
+def b_mirror (s : ℝ) : ℝ := points.symm (1 - (starRingEnd ℂ) (points s))
+def b_is_one (s : ℝ) : ℝ := tt (points s = 1)
+/-- -2, -4, -6 ... -/
+def b_even_negative (s : ℝ) : ℝ := tt (∃ n : ℕ, points s = -2 * ((n : ℂ) + 1))
+
+/-- a Dirichlet character with its modulus, which is n + 1 -/
+abbrev Character := Σ n : ℕ, DirichletCharacter ℂ (n + 1)
+instance : Nonempty Character := ⟨⟨0, 1⟩⟩
+instance : Countable Character := by
+  have (n : ℕ) : Countable (DirichletCharacter ℂ (n + 1)) := Finite.to_countable
+  infer_instance
+/-- a case: q0, a multiple of 18480, a prime d that is q0/2 - 1 modulo q0, and e = 1/(n + 1) -/
+structure Case where
+  q : ℕ
+  d : ℕ
+  n : ℕ
+  pos : 0 < q
+  dvd : 18480 ∣ q
+  prime : d.Prime
+  mod : d ≡ q / 2 - 1 [MOD q]
+instance : Countable Case := by
+  refine Function.Injective.countable (f := fun c : Case ↦ (c.q, c.d, c.n)) ?_
+  rintro ⟨⟩ ⟨⟩ h
+  simpa using h
+/-- a countable kind of thing, written down as numbers -/
+def code {α : Type} [Countable α] (a : α) : ℝ := ((Classical.choose (exists_injective_nat α) a : ℕ) : ℝ)
+def read {α : Type} [Countable α] [Nonempty α] (x : ℝ) : α := Function.invFun code x
+lemma read_code {α : Type} [Countable α] [Nonempty α] (a : α) : read (code a) = a :=
+  Function.leftInverse_invFun (fun _ _ h ↦ Classical.choose_spec (exists_injective_nat α) (Nat.cast_injective h)) a
+
+/-- the L-function of the character X is 0 at S -/
+def b_vanishes (x s : ℝ) : ℝ := tt (DirichletCharacter.LFunction (read x : Character).2 (points s) = 0)
+def b_principal (x : ℝ) : ℝ := tt ((read x : Character).2 = 1)
+/-- the character modulo 1 -/
+def b_zeta : ℝ := code (⟨0, 1⟩ : Character)
+
+/-- the parameters of the Lean proof for a case -/
+def Case.params (c : Case) : New.Parameters :=
+  haveI : NeZero c.q := ⟨c.pos.ne'⟩
+  { q₀ := c.q
+    d := c.d
+    dvd_q₀ := c.dvd
+    d_prime := c.prime
+    q₀_dvd_and_not_dvd := New.dvd_two_mul_succ_and_not_dvd_succ c.pos (Nat.dvd_trans (by norm_num) c.dvd) c.mod }
+/-- the remainder R is at most C y^(-1/2 + e) for all large y -/
+def Case.Bounded (c : Case) : Prop :=
+  haveI : NeZero c.q := ⟨c.pos.ne'⟩
+  haveI : Fact c.d.Prime := ⟨c.prime⟩
+  ∃ C : ℝ, ∀ᶠ y : ℝ in atTop, New.primeRemainder c.d c.q y ≤ C * y ^ (-1 / 2 + 1 / ((c.n : ℝ) + 1))
+/-- the main inequality for these data: m rem ≤ f a log^5 b -/
+def Small {P : New.Parameters} (D : New.Data P) : Prop := D.m * D.totalRemainder ≤ D.f * D.a * D.logB ^ 5
+/-- a case exists: the two lemmas are Dirichlet's theorem and that data exist -/
+instance : Nonempty Case := by
+  have hu : IsUnit ((9239 : ℕ) : ZMod 18480) := (ZMod.isUnit_iff_coprime 9239 18480).2 (by norm_num)
+  obtain ⟨p, -, hp, h⟩ := Nat.forall_exists_prime_gt_and_eq_mod hu 0
+  exact ⟨⟨18480, p, 0, by norm_num, dvd_rfl, hp, (ZMod.natCast_eq_natCast_iff _ _ _).1 h⟩⟩
+lemma data_exist (P : New.Parameters) : Nonempty (New.Data P) :=
+  let ⟨_, D, _⟩ := (New.eventually_exists_data P (ε := 1 / 200) (by norm_num) (by norm_num)).exists
+  ⟨D⟩
+/-- the data that a wire stands for: some where the main inequality is false, if there are any for that case, and else any -/
+def data (w : ℝ) : New.Data (read w : Case).params :=
+  if h : ∃ D : New.Data (read w : Case).params, ¬ Small D then h.choose else Classical.choice (data_exist _)
+def b_data_for (w : ℝ) : ℝ := w
+def b_bounded (w : ℝ) : ℝ := tt (read w : Case).Bounded
+def b_rest (w : ℝ) : ℝ := (data w).m * (data w).totalRemainder
+def b_error (w : ℝ) : ℝ := (data w).f * (data w).a * (data w).logB ^ 3
+def b_scale (w : ℝ) : ℝ := (data w).logB
+/-- a case where the bound fails, if L(s, chi) is 0 and there is one for a multiple of its modulus, and else any -/
+def b_case_for (x s : ℝ) : ℝ :=
+  if h : ∃ c : Case, c.q = 18480 * ((read x : Character).1 + 1) ∧ ¬ c.Bounded then code h.choose else 0
+

@@ -10,6 +10,7 @@ from byssus.cli import main
 from byssus.loader import Translator, load
 from byssus.runtime import Runtime
 from byssus.specialize import PRELUDE
+from edges import BEYOND, EDGES
 
 FUNCTIONS = {
     'seven': 'long seven(long x) { return 7 * x; }',
@@ -50,7 +51,7 @@ def test_others_are_not_equal(one, other, kind, tmp_path, capsys):
 def test_the_new_rules_hold():
     """On numbers near the edges, where a wrong rule would show."""
     rng = random.Random(4)
-    edge = [0, 1, -1, 3, 4, 31, 32, 33, 63, 64, 100, 2**31, -2**31, 2**32 - 1, 2**62, 2**63 - 1, -2**63, 2**63, 2**64, 2**70]
+    edge = [*EDGES, *BEYOND, 4, 33, 100, 2**70]
     count = {True: 0, False: 0}
     prog = load(f'{PRELUDE}/x86/optimize.chyp')
     rt, tr = Runtime(prog), Translator(prog)

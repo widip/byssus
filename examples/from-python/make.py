@@ -2,18 +2,19 @@
 
     python make.py
 
-python/{helpers,run}.py     -> python/sources.py       what a translated program may need, as texts
-python/*.py                 -> python/translator.py    all of the translator in one file
-python/translator.py        -> {values,to_python,to_chyp}.chyp, by the translator itself, which is in the small Python that it translates"""
-import os, re, sys
+python/{helpers,run}.py          -> python/sources.py       what a translated program may need, as texts
+python/*.py                      -> byssus/python/translator.py    all of the translator in one file, for the command
+all of the translator            -> {values,to_python,to_chyp}.chyp, by the translator itself, which is in the small Python that it translates"""
+import os, re
 here = os.path.dirname(os.path.abspath(__file__))
 P = os.path.join(here, 'python')
-sys.path.insert(0, P)
-from letters import letters, text
+import byssus.python
 from byssus.diagram import term
-from byssus.export import Module
+from byssus.python import translator as T
+from byssus.python.exporter import PRIMS, Writer, boxes, rename
+from byssus.python.letters import letters, text
 from byssus.runtime import deeply
-from exporter import Exporter
+PACKAGE = os.path.dirname(byssus.python.__file__)
 
 
 def read(name):
@@ -22,7 +23,7 @@ def read(name):
 
 
 def sources():
-    """python/sources.py and python/translator.py: {file: text}"""
+    """python/sources.py and all of the translator: {file: text}"""
     quote = lambda t: "'" + t.replace('\\', '\\\\').replace("'", "\\'").replace('\n', '\\n') + "'"
     functions = dict((m[1], m[0].strip() + '\n') for m in re.finditer(r'def (\w+).*?(?=\n\n\n|\Z)', read('helpers.py'), re.S))
     run = '\n'.join(l for l in read('run.py').splitlines() if not l.startswith('#')).strip()
@@ -39,68 +40,14 @@ def sources():
     return {'sources.py': out, 'translator.py': whole}
 
 
-PRIMS = ('fst', 'snd')
-
-
-def is_letters(v):
-    n = 0
-    while type(v) is tuple:
-        if type(v[0]) is not int or not 0 < v[0] < 256:
-            return False
-        v, n = v[1], n + 1
-    return v == 0 and n > 0
-
-
-def spelled(v):
-    return int.from_bytes(text(v).encode(), 'little')
-
-
-def boxes(v):
-    """fst and snd are boxes of Chyp already."""
-    if type(v) is not tuple:
-        return v
-    if v[0] == 'call' and type(v[1]) is tuple and is_letters(v[1][0]) and text(v[1][0]) in PRIMS:
-        return ('op', (text(v[1][0]), boxes(v[1][1])))
-    if v[0] == 'if' and v[1][1][1][1] == 0:
-        t, (a, (b, _)) = v[1]
-        return ('if', (boxes(t), (boxes(a), (boxes(b), ((('id', 0), ('id', 0)), ('S', 0))))))
-    return (boxes(v[0]), boxes(v[1]))
-
-
-class Writer(Exporter):
-    def __init__(self, functions, prefix):
-        super().__init__(('rec', (functions, 0)), '')
-        self.prefix, self.loops = prefix, {}
-        for key in reversed(self.table):          # the first loop that is made is the inner one
-            if type(key[0]) is int:
-                self.names[key] = prefix + text(key)
-            else:
-                n = self.loops[key[0]] = self.loops.get(key[0], 0) + 1
-                self.names[key] = f'{prefix}{text(key[0])}.loop{n if n > 1 else ""}'
-
-    def shape(self, d, s, env):
-        if s[0] == 'S' and is_letters(s[1]) and s[1][1] != 0:
-            return d.box('spell', [d.box(f'n.{spelled(s[1])}', [])[0]])[0]
-        return super().shape(d, s, env)
-
-    def choice(self, d, arg, env):
-        old, self.name = self.name, self.name
-        return super().choice(d, arg, env)
-
-    def write(self, key):
-        """The function and the sides of its choices, as Chyp definitions."""
-        self.module, self.name, self.fresh = Module(''), self.names[key], 0
-        self.function(self.name, *self.table[key], None)
-        return self.module.functions
-
-
-def rename(t):
-    return re.sub(r'_(then|else)(\d+)\b', r'.\1\2', t)
+def packaged(translator):
+    """as a module of byssus"""
+    return translator.replace('from letters import letters\n', 'from .letters import letters\n', 1)
 
 
 def translate(source, prefix):
     """[(name in Python, its source, [chyp definitions])]"""
-    made = translator().functions_of(translator().read_functions(translator().pieces(letters(source))))
+    made = T.functions_of(T.read_functions(T.pieces(letters(source))))
     assert made, 'this is not small Python'
     w = Writer(boxes(made), prefix)
     sources = re.split(r'\n\n\n(?=def |# )', source)
@@ -135,11 +82,6 @@ def chyp(functions, known, imports, head):
     return '\n'.join(['# ' + l for l in head.splitlines()] + imports + [''] + sorted(gens) + [''] + body).rstrip() + '\n'
 
 
-def translator():
-    import translator as T
-    return T
-
-
 HEAD = '''Made by make.py from python/{0}.py, which is small Python: the translator translated itself.
 Above each definition is the Python that it comes from. A text such as 'def ' is a number here, its characters
 as digits in base 256, and `spell` makes the list of characters. `py.f.then1` and `py.f.else1` are the two sides of a choice in f.'''
@@ -147,7 +89,7 @@ as digits in base 256, and `spell` makes the list of characters. `py.f.then1` an
 
 def chyp_files():
     """{file: text}"""
-    made = {f[0]: f for f in translate(read('translator.py'), 'py.')}
+    made = {f[0]: f for f in translate(sources()['translator.py'], 'py.')}
     known, before, out = {'n.0', 'n.1', 'n.2', 'n.256', 'quote.spell.more', 'quote.spell.end'}, 'spell', {}
     for file, parts in (('values', ['values']), ('to_python', ['sources', 'to_python']), ('to_chyp', ['to_chyp'])):
         names = [n for p in parts for n in re.findall(r'^def (\w+)', read(p + '.py'), re.M) if n in made]
@@ -163,7 +105,9 @@ def write(folder, files):
 
 
 def main():
-    write(P, sources())
+    made = sources()
+    write(P, {'sources.py': made['sources.py']})
+    write(PACKAGE, {'translator.py': packaged(made['translator.py'])})
     write(here, chyp_files())
 
 

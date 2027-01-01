@@ -791,6 +791,7 @@ class Translator:
         self.defs = prog.state.defs
         self.known: Optional[Alone] = None
         self.strangers = False         # whether a box without a definition counts as an operation
+        self.no_errors = False         # whether every other box that has no meaning does too: to see whether something ends
 
     @classmethod
     def of(cls, defs: dict[str, Graph], strangers: bool = False) -> Translator:
@@ -844,7 +845,7 @@ class Translator:
 
     def call(self, caller: str, target: str, is_branch: bool = False) -> Any:
         if is_branch:
-            rec = (self.comp_branch.get(caller) == self.comp_branch[target] and caller in self.branch_cyclic)
+            rec = (self.comp_branch.get(caller) == self.comp_branch.get(target) and caller in self.branch_cyclic)
         else:
             rec = target in self.cyclic
         return ('mcall' if rec else 'call', Name(target))
@@ -870,6 +871,15 @@ class Translator:
         return code(as_list(boxes), as_list(g.inputs()), as_list(g.outputs()))
 
     def meaning(self, name: str, label: str, g: Graph, e: int) -> tuple[str, Any]:
+        if not self.no_errors:
+            return self.known_meaning(name, label, g, e)
+        try:
+            return self.known_meaning(name, label, g, e)
+        except ProgramError:
+            unknown = constant(label) is None and prim_name(label) is None       # what follow.py calls strange: a program that it gives is taken to end
+            return ('strange', 'strange' if unknown else label) if g.target(e) else ('del', 0)
+
+    def known_meaning(self, name: str, label: str, g: Graph, e: int) -> tuple[str, Any]:
         """What a box in the definition `name` is, as coding.py wants it."""
         size = len(g.source(e)), len(g.target(e))
         if label in self.defs:

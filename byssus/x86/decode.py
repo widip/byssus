@@ -14,7 +14,8 @@ from typing import Any, Iterable
 from ..loader import load
 from ..specialize import PRELUDE
 from ..numbers import signed
-from .registers import CARRY, CONDITIONS, FLAGS, MEM, REG, SUFFIX
+from .convention import SYSTEM
+from .registers import CONDITIONS, FLAGS, MEM, PARTS, REG, SUFFIX
 from .syntax import TEXT, AsmError, Text
 
 Operand = Any      # a register name, or an int
@@ -29,8 +30,22 @@ class Ins:
     box: str = ''
     outs: list[str] = field(default_factory=list)
     args: list[Operand] = field(default_factory=list)
-    unset: list[str] = field(default_factory=list)      # outs that the box leaves without a value
+    unset: list[str] = field(default_factory=list)      # outs that the box leaves without a value, and which of the flags
+    needs: list[str] = field(default_factory=list)      # which of the flags it reads
+    keeps: list[str] = field(default_factory=list)      # and which of them it leaves as they were
     target: int = -1            # the number of an instruction
+
+    def reads(self) -> list[str]:
+        """The registers it reads, and which of the flags. Of the wire with all of them, only those have to have a value."""
+        return [*(a for a in self.args if isinstance(a, str) and a != FLAGS), *self.needs]
+
+    def writes(self) -> list[str]:
+        """The registers it writes, and with the flags each of them."""
+        return [*self.outs, *PARTS] if FLAGS in self.outs else self.outs
+
+    def lost(self, unset: set[str]) -> set[str]:
+        """What has no value after it, if these had none before."""
+        return unset - set(self.writes()) | (set(self.unset) | unset & set(self.keeps) if self.kind == 'op' else set(self.writes()))
 
 
 @dataclass
@@ -40,6 +55,61 @@ class Box:
     outs: int
     unread: set[int]           # inputs that are only discarded
     unset: set[int]            # outputs without a value
+    lacks: list[str]           # the flags without a value, if it gives them
+    needs: list[str]           # the flags that it reads
+    keeps: list[str]           # and those that it leaves as they were
+
+
+def label(g: Graph, edges: Iterable[int]) -> str:
+    return str(g.edge_data(next(iter(edges))).value) if edges else ''
+
+
+def without(defs: dict[str, Graph], g: Graph, v: int, given: Any = 0) -> Any:
+    """What is known of a wire: 1 if it has no value, 0 if it has one, or a pair of those. `given` is that of the inputs."""
+    if v in g.inputs():
+        return given[g.inputs().index(v)] if given else 0
+    e = next(iter(g.in_edges(v)))
+    box, args = str(g.edge_data(e).value), [without(defs, g, w, given) for w in g.source(e)]
+    if box == 'x86_undefined':
+        return 1
+    if box == 'copy':
+        return args[0]
+    if box == 'cons':
+        return tuple(args)
+    if box in ('fst', 'snd'):
+        return args[0][box == 'snd'] if isinstance(args[0], tuple) else args[0]
+    if box.startswith(('x86_flags_', 'x86_only_', 'x86_no_', 'x86_keep_')):
+        h = defs[box]
+        return without(defs, h, h.outputs()[list(g.target(e)).index(v)], args)
+    return 0
+
+
+def lacking(found: Any) -> list[str]:
+    """The flags without a value, where that is known of their wire."""
+    parts = []
+    for name in PARTS:
+        last = name == PARTS[-1]
+        parts.append(found if last or not isinstance(found, tuple) else found[0])
+        found = found[1] if isinstance(found, tuple) else found
+    return [n for n, x in zip(PARTS, parts) if x == 1]
+
+
+def asked(defs: dict[str, Graph], g: Graph, v: int, path: str = '') -> set[str]:
+    """Which of the flags are read, from the wire that has them all on."""
+    found = set()
+    for e in g.out_edges(v):
+        box = str(g.edge_data(e).value)
+        if box == 'copy':
+            for w in g.target(e):
+                found |= asked(defs, g, w, path)
+        elif box in ('fst', 'snd'):
+            way = path + box[0]
+            at = ('f', 'sf', 'ssf', 'sss').index(way) if way in ('f', 'sf', 'ssf', 'sss') else -1
+            found |= {PARTS[at]} if at >= 0 else asked(defs, g, g.target(e)[0], way)
+        elif box.startswith(('x86_if_', 'x86.if_', 'ask.')):
+            h = defs[box]
+            found |= asked(defs, h, h.inputs()[0], path)
+    return found
 
 
 @lru_cache(None)
@@ -48,12 +118,14 @@ def table() -> dict[str, Box]:
     defs = load(os.path.join(PRELUDE, 'x86', 'vector', 'instructions.chyp')).defs           # which imports x86.chyp
     for name, g in defs.items():
         if name.startswith('x86.'):
-            def label(edges: Iterable[int]) -> str:
-                return str(g.edge_data(next(iter(edges))).value) if edges else ''
-            boxes[name[len('x86.'):]] = Box(
+            short = name[len('x86.'):]
+            boxes[short] = Box(
                 len(g.inputs()), len(g.outputs()),
-                {i for i, v in enumerate(g.inputs()) if label(g.out_edges(v)) == 'del'},
-                {i for i, v in enumerate(g.outputs()) if label(g.in_edges(v)) == 'x86_undefined'})
+                {i for i, v in enumerate(g.inputs()) if label(g, g.out_edges(v)) == 'del'},
+                {i for i, v in enumerate(g.outputs()) if label(g, g.in_edges(v)) == 'x86_undefined'},
+                lacking(without(defs, g, g.outputs()[-1])) if g.outputs() else [],
+                sorted(set().union(*(asked(defs, g, v) for v in g.inputs()))) if short.startswith(('if_', 'adc', 'sbb')) else [],
+                PARTS[1:2] if any(str(g.edge_data(e).value) == 'x86_keep_carry' for e in g.edges()) else [])
     return boxes
 
 
@@ -81,7 +153,7 @@ class Instruction:
         # an input that is not read may have no value, so a 0 goes in
         given = [0 if i in b.unread else a for i, a in enumerate(args)]
         assert len(args) == b.ins and len(outs) == b.outs, name
-        self.steps.append(Ins(self.line, 'op', 'x86.' + name, list(outs), given, [outs[i] for i in b.unset]))
+        self.steps.append(Ins(self.line, 'op', 'x86.' + name, list(outs), given, [*(outs[i] for i in b.unset), *(b.lacks if FLAGS in outs else [])], b.needs, b.keeps))
         return outs[0]
 
     def memory(self, box: str, *args: Operand, out: str = '') -> str:
@@ -126,14 +198,7 @@ class Instruction:
 
     def condition(self, c: str) -> str:
         """A wire that is 1 when the condition holds, or else 0."""
-        if self.k in self.src.reads:
-            return self.do('if_c' if CONDITIONS[c] == 'b' else 'if_nc', self.src.reads[self.k])
-        return self.do('if_' + CONDITIONS[c], *FLAGS)
-
-    def flags(self, box: str) -> tuple[str, list[str]]:
-        """The box that also gives the carry flag, if it is read, and the names of the flags it gives."""
-        carry = self.k in self.src.gives
-        return box + '.c' * carry, FLAGS + [CARRY] * carry
+        return self.do('if_' + CONDITIONS[c], FLAGS)
 
     def place(self, s: str) -> int:
         s = s[:-4] if s.endswith('@PLT') else s
@@ -163,9 +228,9 @@ class Instruction:
             to = self.place(a[0])
             self.do('push', 'rsp', TEXT + 4 * (self.k + 1), MEM, outs=('rsp', MEM))
             self.steps.append(Ins(line, 'call', target=to))
-            self.steps.append(Ins(line, 'forget', outs=FLAGS))
+            self.steps.append(Ins(line, 'forget', outs=[FLAGS]))
         elif name == 'syscall':
-            self.steps.append(Ins(line, 'syscall', args=['rax', 'rdi', 'rsi', 'rdx', MEM]))
+            self.steps.append(Ins(line, 'syscall', args=[*SYSTEM[:4], MEM]))
         elif name in ('ret', 'retq'):
             self.do('ret', 'rsp', outs=('rsp',))
             self.steps.append(Ins(line, 'ret'))
@@ -348,9 +413,8 @@ class Instruction:
 
     def change(self, box: str, bits: int, to: str, args: list[Operand]) -> None:
         """Use a box that also takes the destination, and gives its new value (and the flags)."""
-        box, flags = self.flags(box)
         b = table()[box]
-        flags = flags[:b.outs - 1]
+        flags = [FLAGS] * (b.outs - 1)
         if to[0] == '%':
             r = self.register(to)
             self.do(box, *args, r, outs=(r, *flags))
@@ -372,11 +436,12 @@ class Instruction:
         elif name == 'lea':
             self.change(box, bits, a[1], [self.address(a[0])])
         elif name in ('cmp', 'test'):
-            box, flags = self.flags(box)
-            self.do(box, self.get(a[0], bits), self.get(a[1], bits), outs=tuple(flags))
+            self.do(box, self.get(a[0], bits), self.get(a[1], bits), outs=(FLAGS,))
         elif name in ('xor', 'sub') and a[0] == a[1] and a[0][0] == '%':
-            box, flags = self.flags(box)
-            self.do(box, 0, 0, outs=(self.register(a[0]), *flags))     # a way to write 0, whatever was there
+            self.do(box, 0, 0, outs=(self.register(a[0]), FLAGS))     # a way to write 0, whatever was there
+        elif name in ('inc', 'dec'):
+            carry = self.k in self.src.keeps
+            self.change(box + '.c' * carry, bits, a[0], [FLAGS] * carry)
         elif name in ('shl', 'shr', 'sar'):
             by = self.get(a[0], 8) if len(a) > 1 else 1
             sure = isinstance(by, int) and by % (64 if bits == 64 else 32)
@@ -390,20 +455,16 @@ class Instruction:
             sure = isinstance(by, int) and by % bits
             self.change(box + ('' if sure else '.any'), bits, a[-1], [by, self.get(a[-2], bits)])
         elif name in ('adc', 'sbb'):
-            carry = self.src.reads.get(self.k)
-            if carry is None:
-                raise self.error('the carry flag comes from an instruction or a place in the code for which that is not supported')
             if bits < 32:
                 raise self.error(f'{name} of 8 and 16 bits is not supported')
             if name == 'sbb' and a[0] == a[1]:
-                box, flags = self.flags(box)
-                self.do(box, 0, carry, 0, outs=(self.register(a[0]), *flags))     # 0 or -1, whatever was there
+                self.do(box, 0, FLAGS, 0, outs=(self.register(a[0]), FLAGS))     # 0 or -1, whatever was there
             else:
-                self.change(box, bits, a[1], [self.get(a[0], bits), carry])
+                self.change(box, bits, a[1], [self.get(a[0], bits), FLAGS])
         elif name == 'bt':
             if bits < 32 or a[1][0] != '%' and a[0][0] != '$':
                 raise self.error('bt of 16 bits, or with a computed bit of memory, is not supported')
-            self.do(box, self.get(a[0], 8), self.get(a[1], bits), outs=(CARRY,))
+            self.do(box, self.get(a[0], 8), self.get(a[1], bits), outs=(FLAGS,))
         elif name in ('bts', 'btr', 'btc'):
             if a[-1][0] != '%' and a[0][0] != '$':
                 raise self.error(f'{name} with a computed bit of memory is not supported')
@@ -425,25 +486,27 @@ class Instruction:
         if name == 'div':
             if not self.cleared():
                 raise self.error('div is only supported after clearing edx')
-        self.do(box, self.get(by, SUFFIX[size]), 'rax', 'rdx', outs=('rax', 'rdx', *FLAGS))
+        self.do(box, self.get(by, SUFFIX[size]), 'rax', 'rdx', outs=('rax', 'rdx', FLAGS))
 
     def cleared(self) -> bool:
-        """Whether rdx is set to 0 before this instruction, with only moves to other registers in between."""
+        """Whether rdx is set to 0 before this instruction, and only instructions that leave it alone are in between."""
         labels = set(self.src.labels.values())
         for k in range(self.k - 1, -1, -1):
             if TEXT + 4 * (k + 1) in labels:
                 return False
-            _, name, a = self.src.code[k]
+            line, name, a = self.src.code[k]
             if name in ('xorl', 'xorq') and a in (['%edx', '%edx'], ['%rdx', '%rdx']) or name in ('movl', 'movq') and a in (['$0', '%edx'], ['$0', '%rdx']):
                 return True
-            if name not in ('movl', 'movq') or a[-1][0] != '%' or self.register(a[-1]) == 'rdx':
+            try:
+                steps = Instruction(self.src, k, line).read(name, a)
+            except AsmError:
+                return False
+            if any(s.kind != 'op' or 'rdx' in s.outs for s in steps):
                 return False
         return False
 
 
-SETS_CARRY = {'add', 'sub', 'neg', 'cmp', 'adc', 'sbb', 'bt', 'bts', 'btr', 'btc'}      # with .c, except bt
-NO_CARRY = {'and', 'or', 'xor', 'test'}                                           # these clear it
-NO_FLAGS = {'mov', 'lea', 'push', 'pop', 'not', 'inc', 'dec', 'bswap', 'xchg', 'nop', 'mulx', 'shlx', 'shrx', 'sarx', 'rorx'}      # these leave it
+SETS_CARRY = {'add', 'sub', 'neg', 'cmp', 'adc', 'sbb', 'bt', 'bts', 'btr', 'btc', 'and', 'or', 'xor', 'test', 'imul', 'mul'}
 BASES = {'adc', 'sbb', 'bt', 'mov', 'lea', 'push', 'pop', 'cmp', 'test', 'add', 'sub', 'and', 'or', 'xor', 'inc', 'dec', 'neg', 'not',
          'shl', 'shr', 'sar', 'rol', 'ror', 'shld', 'shrd', 'bts', 'btr', 'btc', 'bsf', 'bsr', 'popcnt',
          'andn', 'blsr', 'blsi', 'blsmsk', 'tzcnt', 'lzcnt', 'shlx', 'shrx', 'sarx', 'rorx', 'imul', 'mul', 'idiv', 'div'}
@@ -451,7 +514,7 @@ BASES = {'adc', 'sbb', 'bt', 'mov', 'lea', 'push', 'pop', 'cmp', 'test', 'add', 
 
 def plain(name: str) -> str:
     """An instruction's name without its size."""
-    return name[:-1] if name[-1] in SUFFIX and name[:-1] in BASES | NO_FLAGS else name
+    return name[:-1] if name[-1] in SUFFIX and name[:-1] in BASES else name
 
 
 class Source(Text):
@@ -459,34 +522,27 @@ class Source(Text):
 
     def __init__(self, text: str) -> None:
         super().__init__(text)
-        self.reads: dict[int, Operand] = {}          # an instruction that reads the carry flag -> CARRY, or 0 if that is known
-        self.gives: set[int] = set()                 # those that it comes from
-        self.carries()
+        self.keeps = {k for k, (_, name, _) in enumerate(self.code) if plain(name) in ('inc', 'dec') and self.carried(k)}
         self.ins = [self.attempt(k, *c) for k, c in enumerate(self.code)]
 
-    def carries(self) -> None:
-        """Find where the carry flag that an instruction reads comes from: from one just above it, without a label in between."""
-        labels = {(at - TEXT) // 4 for at in self.labels.values()}
-        for k, (_, name, _) in enumerate(self.code):
-            adds = plain(name) in ('adc', 'sbb')
-            if not adds and not any(name in (p + c, p + c + s) for p in ('j', 'set', 'cmov') for s in ('', 'l', 'q')
-                                    for c, same in CONDITIONS.items() if same in ('b', 'ae') and (s == '' or p == 'cmov')):
+    def carried(self, k: int) -> bool:
+        """Whether something after this inc or dec may read the carry flag, which these two leave as it was."""
+        seen, todo = set(), [k + 1]
+        while todo:
+            j = todo.pop()
+            if j in seen or not 0 <= j < len(self.code):
                 continue
-            j = k
-            while j and j not in labels:
-                j -= 1
-                last = plain(self.code[j][1])
-                if last in SETS_CARRY:
-                    if adds or last not in ('cmp', 'sub', 'neg'):       # after these, `below` compares two numbers
-                        self.reads[k] = CARRY
-                        self.gives.add(j)
-                    break
-                if last in NO_CARRY:
-                    if adds:
-                        self.reads[k] = 0
-                    break
-                if last not in NO_FLAGS and not last.startswith(('mov', 'set', 'cmov', 'nop')) and not (last[0] == 'j' and last[1:] in CONDITIONS):
-                    break
+            seen.add(j)
+            _, name, args = self.code[j]
+            base = plain(name)
+            cond = next((c for p in ('j', 'set', 'cmov') for c in (name[len(p):], name[len(p):-1]) if name.startswith(p) and c in CONDITIONS), '')
+            if base in ('adc', 'sbb') or cond and CONDITIONS[cond] in ('b', 'ae', 'be', 'a'):
+                return True
+            if name[0] == 'j' and args[:1] and args[0] in self.labels:
+                todo.append((self.labels[args[0]] - TEXT) // 4)
+            if base not in SETS_CARRY and name not in ('jmp', 'ret', 'retq', 'call', 'callq'):
+                todo.append(j + 1)
+        return False
 
     def attempt(self, k: int, line: int, name: str, args: list[str]) -> list[Ins]:
         """Mistakes only matter in code that the wanted function reaches."""

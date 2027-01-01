@@ -1,4 +1,5 @@
-"""Theories that must not meet: from what they say together x = y would follow."""
+"""Theories that must not meet. In arrays/jagged every value can be a number (0 + x = x for each x), and a picked row is "one after another" again.
+With "the value at a place" as a map, which algebra/sums has, a sequence could be read at itself, and x = y would likely follow, as it did once."""
 import functools
 import re
 from pathlib import Path
@@ -22,3 +23,9 @@ def test_no_theory_runs_any_program_and_erases_runs():
     files = ['.'.join(p.relative_to(ROOT).with_suffix('').parts) for p in ROOT.rglob('*.chyp') if 'tests' not in p.parts]
     runs, erases = having(files, 'core.programs'), having(files, 'unification.machine')
     assert runs and erases and not runs & erases
+
+
+def test_no_theory_has_sums_and_jagged_arrays():
+    files = ['.'.join(p.relative_to(ROOT).with_suffix('').parts) for p in ROOT.rglob('*.chyp') if 'tests' not in p.parts]
+    sums, jagged = having(files, 'algebra.sums'), having(files, 'arrays.jagged')
+    assert sums and jagged and not sums & jagged

@@ -1,0 +1,101 @@
+import primes.sieve.given
+
+# when(x, y, gcd(x, z), w) = when(x, y, gcd(y, z), w)
+rule put_in_first : copy * id * id * id ; id * sw * id * id ; id * id * gcd * id ; when
+  = id * copy * id * id ; id * id * gcd * id ; when
+
+# when(gcd(x, y), x, gcd(x, z), w) = when(gcd(x, y), x, gcd(gcd(x, y), z), w)
+rule divisor_known : copy * id * id * id ; id * sw * id * id ; gcd * copy * id * id ; id * id * gcd * id ; when
+  = copy * copy * id * id ; id * sw * id * id * id ; gcd * copy * id * id * id ; id * id * gcd * id * id ; id * id * gcd * id ; when
+
+# when(x, y, product(z, x), w) = when(x, y, product(z, y), w)
+rule product_known : copy * id * id * id ; id * sw[1, 2, 0] * id ; id * id * product * id ; when
+  = id * copy * id * id ; id * id * sw * id ; id * id * product * id ; when
+
+# when(x, y, gcd(v, product(x, z)), w) = when(x, y, gcd(v, product(y, z)), w)
+rule more_known : copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; id * id * id * product * id ; id * id * gcd * id ; when
+  = id * copy * id * id * id ; id * id * sw * id * id ; id * id * id * product * id ; id * id * gcd * id ; when
+
+# primorial(plus(n, one)) = when(factor(plus(n, one)), plus(n, one), product(plus(n, one), primorial(n)), primorial(n))
+rule primorial_cases : id * one ; plus ; primorial
+  = one * copy * one * one ; sw * id * id * id ; plus * copy * id * id ; id * id * sw * id ; factor * plus * copy * id ; id * id * id * sw ; id * id * plus * copy ; id * id * sw * id ; id * id * primorial * id * primorial ; id * id * sw * id ; id * id * product * id ; when
+
+# gcd(gcd(x, plus(y, one)), y) = one
+rule apart_next : id * one * copy ; id * sw * id ; id * plus * id ; gcd * id ; gcd
+  = one * del * del
+
+# when(gcd(x, plus(y, one)), x, gcd(x, y), one) = one
+rule apart_if : one * copy * one * copy ; sw[1, 4, 0, 3, 2] * id ; id * plus * id * copy * id ; id * id * sw * id * id ; gcd * id * id * gcd ; id * id * sw ; when
+  = one * del * del
+
+# when(factor(plus(m, one)), plus(m, one), gcd(plus(m, one), factorial(m)), one) = one
+rule factorial_apart : one * one * copy * one * one ; sw[2, 0, 1] * sw * id ; plus * id * id * copy * id ; id * sw[2, 0, 1] * id * id ; factor * plus * id * copy * id ; id * id * sw * id * id ; id * id * plus * factorial * id ; id * id * gcd * id ; when
+  = one * del
+
+# when(gcd(x, y), x, gcd(product(z, x), product(z, y)), w) = when(gcd(x, y), x, product(z, x), w)
+rule inside_times : copy * copy * copy * id ; id * sw * sw[1, 2, 0] * id ; gcd * copy * id * product * id ; id * id * sw * id * id ; id * id * product * id * id ; id * id * gcd * id ; when
+  = copy * id * id * id ; id * sw * id * id ; gcd * copy * id * id ; id * id * sw * id ; id * id * product * id ; when
+
+# when(gcd(x, y), x, gcd(x, product(z, y)), w) = when(gcd(x, y), x, x, w)
+rule inside_more : copy * copy * id * id ; id * sw * sw * id ; gcd * copy * product * id ; id * id * gcd * id ; when
+  = id * sw * id ; copy * del * id * id ; id * sw * id ; gcd * copy * id ; when
+
+# gcd(primorial(plus(n, one)), factorial(plus(n, one))) = when(factor(plus(n, one)), plus(n, one), gcd(product(plus(n, one), primorial(n)), product(plus(n, one), factorial(n))), gcd(primorial(n), product(plus(n, one), factorial(n))))
+rule inside_choice : one * copy * one ; sw * id * id ; plus * plus ; primorial * factorial ; gcd
+  = one * one * copy * one * one * one ; sw[2, 0, 1] * sw[1, 2, 0] * id ; plus * id * id * id * copy * id ; id * sw[3, 0, 1, 2] * sw ; factor * plus * id * id * id * copy ; id * id * sw[3, 0, 1, 2] * id ; id * id * plus * id * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * id * primorial * id * id * copy ; id * id * id * id * sw[2, 0, 1] * id ; id * id * product * plus * id * copy ; id * id * id * id * sw * id ; id * id * id * id * factorial * id * copy ; id * id * id * id * id * sw * id ; id * id * id * product * primorial * id * copy ; id * id * id * id * id * sw * id ; id * id * gcd * id * plus * factorial ; id * id * id * id * product ; id * id * id * gcd ; when
+
+# when(gcd(primorial(n), factorial(n)), primorial(n), gcd(primorial(plus(n, one)), factorial(plus(n, one))), w) = when(gcd(primorial(n), factorial(n)), primorial(n), primorial(plus(n, one)), w)
+rule inside_grows : one * copy * one * id ; sw * id * id * id ; primorial * id * copy * id * id ; id * sw * id * id * id ; id * factorial * id * copy * id * id ; id * id * sw * id * id * id ; gcd * primorial * id * copy * id * id ; id * id * sw * id * id * id ; id * id * plus * plus * id ; id * id * primorial * factorial * id ; id * id * gcd * id ; when
+  = copy * one * id ; primorial * copy * id * id ; id * factorial * copy * id * id ; gcd * primorial * plus * id ; id * id * primorial * id ; when
+
+# when(gcd(primorial(n), factorial(n)), primorial(n), when(gcd(primorial(plus(n, one)), factorial(plus(n, one))), primorial(plus(n, one)), y, z), w) = when(gcd(primorial(n), factorial(n)), primorial(n), y, w)
+rule inside_ask : one * one * one * copy * id * id * id ; id * id * sw * id * id * id * id ; id * id * primorial * id * copy * id * id * id ; id * id * id * sw * id * id * id * id ; id * id * id * factorial * id * copy * id * id * id ; id * id * id * id * sw[2, 1, 0] * id * id * id ; id * id * gcd * copy * primorial * id * id * id * id ; sw[3, 0, 2, 1] * sw * id * id * id * id ; plus * id * id * id * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id * id * id ; primorial * id * plus * id * plus * id * id * id ; id * id * factorial * id * primorial * id * id * id ; sw * id * id * id * id * id * id ; id * gcd * id * id * id * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = id * sw * id ; copy * del * id * id ; primorial * copy * id * id ; id * factorial * primorial * id * id ; gcd * id * id * id ; when
+
+# when(at(in_factorial, n), one, x, w) = when(gcd(primorial(n), factorial(n)), primorial(n), x, w)
+rule inside_asked : in_factorial * id * one * id * id ; at * id * id * id ; when
+  = copy * id * id ; primorial * copy * id * id ; id * factorial * primorial * id * id ; gcd * id * id * id ; when
+
+# at(in_factorial, one) = one
+rule in_factorial_first : in_factorial * one ; at
+  = one
+
+# when(at(in_factorial, n), one, at(in_factorial, plus(n, one)), w) = when(at(in_factorial, n), one, one, w)
+rule in_factorial_step : in_factorial * one * copy * in_factorial * one * id ; id * sw * sw * id * id ; at * id * id * plus * id ; id * id * at * id ; when
+  = in_factorial * id * one * one * id ; at * id * id * id ; when
+
+# at(in_factorial, last(in_factorial, one)) = one
+rule in_factorial_last : in_factorial * in_factorial * one ; id * last ; at
+  = one
+
+# at(in_factorial, plus(last(in_factorial, one), one)) = one
+rule in_factorial_next : in_factorial * in_factorial * one * one ; id * last * id ; id * plus ; at
+  = one
+
+# at(in_factorial, n) = one
+rule in_factorial_all : in_factorial * id ; at
+  = one * del
+
+# when(gcd(primorial(n), factorial(n)), primorial(n), x, w) = x
+rule inside_known : copy * id * id ; primorial * copy * id * id ; id * factorial * primorial * id * id ; gcd * id * id * id ; when
+  = del * id * del
+
+# gcd(primorial(n), factorial(n)) = primorial(n)
+rule primorial_inside : copy ; primorial * factorial ; gcd
+  = primorial
+
+# when(factor(plus(n, one)), plus(n, one), gcd(plus(n, one), primorial(n)), one) = one
+rule prime_apart : one * one * copy * one * one ; sw[2, 0, 1] * sw * id ; plus * id * id * copy * id ; id * sw[2, 0, 1] * id * id ; factor * plus * id * copy * id ; id * id * sw * id * id ; id * id * plus * primorial * id ; id * id * gcd * id ; when
+  = one * del
+
+# when(factor(plus(n, one)), plus(n, one), when(gcd(plus(n, one), primorial(n)), one, x, y), x) = x
+rule apart_ask_one : one * one * copy * one * one * copy * id ; sw[2, 0, 1] * sw * id * id * sw ; plus * id * id * copy * id * id * id * id ; id * sw[2, 0, 1] * id * id * id * id * id ; factor * plus * id * copy * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * id * plus * primorial * id * id * id * id ; id * id * gcd * id * id * id * id ; id * id * when * id ; when
+  = del * id * del
+
+# when(factor(plus(n, one)), plus(n, one), when(gcd(plus(n, one), primorial(n)), one, x, y), w) = when(factor(plus(n, one)), plus(n, one), x, w)
+rule apart_ask : one * one * copy * one * one * id * id * id ; sw[2, 0, 1] * sw * id * id * id * id ; plus * id * id * copy * id * id * id * id ; id * sw[2, 0, 1] * id * id * id * id * id ; factor * plus * id * copy * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * id * plus * primorial * id * id * id * id ; id * id * gcd * id * id * id * id ; id * id * when * id ; when
+  = id * sw * id ; one * copy * del * one * id * id ; sw * id * id * id * id ; plus * plus * id * id ; factor * id * id * id ; when
+
+# totient(primorial(plus(n, one))) = when(factor(plus(n, one)), plus(n, one), product(totient(plus(n, one)), totient(primorial(n))), totient(primorial(n)))
+rule totient_next : id * one ; plus ; primorial ; totient
+  = one * one * copy * one ; sw[2, 0, 1] * sw ; plus * id * id * copy ; id * sw[2, 0, 1] * id ; factor * plus * id * copy ; id * id * sw * id ; id * id * plus * copy ; id * id * totient * primorial * primorial ; id * id * id * totient * totient ; id * id * product * id ; when

@@ -1,0 +1,37 @@
+# 0 = 1, native only (trial 5): `r` runs a program on one side only, and the program comes inside a pair. A rule with one input is tried with `stop` itself, never with a pair (stop . x), so nobody runs it.
+import lib.laws
+import lib.list
+import lib.run
+gen climb : 1 -> 1
+gen quote.climb : 0 -> 1
+def climb = climb ; id * n.1 ; add
+rule r : copy ; fst * snd ; run ; copy ; eq = del ; n.1
+rule run_climb : quote.climb * id ; run = climb
+rule copy_q : quote.climb ; copy = quote.climb * quote.climb
+rule del_q : quote.climb ; del = id0
+rule copy_climb : climb ; copy = copy ; climb * climb
+rule minus_itself : copy ; sub = del ; n.0
+rule next_minus : copy ; (id * n.1 ; add) * id ; sub = del ; n.1
+rule same_eq : copy ; eq = del ; n.1
+rule del_one : n.1 ; del = id0
+rule drop_cons : cons ; del = del * del
+rewrite inside : quote.climb * id ; cons ; copy ; fst * snd ; run
+  = quote.climb * id ; copy * copy ; id * sw * id ; cons * cons ; fst * snd ; run by copy_cons
+  = quote.climb * id ; run by simp(+nodefs, fst_cons, snd_cons, copy_q, del_q, copy_del_l, copy_del_r)
+  = climb by run_climb
+rewrite drop_climb : climb ; del
+  = climb ; n.1 * id ; del * del by -del_one
+  = climb ; copy ; eq ; del by -same_eq
+  = quote.climb * id ; cons ; copy ; fst * snd ; run ; copy ; eq ; del by -inside
+  = quote.climb * id ; cons ; del ; n.1 ; del by r
+  = quote.climb * id ; del * del ; n.1 ; del by drop_cons
+  = del ; n.1 ; del by del_q
+  = del by del_one
+rewrite zero_is_one : del ; n.0
+  = climb ; del ; n.0 by -drop_climb
+  = climb ; copy ; sub by -minus_itself
+  = copy ; climb * climb ; sub by copy_climb
+  = copy ; climb * climb ; (id * n.1 ; add) * id ; sub by climb_def
+  = climb ; copy ; (id * n.1 ; add) * id ; sub by -copy_climb
+  = climb ; del ; n.1 by next_minus
+  = del ; n.1 by drop_climb

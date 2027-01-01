@@ -4,10 +4,11 @@ import shutil
 
 import pytest
 
-from byssus.check import BEYOND, EDGES, check_file
+from byssus.check import check_file
 from byssus.cli import main
 from byssus.specialize import PRELUDE
 from test_o3_rules import rules
+from edges import BEYOND, EDGES
 
 # x & x = x, of 2^63, which no register holds
 WORD = """import lib.laws

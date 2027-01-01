@@ -12,8 +12,9 @@ from ..partly import pairs_at
 from ..shapes import ANY_SHAPE, kinds, rows
 from . import holding, layout, placing
 from .execute import SYSCALLS
+from .convention import ARGUMENTS, SYSTEM
 from .native import ARGS, NOT_EQUAL, PAIR, RESULTS, TOO_BIG, TOO_DEEP, Compiler, Function, TooMany, pair_count
-from .moves import NEVER, PARTS, REST, SPANS, WORD, gives_rest
+from .moves import HIGH, NEVER, PARTS, REST, SPANS, WORD, gives_rest, left_over
 from .lines import NAMES, NONE_WIDE, REGISTER, REGISTERS as POOL, SLOT, WIDE, name, shown, text
 from .lines import moved as at_once
 from .pieces import ADDRESSES, DEVICES, LINUX_CALLS, PLACES, SHORT, Held, Hints, Piece, outside
@@ -21,15 +22,15 @@ from .plan import after_each
 from .select import Block, Op, Operand, Var, block, stores, variables
 
 TROUBLE = 'rdx'
+GIVEN, TO_LINUX = (as_list(REGISTER[r] for r in rs) for rs in (ARGS, SYSTEM))          # for placing.py: where the inputs of a call go
 ORDER = as_list(range(1, len(POOL) + 1))         # in which registers are taken
-NEW_ROWS = tuple('heap.array.' + n for n in ('store', 'store.over', 'store.parts', 'scan', 'scan.over', 'outer', 'matmul', 'of'))     # they give a row that nobody else has
-GIVES = ['rdi', 'rsi', 'rdx', 'rcx', 'r8', 'r9']         # and has its inputs here
+NEW_ROWS = tuple('heap.array.' + n for n in ('store', 'store.over', 'store.parts', 'scan', 'scan.over', 'outer', 'rows', 'matmul', 'of'))     # they give a row that nobody else has
 VECTORS = ('x86.movdqu.load', 'x86.movdqu.load.at', 'x86.pcmpeqb.x', 'x86.por.x', 'x86.pand.x')      # those that give 16 bytes
 # 32 bytes, for the boxes of x86/vector/broad.chyp. `where` has the name of the lower half, and the text the name of the whole
 BROAD = ('x86.vmovdqu.load', 'x86.vmovdqu.load.at', 'x86.vpcmpeqb.load.at', 'x86.vpor.load.at', 'x86.vpcmpeqb.y', 'x86.vpor.y', 'x86.vpand.y',
          'x86.vpshufb.y', 'x86.vpsrlw.four.y')
 
-OTHER = {'e': 'ne', 'ne': 'e', 'l': 'ge', 'g': 'le'}             # the opposite of a condition
+OTHER = {'e': 'ne', 'ne': 'e', 'l': 'ge', 'ge': 'l', 'g': 'le', 'le': 'g'}             # the opposite of a condition
 SETS_ONE = 0                                     # for placing.py: it changes one register and the flags. 3 if it may change more
 PLAIN = ('movq', 'leaq', 'addq', 'subq', 'imulq', 'andq', 'orq', 'xorq')       # they only change the register that they name last
 
@@ -242,7 +243,17 @@ class Writer:
 
     def steps_of(self, ops: list[Op]) -> Any:
         """The steps of a piece as holding.py takes them, to see in which range a number is."""
-        return as_list((numbers(op.outs), (self.kind_of(op), given(op.args))) for op in ops)
+        made = {v: op for op in ops for v in op.outs[op.box == HIGH:]}          # not the lower half
+
+        def look(o: Any) -> Any:
+            op = made.get(o) if isinstance(o, Var) else None
+            return (op.box, op.args) if op else o
+
+        def what(op: Op) -> tuple[int, Any]:
+            if op.box == 'x86.subq' and (d := left_over(look, op.outs[0])):
+                return 6, given((op.args[1], d))
+            return self.kind_of(op), given(op.args)
+        return as_list((numbers(op.outs), what(op)) for op in ops)
 
     def kind_of(self, op: Op) -> int:
         if op.box.startswith('call.') and (f := self.called(op)) and gives_rest(f.first) and self.c.library(REST):
@@ -614,22 +625,24 @@ class Writer:
             self.no_vectors(b, box, later - set(op.outs))
             label = box.split('.', 1)[1]
             if label in self.c.wipes:            # a small one, and it is known which registers it uses
-                return 'small', args[:len(ARGS)], [], as_list(REGISTER[r] for r in POOL if r in self.c.wipes[label])
-            return 'call', args[:len(ARGS)], real, int(box.startswith('checked.'))
+                return 'small', args[:len(ARGS)], [], (GIVEN, as_list(REGISTER[r] for r in POOL if r in self.c.wipes[label]))
+            return 'call', args[:len(ARGS)], real, (GIVEN, int(box.startswith('checked.')))
         args = list(map(operand, op.args))
         if box in ('syscall.write', 'syscall.read'):
-            return 'sys', [('n', call_number(box.split('.')[1])), *args[:3]], op.outs[:1], 0
+            return 'sys', [('n', call_number(box.split('.')[1])), *args[:3]], op.outs[:1], TO_LINUX
         if box in LINUX_CALLS:
-            return 'sys', [('n', LINUX_CALLS[box]), *args[:-1]], op.outs[:1], 0
+            return 'sys', [('n', LINUX_CALLS[box]), *args[:-1]], op.outs[:1], TO_LINUX
         if outside(box):
-            if len(args) - 1 > len(GIVES):
-                raise Unsupported(f'{box} has more than {len(GIVES)} inputs, which is not supported yet')
+            if len(args) - 1 > len(ARGUMENTS):
+                raise Unsupported(f'{box} has more than {len(ARGUMENTS)} inputs, which is not supported yet')
             self.no_vectors(b, box, later)
-            return 'lib', args[:-1], op.outs[:1], 0
+            return 'lib', args[:-1], op.outs[:1], GIVEN
         if box in DEVICES:
             return 'dev', args[:len(DEVICES[box])], op.outs[:1] if box == 'x86.inb' else [], as_list(map(REGISTER.get, DEVICES[box]))
         if box in ('x86.cqto', 'x86.idivq'):
             return 'signs' if box == 'x86.cqto' else 'divides', args, op.outs, 0
+        if box == HIGH:                          # the upper half goes to rdx, and the lower one, which nobody needs, to rax
+            return 'mul', args, op.outs[1:2], REGISTER['rdx']
         if box == 'heap':
             return 'none', [], [], 0             # it is always there
         if box in PLACES or box.startswith(ADDRESSES):
@@ -689,8 +702,8 @@ class Writer:
             self.put({'x86.outb': 'outb %al, %dx', 'x86.outw': 'outw %ax, %dx', 'x86.inb': 'inb %dx, %al', 'x86.cli': 'cli'}[box])
         elif box == 'x86.cqto':
             self.put('cqto')
-        elif box == 'x86.idivq':
-            self.put(f'idivq {name(on)}')
+        elif box in ('x86.idivq', HIGH):
+            self.put(f'{first} {name(on)}')
         elif box in PLACES or box.startswith(ADDRESSES):
             self.put(f'leaq {PLACES.get(box) or self.c.address(box)}(%rip), {out}')
         elif box in ('x86.vpmovmskb.y', 'x86.pmovmskb.x'):

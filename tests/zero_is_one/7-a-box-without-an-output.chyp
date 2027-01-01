@@ -1,0 +1,26 @@
+# 0 = 1, and `byssus check` must refuse it. `climb` never ends, `sink` runs it and gives nothing, and `wrapped` has a `sink`, but no `del`.
+# So one only sees that `wrapped` may never end by looking at a box without an output.
+import lib.laws
+gen climb : 1 -> 1
+gen sink : 1 -> 0
+gen wrapped : 1 -> 1
+def climb = climb ; id * n.1 ; add
+def sink = climb ; del
+def wrapped = copy ; sink * id
+rule copy_climb : climb ; copy = copy ; climb * climb
+rule minus_itself : copy ; sub = del ; n.0
+rule next_minus : copy ; (id * n.1 ; add) * id ; sub = del ; n.1
+rule drop_wrapped : wrapped ; del = del
+rewrite drop_climb : climb ; del
+  = copy ; climb * id ; del * del by -copy_del_r
+  = copy ; sink * id ; del by -sink_def
+  = wrapped ; del by -wrapped_def
+  = del by drop_wrapped
+rewrite zero_is_one : del ; n.0
+  = climb ; del ; n.0 by -drop_climb
+  = climb ; copy ; sub by -minus_itself
+  = copy ; climb * climb ; sub by copy_climb
+  = copy ; climb * climb ; (id * n.1 ; add) * id ; sub by climb_def
+  = climb ; copy ; (id * n.1 ; add) * id ; sub by -copy_climb
+  = climb ; del ; n.1 by next_minus
+  = del ; n.1 by drop_climb

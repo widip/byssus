@@ -19,7 +19,7 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`ternary_large`](ternary_large.chyp) | the ternary Goldbach conjecture for large numbers, given Platt's check (Vinogradov without a bound, Helfgott from 10^27) | 3 | proved | none | yes |
 | [`weight_size`](weight_size.chyp) | the von Mangoldt weight is close to 1/(n log n) | 3 | proved | none | none named |
 
-## The original source was only read through a summary (10)
+## The original source was only read through a summary (11)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
@@ -29,12 +29,13 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`goldbach_beyond`](goldbach_beyond.chyp) | Goldbach's conjecture above 4 * 10^18. Nobody has proved it. This is all of the conjecture that is still open | 1 | believed | none | none named |
 | [`goldbach_checked`](goldbach_checked.chyp) | Goldbach's conjecture holds up to 4 * 10^18. This is a computation | 2 | proved | none | none named |
 | [`inductive_semirings`](inductive_semirings.chyp) | tables of weights from 0 to infinity are a symmetric inductive *-semiring | 6 | proved | none | none named |
+| [`mertens`](mertens.chyp) | Mertens's second theorem, with numbers | 2 | proved | none | none named |
 | [`occurs_check`](occurs_check.chyp) | the occurs check | 1 | proved | yes: `unification/filling`, about 100 steps, in `known/` of the proofs download | yes |
 | [`presburger`](presburger.chyp) | Presburger's theorem (the arithmetic of whole numbers with sums and order, without products) | 14 | proved | yes, of all of them, from three laws and those of adding and taking away: `unification/order`, 152 steps, in `known/` of the proofs download | none named |
 | [`solved_form`](solved_form.chyp) | a solution goes through the equations that it solves | 1 | proved | yes: `unification/filling`, about 100 steps, in `known/` of the proofs download | yes |
 | [`unification`](unification.chyp) | the unification theorem | 2 | proved | none | yes |
 
-## Nobody has read the original source for this (89)
+## Nobody has read the original source for this (92)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
@@ -98,7 +99,10 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`poincare_moments`](poincare_moments.chyp) | from the unfolded series: the Poincare map is almost an isometry and its translates spread (in Theorem B of the proof of the Riemann hypothesis) | 4 | proved | none | yes |
 | [`poincare_series`](poincare_series.chyp) | the Poincare series unfold, bad types are rare, and the target is not too large (in Theorem B of the proof of the Riemann hypothesis) | 3 | proved | none | yes |
 | [`polynomials`](polynomials.chyp) | polynomials that are equal have equal values | 24 | proved | yes: `numbers/bezout`, `numbers/powers` and `primes/perfect` in `known/` of the proofs download | yes |
+| [`prime_count`](prime_count.chyp) | Chebyshev's lower bound for the number of primes up to n | 3 | proved | none | yes |
+| [`prime_reciprocals`](prime_reciprocals.chyp) | the sum of 1/p over all primes p is infinite | 3 | proved | none | yes |
 | [`prime_sums`](prime_sums.chyp) | sums over finite sets of primes (in the proof of the Riemann hypothesis, for good twists) | 2 | proved | none | yes |
+| [`primitive_root`](primitive_root.chyp) | every prime has a primitive root | 2 | proved | none | yes |
 | [`product_formula`](product_formula.chyp) | the product formula, as a bound | 1 | proved | none | yes |
 | [`program_operations`](program_operations.chyp) | programs can be put together by a program | 9 | proved | none | yes |
 | [`quadratic_reciprocity`](quadratic_reciprocity.chyp) | quadratic reciprocity, where one prime is 1 modulo 4 | 1 | proved | none | yes |
@@ -135,7 +139,7 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`basic_programs`](basic_programs.chyp) | some functions are computable | 4 | proved | none | yes |
 | [`common_divisor`](common_divisor.chyp) | the step of Euclid's algorithm | 2 | proved | none | yes |
 | [`even_or_odd`](even_or_odd.chyp) | every number is even or odd | 1 | proved | none | yes |
-| [`function_of_choice`](function_of_choice.chyp) | a function of a choice is a choice of its values | 38 | proved | none | yes |
+| [`function_of_choice`](function_of_choice.chyp) | a function of a choice is a choice of its values | 45 | proved | none | yes |
 | [`greatest`](greatest.chyp) | the greater of two numbers | 8 | proved | none | yes |
 | [`induction`](induction.chyp) | induction over the numbers 1, 2, 3 ... | 2 | proved | none | yes |
 | [`least_number`](least_number.chyp) | every set of numbers 0, 1, 2 ... that has a member has a least one | 4 | proved | none | yes |
@@ -144,11 +148,11 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`order_total`](order_total.chyp) | the order of the numbers is total | 1 | proved | none | yes |
 | [`positive_numbers`](positive_numbers.chyp) | laws of sums, products and powers of the numbers 1, 2, 3 ... | 11 | proved | none | yes |
 | [`powers_of_two`](powers_of_two.chyp) | 2^(m + n) = 2^m 2^n | 1 | proved | none | yes |
+| [`prime_list`](prime_list.chyp) | every number above 1 is the product of a list of primes | 3 | proved | none | yes |
 | [`prime_power`](prime_power.chyp) | a divisor of p^(k + 1) that doesn't divide p^k is p^(k + 1) | 1 | proved | none | yes |
 | [`primorial`](primorial.chyp) | the product of the primes up to n is less than 4^n | 3 | proved | none | yes |
 | [`program_control`](program_control.chyp) | programs with a choice and programs that repeat can be made by a program | 6 | proved | none | yes |
 | [`real_numbers`](real_numbers.chyp) | there are the real numbers, and exp and log on them | 12 | proved | none | yes |
-| [`real_order`](real_order.chyp) | the real numbers are an ordered field | 15 | proved | none | yes |
 | [`smallest_factor`](smallest_factor.chyp) | the smallest prime factor | 3 | proved | none | yes |
 | [`square_part`](square_part.chyp) | every number is a square times a number without square factors, in only one way | 3 | proved | none | yes |
 | [`subtraction`](subtraction.chyp) | a difference | 1 | proved | none | yes |
@@ -156,4 +160,4 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`totient_bound`](totient_bound.chyp) | totient(n) is less than n, and it is n - 1 only for a prime | 2 | proved | none | yes |
 | [`whole_numbers`](whole_numbers.chyp) | the whole numbers are a ring | 6 | proved | none | yes |
 
-132 files with 677 rules. 13 have a proof of ours, at least in part.
+136 files with 682 rules. 13 have a proof of ours, at least in part.

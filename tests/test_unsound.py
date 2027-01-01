@@ -25,8 +25,8 @@ def test_every_step_of_x_is_y_holds():
     assert '13 of 13 proofs hold' in check('unsound/x_is_y.chyp').stdout
 
 
-def test_one_of_the_fifteen_is_refused():
-    assert len(PROOFS) == 15 and REFUSED in PROOFS
+def test_one_of_the_sixteen_is_refused():
+    assert len(PROOFS) == 16 and REFUSED in PROOFS
 
 
 @pytest.mark.parametrize('name', PROOFS)

@@ -1,20 +1,15 @@
 # The flags of the x86-64 processor, and the conditions that are read off them.
 # (Intel's manual, volume 1: 3.4.3 EFLAGS Register, and appendix B, condition codes.)
 #
-# The processor has a bit for each flag. Here the flags are the two numbers fa and fb that they
-# compare. fo says whether "less" and "below" can be read off them, or only "equal". The
-# sign of the result is that of the number fs. So the zero, sign, carry and overflow flags are only
-# known by way of the conditions below. There is no parity flag.
+# The flags are one wire, (overflow . (carry . (zero . sign))), and lib/machine/flags.chyp makes them, for words of any size. This file is the layer
+# of x86-64: with which size each instruction asks for them, which ones it leaves without a value, and what each condition reads. There is no parity flag.
 #
-# The carry flag also has a wire of its own, fc, for the code that reads it: adc, sbb, and jc or setc after a
-# sum. The instructions that give it have .c at the end of their names; `byssus` draws those where the
-# carry is read, and the ones without it everywhere else.
+# What the conditions mean after each kind of instruction is in laws.chyp in this folder: after a comparison, x86_if_l is x86_less.
 import lib.x86.registers.parts
+import lib.machine.flags
 
-# --- what has no value (`byssus asm` refuses code that uses it), and a value that is
-# only good if another one has a value: that one, value -> value
+# --- what has no value (`byssus asm` refuses code that uses it)
 def x86_undefined = n.0
-def x86_if_set = del * id
 
 # --- comparisons, giving 0 or 1
 def x86_equal = eq
@@ -27,36 +22,86 @@ def x86_equal32 = x86_low32 * x86_low32 ; x86_equal
 def x86_less32  = x86_low32 * x86_low32 ; x86_less
 def x86_below32 = x86_zero32 * x86_zero32 ; x86_below
 
-# --- result -> result and flags
-# all of them: the result compared with 0
-let whole   = copy ; id * copy ; id * id * n.0 * n.0 * id
-# only "equal" and "sign"
-let partly  = copy ; id * copy ; id * id * n.0 * x86_undefined * id
-let nothing = x86_undefined * x86_undefined * x86_undefined * x86_undefined
-let noflags = id * nothing
-# --- result, flags, destination -> new destination, flags
-let write_b = sw[5, 0, 1, 2, 3, 4] ; (set_b) * id * id * id * id
-let write_w = sw[5, 0, 1, 2, 3, 4] ; (set_w) * id * id * id * id
-let write_l = sw[5, 0, 1, 2, 3, 4] ; (set_l) * id * id * id * id
-let write_q = sw[5, 0, 1, 2, 3, 4] ; (set_q) * id * id * id * id
+# ------------------------------------------------------------ the flags that an instruction gives
+# --- of a + b and a - b, where the numbers have that size
+def x86_flags_add8 = n.8 * id * id ; add.flags ; del * id
+def x86_flags_add16 = n.16 * id * id ; add.flags ; del * id
+def x86_flags_add32 = n.32 * id * id ; add.flags ; del * id
+def x86_flags_add64 = n.64 * id * id ; add.flags ; del * id
+def x86_flags_sub8 = n.8 * id * id ; sub.flags ; del * id
+def x86_flags_sub16 = n.16 * id * id ; sub.flags ; del * id
+def x86_flags_sub32 = n.32 * id * id ; sub.flags ; del * id
+def x86_flags_sub64 = n.64 * id * id ; sub.flags ; del * id
+# --- of a + b + c and a - b - c. The carry that comes in is one bit
+def x86_bit = id * n.2 ; mod
+def x86_flags_adc32 = n.32 * id * id * x86_bit ; adc.flags ; del * id
+def x86_flags_adc64 = n.64 * id * id * x86_bit ; adc.flags ; del * id
+def x86_flags_sbb32 = n.32 * id * id * x86_bit ; sbb.flags ; del * id
+def x86_flags_sbb64 = n.64 * id * id * x86_bit ; sbb.flags ; del * id
+# --- of an answer that never overflows
+def x86_flags_same8 = n.8 * id ; same.flags ; del * id
+def x86_flags_same16 = n.16 * id ; same.flags ; del * id
+def x86_flags_same32 = n.32 * id ; same.flags ; del * id
+def x86_flags_same64 = n.64 * id ; same.flags ; del * id
+# --- some of them have no value: flags -> flags
+let flag.four = id * id * cons ; id * cons ; cons
+def x86_only_zero_sign = snd ; snd ; x86_undefined * x86_undefined * id ; id * cons ; cons
+def x86_no_carry = copy ; fst * (snd ; snd) ; id * x86_undefined * id ; id * cons ; cons
+# only the carry is that of the old flags: new, old -> flags
+def x86_keep_carry = copy * (snd ; fst) ; fst * (snd ; snd) * id ; id * sw ; id * cons ; cons
+# --- of an answer, after a shift
+def x86_flags_shift8 = x86_flags_same8 ; x86_only_zero_sign
+def x86_flags_shift16 = x86_flags_same16 ; x86_only_zero_sign
+def x86_flags_shift32 = x86_flags_same32 ; x86_only_zero_sign
+def x86_flags_shift64 = x86_flags_same64 ; x86_only_zero_sign
+# --- of a * b: overflow and carry both say whether it did not fit
+def x86_flags_mul8 = n.8 * mul ; flag.over ; del * copy ; id * id * x86_undefined * x86_undefined ; flag.four
+def x86_flags_mul16 = n.16 * mul ; flag.over ; del * copy ; id * id * x86_undefined * x86_undefined ; flag.four
+def x86_flags_mul32 = n.32 * mul ; flag.over ; del * copy ; id * id * x86_undefined * x86_undefined ; flag.four
+def x86_flags_mul64 = n.64 * mul ; flag.over ; del * copy ; id * id * x86_undefined * x86_undefined ; flag.four
+# --- a bit -> flags with that carry, and a number -> flags that say whether it is 0
+def x86_flags_bit = x86_undefined * id * x86_undefined * x86_undefined ; flag.four
+def x86_flags_zero = id * n.0 ; eq ; x86_undefined * x86_undefined * id * x86_undefined ; flag.four
 
-# --- conditions: fa, fb, fo, fs -> 1 or 0. The letters are those after j, set and cmov
-# needs fo, though not its value
-let ordered = id * (sw ; x86_if_set) * del
-def x86.if_e = id * id * del * del ; x86_equal
-def x86.if_ne = id * id * del * del ; x86_equal ; x86_not
-def x86.if_s = del * del * del * id ; id * n.0 ; x86_less
-def x86.if_ns = del * del * del * id ; id * n.0 ; x86_less ; x86_not
+# ------------------------------------------------------------ in the instructions
+let noflags = id * x86_undefined
+let flags.two = copy * copy ; id * sw * id
+let flags.three = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]
+# --- result, flags, destination -> new destination, flags
+let write_b = sw[2, 0, 1] ; set_b * id
+let write_w = sw[2, 0, 1] ; set_w * id
+let write_l = sw[2, 0, 1] ; set_l * id
+let write_q = sw[2, 0, 1] ; set_q * id
+
+# ------------------------------------------------------------ the conditions: flags -> 1 or 0. The letters are those after j, set and cmov
+def x86_if_e = ask.zero
+def x86_if_ne = ask.zero ; x86_not
+def x86_if_s = ask.minus
+def x86_if_ns = ask.minus ; x86_not
+def x86_if_o = ask.over
+def x86_if_no = ask.over ; x86_not
 # with a sign
-def x86.if_l = ordered ; x86_less
-def x86.if_ge = ordered ; x86_less ; x86_not
-def x86.if_g = ordered ; sw ; x86_less
-def x86.if_le = ordered ; sw ; x86_less ; x86_not
-# without a sign
-def x86.if_b = ordered ; x86_below
-def x86.if_ae = ordered ; x86_below ; x86_not
-def x86.if_a = ordered ; sw ; x86_below
-def x86.if_be = ordered ; sw ; x86_below ; x86_not
-# the carry flag itself, 0 or 1
-def x86.if_c = id
-def x86.if_nc = x86_not
+def x86_if_l = ask.less
+def x86_if_ge = ask.less ; x86_not
+def x86_if_le = ask.not.greater
+def x86_if_g = ask.not.greater ; x86_not
+# without a sign. The first two are also c and nc
+def x86_if_b = ask.carry
+def x86_if_ae = ask.carry ; x86_not
+def x86_if_be = ask.not.above
+def x86_if_a = ask.not.above ; x86_not
+
+def x86.if_e = x86_if_e
+def x86.if_ne = x86_if_ne
+def x86.if_s = x86_if_s
+def x86.if_ns = x86_if_ns
+def x86.if_o = x86_if_o
+def x86.if_no = x86_if_no
+def x86.if_l = x86_if_l
+def x86.if_ge = x86_if_ge
+def x86.if_le = x86_if_le
+def x86.if_g = x86_if_g
+def x86.if_b = x86_if_b
+def x86.if_ae = x86_if_ae
+def x86.if_be = x86_if_be
+def x86.if_a = x86_if_a

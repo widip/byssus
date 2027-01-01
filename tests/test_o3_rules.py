@@ -11,8 +11,8 @@ from byssus.loader import Translator, load
 from byssus.numbers import magic
 from byssus.runtime import Runtime, deeply
 from byssus.specialize import PRELUDE
+from edges import TOP
 
-TOP = 2**63
 # what gcc -O0 makes of f(n, x)
 HEAD = '\t.globl\tf\nf:\n\tpushq\t%rbp\n\tmovq\t%rsp, %rbp\n\tmovq\t%rdi, -8(%rbp)\n\tmovq\t%rsi, -16(%rbp)\n'
 DIVIDE = HEAD + '\tmovq\t-16(%rbp), %rax\n\tcqto\n\tidivq\t-8(%rbp)\n{}\tpopq\t%rbp\n\tret\n'

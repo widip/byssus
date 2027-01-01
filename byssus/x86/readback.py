@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, Callable, Iterable, Optional
 
 from ..loader import constant, topological
@@ -31,22 +32,22 @@ from ..partly import places
 from ..shapes import ANY_SHAPE, kinds, rows
 from .decode import Instruction, Source, table
 from .execute import SYSCALLS
-from .moves import NEVER, REST, SPANS, gives_rest, never, rest, span
+from .moves import HIGH, NEVER, REST, SPANS, gives_rest, left_over, never, rest, span
+from .convention import ARGUMENTS, SYSTEM
 from .native import ARGS, COUNTING, NOT_EQUAL, NUMBER, PAIR, RESULTS, TOO_BIG, TOO_DEEP, Compiler, Function, pair_count
 from .pieces import ADDRESSES, CLIB, LINUX_CALLS, PLACES, Hints, Piece, outside
 from .program import reads
 from .registers import CONDITIONS, FLAGS, MEM, REG, WIDE
 from .syntax import AsmError
 from .lines import KEEPS, REGISTERS as POOL
-from .write import GIVES, NEW_ROWS, TROUBLE, row_count
+from .write import NEW_ROWS, TROUBLE, row_count
 
 FAR = 0x5A5A << 48                               # the addresses that are not known are numbers from here on, 1 << 32 apart
 MOST = 200_000                                   # instructions followed from one label
 LEAST, GREATEST = -2**63, 2**63 - 1
 NUMBERS_OF = {'syscall.write': 1, 'syscall.read': 0, **LINUX_CALLS}
 EXIT = next(k for k, n in SYSCALLS.items() if n == 'exit')
-CALL_REGISTERS = ['rdi', 'rsi', 'rdx', 'r10', 'r8', 'r9']
-EITHER = {'x86.addq', 'x86.imulq', 'x86.andq'}      # operands may change places: turn_add_jo, turn_mul_jo, turn_and
+EITHER = {'x86.addq', 'x86.imulq', 'x86.andq', 'x86.orq', 'x86.xorq'}      # operands may change places: turn_add_jo, turn_mul_jo, turn_and, turn_or64, turn_xor64
 ZEROS = {'x86.xorq', 'x86.subq'}                 # a way to write 0, if both operands are the same
 STACK_BOXES = {'x86.push', 'x86.pop'}
 GIVE_NUMBERS = {'heap.' + n for n in ('equal', 'number', 'truth', 'pairp', 'symsize', 'symbyte')}      # other boxes of heap.chyp give addresses
@@ -56,6 +57,11 @@ VECTORS = [f'xmm{k}' for k in range(16)]
 SIXTEEN = ('pcmpeqb', 'por', 'pand')
 THIRTY_TWO = ('vpcmpeqb', 'vpor', 'vpand', 'vpshufb')
 EITHER |= {f'x86.{n}.x' for n in SIXTEEN}
+FULL = 'x86.mulq.1'                              # its first two may too, by turn_high. What was in rdx stays third
+
+
+def turned(name: str, args: list[int]) -> list[int]:
+    return sorted(args) if name in EITHER else [*sorted(args[:2]), *args[2:]] if name == FULL else args
 
 
 class Differs(Exception):
@@ -145,12 +151,12 @@ class Terms:
             return self.make('sp', what + more) if head == 'sp' else t if not more else self.make('sum', (more, (1,)), (t,))
         return self.make('sum', (more, tuple(n for _, n in used)), [t for t, _ in used])
 
-    def test(self, cond: str, flags: list[int]) -> int:
+    def test(self, cond: str, flags: int) -> int:
         """What a condition says about the two numbers that were compared."""
-        nodes = [self.nodes[f] for f in flags[:2]]           # the only ones that these conditions read
-        if [n[1] for n in nodes] != [('x86.cmpq', i) for i in range(2)] or len({n[2] for n in nodes}) != 1:
-            return self.make('box', ('x86.if_' + cond, 0), flags)
-        source, to = nodes[0][2]
+        _, box, compared = self.nodes[flags]
+        if box != ('x86.cmpq', 0):
+            return self.make('box', ('x86.if_' + cond, 0), [flags])
+        source, to = compared
         if cond in ('e', 'ne'):
             t = self.make('eq', None, sorted((source, to)))
         elif cond in ('l', 'ge'):
@@ -158,7 +164,7 @@ class Terms:
         elif cond in ('g', 'le'):
             t = self.make('lt', None, (source, to))
         else:
-            return self.make('box', ('x86.if_' + cond, 0), flags)
+            return self.make('box', ('x86.if_' + cond, 0), [flags])
         return self.opposite(t) if cond in ('ne', 'ge', 'le') else t
 
     def opposite(self, t: int) -> int:
@@ -180,7 +186,7 @@ class Terms:
                 raise NotRead('an address is a product of two unknown numbers')
             return [self.total([*((b, 1) for b in base), (index, n)], 0 if name == 'mul' else self.value(args[-1]) or 0)]
         if name.startswith('x86.if_'):
-            return [self.test(name[len('x86.if_'):], args)]
+            return [self.test(name[len('x86.if_'):], args[0])]
         if '.load' in name:                      # with .at, a distance is added to the address
             *more, memory = args
             before = more[:1] if name.startswith(('x86.vpor', 'x86.vpcmpeqb')) else []
@@ -196,8 +202,7 @@ class Terms:
             args = [self.number(0) if i in known.unread else a for i, a in enumerate(args)]
         if name in ZEROS and args[0] == args[1]:
             args = [self.number(0)] * 2          # decode.py reads this as a way to write 0
-        if name in EITHER:
-            args = sorted(args)
+        args = turned(name, args)
         return [self.make('box', (name, i), args) for i in range(outs)]
 
 
@@ -206,7 +211,7 @@ class Terms:
 @dataclass
 class Way:
     at: int                                      # the next instruction
-    regs: dict[str, int]                         # and the flags
+    regs: dict[str, int]                         # and the wire with the flags
     slots: dict[int, int]                        # the stack, from where rsp was
     memory: set[int]                             # names for what is in memory now
     out: int                                     # the output so far
@@ -234,9 +239,6 @@ class Code(Source):
     def __init__(self, text: str) -> None:
         self.away: list[str] = []
         super().__init__(text)
-
-    def carries(self) -> None:
-        pass
 
     def attempt(self, k: int, line: int, name: str, args: list[str]) -> list[Any]:
         return []                                # they are read on the way
@@ -306,7 +308,7 @@ class Reader:
             elif head == 'sum':
                 new = self.t.total(zip(inner, what[1]), what[0])
             else:
-                new = self.t.make(head, what, sorted(inner) if head == 'eq' or head == 'box' and what[0] in EITHER else inner)
+                new = self.t.make(head, what, sorted(inner) if head == 'eq' else turned(what[0], inner) if head == 'box' else inner)
             if new != t and new in w.same:
                 new = self.plain(w, new)
         done[t] = new
@@ -527,7 +529,16 @@ class Reader:
             return rest(*(self.span(w, a, deep - 1) for a in args))
         if deep == 0 or head != 'box' or what[1] != 0 or what[0] not in SPANS:
             return None
+        if what[0] == 'x86.subq' and (d := left_over(partial(self.made_by, w), t)):
+            return rest(None, (d, d))
         return span(what[0], *(self.span(w, a, deep - 1) for a in args[:2]))
+
+    def made_by(self, w: Way, t: int) -> Any:
+        """A value as `left_over` takes it: a number, or the instruction that makes it and what that works on."""
+        head, what, args = self.t.nodes[self.plain(w, t)]
+        if head == 'n':
+            return what
+        return (what[0], [self.plain(w, a) for a in args]) if head == 'box' and what[1] == (what[0] == HIGH) else None
 
     def between(self, w: Way, t: int, side: str) -> bool:
         """Whether this value is less, or more, than some number."""
@@ -622,8 +633,10 @@ class Reader:
         if t.value(word) is not None:
             right: Optional[int] = t.number(NUMBER)
         elif head == 'box' and what[0] == 'x86.cmovq' and word not in w.owns:
-            same = t.nodes[kind]
+            same, one, none = t.nodes[kind], t.number(1), t.number(0)
             chosen = same[2][1:] if same[0] == 'box' and same[1] == what and same[2][0] == args[0] else (kind, kind)
+            if same[0] == 'box' and same[1] == ('x86.set', 0) and t.value(same[2][1]) == 0:         # 1 or 0, for the same test or for its opposite
+                chosen = (one, none) if same[2][0] == args[0] else (none, one) if same[2][0] == t.opposite(args[0]) else chosen
             for a, k, yes in zip(args[1:], chosen, (True, False)):
                 if side := self.one_side(w, args[0], yes):
                     self.right_kind(side, a, k)
@@ -893,7 +906,7 @@ class Reader:
         by = {kind: t for kind, t in zip(p.inputs, given) if kind != 'number'}
         given = [t if kind == 'number' else by[kind] for kind, t in zip(p.inputs, given)]      # there is one memory, however often it goes in
         self.memory, self.output = by.get('mem', self.heap), by.get('out', self.t.make('nothing written', None))
-        regs = {r: self.t.unknown() for r in [*POOL, *FLAGS, *VECTORS]}
+        regs = {r: self.t.unknown() for r in [*POOL, FLAGS, *VECTORS]}
         regs['rsp'] = self.t.make('sp', 0)
         regs.update({r: given[i] for i, r in places.items()})
         self.steps = 0
@@ -1034,11 +1047,11 @@ class Reader:
 
     def jump(self, w: Way, cond: str, to: str) -> Optional[list[Way]]:
         t = self.t
-        flags = [w.regs[f] for f in FLAGS]
+        flags = w.regs[FLAGS]
         there = self.spots.get(to)
         if there is None:
             raise NotRead(f'it jumps to {to}')
-        compared = t.nodes[flags[0]]
+        compared = t.nodes[flags]
         if cond == 'b' and compared[1] == ('x86.cmpq', 0) and compared[2] == (t.make('symbol', 'stack.floor'), w.regs['rsp']):
             self.trap(w, there, t.number(TOO_DEEP))
             self.deep |= w.key is self.f.first and not w.did
@@ -1136,11 +1149,9 @@ class Reader:
     def overflow(self, w: Way, to: str) -> list[Way]:
         """`jo`, just after a sum, a difference or a product."""
         t = self.t
-        nodes = [t.nodes[w.regs[f]] for f in FLAGS]
         box = self.last(w)
         if box not in ('x86.addq', 'x86.subq', 'x86.imulq') or to not in self.spots:
             raise NotRead('it has a jo that does not come after a sum, a difference or a product')
-        del nodes
         value = w.regs[self.src.code[w.at - 2][2][-1][1:]]
         if (found := self.look(w, [value])) is None:
             raise Differs(f'the code works out {t.shown(value)}, and the diagram does not')
@@ -1183,7 +1194,7 @@ class Reader:
         return False
 
     def forgets(self, w: Way, regs: Iterable[str]) -> None:
-        w.regs.update({r: self.t.unknown() for r in [*regs, *FLAGS]})
+        w.regs.update({r: self.t.unknown() for r in [*regs, FLAGS]})
 
     def vector(self, w: Way, line: int, name: str, args: list[str]) -> None:
         """An instruction on 16 or 32 bytes."""
@@ -1292,7 +1303,7 @@ class Reader:
                 head, what, inner = t.nodes[s]
                 if head == 'system' and what[1] == 0 and what[0].startswith(CLIB) and what[0].split('.')[2] == name:
                     for m in [*sorted(x.memory), self.heap]:
-                        given = [*(x.regs[r] for r, _ in zip(GIVES, inner[1:])), m]
+                        given = [*(x.regs[r] for r, _ in zip(ARGUMENTS, inner[1:])), m]
                         if len(given) == len(inner) and all(self.equal(x, a, b) for a, b in zip(given, inner)):
                             before[s] = m
                             return s
@@ -1319,7 +1330,7 @@ class Reader:
                 if head == 'system' and what[1] == 0 and NUMBERS_OF.get(what[0]) == n:
                     both = what[0].startswith('syscall.')
                     for m in [*sorted(x.memory), self.heap]:
-                        given = [*(x.regs[r] for r, _ in zip(CALL_REGISTERS, inner[both + 1:])), m, *[x.out] * both]
+                        given = [*(x.regs[r] for r, _ in zip(SYSTEM[1:], inner[both + 1:])), m, *[x.out] * both]
                         if [self.plain(x, a) for a in given] == [self.plain(x, a) for a in inner]:
                             options[s] = m
                             return s
@@ -1361,8 +1372,27 @@ def vector_boxes() -> set[str]:
 START = re.compile(r'\t\.text\n\t\.globl\t_start\n_start: *(?:#.*)?\n(\tmovq\t%(?:rsp|rdx), %rdi\n)?(\tmovq\t\$stack\.top, %rsp\n)?\s*')
 
 
-def parts_of(text: str, labels: set[str], first: str) -> dict[str, str]:
-    """The text of each function. Every line of the file has to be in one, or in the start, or in the data."""
+ALONE = re.compile(r'\t\.text\n\t\.globl\t(\S+)\n\t\.type\t\1, @function\n(?:\1:\n((?:\tpushq\t%\w+\n)*)'
+                   r'(\tmovq\t%rsp, %rax\n\tmovq\t\$stack\.top, %rsp\n\tpushq\t%rax\n)?\tcall\t(\S+)\n(\tpopq\t%rsp\n)?((?:\tpopq\t%\w+\n)*)\tret\n)?\s*')
+
+
+def starts_alone(before: str, texts: dict[str, str], first: str, symbol: str) -> None:
+    """What comes before a function that C calls: it gets there as C left everything, and C gets its registers and its stack back."""
+    m = ALONE.fullmatch(before)
+    if not m or m.group(1) != symbol or (m.group(4) or symbol) != first:
+        raise Differs('the text does not start with the function that C calls')
+    pushed, popped = (re.findall(r'%(\w+)', m.group(k) or '') for k in (2, 6))
+    if pushed != popped[::-1] or len(set(pushed)) != len(pushed) or not set(pushed) <= set(KEEPS) or bool(m.group(3)) != bool(m.group(5)):
+        raise Differs('what is put on the stack for C is not what is taken from it')
+    if lost := changed_registers(texts)[first] & set(KEEPS) - set(pushed):
+        raise Differs(f'%{sorted(lost)[0]} is not given back to C as it was')
+    if any('stack.floor' in t for t in texts.values()) and not m.group(3):
+        raise Differs('the stack is not where the function looks for its end')
+
+
+def parts_of(text: str, labels: set[str], first: str, symbol: str = '') -> dict[str, str]:
+    """The text of each function. Every line of the file has to be in one, or in the start, or in the data. `symbol` is the name of a function
+    that C calls, if this is no program."""
     text = re.sub(r'\A(?:#.*\n)+', '', text)
     code, *data = re.split(r'(?m)^(?=\t\.(?:section|data|bss)\b)', text)
     parts: list[tuple[str, list[str]]] = [('', [])]
@@ -1373,14 +1403,19 @@ def parts_of(text: str, labels: set[str], first: str) -> dict[str, str]:
     before = '\n'.join(l for l in parts.pop(0)[1] if not l.startswith('#')) + '\n'
     if len({n for n, _ in parts}) != len(parts):
         raise Differs('a label is in the text twice')
-    if not (m := START.fullmatch(before)) or not parts or parts[0][0] != first:
+    if not parts or parts[0][0] != first:
         raise Differs('the program does not start with its first function')
     for line in ''.join(data).splitlines():
         if not re.fullmatch(r'\s*(#.*)?|\t\..*|[\w.$]+:', line) or line.startswith('\t.text') or re.match(r'\t\.section\t\.text', line):
             raise Differs(f'`{line.strip()}` is in the data')
+    texts = {n: '\n'.join(ls) + '\n' for n, ls in parts}
+    if symbol:
+        starts_alone(before, texts, first, symbol)
+        return texts
+    if not (m := START.fullmatch(before)):
+        raise Differs('the program does not start with its first function')
     if 'stack.floor' in code and not m.group(2):
         raise Differs('the stack is not where the program looks for its end')
-    texts = {n: '\n'.join(ls) + '\n' for n, ls in parts}
     if not m.group(1) and reads(texts, first, 'rdi'):
         raise Differs('the first function looks for what the system gives, and does not get it')
     return texts
@@ -1410,7 +1445,7 @@ def read_back(c: Compiler, text: str) -> Report:
     """Compare the text of a program with the pieces of its functions. Raises Differs if they are not the same."""
     report = Report()
     functions = {f.label: f for f in c.functions.values()}
-    texts = parts_of(text, set(functions), c.starts)
+    texts = parts_of(text, set(functions), c.starts, c.alone.symbol if c.alone else '')
     if missing := functions.keys() - texts.keys():
         raise Differs(f'{", ".join(sorted(missing))} is not in the text')
     changes = changed_registers(texts)

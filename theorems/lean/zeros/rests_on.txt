@@ -1,0 +1,22 @@
+
+/-! ## What the proofs of the granted laws rest on: neither the main inequality nor the Riemann hypothesis -/
+open Lean in
+partial def reached (env : Environment) : List Name → NameSet → NameSet
+  | [], seen => seen
+  | n :: todo, seen =>
+    if seen.contains n then reached env todo seen
+    else
+      let next := match env.find? n with
+        | some c => c.type.getUsedConstants.toList ++ ((c.value? (allowOpaque := true)).map (·.getUsedConstants.toList)).getD []
+        | none => []
+      reached env (next ++ todo) (seen.insert n)
+open Lean Elab Command in
+run_cmd
+  let env ← getEnv
+  let late := [``New.star_inequality, ``New.grh, ``riemannHypothesis, ``LFunction_eq_zero_re]
+  let ours := [``Zeros.p_re_mirror, ``Zeros.p_half_twice, ``Zeros.p_one_re, ``Zeros.p_zero_mirror, ``Zeros.p_zeta_strip, ``Zeros.p_bound_from_remainder, ``Zeros.p_no_zero_right]
+  let all := reached env ours {}
+  let control := reached env [``Zeros.p_riemann] {}
+  unless (late.filter all.contains).isEmpty do throwError "a granted law is proved from what it leads to: {late.filter all.contains}"
+  unless control.contains ``New.star_inequality do throwError "the search for what a proof uses finds nothing"
+  logInfo m!"the granted laws use none of {late}; {all.toList.length} constants read"

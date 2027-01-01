@@ -118,8 +118,6 @@ def without(v, ring, left):
     if left < 2:
         return 0
     if type(v) is tuple:
-        if v[0] == 'in':
-            return left - 1
         if v[0] == 'name':
             if type(v[1]) is int:
                 return 0 if get(v[1], ring) else left - 1
@@ -128,6 +126,16 @@ def without(v, ring, left):
             return 0
         return without(v[1], ring, left)
     return left - 1
+
+
+# unknown, if no definition of the ring is in this value. Otherwise it would be run later where nobody sees it
+def hidden(v, w, m):
+    if type(w[1][1][0]) is int:
+        return unknown(m)
+    left = without(v, w[1][1][0], steps_left(m))
+    if left:
+        return unknown((200000 - left, m[1]))
+    return give_up(m)
 
 
 def number(v):
@@ -393,7 +401,7 @@ def either(yes, no, w, m):
     if yes == no:
         return (yes, m)
     if w[1][0]:
-        return unknown(m)
+        return hidden(('p', (yes, no)), w, m)
     return (('either', (yes, no)), m)
 
 
@@ -445,15 +453,10 @@ def step(c, v, facts, stack, w, m):
         return (('p', (x[0], y[0])), y[1])
     if c[0] == 'recursion':
         if w[1][0]:
-            if type(w[1][1][0]) is int:
-                return unknown(m)
-            left = without(v, w[1][1][0], steps_left(m))
-            if left:
-                return unknown((200000 - left, m[1]))
-        else:
-            if a[0] == 3:
-                return recursion(3, a[1], v, 0, stack, w, m)
-            return (('recursion', (a[0], (a[1], v))), m)
+            return hidden(v, w, m)
+        if a[0] == 3:
+            return recursion(3, a[1], v, 0, stack, w, m)
+        return (('recursion', (a[0], (a[1], v))), m)
     return give_up(m)
 
 
@@ -463,11 +466,11 @@ def enter(n, v, facts, stack, w, m):
         if n == w[1][1][1]:
             return called(v, facts, m)
         if code == 0:
-            return unknown(m)
+            return hidden(v, w, m)
         if has(n, stack[1]):
             if get(n, w[1][1][0]):
                 return give_up(m)                # a second recursion inside this one
-            return unknown(m)                    # another recursion, judged by itself
+            return hidden(v, w, m)               # another recursion, judged by itself
         return go(code, v, facts, (stack[0], (n, stack[1])), w, m)
     why = get(n, w[1][1][0])
     if why:
@@ -578,6 +581,8 @@ def runs_on(f, x, stack, w, m):
         if f[1][0] == 'comp':
             r = runs(a, x, inner, w, m)
             return runs(b, r[0], inner, w, r[1])
+        if f[1][0] == 'strange':                 # from a box without a meaning: what is said about it says whether this ends
+            return unknown(m)
     return blame((0, (5, 0)), m)
 
 
@@ -662,17 +667,56 @@ def ring_ends(codes, ring, head):
     return gets_smaller(m[1][1][1][0])
 
 
-def one_ends(codes, ring, heads):
+# Is each call of a definition of the ring written in the ring, so that it is seen? Not if one of them gets or gives another as a value.
+# No definition is known here, so none is gone into
+def all_seen(codes, ring, heads):
     while type(heads) is tuple:
-        if ring_ends(codes, ring, heads[0]):
-            return 1
+        r = start(get(heads[0], codes), 0, (0, (1, (ring, 0))))
+        if r[1][1][0]:
+            return 0
+        if without(r[0], ring, steps_left(r[1])) == 0:
+            return 0
         heads = heads[1]
-    return 0
+    return 1
+
+
+# those of `rest` that may still go round for ever. The others mention only definitions that don't
+def still_open(codes, rest):
+    these = ones(rest)
+    left = 0
+    while type(rest) is tuple:
+        if without(get(rest[0], codes), these, 200000) == 0:
+            left = (rest[0], left)
+        rest = rest[1]
+    return left
+
+
+# `rest` without one whose calls to itself all get a smaller input, by whatever way through the ring. 1 if there is none
+def less_one(codes, ring, rest):
+    others = 0
+    while type(rest) is tuple:
+        if ring_ends(codes, ring, rest[0]):
+            return join(others, rest[1])
+        others = (rest[0], others)
+        rest = rest[1]
+    return 1
+
+
+# every way round has to pass by a definition whose input gets smaller. That one of them does is not enough: another may go round without it
+def all_end(codes, ring, heads):
+    if all_seen(codes, ring, heads) == 0:
+        return 0
+    while type(heads) is tuple:
+        left = still_open(codes, heads)
+        if size(left) == size(heads):
+            left = less_one(codes, ring, left)
+        heads = left
+    return 1 if heads == 0 else 0
 
 
 def every_ring(codes, groups):
     if type(groups) is tuple:
-        return (one_ends(codes, ones(groups[0]), groups[0]), every_ring(codes, groups[1]))
+        return (all_end(codes, ones(groups[0]), groups[0]), every_ring(codes, groups[1]))
     return 0
 
 

@@ -1,0 +1,91 @@
+# The order of bytes of x86-64: little-endian, the low half of a word at the first address. (Intel's manual, volume 1: 1.3.1 Bit and Byte Order.)
+#
+# `x86.order` is the only place that says so. What words in memory are, for any order, is in machine/bytes.chyp; the theorems about them hold here
+# for the order 0. The boxes `peek` and `poke` for 2, 4 and 8 bytes are the fast form of those words, and that is what the two rules about halves say:
+# a word is two words of half its size, in that order. `bswap` gives the bytes in the other order.
+#
+# These four rules are not proved: `byssus check` runs both sides, and z3 proves them for the sizes 2, 4 and 8. x86/memory/derived/order.chyp proves
+# from them that loads and stores are the words of machine/bytes.chyp. This file is not in the list of x86/optimize.chyp, so the optimizer does not look
+# for places to use these.
+import lib.machine.bytes
+import lib.x86.transfer.instructions
+import lib.x86.memory.places
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.16 : 0 -> 1
+gen n.32 : 0 -> 1
+gen n.64 : 0 -> 1
+gen n.256 : 0 -> 1
+gen n.65536 : 0 -> 1
+gen n.4294967296 : 0 -> 1
+gen n.18446744073709551616 : 0 -> 1
+def x86.order = n.0                                                     # little-endian
+# --- the copies of a value in another order
+rewrite order.turn_0_3_1_4_2_5 :
+  copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * sw * id by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * sw * id ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * sw * id by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; sw[0, 3, 1, 4, 2, 5] by -copy_swap
+
+rewrite copy_x86.order : x86.order ; copy
+  = x86.order * x86.order by simp(+nodefs, x86.order_def, copy_n0)
+rewrite del_x86.order : x86.order ; del
+  = id0 by simp(+nodefs, x86.order_def, del_n0)
+def x86.part.base = n.1 * (n.8 * id ; mul) ; shl                        # a number of bytes k -> 256^k
+rewrite copy_x86.part.base :
+  x86.part.base ; copy
+  = copy ; x86.part.base * x86.part.base by simp(+nodefs, x86.part.base_def, copy_mul, copy_n1, dup_shl, dup_n.8)
+rewrite del_x86.part.base :
+  x86.part.base ; del
+  = del by simp(+nodefs, x86.part.base_def, del_mul, del_n1, drop_shl, drop_n.8)
+def x86.part = id * copy * id ; sw[0, 1, 3, 2] ; (cons * id ; peek) * x86.part.base ; mod # address, k, memory -> the number in the k bytes there, without a sign
+rewrite copy_x86.part :
+  x86.part ; copy
+  = copy * copy * copy ; id * sw * sw * id ; cons * id * id * copy * id ; id * sw * id * id * id ; peek * cons * copy * id ; id * sw * sw ; id * x86.part.base * peek * x86.part.base ; mod * mod by simp(+nodefs, x86.part_def, copy_mod, copy_assoc, dup_peek, copy_cons, copy_x86.part.base)
+  = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; cons * id * id * copy * id ; id * id * sw * id * id ; peek * x86.part.base * id * copy * id ; id * id * id * id * sw ; mod * cons * id * x86.part.base ; id * peek * id ; id * mod by copy_swap
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86.part * x86.part by simp(+nodefs, x86.part_def, copy_mod, copy_assoc, dup_peek, copy_cons, copy_x86.part.base)
+rewrite del_x86.part :
+  x86.part ; del
+  = del * del * del by simp(+nodefs, x86.part_def, del_mod, copy_del_l, drop_peek, del_cons, del_x86.part.base)
+def x86.joined = copy * copy * id ; sw[0, 2, 3, 1, 4] ; (x86.order * id * id ; parts.first) * (x86.order * id * id ; parts.first) * x86.part.base ; parts.join # the half at the first address, the one after it, their size -> the number
+rewrite copy_x86.joined :
+  x86.joined ; copy
+  = x86.order * x86.order * copy * x86.order * x86.order * copy * copy ; id * id * id * sw[3, 0, 1, 2] * id * id * id ; id * parts.first * copy * id * id * copy * x86.part.base * x86.part.base ; id * id * sw[2, 0, 4, 1, 3] * id * id * id ; id * id * parts.first * copy * id * copy * id * id ; sw * sw[4, 1, 0, 6, 3, 5, 2] * id ; id * parts.first * id * id * parts.first * id ; id * id * sw * id * id ; parts.join * parts.join by simp(+nodefs, x86.joined_def, copy_assoc, copy_parts.join, copy_parts.first, copy_x86.order, copy_x86.part.base)
+  = x86.order * x86.order * copy * x86.order * x86.order * copy * copy ; id * id * id * sw[3, 0, 1, 2] * id * id * id ; id * parts.first * copy * id * id * copy * x86.part.base * x86.part.base ; id * id * id * sw[3, 1, 0, 2] * id * id * id ; id * id * id * id * id * copy * id * copy * id * id ; sw * sw[1, 3, 2, 0] * sw[2, 4, 1, 3, 0] * id ; id * parts.first * parts.first * id * parts.first * id ; id * id * sw * id * id ; parts.join * parts.join by copy_swap
+  = x86.order * copy * x86.order * x86.order * x86.order * copy * copy ; id * id * sw[4, 1, 0, 2, 3] * id * id * id ; parts.first * id * copy * id * id * copy * x86.part.base * x86.part.base ; id * id * sw[4, 0, 2, 6, 1, 3, 5] * id ; id * parts.first * id * id * copy * id * copy * id ; id * id * sw * id * sw[2, 1, 3, 0] * id ; parts.join * parts.first * parts.first * id ; id * parts.join by copy_swap
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; x86.joined * x86.joined by simp(+nodefs, x86.joined_def, copy_assoc, copy_parts.join, copy_parts.first, copy_x86.order, copy_x86.part.base)
+rewrite del_x86.joined :
+  x86.joined ; del
+  = del * del * del by simp(+nodefs, x86.joined_def, copy_del_l, del_parts.join, del_parts.first, del_x86.order, del_x86.part.base)
+def x86.first.half = (copy ; id * copy) * copy ; sw[3, 0, 4, 1, 2] ; x86.order * (id * x86.part.base ; mod) * ((id * x86.part.base ; div) * x86.part.base ; mod) ; parts.first # size of a half, number -> the half for the first address
+rewrite copy_x86.first.half :
+  x86.first.half ; copy
+  = copy * x86.order * copy * x86.order ; id * sw[2, 1, 0] * id * id ; x86.part.base * id * id * copy * copy * id ; sw * id * sw * id * id * id ; mod * id * copy * x86.part.base * id * copy * id ; id * id * sw * sw[2, 1, 0] * id * id ; id * id * copy * x86.part.base * id * mod * id * id ; id * sw[2, 0, 4, 3, 1] * sw * id ; id * copy * id * div * x86.part.base * id * id * id ; id * id * sw[1, 2, 4, 3, 0] * sw ; id * x86.part.base * id * id * div * x86.part.base * id * id ; id * sw[1, 2, 0] * sw[2, 0, 1] * id ; id * id * mod * id * mod * id ; sw * id * id * sw ; parts.first * parts.first by simp(+nodefs, x86.first.half_def, copy_div, copy_mod, copy_assoc, copy_parts.first, copy_x86.order, copy_x86.part.base)
+  = x86.order * x86.order * copy * copy ; id * id * id * sw * id ; id * id * x86.part.base * id * copy * copy ; id * id * sw * id * id * id * id ; id * id * mod * x86.part.base * copy * id * copy ; id * id * id * sw[4, 0, 1, 3, 2] * id ; id * id * id * div * x86.part.base * id * copy * id ; id * sw * id * id * id * id * id * id ; id * id * id * mod * id * x86.part.base * copy * id ; id * id * sw * id * id * id * sw ; parts.first * id * mod * x86.part.base * id * x86.part.base ; id * id * id * sw * id ; id * id * id * div * id ; id * id * id * mod ; id * parts.first by order.turn_0_3_1_4_2_5
+  = x86.order * x86.order * copy * copy ; id * id * id * sw * id ; id * id * x86.part.base * id * copy * copy ; id * id * sw * id * sw * id ; id * id * mod * x86.part.base * id * copy * copy ; id * id * id * sw * id * sw * id ; id * id * id * div * x86.part.base * id * copy * id ; id * sw * id * id * id * id * id * id ; id * id * id * mod * id * x86.part.base * copy * id ; id * id * sw * id * id * id * sw ; parts.first * id * mod * x86.part.base * id * x86.part.base ; id * id * id * sw * id ; id * id * id * div * id ; id * id * id * mod ; id * parts.first by parts.turn_0_2_1_3
+  = copy * copy ; id * sw * id ; x86.first.half * x86.first.half by simp(+nodefs, x86.first.half_def, copy_div, copy_mod, copy_assoc, copy_parts.first, copy_x86.order, copy_x86.part.base)
+rewrite del_x86.first.half :
+  x86.first.half ; del
+  = del * del by simp(+nodefs, x86.first.half_def, del_div, del_mod, copy_del_l, copy_del_r, del_parts.first, del_x86.order, del_x86.part.base)
+def x86.second.half = (copy ; id * copy) * copy ; sw[3, 0, 1, 4, 2] ; x86.order * ((id * x86.part.base ; div) * x86.part.base ; mod) * (id * x86.part.base ; mod) ; parts.first # and the one that goes after it
+rewrite copy_x86.second.half :
+  x86.second.half ; copy
+  = x86.order * x86.order * copy * copy ; id * id * id * sw * id ; id * id * x86.part.base * id * copy * copy ; id * id * sw * id * id * id * id ; id * id * div * x86.part.base * copy * id * copy ; id * sw * sw[1, 3, 0, 4, 2] * id ; id * id * id * x86.part.base * div * id * copy * id ; id * id * sw * sw * id * id * id ; id * mod * id * id * id * x86.part.base * copy * id ; id * id * id * id * sw[2, 0, 1] * sw ; id * id * id * id * x86.part.base * mod * id * x86.part.base ; id * id * id * mod * id * mod ; id * id * sw * id * id ; parts.first * parts.first by simp(+nodefs, x86.second.half_def, copy_div, copy_mod, copy_assoc, copy_parts.first, copy_x86.order, copy_x86.part.base)
+  = x86.order * x86.order * copy * copy ; id * id * id * sw * id ; id * id * x86.part.base * id * copy * copy ; id * id * sw * sw[1, 2, 0] * id ; id * id * div * copy * id * x86.part.base * copy ; id * sw * id * sw[1, 3, 2, 0] * id ; id * id * id * x86.part.base * id * div * copy * id ; id * id * sw * id * id * id * id * id ; id * mod * id * id * id * x86.part.base * copy * id ; id * id * id * id * sw[2, 0, 1] * sw ; id * id * id * id * x86.part.base * mod * id * x86.part.base ; id * id * id * mod * id * mod ; id * id * sw * id * id ; parts.first * parts.first by parts.turn_0_2_1_3
+  = x86.order * x86.order * copy * copy ; id * sw * sw * id ; id * x86.part.base * id * id * copy * copy ; id * sw[2, 0, 1] * id * id * id * id ; id * div * id * x86.part.base * copy * id * copy ; id * id * sw * id * sw * id * id ; id * mod * id * x86.part.base * id * copy * id * id ; id * id * id * sw * id * sw * id ; id * id * id * mod * x86.part.base * id * copy * id ; id * id * sw * sw * id * sw ; parts.first * id * div * x86.part.base * id * x86.part.base ; id * id * mod * mod ; id * parts.first by order.turn_0_3_1_4_2_5
+  = copy * copy ; id * sw * id ; x86.second.half * x86.second.half by simp(+nodefs, x86.second.half_def, copy_div, copy_mod, copy_assoc, copy_parts.first, copy_x86.order, copy_x86.part.base)
+rewrite del_x86.second.half :
+  x86.second.half ; del
+  = del * del by simp(+nodefs, x86.second.half_def, del_div, del_mod, copy_del_l, copy_del_r, del_parts.first, del_x86.order, del_x86.part.base)
+
+# --- reading and writing k + k bytes, for sizes from 1 to 8 (`mem.size`): a word is two halves
+rule x86.peek_halves : id * copy * id ; (id * add ; cons) * id ; peek = (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))))))) * (copy ; id * copy) ; sw[3, 4, 5, 6, 0, 7, 13, 1, 8, 9, 14, 10, 2, 11, 12, 15] ; (add ; mem.size) * ((n.8 * add ; mul) * (x86.part * (add * id * id ; x86.part) * id ; x86.joined) ; wrap) * ((id * add ; cons) * id ; peek) ; ite
+rule x86.poke_halves : id * copy * id * id ; ((id * add ; cons) * id ; cons) * id ; poke = (copy ; id * copy) * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy))))))) * (copy ; id * copy) * copy ; sw[3, 4, 0, 5, 6, 7, 12, 1, 8, 9, 13, 15, 2, 10, 11, 14, 16] ; (add ; mem.size) * (((add * id ; cons) * x86.second.half ; cons) * ((cons * x86.first.half ; cons) * id ; poke) ; poke) * (((id * add ; cons) * id ; cons) * id ; poke) ; ite
+
+# --- the bytes of a register in the other order
+rule x86.swapped8 : x86_bswap64 = n.64 * ((id * n.18446744073709551616 ; mod) ; word.swap8) ; wrap            # bswapq
+rule x86.swapped4 : x86_bswap32 = n.32 * ((id * n.4294967296 ; mod) ; word.swap4) ; wrap                      # bswapl

@@ -1,0 +1,240 @@
+import numbers.compared.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.real.zero : real.zero ; copy = real.zero * real.zero
+rule drop.real.zero : real.zero ; del = id0
+rule dup.real.one : real.one ; copy = real.one * real.one
+rule drop.real.one : real.one ; del = id0
+rule dup.real.add : real.add ; copy = copy * copy ; sw[0, 2, 1, 3] ; real.add * real.add
+rule drop.real.add : real.add ; del = del * del
+rule dup.real.sub : real.sub ; copy = copy * copy ; sw[0, 2, 1, 3] ; real.sub * real.sub
+rule drop.real.sub : real.sub ; del = del * del
+rule dup.real.times : real.times ; copy = copy * copy ; sw[0, 2, 1, 3] ; real.times * real.times
+rule drop.real.times : real.times ; del = del * del
+rule dup.upto : upto ; copy = copy * copy ; sw[0, 2, 1, 3] ; upto * upto
+rule drop.upto : upto ; del = del * del
+
+# when(above(X, Y), r.0, Z, when(above(Y, X), r.0, Z, W)) = Z
+rule one_above_then : r.0 * copy * r.0 * copy * copy * id ; id * id * sw[2, 4, 1, 3, 0] * id * id ; id * above * id * id * above * id * id ; sw * id * sw * id * id ; id * id * id * when ; when
+  = del * del * id * del
+
+# when(above(X, Y), r.0, Z, when(above(Y, X), r.0, W, U)) = when(above(X, Y), r.0, Z, W)
+rule one_above_asked : r.0 * copy * r.0 * copy * id * id * id ; id * id * sw[2, 4, 1, 3, 0] * id * id ; id * above * id * id * above * id * id ; sw * id * sw * id * id ; id * id * id * when ; when
+  = id * id * sw[2, 0, 1] ; above * r.0 * del * id * id ; when
+
+# or(upto(X, Y), upto(Y, X)) = all
+rule upto_any : copy * copy ; id * sw[1, 2, 0] ; upto * upto ; or
+  = all * del * del
+
+# r.add(r.max(r.0, X), r.max(r.0, Y)) = r.max(r.max(r.0, X), r.max(Y, r.add(X, Y)))
+rule sum_parts : r.0 * id * r.0 * id ; r.max * r.max ; r.add
+  = r.0 * copy * copy ; id * id * sw * id ; r.max * id * r.add ; id * r.max ; r.max
+
+# r.max(r.max(r.0, r.add(X, Y)), r.add(r.max(r.0, X), r.max(r.0, Y))) = r.add(r.max(r.0, X), r.max(r.0, Y))
+rule sum_within : r.0 * copy * r.0 * r.0 * copy ; id * id * sw[3, 1, 0, 2] * id ; id * r.add * r.max * r.max ; r.max * r.add ; r.max
+  = r.0 * id * r.0 * id ; r.max * r.max ; r.add
+
+# r.add(r.add(X, r.neg(Y)), r.add(Z, r.neg(X))) = r.add(Z, r.neg(Y))
+rule over_middle : copy * r.neg * id ; id * sw[1, 2, 0] ; r.add * id * r.neg ; id * r.add ; r.add
+  = id * sw ; del * id * r.neg ; r.add
+
+# what Z is more than X is at most what it is more by way of Y
+# r.max(above(X, Y), r.add(above(X, Z), above(Z, Y))) = r.add(above(X, Z), above(Z, Y))
+rule sum_above : copy * copy * copy ; id * sw * sw[1, 2, 0] ; above * above * above ; id * r.add ; r.max
+  = id * sw ; id * copy * id ; above * above ; r.add
+
+# when(X, Y, when(Z, W, when(X, Y, when(Z, W, U, V), V), U), U) = U
+rule two_back : copy * copy * copy * copy * copy * copy ; id * sw[1, 3, 0, 5, 2, 4] * id * id * sw[1, 2, 0] ; id * id * id * id * id * id * when * id * copy ; id * id * id * sw * id * id * id * id * id ; id * id * id * id * when * id * id ; id * id * when * id ; when
+  = del * del * del * del * id * del
+
+# when(X, Y, Z, when(W, U, when(X, Y, V, when(W, U, Z, V)), Z)) = Z
+rule other_back : id * id * id * id * sw ; copy * copy * copy * copy * copy * copy ; id * sw * sw * sw[1, 2, 3, 0] * sw[2, 0, 1] ; id * id * id * id * id * id * id * id * copy * id * id * id ; id * id * sw * sw * sw * sw[2, 0, 3, 1] * id ; id * id * id * id * id * id * id * when * id * id ; id * id * id * sw * id * id * id * sw ; id * id * id * id * when * id * id ; id * id * id * id * sw * id ; id * id * id * when ; when
+  = del * del * id * del * del * del
+
+# when(when(X, Y, when(Z, W, U, r.0), r.0), r.0, V, A) = when(X, Y, when(Z, W, when(U, r.0, V, A), V), V)
+rule zero_then : id * id * r.0 * id * r.0 * id * r.0 * id * id * id ; id * id * id * id * sw[1, 3, 0, 2] * id * id ; id * id * id * when * id * id * id ; id * id * sw * id * id * id ; when * id * id * id ; when
+  = id * id * id * id * r.0 * id * copy * id ; id * id * id * id * sw * id * sw ; id * id * id * id * when * copy ; id * id * when * id ; when
+
+# when(when(X, Y, r.0, when(Z, W, U, r.0)), r.0, V, A) = when(X, Y, V, when(Z, W, when(U, r.0, V, A), V))
+rule zero_other : id * r.0 * id * id * r.0 * id * r.0 * id * id * id ; id * id * id * id * sw[1, 3, 0, 2] * id * id ; id * id * id * when * id * id * id ; id * sw * id * id * id * id ; when * id * id * id ; when
+  = id * id * r.0 * id * id * id * copy * id ; id * id * sw * id * sw * id * id ; id * id * id * id * id * id * id * copy * id ; id * id * id * sw[2, 1, 3, 0] * id * sw ; id * id * id * id * id * when * id ; id * id * sw * id * id * id ; id * id * id * when ; when
+
+# when(X, r.0, when(Y, r.0, r.add(X, Y), r.0), r.0) = r.0
+rule no_sum : r.0 * r.0 * copy * r.0 * copy * r.0 ; id * sw * sw[2, 1, 0] * id * id ; id * id * id * id * id * r.add * id ; id * id * sw * sw * id ; id * id * when * id ; sw * id * id ; when
+  = r.0 * del * del
+
+# when(X, r.0, r.0, X) = X
+rule zero_self : r.0 * copy * r.0 ; sw * sw ; when
+  = id
+
+# r.add(when(X, Y, Z, W), U) = when(X, Y, r.add(Z, U), r.add(W, U))
+rule left_add_when : when * id ; r.add
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * r.add * r.add ; when
+
+# r.mul(when(X, Y, Z, W), U) = when(X, Y, r.mul(Z, U), r.mul(W, U))
+rule left_mul_when : when * id ; r.mul
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * r.mul * r.mul ; when
+
+# r.max(X, r.add(when(Y, r.0, r.0, Y), Z)) = when(Y, r.0, r.max(X, Z), r.max(X, r.add(Y, Z)))
+rule sum_self : id * r.0 * r.0 * copy * id ; id * sw[2, 0, 1] * id * id ; id * when * id ; id * r.add ; r.max
+  = r.0 * copy * copy * copy ; id * sw[2, 0, 4, 1, 3] * id ; id * id * r.max * id * r.add ; sw * id * id * id ; id * id * id * r.max ; when
+
+# when(X, r.0, r.max(Y, r.add(X, Z)), W) = when(X, r.0, r.max(Y, Z), W)
+rule sum_then : r.0 * copy * id * id * id ; sw * sw * id * id ; id * id * id * r.add * id ; id * id * r.max * id ; when
+  = id * r.0 * r.max * id ; when
+
+# when(X, r.0, r.max(Y, X), Z) = when(X, r.0, r.max(Y, r.0), Z)
+rule max_then : r.0 * copy * id * id ; sw * sw * id ; id * id * r.max * id ; when
+  = id * r.0 * id * r.0 * id ; id * id * r.max * id ; when
+
+# when(X, r.0, when(Y, r.0, r.max(Z, r.add(X, Y)), r.0), r.0) = when(X, r.0, when(Y, r.0, r.max(Z, Y), r.0), r.0)
+rule no_part_first : r.0 * r.0 * r.0 * copy * r.0 * copy * id ; id * id * sw * sw[2, 1, 4, 0, 3] ; id * id * id * id * id * id * id * r.add ; id * sw * sw * sw[1, 2, 0] ; id * id * id * id * id * r.max * id ; id * id * sw * sw * id ; id * id * when * id ; sw * id * id ; when
+  = r.0 * id * r.0 * r.0 * copy * r.0 * id ; id * id * id * sw * sw[2, 0, 1] ; id * id * id * id * id * r.max * id ; id * id * sw * sw * id ; id * id * when * id ; sw * id * id ; when
+
+# when(X, r.0, when(Y, r.0, r.max(Z, r.add(X, Y)), r.0), r.0) = when(X, r.0, when(Y, r.0, r.max(Z, r.0), r.0), r.0)
+rule no_part : r.0 * r.0 * r.0 * copy * r.0 * copy * id ; id * id * sw * sw[2, 1, 4, 0, 3] ; id * id * id * id * id * id * id * r.add ; id * sw * sw * sw[1, 2, 0] ; id * id * id * id * id * r.max * id ; id * id * sw * sw * id ; id * id * when * id ; sw * id * id ; when
+  = r.0 * id * r.0 * id * r.0 * r.0 * id * r.0 ; id * id * id * id * sw[2, 0, 1] * id ; id * id * id * id * r.max * id * id ; id * id * sw * id * id * id ; id * id * when * id ; sw * id * id ; when
+
+# when(above(X, Y), r.0, when(above(Y, Z), r.0, above(X, Z), r.0), r.0) = r.0
+rule above_gone : r.0 * r.0 * copy * copy * r.0 * r.0 * copy ; id * sw[1, 3, 0, 4, 7, 5, 2, 8, 6] ; id * above * id * above * id * above * id ; id * id * sw * sw * id ; id * id * when * id ; sw * id * id ; when
+  = r.0 * del * del * del
+
+# when(above(X, Y), r.0, when(above(Y, Z), r.0, when(above(X, Z), r.0, all, not(all)), all), all) = all
+rule above_gone_all : r.0 * r.0 * r.0 * copy * copy * all * all * all * copy * all ; id * id * sw[1, 3, 0, 4, 8, 5, 2, 9, 6, 7] * id ; id * id * above * id * above * id * above * not * id * id ; id * id * id * sw[1, 3, 0, 2] * id * id * id ; id * id * id * id * when * id * id ; id * sw[1, 2, 0] * id * id * id ; id * id * when * id ; sw * id * id ; when
+  = all * del * del * del
+
+# when(above(X, Y), r.0, when(above(Y, Z), r.0, all, when(above(X, Z), r.0, all, not(all))), when(above(X, Z), r.0, all, not(all))) = when(above(X, Z), r.0, all, not(all))
+rule upto_through_two : r.0 * r.0 * all * r.0 * all * all * copy * copy * r.0 * all * all * copy ; id * id * id * id * id * sw[1, 3, 0, 4, 8, 5, 6, 2, 9, 7] ; id * id * id * id * id * above * not * above * id * id * copy * copy * not ; id * id * id * sw[2, 0, 1] * sw[1, 4, 6, 0, 2, 3, 5] * id * id ; id * id * id * id * id * id * id * above * id * id * id * above * id ; id * id * sw * sw[2, 3, 0, 1] * id * sw[2, 0, 1] * id ; id * id * id * id * id * when * when ; id * sw[1, 3, 0, 2] * id * id ; id * id * when * id ; sw * id * id ; when
+  = sw * id ; r.0 * del * above * all * all ; id * id * id * not ; sw * id * id ; when
+
+# or(and(upto(X, Y), upto(Y, Z)), upto(X, Z)) = upto(X, Z)
+rule upto_through : copy * copy * copy ; id * sw[1, 2, 3, 0] * id ; upto * upto * upto ; and * id ; or
+  = id * sw ; upto * del
+
+# above(r.mul(X, Y), r.mul(X, Z)) = r.max(r.0, r.mul(X, r.add(Z, r.neg(Y))))
+rule above_times : copy * id * id ; id * sw * id ; r.mul * r.mul ; above
+  = id * sw ; r.0 * id * id * r.neg ; id * id * r.add ; id * r.mul ; r.max
+
+# r.max(r.0, r.mul(above(X, Y), Z)) = r.mul(above(X, Y), r.max(r.0, Z))
+rule part_times : r.0 * above * id ; id * r.mul ; r.max
+  = above * r.0 * id ; id * r.max ; r.mul
+
+# r.add(X, above(X, r.0)) = above(r.0, X)
+rule over_zero : copy * r.0 ; id * above ; r.add
+  = r.0 * id ; above
+
+# when(above(X, r.0), r.0, above(r.0, X), X) = X
+rule parts_here : r.0 * r.0 * copy * r.0 ; sw[2, 0, 1] * sw ; above * id * id * copy ; id * id * above * id ; when
+  = id
+
+# r.max(r.0, r.mul(when(above(X, r.0), r.0, above(r.0, X), X), Y)) = when(above(X, r.0), r.0, r.mul(above(r.0, X), r.max(r.0, Y)), r.max(r.0, r.mul(X, Y)))
+rule part_over_when : r.0 * r.0 * r.0 * copy * r.0 * id ; id * sw[2, 0, 1] * sw * id ; id * above * id * id * copy * id ; id * id * id * above * id * id ; id * when * id ; id * r.mul ; r.max
+  = r.0 * r.0 * r.0 * copy * r.0 * r.0 * copy ; sw[3, 0, 1, 2] * sw[1, 3, 2, 0] * id ; above * id * id * r.max * id * copy * id ; id * id * id * sw[2, 0, 1] * id * id ; id * id * above * id * id * r.mul ; id * id * r.mul * r.max ; when
+
+# when(above(X, r.0), r.0, r.max(r.0, r.mul(X, Y)), Z) = when(above(X, r.0), r.0, r.mul(above(r.0, X), r.max(r.0, Y)), Z)
+rule over_part : r.0 * r.0 * copy * r.0 * id * id ; sw[2, 0, 1] * sw * id * id ; above * id * id * r.mul * id ; id * id * r.max * id ; when
+  = r.0 * r.0 * copy * r.0 * r.0 * id * id ; sw[2, 0, 1] * sw * id * id * id ; above * id * above * r.max * id ; id * id * r.mul * id ; when
+
+# when(above(r.0, X), r.0, Y, r.max(r.0, r.mul(X, Z))) = when(above(r.0, X), r.0, Y, r.mul(above(r.0, X), r.max(r.0, Z)))
+rule over_part_not : r.0 * r.0 * r.0 * copy * id * id ; id * sw[2, 0, 1] * sw * id ; above * id * id * id * r.mul ; id * id * sw * id ; id * id * id * r.max ; when
+  = r.0 * r.0 * copy * r.0 * id * r.0 * id ; id * sw * sw[2, 1, 0] * id * id ; above * id * id * above * r.max ; id * id * id * r.mul ; when
+
+# when(X, r.0, r.mul(Y, X), Z) = when(X, r.0, r.0, Z)
+rule times_then : r.0 * copy * id * id ; sw * sw * id ; id * id * r.mul * id ; when
+  = id * del * r.0 * r.0 * id ; when
+
+# when(above(X, r.0), r.0, when(above(Y, Z), r.0, above(r.mul(X, Y), r.mul(X, Z)), r.0), r.0) = r.0
+rule times_gone : r.0 * r.0 * r.0 * r.0 * copy * r.0 * copy * copy ; sw[4, 0, 1, 2, 3] * sw[2, 4, 1, 0, 3] * id ; above * id * id * id * above * id * copy * id * id ; id * id * id * id * id * sw[1, 3, 0, 2] * id ; id * id * id * id * id * r.mul * id * r.mul ; id * id * id * sw * id * sw ; id * id * id * id * id * above * id ; id * id * sw * sw * id ; id * id * when * id ; when
+  = r.0 * del * del * del
+
+# when(above(X, r.0), r.0, when(above(Y, Z), r.0, when(above(r.mul(X, Y), r.mul(X, Z)), r.0, all, not(all)), all), all) = all
+rule times_gone_all : r.0 * r.0 * r.0 * r.0 * all * copy * all * copy * all * all * copy ; id * sw[4, 0, 1, 2, 3] * sw[2, 6, 1, 0, 3, 4, 5] * id ; id * above * id * id * id * above * not * copy * id * id * id * id ; id * id * id * id * id * id * sw[1, 3, 0, 2] * sw[2, 0, 1] ; id * id * id * id * id * id * r.mul * id * r.mul * id * id ; id * id * id * id * sw * id * sw * id * id ; id * id * id * id * id * id * above * id * id * id ; id * id * id * sw[1, 3, 0, 2] * id * id * id ; id * id * id * id * when * id * id ; sw * sw * id * id * id ; id * id * when * id ; when
+  = all * del * del * del
+
+# when(above(X, r.0), r.0, when(above(Y, Z), r.0, all, when(above(r.mul(X, Y), r.mul(X, Z)), r.0, all, not(all))), when(above(r.mul(X, Y), r.mul(X, Z)), r.0, all, not(all))) = when(above(r.mul(X, Y), r.mul(X, Z)), r.0, all, not(all))
+rule upto_times_two : r.0 * r.0 * all * r.0 * r.0 * all * all * copy * r.0 * all * all * copy * copy ; id * id * id * sw[4, 0, 1, 2, 3] * sw[1, 4, 6, 2, 0, 3, 5] * id ; id * id * id * above * id * id * not * id * above * id * copy * not * copy * copy ; id * id * id * id * id * id * id * id * id * sw[1, 4, 0, 2, 6, 3, 5] * id ; id * id * id * id * id * id * id * id * id * r.mul * id * copy * id * id * id * id ; id * id * id * id * id * id * id * sw[1, 2, 0] * sw[1, 3, 0, 2] * sw * id ; id * id * id * id * id * id * id * id * id * id * r.mul * id * copy * id * id * id ; id * id * sw * id * id * sw[1, 2, 4, 0, 3] * sw[1, 3, 0, 2] * sw ; id * id * id * id * id * id * id * above * id * id * r.mul * id * r.mul * id ; id * sw * id * sw[2, 3, 0, 1] * id * id * id * sw * id ; id * id * id * id * id * when * id * above * id * id ; sw * sw[2, 0, 1] * id * sw * id * id ; id * id * when * when ; when
+  = r.0 * copy * all * id * all * id ; id * id * sw[2, 1, 0] * sw ; id * r.mul * id * r.mul * not ; id * id * sw * id ; id * above * id * id ; sw * id * id ; when
+
+# or(and(upto(real.zero, X), upto(Y, Z)), upto(real.times(X, Y), real.times(X, Z))) = upto(real.times(X, Y), real.times(X, Z))
+rule upto_times : real.zero * copy * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; upto * upto * copy * id * id ; id * id * id * sw * id ; and * real.times * real.times ; id * upto ; or
+  = copy * id * id ; id * sw * id ; real.times * real.times ; upto
+
+# when(X, r.0, Y, r.mul(r.inv(X), r.mul(X, Z))) = when(X, r.0, Y, Z)
+rule inv_back : r.0 * copy * id * id ; sw * sw * id ; id * id * id * copy * id ; id * id * id * r.inv * r.mul ; id * id * id * r.mul ; when
+  = id * r.0 * id * id ; when
+
+# when(above(r.0, X), r.0, r.0, above(r.mul(X, Y), r.mul(X, Z))) = when(above(r.0, X), r.0, r.0, r.mul(above(r.0, X), above(Y, Z)))
+rule cancel_times_in : r.0 * r.0 * copy * r.0 * id * id ; id * sw * sw * id * id ; above * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * r.mul * r.mul ; id * id * id * above ; when
+  = r.0 * r.0 * r.0 * copy * r.0 * above ; id * sw[2, 0, 1] * sw * id ; above * id * id * above * id ; id * id * id * r.mul ; when
+
+# when(above(r.0, X), r.0, r.0, r.mul(Y, above(r.mul(X, Z), r.mul(X, W)))) = when(above(r.0, X), r.0, r.0, r.mul(Y, r.mul(above(r.0, X), above(Z, W))))
+rule cancel_times : r.0 * r.0 * r.0 * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id ; above * id * id * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * r.mul * r.mul ; id * id * id * id * above ; id * id * id * r.mul ; when
+  = r.0 * r.0 * r.0 * copy * r.0 * id * above ; id * sw[2, 0, 1] * sw[2, 1, 0] * id ; above * id * id * id * above * id ; id * id * id * id * r.mul ; id * id * id * r.mul ; when
+
+# when(above(r.0, X), r.0, r.0, r.mul(r.inv(above(r.0, X)), above(r.mul(X, Y), r.mul(X, Z)))) = when(above(r.0, X), r.0, r.0, above(Y, Z))
+rule cancel_part : r.0 * r.0 * r.0 * copy * r.0 * id * id ; id * sw[2, 0, 1] * sw * id * id ; above * id * id * id * copy * id * id ; id * id * id * above * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * r.inv * r.mul * r.mul ; id * id * id * id * above ; id * id * id * r.mul ; when
+  = r.0 * id * r.0 * r.0 * above ; above * id * id * id ; when
+
+# when(X, r.0, r.mul(Y, X), r.0) = r.0
+rule times_then_zero : r.0 * r.0 * copy * id ; sw[2, 0, 1] * sw ; id * id * id * r.mul ; id * id * sw ; when
+  = r.0 * del * del
+
+# when(above(r.0, X), r.0, r.0, when(above(r.mul(X, Y), r.mul(X, Z)), r.0, above(Y, Z), r.0)) = r.0
+rule cancel_gone : r.0 * r.0 * r.0 * r.0 * copy * r.0 * copy * copy ; id * sw[3, 0, 1, 2] * sw[1, 2, 0] * sw * id ; above * id * id * id * id * id * copy * id * above ; id * id * id * id * sw[2, 1, 0] * id * id * id ; id * id * id * id * r.mul * id * r.mul * id ; id * id * id * id * id * sw * id ; id * id * id * id * above * id * id ; id * id * id * sw * sw ; id * id * id * when ; when
+  = r.0 * del * del * del
+
+# when(above(r.0, X), r.0, all, when(above(r.mul(X, Y), r.mul(X, Z)), r.0, when(above(Y, Z), r.0, all, not(all)), all)) = all
+rule cancel_gone_all : r.0 * r.0 * all * r.0 * copy * r.0 * all * copy * all * all * copy ; id * id * sw[2, 0, 1] * sw[1, 3, 2, 0] * id * sw[3, 0, 1, 2] ; id * above * id * id * id * id * id * copy * above * not * id * id ; id * id * id * id * sw[3, 1, 5, 0, 2, 6, 4] * sw ; id * id * id * id * r.mul * when * r.mul * id ; id * id * id * id * id * sw * id ; id * id * id * id * above * id * id ; sw * id * sw * id * id ; id * id * id * when ; when
+  = all * del * del * del
+
+# when(above(r.0, X), r.0, when(above(Y, Z), r.0, all, not(all)), when(above(r.mul(X, Y), r.mul(X, Z)), r.0, all, when(above(Y, Z), r.0, all, not(all)))) = when(above(Y, Z), r.0, all, not(all))
+rule upto_cancel_two : r.0 * r.0 * r.0 * all * all * r.0 * copy * all * r.0 * all * copy * all * copy ; id * id * sw[4, 0, 1, 2, 3] * sw[4, 7, 1, 0, 2, 3, 5, 6] * id ; id * above * id * id * not * id * above * id * copy * id * id * copy * not * copy ; id * id * sw[4, 0, 1, 2, 3] * sw[1, 5, 0, 2, 8, 3, 4, 6, 9, 7] ; id * id * when * id * r.mul * id * r.mul * id * id * above * id ; sw * id * id * id * sw * sw[2, 0, 1] * id ; id * id * id * id * above * id * when ; id * id * id * sw * id * id ; id * id * id * when ; when
+  = r.0 * del * all * above * all ; id * sw * id ; id * id * id * not ; sw * id * id ; when
+
+# or(and(not(upto(X, real.zero)), upto(real.times(X, Y), real.times(X, Z))), upto(Y, Z)) = upto(Y, Z)
+rule upto_cancel : real.zero * copy * copy * copy ; sw * id * id * sw * id ; upto * copy * id * id * upto ; id * id * sw * id * id ; not * real.times * real.times * id ; id * upto * id ; and * id ; or
+  = del * upto
+
+# upto(real.add(X, Y), real.add(Z, Y)) = upto(X, Z)
+rule upto_add : id * copy * id ; id * id * sw ; real.add * real.add ; upto
+  = id * sw ; upto * del
+
+# upto(X, real.add(real.sub(Y, Z), W)) = upto(real.add(X, Z), real.add(Y, W))
+rule less.off : id * real.sub * id ; id * real.add ; upto
+  = id * sw * id ; real.add * real.add ; upto
+
+# real.add(X, Y) = real.add(Y, X)
+rule real.add_turn : real.add
+  = sw ; real.add
+
+# real.add(real.add(X, Y), Z) = real.add(X, real.add(Y, Z))
+rule real.add_group : real.add * id ; real.add
+  = id * real.add ; real.add
+
+# real.times(X, Y) = real.times(Y, X)
+rule real.times_turn : real.times
+  = sw ; real.times
+
+# real.times(real.times(X, Y), Z) = real.times(X, real.times(Y, Z))
+rule real.times_group : real.times * id ; real.times
+  = id * real.times ; real.times
+
+# real.times(X, real.add(Y, Z)) = real.add(real.times(X, Y), real.times(X, Z))
+rule real.times_add : id * real.add ; real.times
+  = copy * id * id ; id * sw * id ; real.times * real.times ; real.add
+
+# real.times(X, real.sub(Y, Z)) = real.sub(real.times(X, Y), real.times(X, Z))
+rule real.times_sub : id * real.sub ; real.times
+  = copy * id * id ; id * sw * id ; real.times * real.times ; real.sub
+
+# upto(real.add(X, real.zero), Y) = upto(X, Y)
+rule real.add_none : id * real.zero * id ; real.add * id ; upto
+  = upto
+
+# real.times(X, real.zero) = real.zero
+rule real.times_none : id * real.zero ; real.times
+  = real.zero * del
+
+# real.times(real.one, real.times(X, Y)) = real.times(X, Y)
+rule real.one_times : real.one * real.times ; real.times
+  = real.times
