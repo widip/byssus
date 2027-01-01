@@ -1,0 +1,199 @@
+import core.module_sums.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.lin.claim : lin.claim ; copy = copy * copy ; sw[0, 2, 1, 3] ; lin.claim * lin.claim
+rule drop.lin.claim : lin.claim ; del = del * del
+rule dup.act.claim : act.claim ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; act.claim * act.claim
+rule drop.act.claim : act.claim ; del = del * del * del
+rule dup.scalar.claim : scalar.claim ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; scalar.claim * scalar.claim
+rule drop.scalar.claim : scalar.claim ; del = del * del * del
+rule dup.part.claim : part.claim ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; part.claim * part.claim
+rule drop.part.claim : part.claim ; del = del * del * del
+
+# turning(vectors.of(m)) = vectors.of(m)
+rule vectors_turn : vectors.of ; turning
+  = vectors.of
+
+# full(vectors.of(m)) = vectors.of(m)
+rule vectors_full : vectors.of ; full
+  = vectors.of
+
+# together(vectors.of(m)) = vectors.of(m)
+rule together_vectors : vectors.of ; together
+  = vectors.of
+
+# plus.over(vectors.of(m), x, y) = v.add(m, x, y)
+rule over_vectors : vectors.of * id * id ; plus.over
+  = v.add
+
+# unit(together(vectors.of(m))) = v.0(m)
+rule vectors_none : vectors.of ; together ; unit
+  = v.0
+
+# plus.over(sum.of(ring.of(m)), x, y) = s.add(m, x, y)
+rule over_scalars : ring.of * id * id ; sum.of * id * id ; plus.over
+  = s.add
+
+# unit(together(sum.of(ring.of(m)))) = s.0(m)
+rule scalars_none : ring.of ; sum.of ; together ; unit
+  = s.0
+
+# lin(f, when(a, b, x, y)) = when(a, b, lin(f, x), lin(f, y))
+rule lin_sum_when : id * when ; lin
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * lin * lin ; when
+
+# act.on(m, r, when(a, b, x, y)) = when(a, b, act.on(m, r, x), act.on(m, r, y))
+rule act_sum_when : id * id * when ; act.on
+  = sw[2, 3, 0, 1] * id * id ; id * id * copy * copy * id * id ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * act.on * act.on ; when
+
+# act.on(m, when(a, b, x, y), v) = when(a, b, act.on(m, x, v), act.on(m, y, v))
+rule sum_act_when : id * when * id ; act.on
+  = sw[1, 2, 0] * id * id * id ; id * id * copy * id * id * copy ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * act.on * act.on ; when
+
+# of.member(after.fn(map.fn(linear(f)), g), x) = lin(f, of.member(g, x))
+rule lin_sum_member : linear * id * id ; map.fn * id * id ; after.fn * id ; of.member
+  = id * of.member ; lin
+
+# of.member(lin.claim(f, g), s) = alike(sum.over(vectors.of(to.module(f)), s, after.fn(map.fn(linear(f)), g)), lin(f, sum.over(vectors.of(from.module(f)), s, g)))
+rule lin_sum_at : lin.claim * id ; of.member
+  = copy * copy * copy ; id * id * id * sw * id ; to.module * copy * id * id * id * id ; id * id * sw * id * id * id ; vectors.of * linear * id * copy * id * id * id ; id * id * id * id * sw * id * id ; id * map.fn * id * id * id * from.module * id * id ; id * id * id * sw * id * sw ; id * after.fn * id * id * vectors.of * id * id ; id * sw * id * id * id * id ; sum.over * id * sum.over ; id * lin ; alike
+
+# of.member(lin.claim(f, g), empty.set) = holds
+rule lin_sum_start : lin.claim * empty.set ; of.member
+  = holds * del * del
+
+# of.member(lin.claim(f, g), good.set(lin.claim(f, g))) = holds
+rule lin_sum_good : copy * copy ; id * sw * id ; lin.claim * lin.claim ; id * good.set ; of.member
+  = holds * del * del
+
+# sum.over(vectors.of(to.module(f)), good.set(lin.claim(f, g)), after.fn(map.fn(linear(f)), g)) = lin(f, sum.over(vectors.of(from.module(f)), good.set(lin.claim(f, g)), g))
+rule lin_sum_same : copy * copy ; to.module * copy * id * id ; id * id * sw * id ; vectors.of * lin.claim * linear * id ; id * good.set * map.fn * id ; id * id * after.fn ; sum.over
+  = copy * copy ; id * copy * id * id ; id * from.module * lin.claim * id ; id * vectors.of * good.set * id ; id * sum.over ; lin
+
+# sum.over(vectors.of(to.module(f)), put.in(x, good.set(lin.claim(f, g))), after.fn(map.fn(linear(f)), g)) = lin(f, sum.over(vectors.of(from.module(f)), put.in(x, good.set(lin.claim(f, g))), g))
+rule lin_sum_put : copy * id * copy ; id * sw * id * id ; to.module * id * copy * id * id ; id * id * id * sw * id ; vectors.of * id * lin.claim * linear * id ; id * id * good.set * map.fn * id ; id * put.in * after.fn ; sum.over
+  = copy * id * copy ; id * copy * id * id * id ; id * id * sw * id * id ; id * from.module * id * lin.claim * id ; id * vectors.of * id * good.set * id ; id * id * put.in * id ; id * sum.over ; lin
+
+# of.member(lin.claim(f, g), put.in(x, good.set(lin.claim(f, g)))) = holds
+rule lin_sum_step : copy * copy * id ; id * sw[1, 3, 0, 2] ; lin.claim * id * lin.claim ; id * id * good.set ; id * put.in ; of.member
+  = holds * del * del * del
+
+# of.member(lin.claim(f, g), s) = holds
+rule lin_sum_all : lin.claim * id ; of.member
+  = holds * del * del * del
+
+# sum.over(vectors.of(to.module(f)), s, after.fn(map.fn(linear(f)), g)) = lin(f, sum.over(vectors.of(from.module(f)), s, g))
+rule lin_sum : copy * id * id ; id * sw * id ; to.module * id * linear * id ; vectors.of * id * map.fn * id ; id * id * after.fn ; sum.over
+  = copy * id * id ; id * from.module * id * id ; id * vectors.of * id * id ; id * sum.over ; lin
+
+# of.member(after.fn(map.fn(by.scalar(m, r)), g), x) = act.on(m, r, of.member(g, x))
+rule act_sum_member : by.scalar * id * id ; map.fn * id * id ; after.fn * id ; of.member
+  = id * id * of.member ; act.on
+
+# of.member(act.claim(m, r, g), s) = alike(sum.over(vectors.of(m), s, after.fn(map.fn(by.scalar(m, r)), g)), act.on(m, r, sum.over(vectors.of(m), s, g)))
+rule act_sum_at : act.claim * id ; of.member
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; vectors.of * copy * id * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id * id ; id * by.scalar * id * copy * id * id * id * id ; id * id * id * id * sw[2, 1, 0] * id * id ; id * map.fn * id * id * id * id * vectors.of * id * id ; id * id * id * sw * id * id * sw ; id * after.fn * id * id * id * sum.over ; id * sw * id * id * id ; sum.over * act.on ; alike
+
+# of.member(act.claim(m, r, g), empty.set) = holds
+rule act_sum_start : act.claim * empty.set ; of.member
+  = holds * del * del * del
+
+# of.member(act.claim(m, r, g), good.set(act.claim(m, r, g))) = holds
+rule act_sum_good : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; act.claim * act.claim ; id * good.set ; of.member
+  = holds * del * del * del
+
+# sum.over(vectors.of(m), good.set(act.claim(m, r, g)), after.fn(map.fn(by.scalar(m, r)), g)) = act.on(m, r, sum.over(vectors.of(m), good.set(act.claim(m, r, g)), g))
+rule act_sum_same : copy * copy * copy ; id * id * id * sw * id ; vectors.of * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * act.claim * by.scalar * id ; id * good.set * map.fn * id ; id * id * after.fn ; sum.over
+  = copy * copy * copy ; id * sw * id * id * id ; id * id * copy * id * id * id ; id * id * vectors.of * act.claim * id ; id * id * id * good.set * id ; id * id * sum.over ; act.on
+
+# sum.over(vectors.of(m), put.in(x, good.set(act.claim(m, r, g))), after.fn(map.fn(by.scalar(m, r)), g)) = act.on(m, r, sum.over(vectors.of(m), put.in(x, good.set(act.claim(m, r, g))), g))
+rule act_sum_put : copy * id * copy * copy ; id * sw * id * sw * id ; vectors.of * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * act.claim * by.scalar * id ; id * id * good.set * map.fn * id ; id * put.in * after.fn ; sum.over
+  = copy * id * copy * copy ; id * id * sw * id * id * id ; id * copy * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id ; id * vectors.of * id * id * act.claim * id ; id * id * id * id * good.set * id ; id * sw * id * id * id ; id * id * id * put.in * id ; id * id * sum.over ; act.on
+
+# of.member(act.claim(m, r, g), put.in(x, good.set(act.claim(m, r, g)))) = holds
+rule act_sum_step : id * id * sw ; copy * copy * id * copy ; id * sw[1, 4, 3, 0, 2] * id ; act.claim * id * act.claim ; id * id * good.set ; id * put.in ; of.member
+  = holds * del * del * del * del
+
+# of.member(act.claim(m, r, g), s) = holds
+rule act_sum_all : act.claim * id ; of.member
+  = holds * del * del * del * del
+
+# sum.over(vectors.of(m), s, after.fn(map.fn(by.scalar(m, r)), g)) = act.on(m, r, sum.over(vectors.of(m), s, g))
+rule act_sum : copy * id * id * id ; id * sw * id * id ; vectors.of * id * by.scalar * id ; id * id * map.fn * id ; id * id * after.fn ; sum.over
+  = id * sw * id ; copy * id * id * id ; id * vectors.of * id * id * id ; id * sw * id * id ; id * id * sum.over ; act.on
+
+# of.member(after.fn(map.fn(by.vector(m, v)), g), x) = act.on(m, of.member(g, x), v)
+rule sum_act_member : by.vector * id * id ; map.fn * id * id ; after.fn * id ; of.member
+  = id * sw[1, 2, 0] ; id * of.member * id ; act.on
+
+# of.member(scalar.claim(m, v, g), s) = alike(sum.over(vectors.of(m), s, after.fn(map.fn(by.vector(m, v)), g)), act.on(m, sum.over(sum.of(ring.of(m)), s, g), v))
+rule sum_act_at : scalar.claim * id ; of.member
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; vectors.of * copy * id * id * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * by.vector * copy * id * id * id * id * id ; id * id * id * sw * sw * id * id ; id * map.fn * id * id * ring.of * id * id * id * id ; id * id * sw * sw * sw[2, 1, 0] ; id * after.fn * id * id * sum.of * id * id * id ; id * sw[2, 0, 1] * id * id * id * id ; sum.over * id * sum.over * id ; id * act.on ; alike
+
+# of.member(scalar.claim(m, v, g), empty.set) = holds
+rule sum_act_start : scalar.claim * empty.set ; of.member
+  = holds * del * del * del
+
+# of.member(scalar.claim(m, v, g), good.set(scalar.claim(m, v, g))) = holds
+rule sum_act_good : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; scalar.claim * scalar.claim ; id * good.set ; of.member
+  = holds * del * del * del
+
+# sum.over(vectors.of(m), good.set(scalar.claim(m, v, g)), after.fn(map.fn(by.vector(m, v)), g)) = act.on(m, sum.over(sum.of(ring.of(m)), good.set(scalar.claim(m, v, g)), g), v)
+rule sum_act_same : copy * copy * copy ; id * id * id * sw * id ; vectors.of * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * scalar.claim * by.vector * id ; id * good.set * map.fn * id ; id * id * after.fn ; sum.over
+  = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * id * id * id * sw ; id * ring.of * scalar.claim * id * id ; id * sum.of * good.set * id * id ; id * sum.over * id ; act.on
+
+# sum.over(vectors.of(m), put.in(x, good.set(scalar.claim(m, v, g))), after.fn(map.fn(by.vector(m, v)), g)) = act.on(m, sum.over(sum.of(ring.of(m)), put.in(x, good.set(scalar.claim(m, v, g))), g), v)
+rule sum_act_put : copy * id * copy * copy ; id * sw * id * sw * id ; vectors.of * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * scalar.claim * by.vector * id ; id * id * good.set * map.fn * id ; id * put.in * after.fn ; sum.over
+  = copy * id * copy * copy ; id * id * id * id * sw * id ; id * copy * id * id * id * id * id ; id * id * sw * id * id * sw ; id * ring.of * id * scalar.claim * id * id ; id * sum.of * id * good.set * id * id ; id * id * put.in * id * id ; id * sum.over * id ; act.on
+
+# of.member(scalar.claim(m, v, g), put.in(x, good.set(scalar.claim(m, v, g)))) = holds
+rule sum_act_step : id * id * sw ; copy * copy * id * copy ; id * sw[1, 4, 3, 0, 2] * id ; scalar.claim * id * scalar.claim ; id * id * good.set ; id * put.in ; of.member
+  = holds * del * del * del * del
+
+# of.member(scalar.claim(m, v, g), s) = holds
+rule sum_act_all : scalar.claim * id ; of.member
+  = holds * del * del * del * del
+
+# sum.over(vectors.of(m), s, after.fn(map.fn(by.vector(m, v)), g)) = act.on(m, sum.over(sum.of(ring.of(m)), s, g), v)
+rule sum_act : copy * id * id * id ; id * sw * id * id ; vectors.of * id * by.vector * id ; id * id * map.fn * id ; id * id * after.fn ; sum.over
+  = id * id * sw ; copy * id * id * id ; id * ring.of * id * id * id ; id * sum.of * id * id * id ; id * sum.over * id ; act.on
+
+# of.member(after.fn(part.fn(m, p), g), x) = in.part(m, p, of.member(g, x))
+rule part_member : part.fn * id * id ; after.fn * id ; of.member
+  = id * id * of.member ; in.part
+
+# of.member(part.claim(m, p, g), s) = alike(in.part(m, p, sum.over(vectors.of(m), s, after.fn(part.fn(m, p), g))), sum.over(vectors.of(m), s, after.fn(part.fn(m, p), g)))
+rule part_sum_at : part.claim * id ; of.member
+  = copy * copy * copy * copy ; id * id * id * id * id * sw * id ; id * copy * id * copy * id * id * id * id ; id * id * sw * id * sw * id * id * id ; id * vectors.of * id * copy * id * id * id * id * id * id ; id * id * id * id * sw * id * sw * id * id ; id * id * id * part.fn * copy * id * id * id * id * id ; id * id * id * sw * sw[1, 2, 0] * id * id * id ; id * id * id * vectors.of * after.fn * id * part.fn * id * id ; id * sw * sw[2, 1, 0] * id * id * id ; id * id * sum.over * id * after.fn * id ; id * id * id * id * sw ; in.part * sum.over ; alike
+
+# of.member(part.claim(m, p, g), empty.set) = holds
+rule part_start : part.claim * empty.set ; of.member
+  = holds * del * del * del
+
+# of.member(part.claim(m, p, g), good.set(part.claim(m, p, g))) = holds
+rule part_good : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; part.claim * part.claim ; id * good.set ; of.member
+  = holds * del * del * del
+
+# in.part(m, p, sum.over(vectors.of(m), good.set(part.claim(m, p, g)), after.fn(part.fn(m, p), g))) = sum.over(vectors.of(m), good.set(part.claim(m, p, g)), after.fn(part.fn(m, p), g))
+rule part_same : copy * copy * copy ; id * copy * id * copy * id * id ; id * id * sw * id * sw * id ; id * vectors.of * id * copy * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * part.claim * part.fn * id ; id * sw * id * id * id ; id * id * id * good.set * after.fn ; id * id * sum.over ; in.part
+  = copy * copy * copy ; id * id * id * sw * id ; vectors.of * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * part.claim * part.fn * id ; id * good.set * after.fn ; sum.over
+
+# in.part(m, p, v.add(m, in.part(m, p, y), sum.over(vectors.of(m), good.set(part.claim(m, p, g)), after.fn(part.fn(m, p), g)))) = v.add(m, in.part(m, p, y), sum.over(vectors.of(m), good.set(part.claim(m, p, g)), after.fn(part.fn(m, p), g)))
+rule part_add_same : copy * copy * id * copy ; id * copy * id * copy * id * id * id ; id * id * sw * id * sw * id * id ; id * id * id * copy * id * id * copy * id * id ; id * id * id * sw * id * id * id * sw * id ; id * id * id * copy * in.part * id * id * id * id ; id * id * sw * sw * id * id * id * id ; id * id * vectors.of * id * id * copy * id * id * id * id ; id * id * sw * id * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * part.claim * part.fn * id ; id * sw * id * id * id * id * id ; id * id * id * id * id * good.set * after.fn ; id * id * id * sw * id * id ; id * id * id * id * sum.over ; id * id * v.add ; in.part
+  = copy * copy * id * copy ; id * id * id * sw * id * id ; id * copy * id * id * copy * id * id ; id * sw * id * id * id * sw * id ; id * copy * in.part * id * id * id * id ; id * id * sw * id * id * id * id ; id * vectors.of * id * copy * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * part.claim * part.fn * id ; id * sw * id * id * id ; id * id * id * good.set * after.fn ; id * id * sum.over ; v.add
+
+# in.part(m, p, sum.over(vectors.of(m), put.in(x, good.set(part.claim(m, p, g))), after.fn(part.fn(m, p), g))) = sum.over(vectors.of(m), put.in(x, good.set(part.claim(m, p, g))), after.fn(part.fn(m, p), g))
+rule part_put : copy * copy * id * copy ; id * id * id * sw * id * id ; id * copy * id * id * copy * id * id ; id * id * sw[1, 2, 0] * id * sw * id ; id * vectors.of * id * id * copy * id * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * id * part.claim * part.fn * id ; id * sw * id * id * id * id ; id * id * id * id * good.set * after.fn ; id * id * id * put.in * id ; id * id * sum.over ; in.part
+  = id * sw * id ; copy * id * copy * copy ; id * sw * id * sw * id ; vectors.of * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * part.claim * part.fn * id ; id * id * good.set * after.fn ; id * put.in * id ; sum.over
+
+# of.member(part.claim(m, p, g), put.in(x, good.set(part.claim(m, p, g)))) = holds
+rule part_step : id * id * sw ; copy * copy * id * copy ; id * sw[1, 4, 3, 0, 2] * id ; part.claim * id * part.claim ; id * id * good.set ; id * put.in ; of.member
+  = holds * del * del * del * del
+
+# of.member(part.claim(m, p, g), s) = holds
+rule part_all : part.claim * id ; of.member
+  = holds * del * del * del * del
+
+# in.part(m, p, sum.over(vectors.of(m), s, after.fn(part.fn(m, p), g))) = sum.over(vectors.of(m), s, after.fn(part.fn(m, p), g))
+rule part_sum : copy * copy * id * id ; id * sw * sw * id ; id * id * copy * id * id * id ; id * id * id * sw * id * id ; id * id * vectors.of * id * part.fn * id ; id * id * id * id * after.fn ; id * id * sum.over ; in.part
+  = id * sw * id ; copy * id * id * id ; id * sw * id * id ; vectors.of * id * part.fn * id ; id * id * after.fn ; sum.over

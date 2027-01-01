@@ -39,7 +39,7 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`solved_form`](solved_form.chyp) | a solution goes through the equations that it solves | 1 | proved | yes: `unification/filling`, about 100 steps, in `known/` of the proofs download | yes |
 | [`unification`](unification.chyp) | the unification theorem | 2 | proved | none | yes |
 
-## Nobody has read the original source for this (39)
+## Nobody has read the original source for this (40)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
@@ -61,6 +61,7 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`euler_criterion`](euler_criterion.chyp) | Euler's criterion | 3 | proved | none | yes |
 | [`exponents`](exponents.chyp) | a number is known by the exponents of its primes, and gcd, lcm and products are min, max and + of them | 28 | proved | yes, of nearly all: `numbers/divisors` and `granted/gcd_lcm` in `known/` of the proofs download | yes |
 | [`factorization`](factorization.chyp) | the fundamental theorem of arithmetic | 6 | proved | none | yes |
+| [`global_functions`](global_functions.chyp) | the global functions on the prime spectrum of a commutative ring A are the elements of A | 4 | proved | none | yes |
 | [`if_then_else`](if_then_else.chyp) | the axioms of "if a then x else y" with a test for equality are complete (Jackson and Stokes) | 15 | proved | none | none named |
 | [`least_model`](least_model.chyp) | what follows from clauses is the least that obeys them (the least model) | 18 | proved | none | none named |
 | [`lucas_lehmer`](lucas_lehmer.chyp) | the Lucas-Lehmer test, the half that says "is prime" | 2 | proved | none | yes |
@@ -83,24 +84,34 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`truth_tables`](truth_tables.chyp) | completeness of propositional logic (truth tables) | 77 | proved | yes, of all of them, in `known/` of the proofs download, by asking one condition after another | none named |
 | [`wilson`](wilson.chyp) | Wilson's theorem, in both directions | 4 | proved | none | yes |
 
-## No original source is named: it follows from another theorem (26)
+## No original source is named: it follows from another theorem (38)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
 | [`archimedes`](archimedes.chyp) | some number 1, 2, 3 ... is at least x (Archimedes) | 1 | proved | none | yes |
 | [`basic_programs`](basic_programs.chyp) | some functions are computable | 4 | proved | none | yes |
+| [`characteristic_polynomial`](characteristic_polynomial.chyp) | what the coefficients of the characteristic polynomial of a matrix say | 5 | proved | none | yes |
 | [`common_divisor`](common_divisor.chyp) | the step of Euclid's algorithm | 2 | proved | none | yes |
+| [`complex_numbers`](complex_numbers.chyp) | there are the complex numbers, and cos, sin and pi | 13 | proved | none | yes |
 | [`even_or_odd`](even_or_odd.chyp) | every number is even or odd | 1 | proved | none | yes |
+| [`factorial`](factorial.chyp) | a number divides the factorial of every number that is not smaller | 4 | proved | none | yes |
 | [`function_of_choice`](function_of_choice.chyp) | a function of a choice is a choice of its values | 53 | proved | none | yes |
+| [`function_of_choice_core`](function_of_choice_core.chyp) | a function of a choice is a choice of its values, for the boxes of core/ and standard/ | 26 | proved | none | yes |
+| [`function_of_choice_sets`](function_of_choice_sets.chyp) | a function of a choice is a choice of its values, for the boxes of core/finite_sets | 2 | proved | none | yes |
 | [`greatest`](greatest.chyp) | the greater of two numbers | 8 | proved | none | yes |
 | [`induction`](induction.chyp) | induction over the numbers 1, 2, 3 ... | 2 | proved | none | yes |
 | [`least_number`](least_number.chyp) | every set of numbers 0, 1, 2 ... that has a member has a least one | 4 | proved | none | yes |
 | [`limited_difference`](limited_difference.chyp) | laws of the difference that stops at 0 | 5 | proved | none | yes |
 | [`maximum`](maximum.chyp) | laws of the greater of two numbers | 5 | proved | none | yes |
+| [`one_sided_inverse`](one_sided_inverse.chyp) | for square matrices, an inverse on one side is an inverse on both | 2 | proved | none | yes |
 | [`order_next`](order_next.chyp) | what is at most k + 1 | 2 | proved | none | yes |
 | [`order_total`](order_total.chyp) | the order of the numbers is total | 1 | proved | none | yes |
+| [`polynomial_values`](polynomial_values.chyp) | the value of a polynomial at a number keeps sums and products | 7 | proved | none | yes |
+| [`polynomials_by_degree`](polynomials_by_degree.chyp) | Euler's identity for homogeneous polynomials, and the derivative lowers the degree by one | 2 | proved | none | yes |
 | [`positive_numbers`](positive_numbers.chyp) | laws of sums, products and powers of the numbers 1, 2, 3 ... | 11 | proved | none | yes |
+| [`powers_in_monoids`](powers_in_monoids.chyp) | laws of powers in a monoid | 5 | proved | none | yes |
 | [`powers_of_two`](powers_of_two.chyp) | 2^(m + n) = 2^m 2^n | 1 | proved | none | yes |
+| [`prime_induction`](prime_induction.chyp) | induction by primes over the numbers 1, 2, 3 ... | 2 | proved | none | yes |
 | [`prime_list`](prime_list.chyp) | every number above 1 is the product of a list of primes | 3 | proved | none | yes |
 | [`prime_power`](prime_power.chyp) | a divisor of p^(k + 1) that doesn't divide p^k is p^(k + 1) | 1 | proved | none | yes |
 | [`primorial`](primorial.chyp) | the product of the primes up to n is less than 4^n | 3 | proved | none | yes |
@@ -109,9 +120,11 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`rising`](rising.chyp) | a sequence of real numbers that rises and has a bound has a limit | 1 | proved | none | yes |
 | [`smallest_factor`](smallest_factor.chyp) | the smallest prime factor | 3 | proved | none | yes |
 | [`square_part`](square_part.chyp) | every number is a square times a number without square factors, in only one way | 3 | proved | none | yes |
+| [`subgroup_index`](subgroup_index.chyp) | sizes and indices of subgroups multiply | 6 | proved | none | yes |
 | [`subtraction`](subtraction.chyp) | a difference | 1 | proved | none | yes |
+| [`sum_over_image`](sum_over_image.chyp) | a sum over the image of a set under a one-to-one map is the sum over the set | 3 | proved | none | yes |
 | [`sums`](sums.chyp) | laws of sums and products | 6 | proved | none | yes |
 | [`totient_bound`](totient_bound.chyp) | totient(n) is less than n, and it is n - 1 only for a prime | 2 | proved | none | yes |
 | [`whole_numbers`](whole_numbers.chyp) | the whole numbers are a ring | 6 | proved | none | yes |
 
-90 files with 489 rules. 13 have a proof of ours, at least in part.
+103 files with 570 rules. 13 have a proof of ours, at least in part.

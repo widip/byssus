@@ -1,0 +1,81 @@
+-- first
+open Nat.Partrec (Code)
+open Nat.Partrec.Code
+variable [G : Given]
+-- before
+set_option linter.all false
+@[simp] theorem mem_eval (p x y) : y ∈ eval (prog p) x ↔ run p x y := Iff.rfl
+@[simp] theorem run_first (x y) : run first_text x y ↔ y = fst x := (run_text_of _ _ _ _).trans (by simp [eq_comm])
+@[simp] theorem run_then (x y) : run then_text x y ↔ ∃ z, run (fst (fst x)) (snd x) z ∧ run (snd (fst x)) z y := (run_text_of _ _ _ _).trans (by simp)
+@[simp] theorem run_both (x y) : run both_text x y ↔ ∃ u, run (fst (fst x)) (fst (snd x)) u ∧ ∃ v, run (snd (fst x)) (snd (snd x)) v ∧ cons u v = y := (run_text_of _ _ _ _).trans (by simp [])
+@[simp] theorem run_omega (x y) : run omega_text x y ↔ ∃ z, run x x z ∧ e z y := (run_text_of _ _ _ _).trans (by simp [e])
+@[simp] theorem run_step (x y) : run step_text x y ↔ run (fst x) (cons (pev (fst (snd x)) (fst (snd x))) (snd (snd x))) y := (run_text_of _ _ _ _).trans (by simp [])
+@[simp] theorem run_g (x y) : run g_text x y ↔ g (fst x) (snd x) y := by simp [g_text, g, cons, fst, snd]
+@[simp] theorem run_t (x y) : run t_text x y ↔ t x y := by simp [t_text, t]
+theorem run_liar (x y) : run liar_text x y ↔ ∃ z, run x x z ∧ opposite z y := (run_text_of _ _ _ _).trans (by simp [turned_is])
+@[simp] theorem run_unlike (x y) : run unlike_text x y ↔ ∃ z, run (fst x) (snd x) z ∧ contrary z 0 y := (run_text_of _ _ _ _).trans (by simp [contrary])
+@[simp] theorem run_other (x y) : run other_text x y ↔ other (fst x) (snd x) y := (run_text_of _ _ _ _).trans (by simp [other])
+@[simp] theorem run_wrong (x y) : run wrong_text x y ↔ ∃ z, run q (fst x) z ∧ other z (snd x) y := (run_text_of _ _ _ _).trans (by simp [other])
+@[simp] theorem run_text_then (p q x y) : run (text_then p q) x y ↔ ∃ z, run p x z ∧ run q z y := by
+  rw [text_then, run_text]; exact Part.mem_bind_iff
+@[simp] theorem run_text_both (p q x y) : run (text_both p q) x y ↔ ∃ u v, run p x u ∧ run q x v ∧ y = cons u v := by
+  simp [text_both, eval, Seq.seq, cons]; grind
+@[simp] theorem run_text_always (x y z) : run (text_always x) y z ↔ z = x := by simp [text_always, eval_const, eq_comm]
+@[simp] theorem run_text_same (x y) : run text_same x y ↔ y = x := by simp [text_same, eval_id, eq_comm]
+@[simp] theorem run_text_fst (x y) : run text_fst x y ↔ y = fst x := by simp [text_fst, eval, fst, eq_comm]
+@[simp] theorem run_text_snd (x y) : run text_snd x y ↔ y = snd x := by simp [text_snd, eval, snd, eq_comm]
+@[simp] theorem run_text_run (x y) : run text_run x y ↔ run (fst x) (snd x) y := (run_text_of _ _ _ _).trans (by simp [])
+@[simp] theorem run_text_equal (x y) : run text_equal x y ↔ y = equal (fst x) (snd x) := (run_text_of _ _ _ _).trans (by simp [eq_comm])
+@[simp] theorem run_text_fill (x y) : run text_fill x y ↔ y = fill_by x := (run_text_of _ _ _ _).trans (by simp [eq_comm])
+@[simp] theorem contrary_y (x y) : contrary yes x y ↔ run liar_text liar_text y := by simp [contrary, contrary_by]
+@[simp] theorem contrary_n (x y) : contrary no x y ↔ y = yes := by simp [contrary, contrary_by, no_yes, eq_comm]
+@[simp] theorem other_y (x y) : other yes x y ↔ run b x y := by simp [other, other_by]
+@[simp] theorem other_n (x y) : other no x y ↔ run a x y := by simp [other, other_by, no_yes]
+@[simp] theorem yes_is : text_fst = yes := rfl
+@[simp] theorem no_is : text_snd = no := rfl
+@[simp] theorem run_yes (x y) : run yes x y ↔ y = fst x := run_text_fst x y
+@[simp] theorem run_no (x y) : run no x y ↔ y = snd x := run_text_snd x y
+macro "easy" : tactic => `(tactic| (intros; first | (simp; done) | (simp [BOXES]; done) | (simp [BOXES]; grind) | grind))
+-- run_liar
+  intros; simp [run_liar, b_liar_does]
+-- opposite_yes
+  simp [opposite, no_yes.symm]
+-- opposite_no
+  simp [opposite, no_yes]
+-- opposite_truth
+  intro i o; simp only [opposite, truth]; constructor
+  · rintro ⟨w, h, h2, rfl⟩; exact h
+  · intro h; exact ⟨o, h, by tauto, rfl⟩
+-- computer/halting:equal_self
+  simp [equal]
+-- computability/truths:equal_self
+  simp [equal, b_quote_yes]
+-- equal_opposite
+  have n := no_yes; intros; simp only [opposite, truth, equal]; grind
+-- contrary_yes
+  simp [b_liar]
+-- run_unlike
+  intros; simp [b_unlike_does, contrary]
+-- copy_run
+  intros; simp; intro h; exact ⟨fun e => e ▸ h, fun h' => run_one h' h⟩
+-- equal_truth
+  have n := no_yes; intros; simp only [b_quote_yes, equal, yes_is]; grind
+-- equal_pick
+  intros; simp only [b_quote_yes, b_quote_no, b_ifte, equal, yes_is, no_is]; split_ifs <;> simp
+-- run_text.fill
+  intros; simp [b_fill, fill_by]
+-- no_not_yes
+  simp [b_quote_yes, b_quote_no, equal, no_yes]
+-- yes_not_no
+  simp [b_quote_yes, b_quote_no, equal, no_yes.symm]
+-- cases
+  have n := no_yes; intro p x y o
+  by_cases h : x = yes <;> simp [b_truth, b_at_yes, b_at_no, b_ifte, b_quote_yes, b_quote_no, equal, h] <;> grind
+-- copy_q_run
+  simp [q_computability_rice]
+-- del_q_run
+  simp [q_computability_rice]
+-- a_has_it
+  simp [q_computability_rice, a_computability_rice, b_truth, b_quote_yes, equal]
+-- b_has_not
+  simp [q_computability_rice, b_computability_rice, b_truth, b_quote_yes, b_quote_no, equal, no_yes]

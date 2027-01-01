@@ -1,0 +1,103 @@
+import categories.kleisli.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.effectful : effectful ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; effectful * effectful
+rule drop.effectful : effectful ; del = del * del * del
+rule dup.extend : extend ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; extend * extend
+rule drop.extend : extend ; del = del * del * del
+rule dup.kleisli : kleisli ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; kleisli * kleisli
+rule drop.kleisli : kleisli ; del = del * del * del * del
+rule dup.extending : extending ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; extending * extending
+rule drop.extending : extending ; del = del * del * del
+
+# end.of(lower(t), effectful(t, c, g)) = start.of(lower(t), right.on(t, left.on(t, c)))
+rule effect_ends : copy * id * id ; lower * effectful ; end.of
+  = id * sw ; copy * del * id ; lower * copy * id ; id * id * left.on ; id * right.on ; start.of
+
+# extend(t, c, unit.to(t, c)) = right.on(t, left.on(t, start.of(lower(t), c)))
+rule extend_enter : copy * copy ; id * sw * id ; id * id * unit.to ; extend
+  = copy * id ; id * copy * id ; id * id * lower * id ; id * id * start.of ; id * left.on ; right.on
+
+# with(lower(t), unit.to(t, g), right.on(t, turn.up(t, g, y))) = turn.down(t, g, turn.up(t, g, y))
+rule enter_extend : copy * copy * id ; lower * copy * id * id * id ; id * id * sw * id * id ; id * unit.to * copy * id * id ; id * id * id * turn.up ; id * id * right.on ; with
+  = copy * copy * id ; id * sw * id * id ; id * id * turn.up ; turn.down
+
+# with(lower(t), unit.to(t, effectful(t, c, g)), extend(t, c, effectful(t, c, g))) = effectful(t, c, g)
+rule enter_effect : copy * copy * copy ; id * id * id * sw * id ; lower * copy * id * id * copy * id ; id * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * id ; id * id * effectful * copy * id * id * id ; id * id * id * id * sw * id * id ; id * unit.to * id * id * effectful ; id * id * extend ; with
+  = effectful
+
+# start.of(upper(t), counit.to(t, y)) = end.of(upper(t), left.on(t, to.drop(t, y, g)))
+rule up_fits : id * sw ; copy * del * id ; upper * counit.to ; start.of
+  = copy * id * id ; upper * copy * id * id ; id * id * to.drop ; id * left.on ; end.of
+
+# start.of(upper(t), turn.up(t, to.drop(t, y, g), y)) = start.of(upper(t), left.on(t, to.drop(t, y, g)))
+rule up_starts : copy * copy * id ; id * id * id * sw ; upper * copy * id * id * id ; id * id * to.drop * id ; id * turn.up ; start.of
+  = copy * id * id ; upper * copy * id * id ; id * id * to.drop ; id * left.on ; start.of
+
+# end.of(upper(t), turn.up(t, to.drop(t, y, g), y)) = start.of(upper(t), y)
+rule up_ends : copy * copy * id ; id * id * id * sw ; upper * copy * id * id * id ; id * id * to.drop * id ; id * turn.up ; end.of
+  = id * sw ; upper * del * id ; start.of
+
+# start.of(lower(t), right.on(t, y)) = end.of(lower(t), to.drop(t, y, g))
+rule drop_fits : id * sw ; copy * del * id ; lower * right.on ; start.of
+  = copy * id * id ; lower * to.drop ; end.of
+
+# left.on(t, with(lower(t), to.drop(t, k, g), right.on(t, k))) = with(upper(t), left.on(t, to.drop(t, k, g)), left.on(t, right.on(t, k)))
+rule lifts_drop : copy * copy * id ; id * id * id * sw ; id * copy * id * id * id ; id * lower * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id ; id * id * to.drop * right.on ; id * with ; left.on
+  = copy * copy * id ; id * id * id * sw ; upper * copy * id * id * id ; id * id * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id ; id * id * to.drop * copy * id ; id * left.on * id * right.on ; id * id * left.on ; with
+
+# turn.up(t, with(lower(t), to.drop(t, k, g), right.on(t, k)), end.of(upper(t), k)) = with(upper(t), turn.up(t, to.drop(t, k, g), k), k)
+rule up_after : copy * copy * id ; id * id * id * sw ; id * copy * id * id * copy ; id * lower * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * to.drop * copy * id * id ; id * id * id * id * sw * id ; id * id * id * right.on * upper * id ; id * with * end.of ; turn.up
+  = copy * copy * id ; id * id * id * sw ; upper * copy * id * id * copy ; id * id * to.drop * id * id ; id * turn.up * id ; with
+
+# start.of(upper(t), extending(t, d, h)) = start.of(upper(t), left.on(t, effectful(t, d, h)))
+rule inner_starts : copy * id * id ; upper * extending ; start.of
+  = copy * id * id ; upper * copy * id * id ; id * id * effectful ; id * left.on ; start.of
+
+# end.of(upper(t), extending(t, d, h)) = start.of(upper(t), left.on(t, d))
+rule inner_ends : copy * id * id ; upper * extending ; end.of
+  = id * sw ; copy * del * id ; upper * left.on ; start.of
+
+# to.drop(t, extending(t, d, h), g) = effectful(t, effectful(t, d, h), g)
+rule effect_at : copy * id * id * id ; id * extending * id ; to.drop
+  = copy * id * id * id ; id * effectful * id ; effectful
+
+# turn.up(t, g, extending(t, d, h)) = turn.up(t, g, left.on(t, effectful(t, d, h)))
+rule inner_at : copy * id * id * id ; id * sw * id * id ; id * id * extending ; turn.up
+  = copy * id * id * id ; id * sw * id * id ; id * id * copy * id * id ; id * id * id * effectful ; id * id * left.on ; turn.up
+
+# turn.up(t, g, end.of(upper(t), extending(t, d, h))) = turn.up(t, g, left.on(t, d))
+rule inner_end_at : copy * id * id * id ; id * sw * id * id ; id * id * copy * id * id ; id * id * upper * extending ; id * id * end.of ; turn.up
+  = id * id * sw ; copy * id * del * id ; id * sw * id ; id * id * left.on ; turn.up
+
+# turn.up(t, with(lower(t), effectful(t, effectful(t, d, h), g), right.on(t, extending(t, d, h))), left.on(t, d)) = with(upper(t), extending(t, effectful(t, d, h), g), extending(t, d, h))
+rule inner_after : copy * copy * copy * id ; id * id * id * id * id * sw ; id * copy * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * lower * copy * id * id * id * id * id * id ; id * id * id * id * id * sw * sw * id ; id * id * id * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * sw * sw ; id * id * id * copy * effectful * id * id * id * id ; id * id * sw * sw[1, 2, 0] * id * id * id ; id * id * id * effectful * copy * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id ; id * id * id * id * extending * left.on ; id * id * sw * id * id ; id * id * id * right.on * id ; id * with * id ; turn.up
+  = copy * copy * copy * id ; id * id * id * sw * sw ; upper * copy * id * id * id * id * id ; id * id * sw * id * sw * id ; id * id * id * copy * id * id * id * id ; id * id * sw * sw[1, 2, 0] * id * id ; id * id * effectful * id * extending ; id * extending * id ; with
+
+# end.of(upper(t), extending(t, effectful(t, d, h), g)) = start.of(upper(t), extending(t, d, h))
+rule inner_fits : copy * id * id * id ; upper * copy * id * id * id ; id * id * effectful * id ; id * extending ; end.of
+  = id * sw[2, 0, 1] ; copy * del * id * id ; upper * extending ; start.of
+
+# right.on(t, with(upper(t), extending(t, effectful(t, d, h), g), extending(t, d, h))) = with(lower(t), right.on(t, extending(t, effectful(t, d, h), g)), right.on(t, extending(t, d, h)))
+rule drops_inner : copy * copy * copy * id ; id * id * id * sw * sw ; id * copy * id * id * id * id * id ; id * upper * copy * id * id * id * id * id ; id * id * id * sw * id * sw * id ; id * id * id * id * copy * id * id * id * id ; id * id * id * sw * sw[1, 2, 0] * id * id ; id * id * id * effectful * id * extending ; id * id * extending * id ; id * with ; right.on
+  = copy * copy * copy * id ; id * id * id * sw * sw ; lower * copy * id * id * id * id * id ; id * id * copy * id * id * id * id * id ; id * id * id * copy * id * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * sw * id ; id * id * id * effectful * copy * id * id * id ; id * id * id * id * sw[2, 0, 1] * id * id ; id * id * extending * id * extending ; id * right.on * right.on ; with
+
+# extend(t, d, effectful(t, d, h)) = right.on(t, extending(t, d, h))
+rule extend_inner : copy * copy * id ; id * sw * id * id ; id * id * effectful ; extend
+  = copy * id * id ; id * extending ; right.on
+
+# with(lower(t), extend(t, effectful(t, d, h), effectful(t, effectful(t, d, h), g)), extend(t, d, effectful(t, d, h))) = extend(t, d, with(lower(t), effectful(t, effectful(t, d, h), g), extend(t, d, effectful(t, d, h))))
+rule extend_extend : copy * copy * copy * id ; lower * copy * id * copy * id * copy * id ; id * id * id * id * id * sw * id * sw ; id * id * copy * id * id * id * copy * id * id * id ; id * id * sw * id * sw * id * sw * id * id ; id * id * copy * effectful * id * id * id * id * id * id ; id * id * id * sw * id * sw * sw * id ; id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * sw * id * id ; id * id * id * id * effectful * copy * id * id * id * id ; id * id * sw * id * sw[2, 0, 3, 1] * id * id ; id * id * id * effectful * id * id * effectful ; id * extend * extend ; with
+  = copy * copy * copy * id ; id * id * id * id * id * sw ; id * copy * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * lower * copy * id * id * id * copy * id * id ; id * id * id * sw * id * id * id * sw * id ; id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * sw * id * id ; id * id * id * id * effectful * copy * id * id * id * id ; id * id * sw * id * sw[2, 0, 3, 1] * id * id ; id * id * id * effectful * id * id * effectful ; id * sw * id * id * id * id ; id * id * id * id * extend ; id * id * with ; extend
+
+# kleisli(t, d, f, kleisli(t, d, effectful(t, effectful(t, d, h), g), effectful(t, d, h))) = kleisli(t, d, kleisli(t, effectful(t, d, h), f, effectful(t, effectful(t, d, h), g)), effectful(t, d, h))
+rule kleisli_group : copy * copy * id * copy * id ; id * copy * id * copy * id * id * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * copy * id * id * id * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * sw * id * id ; id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * sw * id * sw[2, 0, 3, 4, 1] * id * id * id ; id * id * id * id * id * id * effectful * effectful * id ; id * sw * sw[2, 1, 0] * id * sw ; id * id * id * id * id * effectful * id ; id * id * sw * id * id * id ; id * id * id * kleisli ; kleisli
+  = copy * copy * id * copy * id ; id * id * id * id * sw * id * id ; id * copy * id * copy * id * id * copy * id ; id * id * sw * id * sw[1, 2, 0] * id * id * id ; id * id * id * copy * id * id * id * copy * id * id * id ; id * id * id * sw * id * id * id * id * id * id * id * id ; id * id * id * copy * effectful * id * id * id * id * id * id ; id * id * id * id * sw * id * id * sw * id * id ; id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * sw * sw[2, 0, 3, 4, 1] * id * id * id ; id * id * id * id * id * id * effectful * effectful * id ; id * sw * id * sw * id * sw ; id * id * id * id * id * effectful * id ; id * id * kleisli * id ; kleisli
+
+# kleisli(t, c, unit.to(t, effectful(t, c, g)), effectful(t, c, g)) = effectful(t, c, g)
+rule kleisli_enter : copy * copy * copy ; id * copy * id * copy * id * id ; id * id * sw * id * sw * id ; id * id * id * copy * id * id * id * id ; id * sw * id * sw[1, 2, 0] * id * id ; id * id * id * effectful * effectful ; id * id * unit.to * id ; kleisli
+  = effectful
+
+# kleisli(t, c, effectful(t, c, f), unit.to(t, c)) = effectful(t, c, f)
+rule effect_enter : copy * copy * id ; id * sw * id * id ; id * id * copy * copy * id ; id * id * id * sw[1, 3, 0, 2] ; id * id * effectful * unit.to ; kleisli
+  = effectful

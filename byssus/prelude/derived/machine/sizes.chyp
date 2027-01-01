@@ -10,6 +10,7 @@ import lib.derived.category.numbers.bounds
 import lib.derived.machine.facts
 import lib.derived.category.products.bits
 import lib.derived.category.numbers.digits
+import lib.derived.machine.powers
 
 gen n.32769 : 0 -> 1
 gen n.65536 : 0 -> 1
@@ -31,13 +32,20 @@ rewrite drop_cut.size : cut.size ; del
 # --- powers of 2, and shifts as division and multiplication
 
 # --- cutting with a sign
-rule shl_is_mul : shl = id * n.1 * id ; id * shl ; mul   # x, k. shifting left is multiplying by 2^k
+rewrite shl_is_mul : shl  # x, k. shifting left is multiplying by 2^k
+  = id * (copy ; id * copy) ; id * ((id * n.0 ; lt) * n.0 * ((id * n.65537 ; lt) * (nat ; bits.place) * n.0 ; ite) ; ite) ; mul by simp(+nodefs, +nobound, copy_del_l, copy_del_r, shl_is, mul_none, mul_ite)
+  = id * n.1 * id ; id * shl ; mul by -pow_is
 rewrite pow_number :
   n.1 * id * n.0 ; shl * id ; add
   = n.1 * (n.1 * id ; shl) ; whole_mul_turn.box by simp(+nodefs, +nobound, -mul_one, whole_mul_turn.box_is, copy_assoc)
   = n.1 * id ; shl by simp(+nodefs, +nobound, whole_mul_turn.box_def, -shl_is_mul, copy_assoc)
-rule pow_not_less : n.1 * id * n.0 ; shl * id ; lt = n.0 * del   # n
-rule pow_0 : n.1 * n.0 ; shl = n.1   #
+rewrite pow_not_less : n.1 * id * n.0 ; shl * id ; lt  # n
+  = (copy ; id * copy) ; n.0 * id * id * id ; copy * id * id * id ; sw[2, 3, 4, 0, 1] ; (id * n.0 ; lt) * (n.0 * n.0 ; lt) * ((id * n.65537 ; lt) * ((nat ; bits.place) * n.0 ; lt) * lt ; ite) ; ite by simp(+nodefs, +nobound, pow_is, ite_lt, copy_n0)
+  = copy ; n.0 * id * id ; copy * id * id ; sw[2, 3, 0, 1] ; (id * n.0 ; lt) * (n.0 * n.0 ; lt) * ((id * n.65537 ; lt) * id * id ; ite) ; ite by simp(+nodefs, +nobound, copy_del_r, less_self, place_not_less, del_n0, drop_nat, copy_n0)
+  = n.0 * id ; copy * id ; sw[2, 0, 1] ; (id * n.0 ; lt) * lt * n.0 ; ite by simp(+nodefs, +nobound, copy_del_r, ite_same, del_lt, drop_n.65537, copy_n0)
+  = n.0 * id ; copy * id ; sw[2, 0, 1] ; (id * n.0 ; lt) * id * id ; ite by simp(+nodefs, +nobound, less_self, del_n0, copy_n0)
+  = n.0 * del by simp(+nodefs, +nobound, ite_same, del_lt, del_n0)
+rule pow_0 : n.1 * n.0 ; shl = n.1   # 
 let derived.machine_sizes.27 = (n.0 * id ; lt) * (id * n.65537 ; lt) ; mul
 let derived.machine_sizes.10 = copy ; id * (copy ; id * copy)
 rewrite size_has.1 :
@@ -159,8 +167,31 @@ rewrite size_not :
   = derived.machine_sizes.10 ; sw[2, 0, 1] * id ; (id * n.65537 ; lt) * n.0 * id * id * id ; copy * copy * id * id * id ; sw[4, 5, 0, 2, 1, 3] * id ; (((cut.size * n.1 ; lt) * (n.0 * id ; lt) ; mul) * (eq * eq ; mul) ; mul) * (n.65536 * id ; lt) ; mul by simp(+nodefs, +nobound, -regroup_mul, copy_lt, copy_n0, dup_n.65537, copy_assoc)
   = (copy ; (copy ; id * copy) * id) ; (((cut.size * n.1 ; lt) * (n.0 * id ; lt) ; mul) * ((id * n.65537 ; lt) * n.0 ; eq) ; mul) * (n.65536 * id ; lt) ; mul by simp(+nodefs, +nobound, eq_twice, copy_assoc)
   = n.1 * n.0 * copy * n.65536 ; id * sw * sw ; id * cut.size * id * id * copy ; sw * id * sw * id ; lt * lt * lt ; mul * id ; mul by simp(+nodefs, +nobound, -size_not.3, copy_assoc)
-rule pow_in : n.0 * n.1 * id ; id * shl ; lt = n.0 * copy * n.65537 ; whole.le * lt ; mul   # n. 2^x is there for the sizes from 0 to 65536; else it is 0
-rule pow_sum : n.0 * n.0 * copy * copy * n.65537 ; id * sw * sw * id * id ; whole.le * whole.le * add * id ; id * id * lt ; id * mul ; mul = n.0 * n.65537 * n.0 * copy * n.1 * n.1 * n.1 * copy ; id * sw[2, 0, 1] * sw[4, 1, 2, 0, 3] * id ; whole.le * id * whole.le * id * id * copy * id * copy ; id * id * id * id * sw[1, 4, 0, 2, 3] * id ; id * id * id * id * add * id * copy * id * copy ; id * sw[1, 3, 0, 2] * sw[1, 4, 0, 2, 3] * id ; id * id * lt * id * add * shl * shl ; id * mul * shl * mul ; mul * eq ; mul   # n, m. 2^(x + y) = 2^x * 2^y
+rewrite pow_in : n.0 * n.1 * id ; id * shl ; lt  # n. 2^x is there for the sizes from 0 to 65536; else it is 0
+  = (copy ; id * copy) ; (id * n.0 ; lt) * n.0 * (n.0 * ((id * n.65537 ; lt) * (nat ; bits.place) * n.0 ; ite) ; lt) ; ite by simp(+nodefs, +nobound, pow_is, ite_less, less_0_0, copy_n0)
+  = (copy ; id * copy) ; n.1 * id * id * id ; copy * id * id * id ; sw[2, 3, 4, 0, 1] ; (id * n.0 ; lt) * n.0 * ((n.0 * ((id * n.65537 ; lt) * (nat ; bits.place) * n.0 ; ite) ; lt) * (id * n.1 ; mul) * (id * n.0 ; mul) ; ite) ; ite by simp(+nodefs, +nobound, lt_or_not, fact.add_1_0, mul_one, fact.mul_1_0, copy_n1)
+  = (copy ; id * copy) ; (id * n.0 ; lt) * n.0 * (n.1 * ((n.0 * ((id * n.65537 ; lt) * (nat ; bits.place) * n.0 ; ite) ; lt) * n.1 * n.0 ; ite) ; mul) ; ite by -mul_ite
+  = (copy ; id * copy) ; (n.0 * id ; whole.le) * (n.0 * ((id * n.65537 ; lt) * (nat ; bits.place) * n.0 ; ite) ; lt) ; mul by simp(+nodefs, +nobound, whole.le_def, copy_del_l, lt_or_not, zero_mul, ite_mul, le_or_not, del_ite, del_lt, del_n0, drop_bits.place, drop_n.65537, drop_nat, copy_ite, copy_lt, copy_n0, dup_bits.place, dup_n.65537, dup_nat, copy_assoc)
+  = (copy ; id * copy) ; sw[2, 0, 1] ; (id * n.65537 ; lt) * (((n.0 * id ; whole.le) * n.1 * n.0 ; ite) * n.1 ; mul) * ((n.0 * id ; whole.le) * (n.0 * n.0 ; lt) ; mul) ; ite by simp(+nodefs, +nobound, whole.le_def, copy_del_r, ite_less, lt_or_not, mul_one, mul_ite, place_above, drop_nat, copy_lt, copy_n0, copy_n1, copy_assoc)
+  = (copy ; id * copy) ; sw[2, 0, 1] ; (id * n.65537 ; lt) * ((n.0 * id ; whole.le) * (n.1 * n.1 ; mul) * n.0 ; ite) * ((n.0 * id ; whole.le) * (n.0 * n.0 ; lt) ; mul) ; ite by given_so
+  = (copy ; id * copy) ; sw[2, 0, 1] ; (id * n.65537 ; lt) * (n.0 * id ; whole.le) * (((n.0 * id ; whole.le) * n.1 * n.0 ; ite) * n.0 ; mul) ; ite by simp(+nodefs, +nobound, whole.le_def, less_0_0, lt_or_not, fact.add_1_0, mul_one)
+  = n.0 * n.65537 * copy.turned * n.0 * n.0 * n.0 ; id * sw[2, 0, 3, 1] * id * id ; id * lt * id * copy * id * id ; sw * sw * id * id * id ; id * whole.le * whole.le * id * id ; id * id * ite ; ite by simp(+nodefs, +nobound, copy.turned_is, fact.mul_1_0, zero_mul, ite_mul, del_n0, copy_n0, copy_assoc)
+  = (copy ; id * copy) ; n.0 * id * id * id ; copy * id * id * id ; sw[2, 3, 4, 0, 1] ; (id * n.65537 ; lt) * (n.0 * id ; whole.le) * ((n.0 * id ; whole.le) * id * id ; ite) ; ite by simp(+nodefs, +nobound, copy.turned_def, copy_n0, copy_assoc)
+  = copy ; (id * n.65537 ; lt) * (n.1 * (n.0 * id ; whole.le) ; mul) * n.0 ; ite by simp(+nodefs, +nobound, whole.le_def, copy_del_r, fact.add_1_0, mul_one, fact.mul_1_0, mul_ite, le_or_not, ite_same, del_ite, del_lt, del_n0, del_n1, copy_n1)
+  = copy ; ((id * n.65537 ; lt) * n.1 * n.0 ; ite) * (n.0 * id ; whole.le) ; mul by -given_so
+  = copy ; (id * n.65537 ; lt) * ((n.0 * id ; whole.le) * n.1 * n.0 ; ite) ; mul by simp(+nodefs, +nobound, whole.le_def, lt_or_not)
+  = (copy ; id * copy) ; sw[2, 0, 1] ; (n.0 * id ; whole.le) * ((id * n.65537 ; lt) * n.1 ; mul) * (((id * n.65537 ; lt) * n.1 * n.0 ; ite) * n.0 ; mul) ; ite by simp(+nodefs, +nobound, lt_or_not, mul_ite, copy_lt, dup_n.65537, copy_assoc)
+  = n.0 * n.65537 * copy.turned * n.1 * n.65537 * n.0 * n.0 ; id * sw[2, 0, 3, 1] * id * id * id ; whole.le * id * id * copy * id * id * id ; id * sw[2, 0, 1] * id * id * id * id ; id * lt * id * lt * id * id ; id * mul * ite ; ite by simp(+nodefs, +nobound, copy.turned_is, fact.mul_1_0, zero_mul, ite_mul, del_n0, copy_n0, copy_assoc)
+  = (copy ; id * copy) ; n.0 * id * id * id ; copy * id * id * id ; sw[2, 3, 4, 0, 1] ; (n.0 * id ; whole.le) * ((id * n.65537 ; lt) * n.1 ; mul) * ((id * n.65537 ; lt) * id * id ; ite) ; ite by simp(+nodefs, +nobound, copy.turned_def, copy_n0, copy_assoc)
+  = copy ; (n.0 * id ; whole.le) * (((id * n.65537 ; lt) * n.1 * n.0 ; ite) * n.1 ; mul) * n.0 ; ite by simp(+nodefs, +nobound, copy_del_r, lt_or_not, mul_one, ite_same, del_lt, drop_n.65537)
+  = copy ; (n.0 * id ; whole.le) * (n.1 * ((id * n.65537 ; lt) * n.1 * n.0 ; ite) ; mul) * n.0 ; ite by simp(+nodefs, +nobound, fact.mul_1_0, mul_ite, given_so, copy_n1)
+  = copy ; ((n.0 * id ; whole.le) * n.1 * n.0 ; ite) * (id * n.65537 ; lt) ; mul by simp(+nodefs, +nobound, lt_or_not, given_so)
+  = n.0 * copy * n.65537 ; whole.le * lt ; mul by simp(+nodefs, +nobound, whole.le_def, lt_or_not)
+rewrite pow_sum : n.0 * n.0 * copy * copy * n.65537 ; id * sw * sw * id * id ; whole.le * whole.le * add * id ; id * id * lt ; id * mul ; mul  # n, m. 2^(x + y) = 2^x * 2^y
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * (copy ; id * copy)) ; id * sw[3, 0, 4, 1, 5, 2] * id ; ((n.0 * id ; whole.le) * ((n.0 * id ; whole.le) * (add * n.65537 ; lt) ; mul) ; mul) * (((n.1 * add ; shl) * ((n.1 * id ; shl) * (n.1 * id ; shl) ; mul) ; eq) * n.1 ; mul) * n.0 ; ite by simp(+nodefs, +nobound, sum_eq, and_one_eq)
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * (copy ; id * copy)) ; id * sw[3, 0, 4, 1, 5, 2] * id ; ((n.0 * id ; whole.le) * ((n.0 * id ; whole.le) * (add * n.65537 ; lt) ; mul) ; mul) * (n.1 * ((n.1 * add ; shl) * ((n.1 * id ; shl) * (n.1 * id ; shl) ; mul) ; eq) ; mul) * n.0 ; ite by -turn_mul
+  = (copy ; copy * copy) * (copy ; copy * copy) ; id * sw[3, 0, 4, 1, 5, 2] * id ; (((n.0 * id ; whole.le) * ((n.0 * id ; whole.le) * (add * n.65537 ; lt) ; mul) ; mul) * n.1 * n.0 ; ite) * ((n.1 * add ; shl) * ((n.1 * id ; shl) * (n.1 * id ; shl) ; mul) ; eq) ; mul by simp(+nodefs, +nobound, given_so, copy_assoc)
+  = n.0 * n.65537 * n.0 * copy * n.1 * n.1 * n.1 * copy ; id * sw[2, 0, 1] * sw[4, 1, 2, 0, 3] * id ; whole.le * id * whole.le * id * id * copy * id * copy ; id * id * id * id * sw[1, 4, 0, 2, 3] * id ; id * id * id * id * add * id * copy * id * copy ; id * sw[1, 3, 0, 2] * sw[1, 4, 0, 2, 3] * id ; id * id * lt * id * add * shl * shl ; id * mul * shl * mul ; mul * eq ; mul by simp(+nodefs, +nobound, sum_guard_1, copy_assoc)
 let derived.machine_sizes.45 = n.0 * id ; whole.le
 let derived.machine_sizes.30 = derived.machine_sizes.45 * (id * n.65537 ; lt) ; mul
 rewrite pow_least.1 :
@@ -174,7 +205,7 @@ rewrite pow_least.1 :
   = copies.4 ; id * id * sw ; (n.0 * id ; whole.le) * (((id * n.0 ; lt) * n.1 ; lt) * (id * n.65537 ; lt) ; mul) * (id * n.65537 ; lt) ; and_swap.box by simp(+nodefs, +nobound, and_swap.box_def, -whole.le_def, copy_assoc)
   = copy ; id * (copy ; copy.crossed * id) ; id * sw * id ; ((n.0 * id ; whole.le) * (id * n.65537 ; lt) ; mul) * ((n.0 * id ; whole.le) * (id * n.65537 ; lt) ; mul) ; mul by simp(+nodefs, +nobound, -whole.le_def, copy.crossed_is, and_swap.box_is, copy_assoc)
   = n.0 * n.65537 * n.0 * copy * n.1 ; id * sw[2, 0, 1] * sw ; whole.le * id * id * id * copy ; id * sw[3, 0, 1, 2] * id ; id * lt * id * shl ; mul * lt ; mul by simp(+nodefs, +nobound, copy.crossed_def, -whole.le_def, -pow_in, copy_assoc)
-rule pow_1 : n.1 * n.1 ; shl = n.2   #
+rule pow_1 : n.1 * n.1 ; shl = n.2   # 
 rewrite pow_same.1 :
   n.0 * copy * n.65537 ; whole.le * lt ; mul
   = (copy ; id * copy) ; n.65537 * id * id * id ; copy * id * id * id ; sw[2, 3, 0, 4, 1] ; derived.machine_sizes.45 * (lt * lt ; mul) ; mul by -lt_twice
@@ -1359,7 +1390,8 @@ rewrite pow_le_half :
   = derived.machine_sizes.10 * derived.machine_sizes.10 ; sw[2, 6, 0, 1, 3, 4, 5] * id ; (n.1 * id ; shl) * derived.machine_sizes.52 * id * id * id * id * id * id ; copy * copy * id * id * id * id * id * id ; sw[4, 5, 7, 8, 0, 2, 1, 3, 6] * id ; (derived.machine_sizes.15 * (whole.le * whole.le ; mul) ; mul) * ((n.1 * id ; shl) * cut.half ; whole.le) ; mul by simp(+nodefs, +nobound, -regroup_mul, copy_sub, dup_shl, copy_n1, copy_assoc)
   = (copy ; (copy ; id * copy) * id) * (copy ; (copy ; id * copy) * id) ; id * id * sw[2, 3, 0, 4, 1] * id ; (derived.machine_sizes.15 * ((n.1 * id ; shl) * derived.machine_sizes.52 ; whole.le) ; mul) * ((n.1 * id ; shl) * cut.half ; whole.le) ; mul by simp(+nodefs, +nobound, le_twice, copy_assoc)
   = n.0 * n.65537 * copy * n.1 * copy ; id * sw * sw[2, 0, 1] * id ; whole.le * id * id * copy * id * copy ; id * sw[2, 1, 5, 0, 4, 3] * id ; id * lt * lt * shl * cut.half ; id * mul * whole.le ; mul * id ; mul by simp(+nodefs, +nobound, -pow_le_half.4, copy_assoc)
-rule shr_numbers : id * n.0 * n.0 * id * n.0 ; id * id * sw * id ; add * add * id ; shr * id ; add = shr   # x, k. only the numbers count
+rewrite shr_numbers : id * n.0 * n.0 * id * n.0 ; id * id * sw * id ; add * add * id ; shr * id ; add  # x, k. only the numbers count
+  = shr by simp(+nodefs, +nobound, shr_is, nat_input, div_input, div_number)
 rewrite shr_input :
   id * n.0 * id ; add * id ; shr
   = (((id * n.0 ; add) * n.0 ; add) * (id * n.0 ; add) ; shr) * n.0 ; add by -shr_numbers
@@ -1384,7 +1416,10 @@ rewrite shr_number :
   shr * n.0 ; add
   = (((id * n.0 ; add) * (id * n.0 ; add) ; shr) * n.0 ; add) * n.0 ; add by -shr_numbers
   = shr by simp(+nodefs, +nobound, sum_number, shr_numbers, copy_assoc)
-rule shr_in : sw ; n.0 * del * id ; whole.le = n.0 * copy * n.0 * copy ; id * id * sw * id * id ; whole.le * id * copy * id * id ; id * id * id * sw * id ; id * id * shr * copy * id ; id * id * id * id * sw ; id * whole.le * shr * id ; id * id * whole.le ; id * mul ; mul   # x, k. shifting right makes a natural number no larger, and never negative
+rewrite shr_in : sw ; n.0 * del * id ; whole.le  # x, k. shifting right makes a natural number no larger, and never negative
+  = n.0 * copy * copy ; id * id * sw * id ; whole.le * del * copy * id ; id * id * sw ; id * shr * id ; id * whole.le ; mul by simp(+nodefs, +nobound, copy_del_l, shr_below_)
+  = (copy ; copy * copy) * copy ; id * id * sw[2, 0, 3, 1] ; ((n.0 * id ; whole.le) * (n.0 * shr ; whole.le) ; mul) * (shr * id ; whole.le) ; mul by shr_low_
+  = n.0 * copy * n.0 * copy ; id * id * sw * id * id ; whole.le * id * copy * id * id ; id * id * id * sw * id ; id * id * shr * copy * id ; id * id * id * id * sw ; id * whole.le * shr * id ; id * id * whole.le ; id * mul ; mul by simp(+nodefs, +nobound, regroup_mul, copy_assoc)
 rewrite two_plain :
   n.0 * copy * n.0 ; sw * id * id ; add * add ; add
   = copy ; add by simp(+nodefs, +nobound, sum_number, regroup_add, number_plus, copy_assoc)
@@ -1785,7 +1820,11 @@ rewrite zero_shr :
   = copy.crossed ; sw ; ((n.0 * id ; shr) * n.0 ; eq) * (n.0 * id ; shr) ; mul by simp(+nodefs, +nobound, whole_mul_turn.box2_def, copy.crossed_is, copy_n0, dup_shr, copy_assoc)
   = (n.0 * id ; shr) ; copy ; (id * n.0 ; eq) * id ; mul by simp(+nodefs, +nobound, copy.crossed_def, copy_n0, dup_shr, copy_assoc)
   = n.0 * del by simp(+nodefs, +nobound, so_same, del_eq, del_n0, mul_none, drop_shr, copy_n0, copy_assoc)
-rule shr_is_div : n.1 * n.0 * n.0 * id * copy ; id * sw[3, 0, 1, 2] * id ; shl * id * id * shr ; eq * id * id ; ite = id * n.1 * id ; id * shl ; div   # x, k. and right is dividing by it
+rewrite shr_is_div : n.1 * n.0 * n.0 * id * copy ; id * sw[3, 0, 1, 2] * id ; shl * id * id * shr ; eq * id * id ; ite  # x, k. and right is dividing by it
+  = id * (copy ; id * (copy ; id * copy)) ; n.0 * id * id * id * id * id ; copy * id * id * id * id * id ; sw[2, 3, 0, 1] * id * id * id ; id * (((id * n.0 ; lt) * eq * (((id * n.65537 ; lt) * (nat ; bits.place) * n.0 ; ite) * n.0 ; eq) ; ite) * n.0 * (nat ; bits.place) ; ite) ; div by simp(+nodefs, +nobound, copy_del_l, div_none, shr_is, ite_div_by, pow_is, ite_eq, copy_n0, copy_assoc)
+  = id * (copy ; id * copy) ; id * ((id * n.0 ; lt) * n.0 * (((id * n.65537 ; lt) * n.0 * (n.0 * n.0 ; eq) ; ite) * n.0 * (nat ; bits.place) ; ite) ; ite) ; div by simp(+nodefs, +nobound, copy_del_l, ite_eq, eq_same, ite_ite, ite_1, place_not_0, del_n0, drop_bits.place, drop_nat, copy_n0, dup_bits.place, dup_nat)
+  = id * (copy ; id * copy) ; n.0 * id * id * id * id ; copy * id * id * id * id ; sw[2, 3, 4, 0, 1] * id ; id * ((id * n.0 ; lt) * n.0 * (((id * n.65537 ; lt) * n.0 * eq ; ite) * n.0 * (nat ; bits.place) ; ite) ; ite) ; div by simp(+nodefs, copy_n0)
+  = id * n.1 * id ; id * shl ; div by simp(+nodefs, +nobound, copy_del_r, pow_is, eq_same, ite_ite, ite_1, ite_0, del_n0, drop_bits.place, drop_nat, copy_n0, dup_bits.place, dup_nat)
 rewrite pow_low.1 :
   id * n.0 ; lt
   = n.1 * (id * n.0 ; lt) ; mul by -one_and
@@ -4556,7 +4595,7 @@ rewrite one_in_range :
   n.1 * n.65537 ; lt
   = n.0 * n.0 * n.1 ; ite by simp(+nodefs, +nobound, fact.lt_65536_1, -fact.add_65536_1, lt_turned, copy_assoc)
   = n.0 ; del ; n.1 by ite_0
-  = n.1 by simp(+nodefs, del_n0)
+  = n.1 by simp(+nodefs, del_n0) 
 rewrite digit_low_1 :
   id * n.2 * id ; mod * id ; bits.digit
   = n.1 * n.1 * n.65537 * id * copy * n.0 ; sw[4, 0, 1, 2, 3] * id * id ; lt * lt * bits.digit * id ; mul * id * id ; ite by simp(+nodefs, +nobound, digit_cut_off, -pow_1, copy_n1, copy_assoc)
@@ -4582,7 +4621,7 @@ rewrite all_first :
   = n.m1 * n.0 ; bits.digit by simp(+nodefs, +nobound, first_either, bit_digit, -bit_is, copy_assoc)
   = n.m1 * (n.0 ; nat) ; bits.digit by -zero_nat
   = n.0 ; del ; n.1 by digit_m1
-  = n.1 by simp(+nodefs, del_n0)
+  = n.1 by simp(+nodefs, del_n0) 
 rewrite one_digit :
   n.1 * n.0 ; bits.digit
   = n.0 ; del ; n.1 * n.0 ; bits.digit by simp(+nodefs, +nobound, del_n0, copy_assoc)
@@ -4592,7 +4631,7 @@ rewrite one_digit :
   = (n.0 * (n.m1 * n.2 ; mod) ; lt) ; copy ; (id * (id * (n.1 * n.0 ; bits.digit) * n.0 ; ite) * n.0 ; ite) * (n.1 * n.0 ; bits.digit) * n.0 ; ite by -ite_then_then
   = ((n.0 * (n.m1 * n.2 ; mod) ; lt) * n.1 * n.0 ; ite) * (n.1 * n.0 ; bits.digit) * n.0 ; ite by simp(+nodefs, +nobound, all_first, copy_lt, dup_n.m1, copy_n2, copy_mod, copy_n0, copy_assoc)
   = (n.0 * (n.m1 * n.2 ; mod) ; lt) * (n.1 * n.0 ; bits.digit) * n.0 ; ite by simp(+nodefs, +nobound, del_n1, ite_0, ite_1, ite_ite, drop_bits.digit, del_n0, dup_bits.digit, copy_n0, copy_n1, copy_assoc)
-  = n.1 by all_first
+  = n.1 by all_first 
 rewrite digit_at_0 : id * n.0 ; bits.digit
   = (id * n.2 ; mod) * n.0 ; bits.digit by -bit_digit
   = (n.0 * (id * n.2 ; mod) ; lt) * n.0 ; bits.digit by bit_is
@@ -18021,7 +18060,9 @@ rewrite carry_is_less : n.1 * copy * n.1 * id * id ; id * id * sw[2, 1, 0] * id 
   = derived.machine_sizes.4 * (copy ; id * copy) * copy ; sw[5, 8, 0, 6, 1, 7, 2, 9, 3, 4] ; n.1 * derived.machine_sizes.40 * (derived.machine_sizes.2 * id ; shr) ; ite by simp(+nodefs, del_n0, del_lt, copy_del_l)
   = derived.machine_sizes.4 * (copy ; id * copy) * copy ; sw[7, 2, 9, 3, 4, 0, 1, 5, 6, 8] ; (derived.machine_sizes.2 * id ; shr) * id * id * id * id * id ; del * id * id * id * id * id ; sw[2, 4, 0, 3, 1] ; (add * (n.1 * id ; shl) ; mod) * derived.machine_sizes.7 ; lt by ite_1
   = n.1 * copy * copy * n.1 * id ; id * id * sw[1, 4, 2, 3, 0] ; shl * add * id * shl ; sw * id * id ; mod * mod ; lt by simp(+nodefs, drop_shr, del_add, del_mod, drop_shl, del_n1, copy_del_l, copy_del_r)
-rule shr_next : n.0 * n.0 * id * copy * n.1 ; sw[3, 0, 1, 2] * id * id ; lt * id * id * add ; id * id * shr ; ite = n.0 * n.0 * id * copy * n.2 ; sw[3, 0, 1, 2] * id * id ; lt * id * shr * id ; id * id * div ; ite   # x, k. one more digit: half
+rewrite shr_next : n.0 * n.0 * id * copy * n.1 ; sw[3, 0, 1, 2] * id * id ; lt * id * id * add ; id * id * shr ; ite  # x, k. one more digit: half
+  = id * copy ; n.2 * id * id * id ; copy * id * id * id ; sw[3, 0, 2, 4, 1] ; (id * n.0 ; lt) * n.0 * ((n.0 * id ; lt) * ((id * (nat ; bits.place) ; div) * id ; div) * n.0 ; ite) ; ite by simp(+nodefs, +nobound, shr_is, div_up_place, place_succ, ite_1, fact.lt_0_2, twice_div, del_n0, copy_n2)
+  = n.0 * n.0 * id * copy * n.2 ; sw[3, 0, 1, 2] * id * id ; lt * id * shr * id ; id * id * div ; ite by simp(+nodefs, +nobound, shr_is, ite_1, fact.lt_0_2, del_n0, copy_n2)
 rewrite pow_lt.1 :
   n.0 * copy * copy * n.65537 ; whole.le * lt * lt ; id * mul ; mul
   = (copy ; id * copy) * (copy ; copy * id) ; id * id * sw * id * id ; derived.machine_sizes.45 * ((lt * lt ; mul) * (id * n.65537 ; lt) ; mul) ; mul by -lt_twice

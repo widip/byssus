@@ -74,7 +74,7 @@ def follows(k, h, f, i): return equal(at(h, i + 1), using(k, at(h, i), at(f, i))
 BOXES = {
     'adding': lambda: (lambda *s: 'add',), 'with': lambda k, f, g: (using(k, f, g),), 'fold': lambda *x: (fold(*x),), 'folds': lambda k, a, f: (lambda n, *s: fold(k, a, f, n)(*s),),
     'follows': lambda *x: (follows(*x),), 'stray': lambda k, h, f: (next((i for i in range(8) if not follows(k, h, f, i)), 0),), 'plus': lambda m, n: (m + n,),
-    'folding': lambda k, f: (Program(lambda x, i: using(k, x, at(f, i))),), 'stepping': lambda: (Program(lambda n, i: n + 1, lambda: 2),), 'does': lambda g, x, i: (g.step(x, i),), 'loop': lambda g, x, n: (loop(g, x, n),),
+    'folding': lambda k, f: (Program(lambda x, i: using(k, x, at(f, i))),), 'does': lambda g, x, i: (g.step(x, i),), 'loop': lambda g, x, n: (loop(g, x, n),),
     'loops': lambda g, x: (lambda n, *s: loop(g, x, n)(*s),), 'goes': lambda g, h, i: (goes(g, h, i),), 'breaks': lambda g, h: (next((i for i in range(8) if not goes(g, h, i)), 0),),
     'past': lambda f, n: (lambda i, *s: f(i + n, *s),), 'back': lambda f, n: (lambda i, *s: f(n - 1 - i, *s),),
     'backs': lambda k, a, f: (lambda n, *s: fold(k, a, lambda i, *r: f(n - 1 - i, *r), n)(*s),),
@@ -94,6 +94,10 @@ BOXES = {
     'spread': lambda f: (spread(f),), 'blend': lambda n, u, b: (blend(n, u, b),),
     'product': lambda n, a, b: (lambda i, *s: blend(n, at(a, i), b)(*s),), 'blend_by': lambda n, c: (additive(lambda u: blend(n, u, c)),)}
 INDEX = {('at', 1), ('next', 0), ('total', 1), ('place', 0), ('sum_to', 0), ('blend', 0), ('product', 0), ('blend_by', 0), ('fold', 3), ('follows', 3), ('plus', 0), ('plus', 1), ('past', 1), ('back', 1), ('loop', 2), ('does', 2), ('goes', 2)}
+# lengths is an operation on numbers, and has a box of its own for them
+LENGTHS = 'lengths'
+BOXES |= {'lengths': lambda: (LENGTHS,), 'with': lambda k, f, g, old=BOXES['with']: (f + g,) if k == LENGTHS else old(k, f, g),
+          'full': lambda k, old=BOXES['full']: (k,) if k == LENGTHS else old(k), 'unit': lambda k, old=BOXES['unit']: (0,) if k == LENGTHS else old(k)}
 OPERATION = {(b, 0) for b in ('with', 'fold', 'folds', 'follows', 'stray', 'backs', 'turning', 'settled', 'full', 'unit')}
 PROGRAM = {('loop', 0), ('loops', 0), ('does', 0), ('goes', 0), ('breaks', 0)}
 MAP = {('on', 0), ('each', 0), ('endo', 1)}
@@ -139,6 +143,7 @@ def sort(graphs, k):
                 for i, w in enumerate(d.s):
                     if w == v and d.value == 'copy': todo += d.t
                     elif w == v and (d.value, i) in INDEX: return 'index'
+                    elif w == v and i and d.value == 'with' and any(d.s[0] in x.t and x.value == 'lengths' for x in map(g.edge_data, g.edges())): return 'index'
                     elif w == v and (d.value, i) in MAP: return 'map'
                     elif w == v and (d.value, i) in OPERATION | {('folding', 0)}: return 'operation'
                     elif w == v and (d.value, i) in PROGRAM: return 'program'

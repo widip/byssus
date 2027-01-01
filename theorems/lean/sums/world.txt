@@ -1,36 +1,274 @@
 import Mathlib.NumberTheory.SumPrimeReciprocals
 import Mathlib.Logic.Equiv.Finset
-/-! A world where every law of core/functions, core/recursion, algebra/folds, sums, additive, matrices/products and matrices/three holds.
-A value is a function from ℕ to ℤ. By the pairs of numbers it is also a sequence of values, and as a ring W = (ℕ → W). A value is read as a number first when it stands for a place. -/
+import Mathlib.Data.Rat.Encodable
+import Mathlib.SetTheory.Cardinal.SchroederBernstein
+/-! A world where every law about functions, loops, folds, sums, matrices, lenses, arrays, rows of any length, tensors, modules, finite sets and steps holds.
+A value is a function from the numbers 0, 1, 2, ... to the fractions. By the pairs of numbers it is also a sequence of values, and as a ring W = (ℕ → W). A value is read as a number first when it stands for a place. -/
 open Classical
 noncomputable section
 namespace Sums
-abbrev W := ℕ → ℤ
+abbrev W := ℕ → ℚ
+/-- there are as many fractions as numbers 0, 1, 2, ... -/
+def counted : ℚ ≃ ℕ := @Denumerable.eqv ℚ (Denumerable.ofEncodableOfInfinite ℚ)
 
-def row (f : W) (n : ℕ) : W := fun k => f (Nat.pair n k)
+def rd (f : W) (n : ℕ) : W := fun k => f (Nat.pair n k)
 def rows (g : ℕ → W) : W := fun i => g i.unpair.1 i.unpair.2
-@[simp] theorem row_rows (g : ℕ → W) (n) : row (rows g) n = g n := by funext k; simp [row, rows]
-@[simp] theorem rows_row (f : W) : rows (row f) = f := by funext i; simp [row, rows]
-theorem ext_row {f g : W} (h : ∀ n, row f n = row g n) : f = g := by
-  rw [← rows_row f, ← rows_row g]; congr 1; funext n; exact h n
+@[simp] theorem rd_rows (g : ℕ → W) (n) : rd (rows g) n = g n := by funext k; simp [rd, rows]
+@[simp] theorem rows_rd (f : W) : rows (rd f) = f := by funext i; simp [rd, rows]
+theorem ext_rd {f g : W} (h : ∀ n, rd f n = rd g n) : f = g := by
+  rw [← rows_rd f, ← rows_rd g]; congr 1; funext n; exact h n
+abbrev flat (x : W) : W := rows fun _ => x
+theorem flat_at (x n) : rd (flat x) n = x := by simp
+theorem flat_inj {x y : W} (h : flat x = flat y) : x = y := by rw [← flat_at x 0, h, flat_at]
 
-/-! ### numbers as values -/
-def val (n : ℕ) : W := fun _ => n
-def num (x : W) : ℕ := (x 0).toNat
+/-! ### numbers as values: the number is in leaf 0 -/
+def val (n : ℕ) : W := fun i => if i = 0 then counted.symm n else 0
+def num (x : W) : ℕ := counted (x 0)
 @[simp] theorem num_val (n) : num (val n) = n := by simp [num, val]
+def none' : W := val 0
+def next (x : W) : W := val (num x + 1)
 
-/-! ### operations: each works leaf by leaf, and is told by the leaf 0 -/
-def sets : ℤ ≃ Finset ℕ := (Denumerable.eqv ℤ).trans (Denumerable.eqv (Finset ℕ)).symm
-inductive Op | add | mul | xor | meet | low | chain deriving DecidableEq
-def leaf : Op → ℤ → ℤ → ℤ
+/-! ### a name that holds two values. It is never the same value everywhere -/
+def pack (t : ℕ) (a b : W) : W := rows fun n => if n = 0 then val t else if n = 1 then a else if n = 2 then b else fun _ => -1
+theorem pack_inj {t t' a a' b b'} (h : pack t a b = pack t' a' b') : t = t' ∧ a = a' ∧ b = b' := by
+  have r : ∀ n, rd (pack t a b) n = rd (pack t' a' b') n := fun n => by rw [h]
+  refine ⟨?_, ?_, ?_⟩
+  · have := congrArg num (r 0); simpa [pack] using this
+  · simpa [pack] using r 1
+  · simpa [pack] using r 2
+theorem pack_bent (t a b x) : pack t a b ≠ flat x := by
+  intro h
+  have h0 : rd (pack t a b) 0 = rd (pack t a b) 3 := by rw [h]; simp
+  have := congrFun h0 1
+  simp [pack, val] at this
+
+/-! ### names that may be flat many times: w = flat(flat(... name t)) -/
+def find {T : Type} (c : T → W) (w : W) : Option (ℕ × T) := if h : ∃ p : ℕ × T, w = flat^[p.1] (c p.2) then some h.choose else none
+structure Names {T : Type} (c : T → W) : Prop where
+  inj : Function.Injective c
+  bent : ∀ t x, c t ≠ flat x
+theorem Names.one_way {T : Type} {c : T → W} (N : Names c) {n m t u} (h : flat^[n] (c t) = flat^[m] (c u)) : n = m ∧ t = u := by
+  induction n generalizing m with
+  | zero => cases m with
+    | zero => exact ⟨rfl, N.inj h⟩
+    | succ m => rw [Function.iterate_succ_apply'] at h; exact absurd h (N.bent _ _)
+  | succ n ih => cases m with
+    | zero => rw [Function.iterate_succ_apply'] at h; exact absurd h.symm (N.bent _ _)
+    | succ m => rw [Function.iterate_succ_apply', Function.iterate_succ_apply'] at h; have := ih (flat_inj h); exact ⟨by omega, this.2⟩
+theorem Names.found {T : Type} {c : T → W} (N : Names c) (n t) : find c (flat^[n] (c t)) = some (n, t) := by
+  have h : ∃ p : ℕ × T, flat^[n] (c t) = flat^[p.1] (c p.2) := ⟨(n, t), rfl⟩
+  rw [find, dif_pos h]; have := N.one_way h.choose_spec; exact congrArg some (Prod.ext this.1.symm this.2.symm)
+theorem Names.name {T : Type} {c : T → W} (N : Names c) (t) : find c (c t) = some (0, t) := N.found 0 t
+theorem Names.flat {T : Type} {c : T → W} (N : Names c) (w) : find c (flat w) = (find c w).map fun p => (p.1 + 1, p.2) := by
+  by_cases h : ∃ p : ℕ × T, w = Sums.flat^[p.1] (c p.2)
+  · obtain ⟨p, rfl⟩ := h; have := Function.iterate_succ_apply' Sums.flat p.1 (c p.2); rw [N.found, ← this, N.found]; rfl
+  · have h' : ¬ ∃ p : ℕ × T, Sums.flat w = Sums.flat^[p.1] (c p.2) := by
+      rintro ⟨⟨n, t⟩, e⟩
+      cases n with
+      | zero => exact N.bent _ _ e.symm
+      | succ n => rw [Function.iterate_succ_apply'] at e; exact h ⟨(n, t), flat_inj e⟩
+    rw [find, dif_neg h', find, dif_neg h]; rfl
+theorem Names.same {T : Type} {c : T → W} (N : Names c) {w : W} (h : Sums.flat w = w) : find c w = none := by
+  by_contra e
+  obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp e
+  have := N.flat w; rw [h, hp] at this; have := congrArg Prod.fst (Option.some.inj this); simp at this
+
+/-! ### two values in one, and the places in such a pair. The number of the pair is the pair of the numbers -/
+def two_in (a b : W) : W := fun i => if i = 0 then counted.symm (Nat.pair (num a) (num b)) else if i % 2 = 1 then a (i / 2 + 1) else b (i / 2)
+def half : Bool → W → W
+  | true, x => fun i => if i = 0 then counted.symm (num x).unpair.1 else x (2 * i - 1)
+  | false, x => fun i => if i = 0 then counted.symm (num x).unpair.2 else x (2 * i)
+@[simp] theorem num_two (a b) : num (two_in a b) = Nat.pair (num a) (num b) := by simp [num, two_in]
+@[simp] theorem num_half (x) : num (half true x) = (num x).unpair.1 ∧ num (half false x) = (num x).unpair.2 := by simp [num, half]
+@[simp] theorem half_true (a b) : half true (two_in a b) = a := by
+  funext i; by_cases h : i = 0
+  · subst h; simp [half]; simp [num]
+  · simp only [half, h, if_false, two_in]; rw [if_neg (by omega), if_pos (by omega)]; congr 1; omega
+@[simp] theorem half_false (a b) : half false (two_in a b) = b := by
+  funext i; by_cases h : i = 0
+  · subst h; simp [half]; simp [num]
+  · simp only [half, h, if_false, two_in]; rw [if_neg (by omega), if_neg (by omega)]; congr 1; omega
+@[simp] theorem two_half (x) : two_in (half true x) (half false x) = x := by
+  funext i; by_cases h : i = 0
+  · subst h; simp only [two_in, if_true, (num_half x).1, (num_half x).2, Nat.pair_unpair]; simp [num]
+  · simp only [two_in, h, if_false]; split_ifs with o
+    · simp only [half]; rw [if_neg (by omega)]; congr 1; omega
+    · simp only [half]; rw [if_neg (by omega)]; congr 1; omega
+def put_half : Bool → W → W → W
+  | true, y, x => two_in y (half false x) | false, y, x => two_in (half true x) y
+
+/-! ### lenses: a way down through pairs -/
+def lget : List Bool → W → W | [], x => x | b :: l, x => lget l (half b x)
+def lput : List Bool → W → W → W | [], y, _ => y | b :: l, y, x => put_half b (lput l y (half b x)) x
+theorem lget_lput (l y x) : lget l (lput l y x) = y := by
+  induction l generalizing x with
+  | nil => rfl
+  | cons b l ih => cases b <;> simp [lget, lput, put_half, ih]
+theorem lput_lget (l x) : lput l (lget l x) x = x := by
+  induction l generalizing x with
+  | nil => rfl
+  | cons b l ih => cases b <;> simp [lget, lput, put_half, ih]
+theorem lput_lput (l y z x) : lput l y (lput l z x) = lput l y x := by
+  induction l generalizing x with
+  | nil => rfl
+  | cons b l ih => cases b <;> simp [lput, put_half, ih]
+theorem lget_app (l m x) : lget (l ++ m) x = lget m (lget l x) := by
+  induction l generalizing x with
+  | nil => rfl
+  | cons b l ih => exact ih _
+theorem lput_app (l m y x) : lput (l ++ m) y x = lput l (lput m y (lget l x)) x := by
+  induction l generalizing x with
+  | nil => rfl
+  | cons b l ih => simp only [List.cons_append, lput, lget, ih]
+theorem lget_num (l) {x x'} (h : num x = num x') : num (lget l x) = num (lget l x') := by
+  induction l generalizing x x' with
+  | nil => exact h
+  | cons b l ih => apply ih; cases b <;> simp [h]
+theorem lput_num (l) {y y' x x'} (h : num x = num x') (e : num y = num y') : num (lput l y x) = num (lput l y' x') := by
+  induction l generalizing x x' with
+  | nil => exact e
+  | cons b l ih =>
+    have := ih (x := half b x) (x' := half b x') (by cases b <;> simp [h])
+    cases b <;> simp [lput, put_half, this, h]
+/-- what a lens does, as two functions of one value: read, and write into a pair (whole, part). Each of these functions has one name -/
+def writes (l : List Bool) (c : W) : W := lput l (half false c) (half true c)
+def read_name (l : List Bool) : W := pack 30 (val (Encodable.encode l)) 0
+def write_name (l : List Bool) : W := pack 31 (val (Encodable.encode l)) 0
+def lens_name (f : W → W) : W := if h : ∃ l, f = lget l then read_name h.choose else if h : ∃ l, f = writes l then write_name h.choose else 0
+theorem code_inj {l m : List Bool} (h : val (Encodable.encode l) = val (Encodable.encode m)) : l = m := Encodable.encode_injective (by simpa using congrArg num h)
+theorem lget_inj {l m : List Bool} (h : lget l = lget m) : l = m := by
+  have all : ∀ (l : List Bool) (y : W), ∃ x, lget l x = y := fun l y => ⟨lput l y 0, lget_lput _ _ _⟩
+  have ne : val 0 ≠ val 1 := fun h => by have := congrArg num h; simp at this
+  have part : ∀ (b : Bool) (m : List Bool), ¬ ∀ x, x = lget m (half b x) := by
+    intro b m h; cases b
+    · have := (h (two_in (val 0) (val 0))).trans (by simpa using (h (two_in (val 1) (val 0))).symm); simpa using ne (by simpa using congrArg (half true) this)
+    · have := (h (two_in (val 0) (val 0))).trans (by simpa using (h (two_in (val 0) (val 1))).symm); simpa using ne (by simpa using congrArg (half false) this)
+  have sides : ∀ l m : List Bool, ¬ ∀ u v : W, lget l u = lget m v := by
+    intro l m h; obtain ⟨a, ha⟩ := all l (val 0); obtain ⟨b, hb⟩ := all l (val 1); exact ne (by rw [← ha, ← hb, h a 0, h b 0])
+  induction l generalizing m with
+  | nil => cases m with
+    | nil => rfl
+    | cons b m => exact absurd (fun x => congrFun h x) (part b m)
+  | cons b l ih => cases m with
+    | nil => exact absurd (fun x => (congrFun h x).symm) (part b l)
+    | cons c m =>
+      have g : ∀ u v, lget l (half b (two_in u v)) = lget m (half c (two_in u v)) := fun u v => congrFun h (two_in u v)
+      cases b <;> cases c
+      · rw [ih (funext fun x => by simpa using g 0 x)]
+      · exact absurd (fun u v => by simpa using g v u) (sides l m)
+      · exact absurd (fun u v => by simpa using g u v) (sides l m)
+      · rw [ih (funext fun x => by simpa using g x 0)]
+theorem writes_inj {l m : List Bool} (h : writes l = writes m) : l = m := lget_inj (funext fun x => by
+  have := congrFun h (two_in x (lget l x)); simp only [writes, half_true, half_false, lput_lget] at this; rw [this, lget_lput, ← this])
+theorem name_read (l) : lens_name (lget l) = read_name l := by
+  have h : ∃ m, lget l = lget m := ⟨l, rfl⟩
+  rw [lens_name, dif_pos h, ← lget_inj h.choose_spec]
+def way (l : List Bool) : W := two_in (read_name l) (lens_name (writes l))
+theorem way_inj {l m} (h : way l = way m) : l = m := by
+  have := congrArg (half true) h; simp only [way, half_true] at this; exact code_inj (pack_inj this).2.1
+def whole : W := way []
+def down (s : W) : List Bool := if h : ∃ l, s = way l then h.choose else [true]
+theorem way_whole {l} (h : way l = whole) : l = [] := way_inj h
+@[simp] theorem down_way (l) : down (way l) = l := by
+  have h : ∃ m, way l = way m := ⟨l, rfl⟩
+  rw [down, dif_pos h, ← way_inj h.choose_spec]
+@[simp] theorem down_whole : down whole = [] := down_way []
+theorem down_not {s} (h : s ≠ whole) : down s ≠ [] := by
+  unfold down; split_ifs with e
+  · intro n; have := e.choose_spec; rw [n] at this; exact h this
+  · simp
+def get (s x : W) : W := lget (down s) x
+def put (s y x : W) : W := lput (down s) y x
+def axes (s : W) : W := s
+def nest (s t : W) : W := if s = whole then t else if t = whole then s else way (down s ++ down t)
+theorem down_nest (s t) : down (nest s t) = down s ++ down t := by
+  unfold nest; split_ifs with h h' <;> simp [h, *]
+theorem nest_whole (s) : nest s whole = s := by unfold nest; split_ifs with h; exacts [h.symm, rfl, absurd rfl ‹_›]
+theorem nest_group (s t u) : nest (nest s t) u = nest s (nest t u) := by
+  by_cases a : s = whole; · simp [nest, a]
+  by_cases b : t = whole; · simp [nest, a, b]
+  by_cases c : u = whole; · rw [c, nest_whole, nest_whole]
+  have p : ∀ {x y}, x ≠ whole → way (down x ++ down y) ≠ whole := fun h e => down_not h (List.append_eq_nil_iff.mp (way_whole e)).1
+  simp only [nest, if_neg a, if_neg b, if_neg c, if_neg (p a), if_neg (p b), down_way, List.append_assoc]
+def one (_ : W) : W := way [true]
+def other (_ : W) : W := way [false]
+def tail : W := way [false]
+def push (a b : W) : W := two_in a b
+def pair_of (_ a b : W) : W := two_in a b
+def left_of (_ x : W) : W := half true x
+def right_of (_ x : W) : W := half false x
+def both (a b : W) : W := two_in a b
+
+/-! ### two families of functions, as large as W, so that each value is one function of each family -/
+theorem family {T : Type} (eval : T → W → W) (name : T → W) (hn : Function.Injective name) (const : W → T) (hc : ∀ x y, eval (const x) y = x) :
+    Nonempty (W ≃ Set.range eval) := by
+  have f : Function.Injective fun x : W => (⟨eval (const x), const x, rfl⟩ : Set.range eval) := by
+    intro x y h; have := congrFun (congrArg Subtype.val h) 0; simpa [hc] using this
+  have g : Function.Injective fun p : Set.range eval => name p.2.choose := by
+    intro p q h; have := hn h; exact Subtype.ext (by rw [← p.2.choose_spec, ← q.2.choose_spec, this])
+  obtain ⟨h, b⟩ := Function.Embedding.schroeder_bernstein f g; exact ⟨Equiv.ofBijective h b⟩
+/-- moves: where a place goes. The number of the result only depends on the number of the place -/
+inductive Move | const (x : W) | stay | after (m n : Move) | get (s : W) | put (s x : W) | table (f : W)
+def Move.does : Move → W → W
+  | .const x, _ => x | .stay, i => i | .after m n, i => m.does (n.does i) | .get s, i => Sums.get s i | .put s x, i => Sums.put s i x | .table f, i => rd f (num i)
+def Move.name : Move → W
+  | .const x => pack 0 x 0 | .stay => pack 1 0 0 | .after m n => pack 2 m.name n.name | .get s => pack 3 s 0 | .put s x => pack 4 s x | .table f => pack 5 f 0
+theorem Move.name_inj : Function.Injective Move.name := by
+  intro a; induction a with
+  | after m n im «in» => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (rw [im h2, «in» h3])
+  | _ => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (subst h2; subst h3; rfl) | (subst h2; rfl) | rfl
+theorem Move.num (m : Move) {i j} (h : num i = num j) : Sums.num (m.does i) = Sums.num (m.does j) := by
+  induction m generalizing i j with
+  | const => rfl
+  | stay => exact h
+  | after m n im «in» => exact im («in» h)
+  | get s => exact lget_num _ h
+  | put s x => exact lput_num _ rfl h
+  | table f => simp [Move.does, h]
+def moves : W ≃ Set.range Move.does := (family Move.does Move.name Move.name_inj .const fun _ _ => rfl).some
+def moving (m : Move) : W := moves.symm ⟨m.does, m, rfl⟩
+/-- doings: what is done with an array -/
+def slice' (s i f : W) : W := rows fun n => rd f (num (put s (val n) i))
+def along' (s : W) (g : W → W) (f : W) : W := rows fun n => rd (g (slice' s (val n) f)) (num (get s (val n)))
+inductive Doing | const (x : W) | stay | after (m n : Doing) | along (s : W) (g : Doing)
+def Doing.does : Doing → W → W
+  | .const x, _ => x | .stay, f => f | .after m n, f => m.does (n.does f) | .along s g, f => along' s g.does f
+def Doing.name : Doing → W
+  | .const x => pack 0 x 0 | .stay => pack 1 0 0 | .after m n => pack 2 m.name n.name | .along s g => pack 3 s g.name
+theorem Doing.name_inj : Function.Injective Doing.name := by
+  intro a; induction a with
+  | after m n im «in» => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (rw [im h2, «in» h3])
+  | along s g ig => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (rw [h2, ig h3])
+  | _ => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (subst h2; rfl) | rfl
+def doings : W ≃ Set.range Doing.does := (family Doing.does Doing.name Doing.name_inj .const fun _ _ => rfl).some
+def doing (m : Doing) : W := doings.symm ⟨m.does, m, rfl⟩
+def some_moves : W := val 0
+def some_doings : W := val 1
+def some_changes : W := val 1
+def some_pairs : W := val 1
+def value_at (v f x : W) : W := if v = some_moves then (moves f).1 x else (doings f).1 x
+def constant (v x : W) : W := if v = some_moves then moving (.const x) else doing (.const x)
+theorem moving_does (m : Move) : (moves (moving m)).1 = m.does := by simp [moving]
+theorem doing_does (m : Doing) : (doings (doing m)).1 = m.does := by simp [doing]
+def moveof (x : W) : Move := (moves x).2.choose
+def doingof (x : W) : Doing := (doings x).2.choose
+theorem moveof_does (x) : (moveof x).does = (moves x).1 := (moves x).2.choose_spec
+theorem doingof_does (x) : (doingof x).does = (doings x).1 := (doings x).2.choose_spec
+theorem moving_is {m x} (h : m.does = (moves x).1) : moving m = x := by rw [moving, Equiv.symm_apply_eq]; exact Subtype.ext h
+theorem doing_is {m x} (h : m.does = (doings x).1) : doing m = x := by rw [doing, Equiv.symm_apply_eq]; exact Subtype.ext h
+theorem move_num (x) {i j} (h : num i = num j) : num ((moves x).1 i) = num ((moves x).1 j) := by rw [← moveof_does]; exact Move.num _ h
+
+/-! ### operations. Most work leaf by leaf, and are told by leaf 0. Four take a whole value: lengths, one move after another, one doing after another, one lens in another -/
+def sets : ℚ ≃ Finset ℕ := counted.trans (Denumerable.eqv (Finset ℕ)).symm
+inductive Op | add | mul | xor | meet | low deriving DecidableEq
+def leaf : Op → ℚ → ℚ → ℚ
   | .add, x, y => x + y
   | .mul, x, y => x * y
   | .xor, x, y => sets.symm (symmDiff (sets x) (sets y))
   | .meet, x, y => sets.symm (sets x ∩ sets y)
   | .low, x, y => min x y
-  | .chain, x, y => if x = 0 then y else x
-def code : Op → ℤ | .add => 0 | .mul => 1 | .xor => 2 | .meet => 3 | .low => 4 | .chain => 5
-def op (k : W) : Op := if k 0 = 1 then .mul else if k 0 = 2 then .xor else if k 0 = 3 then .meet else if k 0 = 4 then .low else if k 0 = 5 then .chain else .add
+def code : Op → ℚ | .add => 0 | .mul => 1 | .xor => 2 | .meet => 3 | .low => 4
+def op (k : W) : Op := if k 0 = 1 then .mul else if k 0 = 2 then .xor else if k 0 = 3 then .meet else if k 0 = 4 then .low else .add
 def name (o : Op) : W := fun _ => code o
 @[simp] theorem op_name (o) : op (name o) = o := by cases o <;> simp [op, name, code]
 theorem leaf_assoc (o x y z) : leaf o (leaf o x y) z = leaf o x (leaf o y z) := by
@@ -40,226 +278,541 @@ theorem leaf_assoc (o x y z) : leaf o (leaf o x y) z = leaf o x (leaf o y z) := 
   · simp [symmDiff_assoc]
   · simp [Finset.inter_assoc]
   · exact min_assoc x y z
-  · split_ifs <;> simp_all
-def Op.turns : Op → Bool | .chain => false | _ => true
 def Op.settled : Op → Bool | .meet => true | .low => true | _ => false
 def Op.full : Op → Bool | .meet => false | .low => false | _ => true
 def Op.grouped : Op → Bool | .add => true | .xor => true | _ => false
-theorem leaf_comm (o) (h : o.turns = true) (x y) : leaf o x y = leaf o y x := by
+theorem leaf_comm (o) (x y) : leaf o x y = leaf o y x := by
   cases o with
   | add => exact add_comm x y
   | mul => exact mul_comm x y
   | xor => simp only [leaf, symmDiff_comm]
   | meet => simp only [leaf, Finset.inter_comm]
   | low => exact min_comm x y
-  | chain => simp [Op.turns] at h
 theorem leaf_same (o) (h : o.settled = true) (x) : leaf o x x = x := by cases o <;> simp_all [leaf, Op.settled]
-def one : Op → ℤ | .mul => 1 | .xor => sets.symm ∅ | _ => 0
-theorem leaf_one (o) (h : o.full = true) (x) : leaf o (one o) x = x ∧ leaf o x (one o) = x := by
-  cases o <;> simp_all [leaf, one, Op.full]
+def ones : Op → ℚ | .mul => 1 | .xor => sets.symm ∅ | _ => 0
+theorem leaf_one (o) (h : o.full = true) (x) : leaf o (ones o) x = x ∧ leaf o x (ones o) = x := by
+  cases o <;> simp_all [leaf, ones, Op.full]
   constructor
   · rw [show symmDiff ∅ (sets x) = sets x from bot_symmDiff _]; simp
   · rw [show symmDiff (sets x) ∅ = sets x from symmDiff_bot _]; simp
-def opp : Op → ℤ → ℤ | .xor, x => x | _, x => -x
-theorem leaf_opp (o) (h : o.grouped = true) (x) : leaf o (opp o x) x = one o := by
-  cases o <;> simp_all [leaf, one, opp, Op.grouped]
+def opp : Op → ℚ → ℚ | .xor, x => x | _, x => -x
+theorem leaf_opp (o) (h : o.grouped = true) (x) : leaf o (opp o x) x = ones o := by
+  cases o <;> simp_all [leaf, ones, opp, Op.grouped]
 
-def with' (k x y : W) : W := fun i => leaf (op k) (x i) (y i)
-def turning (k : W) : W := if (op k).turns then k else name .add
-def settled (k : W) : W := if (op k).settled then k else name .low
-def full (k : W) : W := if (op k).full then k else name .add
-def grouped (k : W) : W := if (op k).grouped then k else name .add
-def unit (k : W) : W := fun _ => one (op (full k))
-def inverse (k x : W) : W := fun i => opp (op k) (x i)
-theorem row_with (k x y n) : row (with' k x y) n = with' k (row x n) (row y n) := rfl
-
-/-! ### a name that holds two values. It is never the same value everywhere -/
-def pack (t : ℕ) (a b : W) : W := rows fun n => if n = 0 then val t else if n = 1 then a else if n = 2 then b else fun _ => -1
-theorem pack_inj {t t' a a' b b'} (h : pack t a b = pack t' a' b') : t = t' ∧ a = a' ∧ b = b' := by
-  have r : ∀ n, row (pack t a b) n = row (pack t' a' b') n := fun n => by rw [h]
-  refine ⟨?_, ?_, ?_⟩
-  · have := congrArg num (r 0); simpa [pack] using this
-  · simpa [pack] using r 1
-  · simpa [pack] using r 2
-
-/-! ### sequences -/
-def some_sequences : W := val 0
-def entry_at (_ f x : W) : W := row f (num x)
-def entry_all (_ x : W) : W := rows fun _ => x
-def entry_apart (_ f g : W) : W := if h : ∃ n, row f n ≠ row g n then val h.choose else val 0
-abbrev flat (x : W) : W := rows fun _ => x
-theorem flat_at (x n) : row (flat x) n = x := by simp
-@[simp] theorem op_flat (k) : op (flat k) = op k := by simp [op, flat, rows]
 theorem flat_name (o) : flat (name o) = name o := rfl
-theorem flat_inj {x y : W} (h : flat x = flat y) : x = y := by rw [← flat_at x 0, h, flat_at]
-theorem with_flat (k x y n) : row (with' (flat k) x y) n = with' k (row x n) (row y n) := by
-  funext i; simp [with', row]
+inductive Big | lengths | moving | doing | nesting
+def Big.name : Big → W | .lengths => pack 10 0 0 | .moving => pack 11 0 0 | .doing => pack 12 0 0 | .nesting => pack 13 0 0
+theorem big : Names Big.name := ⟨by intro a b h; cases a <;> cases b <;> first | rfl | exact absurd (pack_inj h).1 (by decide), by intro t x; cases t <;> exact pack_bent _ _ _ _⟩
+def Big.does : Big → W → W → W
+  | .lengths, x, y => if x = none' then y else if num y = 0 then x else val (num x + num y)
+  | .moving, x, y => Sums.moving (.after (moveof x) (moveof y))
+  | .doing, x, y => Sums.doing (.after (doingof x) (doingof y))
+  | .nesting, x, y => nest x y
+def Big.unit : Big → W | .lengths => none' | .moving => Sums.moving .stay | .doing => Sums.doing .stay | .nesting => whole
+theorem num_lengths (x y) : num (Big.does .lengths x y) = num x + num y := by simp only [Big.does]; split_ifs with h h' <;> simp [*, none']
+theorem big_assoc (b : Big) (x y z) : b.does (b.does x y) z = b.does x (b.does y z) := by
+  cases b with
+  | lengths =>
+    by_cases hx : x = none'; · simp [Big.does, hx]
+    by_cases hz : num z = 0
+    · have e : ∀ u, u ≠ none' → Big.does .lengths u z = u := fun u h => by simp [Big.does, h, hz]
+      by_cases hy : y = none'
+      · have a : Big.does .lengths x y = x := by rw [Big.does, if_neg hx, hy, if_pos (by simp [none'])]
+        have b : Big.does .lengths y z = z := by simp [Big.does, hy]
+        rw [a, b]
+      · rw [e y hy, e]; simp only [Big.does, if_neg hx]; split_ifs with h; · exact hx
+        intro c; have := congrArg num c; simp [none'] at this; omega
+    · have f : ∀ u, u ≠ none' → Big.does .lengths u z = val (num u + num z) := fun u h => by simp [Big.does, h, hz]
+      have g : Big.does .lengths x (Big.does .lengths y z) = val (num x + (num y + num z)) := by
+        rw [← num_lengths]; rw [Big.does, if_neg hx, if_neg (by rw [num_lengths]; omega)]
+      rw [g, f, num_lengths, add_assoc]
+      simp only [Big.does, if_neg hx]; split_ifs with h; · exact hx
+      intro c; have := congrArg num c; simp [none'] at this; omega
+  | moving => exact moving_is (by funext i; simp [Big.does, Move.does, moveof_does, moving_does])
+  | doing => exact doing_is (by funext i; simp [Big.does, Doing.does, doingof_does, doing_does])
+  | nesting => exact nest_group _ _ _
+theorem big_unit (b : Big) (x) : b.does b.unit x = x ∧ b.does x b.unit = x := by
+  cases b with
+  | lengths =>
+    refine ⟨by simp [Big.does, Big.unit], ?_⟩
+    by_cases h : x = none'
+    · simp [Big.does, Big.unit, h]
+    · rw [Big.does, Big.unit, if_neg h, if_pos (by simp [none'])]
+  | moving => constructor <;> exact moving_is (by funext i; simp [Move.does, moveof_does, moving_does, Big.unit])
+  | doing => constructor <;> exact doing_is (by funext i; simp [Doing.does, doingof_does, doing_does, Big.unit])
+  | nesting => exact ⟨by simp [Big.does, Big.unit, nest], nest_whole x⟩
 
-/-! ### maps. A map C may be flat(C'), flat(flat(C')) and so on, which is C' place by place -/
-def up (g : W → W) (y : W) : W := rows fun n => g (row y n)
-inductive Map | stay | left (r x : W) | right (r x : W) | place (i : W) | sum_to (n : W) | blend (n c : W) | both (k c : W)
-def Map.code : Map → W
-  | .stay => pack 0 0 0 | .left r x => pack 1 r x | .right r x => pack 2 r x | .place i => pack 3 i 0 | .sum_to n => pack 4 n 0 | .blend n c => pack 5 n c | .both k c => pack 6 k c
-theorem Map.code_inj : Function.Injective Map.code := by
-  intro a b h
-  cases a <;> cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (subst h2; subst h3; rfl) | (subst h2; rfl) | rfl
-theorem pack_bent (t a b x) : pack t a b ≠ flat x := by
-  intro h
-  have h0 : row (pack t a b) 0 = row (pack t a b) 3 := by rw [h]; simp
-  have := congrFun h0 0
-  simp [pack, val] at this
-  try omega
-theorem Map.code_bent (m : Map) (x) : m.code ≠ flat x := by cases m <;> exact pack_bent _ _ _ _
-/-- C is flat n times of the name of m -/
-def Is (c : W) (n : ℕ) (m : Map) : Prop := c = flat^[n] m.code
-theorem is_one {c n m n' m'} (h : Is c n m) (h' : Is c n' m') : n = n' ∧ m = m' := by
-  induction n generalizing c n' with
-  | zero =>
-    cases n' with
-    | zero => exact ⟨rfl, Map.code_inj (by simpa [Is] using h.symm.trans h')⟩
-    | succ n' => exact absurd (h.symm.trans h') (by simpa [Is, Function.iterate_succ_apply'] using m.code_bent _)
-  | succ n ih =>
-    cases n' with
-    | zero => exact absurd (h'.symm.trans h) (by simpa [Is, Function.iterate_succ_apply'] using m'.code_bent _)
-    | succ n' =>
-      have e : flat^[n] m.code = flat^[n'] m'.code := flat_inj (by
-        have := h.symm.trans h'; simpa only [Function.iterate_succ_apply'] using this)
-      have := ih (c := flat^[n] m.code) rfl e
-      exact ⟨by omega, this.2⟩
-def depth (c : W) : ℕ := if h : ∃ n m, Is c n m then h.choose else 0
-def core (c : W) : Map := if h : ∃ n m, Is c n m then h.choose_spec.choose else .stay
-theorem depth_core {c n m} (h : Is c n m) : depth c = n ∧ core c = m := by
-  have e : ∃ n m, Is c n m := ⟨n, m, h⟩
-  have := is_one e.choose_spec.choose_spec h
-  simp only [depth, core, dif_pos e]; exact this
-theorem code_core (m : Map) : depth m.code = 0 ∧ core m.code = m := depth_core (n := 0) rfl
+def up (g : W → W) (y : W) : W := rows fun n => g (rd y n)
+def up2 (g : W → W → W) (x y : W) : W := rows fun n => g (rd x n) (rd y n)
+def with' (k x y : W) : W := match find Big.name k with | some p => up2^[p.1] p.2.does x y | none => fun i => leaf (op k) (x i) (y i)
+@[simp] theorem op_flat (k) : op (flat k) = op k := by simp [op, flat, rows]
+theorem with_flat (k x y n) : rd (with' (flat k) x y) n = with' k (rd x n) (rd y n) := by
+  simp only [with', big.flat]; cases find Big.name k with
+  | none => funext i; simp [rd]
+  | some p => simp [Function.iterate_succ_apply', up2]
+@[simp] theorem find_name (o) : find Big.name (name o) = none := big.same (flat_name o)
+theorem with_name (o x y) : with' (name o) x y = fun i => leaf o (x i) (y i) := by simp [with']
+theorem with_big (b : Big) (x y) : with' b.name x y = b.does x y := by simp [with', big.name]
+theorem with_assoc (k x y z) : with' k (with' k x y) z = with' k x (with' k y z) := by
+  simp only [with']; cases find Big.name k with
+  | none => funext i; exact leaf_assoc _ _ _ _
+  | some p => obtain ⟨n, b⟩ := p; simp only; induction n generalizing x y z with
+    | zero => exact big_assoc b x y z
+    | succ n ih => simp only [Function.iterate_succ_apply']; apply ext_rd; intro m; simp only [up2, rd_rows, ih]
+def leafy (k : W) : Bool := (find Big.name k).isNone
+def turning (k : W) : W := if ∀ x y, with' k x y = with' k y x then k else name .add
+def settled (k : W) : W := if leafy k ∧ (op k).settled then k else name .low
+def full (k : W) : W := if leafy k ∧ ¬ (op k).full then name .add else k
+def grouped (k : W) : W := if leafy k ∧ (op k).grouped then k else name .add
+def unit (k : W) : W := match find Big.name k with | some p => flat^[p.1] p.2.unit | none => fun _ => ones (op (full k))
+def inverse (k x : W) : W := fun i => opp (op k) (x i)
+theorem leafy_is {k} (h : leafy k = true) : find Big.name k = none := by simpa [leafy] using h
+@[simp] theorem leafy_name (o) : leafy (name o) = true := by simp [leafy]
+theorem with_leafy {k} (h : leafy k = true) (x y) : with' k x y = fun i => leaf (op k) (x i) (y i) := by simp [with', leafy_is h]
+theorem with_unit (k x) : with' (full k) (unit k) x = x ∧ with' (full k) x (unit k) = x := by
+  cases h : find Big.name k with
+  | none =>
+    have l : leafy k = true := by simp [leafy, h]
+    have l' : leafy (full k) = true := by unfold full; split_ifs <;> simp [l]
+    have f : (op (full k)).full = true := by unfold full; split_ifs with c; · simp [Op.full]
+                                             · simpa [l] using c
+    simp only [with_leafy l', unit, h]; constructor <;> funext i; exacts [(leaf_one _ f _).1, (leaf_one _ f _).2]
+  | some p =>
+    have e : full k = k := by simp [full, leafy, h]
+    obtain ⟨n, b⟩ := p
+    simp only [e, with', unit, h]; clear h e; induction n generalizing x with
+    | zero => exact big_unit b x
+    | succ n ih => simp only [Function.iterate_succ_apply']; constructor <;> apply ext_rd <;> intro m <;> simp [up2, ih]
+theorem unit_flat (k) : unit (flat k) = flat (unit k) := by
+  simp only [unit, big.flat]; cases h : find Big.name k with
+  | none =>
+    have e : op (full (flat k)) = op (full k) := by simp only [full, leafy, big.flat, h, op_flat]; split_ifs <;> simp_all
+    simp only [Option.map_none, e]; rfl
+  | some p => simp [Function.iterate_succ_apply']
+def chaining (v : W) : W := if v = some_moves then Big.name .moving else Big.name .doing
+def lengths : W := Big.name .lengths
+def nesting : W := Big.name .nesting
 
-/-! ### rings, and programs for loops -/
+/-! ### sequences and arrays -/
+def some_sequences : W := val 0
+def some_arrays : W := val 0
+def entry_at (_ f x : W) : W := rd f (num x)
+def entry_all (_ x : W) : W := rows fun _ => x
+def entry_apart (_ f g : W) : W := if h : ∃ n, rd f n ≠ rd g n then val h.choose else val 0
+theorem at_num (v f) {x y} (h : num x = num y) : entry_at v f x = entry_at v f y := by simp [entry_at, h]
+
+/-! ### rings -/
 def isB (r : W) : Bool := r 0 = 1
 def ring (r : W) : W := r
-def stone (r : W) : W := if isB r then r else val 1
-def one_in (r : W) : W := if isB r then val 0 else r
+def stone (r : W) : W := if isB r then r else fun _ => 1
+def one_in (r : W) : W := if isB r then 0 else r
 def sum_of (r : W) : W := name (if isB r then .xor else .add)
 def product_of (r : W) : W := name (if isB r then .meet else .mul)
 theorem dist_left (r x y z) : with' (product_of r) x (with' (sum_of r) y z) = with' (sum_of r) (with' (product_of r) x y) (with' (product_of r) x z) := by
-  funext i; simp only [with', product_of, sum_of, op_name]; split_ifs <;> simp only [leaf]
+  simp only [product_of, sum_of, with_name]; funext i; split_ifs <;> simp only [leaf]
   · simp only [Equiv.apply_symm_apply, EmbeddingLike.apply_eq_iff_eq]; ext i; simp only [Finset.mem_inter, Finset.mem_symmDiff]; tauto
   · ring
 theorem dist_right (r x y z) : with' (product_of r) (with' (sum_of r) y z) x = with' (sum_of r) (with' (product_of r) y x) (with' (product_of r) z x) := by
-  funext i; simp only [with', product_of, sum_of, op_name]; split_ifs <;> simp only [leaf]
+  simp only [product_of, sum_of, with_name]; funext i; split_ifs <;> simp only [leaf]
   · simp only [Equiv.apply_symm_apply, EmbeddingLike.apply_eq_iff_eq]; ext i; simp only [Finset.mem_inter, Finset.mem_symmDiff]; tauto
   · ring
 theorem absorb (r x) : with' (product_of r) x (unit (sum_of r)) = unit (sum_of r) ∧ with' (product_of r) (unit (sum_of r)) x = unit (sum_of r) := by
-  constructor <;> funext i <;> simp only [with', product_of, sum_of, unit, full, op_name] <;> split_ifs <;> simp_all [leaf, one, Op.full]
+  simp only [product_of, sum_of, with_name]; constructor <;> funext i <;> split_ifs <;> simp [leaf, ones, Op.full, unit, full]
 
-def none' : W := val 0
-def next (x : W) : W := val (num x + 1)
-def stepping : W := pack 1 0 0
-def folding (k f : W) : W := pack 0 k f
-def does (g a i : W) : W :=
-  if h : ∃ k f, g = folding k f then with' h.choose a (row h.choose_spec.choose (num i)) else if g = stepping then next a else a
-theorem does_folding (k f a i) : does (folding k f) a i = with' k a (row f (num i)) := by
-  have h : ∃ k' f', folding k f = folding k' f' := ⟨k, f, rfl⟩
-  have key : ∀ k' f', folding k f = folding k' f' → with' k' a (row f' (num i)) = with' k a (row f (num i)) := by
-    intro k' f' e; obtain ⟨-, rfl, rfl⟩ := pack_inj e; rfl
-  rw [does, dif_pos h]; exact key _ _ h.choose_spec.choose_spec
-theorem does_stepping (a i) : does stepping a i = next a := by
-  have h : ¬ ∃ k f, stepping = folding k f := fun ⟨k, f, e⟩ => by have := (pack_inj e).1; omega
-  simp [does, h]
-theorem does_num (g a i) : does g a i = does g a (val (num i)) := by simp [does]
-def rounds (g a : W) : ℕ → W | 0 => a | n + 1 => does g (rounds g a n) (val n)
-def loop (g a n : W) : W := rounds g a (num n)
-def loops (g a : W) : W := rows (rounds g a)
-def breaks (g h : W) : W := if e : ∃ n, row h (n + 1) ≠ does g (row h n) (val n) then val e.choose else val 0
-def later (f : W) : W := rows fun n => row f (n + 1)
-def past (f m : W) : W := rows fun n => row f (num m + n)
-def back (f m : W) : W := rows fun j => if j < num m then row f (num m - 1 - j) else 0
+
+/-! ### n rounds: of an operation, and of a program. What a program does in a round only depends on the number of the round -/
+def rounds (g : W → W → W) (a : W) : ℕ → W | 0 => a | n + 1 => g (rounds g a n) (val n)
+def foldn (k a f : W) : ℕ → W | 0 => a | n + 1 => with' k (foldn k a f n) (rd f n)
+def starts_at (f : W) (n : ℕ) : W := foldn lengths none' f n
+def past (f m : W) : W := rows fun n => rd f (num m + n)
+def row_folds (k f l : W) : W := rows fun n => foldn (full k) (unit k) (past f (starts_at l n)) (num (rd l n))
+def takes (t x v : W) : W := with' t x v
+def joining (k : W) : W := k
+inductive Program | fold (k f : W) | shrink (k n : W) | moved (g : Program) (m : W) | by_rows (t : W) (g : Program) (e w : W)
+def Program.does : Program → W → W → W
+  | .fold k f, a, i => with' k a (rd f (num i))
+  | .shrink k n, a, i => Sums.row_folds k a (rd n (num i))
+  | .moved g m, a, i => g.does a (Big.does .lengths m i)
+  | .by_rows t g e w, a, i => both (Big.does .lengths (half true a) (rd w (num i)))
+      (takes t (half false a) (rounds (fun b j => g.does b (Big.does .lengths (half true a) j)) e (num (rd w (num i)))))
+def Program.name : Program → W
+  | .fold k f => pack 0 k f | .shrink k n => pack 1 k n | .moved g m => pack 2 g.name m | .by_rows t g e w => pack 3 (pack 0 t g.name) (pack 0 e w)
+theorem Program.name_inj : Function.Injective Program.name := by
+  intro a; induction a with
+  | moved g m ig => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (rw [ig h2, h3])
+  | by_rows t g e w ig =>
+    intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | skip
+    obtain ⟨-, h4, h5⟩ := pack_inj h2; obtain ⟨-, h6, h7⟩ := pack_inj h3; rw [h4, ig h5, h6, h7]
+  | _ => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (subst h2; subst h3; rfl)
+instance : Inhabited Program := ⟨.fold 0 0⟩
+def program (w : W) : Program := Function.invFun Program.name w
+@[simp] theorem program_name (p : Program) : program p.name = p := Function.leftInverse_invFun Program.name_inj p
+theorem Program.num (p : Program) (a) {i j} (h : num i = num j) : p.does a i = p.does a j := by
+  induction p generalizing a i j with
+  | moved g m ig => exact ig _ (by rw [num_lengths, num_lengths, h])
+  | _ => simp only [Program.does, h]
+def does (g a i : W) : W := (program g).does a i
+def folding (k f : W) : W := (Program.fold k f).name
+def shrinking (k n : W) : W := (Program.shrink k n).name
+def moved_by (g m : W) : W := (Program.moved (program g) m).name
+def after (t f : W) : W := folding t f
+def by_rows (t g e w : W) : W := (Program.by_rows t (program g) e w).name
+theorem does_num (g a i) : does g a i = does g a (val (num i)) := Program.num _ _ (by simp)
+def loop (g a n : W) : W := rounds (does g) a (num n)
+def loops (g a : W) : W := rows (rounds (does g) a)
+theorem loop_fold (k f a n) : loop (folding k f) a n = foldn k a f (num n) := by
+  rw [loop]; induction num n with
+  | zero => rfl
+  | succ n ih => rw [rounds, ih]; simp [does, folding, Program.does, foldn]
+theorem loops_fold (k f a) : loops (folding k f) a = rows (foldn k a f) := by
+  apply ext_rd; intro n; have := loop_fold k f a (val n); simpa [loop, loops] using this
+def breaks (g h : W) : W := if e : ∃ n, rd h (n + 1) ≠ does g (rd h n) (val n) then val e.choose else val 0
+def later (f : W) : W := rows fun n => rd f (n + 1)
+def back (f m : W) : W := rows fun j => if j < num m then rd f (num m - 1 - j) else 0
 def backs (k a f : W) : W := rows fun n => loop (folding k (back f (val n))) a (val n)
+def row_loops (g e w : W) : W := rows fun n => loop (moved_by g (starts_at w n)) e (rd w n)
+def side (f g : W) : W := rows fun n => both (rd f n) (rd g n)
+
+/-! ### arrays -/
+def every (g f : W) : W := up (doings g).1 f
+def move (m f : W) : W := rows fun n => rd f (num ((moves m).1 (val n)))
+def reader (s : W) : W := moving (.get s)
+def writer (s i : W) : W := moving (.put s i)
+def along (s g f : W) : W := along' s (doings g).1 f
+def working (s g : W) : W := doing (.along s (doingof g))
+def row (i f : W) : W := rows fun n => rd f (num (push i (val n)))
+def table (f : W) : W := moving (.table f)
+def starts (f : W) : W := table (rows (starts_at f))
+def picked (f m : W) : W := move m f
+def levels (f : W) : W := rows fun n => starts (rd f n)
+def tables (k l x y : W) : W := rows fun n => table (loops (folding (full k) (loop (shrinking k y) x (val n))) l)
+def size (s : W) : W := s
+def nth (_ n : W) : W := val (num n)
+def visit (_ f : W) : W := f
+def steady (s f : W) : W := rows fun n => rd f (num (put s 0 (val n)))
+def planes (s t i f : W) : W := rows fun n => slice' s (put t (val n) i) f
 
 /-! ### sums -/
-theorem rounds_add (f n) : rounds (folding (name .add) f) 0 n = ∑ i ∈ Finset.range n, row f i := by
+theorem with_add (r x y z u) : with' (sum_of r) (with' (sum_of r) x y) (with' (sum_of r) z u) = with' (sum_of r) (with' (sum_of r) x z) (with' (sum_of r) y u) := by
+  have c : ∀ a b, with' (sum_of r) a b = with' (sum_of r) b a := fun a b => by simp only [sum_of, with_name]; funext i; exact leaf_comm _ _ _
+  rw [with_assoc, ← with_assoc _ y, c y z, with_assoc, ← with_assoc]
+theorem unit_sum (r) : with' (sum_of r) (unit (sum_of r)) (unit (sum_of r)) = unit (sum_of r) := by
+  have f : full (sum_of r) = sum_of r := by simp only [sum_of, full, leafy_name, op_name]; split_ifs <;> simp_all [Op.full]
+  have := (with_unit (sum_of r) (unit (sum_of r))).1; rwa [f] at this
+theorem fold_add (r f g n) : foldn (sum_of r) (unit (sum_of r)) (with' (flat (sum_of r)) f g) n =
+    with' (sum_of r) (foldn (sum_of r) (unit (sum_of r)) f n) (foldn (sum_of r) (unit (sum_of r)) g n) := by
   induction n with
-  | zero => rfl
-  | succ n ih => rw [rounds, does_folding, ih, Finset.sum_range_succ]; funext i; simp [with', leaf]
-def numbers : W := val 0
+  | zero => exact (unit_sum r).symm
+  | succ n ih => simp only [foldn]; rw [ih, with_flat, with_add]
+def numbers : W := 0
 def adding : W := name .add
+theorem sum_numbers : sum_of numbers = adding := by
+  simp [sum_of, numbers, isB, adding]
 def total (f n : W) : W := loop (folding adding f) (unit adding) n
-theorem unit_adding : unit adding = 0 := by funext i; simp [unit, adding, full, Op.full, one]
-theorem total_is (f n) : total f n = ∑ i ∈ Finset.range (num n), row f i := by rw [total, unit_adding, loop, adding, rounds_add]
-theorem add_is (x y : W) : with' adding x y = x + y := by funext i; simp [with', adding, leaf]
-theorem mul_is (x y : W) : with' (product_of numbers) x y = x * y := by funext i; simp [with', product_of, isB, numbers, val, leaf]
-theorem row_add (x y : W) (n) : row (x + y) n = row x n + row y n := rfl
-theorem row_mul (x y : W) (n) : row (x * y) n = row x n * row y n := rfl
-def spread (x : W) : W := rows fun n => flat (row x n)
+theorem add_is (x y : W) : with' adding x y = x + y := by rw [adding, with_name]; rfl
+theorem mul_is (x y : W) : with' (product_of numbers) x y = x * y := by
+  have : isB numbers = false := by simp [isB, numbers]
+  rw [product_of, this, if_neg (by simp), with_name]; rfl
+theorem unit_adding : unit adding = 0 := by funext i; simp [unit, adding, full, Op.full, ones]
+theorem total_is (f n) : total f n = ∑ i ∈ Finset.range (num n), rd f i := by
+  rw [total, loop_fold, unit_adding]; induction num n with
+  | zero => rfl
+  | succ n ih => rw [foldn, ih, Finset.sum_range_succ, add_is]
+theorem rd_add (x y : W) (n) : rd (x + y) n = rd x n + rd y n := rfl
+theorem rd_mul (x y : W) (n) : rd (x * y) n = rd x n * rd y n := rfl
+def spread (x : W) : W := rows fun n => flat (rd x n)
 def blend (n u c : W) : W := total (with' (product_of numbers) (spread u) c) n
-theorem blend_is (n u c) : blend n u c = ∑ i ∈ Finset.range (num n), flat (row u i) * row c i := by
-  rw [blend, total_is]; refine Finset.sum_congr rfl fun i _ => ?_; rw [mul_is, row_mul]; simp [spread]
+theorem blend_is (n u c) : blend n u c = ∑ i ∈ Finset.range (num n), flat (rd u i) * rd c i := by
+  rw [blend, total_is]; refine Finset.sum_congr rfl fun i _ => ?_; rw [mul_is, rd_mul]; simp [spread]
 theorem flat_add (x y : W) : flat (x + y) = flat x + flat y := rfl
 
-/-! ### what a map does -/
+/-! ### maps from an operation to an operation. A map may be flat many times, which is the map place by place -/
+inductive Map | stay | left (r x : W) | right (r x : W) | place (i : W) | sum_to (n : W) | blend (n c : W) | both (k c : W) | spot (k i : W) | sum_over (r s : W)
+def Map.name : Map → W
+  | .stay => pack 0 0 0 | .left r x => pack 1 r x | .right r x => pack 2 r x | .place i => pack 3 i 0 | .sum_to n => pack 4 n 0 | .blend n c => pack 5 n c | .both k c => pack 6 k c
+  | .spot k i => pack 7 k i | .sum_over r s => pack 8 r s
+theorem map : Names Map.name := by
+  constructor
+  · intro a b h
+    cases a <;> cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (subst h2; subst h3; rfl) | (subst h2; rfl) | rfl
+  · intro t x; cases t <;> exact pack_bent _ _ _ _
 def Map.does : Map → W → W
   | .stay, y => y | .both _ _, y => y
   | .left r x, y => with' (product_of r) x y | .right r x, y => with' (product_of r) y x
-  | .place i, y => row y (num i) | .sum_to n, y => total y n | .blend n c, y => Sums.blend n y c
+  | .place i, y => rd y (num i) | .sum_to n, y => total y n | .blend n c, y => Sums.blend n y c
+  | .spot _ i, y => rd y (num i) | .sum_over r s, y => foldn (sum_of r) (unit (sum_of r)) y (num (size s))
 def Map.from : Map → W
-  | .left r _ => sum_of r | .right r _ => sum_of r | .both k _ => k | _ => adding
-def send (c y : W) : W := (up^[depth c] (core c).does) y
-def source (c : W) : W := (core c).from
-def target (c : W) : W := (core c).from
-def endo (k c : W) : W := if source c = k ∧ target c = k then c else (Map.both k c).code
-def between (_ : W) : W := Map.stay.code
-theorem send_code (m : Map) (y) : send m.code y = m.does y := by simp [send, code_core m]
-theorem source_code (m : Map) : source m.code = m.from := by simp [source, code_core m]
-theorem does_keeps (m : Map) (y z) : m.does (with' m.from y z) = with' m.from (m.does y) (m.does z) := by
+  | .left r _ => sum_of r | .right r _ => sum_of r | .both k _ => k | .spot k _ => flat k | .sum_over r _ => flat (sum_of r) | _ => adding
+def Map.to : Map → W
+  | .left r _ => sum_of r | .right r _ => sum_of r | .both k _ => k | .spot k _ => k | .sum_over r _ => sum_of r | _ => adding
+def send (c y : W) : W := match find Map.name c with | some p => up^[p.1] p.2.does y | none => y
+def source (c : W) : W := match find Map.name c with | some p => flat^[p.1] p.2.from | none => adding
+def target (c : W) : W := match find Map.name c with | some p => flat^[p.1] p.2.to | none => adding
+def endo (k c : W) : W := if source c = k ∧ target c = k then c else (Map.both k c).name
+def between (_ : W) : W := Map.stay.name
+theorem send_name (m : Map) (y) : send m.name y = m.does y := by simp [send, map.name]
+theorem source_name (m : Map) : source m.name = m.from := by simp [source, map.name]
+theorem target_name (m : Map) : target m.name = m.to := by simp [target, map.name]
+theorem does_keeps (m : Map) (y z) : m.does (with' m.from y z) = with' m.to (m.does y) (m.does z) := by
   cases m with
   | stay => rfl
   | both => rfl
   | left r x => exact dist_left r x y z
   | right r x => exact dist_right r x y z
-  | place i => rfl
-  | sum_to n => simp only [Map.does, Map.from, add_is, total_is, row_add, Finset.sum_add_distrib]
-  | blend n c => simp only [Map.does, Map.from, add_is, blend_is, row_add, flat_add, add_mul, Finset.sum_add_distrib]
-theorem up_keeps (k) (g : W → W) (h : ∀ y z, g (with' k y z) = with' k (g y) (g z)) (y z) : up g (with' k y z) = with' k (up g y) (up g z) := by
-  apply ext_row; intro n; rw [row_with]; simp only [up, row_rows, row_with, h]
+  | place i => simp only [Map.does, Map.from, Map.to, add_is]; rfl
+  | sum_to n => simp only [Map.does, Map.from, Map.to, add_is, total_is, rd_add, Finset.sum_add_distrib]
+  | blend n c => simp only [Map.does, Map.from, Map.to, add_is, blend_is, rd_add, flat_add, add_mul, Finset.sum_add_distrib]
+  | spot k i => exact with_flat _ _ _ _
+  | sum_over r s => exact fold_add _ _ _ _
 theorem send_keeps (c y z) : send c (with' (source c) y z) = with' (target c) (send c y) (send c z) := by
-  simp only [send, source, target]
-  generalize depth c = n
-  induction n generalizing y z with
-  | zero => exact does_keeps _ y z
-  | succ n ih => simp only [Function.iterate_succ_apply']; exact up_keeps _ _ ih y z
-theorem send_flat (c y n) : row (send (flat c) y) n = send c (row y n) := by
-  by_cases h : ∃ n m, Is c n m
-  · obtain ⟨d, m, h⟩ := h
-    have h' : Is (flat c) (d + 1) m := by rw [Is, Function.iterate_succ_apply', ← h]
-    simp only [send, depth_core h, depth_core h', Function.iterate_succ_apply', up, row_rows]
-  · have h' : ¬ ∃ n m, Is (flat c) n m := by
-      rintro ⟨d, m, e⟩
-      cases d with
-      | zero => exact m.code_bent c e.symm
-      | succ d => exact h ⟨d, m, flat_inj (by rw [Is, Function.iterate_succ_apply'] at e; exact e)⟩
-    simp [send, depth, core, h, h', Map.does]
+  simp only [send, source, target]; cases find Map.name c with
+  | none => rfl
+  | some p => obtain ⟨n, m⟩ := p; simp only; induction n generalizing y z with
+    | zero => exact does_keeps _ y z
+    | succ n ih => simp only [Function.iterate_succ_apply']; apply ext_rd; intro i; simp only [up, rd_rows, with_flat, ih]
+theorem send_flat (c y n) : rd (send (flat c) y) n = send c (rd y n) := by
+  simp only [send, map.flat]; cases find Map.name c with
+  | none => rfl
+  | some p => simp [Function.iterate_succ_apply', up]
+def by_left (r x : W) : W := (Map.left r x).name
+def by_right (r x : W) : W := (Map.right r x).name
+def place (i : W) : W := (Map.place i).name
+def sum_to (n : W) : W := (Map.sum_to n).name
+def blend_by (n c : W) : W := (Map.blend n c).name
+def spot (k i : W) : W := (Map.spot k i).name
+def sum_over (r s : W) : W := (Map.sum_over r s).name
+def ever (c f : W) : W := up (send c) f
+def contract (r f s m : W) : W := rows fun n => foldn (sum_of r) (unit (sum_of r)) (slice' f (val n) m) (num s)
+def product (n a c : W) : W := rows fun i => blend n (rd a i) c
 
-/-! ### the other boxes -/
-def by_left (r x : W) : W := (Map.left r x).code
-def by_right (r x : W) : W := (Map.right r x).code
-def place (i : W) : W := (Map.place i).code
-def sum_to (n : W) : W := (Map.sum_to n).code
-def blend_by (n c : W) : W := (Map.blend n c).code
-def product (n a c : W) : W := rows fun i => blend n (row a i) c
-/-- a way to read a value as a function, leaf by leaf: 0 gives back what it gets, and any other number gives one number for all -/
-def turn : {x : ℤ // x ≠ 0} ≃ ℤ where
-  toFun x := if 0 < x.1 then x.1 - 1 else x.1
-  invFun y := if h : 0 ≤ y then ⟨y + 1, by omega⟩ else ⟨y, by omega⟩
-  left_inv := by rintro ⟨x, h⟩; by_cases h' : 0 < x <;> simp [h'] <;> (try split_ifs) <;> first | rfl | omega
-  right_inv := by intro y; by_cases h : 0 ≤ y <;> simp [h] <;> omega
-def read (f x : ℤ) : ℤ := if h : f = 0 then x else turn ⟨f, h⟩
-def value_at (_ f x : W) : W := fun i => read (f i) (x i)
-def constant (_ x : W) : W := fun i => (turn.symm (x i)).1
-def chaining (_ : W) : W := name .chain
+/-! ### choices, and where two functions differ -/
 def apart_at (v f g : W) : W := if h : ∃ x, value_at v f x ≠ value_at v g x then h.choose else 0
 def some_numbers : W := numbers
 def holds : W := val 1
 def fails : W := val 0
 def alike (x y : W) : W := if x = y then holds else fails
 def choice (c x y : W) : W := if c = holds then x else y
+
+/-! ### modules over the ring of all values: a vector is a value, F is the map that multiplies by F, and P is the part where P X = 0 -/
+def vectors_of (_ : W) : W := adding
+def ring_of (_ : W) : W := numbers
+def by_scalar (_ r : W) : W := by_left numbers r
+def by_vector (_ x : W) : W := by_right numbers x
+def from_module (_ : W) : W := 0
+def to_module (_ : W) : W := 0
+def scalar_to (_ r : W) : W := r
+def linear (f : W) : W := by_left numbers f
+def over_itself (_ : W) : W := 0
+def pulled (f p : W) : W := p * f
+def zero_part : W := 1
+def in_part (_ p x : W) : W := if p * x = 0 then x else 0
+
+/-! ### finite sets: each value is one list of values -/
+def listed : List W → W | [] => pack 0 0 0 | x :: l => pack 1 x (listed l)
+theorem listed_inj : Function.Injective listed := by
+  intro a; induction a with
+  | nil => intro b h; cases b with
+    | nil => rfl
+    | cons => exact absurd (pack_inj h).1 (by decide)
+  | cons x l ih => intro b h; cases b with
+    | nil => exact absurd (pack_inj h).1 (by decide)
+    | cons y m => obtain ⟨-, h1, h2⟩ := pack_inj h; rw [h1, ih h2]
+theorem sets_are : Nonempty (W ≃ List W) := by
+  obtain ⟨h, b⟩ := Function.Embedding.schroeder_bernstein (f := fun x : W => [x]) (g := listed) (fun x y h => by simpa using h) listed_inj
+  exact ⟨Equiv.ofBijective h b⟩
+def members : W ≃ List W := sets_are.some
+def empty_set : W := members.symm []
+def put_in (x s : W) : W := members.symm (x :: members s)
+def is_in (y s : W) : W := if y ∈ members s then holds else fails
+def image_by (g : W → W) (s : W) : W := members.symm ((members s).map g)
+def together' (k : W) : W := turning (full k)
+def sum_by (k : W) (f : W → W) : List W → W
+  | [] => unit (together' k) | x :: l => if x ∈ l then sum_by k f l else with' (together' k) (f x) (sum_by k f l)
+def pick_by (l : List W) (f : W → W) : W := if h : ∃ x ∈ l, f x ≠ holds then h.choose else 0
+def every_by (l : List W) (f : W → W) : W := if ∃ x ∈ l, f x ≠ holds then f (pick_by l f) else holds
+def tells_by (g : W → W) (x y : W) : W := if g x = g y then alike x y else holds
+def at_two (f x y : W) : W := with' f x y
+/-- the functions that are written down -/
+inductive Fn
+  | after (f g : Fn) | all (x : W) | sum (k : W) (f : Fn) | with' (k : W) (f g : Fn) | same (f g : Fn) | map (c : W) | tells (g : Fn) (x : W) | tells_all (s : W) (g : Fn) | misses (g : Fn) (y : W)
+  | given (f g : Fn) | image (g : Fn) | every (f : Fn) | one (g : Fn) | has (x : W) | row (f x : W) | col (f y : W) | rows (k t f : W) | cols (k s f : W) | turned (k t f : W) | part (m p : W)
+def Fn.does : Fn → W → W
+  | .after f g, x => f.does (g.does x) | .all y, _ => y | .sum k f, s => sum_by k f.does (members s) | .with' k f g, x => Sums.with' (together' k) (f.does x) (g.does x)
+  | .same f g, x => alike (f.does x) (g.does x) | .map c, x => send c x | .tells g x, y => tells_by g.does x y | .tells_all s g, x => every_by (members s) (tells_by g.does x)
+  | .misses g y, x => if y = g.does x then fails else holds | .given f g, x => if f.does x = holds then g.does x else holds | .image g, s => image_by g.does s
+  | .every f, s => every_by (members s) f.does | .one g, s => every_by (members s) fun x => every_by (members s) (tells_by g.does x) | .has x, s => is_in x s
+  | .row f x, y => at_two f x y | .col f y, x => at_two f x y | .rows k t f, x => sum_by k (fun y => at_two f x y) (members t) | .cols k s f, y => sum_by k (fun x => at_two f x y) (members s)
+  | .turned k t f, s => sum_by k (fun y => sum_by k (fun x => at_two f x y) (members s)) (members t) | .part m p, x => in_part m p x
+def Fn.name : Fn → W
+  | .after f g => pack 0 f.name g.name | .all x => pack 1 x 0 | .sum k f => pack 2 k f.name | .with' k f g => pack 3 k (pack 0 f.name g.name) | .same f g => pack 4 f.name g.name | .map c => pack 5 c 0
+  | .tells g x => pack 6 g.name x | .tells_all s g => pack 7 s g.name | .misses g y => pack 8 g.name y | .given f g => pack 9 f.name g.name | .image g => pack 10 g.name 0 | .every f => pack 11 f.name 0
+  | .one g => pack 12 g.name 0 | .has x => pack 13 x 0 | .row f x => pack 14 f x | .col f y => pack 15 f y | .rows k t f => pack 16 k (pack 0 t f) | .cols k s f => pack 17 k (pack 0 s f)
+  | .turned k t f => pack 18 k (pack 0 t f) | .part m p => pack 19 m p
+theorem Fn.name_inj : Function.Injective Fn.name := by
+  intro a; induction a with
+  | with' k f g hf hg =>
+    intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | skip
+    obtain ⟨-, h4, h5⟩ := pack_inj h3; rw [h2, hf h4, hg h5]
+  | rows | cols | turned =>
+    intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | skip
+    obtain ⟨-, h4, h5⟩ := pack_inj h3; rw [h2, h4, h5]
+  | _ =>
+    intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first
+      | (exact absurd h1 (by decide))
+      | (rw [h2, h3]; done) | (rw [h2]; done)
+      | (rename_i hf hg _ _; rw [hf h2, hg h3]; done)
+      | (rename_i hf _ _; first | (rw [h2, hf h3]; done) | (rw [hf h2, h3]; done))
+      | (rename_i hf _; rw [hf h2]; done)
+instance : Inhabited Fn := ⟨.all 0⟩
+def fn (w : W) : Fn := Function.invFun Fn.name w
+@[simp] theorem fn_name (f : Fn) : fn f.name = f := Function.leftInverse_invFun Fn.name_inj f
+def of_member (f x : W) : W := (fn f).does x
+def after_fn (f g : W) : W := (Fn.after (fn f) (fn g)).name
+def all_fn (x : W) : W := (Fn.all x).name
+def sum_fn (k f : W) : W := (Fn.sum k (fn f)).name
+def with_fn (k f g : W) : W := (Fn.with' k (fn f) (fn g)).name
+def same_fn (f g : W) : W := (Fn.same (fn f) (fn g)).name
+def map_fn (c : W) : W := (Fn.map c).name
+def tells (g x : W) : W := (Fn.tells (fn g) x).name
+def tells_all (s g : W) : W := (Fn.tells_all s (fn g)).name
+def misses (g y : W) : W := (Fn.misses (fn g) y).name
+def given_that (f g : W) : W := (Fn.given (fn f) (fn g)).name
+def image_fn (g : W) : W := (Fn.image (fn g)).name
+def every_fn (f : W) : W := (Fn.every (fn f)).name
+def one_fn (g : W) : W := (Fn.one (fn g)).name
+def has_fn (x : W) : W := (Fn.has x).name
+def row_fn (f x : W) : W := (Fn.row f x).name
+def col_fn (f y : W) : W := (Fn.col f y).name
+def rows_fn (k t f : W) : W := (Fn.rows k t f).name
+def cols_fn (k s f : W) : W := (Fn.cols k s f).name
+def turned_fn (k t f : W) : W := (Fn.turned k t f).name
+def part_fn (m p : W) : W := (Fn.part m p).name
+def sum_over' (k s f : W) : W := sum_by k (of_member f) (members s)
+def image_set (s g : W) : W := image_by (of_member g) s
+def pick (s f : W) : W := pick_by (members s) (of_member f)
+def first_turned (k : W) : W := if h : ∃ x y, with' k x y ≠ with' k y x then h.choose else 0
+def second_turned (k : W) : W := if h : ∃ x y, with' k x y ≠ with' k y x then h.choose_spec.choose else 0
+def breaks_at (f v : W) (p : W × W) : Prop := of_member f p.2 = v ∧ of_member f (put_in p.1 p.2) ≠ v
+def last_set (f v : W) : W := if h : ∃ p, breaks_at f v p then h.choose.2 else empty_set
+def last_element (f v : W) : W := if h : ∃ p, breaks_at f v p then h.choose.1 else 0
+
+/-! ### shapes: how a shape is written. Each value is one shape -/
+inductive Shape | atom (n : W) | still | gap | one (s t : Shape) | both (s t : Shape)
+def Shape.name : Shape → W
+  | .atom n => pack 0 n 0 | .still => pack 1 0 0 | .gap => pack 2 0 0 | .one s t => pack 3 s.name t.name | .both s t => pack 4 s.name t.name
+theorem Shape.name_inj : Function.Injective Shape.name := by
+  intro a; induction a with
+  | one s t i j | both s t i j => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (rw [i h2, j h3])
+  | _ => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (subst h2; rfl) | rfl
+theorem shapes_are : Nonempty (W ≃ Shape) := by
+  obtain ⟨h, b⟩ := Function.Embedding.schroeder_bernstein (f := Shape.atom) (g := Shape.name) (fun x y h => by simpa using h) Shape.name_inj
+  exact ⟨Equiv.ofBijective h b⟩
+def shapes : W ≃ Shape := shapes_are.some
+def atom (n : W) : W := shapes.symm (.atom n)
+def kept_still : W := shapes.symm .still
+def gap : W := shapes.symm .gap
+def one_of (s t : W) : W := shapes.symm (.one (shapes s) (shapes t))
+def both_of (s t : W) : W := shapes.symm (.both (shapes s) (shapes t))
+/-- something marked is a pair: the mark, and the thing. What is not marked as left counts as marked right -/
+def absent : W := 0
+def couple (a b : W) : W := two_in a b
+def mark (c x y : W) : W := if c = holds then two_in holds x else two_in fails y
+def lifts_by (f : W → W) : Shape → W → W
+  | .atom _, _ => absent | .still, x => x | .gap, x => f x
+  | .one s t, x => mark (alike (half true x) holds) (lifts_by f s (half false x)) (lifts_by f t (half false x))
+  | .both s t, x => two_in (lifts_by f s (half true x)) (lifts_by f t (half false x))
+def all_by (f : W → W) : Shape → W → W
+  | .atom _, _ => holds | .still, _ => holds | .gap, x => f x
+  | .one s t, x => choice (alike (half true x) holds) (all_by f s (half false x)) (all_by f t (half false x))
+  | .both s t, x => choice (all_by f s (half true x)) (all_by f t (half false x)) fails
+
+/-! ### functions as values: the functions that are written down with these words. Two ways to write one function get one name -/
+inductive Code
+  | const (x : W) | stay | comp (f g : Code) | pair (f g : Code) | agrees (f g : Code) | cases (f g : Code) | ones | others | tagging | lefts | parts | lifting (f : Code) | everywhere (f : Code)
+  | joined (k : W) | reads (l : List Bool) | writes (l : List Bool)
+def Code.does : Code → W → W
+  | .const x, _ => x | .stay, x => x | .comp f g, x => g.does (f.does x) | .pair f g, x => two_in (f.does x) (g.does x) | .agrees f g, x => alike (f.does x) (g.does x)
+  | .cases f g, x => if half true (half true x) = holds then f.does (two_in (half false (half true x)) (half false x)) else g.does (two_in (half false (half true x)) (half false x))
+  | .ones, x => half true x | .others, x => half false x | .tagging, x => mark (half true x) (half true (half false x)) (half false (half false x))
+  | .lefts, x => alike (half true x) holds | .parts, x => half false x | .lifting f, x => lifts_by f.does (shapes (half true x)) (half false x)
+  | .everywhere f, x => all_by f.does (shapes (half true x)) (half false x) | .joined k, x => with' k (half true x) (half false x) | .reads l, x => lget l x | .writes l, x => Sums.writes l x
+def Code.name : Code → W
+  | .const x => pack 0 x 0 | .stay => pack 1 0 0 | .comp f g => pack 2 f.name g.name | .pair f g => pack 3 f.name g.name | .agrees f g => pack 4 f.name g.name | .cases f g => pack 5 f.name g.name
+  | .ones => pack 6 0 0 | .others => pack 7 0 0 | .tagging => pack 8 0 0 | .lefts => pack 9 0 0 | .parts => pack 10 0 0 | .lifting f => pack 11 f.name 0 | .everywhere f => pack 12 f.name 0
+  | .joined k => pack 13 k 0 | .reads l => read_name l | .writes l => write_name l
+theorem Code.name_inj : Function.Injective Code.name := by
+  intro a; induction a with
+  | comp f g i j | pair f g i j | agrees f g i j | cases f g i j => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (rw [i h2, j h3])
+  | lifting f i | everywhere f i => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (rw [i h2])
+  | _ => intro b h; cases b <;> (obtain ⟨h1, h2, h3⟩ := pack_inj h) <;> first | (exact absurd h1 (by decide)) | (rw [code_inj h2]; done) | (subst h2; rfl) | rfl
+instance : Inhabited Code := ⟨.stay⟩
+def spell (w : W) : Code := Function.invFun Code.name w
+theorem spell_name (c : Code) : spell c.name = c := Function.leftInverse_invFun Code.name_inj c
+def value (f x : W) : W := (spell f).does x
+def called (f : W → W) : W := if ∃ l, f = lget l ∨ f = writes l then lens_name f else if h : ∃ c : Code, c.does = f then h.choose.name else 0
+theorem value_lens (f : W → W) (h : ∃ l, f = lget l ∨ f = writes l) : value (lens_name f) = f := by
+  unfold lens_name; split_ifs with a b
+  · exact (show value (Code.reads a.choose).name = _ by funext x; rw [value, spell_name]; rfl).trans a.choose_spec.symm
+  · exact (show value (Code.writes b.choose).name = _ by funext x; rw [value, spell_name]; rfl).trans b.choose_spec.symm
+  · obtain ⟨l, e | e⟩ := h; exacts [absurd ⟨l, e⟩ a, absurd ⟨l, e⟩ b]
+theorem value_called (c : Code) (x) : value (called c.does) x = c.does x := by
+  unfold called; split_ifs with a b
+  · rw [value_lens _ a]
+  · rw [value, spell_name, b.choose_spec]
+  · exact absurd ⟨c, rfl⟩ b
+def as_is : W := called Code.stay.does
+def composed (f g : W) : W := called (Code.comp (spell f) (spell g)).does
+def pairing (f g : W) : W := called (Code.pair (spell f) (spell g)).does
+def gives (x : W) : W := called (Code.const x).does
+def agrees (f g : W) : W := called (Code.agrees (spell f) (spell g)).does
+def cases (f g : W) : W := called (Code.cases (spell f) (spell g)).does
+def ones_shapes : W := called Code.ones.does
+def others : W := called Code.others.does
+def tagging : W := called Code.tagging.does
+def lefts : W := called Code.lefts.does
+def parts : W := called Code.parts.does
+def lifting (f : W) : W := called (Code.lifting (spell f)).does
+def everywhere (f : W) : W := called (Code.everywhere (spell f)).does
+def joined (k : W) : W := called (Code.joined k).does
+/-- a claim that fails at a shape, though it holds at the parts -/
+def fails_at (p : W) (w : W × W × W) : Prop :=
+  let P := fun s x => value p (couple s x) = holds; let s := w.1; let t := w.2.1; let x := w.2.2
+  ¬ P (atom s) x ∨ ¬ P kept_still x ∨ ¬ P gap x ∨ (P s (half false x) ∧ P t (half false x) ∧ ¬ P (one_of s t) x) ∨ (P s (half true x) ∧ P t (half false x) ∧ ¬ P (both_of s t) x)
+def low (p : W) : W × W × W := if h : ∃ w, fails_at p w then h.choose else 0
+def low_left (p : W) : W := (low p).1
+def low_right (p : W) : W := (low p).2.1
+def low_at (p : W) : W := (low p).2.2
+theorem every_shape (p : W) (h : ¬ fails_at p (low p)) (s x) : value p (couple s x) = holds := by
+  have all : ∀ w, ¬ fails_at p w := by
+    intro w f; have e : ∃ w, fails_at p w := ⟨w, f⟩
+    rw [low, dif_pos e] at h; exact h e.choose_spec
+  rw [← shapes.symm_apply_apply s]; generalize shapes s = S
+  induction S generalizing x with
+  | atom n => by_contra c; exact all (n, 0, x) (.inl c)
+  | still => by_contra c; exact all (0, 0, x) (.inr (.inl c))
+  | gap => by_contra c; exact all (0, 0, x) (.inr (.inr (.inl c)))
+  | one s t i j => by_contra c; exact all (shapes.symm s, shapes.symm t, x) (.inr (.inr (.inr (.inl ⟨i _, j _, by simpa [one_of] using c⟩))))
+  | both s t i j => by_contra c; exact all (shapes.symm s, shapes.symm t, x) (.inr (.inr (.inr (.inr ⟨i _, j _, by simpa [both_of] using c⟩))))
+
+/-! ### lenses as such functions, and talk between a program and a world -/
+def lensing (s : W) : W := way (down s)
+def fitted (_ : W) : W := as_is
+def some_joining : W := name .add
+def small (x : W) : W := x
+def large (x : W) : W := x
+def seen (_ : W) : W := as_is
+def outer (x : W) : W := x
+def inner (x : W) : W := x
+def within (x : W) : W := nest x x
+def file (x : W) : W := x
+
+/-! ### halves, and maps of two values -/
+def some_half : W := (Map.left numbers fun _ => 1 / 2).name
+def fore (_ x : W) : W := by_left numbers x
+def aft (_ x : W) : W := by_right numbers x
+def some_tensor : W := 0
+def some_scalars : W := 0
+def one_scalars : W := 1
+def used (_ _ : W) : W := by_left numbers 0
+def mul (_ _ : W) : W := 0
 end Sums

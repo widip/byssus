@@ -1,0 +1,59 @@
+import standard.positive_rationals.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.one.at : one.at ; copy = copy ; one.at * one.at
+rule drop.one.at : one.at ; del = del
+rule dup.first.prime : first.prime ; copy = copy ; first.prime * first.prime
+rule drop.first.prime : first.prime ; del = del
+
+# num(one) = unit(ratios)
+rule num_one : one ; num
+  = ratios ; unit
+
+# send(from.ratios(c), unit(ratios)) = one.at(c)
+rule from_unit : from.ratios * ratios ; id * unit ; send
+  = one.at
+
+# send(from.ratios(c), with(ratios, x, y)) = with(target(from.ratios(c)), send(from.ratios(c), x), send(from.ratios(c), y))
+rule from_with : from.ratios * ratios * id * id ; id * with ; send
+  = copy * id * id ; from.ratios * copy * id * id ; id * id * sw * id ; target * from.ratios * id * from.ratios * id ; id * send * send ; with
+
+# send(from.ratios(c), inverse(ratios, x)) = inverse(target(from.ratios(c)), send(from.ratios(c), x))
+rule from_inverse : from.ratios * ratios * id ; id * inverse ; send
+  = copy * id ; from.ratios * from.ratios * id ; target * send ; inverse
+
+# grouped(target(from.ratios(c))) = target(from.ratios(c))
+rule target_group : from.ratios ; target ; grouped
+  = from.ratios ; target
+
+# with(target(from.ratios(c)), one.at(c), x) = x
+rule one_left_at : copy * id ; from.ratios * one.at * id ; target * id * id ; with
+  = del * id
+
+# with(target(from.ratios(c)), one.at(c), inverse(target(from.ratios(c)), one.at(c))) = one.at(c)
+rule one_inverse_at : copy ; from.ratios * copy ; target * one.at * copy ; id * id * from.ratios * one.at ; id * id * target * id ; id * id * inverse ; with
+  = one.at
+
+# at(values.of(c), one) = one.at(c)
+rule value_one : values.of * one ; at
+  = one.at
+
+# at(values.of(c), left.over(values.of(c), one.at(c))) = one.at(c)
+rule value_left : copy ; values.of * copy ; id * values.of * one.at ; id * left.over ; at
+  = one.at
+
+# at(values.of(c), product(first.prime(c), left.over(values.of(c), one.at(c)))) = with(target(from.ratios(c)), send(from.ratios(c), num(first.prime(c))), one.at(c))
+rule value_step : copy ; values.of * copy ; id * first.prime * copy ; id * id * values.of * one.at ; id * id * left.over ; id * product ; at
+  = copy ; from.ratios * copy ; target * from.ratios * copy ; id * id * first.prime * one.at ; id * id * num * id ; id * send * id ; with
+
+# when(at(values.of(c), product(first.prime(c), left.over(values.of(c), one.at(c)))), one.at(c), at(values.of(c), n), one.at(c)) = one.at(c)
+rule value_all : copy * id ; values.of * copy * id ; id * first.prime * copy * id ; id * id * values.of * copy * id ; id * id * id * one.at * copy * id ; id * id * left.over * one.at * copy * id ; id * id * id * id * id * sw ; id * product * id * values.of * id * one.at ; at * id * at * id ; when
+  = one.at * del
+
+# when(send(from.ratios(c), num(first.prime(c))), one.at(c), send(from.ratios(c), num(n)), one.at(c)) = one.at(c)
+rule primes_all : copy * num ; from.ratios * copy * id ; id * first.prime * copy * id ; id * num * one.at * copy * id ; id * id * id * id * sw ; send * id * from.ratios * id * one.at ; id * id * send * id ; when
+  = one.at * del
+
+# when(send(from.ratios(c), num(first.prime(c))), one.at(c), send(from.ratios(c), with(ratios, num(m), inverse(ratios, num(n)))), one.at(c)) = one.at(c)
+rule positive_rationals : ratios * copy * ratios * num * num ; sw * id * sw * id ; from.ratios * id * copy * id * inverse ; id * sw * sw[1, 2, 0] ; id * first.prime * with * copy ; id * num * id * one.at * copy ; id * id * sw * id * id ; send * id * id * from.ratios * one.at ; id * id * sw * id ; id * id * send * id ; when
+  = one.at * del * del

@@ -68,6 +68,22 @@ def test_the_laws_from_digits(name, rules, last):
     sides_agree(load(f'{PRELUDE}/{name}.chyp'), rules, last)
 
 
+@pytest.mark.parametrize('law, firsts, seconds', [
+    ('place_add', [*range(-4, 20), 63, 64, 100], [*range(-4, 20), 63, 64, 100, (1, 2)]),
+    ('shr_is', EDGE, [-70000, -64, -1, *range(9), 31, 63, 64, 65, 80, 65536, 65537, 70000, (1, 2)]),
+    ('shl_is', EDGE, [-70000, -64, -1, *range(9), 31, 63, 64, 65, 80, 65535, 65536, 65537, 70000, (1, 2)])])
+def test_shifts_are_powers_of_two(law, firsts, seconds):
+    """Not for random numbers: the right sides double a number as often as the second one says."""
+    prog = load(f'{PRELUDE}/derived/machine/powers.chyp')
+    rt, tr = Runtime(prog), Translator(prog)
+    tr.kinds()
+    tr.comp_branch['?'] = -1
+    left, right = [tr.translate('?', g) for g in (prog.state.rules[law].lhs, prog.state.rules[law].rhs)]
+    for a in firsts:
+        for b in seconds:
+            assert outcome(rt, left, (a, b)) == outcome(rt, right, (a, b)), (a, b)
+
+
 def test_a_sum_without_carries_for_all_small_numbers():
     """Two random numbers seldom share no digit: so here all pairs from -9 to 16, and both answers of the question are seen."""
     prog = load(f'{PRELUDE}/granted/apart_sum.chyp')

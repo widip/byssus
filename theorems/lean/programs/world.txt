@@ -1,0 +1,125 @@
+import Mathlib.Computability.Halting
+/-! A world where programs are the codes of partial recursive functions, and a box may give no answer. A value is a number 0, 1, 2, ..., and a pair of values is mathlib's pairing of numbers.
+A box is a relation between what comes in and what goes out, or a function if it always gives one value. What the laws leave open is open here too: see Given. -/
+open Nat.Partrec (Code)
+open Nat.Partrec.Code Classical
+noncomputable section
+namespace Programs
+def prog (p : ℕ) : Code := Denumerable.ofNat Code p
+def text (c : Code) : ℕ := Encodable.encode c
+@[simp] theorem prog_text (c) : prog (text c) = c := by simp [prog, text]
+theorem text_inj {c d} (h : text c = text d) : c = d := by rw [← prog_text c, h, prog_text]
+
+/-- run(p, x) gives y if the partial recursive function with the code p has the value y at x -/
+def run (p x y : ℕ) : Prop := y ∈ eval (prog p) x
+theorem run_one {p x y z} (h : run p x y) (h' : run p x z) : y = z := Part.mem_unique h h'
+@[simp] theorem run_text (c x y) : run (text c) x y ↔ y ∈ eval c x := by simp [run]
+
+/-- the text of a partial recursive function -/
+def text_of (f : ℕ →. ℕ) (h : Partrec f) : ℕ := text (exists_code.1 (Partrec.nat_iff.1 h)).choose
+@[simp] theorem run_text_of (f h x y) : run (text_of f h) x y ↔ y ∈ f x := by
+  rw [text_of, run_text, (exists_code.1 (Partrec.nat_iff.1 h)).choose_spec]
+
+def cons (x y : ℕ) : ℕ := Nat.pair x y
+def unpair (x y z : ℕ) : Prop := x = Nat.pair y z
+def fst (x : ℕ) : ℕ := x.unpair.1
+def snd (x : ℕ) : ℕ := x.unpair.2
+@[simp] theorem unpair_is (x y z) : unpair x y z ↔ y = fst x ∧ z = snd x := by
+  unfold unpair fst snd; constructor
+  · rintro rfl; simp
+  · rintro ⟨rfl, rfl⟩; simp
+@[simp] theorem fst_pair (x y) : fst (cons x y) = x := by simp [fst, cons]
+@[simp] theorem snd_pair (x y) : snd (cons x y) = y := by simp [snd, cons]
+/-- the partial evaluator is mathlib's curry (the s-m-n theorem) -/
+def pev (p x : ℕ) : ℕ := text (curry (prog p) x)
+@[simp] theorem run_pev (p x y z) : run (pev p x) y z ↔ run p (cons x y) z := by simp [pev, run, cons, eval_curry]
+theorem run_part : Partrec₂ fun p x => eval (prog p) x :=
+  eval_part.comp ((Computable.ofNat Code).comp Computable.fst) Computable.snd
+theorem pev_comp : Computable₂ pev :=
+  Computable.encode.comp (primrec₂_curry.to_comp.comp ((Computable.ofNat Code).comp Computable.fst) Computable.snd)
+theorem fst_comp : Computable fst := Computable.fst.comp Computable.unpair
+theorem snd_comp : Computable snd := Computable.snd.comp Computable.unpair
+theorem cons_comp : Computable₂ cons := Primrec₂.natPair.to_comp
+
+/-! ### what the laws leave open: any partial recursive g, e and t, any value c, any two programs a and b and any program q -/
+class Given where
+  (gc ec tc : Code) (c a b q : ℕ)
+variable [G : Given]
+def g (x y z : ℕ) : Prop := z ∈ eval G.gc (cons x y)
+def e (x y : ℕ) : Prop := y ∈ eval G.ec x
+def t (x y : ℕ) : Prop := y ∈ eval G.tc x
+def c : ℕ := G.c
+def a : ℕ := G.a
+def b : ℕ := G.b
+def q : ℕ := G.q
+def g_text : ℕ := text G.gc
+def t_text : ℕ := text G.tc
+
+/-! ### the texts of computer/laws -/
+def first_text : ℕ := text_of (fun x => Part.some (fst x)) fst_comp.partrec
+def then_text : ℕ := text_of (fun x => (eval (prog (fst (fst x))) (snd x)).bind fun y => eval (prog (snd (fst x))) y)
+  (.bind (run_part.comp (fst_comp.comp fst_comp) snd_comp) (run_part.comp (snd_comp.comp (fst_comp.comp Computable.fst)) Computable.snd))
+def both_text : ℕ := text_of (fun x => (eval (prog (fst (fst x))) (fst (snd x))).bind fun y => (eval (prog (snd (fst x))) (snd (snd x))).map fun z => cons y z)
+  (.bind (run_part.comp (fst_comp.comp fst_comp) (fst_comp.comp snd_comp))
+    (.map (run_part.comp (snd_comp.comp (fst_comp.comp Computable.fst)) (snd_comp.comp (snd_comp.comp Computable.fst))) (cons_comp.comp (Computable.snd.comp Computable.fst) Computable.snd)))
+def omega_text : ℕ := text_of (fun x => (eval (prog x) x).bind fun y => eval G.ec y)
+  (.bind (run_part.comp Computable.id Computable.id) (eval_part.comp (Computable.const _) Computable.snd))
+def step_text : ℕ := text_of (fun x => eval (prog (fst x)) (cons (pev (fst (snd x)) (fst (snd x))) (snd (snd x))))
+  (run_part.comp fst_comp (cons_comp.comp (pev_comp.comp (fst_comp.comp snd_comp) (fst_comp.comp snd_comp)) (snd_comp.comp snd_comp)))
+
+/-! ### truth values -/
+def text_fst : ℕ := text .left
+def text_snd : ℕ := text .right
+def yes : ℕ := text_fst
+def no : ℕ := text_snd
+theorem no_yes : no ≠ yes := fun h => by have := text_inj h; cases this
+def opposite (x y : ℕ) : Prop := x = yes ∧ y = no ∨ x = no ∧ y = yes
+def truth (x y : ℕ) : Prop := (x = yes ∨ x = no) ∧ y = x
+def equal (x y : ℕ) : ℕ := if x = y then yes else no
+theorem equal_comp : Computable₂ equal :=
+  (Primrec.ite (Primrec.eq.comp Primrec.fst Primrec.snd) (Primrec.const _) (Primrec.const _)).to_comp
+/-- what opposite gives, as a computation -/
+def turned (x : ℕ) : Part ℕ := if x = yes then Part.some no else if x = no then Part.some yes else Part.none
+theorem turned_is (x y) : y ∈ turned x ↔ opposite x y := by
+  unfold turned opposite; split_ifs with h h' <;> simp [*, no_yes, no_yes.symm]
+theorem either {f h : ℕ →. ℕ} {p : ℕ → ℕ} {k : ℕ} (hp : Computable p) (hf : Partrec f) (hh : Partrec h) : Partrec fun x => if p x = k then f x else h x := by
+  have d : Computable fun x => decide (p x = k) := (Primrec.eq.comp Primrec.id (Primrec.const k)).decide.to_comp.comp hp
+  exact (Partrec.cond d hf hh).of_eq fun x => by by_cases c : p x = k <;> simp [c]
+theorem turned_part : Partrec turned := either Computable.id (Computable.const _).partrec (either Computable.id (Computable.const _).partrec Partrec.none)
+
+/-! ### computer/halting and computer/rice -/
+def liar_text : ℕ := text_of (fun x => (eval (prog x) x).bind turned) (.bind (run_part.comp Computable.id Computable.id) (turned_part.comp Computable.snd))
+def contrary_by (x : ℕ) : Part ℕ := if x = yes then eval (prog liar_text) liar_text else if x = no then Part.some yes else Part.none
+theorem contrary_part : Partrec contrary_by :=
+  either Computable.id (run_part.comp (Computable.const _) (Computable.const _)) (either Computable.id (Computable.const _).partrec Partrec.none)
+def contrary (x _ y : ℕ) : Prop := y ∈ contrary_by x
+def unlike_text : ℕ := text_of (fun x => (eval (prog (fst x)) (snd x)).bind contrary_by) (.bind (run_part.comp fst_comp snd_comp) (contrary_part.comp Computable.snd))
+def other_by (x y : ℕ) : Part ℕ := if x = yes then eval (prog b) y else if x = no then eval (prog a) y else Part.none
+theorem other_part : Partrec₂ other_by := by
+  have h : Partrec fun x : ℕ => other_by (fst x) (snd x) :=
+    either fst_comp (run_part.comp (Computable.const _) snd_comp) (either fst_comp (run_part.comp (Computable.const _) snd_comp) Partrec.none)
+  exact (h.comp (cons_comp.comp Computable.fst Computable.snd)).of_eq fun x => by simp
+def other (x y z : ℕ) : Prop := z ∈ other_by x y
+def other_text : ℕ := text_of (fun x => other_by (fst x) (snd x)) (other_part.comp fst_comp snd_comp)
+def wrong_text : ℕ := text_of (fun x => (eval (prog q) (fst x)).bind fun y => other_by y (snd x))
+  (.bind (run_part.comp (Computable.const _) fst_comp) (other_part.comp Computable.snd (snd_comp.comp Computable.fst)))
+
+/-! ### core/programs and computability/truths -/
+def text_then (p q : ℕ) : ℕ := text (.comp (prog q) (prog p))
+def text_both (p q : ℕ) : ℕ := text (.pair (prog p) (prog q))
+def text_always (x : ℕ) : ℕ := text (.const x)
+def text_same : ℕ := text .id
+def text_run : ℕ := text_of (fun x => eval (prog (fst x)) (snd x)) (run_part.comp fst_comp snd_comp)
+def text_equal : ℕ := text_of (fun x => Part.some (equal (fst x) (snd x))) (equal_comp.comp fst_comp snd_comp).partrec
+def fill_by (x : ℕ) : ℕ := text_then (text_both (text_always (snd x)) text_same) (fst x)
+theorem fill_comp : Computable fill_by := by
+  have pr : Computable prog := Computable.ofNat Code
+  have k : Computable fun x => text_always (snd x) := Computable.encode.comp (primrec_const.to_comp.comp snd_comp)
+  have h : Computable fun x => text_both (text_always (snd x)) text_same := Computable.encode.comp (primrec₂_pair.to_comp.comp (pr.comp k) (Computable.const _))
+  exact Computable.encode.comp (primrec₂_comp.to_comp.comp (pr.comp fst_comp) (pr.comp h))
+def text_fill : ℕ := text_of (fun x => Part.some (fill_by x)) fill_comp.partrec
+/-- computability/rice: a program that says yes of one program and no of another -/
+def q_computability_rice : ℕ := text_same
+def a_computability_rice : ℕ := yes
+def b_computability_rice : ℕ := no
+end Programs

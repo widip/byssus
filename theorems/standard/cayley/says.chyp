@@ -1,0 +1,59 @@
+import standard.cayley.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.s.add : s.add ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; s.add * s.add
+rule drop.s.add : s.add ; del = del * del * del
+rule dup.s.mul : s.mul ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; s.mul * s.mul
+rule drop.s.mul : s.mul ; del = del * del * del
+rule dup.s.neg : s.neg ; copy = copy * copy ; sw[0, 2, 1, 3] ; s.neg * s.neg
+rule drop.s.neg : s.neg ; del = del * del
+rule dup.s.one : s.one ; copy = copy ; s.one * s.one
+rule drop.s.one : s.one ; del = del
+
+# s.mul(r, s.mul(r, x, y), z) = s.mul(r, x, s.mul(r, y, z))
+rule s.group : copy * id * id * id ; id * s.mul * id ; s.mul
+  = copy * id * id * id ; id * sw * id * id ; id * id * s.mul ; s.mul
+
+# s.mul(r, s.add(r, x, y), z) = s.add(r, s.mul(r, x, z), s.mul(r, y, z))
+rule s.over_left : copy * id * id * id ; id * s.add * id ; s.mul
+  = copy * id * id * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * s.mul * s.mul ; s.add
+
+# s.mul(r, s.one(r), x) = x
+rule s.one_left : copy * id ; id * s.one * id ; s.mul
+  = del * id
+
+# s.mul(r, x, s.one(r)) = x
+rule s.one_right : copy * id ; id * sw ; id * id * s.one ; s.mul
+  = del * id
+
+# s.mul(r, x, s.neg(r, y)) = s.neg(r, s.mul(r, x, y))
+rule s.times_neg : copy * id * id ; id * sw * id ; id * id * s.neg ; s.mul
+  = copy * id * id ; id * s.mul ; s.neg
+
+# s.add(r, v, when(x, y, z, w)) = when(x, y, s.add(r, v, z), s.add(r, v, w))
+rule s.add_when : id * id * when ; s.add
+  = sw[2, 3, 0, 1] * id * id ; id * id * copy * copy * id * id ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * s.add * s.add ; when
+
+# s.mul(r, v, when(x, y, z, w)) = when(x, y, s.mul(r, v, z), s.mul(r, v, w))
+rule s.mul_when : id * id * when ; s.mul
+  = sw[2, 3, 0, 1] * id * id ; id * id * copy * copy * id * id ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * s.mul * s.mul ; when
+
+# s.add(r, s.add(r, x, y), s.neg(r, y)) = x
+rule s.cancel : copy * id * copy ; id * copy * id * id * id ; id * id * sw[1, 2, 0] * id ; id * s.add * s.neg ; s.add
+  = del * id * del
+
+# star.of(r, s.one(r)) = s.one(r)
+rule star_one : copy ; id * s.one ; star.of
+  = s.one
+
+# when(s.mul(matrices.over(r), x, y), s.one(matrices.over(r)), s.mul(matrices.over(r), y, x), s.one(matrices.over(r))) = s.one(matrices.over(r))
+rule one_sided_s : copy * copy * copy ; id * id * id * sw * id ; matrices.over * copy * id * id * id * id ; sw * sw[1, 2, 0] * sw ; matrices.over * s.mul * copy * id * id ; id * sw * sw * id ; s.one * matrices.over * id * id * matrices.over * id ; id * sw * id * sw ; id * id * s.mul * s.one ; sw * id * id ; when
+  = matrices.over * del * del ; s.one
+
+# when(s.mul(r, star.of(r, y), s.add(r, s.one(r), s.mul(r, real.in(r, m), y))), s.neg(r, y), s.mul(r, star.of(r, s.add(r, s.one(r), s.mul(r, real.in(r, m), y))), s.add(r, s.one(r), s.mul(r, real.in(r, m), y))), s.one(r)) = s.one(r)
+rule cayley_left : copy * copy * copy ; id * copy * id * copy * id * copy ; id * id * sw * id * id * id * id * id ; id * star.of * copy * id * copy * id * id * id ; id * id * id * id * id * id * sw * id * id ; id * id * id * copy * id * id * id * copy * id * id ; id * id * id * s.one * copy * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * copy * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[2, 1, 0] * id * id * id * id * id ; id * id * id * id * id * real.in * id * copy * id * id * id * id * id ; id * id * id * id * id * id * id * sw * id * id * sw * id ; id * id * id * id * s.mul * copy * s.neg * id * id * id * id ; id * id * id * id * id * id * id * sw * id * id * id ; id * id * s.add * id * copy * id * id * id * id * id ; s.mul * id * id * copy * id * id * id * id * id ; id * id * id * id * copy * id * id * id * id * id ; id * id * id * id * s.one * copy * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id ; id * id * id * id * id * id * copy * id * id * id * id * id ; id * id * id * id * id * id * id * sw[2, 1, 0] * id * sw ; id * id * id * id * id * id * real.in * id * copy * id * id * id ; id * id * id * id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * s.mul * id * copy * id * id * id ; id * id * id * id * id * id * id * id * id * id * sw ; id * id * id * s.add * id * s.one * copy * id * id * id ; id * id * star.of * id * id * id * copy * id * id * id ; id * id * id * id * id * id * id * sw[1, 2, 3, 0] ; id * id * id * id * id * id * real.in * id * id * s.one ; id * id * id * id * id * s.mul * id * id ; id * id * id * s.add * id * id ; id * s.mul * id * id ; id * sw * id ; when
+  = s.one * del * del
+
+# when(s.mul(matrices.over(r), star.of(matrices.over(r), y), s.add(matrices.over(r), s.one(matrices.over(r)), s.mul(matrices.over(r), real.in(matrices.over(r), m), y))), s.neg(matrices.over(r), y), s.mul(matrices.over(r), s.add(matrices.over(r), s.one(matrices.over(r)), s.mul(matrices.over(r), real.in(matrices.over(r), m), y)), star.of(matrices.over(r), s.add(matrices.over(r), s.one(matrices.over(r)), s.mul(matrices.over(r), real.in(matrices.over(r), m), y)))), s.one(matrices.over(r))) = s.one(matrices.over(r))
+rule cayley_right : copy * copy * copy ; matrices.over * copy * id * copy * id * copy ; id * id * sw * id * id * id * id * id ; id * matrices.over * id * copy * id * copy * id * id * id ; id * star.of * matrices.over * copy * id * id * copy * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id ; id * id * id * matrices.over * copy * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id * id ; id * id * id * s.one * matrices.over * copy * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw * sw * id * id * id * id ; id * id * id * id * id * matrices.over * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * sw[3, 0, 2, 1] * id * id * id * id * id ; id * id * id * id * id * real.in * id * copy * matrices.over * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * id * id * id * sw * id ; id * id * id * id * s.mul * matrices.over * copy * s.neg * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id * id ; id * id * s.add * id * matrices.over * copy * id * id * id * id * id ; s.mul * id * id * matrices.over * copy * id * id * id * id * id ; id * id * id * s.one * matrices.over * copy * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id ; id * id * id * id * id * matrices.over * copy * id * id * id * id * id ; id * id * id * id * id * sw * sw[2, 1, 0] * id * sw ; id * id * id * id * id * matrices.over * real.in * id * copy * id * id * id ; id * id * id * id * sw * id * id * id * id * sw * id ; id * id * id * id * id * s.mul * matrices.over * copy * id * id * id ; id * id * id * id * sw * id * id * id * id * sw ; id * id * s.add * id * id * matrices.over * copy * id * id * id ; id * id * id * id * id * s.one * matrices.over * copy * id * id * id ; id * id * id * id * id * id * id * id * sw[1, 2, 3, 0] ; id * id * id * id * id * id * id * matrices.over * id * id * id * matrices.over ; id * id * id * id * id * id * id * real.in * id * id * s.one ; id * id * id * id * id * id * s.mul * id * id ; id * id * id * id * s.add * id * id ; id * id * id * star.of * id * id ; id * s.mul * id * id ; id * sw * id ; when
+  = matrices.over * del * del ; s.one

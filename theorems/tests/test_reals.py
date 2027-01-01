@@ -1,13 +1,15 @@
-"""core/fields, granted/real_numbers and the theories on them: every law and every theorem, on real fields and numbers, and on laws that are false on purpose.
+"""core/fields, granted/real_numbers, granted/complex_numbers and the theories on them: every law and every theorem, on real fields and numbers, and on laws that are false on purpose.
 
     PYTHONPATH=FOLDER_OF_CHYP python -m pytest tests/test_reals.py
 
 Fractions are exact. With exp and log, two numbers are the same if they differ in less than one part in 10^9."""
+import cmath
 import fractions
 import functools
 import math
 import os
 import random
+import re
 import sys
 
 import pytest
@@ -178,3 +180,105 @@ def test_what_is_granted():
     for n in said: assert right(n), n
     for n, box, wrong in (('exp_log', 'r.max', lambda a, b: b), ('exp_add', 'r.exp', lambda x: 2 + x), ('exp_above', 'r.exp', lambda x: 1.5 ** x), ('real_power', 'r.log', lambda x: x - 1)):
         assert not right(n, {**REALS, box: wrong}), n
+
+
+# ------------------------------------------------------------ the complex numbers
+COMPLEX = ('field', 'complex')
+
+
+def on_complex(real, pair):
+    """a box of fields that also takes the complex numbers"""
+    return lambda k, *given: pair(*given) if COMPLEX in (k, k[1]) else real(k, *given)
+
+
+Z = {**REALS, 'complexes': lambda: COMPLEX, 'r.cos': math.cos, 'r.sin': math.sin, 'r.pi': lambda: math.pi, 'field': lambda k: k if k == COMPLEX else field(k),
+     'with': lambda o, x, y: with_(o, x, y) if o[1] != COMPLEX else x + y if o[0] == 'sum' else x * y, 'inverse': on_complex(REALS['inverse'], lambda x: -x),
+     'inverse.in': on_complex(REALS['inverse.in'], lambda x: 1 / x if x else 0), 'pair.of': lambda k, x, y: complex(x, y), 'left.of': lambda k, z: complex(z).real, 'right.of': lambda k, z: complex(z).imag,
+     'z.make': complex, 'z.re': lambda z: complex(z).real, 'z.im': lambda z: complex(z).imag, 'z.add': lambda x, y: x + y, 'z.mul': lambda x, y: x * y, 'z.neg': lambda x: -x,
+     'z.inv': lambda x: 1 / x if x else 0, 'z.0': lambda: 0, 'z.1': lambda: 1, 'z.real': complex, 'z.i': lambda: 1j, 'z.exp': cmath.exp, 'z.conj': lambda z: complex(z).conjugate(), 'z.square': lambda z: abs(z) ** 2}
+TAKES_REAL = {'z.make', 'z.real'}
+
+
+def in_complex(sides, boxes=Z):
+    """Inputs of z.make, z.real and the boxes of real numbers are real, and the others are complex."""
+    what = {}
+    def look(t):
+        for x in t[1:]:
+            if x[0] == 'v': what[x[1]] = t[0].startswith('z.') and t[0] not in TAKES_REAL
+            else: look(x)
+    for s in sides: look(s) if s[0] != 'v' else None
+    for _ in range(300):
+        env = {v: complex(random.uniform(-2, 2), random.uniform(-2, 2)) if c and random.random() < .9 else random.choice((0, 1, random.uniform(-3, 3))) for v, c in what.items()}
+        a, b = value(sides[0], env, boxes), value(sides[1], env, boxes)
+        if a != b and (isinstance(a, tuple) or isinstance(b, tuple) or not cmath.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)): return False
+    return True
+
+
+OF_COMPLEX = [n for n in ('complexes_field', 'z.whole', 'z.add_make', 'z.mul_make', 'cos_zero', 'cos_neg', 'sin_neg', 'cos_add', 'sin_add', 'cos_pi', 'sin_pi', 'pi_above_three', 'pi_below_four')]
+
+
+def granted_equations(name):
+    """the rules and definitions of granted/NAME.chyp, read from the line above each, which test_the_lines_above holds to the diagram"""
+    with open(os.path.join(ROOT, 'granted', name + '.chyp')) as f: lines = f.read().split('\n')
+    out = {}
+    for a, b in zip(lines, lines[1:]):
+        if m := re.match(r'(rule|def) (\S+)', b):
+            if a.startswith('# ') and ' = ' in a: out[m[2] + '_def' * (m[1] == 'def')] = tuple(read(a[2:]))
+    return out
+
+
+def read(line):
+    """the two sides of an equation. One small letter is a variable"""
+    left, right = line.split(' = ')
+    def side(text):
+        tok = re.findall(r"[\w.']+|[(),]", text)
+        def term():
+            t = tok.pop(0)
+            if tok and tok[0] == '(':
+                tok.pop(0); out = [term()]
+                while tok.pop(0) == ',': out.append(term())
+                return (t, *out)
+            return ('v', t) if re.fullmatch('[a-z]', t) else (t,)
+        return term()
+    return side(left), side(right)
+
+
+def test_the_complex_numbers():
+    with open(os.path.join(ROOT, 'numbers', 'complex', 'says.chyp')) as f: own = f.read()
+    random.seed(4); laws = {n: s for n, s in CASES['numbers/complex'].equations.items() if f'\nrule {n} :' in own}
+    assert len(laws) >= 60
+    for n, s in laws.items(): assert in_complex(s), n
+
+
+def test_the_complex_numbers_that_are_granted():
+    random.seed(5); laws = granted_equations('complex_numbers')
+    assert set(OF_COMPLEX) <= set(laws) and len(laws) >= 27
+    for n, s in laws.items(): assert in_complex(s), n
+
+
+def test_the_lines_above():
+    """Each line above a rule of granted/complex_numbers says what the diagram says"""
+    import chyp.parser
+    import draw as W
+    from chyp.matcher import find_iso
+    state = chyp.parser.parse('import granted.complex_numbers\n', os.path.join(ROOT, 'x.chyp')); W.AR.update({'copy': (1, 2), 'del': (1, 0)})
+    with open(os.path.join(ROOT, 'granted', 'complex_numbers.chyp')) as f: boxes = re.findall(r'(?m)^gen (\S+) : (\d) -> 1', f.read())
+    W.AR.update({n: (int(k), 1) for n, k in boxes})
+    for n, sides in granted_equations('complex_numbers').items():
+        order = {}
+        def seen(t):
+            for x in t[1:]: order.setdefault(x[1], len(order)) if x[0] == 'v' else seen(x)
+        def put(t): return ('v', order[t[1]]) if t[0] == 'v' else (t[0], *map(put, t[1:]))
+        for s in sides: order.setdefault(s[1], len(order)) if s[0] == 'v' else seen(s)
+        for s, g in zip(sides, (state.rules[n].lhs, state.rules[n].rhs)):
+            for t in all_boxes(s): W.AR.setdefault(t[0], (len(t) - 1, 1))
+            assert find_iso(W.build(len(order), [put(s)], None), g), n
+
+
+def all_boxes(t): return [] if t[0] == 'v' else [t] + [b for x in t[1:] for b in all_boxes(x)]
+
+
+@pytest.mark.parametrize('law, box, wrong', [('z.mul_make', 'z.mul', lambda x, y: complex(x.real * y.real, x.imag * y.imag)), ('sin_neg', 'r.sin', math.cos), ('cos_add', 'r.cos', lambda x: 1.0), ('sin_add', 'r.sin', lambda x: x),
+                                             ('cos_pi', 'r.pi', lambda: 2 * math.pi), ('pi_below_four', 'r.pi', lambda: 3 * math.pi), ('pi_above_three', 'r.pi', lambda: -math.pi), ('z.whole', 'z.im', lambda z: 0)])
+def test_false_laws_of_complex_numbers(law, box, wrong):
+    random.seed(6); assert not in_complex(granted_equations('complex_numbers')[law], {**Z, box: wrong})

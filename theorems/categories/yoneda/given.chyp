@@ -1,0 +1,81 @@
+# The Yoneda lemma, for any category, and Cayley's theorem as its case of one thing (mathlib: CategoryTheory.yonedaEquiv, in Mathlib/CategoryTheory/Yoneda.lean; nLab: Yoneda lemma, Cayley's theorem).
+#
+# acting(P) is any functor from the category acted.by(P) to sets: acted(P, X, F) moves the value X along the arrow F, and place.of(P, X) is the thing where X is.
+# natural(P, H) is any natural map from the arrows that start at from.place(P, H) to acting(P), and map.at(P, H, F) is its value at the arrow F. "Natural" is sends_after: an arrow
+# more, before the map or after it, is the same.
+#   yoneda         such a map is known by one value, key(P, H), what it makes of the identity: everything else is that value, moved
+#   yoneda_back    every value X gives such a map, by.value(P, X), and its key is X. So the natural maps are the values of P at that thing
+#   yoneda_arrows  where P is the arrows that start at B, homs(K, B), the map that an arrow X from B gives is "X, and then"
+#   cayley         in a monoid, a map that goes past multiplying on the right is multiplying on the left by what it makes of the unit. cayley_two: two of them, one after the other, are
+#                  the multiplying by the product. So every monoid is a monoid of maps
+# An arrow "nothing" moves every value to a value "nothing", as it does in core/categories, so the laws of act need no "if it fits".
+#
+# Why no law is false for other values: where P is no such functor, acting(P) is the commutative monoid of core/categories that acts on itself. Where H is no natural map to acting(P),
+# natural(P, H) is by.value(P, X) for one fixed X.
+# A value X that is at no thing is moved by no arrow, and its place is "nothing". The last three laws on trust say what core/categories says in words: a monoid is a category with one thing.
+import categories.fitting.given
+gen acting : 1 -> 1
+gen acted.by : 1 -> 1
+gen acted : 3 -> 1
+gen place.of : 2 -> 1
+gen natural : 2 -> 1
+gen from.place : 2 -> 1
+gen map.at : 3 -> 1
+gen by.value : 2 -> 1
+gen homs : 2 -> 1
+# category(acted.by(p)) = acted.by(p)
+rule acted_category : acted.by ; category = acted.by
+# acted(acting(p), x, with(acted.by(acting(p)), f, g)) = acted(acting(p), acted(acting(p), x, f), g)
+rule act_two : copy * id * id * id ; id * sw * id * id ; acting * id * acting * id * id ; id * id * acted.by * id * id ; id * id * with ; acted = copy * id * id * id ; acting * acting * id * id * id ; id * acted * id ; acted
+# acted(acting(p), x, place.of(acting(p), x)) = x
+rule act_place : copy * copy ; id * sw * id ; acting * id * acting * id ; id * id * place.of ; acted = del * id
+# start.of(acted.by(acting(p)), place.of(acting(p), x)) = place.of(acting(p), x)
+rule place_thing : copy * id ; acting * acting * id ; acted.by * place.of ; start.of = acting * id ; place.of
+# start.of(acted.by(acting(p)), from.place(acting(p), natural(p, h))) = from.place(acting(p), natural(p, h))
+rule from_thing : copy * id ; acting * copy * id ; acted.by * acting * natural ; id * from.place ; start.of = copy * id ; acting * natural ; from.place
+# map.at(acting(p), natural(p, h), with(acted.by(acting(p)), f, g)) = acted(acting(p), map.at(acting(p), natural(p, h), f), g)
+rule sends_after : copy * id * id * id ; acting * copy * id * id * id ; id * id * sw * id * id ; id * natural * acting * id * id ; id * id * acted.by * id * id ; id * id * with ; map.at = copy * id * id * id ; acting * copy * id * id * id ; id * acting * natural * id * id ; id * map.at * id ; acted
+# natural(p, by.value(acting(p), x)) = by.value(acting(p), x)
+rule value_natural : copy * id ; id * acting * id ; id * by.value ; natural = acting * id ; by.value
+# from.place(acting(p), by.value(acting(p), x)) = place.of(acting(p), x)
+rule by_value_from : copy * id ; acting * acting * id ; id * by.value ; from.place = acting * id ; place.of
+# map.at(acting(p), by.value(acting(p), x), f) = acted(acting(p), x, f)
+rule value_sends : copy * id * id ; acting * acting * id * id ; id * by.value * id ; map.at = acting * id * id ; acted
+# acting(homs(k, b)) = homs(k, b)
+rule homs_acting : homs ; acting = homs
+# acted.by(homs(k, b)) = category(k)
+rule homs_by : homs ; acted.by = category * del
+# acted(homs(k, b), leaving(k, b, x), f) = with(category(k), leaving(k, b, x), f)
+rule homs_act : copy * copy * id * id ; id * sw * id * id * id ; homs * leaving * id ; acted = copy * id * id * id ; category * leaving * id ; with
+# category(full(k)) = full(k)
+rule monoid_category : full ; category = full
+# start.of(full(k), x) = unit(k)
+rule monoid_start : full * id ; start.of = unit * del
+# end.of(full(k), x) = unit(k)
+rule monoid_end : full * id ; end.of = unit * del
+# place.of(homs(k, b), leaving(k, b, x)) = end.of(category(k), leaving(k, b, x))
+rule homs_place : copy * copy * id ; id * sw * id * id ; homs * leaving ; place.of = copy * id * id ; category * leaving ; end.of
+# key(p, h) = map.at(acting(p), natural(p, h), from.place(acting(p), natural(p, h)))
+def key = copy * copy ; acting * copy * id * id ; id * id * sw * id ; id * natural * copy * id ; id * id * acting * natural ; id * id * from.place ; map.at
+# from.there(p, h, f) = leaving(acted.by(acting(p)), from.place(acting(p), natural(p, h)), f)
+def from.there = copy * id * id ; acting * copy * id * id ; acted.by * acting * natural * id ; id * from.place * id ; leaving
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.acting : acting ; copy = copy ; acting * acting
+rule drop.acting : acting ; del = del
+rule dup.acted.by : acted.by ; copy = copy ; acted.by * acted.by
+rule drop.acted.by : acted.by ; del = del
+rule dup.acted : acted ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; acted * acted
+rule drop.acted : acted ; del = del * del * del
+rule dup.place.of : place.of ; copy = copy * copy ; sw[0, 2, 1, 3] ; place.of * place.of
+rule drop.place.of : place.of ; del = del * del
+rule dup.natural : natural ; copy = copy * copy ; sw[0, 2, 1, 3] ; natural * natural
+rule drop.natural : natural ; del = del * del
+rule dup.from.place : from.place ; copy = copy * copy ; sw[0, 2, 1, 3] ; from.place * from.place
+rule drop.from.place : from.place ; del = del * del
+rule dup.map.at : map.at ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; map.at * map.at
+rule drop.map.at : map.at ; del = del * del * del
+rule dup.by.value : by.value ; copy = copy * copy ; sw[0, 2, 1, 3] ; by.value * by.value
+rule drop.by.value : by.value ; del = del * del
+rule dup.homs : homs ; copy = copy * copy ; sw[0, 2, 1, 3] ; homs * homs
+rule drop.homs : homs ; del = del * del
