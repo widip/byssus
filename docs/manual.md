@@ -1065,7 +1065,7 @@ to do in a file.
 | file | |
 |---|---|
 | `lib/list.chyp` | lists of anything: `list.join`, `turn`, `size`, `at`, `take`, `skip`, `map`, `keep`, `fold`, `each`, `sort` |
-| `lib/list_laws.chyp` | laws of these boxes for all lists: mapping, filtering and folding a joined list, two maps as one, turning round, lengths, and `list.back`, the fold from the last item. Proved in `theorems/algebra/lists` from one induction, and used here as rules |
+| `lib/list_laws.chyp` | laws of these boxes for all lists: mapping, filtering and folding a joined list, two maps as one, turning round, lengths, and `list.back`, the fold from the last item. They follow from one induction, which is assumed and tested |
 | `lib/string_laws.chyp` | the same for strings: what a joined string starts and ends with, upper and lower case |
 | `lib/string.chyp` | a string is the list of its characters: `string.split`, `merge`, `find`, `replace`, `lines`, `words`, `trim`, `upper`, `number`, `show`, ... |
 | `lib/app.chyp` | with strings: `app.arguments`, `print`, `input`, `read`, `save`, `append`, `list`, `kind`, `folder`, `variable`, and `app.start`, which runs an installed program and gives what it printed |
@@ -1277,8 +1277,10 @@ It is for single letters, has no reader for `(a|b)*`, and is written to be read,
 definitions and the laws, and proves `X_meaning`, for example
 `power5 = n.5 * id ; power`. The proof search is not trusted. The chyp kernel
 checks every step, also of the rewrites that a proof uses from imported files, and the
-unmodified Chyp accepts the same steps: `tools/upstream_check.py` runs it without any code of byssus. It reads a file again for every import, and then
-reports its names as "already defined", which byssus does not. As in Chyp, only a `rule`,
+unmodified Chyp accepts the same steps: `tools/upstream_check.py` runs it without any code of byssus. Chyp alone is not enough, though, for a proof from this library's laws: from
+`run_ite` it accepts x = y (`examples/unsound/x_is_y.chyp`). `byssus check` refuses that file, because it also refuses steps that erase a program that may not end. Chyp reads a file again for every import, and then
+reports its names as "already defined", which byssus does not. The script lets it read each file once and hands the result to
+all that import it (`--every-import` leaves that to Chyp too, with the same verdict, but slowly). As in Chyp, only a `rule`,
 a `rewrite` or a definition can stand after `by`: to use a result in another proof, write
 it as `rewrite name : a = b`, not as `theorem`.
 

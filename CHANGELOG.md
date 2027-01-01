@@ -27,8 +27,8 @@
 - The order of bytes in memory is a layer of its own, and only one line in `x86/` says that x86-64 puts the low byte first.
 - The library uses its first granted theorem: a whole number is known by its binary digits. It is in `granted/digits.chyp`, and two laws about turning bytes round are proved with it. It is about whole numbers, not
   about words or a processor. Nothing that is run or compiled reads it.
-- `theorems/` has 217 theories and 5,490 theorems, in 23,698 steps. New: real numbers, limits of sequences, that there are infinitely many primes, where the sum of 1/p over the primes gets to a given number (after
-  Mertens), a sieve, lists of any length, and any two programming languages: if each can be translated into the other and the original can be read back, they are isomorphic.
+- `theorems/` has 217 theories and 5,440 theorems, in 22,602 steps. New: real numbers, limits of sequences, that there are infinitely many primes, where the sum of 1/p over the primes gets to a given number (after
+  Mertens), a sieve, and any two programming languages: if each can be translated into the other and the original can be read back, they are isomorphic.
   Each law about numbers there that mathlib can state was given to Lean: it proves 1,602 of them, in 52 theories. The README there names the five that it doesn't.
 - 79 known theorems and one conjecture, Goldbach's above 4 * 10^18, are granted there.
 
@@ -104,6 +104,9 @@ with proofs for the steps that changed it.
   holds what. The tests compare the two.
 - byssus reads its own Chyp files once and keeps the result in `~/.cache/byssus/ready`, so commands start faster. `byssus check` reads every file each time.
 - `lib/machine/common.chyp` has short names for diagrams that many programs repeat, such as `branch`: choose one of two programs and run it.
+- **With Chyp alone, x = y follows from the laws of byssus's own library**, through `run_ite`: see `examples/unsound/x_is_y.chyp`. `byssus check` refuses that file, because it erases a run that may never end. So
+  a proof from these laws needs both: that Chyp, or byssus's copy of its checker, accepts every step, and that `byssus check` finds no such erasing. `byssus check` accepts 14 of the 15 proofs in `examples/`. It refuses
+  `from-python/isomorphism_proof.chyp`, which erases programs that it can't see end: that they do is assumed there.
 - Chyp judges every step of the proofs in `examples/` and accepts them, in a few minutes: `tools/upstream_check.py`. The script reads the imports for Chyp, each file once; with
   `--every-import` Chyp reads them itself, which takes about 40 minutes.
 
@@ -125,7 +128,7 @@ The code of byssus is about 24,000 lines of Python, without empty lines and comm
 | Code | | What checks what it makes |
 |---|---|---|
 | Finding proofs, optimizing, picking instructions, specializing | 30% | a proof, or, for the assembly of `optimize`, reading it back |
-| byssus's checker, a copy of Chyp's, and what reads the files | 20% | Chyp accepts the same proofs, step by step |
+| byssus's checker, a copy of Chyp's, and what reads the files | 20% | Chyp accepts the same steps. That no step erases a program that may not end, only byssus looks at |
 | Compiler | 30% | tests, and for each program comparing its diagrams with the source, and its assembly with the diagrams |
 | Commands and the rest | 12% | nothing is claimed about it |
 | Turning assembly into diagrams | 6% | tests on the processor |

@@ -53,7 +53,8 @@ on made-up programs, in byssus's interpreter and compiled. They are not the same
 
 Section 8.3.3 of [Programs as Diagrams](https://arxiv.org/abs/2208.03817) says that any two programming languages are isomorphic.
 `isomorphism.chyp` builds that for Chyp and small Python: `kappa` turns a Chyp program into a Python program, and `chi` turns it back. `isomorphism_proof.chyp`
-proves four equations in 498 steps, and Chyp accepts them without byssus:
+proves four equations in 498 steps. Chyp accepts every step. **`byssus check` refuses the file**: it uses `run_ite` and erases programs, such as `spell`, that `check` can't see end.
+That they end is assumed here, and the laws of the library are only safe where nothing that may not end is erased. So count these four as proved only if those programs end:
 
     chi_kappa   py.closed ; kappa ; chi = py.closed          there and back, from Chyp
     kappa_chi   py.text ; chi ; kappa = py.text              there and back, from Python

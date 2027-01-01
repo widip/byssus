@@ -145,7 +145,7 @@ BOX = {'work': work, 'run': lambda p, x: work(p, x)[0], 'size': size, 'add': lam
 
 # ------------------------------------------------------------ the count, and what quick means
 PACKS = [(p, k) for p in PROGRAMS for k in BOUNDS]
-MODULES = ['core.programs.given', 'core.programs.says', 'complexity.steps.given', 'complexity.steps.says', 'complexity.polynomials.given', 'complexity.quick.given']
+MODULES = ['core.texts.given', 'core.texts.says', 'core.programs.given', 'core.programs.says', 'complexity.steps.given', 'complexity.steps.says', 'complexity.polynomials.given', 'complexity.quick.given']
 KINDS = {'p': lambda r: r.choice(PROGRAMS), 'x': lambda r: r.choice(WORLD), 'k': lambda r: r.choice(BOUNDS), 'n': lambda r: r.randrange(40), 'm': lambda r: r.choice(PACKS), 'v': lambda r: r.choice(PROGRAMS + WORLD)}
 ASKED = {'work_run': 'px', 'size_cons': 'xx', 'run_text.add': 'x', 'run_text.mul': 'x', 'work_then': 'ppx', 'work_both': 'ppx', 'work_always': 'vx', 'work_same': 'x', 'work_fst': 'x', 'work_snd': 'x', 'work_equal': 'x',
          'work_add': 'x', 'work_mul': 'x', 'work_of_run': 'v', 'timed_run': 'px', 'timed_del': 'px', 'time_then': 'ppx', 'time_mul': 'x', 'at_one': 'n', 'at_sum': 'kkn', 'at_after': 'kkn', 'at_add': 'knn',
@@ -169,7 +169,7 @@ def tried(name, rule, known, box=BOX, times=400):
 
 @pytest.mark.parametrize('module', MODULES)
 def test_rules_about_steps(module):
-    known = rules('complexity.quick.given', 'complexity.steps.says', 'core.programs.says')
+    known = rules('complexity.quick.given', 'complexity.steps.says', 'core.texts.says', 'core.programs.says')
     names = stated(module)
     assert names and set(names) <= set(ASKED)
     assert [n for n in names if not tried(n, known[n], known)] == []

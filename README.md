@@ -171,7 +171,10 @@ with a number beyond 32 bits, and work shared over the cores could give a wrong 
 Erasing a program that never ends is enough to prove 0 = 1, so `byssus check` refuses that unless it can see that the program ends:
 [`examples/unsound`](examples/unsound/zero_is_one.chyp). A way to 0 = 1 that `check` accepts is a bug, and we want to know.
 
-## Check the proofs without trusting us
+**The library's laws need that refusal.** With Chyp alone, x = y follows from them: [`x_is_y.chyp`](examples/unsound/x_is_y.chyp) proves it, through `run_ite`, a law about running one of two programs. Chyp accepts
+that file and `byssus check` refuses it. So a proof from these laws needs both: every step right, and no step that erases a program that may not end.
+
+## Check the steps with Chyp
 
 You need Python, git and this repository. byssus doesn't have to be installed: the proofs go to
 [Chyp](https://github.com/akissinger/chyp), which we didn't write. In the folder of this repository:
@@ -180,9 +183,10 @@ You need Python, git and this repository. byssus doesn't have to be installed: t
     git clone https://github.com/akissinger/chyp /tmp/chyp
     PYTHONPATH=/tmp/chyp python tools/upstream_check.py examples/*/*_proof.chyp examples/linux/*_run.chyp
 
-All 16 files hold. It takes a few minutes on 4 cores. The script lets Chyp read each file once and hands the result to all that import it; Chyp judges every step. With `--every-import`
+Chyp accepts every step of the 16 files. It takes a few minutes on 4 cores. The script lets Chyp read each file once and hands the result to all that import it; Chyp judges every step. With `--every-import`
 Chyp reads the imports itself, again for each one, which takes about 40 minutes. For each file it says what is proved and how many rules that takes on trust. `--rules` prints them,
-and they are for you to judge: a proof is as good as its rules. A rule such as `power5_spec` only gives a name to what the proof is about.
+and they are for you to judge: a proof is as good as its rules. Chyp doesn't look for steps that erase a program that may not end, and the library's laws need that (see above), so give the files to
+`byssus check` too. It accepts 15 of the 16. It refuses `examples/from-python/isomorphism_proof.chyp`, which erases programs that it can't see end: that they do is assumed there. A rule such as `power5_spec` only gives a name to what the proof is about.
 
 The [script](tools/upstream_check.py) is ours, and short enough to read. Chyp judges the steps. The script gives it the imported files too,
 because Chyp uses their results without checking them, and it refuses a proof that isn't about the definitions in the `.chyp` file beside it.
@@ -216,7 +220,7 @@ Most of the code was written by an AI, Claude, directed by a person.
 
 ## The theorems
 
-[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 217 theories and 5,490 theorems about logic, relations, programs,
+[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 217 theories and 5,440 theorems about logic, relations, programs,
 programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. 79 known theorems and one conjecture, Goldbach's, are [granted](theorems/granted): assumed, each with its source, and not proved by us. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it. One of the known theorems, that a whole number is known by its binary digits, is in byssus's own library too: two laws about turning bytes round rest on it.
 
 ## The name

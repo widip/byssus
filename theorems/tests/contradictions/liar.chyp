@@ -1,0 +1,110 @@
+# What must not hold: x = y for all values. This was a proof of it, on 2027-01-01, from laws that unification/machine assumed for every program:
+# a choice may stand before or behind a run (branches), also when one of its two runs never ends. And a program could run any program (text.run).
+# D runs what it gets on itself and gives the opposite. So the value of D on D is its own opposite: 1 = 0, and then x = y.
+# Now a program there can only call named programs that end (text.call, unification/texts/calls), and the value of D on D isn't the opposite of itself.
+# tests/test_contradictions.py checks that Chyp refuses this proof, and that it accepts it again when any program may be called.
+import unification.basics.given
+import core.texts.says
+import unification.texts.says
+import unification.basics.says
+# the texts: P asks if ite(c, 1, 0) = ite(c, 0, 1), which is never so
+def one = n.1 ; text.always
+def nil = n.0 ; text.always
+def P = (at.f * one * nil ; ite.of) * (at.f * nil * one ; ite.of) ; eq.of
+def never = copy ; (id * n.1 * n.0 ; ite) * (id * n.0 * n.1 ; ite) ; eq
+# the liar: run(D, x) = ite(run(x, x), 0, 1)
+def D = ((text.same * text.same ; call.of) * nil * one) ; ite.of
+def V = D ; copy ; run
+rewrite one_run :
+  n.1 * (n.1 ; text.always) * id * id ; ite * id ; run
+  = n.1 * del * del by simp(+nodefs, +nobound, ite_1, run_text.always, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+rewrite one_too :
+  n.1 * (n.1 ; text.always) * id * id ; ite * id ; run
+  = n.1 * (run ; del) by simp(+nodefs, +nobound, run_ite, ite_1, run_text.always, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+rewrite zero_run :
+  n.1 * (n.0 ; text.always) * id * id ; ite * id ; run
+  = n.0 * del * del by simp(+nodefs, +nobound, ite_1, run_text.always, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+rewrite zero_too :
+  n.1 * (n.0 ; text.always) * id * id ; ite * id ; run
+  = n.0 * (run ; del) by simp(+nodefs, +nobound, run_ite, ite_1, run_text.always, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+rewrite run_P :
+  P * (id * n.0 ; cons) ; run
+  = never by simp(+nodefs, +nobound, one_def, nil_def, P_def, never_def, run_ite.of, run_eq.of, run_call.of, run_text.always, run_text.same, run_at.f, run_text.then, run_text.both, fst_cons, snd_cons, copy_cons, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+rewrite copy_P :
+  P ; copy
+  = P * P by simp(+nodefs, +nobound, P_def, one_def, nil_def, copy_eq.of, copy_ite.of, copy_text.always, copy_at.f, copy_n0, copy_n1)
+rewrite P_1 :
+  P * (n.1 * n.0 ; cons) ; run
+  = n.1 ; never by run_P
+  = n.0 by simp(+nodefs, +nobound, never_def, ite_0, ite_1, one_zero, zero_one, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+rewrite P_0 :
+  P * (n.0 * n.0 ; cons) ; run
+  = n.0 ; never by run_P
+  = n.0 by simp(+nodefs, +nobound, never_def, ite_0, ite_1, one_zero, zero_one, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+rewrite never_so :
+  never
+  = P * ((id * n.1 * n.0 ; ite) * n.0 ; cons) ; run by simp(+nodefs, +nobound, one_def, nil_def, P_def, never_def, truth, copy_ite, copy_cons, copy_assoc, run_ite.of, run_eq.of, run_call.of, run_text.always, run_text.same, run_at.f, run_text.then, run_text.both, fst_cons, snd_cons, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+  = (id * P * n.0 ; id * copy * copy ; id * id * sw * id) ; id * (id * (n.1 * id ; cons) ; run) * (id * (n.0 * id ; cons) ; run) ; ite by branches
+  = id * n.0 * n.0 ; ite by simp(+nodefs, +nobound, copy_P, copy_n0, P_1, P_0)
+  = id * (n.0 ; copy) ; ite by simp(+nodefs, +nobound, copy_n0)
+  = del ; n.0 by simp(+nodefs, +nobound, ite_same)
+rewrite copy_D :
+  D ; copy
+  = D * D by simp(+nodefs, +nobound, D_def, one_def, nil_def, copy_ite.of, copy_call.of, copy_text.always, copy_text.same, copy_run, copy_n0, copy_n1, copy_text.both, copy_text.then)
+rewrite run_D :
+  D * id ; run
+  = copy ; run ; id * n.0 * n.1 ; ite by simp(+nodefs, +nobound, D_def, one_def, nil_def, run_ite.of, run_eq.of, run_call.of, run_text.always, run_text.same, run_at.f, run_text.then, run_text.both, fst_cons, snd_cons, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+rewrite run_V :
+  V
+  = D * D ; run by simp(+nodefs, +nobound, V_def, copy_D)
+  = (D ; copy ; run) * n.0 * n.1 ; ite by run_D
+  = V * n.0 * n.1 ; ite by -V_def
+rewrite copy_V :
+  V ; copy
+  = V * V by simp(+nodefs, +nobound, V_def, copy_D, copy_run)
+rewrite ends_1 :
+  n.1 * (run ; del)
+  = n.1 * (n.1 ; text.always) * id * id ; ite * id ; run by -one_too
+  = n.1 * del * del by one_run
+rewrite ends_0 :
+  n.0 * (run ; del)
+  = n.1 * (n.0 ; text.always) * id * id ; ite * id ; run by -zero_too
+  = n.0 * del * del by zero_run
+rewrite del_D :
+  D ; del
+  = id0 by simp(+nodefs, +nobound, D_def, one_def, nil_def, del_ite.of, del_call.of, del_text.always, del_text.same, del_n0, del_n1)
+rewrite V_1 :
+  V ; del ; n.1
+  = n.1 * (V ; del) by refl
+  = (D * D) ; n.1 * (run ; del) by simp(+nodefs, +nobound, V_def, copy_D)
+  = (D * D) ; n.1 * del * del by ends_1
+  = n.1 by simp(+nodefs, +nobound, del_D)
+rewrite V_0 :
+  V ; del ; n.0
+  = n.0 * (V ; del) by refl
+  = (D * D) ; n.0 * (run ; del) by simp(+nodefs, +nobound, V_def, copy_D)
+  = (D * D) ; n.0 * del * del by ends_0
+  = n.0 by simp(+nodefs, +nobound, del_D)
+rewrite not_V :
+  V * n.1 * n.0 ; ite
+  = (V * n.0 * n.1 ; ite) * n.1 * n.0 ; ite by run_V
+  = V * n.0 * n.1 ; ite by simp(+nodefs, +nobound, lift_cond, ite_0, ite_1, copy_del_l, copy_del_r, copy_n0, del_n0, copy_n1, del_n1, del_cons)
+  = V by -run_V
+rewrite V_never :
+  V ; never
+  = (V * n.1 * n.0 ; ite) * (V * n.0 * n.1 ; ite) ; eq by simp(+nodefs, +nobound, never_def, copy_V)
+  = V * (V * n.0 * n.1 ; ite) ; eq by not_V
+  = V * V ; eq by -run_V
+  = V ; copy ; eq by -copy_V
+  = V ; del ; n.1 by eq_same
+rewrite one_is_zero :
+  n.1
+  = V ; del ; n.1 by -V_1
+  = V ; never by -V_never
+  = V ; del ; n.0 by never_so
+  = n.0 by V_0
+rewrite all_one :
+  id * del
+  = n.1 * id * id ; ite by -ite_1
+  = n.0 * id * id ; ite by one_is_zero
+  = del * id by ite_0

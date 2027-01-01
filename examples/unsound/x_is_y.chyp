@@ -1,0 +1,56 @@
+# x = y from laws of byssus's own library, with two laws of this file: that the symbol s.if can be copied and erased. Chyp accepts this file: each step is right, but run_ite holds only if nobody
+# erases a run that may never end, and that is a rule of `byssus check`, not of Chyp. `byssus check` must refuse this file: del_run erases such a run.
+import lib.laws
+import lib.machine.laws
+import lib.pure.loops
+
+# every run can be erased. That is false: a program may never end
+rewrite del_run : run ; del
+  = n.1 * (n.1 ; text.const) * id * id ; id * id * id * copy ; id * id * sw * id ; id * run * run ; ite ; del by simp(+nodefs, ite_1, run_text.const, del_n1, copy_del_l, copy_del_r)
+  = n.1 * (n.1 ; text.const) * id * id ; ite * id ; run ; del by -run_ite
+  = del * del by simp(+nodefs, ite_1, run_text.const, del_n1)
+# run(D, x) is 0 if run(x, x) is not 0, and 1 if it is 0
+# itself: run(itself, x) = run(x, x). The library has a text that runs the first half of what comes in: quote.pure.while.test
+def itself = (text.same * text.same ; text.fork) * text.same * quote.pure.while.test ; text.fork * id ; text.seq
+def D = itself * (n.0 ; text.const) * (n.1 ; text.const) ; text.if
+def V = D ; copy ; run
+rewrite copy_itself : itself ; copy
+  = itself * itself by simp(+nodefs, itself_def, copy_text.seq, copy_text.fork, copy_text.same, pure.copy_while_test)
+rewrite del_itself : itself ; del
+  = id0 by simp(+nodefs, itself_def, del_text.seq, del_text.fork, del_text.same, pure.del_while_test)
+rewrite run_itself : itself * id ; run
+  = copy ; run by simp(+nodefs, +nobound, itself_def, run_text.seq, run_text.fork, run_text.same, pure.run_while_test, pure.while.test_def, unpair_cons, copy_cons, fst_cons, snd_cons, copy_del_l, copy_del_r, copy_assoc)
+rule copy_s.if : s.if ; copy = s.if * s.if
+rule del_s.if : s.if ; del = id0
+rewrite copy_D : D ; copy
+  = D * D by simp(+nodefs, D_def, text.if_def, text.const_def, copy_cons, copy_s.if, copy_s.const, copy_n0, copy_n1, copy_itself)
+rewrite del_D : D ; del
+  = id0 by simp(+nodefs, D_def, text.if_def, text.const_def, del_cons, del_s.if, del_s.const, del_n0, del_n1, del_itself)
+rewrite run_D : D * id ; run
+  = id * n.0 * n.1 ; copy * id * id ; run * id * id ; ite by simp(+nodefs, D_def, run_text.if, run_itself, run_ite, run_text.const, copy_del_l, copy_del_r)
+rewrite not_V : V
+  = D * D ; run by simp(+nodefs, V_def, copy_D)
+  = D * n.0 * n.1 ; copy * id * id ; run * id * id ; ite by run_D
+  = V * n.0 * n.1 ; ite by -V_def
+rewrite copy_V : V ; copy
+  = V * V by simp(+nodefs, V_def, copy_run, copy_D)
+rewrite del_V : V ; del
+  = id0 by simp(+nodefs, V_def, del_run, del_D, copy_D)
+# so nobody can choose with V
+rewrite turn : V * id * id ; ite
+  = V * n.0 * n.1 * id * id ; ite * id * id ; ite by not_V
+  = V * n.0 * id * id ; eq * id * id ; ite by ite_not_so
+  = V * sw ; ite by ite_swap
+rewrite second : V * id * id ; ite
+  = V * id * id ; copy * id * copy ; id * ite * id ; ite by simp(+nodefs, ite_then_then, copy_del_l, copy_del_r)
+  = V * V * id * copy ; id * ite * id ; ite by copy_V
+  = V * V * id * copy ; id * id * sw * id ; id * ite * id ; ite by turn
+  = V * id * copy ; copy * id * id * id ; id * id * sw * id ; id * ite * id ; ite by -copy_V
+  = V * id * copy ; id * sw * id ; id * id * sw ; ite * del by ite_then_then
+  = V * del * copy ; ite by simp(+nodefs, copy_del_l, copy_del_r, copy_comm)
+  = (V ; del) * del * id by ite_same
+  = del * id by del_V
+rewrite all_one : id * del
+  = V * sw ; ite by simp(+nodefs, second)
+  = V * id * id ; ite by turn
+  = del * id by second

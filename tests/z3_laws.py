@@ -19,7 +19,6 @@ from byssus.check import outcome
 from byssus.loader import Translator, constant, load, prim_name, topological
 from byssus.runtime import Runtime
 
-sys.setrecursionlimit(8000)
 PRELUDE = os.path.join(os.path.dirname(sys.modules["byssus"].__file__), "prelude")
 
 
