@@ -3,6 +3,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -114,7 +115,10 @@ def test_two_compiles_in_one_folder(tmp_path, monkeypatch):
 def test_a_file_that_is_nested_too_deeply(tmp_path):
     from byssus.loader import parse_file
     (tmp_path / 'a.chyp').write_text('def a = ' + '(' * 3000 + 'id' + ')' * 3000 + '\n')
-    [(_, _, why)] = parse_file(str(tmp_path / 'a.chyp')).errors
+    before = sys.getrecursionlimit()
+    sys.setrecursionlimit(1000)          # Python's own, as for a user. Other tests raise it
+    try: [(_, _, why)] = parse_file(str(tmp_path / 'a.chyp')).errors
+    finally: sys.setrecursionlimit(before)
     assert why.startswith('Nested too deeply') and 'cyclic' not in why
 
 
