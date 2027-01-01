@@ -1039,9 +1039,9 @@ clause of Prolog is a term too. `unify` takes two terms and gives a substitution
 
 - **Proved**, for all terms (`lib/unify_laws.chyp` has the theorems, as rules to use in other proofs): with m = `unify(a, b)`, m(a) = m(b);
   whatever else makes a and b equal goes through m, in only one way, so m is the most general answer (a coequalizer); if the
-  answer is `s.no`, nothing makes them equal. The proofs have 5,218 steps, 3.6 MB of text. They are in `byssus-proofs`, beside each release.
-- What they take on trust, 182 rules: about three quarters say that running the text of a program does what the program does, and that texts and values can be copied and discarded. The others are about
-  choices, equality, pairs and whole numbers, that each program which calls itself ends, and two rules for induction.
+  answer is `s.no`, nothing makes them equal. The proofs have 5,210 steps, 3.4 MB of text. They are in `byssus-proofs`, beside each release.
+- What they take on trust, 194 rules: about three quarters say that running the text of a program does what the program does, and that texts and values can be copied and discarded. The others are about
+  choices, equality, pairs and whole numbers, that each program which calls itself ends, that calling one of the named programs is running it, and two rules for induction.
 - **Only tested**: `unify.all`, on 4,000 random problems against a second algorithm and on exercises of a course, and `term.fresh`, on 300 random terms.
 - It is Robinson's algorithm of 1965, which writes values out in full, so some small problems have an answer that is exponentially large.
 

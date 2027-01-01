@@ -64,8 +64,9 @@ with proofs for the steps that changed it.
 - `theorems/unification` proves that `unify` gives the most general answer, in 2,100 steps, up to eight of the granted theorems, such as Robinson's about the first difference of two terms. That
   12 of the programs in it end is taken on trust, one rule for each one that calls itself, and so is that calling one of the named programs there is running it. A proof without granted theorems, where the text of a program is a box, is in `byssus-proofs`.
   Chyp accepts every theory in `theorems/`, in about 10 minutes on 4 cores.
-- `byssus-proofs`, attached to this release, has the proof about sharing work, and those of eleven library theorems that byssus uses as rules: about unification, 5,218 steps, and about
-  products of matrices, 1,424 steps. Chyp accepts them, and the README there says how to check. It also has AlphaEvolve's 4×4 matrix
+- `byssus-proofs`, attached to this release, has the proof about sharing work, and those of eleven library theorems that byssus uses as rules: about unification, 5,210 steps, and about
+  products of matrices, 1,424 steps. Chyp accepts them, and the README there says how to check. The proofs about matrices and about sharing assume a law about choices that is false
+  for a program that can run any program it is given. None there can, and `named.py` checks that. We know of no proof of x = y from what they assume, and haven't shown that there is none. `byssus-proofs` also has AlphaEvolve's 4×4 matrix
   product with 48 multiplications, and the rational version by Dumas, Pernet and Sedoglavic, derived from the general theorem in `theorems/bilinear`, also for matrices
   cut into blocks again and again.
 - Parts of byssus are written in Chyp too, beside the Python: the supercompiler, whether a program ends, from a diagram to a program, and in the compiler which register
@@ -128,7 +129,7 @@ built from `examples/shell` on one machine. Nobody has built it on another one y
 - The candidates on PyPI, 1.0.0rc2 and later, are older. Don't use rc2: its `check` accepts a false proof made with a program that never ends. In rc5, four
   theories of `theorems/` rest on a false law and prove nothing. That is corrected since rc6. Another law, in `algebra/sums`, was wrong up to rc9: from it follows x = y, and Chyp accepts that proof
   in rc7, rc8 and rc9 (rc6 has the same law, in an older form). So `algebra/sums`, `algebra/additive`, `matrices/products` and `matrices/three` prove nothing there. That is corrected since rc10. A third one, `branches` in `unification/machine`, was wrong up to rc10, and x = y follows from it too: `theorems/unification`, `terms/unification` and
-  `computability/substitutions` prove nothing there, and neither do the proofs about unification in `byssus-proofs` of that time. That is corrected since rc11. The package
+  `computability/substitutions` prove nothing there, and neither do the proofs about unification and about products of matrices in `byssus-proofs` of that time. That is corrected since rc11. The package
   never had any of `theorems/`. The laws of `theorems/` are assumed: we look for contradictions in them, and don't find every one.
 - 1.0.0 is a number, not a promise of maturity: this is a research tool, and commands may still change.
 
