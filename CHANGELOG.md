@@ -50,7 +50,7 @@ with proofs for the steps that changed it.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
   can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
 - `theorems/`: a library of pure mathematics in Chyp, 203 theories and 4,962 theorems, in 20,289 steps. New: sums of any length, (A B) C = A (B C) for matrices of any size over any ring, prime
-  numbers up to quadratic reciprocity, polynomial time and NP, arrays with any number of axes, groups, rings, lattices and categories from one definition each, sets from Lawvere's axioms about maps, with Cantor's theorem and the numbers, and the laws of a computer, kept by two languages: byssus's programs and lists of clauses as in Prolog.
+  numbers up to quadratic reciprocity, polynomial time and NP, arrays with any number of axes, groups, rings, lattices and categories from one definition each, sets from Lawvere's axioms about maps, with Cantor's theorem and the numbers, the real numbers, and the laws of a computer, kept by two languages: byssus's programs and lists of clauses as in Prolog.
   `tools/shorten.py` there shortens proofs that mostly copy and reorder.
 - **74 known theorems and one conjecture are granted there: assumed, not proved by us.** Each has a file in `theorems/granted` with its source, what we have read of it, and a proof in another prover if there is one. The
   74 are proved elsewhere. **The conjecture is Goldbach's, above 4 * 10^18, where no computation has reached. It is only believed: nobody has proved it.** Only `primes/goldbach_follows` and `primes/three_primes` rest on it, and the check says so. Together they are 444 rules. `tools/check.py` in `theorems/` says which theorems rest on which of them, and our tests try them on real values.
@@ -105,7 +105,7 @@ The library in `theorems/` uses none of this code: Chyp and its own `tools/check
 
 Every file of this release has its SHA-256 below and in `SHA256SUMS`. `tools/release.py`, in a clone of the tag, makes the source archive,
 the package and the searcher again and compares. The long proofs are not built by a command: a search found them, so check them with Chyp. The native `byssus` was
-built once from `examples/shell`, and no second build was compared with it.
+built from `examples/shell` on one machine. Nobody has built it on another one yet, so its hash only says that you have the file that we made.
 
 **Know before you use it**
 
@@ -121,8 +121,8 @@ built once from `examples/shell`, and no second build was compared with it.
 - Specializing the supercompiler itself to an interpreter works in seconds with `mix`, as the manual does. With `smix` it had not ended after 4 minutes.
 - `byssus check` only tests the rules that you write yourself, so it can miss a false one, and a false rule proves anything. It names the rules that a proof rests on, and `--strict` exits with 1 for them.
 - A native program that uses lists reserves about 1.3 GB of addresses, not memory, and crashes where `ulimit -v` allows less.
-- The candidates on PyPI, 1.0.0rc2 and later, are older. Don't use rc2: its `check` accepts a false proof made with a program that never ends. In rc5, `theorems/` assumes a law
-  that is false for some maps, `at_send` in `algebra/folds`, and with it all values are equal: `algebra/sums`, `algebra/additive`, `matrices/products` and `matrices/three` prove nothing there. byssus doesn't use that library.
+- The candidates on PyPI, 1.0.0rc2 and later, are older. Don't use rc2: its `check` accepts a false proof made with a program that never ends. In rc5, four
+  theories of `theorems/` rest on a false law and prove nothing. That is corrected since rc6.
 - 1.0.0 is a number, not a promise of maturity: this is a research tool, and commands may still change.
 
 byssus is a project of [WIDIP LLC](https://widip.llc), under the Apache License 2.0 with LLVM Exceptions, so programs that you make with byssus don't have to carry its licence. byssus's checker is a copy of

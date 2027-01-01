@@ -104,7 +104,7 @@ A program that looks inside another one, with `body` or `fst`, may see it writte
 ## Make the same files again
 
 Every file of a release has its SHA-256 in `SHA256SUMS`, and `python tools/release.py --check SHA256SUMS` in a clone of the tag makes the source archive, the package
-and the searcher again and compares. It leaves out two files: the long proofs, which a search found and Chyp checks, and the native `byssus`, which was built once.
+and the searcher again and compares. It leaves out two files: the long proofs, which a search found and Chyp checks, and the native `byssus`, which takes about an hour to build.
 
 ## What byssus does
 
