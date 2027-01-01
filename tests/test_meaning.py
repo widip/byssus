@@ -62,6 +62,63 @@ def test_small_programs(compiled, text):
     assert not r.unread and not r.differ
 
 
+UNUSED = """import lib.process
+gen f : 1 -> 1
+gen quote.on : 0 -> 1
+gen quote.end : 0 -> 1
+gen n.m9223372036854775808 : 0 -> 1
+gen s.nil : 0 -> 1
+def on = copy ; (del ; n.m9223372036854775808 ; id * n.1 ; sub) * (del ; s.nil) ; cons
+def end = id
+def f = copy ; (fst * quote.on * quote.end ; ite) * id ; run
+def main = two.arguments ; (cons ; f) * id ; print.value
+"""
+WAITING = """import lib.process
+gen f0 : 1 -> 1
+gen f1 : 1 -> 1
+gen f2 : 1 -> 1
+gen n.7 : 0 -> 1
+gen quote.fourth : 0 -> 1
+gen quote.either : 0 -> 1
+gen quote.all : 0 -> 1
+gen quote.second : 0 -> 1
+gen quote.joined : 0 -> 1
+gen quote.f0.on : 0 -> 1
+gen quote.f0.end : 0 -> 1
+gen quote.f1.on : 0 -> 1
+gen quote.f1.end : 0 -> 1
+gen quote.f2.on : 0 -> 1
+gen quote.f2.end : 0 -> 1
+def fourth = snd ; snd ; snd ; fst
+def all = id
+def second = snd
+def joined = copy ; (copy ; (snd ; snd ; snd ; fst) * (del ; n.1) ; mul) * (copy ; (snd ; fst) * (copy ; (snd ; fst) * (copy ; ((copy ; (snd ; fst) * (snd ; snd ; snd ; fst) ; eq) * quote.fourth * quote.all ; ite) * id ; run) ; bor) ; cons) ; cons ; f2
+def either = copy ; ((snd ; fst) * quote.second * quote.joined ; ite) * id ; run
+def f0.on = f2
+def f0.end = snd
+def f0 = copy ; ((fst ; n.0 * id ; lt) * quote.f0.on * quote.f0.end ; ite) * id ; run
+def f1.on = copy ; (fst * quote.either * quote.all ; ite) * id ; run
+def f1.end = fst
+def f1 = copy ; ((fst ; n.0 * id ; lt) * quote.f1.on * quote.f1.end ; ite) * id ; run
+def f2.on = copy ; snd * (copy ; snd * id ; cons) ; cons ; f1
+def f2.end = id
+def f2 = copy ; ((fst ; n.0 * id ; lt) * quote.f2.on * quote.f2.end ; ite) * id ; run
+def main = two.arguments ; (cons ; copy ; (snd ; id * n.7 ; mod) * snd ; cons ; f0) * id ; print.value
+"""
+
+
+@pytest.mark.parametrize('text, on', [
+    (UNUSED, 'sub'),           # the sum never fits, so the program doesn't need nil, and its diagram still has it
+    (WAITING, 'bor')], ids=['unused', 'waiting'])         # which of two functions is called waits for a test, and one of them gives no number
+def test_right_programs_that_were_refused(compiled, monkeypatch, text, on):
+    c = compiled('small', text)
+    r = compared(c)
+    assert r.same and not r.differ
+    real = meaning.Same.box                      # and with a mistake in the diagrams it is still refused
+    monkeypatch.setattr(meaning.Same, 'box', lambda self, name, a, outs: real(self, 'add' if name == on else name, a, outs))
+    assert compared(c).differ
+
+
 # --- diagrams with a mistake
 
 def changed(c, name, change):

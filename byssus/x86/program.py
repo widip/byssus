@@ -270,11 +270,12 @@ def compiled(c: Compiler) -> str:
                           f'\t.quad\t{f.label}, {len(text.encode())}\n{name}:\n\t.ascii\t"{text}"\n')
     if pairs:                                    # the programs of the definitions, as `body` gives them
         parts.append('\n\t.section\t.rodata\n\t.balign\t8\n' + ''.join(pairs))
+    used = c.symbols                             # c.symbols keeps all: `compare` in meaning.py reads diagrams from before the unused ones went
     if cut and not entries and not pairs:
-        c.symbols = {s: l for s, l in c.symbols.items() if 'symbol.' + l.removeprefix('.L') in boxes}
-    if c.symbols:
+        used = {s: l for s, l in used.items() if 'symbol.' + l.removeprefix('.L') in boxes}
+    if used:
         parts.append('\n\t.section\t.rodata\n' + ''.join(
-            f'\t.balign\t8\n\t.quad\t{len(s.encode())}\n{l}:\n\t.ascii\t"{s}"\n' for s, l in c.symbols.items()))
+            f'\t.balign\t8\n\t.quad\t{len(s.encode())}\n{l}:\n\t.ascii\t"{s}"\n' for s, l in used.items()))
     if any('heap.' in p and '(%rip)' in p for p in parts):
         parts.append(f'\n\t.data\n\t.balign\t8\nheap.free:\n\t.quad\theap\nheap.cells:\n\t.quad\t0\nheap.array.free:\n\t.quad\t0\n'
                      f'\n\t.bss\n\t.balign\t{CELL}\nheap.nil:\n\t.zero\t{CELL}\nheap:\n\t.zero\t{HEAP}\nheap.end:\n')

@@ -1138,7 +1138,14 @@ class Same:
             if t.nodes[p][1] == 'heap.run.with' and t.head(x) == 'pair' and t.head(b := t.nodes[x][2][1]) == 'pair' and t.head(q := t.nodes[b][2][0]) == 'quote':
                 calls = [*calls, (q, t.nodes[b][2][1], value)]
         found = {(self.spelled(p, same), self.spelled(x, same)): value for p, x, value in calls}
-        names = {t.nodes[p][1] for p, _, _ in calls if t.head(p) == 'quote'}
+        names: set[str] = set()
+        ways = [p for p, _, _ in calls]
+        while ways:                              # which one is called may wait for a test. None of them is opened before
+            head, what, args = t.nodes[ways.pop()]
+            if head == 'quote':
+                names.add(what)
+            elif head in ('ite', 'if'):
+                ways += args[1:]
         done: dict[tuple[int, bool], int] = {}
 
         def go(v: int, last: bool = False) -> int:
