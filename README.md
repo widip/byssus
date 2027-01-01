@@ -160,7 +160,7 @@ computed address, 14 are too large or carry large tables, and 7 have an instruct
 | **Assumed** | The proof checker, Python, the assembler, Linux and the processor. What C libraries and other programs do. That a program stops, where a proof doesn't need it: proofs are equations |
 
 Eleven theorems stand in the library as rules without their proofs: seven about unification (`unify_laws.chyp`) and four about products of matrices
-(`array_laws.chyp`). The proofs, 6 MB, are `byssus-proofs` in the [release](https://github.com/widip/byssus/releases/latest), with a script that gives them to Chyp, and one
+(`array_laws.chyp`). The proofs, 1.7 MB, are `byssus-proofs` in the [release](https://github.com/widip/byssus/releases/latest), with a script that gives them to Chyp, and one
 that compares what they prove with the rules here. If you don't check them, count those eleven as assumed. The theorems about unification are also in
 [`theorems/unification`](theorems/unification), where running the text of a program is proved too, and eight known theorems are granted.
 
