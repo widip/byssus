@@ -1,0 +1,54 @@
+# n < 2^n for every n that `shl` can count to, by induction (category/numbers/induction.chyp). The step is in beyond.chyp.
+#
+# `below.holds` says it of one number, and is 1 where `shl` has no answer. `below.next` takes m and what it said there, and gives what it says at m + 1. The programs
+# below are quoted, as induction speaks of programs. What is assumed is only what they are, and that they end (`below.where_ends`), which `byssus check` finds out.
+import lib.machine.derived.numbers.beyond
+
+def below.yes = del ; n.1
+def below.next = copy ; snd * (fst ; succ ; below.holds) ; id * n.1 * id ; ite
+gen quote.below.holds : 0 -> 1
+gen quote.below.yes : 0 -> 1
+gen quote.below.next : 0 -> 1
+rule run_below.holds : quote.below.holds * id ; run = below.holds
+rule run_below.yes : quote.below.yes * id ; run = below.yes
+rule run_below.next : quote.below.next * id ; run = below.next
+rule copy_quote.below.holds : quote.below.holds ; copy = quote.below.holds * quote.below.holds
+rule copy_quote.below.yes : quote.below.yes ; copy = quote.below.yes * quote.below.yes
+rule copy_quote.below.next : quote.below.next ; copy = quote.below.next * quote.below.next
+rule del_quote.below.holds : quote.below.holds ; del = id0
+rule del_quote.below.yes : quote.below.yes ; del = id0
+rule del_quote.below.next : quote.below.next ; del = id0
+rule below.where_ends : quote.below.holds * quote.below.yes * quote.below.next * id ; nat.where ; del = del
+
+# ------------------------------------------------------------ at 0, and from m to m + 1
+rewrite below.at_0 : n.0 ; below.holds
+  = (n.0 * n.0 ; whole.le) * (n.0 * n.65537 ; lt) * n.1 * n.1 ; mul * id * id ; ite by simp(+nodefs, +nobound, below.holds_def, copy_n0, pow_0, fact.lt_0_1)
+  = (n.0 * n.0 ; whole.le) * (n.0 * n.65537 ; lt) * n.1 ; mul * copy ; ite by simp(+nodefs, +nobound, copy_n1)
+  = (n.0 * n.0 ; whole.le) * (n.0 * n.65537 ; lt) * n.1 ; mul * id ; del * id by ite_same
+  = n.1 by simp(+nodefs, +nobound, del_mul, del_lt, del_whole.le, del_n0, drop_n.65537)
+rewrite below.step_ : copy ; below.holds * (succ ; below.holds) ; id * n.1 * id ; ite
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * id * id * copy ; id * id * id * id * id * id * copy ; (((n.0 * id ; whole.le) * (id * n.65537 ; lt) ; mul) * (id * (n.1 * id ; shl) ; lt) * n.1 ; ite) * n.1 * (((n.0 * (id * n.1 ; add) ; whole.le) * ((id * n.1 ; add) * n.65537 ; lt) ; mul) * ((id * n.1 ; add) * (n.1 * (id * n.1 ; add) ; shl) ; lt) * n.1 ; ite) ; ite by simp(+nodefs, +nobound, below.holds_def, succ_def, copy_add, copy_n1, copy_assoc)
+  = id * n.1 ; copy * id ; id * copy * id ; id * id * copy * id ; ((n.0 * (id * n.1 ; add) ; whole.le) * ((id * n.1 ; add) * n.65537 ; lt) ; mul) * ((id * n.1 ; add) * (n.1 * (id * n.1 ; add) ; shl) ; lt) * id ; ite by beyond.step
+  = succ ; below.holds by simp(+nodefs, +nobound, below.holds_def, succ_def, copy_add, copy_n1, copy_assoc)
+rewrite below.next_is : id * below.holds ; cons ; below.next
+  = id * below.holds ; sw ; id * n.1 * (succ ; below.holds) ; ite by simp(+nodefs, +nobound, below.next_def, fst_cons, snd_cons, copy_cons, copy_del_l, copy_del_r, copy_below.holds, del_below.holds, copy_assoc)
+rewrite below.goes_on : copy ; (succ ; below.holds) * (copy ; below.holds * id ; sw ; cons ; below.next) ; eq
+  = copy ; (succ ; below.holds) * (copy ; below.holds * (succ ; below.holds) ; id * n.1 * id ; ite) ; eq by simp(+nodefs, +nobound, below.next_is)
+  = copy ; (succ ; below.holds) * (succ ; below.holds) ; eq by below.step_
+  = succ ; below.holds ; copy ; eq by simp(+nodefs, +nobound, copy_below.holds, dup_succ)
+  = del ; n.1 by simp(+nodefs, +nobound, eq_same, del_below.holds, drop_succ)
+rewrite below.goes_on_yes : copy ; (succ ; below.yes) * (copy ; below.yes * id ; sw ; cons ; below.next) ; eq
+  = n.1 * (copy ; n.1 * n.1 * (succ ; below.holds) * del ; ite * id0) ; eq by simp(+nodefs, +nobound, below.yes_def, below.next_def, fst_cons, snd_cons, copy_cons, copy_n1, del_n1, drop_succ, copy_del_l, copy_del_r, copy_assoc)
+  = del ; n.1 by simp(+nodefs, +nobound, ite_1, del_below.holds, drop_succ, copy_del_l, copy_del_r, fact.eq_1_1)
+# ------------------------------------------------------------ so it holds for all of them
+rewrite below.holds_at : quote.below.holds * quote.below.yes * quote.below.next * id ; nat.holds
+  = copy ; ((n.0 ; below.holds) * (n.0 ; below.yes) ; eq) * (copy ; (succ ; below.holds) * (copy ; below.holds * id ; sw ; cons ; below.next) ; eq) * (copy ; (succ ; below.yes) * (copy ; below.yes * id ; sw ; cons ; below.next) ; eq) ; id * mul ; mul by simp(+nodefs, +nobound, nat.holds_def, nat.steps_def, nat.step_def, run_below.holds, run_below.yes, run_below.next, copy_quote.below.holds, copy_quote.below.yes, copy_quote.below.next, copy_n0, copy_assoc)
+  = del ; n.1 by simp(+nodefs, +nobound, below.at_0, below.goes_on, below.goes_on_yes, below.yes_def, del_n0, fact.eq_1_1, fact.mul_1_1, copy_del_l, copy_del_r)
+rewrite below.everywhere : nat ; below.holds
+  = quote.below.holds * nat ; run by -run_below.holds
+  = quote.below.holds * quote.below.yes * quote.below.next * id ; id * del * del * nat ; run by simp(+nodefs, del_quote.below.yes, del_quote.below.next)
+  = quote.below.holds * quote.below.yes * quote.below.next * id ; copy * copy * copy * copy ; sw[1, 3, 5, 0, 2, 4] * id * id ; copy * copy * id * nat.where * nat ; id * sw[1, 3, 4, 2, 0] * id ; id * id * id * nat * id * id * copy ; id * id * id * id * id * sw * id ; nat.holds * run * run ; ite by induction_nat
+  = copy ; (quote.below.holds * quote.below.yes * quote.below.next * id ; nat.where ; nat ; quote.below.holds * quote.below.yes * quote.below.next * id ; nat.holds) * (copy ; (quote.below.yes * nat ; run) * (quote.below.holds * nat ; run)) ; ite by simp(+nodefs, +nobound, copy_quote.below.holds, copy_quote.below.yes, copy_quote.below.next, dup_nat, copy_assoc)
+  = copy ; (quote.below.holds * quote.below.yes * quote.below.next * id ; nat.where ; nat ; del ; n.1) * (copy ; (quote.below.yes * nat ; run) * (quote.below.holds * nat ; run)) ; ite by below.holds_at
+  = copy ; (nat ; below.yes) * (nat ; below.holds) ; n.1 * id * id ; ite by simp(+nodefs, +nobound, drop_nat, below.where_ends, copy_del_l, run_below.yes, run_below.holds)
+  = del ; n.1 by simp(+nodefs, +nobound, ite_1, below.yes_def, drop_nat, del_below.holds, copy_del_l, copy_del_r)
