@@ -23,7 +23,8 @@ import os
 from functools import lru_cache
 from typing import Iterable, Optional
 
-from .check import Endings, opened
+from .check import Endings
+from .ends import opened
 from .draw import DOTS, STYLE, Layout, curve, diagram, short
 from .files import Problem
 from .kernel.graph import Graph

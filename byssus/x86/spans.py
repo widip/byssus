@@ -18,7 +18,7 @@ ALWAYS: dict[str, Span] = {
     **{f'x86_zero{b}': (0, 2**b - 1) for b in SIGNED}, **{f'x86_low{b}': s for b, s in SIGNED.items()},
     **{f'x86_load{b}': s for b, s in SIGNED.items()}, **{f'x86_{n}32': SIGNED[32] for n in ('add', 'sub', 'mul')},
     **{f'x86_{n}': (0, 1) for n in ('equal', 'less', 'below', 'equal32', 'less32', 'below32', 'not')}}
-BOTH = ('x86_add64', 'x86_sub64', 'x86_mul64', 'x86_min64', 'x86_max64')          # what they give depends on both inputs
+BOTH = ('x86_add64', 'x86_sub64', 'x86_mul64', 'x86_uhigh64', 'x86_min64', 'x86_max64')          # what they give depends on both inputs
 AFTER = ('x86_when_less', 'x86_when_not_less', 'x86_when_below')             # a value after a test with a number
 BY = (*AFTER, 'x86_shr64', 'x86_sar64', 'x86_shl64', 'x86_div', 'x86_rem', 'x86_udiv64', 'x86_urem64', 'x86_and')    # the second is a number
 WHOLE = ('x86_low64', 'x86_load64', 'x86_add64', 'x86_sub64', 'x86_mul64', 'x86_shl64')           # any number of 64 bits
@@ -64,7 +64,9 @@ def work_out(x: tuple[Any, ...]) -> Optional[Span]:
             return a + c, b + d
         if box == 'x86_sub64':
             return a - d, b - c
-        return (a * c, b * d) if a >= 0 and c >= 0 else None
+        if a < 0 or c < 0:
+            return None
+        return (a * c, b * d) if box == 'x86_mul64' else ((a * c) >> 64, (b * d) >> 64)
     k = two[0] if two and two[0] == two[1] else None
     if k is None:
         return None

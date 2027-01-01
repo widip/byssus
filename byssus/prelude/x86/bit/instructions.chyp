@@ -17,10 +17,10 @@ gen n.1085102592571150095 : 0 -> 1
 gen n.3689348814741910323 : 0 -> 1
 gen n.6148914691236517205 : 0 -> 1
 # --- `and` that only gives flags
-def x86.testb = sw ; read_b * read_b ; x86_and ; copy ; id * n.0 * n.0 * id
-def x86.testw = sw ; read_w * read_w ; x86_and ; copy ; id * n.0 * n.0 * id
-def x86.testl = sw ; read_l * read_l ; x86_and ; copy ; id * n.0 * n.0 * id
-def x86.testq = sw ; read_q * read_q ; x86_and ; copy ; id * n.0 * n.0 * id
+def x86.testb = sw ; read_b * read_b ; x86_and ; x86_flags_same8
+def x86.testw = sw ; read_w * read_w ; x86_and ; x86_flags_same16
+def x86.testl = sw ; read_l * read_l ; x86_and ; x86_flags_same32
+def x86.testq = sw ; read_q * read_q ; x86_and ; x86_flags_same64
 
 # --- one bit of a number: number, which bit (counted from 0, and the last 5 or 6 bits of that) -> number
 def x86_bit32 = n.1 * id ; x86_shl32
@@ -64,32 +64,25 @@ def x86_bsr64 = (copy ; id * (n.63 * x86_lzcnt64 ; x86_sub64)) * id ; ite
 # --- which bit, number -> the carry flag, which is that bit
 def x86_bt32 = unsigned32 * (id * n.32 ; mod) ; shr ; id * n.2 ; mod
 def x86_bt64 = unsigned64 * (id * n.64 ; mod) ; shr ; id * n.2 ; mod
-def x86.btl = sw ; x86_bt32
-def x86.btq = sw ; x86_bt64
+def x86.btl = sw ; x86_bt32 ; x86_flags_bit
+def x86.btq = sw ; x86_bt64 ; x86_flags_bit
 # --- which bit, destination. The old bit goes to the carry flag, and that is the only flag here
-def x86.btsl = id * copy ; sw * id ; (read_l * id ; x86_bts32 ; noflags) * id ; write_l
-def x86.btsl.c = id * copy ; sw * id ; (read_l * id ; copy * copy ; id * sw * id ; (x86_bts32 ; noflags) * x86_bt32) * id ; write_l.c
-def x86.btsq = id * copy ; sw * id ; (read_q * id ; x86_bts64 ; noflags) * id ; write_q
-def x86.btsq.c = id * copy ; sw * id ; (read_q * id ; copy * copy ; id * sw * id ; (x86_bts64 ; noflags) * x86_bt64) * id ; write_q.c
-def x86.btrl = id * copy ; sw * id ; (read_l * id ; x86_btr32 ; noflags) * id ; write_l
-def x86.btrl.c = id * copy ; sw * id ; (read_l * id ; copy * copy ; id * sw * id ; (x86_btr32 ; noflags) * x86_bt32) * id ; write_l.c
-def x86.btrq = id * copy ; sw * id ; (read_q * id ; x86_btr64 ; noflags) * id ; write_q
-def x86.btrq.c = id * copy ; sw * id ; (read_q * id ; copy * copy ; id * sw * id ; (x86_btr64 ; noflags) * x86_bt64) * id ; write_q.c
-def x86.btcl = id * copy ; sw * id ; (read_l * id ; x86_btc32 ; noflags) * id ; write_l
-def x86.btcl.c = id * copy ; sw * id ; (read_l * id ; copy * copy ; id * sw * id ; (x86_btc32 ; noflags) * x86_bt32) * id ; write_l.c
-def x86.btcq = id * copy ; sw * id ; (read_q * id ; x86_btc64 ; noflags) * id ; write_q
-def x86.btcq.c = id * copy ; sw * id ; (read_q * id ; copy * copy ; id * sw * id ; (x86_btc64 ; noflags) * x86_bt64) * id ; write_q.c
+def x86.btsl = id * copy ; sw * id ; (read_l * id ; flags.two ; x86_bts32 * (x86_bt32 ; x86_flags_bit)) * id ; write_l
+def x86.btsq = id * copy ; sw * id ; (read_q * id ; flags.two ; x86_bts64 * (x86_bt64 ; x86_flags_bit)) * id ; write_q
+def x86.btrl = id * copy ; sw * id ; (read_l * id ; flags.two ; x86_btr32 * (x86_bt32 ; x86_flags_bit)) * id ; write_l
+def x86.btrq = id * copy ; sw * id ; (read_q * id ; flags.two ; x86_btr64 * (x86_bt64 ; x86_flags_bit)) * id ; write_q
+def x86.btcl = id * copy ; sw * id ; (read_l * id ; flags.two ; x86_btc32 * (x86_bt32 ; x86_flags_bit)) * id ; write_l
+def x86.btcq = id * copy ; sw * id ; (read_q * id ; flags.two ; x86_btc64 * (x86_bt64 ; x86_flags_bit)) * id ; write_q
 
 # --- source, destination
-def x86.popcntl = (x86_popcnt32 ; whole) * id ; write_l
-def x86.popcntq = (x86_popcnt64 ; whole) * id ; write_q
+def x86.popcntl = (x86_popcnt32 ; copy ; id * x86_flags_same32) * id ; write_l
+def x86.popcntq = (x86_popcnt64 ; copy ; id * x86_flags_same64) * id ; write_q
 # only "equal" is known: whether the source was 0
-let ifzero = id * n.0 * x86_undefined * x86_undefined
 # when the source is 0 the destination stays as it was
-def x86.bsfl = (read_l ; copy) * id ; id * x86_bsf32 ; sw ; id * ifzero
-def x86.bsfq = (read_q ; copy) * id ; id * x86_bsf64 ; sw ; id * ifzero
-def x86.bsrl = (read_l ; copy) * id ; id * x86_bsr32 ; sw ; id * ifzero
-def x86.bsrq = (read_q ; copy) * id ; id * x86_bsr64 ; sw ; id * ifzero
+def x86.bsfl = (read_l ; copy) * id ; id * x86_bsf32 ; sw ; id * x86_flags_zero
+def x86.bsfq = (read_q ; copy) * id ; id * x86_bsf64 ; sw ; id * x86_flags_zero
+def x86.bsrl = (read_l ; copy) * id ; id * x86_bsr32 ; sw ; id * x86_flags_zero
+def x86.bsrq = (read_q ; copy) * id ; id * x86_bsr64 ; sw ; id * x86_flags_zero
 
 # --- a condition as a byte: 0 or 1, destination
 def x86.set = sw ; x86_put8

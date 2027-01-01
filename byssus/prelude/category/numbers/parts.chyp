@@ -1,0 +1,231 @@
+# A number in two parts, in any base, and the two orders in which the parts can be given. Nothing here is about a machine.
+#
+# With the base B, x is h * B + l: l is x mod B and h is x / B. So a base-B*C digit is a base-B digit and a base-C digit. A base is d + 1, where d is its
+# greatest digit, so that no base is 0 and no theorem has to ask.
+#
+# The order is a wire, c. `parts.first` is the one that is given first: the low part when c is 0, the high part when c is not. The same box takes them apart
+# again, so whatever is proved with c on a wire holds for both orders.
+import lib.category.numbers.ranges
+import lib.category.numbers.division
+
+def parts.base = nat ; succ                                             # the greatest digit d -> the base
+# --- the copies of a value in another order
+rewrite parts.turn_1_0 :
+  copy
+  = copy ; sw[1, 0] by copy_comm
+rewrite parts.turn_1_2_0 :
+  copy ; id * copy
+  = copy ; id * copy ; id * sw by copy_comm
+  = copy ; id * copy ; sw[1, 2, 0] by -copy_swap
+rewrite parts.turn_0_2_1_3 :
+  copy ; id * copy ; id * id * copy
+  = copy ; id * copy ; id * id * copy ; sw[0, 2, 1, 3] by -copy_swap
+rewrite parts.turn_1_4_0_2_3 :
+  copy ; id * copy ; id * id * copy ; id * id * id * copy
+  = copy ; id * copy ; id * id * copy ; id * sw * id ; id * id * id * copy by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * sw[2, 0, 1] * id by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * sw[3, 0, 1, 2] by copy_comm
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; sw[1, 4, 0, 2, 3] by -copy_swap
+rewrite parts.turn_0_3_1_4_2_5_6 :
+  copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * id * id * copy
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * sw * id ; id * id * id * id * id * copy by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * sw * id ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * sw * id ; id * id * id * id * id * copy by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * id * id * copy ; sw[0, 3, 1, 4, 2, 5, 6] by -copy_swap
+
+rewrite copy_parts.base :
+  parts.base ; copy
+  = copy ; parts.base * parts.base by simp(+nodefs, parts.base_def, succ_def, copy_add, whole_copy_nat, copy_n1)
+rewrite del_parts.base :
+  parts.base ; del
+  = del by simp(+nodefs, parts.base_def, succ_def, del_add, whole_del_nat, del_n1)
+def parts.join = sw[1, 2, 0] ; mul * id ; add                           # low part, high part, base -> the number
+rewrite copy_parts.join :
+  parts.join ; copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; parts.join * parts.join by simp(+nodefs, parts.join_def, copy_add, copy_mul)
+rewrite del_parts.join :
+  parts.join ; del
+  = del * del * del by simp(+nodefs, parts.join_def, del_add, del_mul)
+def parts.first = sw[0, 2, 1] ; ite                                     # order, low part, high part -> the one that is given first
+rewrite copy_parts.first :
+  parts.first ; copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; parts.first * parts.first by simp(+nodefs, parts.first_def, copy_ite)
+rewrite del_parts.first :
+  parts.first ; del
+  = del * del * del by simp(+nodefs, parts.first_def, del_ite)
+def parts.other = id * n.0 * n.1 ; ite                                  # an order -> the other one
+rewrite copy_parts.other :
+  parts.other ; copy
+  = copy ; parts.other * parts.other by simp(+nodefs, parts.other_def, copy_ite, copy_n0, copy_n1)
+rewrite del_parts.other :
+  parts.other ; del
+  = del by simp(+nodefs, parts.other_def, del_ite, del_n0, del_n1)
+
+# ------------------------------------------------------------ orders
+rewrite parts.taken :                                                   # what is put in an order and taken in the same order is as before
+  (copy ; id * copy) * copy * copy ; sw[0, 1, 3, 5, 2, 6, 4] ; id * parts.first * parts.first ; parts.first
+  = copy * copy * copy ; id * id * sw[1, 3, 0, 2] ; id * copy * id * id * id * id ; id * sw[1, 3, 2, 0] * id * id ; id * parts.first * parts.first ; ite by parts.first_def
+  = copy * copy * copy ; id * id * sw[1, 3, 0, 2] ; id * copy * id * id * id * id ; id * sw[1, 2, 3, 0] * id * id ; id * ite * parts.first ; ite by parts.first_def
+  = copy * copy * copy ; id * id * sw[1, 3, 0, 2] ; id * copy * id * id * id * id ; id * sw[1, 2, 3, 0] * sw ; id * ite * ite ; ite by parts.first_def
+  = copy * copy * copy ; id * id * sw[1, 3, 0, 2] ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * sw ; id * ite * ite ; ite by copy_comm
+  = copy * copy * copy ; id * id * id * sw[2, 1, 0] ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * ite * ite ; ite by copy_comm
+  = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * sw ; id * ite * ite ; ite by copy_comm
+  = copy * copy * copy ; sw[0, 2, 4, 1, 5, 3] ; id * id * id * ite ; copy * id * id * id ; id * ite * id ; ite by simp(+nodefs, copy_assoc)
+  = copy * copy * copy ; sw[0, 2, 4, 1, 5, 3] ; id * id * id * ite ; id * id * del * id ; ite by ite_then_then
+  = id * copy * copy ; ite * del * del by ite_else_else
+  = del * id * copy ; id * del * del by ite_same
+  = del * id * del by simp(+nodefs, copy_del_l)
+rewrite parts.first_other :                                             # the first in one order is the last in the other
+  parts.other * id * id ; parts.first
+  = id * sw ; parts.other * id * id ; ite by parts.first_def
+  = id * sw ; id * n.0 * n.1 * id * id ; ite * id * id ; ite by parts.other_def
+  = id * n.0 * n.1 * copy * copy ; id * id * sw[3, 1, 0, 4, 2] ; id * ite * ite ; ite by ite_ite
+  = id * n.1 * copy * copy ; id * sw[3, 1, 0, 4, 2] ; id * del * id * ite ; ite by ite_0
+  = id * copy * copy ; id * id * sw[2, 0, 1] ; ite * del * del by ite_1
+  = id * copy * copy ; id * sw[3, 0, 1, 2] ; parts.first * del * del by -parts.first_def
+  = sw[0, 2, 1] ; parts.first by simp(+nodefs, copy_del_l, copy_del_r)
+rewrite parts.first_mod :
+  parts.first * id ; mod
+  = id * sw * id ; ite * id ; mod by parts.first_def
+  = id * sw * id ; id * id * id * copy ; id * id * sw * id ; id * mod * mod ; ite by ite_mod
+  = id * id * id * copy ; id * id * sw[2, 0, 1] ; id * mod * mod ; parts.first by -parts.first_def
+  = id * id * id * copy ; sw[0, 1, 3, 2, 4] ; id * mod * mod ; parts.first by copy_comm
+
+# ------------------------------------------------------------ a base is not 0
+rewrite parts.base_above :
+  n.0 * parts.base ; lt
+  = n.0 * nat ; id * succ ; lt by parts.base_def
+  = del * n.1 by zero_less_succ
+rewrite parts.base_not_0 :
+  (parts.base * n.0 ; add) * n.0 ; eq
+  = n.0 * parts.base * n.0 * n.0 * n.0 * n.1 ; id * copy * id * id * id * id ; id * id * sw * id * id * id ; lt * id * lt * id * id ; id * id * ite ; ite by neither_1
+  = copy ; (n.0 * parts.base ; lt) * n.0 * ((parts.base * n.0 ; lt) * n.0 * n.1 ; ite) ; ite by simp(+nodefs, copy_parts.base)
+  = copy ; (del ; n.1) * n.0 * ((parts.base * n.0 ; lt) * n.0 * n.1 ; ite) ; ite by parts.base_above
+  = copy * n.0 * n.0 * n.0 * n.1 ; id * sw * id * id * id ; del * id * parts.base * id * id * id ; id * lt * id * id ; id * ite ; id * del by ite_1
+  = del ; n.0 by simp(+nodefs, del_lt, del_ite, del_n0, del_n1, copy_del_l, del_parts.base)
+rewrite parts.base_nat :
+  parts.base
+  = nat ; succ by parts.base_def
+  = nat * n.1 ; add by succ_def
+  = nat * n.1 ; id * nat ; add by -whole_nat_one
+  = nat * n.1 ; id * nat ; add ; nat by -nat_add
+  = nat * n.1 ; add ; nat by whole_nat_one
+rewrite parts.base_not_below :
+  parts.base * n.0 ; lt
+  = nat * n.1 * n.0 ; add * id ; nat * id ; lt by parts.base_nat
+  = n.0 * nat * n.1 ; id * add ; id * del by nat_not_less
+  = del ; n.0 by simp(+nodefs, del_add, whole_del_nat, del_n1)
+rewrite parts.bases :                                                   # the product of two bases is a base
+  parts.base * parts.base ; mul
+  = nat * parts.base ; succ * id ; mul by parts.base_def
+  = nat * parts.base ; id * copy ; mul * id ; add by succ_mul
+  = id * copy ; (nat * parts.base ; mul) * parts.base ; add by simp(+nodefs, copy_parts.base)
+  = id * copy ; (nat * ((nat * n.1 ; add) ; nat) ; mul) * parts.base ; add by parts.base_nat
+  = nat * n.1 * copy ; id * sw * id ; id * nat * id * parts.base ; id * add * id ; id * nat * id ; mul * id ; nat * id ; add by -nat_mul
+  = nat * n.1 * copy ; id * sw * id ; id * nat * id * nat ; id * add * succ ; id * nat * id ; mul * id ; nat * id ; add by parts.base_def
+  = nat * n.1 * copy ; id * sw * id ; id * nat * id * nat ; id * add * id ; id * nat * id ; mul * id ; nat * id ; add ; succ by add_succ
+  = nat * n.1 * copy ; id * sw * id ; id * nat * id * nat ; id * add * id ; id * nat * id ; mul * id ; nat * id ; add ; nat ; succ by -nat_add
+  = nat * n.1 * copy ; id * sw * id ; id * nat * id * nat ; id * add * id ; id * nat * id ; mul * id ; nat * id ; add ; parts.base by -parts.base_def
+
+# ------------------------------------------------------------ taking a number apart and joining it
+rewrite parts.low :
+  id * id * copy ; parts.join * id ; mod
+  = sw * id ; id * id * copy ; id * sw * id ; mul * id * id ; add * id ; mod by parts.join_def
+  = sw * id ; del * mod by mod_multiple
+rewrite parts.high :
+  id * id * (copy ; id * copy) ; sw[0, 2, 1, 3, 4] ; ((id * parts.base ; mod) * id * parts.base ; parts.join) * parts.base ; div
+  = sw * id ; id * id * copy ; id * id * parts.base * copy ; id * sw[2, 0, 1] * id ; id * parts.base * mod * parts.base ; mul * id * id ; add * id ; div by parts.join_def
+  = sw * id ; id * id * copy ; id * id * parts.base * copy ; id * sw * id * id ; mul * id * parts.base * parts.base ; id * mod * id ; add * id ; div by copy_swap
+  = sw * id ; id * id * copy ; id * id * parts.base * copy ; id * sw * sw ; mul * id * parts.base * parts.base ; id * mod * id ; add * id ; div by copy_comm
+  = id * id * copy ; sw[1, 2, 0, 3] ; id * parts.base * (id * parts.base ; mod) ; id * copy * id ; sw[0, 1, 3, 2] ; (mul * id ; add) * id ; div by simp(+nodefs, copy_assoc, copy_parts.base)
+  = id * id * copy ; sw[1, 2, 0, 3] ; id * parts.base * (id * parts.base ; mod) ; id * copy * id ; sw[1, 0, 3, 2] ; ((id * n.0 ; add) * n.0 ; eq) * n.0 * (id * div ; add) ; ite by div_more
+  = n.0 * n.0 * n.0 * id * id * copy ; id * id * sw[3, 0, 2, 1] * id ; id * id * parts.base * id * id * id * copy ; sw[2, 0, 1] * id * id * id * sw ; add * id * id * id * id * parts.base * parts.base ; eq * id * id * mod * id ; id * id * id * div ; id * id * add ; ite by simp(+nodefs, copy_assoc, copy_parts.base)
+  = id * id * (copy ; id * copy) ; sw[2, 1, 0, 3, 4] ; ((parts.base * n.0 ; add) * n.0 ; eq) * n.0 * (id * ((id * parts.base ; mod) * parts.base ; div) ; add) ; ite by copy_comm
+  = id * id * (copy ; id * copy) ; sw[2, 1, 0, 3, 4] ; (del ; n.0) * n.0 * (id * ((id * parts.base ; mod) * parts.base ; div) ; add) ; ite by parts.base_not_0
+  = sw * id ; n.0 * id * id * copy ; id * id * sw * id ; del * id * del * id * copy ; id * id * parts.base * parts.base ; id * mod * id ; id * div ; add by ite_0
+  = sw[1, 0, 2] ; id * (id * parts.base ; id * copy ; mod * id ; div) ; add by simp(+nodefs, del_n0, copy_del_l, copy_parts.base)
+  = sw[1, 0, 2] ; id * (id * parts.base ; del * del ; n.0) ; add by div_of_rest
+  = del * id * del ; id * n.0 ; add by simp(+nodefs, del_parts.base)
+rewrite parts.rest :
+  id * parts.base ; mod
+  = n.0 * n.0 * n.0 * copy * parts.base ; id * id * id * id * sw ; id * id * id * id * copy * id ; sw[4, 0, 1, 2, 3] * sw ; add * id * id * id * id * copy ; eq * id * id * div * id ; id * id * id * mul ; id * id * sub ; ite by mod_is
+  = copy * (copy ; id * copy) ; sw[2, 0, 1, 3, 4] ; ((parts.base * n.0 ; add) * n.0 ; eq) * n.0 * (id * ((id * parts.base ; div) * parts.base ; mul) ; sub) ; ite by simp(+nodefs, copy_parts.base)
+  = copy * (copy ; id * copy) ; sw[2, 0, 1, 3, 4] ; (del ; n.0) * n.0 * (id * ((id * parts.base ; div) * parts.base ; mul) ; sub) ; ite by parts.base_not_0
+  = n.0 * copy * copy ; sw * sw * id ; id * del * del * id * copy ; id * id * parts.base * parts.base ; id * div * id ; id * mul ; sub by ite_0
+  = copy * copy ; id * ((id * parts.base ; div) * parts.base ; mul) ; sub by simp(+nodefs, del_n0, copy_del_l)
+rewrite parts.rest2 :
+  id * (parts.base * parts.base ; mul) ; mod
+  = id * nat * n.1 * copy ; id * id * id * nat * nat ; id * id * sw * id ; id * id * add * id ; id * id * nat * id ; id * mul * id ; id * nat * id ; id * add ; id * parts.base ; mod by parts.bases
+  = copy * n.1 * nat * copy ; id * id * sw * id * id ; id * id * id * id * nat * nat ; id * id * id * sw * id ; id * id * id * add * id ; id * id * id * nat * id ; id * id * mul * id ; id * id * nat * id ; id * id * add ; id * id * copy ; id * id * parts.base * parts.base ; id * div * id ; id * mul ; sub by parts.rest
+  = copy * n.1 * n.1 * copy * copy ; id * id * sw[2, 0, 4, 1, 3] * id ; id * id * nat * id * nat * id * nat * copy ; id * id * id * sw * sw * id * id ; id * id * id * add * id * id * nat * copy ; id * id * id * id * sw[3, 0, 2, 1] * id ; id * id * id * nat * nat * id * add * nat ; id * id * mul * id * id * nat * id ; id * id * nat * id * mul * id ; id * id * add * nat * id ; id * id * parts.base * add ; id * div * parts.base ; id * mul ; sub by simp(+nodefs, copy_add, copy_mul, whole_copy_nat, copy_n1, copy_assoc)
+  = copy * n.1 * n.1 * copy * copy ; id * id * sw[2, 0, 4, 1, 3] * id ; id * id * nat * id * nat * id * nat * copy ; id * id * id * sw * id * sw * id ; id * id * id * add * id * nat * id * copy ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * nat * id * id * id * nat * nat ; id * id * id * id * id * id * sw * id ; id * id * mul * id * id * add * id ; id * id * nat * id * id * nat * id ; id * id * add * mul * id ; id * id * parts.base * nat * id ; id * div * add ; id * id * parts.base ; id * mul ; sub by copy_swap
+  = copy * copy * (copy ; id * copy) ; sw[0, 1, 2, 4, 3, 5, 6] ; id * ((id * (id * copy ; (((nat * ((nat * n.1 ; add) ; nat) ; mul) ; nat) * nat ; add) ; parts.base) ; div) * ((((nat * ((nat * n.1 ; add) ; nat) ; mul) ; nat) * nat ; add) ; parts.base) ; mul) ; sub by simp(+nodefs, copy_add, copy_mul, whole_copy_nat, copy_n1, copy_assoc)
+  = copy * copy * (copy ; id * copy) ; sw[0, 1, 2, 4, 3, 5, 6] ; id * ((id * (parts.base * parts.base ; mul) ; div) * ((((nat * ((nat * n.1 ; add) ; nat) ; mul) ; nat) * nat ; add) ; parts.base) ; mul) ; sub by -parts.bases
+  = copy * copy * copy ; id * id * id * sw * id ; id * id * parts.base * parts.base * parts.base * parts.base ; id * id * mul * mul ; id * div * id ; id * mul ; sub by -parts.bases
+rewrite parts.in_else : id
+  = n.0 * id ; del * id by -del_n0
+  = n.0 * n.0 * id ; ite by -ite_0
+rewrite parts.div_twice :
+  id * (parts.base * parts.base ; mul) ; div
+  = n.0 * n.0 * id * parts.base * parts.base ; id * id * id * mul ; id * id * div ; ite by parts.in_else
+  = id * id * copy ; sw[2, 0, 1, 3] ; (del ; n.0) * n.0 * (id * (parts.base * parts.base ; mul) ; div) ; ite by simp(+nodefs, copy_del_l)
+  = id * id * copy ; sw[2, 0, 1, 3] ; (parts.base * n.0 ; lt) * n.0 * (id * (parts.base * parts.base ; mul) ; div) ; ite by -parts.base_not_below
+  = id * parts.base * parts.base ; id * id * copy ; sw[2, 0, 1, 3] ; (id * n.0 ; lt) * n.0 * (id * mul ; div) ; ite by simp(+nodefs, copy_parts.base)
+  = id * parts.base * parts.base ; id * id * copy ; sw[2, 0, 1, 3] ; (id * n.0 ; lt) * n.0 * (div * id ; div) ; ite by -div_div
+  = id * id * copy ; sw[2, 0, 1, 3] ; (parts.base * n.0 ; lt) * n.0 * ((id * parts.base ; div) * parts.base ; div) ; ite by simp(+nodefs, copy_parts.base)
+  = id * id * copy ; sw[2, 0, 1, 3] ; (del ; n.0) * n.0 * ((id * parts.base ; div) * parts.base ; div) ; ite by parts.base_not_below
+  = id * parts.base * n.0 * copy ; div * del * del * parts.base ; div by ite_0
+  = (id * parts.base ; div) * parts.base ; div by simp(+nodefs, del_n0, copy_del_l)
+# --- an equation of sums and products
+rewrite parts.sums :
+  id * copy * id * copy * id ; sw[1, 3, 6, 4, 0, 2, 5] ; ((id * mul ; sub) * id ; mul) * (id * mul ; sub) ; add
+  = id * sw[1, 3, 0, 2] ; n.m1 * id * mul * copy * copy ; sw[3, 2, 0, 1] * sw * id ; id * mul * id * id * mul ; id * id * sw * id ; add * id * sub ; mul * id ; add by sub_is_add
+  = id * sw[1, 3, 0, 2] ; n.m1 * id * mul * copy * n.m1 * copy ; sw[3, 2, 0, 1] * sw[2, 1, 0] * id ; id * mul * id * id * id * mul ; id * id * id * id * sw ; add * id * id * mul ; id * sw * id ; mul * add ; add by sub_is_add
+  = id * id * id * sw ; id * n.m1 * copy * mul * n.m1 * copy ; sw[2, 0, 4, 1, 6, 5, 3] * id ; id * id * mul * copy * id * mul ; id * sw[2, 0, 1] * id * sw ; mul * id * mul * mul ; id * sw * id ; add * add ; add by whole_mul_over_add
+  = id * id * id * sw ; id * n.m1 * copy * mul * n.m1 * copy ; sw[2, 0, 4, 1, 6, 5, 3] * id ; id * id * mul * copy * id * mul ; id * sw[2, 0, 1] * id * sw ; mul * id * mul * mul ; add * add ; add by whole_four_sums
+  = id * id * sw * id ; id * n.m1 * copy * copy * n.m1 * mul ; sw[2, 0, 1] * id * sw * sw ; id * id * id * mul * copy * mul ; id * sw[3, 0, 2, 1] * sw ; mul * id * mul * mul ; add * add ; add by whole_add_turn
+  = id * id * sw * id ; id * n.m1 * copy * copy * n.m1 * mul ; id * sw * id * sw * sw ; id * id * id * mul * copy * mul ; id * id * sw[2, 1, 0] * sw ; id * mul * mul * mul ; add * add ; add by whole_add_turn
+  = id * id * sw * id ; id * n.m1 * copy * copy * n.m1 * mul ; id * sw * id * sw * sw ; id * id * id * mul * copy * mul ; id * id * sw[2, 1, 0] * sw ; id * mul * mul * mul ; add * id * id ; add * id ; add by -whole_add_group
+  = id * id * sw * id ; id * n.m1 * copy * copy * n.m1 * mul ; id * sw * id * sw * sw ; id * id * id * mul * copy * mul ; id * id * sw[2, 1, 0] * sw ; id * mul * mul * mul ; id * add * id ; add * id ; add by whole_add_group
+  = id * id * sw * id ; id * n.m1 * copy * n.m1 * copy * mul ; id * id * sw[1, 4, 0, 5, 2, 3] ; id * id * mul * id * mul * copy ; id * sw * id * sw * id ; id * mul * mul * mul ; id * add * id ; add * id ; add by whole_add_turn
+  = id * id * id * sw ; id * n.m1 * copy * n.m1 * mul * copy ; id * id * sw * sw[2, 1, 0] * id ; id * id * id * mul * mul * copy ; id * id * id * sw[3, 0, 1, 2] ; id * id * mul * id * mul ; id * sw * id * id ; id * mul * id * id ; id * add * id ; add * id ; add by simp(+nodefs, copy_mul, copy_assoc)
+  = id * id * id * sw ; id * n.m1 * copy * n.m1 * mul * copy ; id * id * id * id * sw[2, 1, 0] * id ; id * id * id * mul * mul * copy ; id * id * id * sw[3, 0, 1, 2] ; id * id * mul * id * mul ; id * sw * id * id ; id * mul * id * id ; id * add * id ; add * id ; add by parts.turn_1_0
+  = id * id * sw * id ; id * n.m1 * copy * n.m1 * copy * mul ; id * sw[1, 4, 0, 2, 6, 3, 5] ; id * mul * id * id * mul * copy ; id * id * id * id * sw * id ; id * mul * mul * mul ; id * add * id ; add * id ; add by parts.turn_1_2_0
+  = id * id * id * copy * id ; sw[0, 1, 3, 2, 5, 4] ; (id * (mul ; copy ; (id * n.m1 ; mul) * id ; add) ; add) * ((mul * n.m1 ; mul) * id ; mul) ; add by simp(+nodefs, copy_mul, copy_assoc)
+  = id * id * id * copy * id ; sw[0, 1, 3, 2, 5, 4] ; (id * (mul ; del ; n.0) ; add) * ((mul * n.m1 ; mul) * id ; mul) ; add by opposite
+  = id * id * id * sw ; id * n.0 * id * n.m1 * mul * copy ; id * id * id * sw[2, 1, 0] * id ; id * id * mul * mul * id ; id * sw * id * id ; id * del * id * mul ; id * add ; add by whole_add_group
+  = id * id * id * sw ; id * n.0 * id * n.m1 * mul * copy ; id * id * id * sw[2, 1, 0] * id ; id * id * mul * mul * id ; id * sw * id * id ; id * del * id * mul ; id * sw ; id * add ; add by whole_add_turn
+  = id * id * id * sw ; id * id * n.m1 * mul * copy ; id * id * sw[2, 1, 0] * id ; id * mul * mul * id ; id * del * mul ; add by product_number
+  = id * id * sw * id ; id * id * n.m1 * copy * mul ; id * id * sw * id * id ; id * mul * mul * id ; id * id * sw ; id * del * mul ; add by -regroup_mul
+  = id * id * sw * id ; id * id * n.m1 * copy * mul ; id * id * sw[1, 2, 0] * id ; id * mul * mul * id ; id * id * sw ; id * del * mul ; add by whole_mul_turn
+  = id * id * sw * id ; id * id * n.m1 * copy * mul ; id * id * sw * sw ; id * mul * id * mul ; id * id * sw ; id * del * mul ; add by regroup_mul
+  = id * n.m1 * id * id * copy * id ; id * id * id * sw * sw ; id * id * mul * id * mul ; id * sw * id * id ; id * del * id * mul ; id * sw ; id * mul ; add by -regroup_mul
+  = id * n.m1 * id * id * copy * id ; id * id * id * sw * id * id ; id * id * mul * id * mul ; id * sw * id * id ; id * del * id * mul ; id * sw ; id * mul ; add by whole_mul_turn
+  = id * id * id * copy * id ; id * id * sw * id * id ; id * mul * id * mul ; id * del * mul ; sub by -sub_is_add
+  = id * del * id * id * id ; id * (id * mul ; mul) ; sub by simp(+nodefs, del_mul, copy_del_l)
+rewrite parts.digits :                                                  # the two digits of x are what is left of x
+  copy * (copy ; id * copy) * id ; sw[0, 2, 1, 3, 5, 4] ; (id * parts.base ; mod) * ((id * parts.base ; div) * parts.base ; mod) * parts.base ; parts.join
+  = copy * copy * parts.base ; sw * id * id * id ; id * id * parts.base * copy * id ; id * sw[2, 0, 1] * sw ; id * parts.base * mod * id * parts.base ; id * id * sw * id ; div * id * id * id ; id * id * sw ; mod * id * id ; mul * id ; add by parts.join_def
+  = copy * copy * copy ; sw * id * id * id * id ; id * id * parts.base * copy * parts.base * parts.base ; id * sw[2, 0, 1] * sw * id ; id * parts.base * mod * id * parts.base * id ; div * id * id * id * id ; copy * id * id * id * id ; id * id * sw * sw ; id * div * id * id * id ; id * id * sw[1, 2, 0] ; id * mul * id * id ; sub * id * id ; mul * id ; add by parts.rest
+  = copy * copy * copy ; sw * sw[1, 2, 0] * id ; id * copy * copy * parts.base * copy * parts.base ; id * id * sw * sw * id * id * id ; id * id * parts.base * id * id * parts.base * parts.base * parts.base * id ; id * sw * sw[1, 2, 0] * id * sw ; div * id * id * id * div * id * id ; id * sw * id * sw * id ; copy * id * id * id * id * mul ; id * id * id * sw[2, 1, 0] * id ; id * div * id * id * sub ; id * mul * id * id ; sub * id * id ; mul * id ; add by parts.rest
+  = copy * copy * copy ; id * copy * parts.base * copy * parts.base * parts.base ; id * sw * id * id * id * id * id ; id * copy * div * parts.base * copy * id * id ; sw * id * sw[2, 0, 1] * id * id * id ; id * id * id * parts.base * mul * copy * id * id ; id * sw[2, 1, 0] * id * id * sw[1, 2, 0] ; div * id * sub * parts.base * id * id * parts.base ; id * id * sw * id * id * id ; id * div * id * id * id * id ; id * id * sw * id * id ; id * div * id * id * id ; id * id * sw * id ; id * mul * id * id ; id * id * sw ; sub * id * id ; mul * id ; add by simp(+nodefs, copy_div, copy_assoc, copy_parts.base)
+  = copy * copy * copy ; id * copy * parts.base * copy * parts.base * parts.base ; sw * id * id * sw * id * id ; id * id * copy * id * copy * parts.base * id * id ; id * id * sw[1, 3, 0, 2] * sw * id * id ; id * id * id * parts.base * div * id * copy * id * id ; id * sw[2, 1, 0] * sw[2, 0, 1] * sw[1, 2, 0] ; div * id * id * parts.base * mul * id * id * parts.base ; id * id * sw * id * id * id * id ; id * div * sub * id * id * id ; id * id * sw * id * id ; id * div * id * id * id ; id * id * sw[1, 2, 0] ; id * mul * id * id ; sub * id * id ; mul * id ; add by parts.turn_0_2_1_3
+  = copy * copy * copy ; id * copy * parts.base * copy * parts.base * parts.base ; sw[1, 3, 0, 2] * id * id * id * id ; div * id * copy * parts.base * copy * id * id ; id * sw[2, 0, 4, 1, 3] * sw * id ; id * id * id * parts.base * div * id * copy * id ; id * id * sw * sw[1, 2, 0] * sw ; id * div * id * id * parts.base * id * id * parts.base ; id * id * sw * id * sw * id ; id * div * id * id * id * mul ; id * id * sw[2, 1, 0] * id ; id * mul * id * sub ; sub * id * id ; mul * id ; add by parts.turn_1_4_0_2_3
+  = (copy ; id * copy) * (copy ; id * copy) * copy ; sw[0, 1, 3, 2, 4, 6, 5, 7] ; id * (id * parts.base ; div) * ((id * parts.base ; div) * parts.base ; div) * parts.base * parts.base ; id * copy * id * copy * id ; sw[1, 3, 6, 4, 0, 2, 5] ; ((id * mul ; sub) * id ; mul) * (id * mul ; sub) ; add by simp(+nodefs, copy_div, copy_assoc, copy_parts.base)
+  = (copy ; id * copy) * (copy ; id * copy) * copy ; sw[0, 1, 3, 2, 4, 6, 5, 7] ; id * (id * parts.base ; div) * ((id * parts.base ; div) * parts.base ; div) * parts.base * parts.base ; id * del * id * id * id ; id * (id * mul ; mul) ; sub by parts.sums
+  = copy * copy * copy ; id * copy * parts.base * copy * parts.base * parts.base ; id * id * sw * id * sw * id ; id * div * id * parts.base * id * parts.base * id ; id * del * id * mul * mul ; id * div * id ; id * mul ; sub by -parts.div_twice
+  = copy * copy * copy ; sw[0, 1, 2, 4, 3, 5] ; id * ((id * (parts.base * parts.base ; mul) ; div) * (parts.base * parts.base ; mul) ; mul) ; sub by simp(+nodefs, del_div, copy_del_l, del_parts.base)
+  = id * (parts.base * parts.base ; mul) ; mod by -parts.rest2
+rewrite parts.is_digit :                                                # two digits make one digit of the larger base
+  id * id * (copy ; id * copy) * copy ; sw[0, 2, 1, 5, 3, 4, 6] ; ((id * parts.base ; mod) * (id * parts.base ; mod) * parts.base ; parts.join) * (parts.base * parts.base ; mul) ; mod
+  = id * id * copy * copy ; id * sw * sw * id ; id * parts.base * id * parts.base * copy * parts.base ; mod * mod * parts.base * copy * id ; parts.join * parts.base * copy * id ; id * id * id * sw ; copy * id * parts.base * id * parts.base ; id * sw * id * id * id ; mod * div * id * id ; id * mod * id ; parts.join by -parts.digits
+  = copy * copy * copy * copy ; id * id * sw[2, 0, 4, 1, 3] * id ; id * id * parts.base * id * parts.base * id * copy * copy ; id * sw * id * id * sw * id * id * id ; mod * id * mod * parts.base * id * copy * parts.base * parts.base ; id * sw * id * sw * sw * id ; id * id * mod * parts.base * mod * copy * id ; id * id * sw * id * id * id * id ; parts.join * id * id * parts.base * copy * id ; id * parts.join * parts.base * copy * id ; id * sw * id * sw ; mod * id * parts.base * id * parts.base ; id * div * id * id ; id * mod * id ; parts.join by simp(+nodefs, copy_mod, copy_assoc, copy_parts.base, copy_parts.join)
+  = copy * copy * copy * copy ; sw * id * sw[1, 3, 0, 2] * id ; id * id * id * parts.base * parts.base * id * copy * copy ; id * id * sw * id * sw * id * id * id ; id * mod * mod * parts.base * id * copy * parts.base * parts.base ; id * id * id * id * sw * sw * id ; id * parts.join * parts.base * mod * copy * id ; id * mod * id * parts.base * copy * id ; sw * sw * id * id * id ; id * mod * id * parts.base * copy * id ; id * id * id * id * id * sw ; id * parts.join * parts.base * id * parts.base ; id * div * id * id ; id * mod * id ; parts.join by parts.turn_0_3_1_4_2_5_6
+  = copy * copy * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) * (copy ; id * copy) ; sw[0, 4, 2, 10, 5, 1, 6, 3, 11, 7, 8, 12, 9] ; ((id * parts.base ; mod) * (id * parts.base ; mod) * parts.base ; id * id * copy ; parts.join * id ; mod) * ((((id * parts.base ; mod) * (id * parts.base ; mod) * parts.base ; parts.join) * parts.base ; div) * parts.base ; mod) * parts.base ; parts.join by simp(+nodefs, copy_mod, copy_assoc, copy_parts.base, copy_parts.join)
+  = copy * copy * (copy ; id * (copy ; id * (copy ; id * (copy ; id * copy)))) * (copy ; id * copy) ; sw[0, 4, 2, 10, 5, 1, 6, 3, 11, 7, 8, 12, 9] ; ((id * parts.base ; mod) * (id * parts.base ; mod) * parts.base ; id * del * id ; mod) * ((((id * parts.base ; mod) * (id * parts.base ; mod) * parts.base ; parts.join) * parts.base ; div) * parts.base ; mod) * parts.base ; parts.join by parts.low
+  = copy * id * (copy ; id * (copy ; id * (copy ; id * copy))) * copy ; sw[0, 3, 1, 4, 2, 8, 5, 6, 9, 7] ; (id * parts.base ; id * copy ; mod * id ; mod) * ((((id * parts.base ; mod) * (id * parts.base ; mod) * parts.base ; parts.join) * parts.base ; div) * parts.base ; mod) * parts.base ; parts.join by simp(+nodefs, del_mod, copy_assoc, copy_del_l, copy_parts.base, del_parts.base)
+  = copy * id * (copy ; id * (copy ; id * (copy ; id * copy))) * copy ; sw[0, 3, 1, 4, 2, 8, 5, 6, 9, 7] ; (id * parts.base ; mod) * ((((id * parts.base ; mod) * (id * parts.base ; mod) * parts.base ; parts.join) * parts.base ; div) * parts.base ; mod) * parts.base ; parts.join by mod_twice
+  = copy * id * (copy ; id * copy) * copy ; sw[0, 3, 1, 2, 6, 4, 7, 5] ; (id * parts.base ; mod) * ((id * (id * parts.base ; mod) * id ; id * id * (copy ; id * copy) ; sw[0, 2, 1, 3, 4] ; ((id * parts.base ; mod) * id * parts.base ; parts.join) * parts.base ; div) * parts.base ; mod) * parts.base ; parts.join by simp(+nodefs, copy_assoc)
+  = copy * id * (copy ; id * copy) * copy ; sw[0, 3, 1, 2, 6, 4, 7, 5] ; (id * parts.base ; mod) * ((id * (id * parts.base ; mod) * id ; del * id * del ; id * n.0 ; add) * parts.base ; mod) * parts.base ; parts.join by parts.high
+  = copy * id * copy * copy ; id * id * sw * id * id * id ; id * del * parts.base * id * copy * parts.base * parts.base ; id * id * sw * sw[1, 2, 0] ; mod * del * mod * id * parts.base ; id * mod * id ; parts.join by mod_input
+  = id * id * copy * id ; sw[0, 2, 1, 4, 3] ; (id * parts.base ; mod) * (id * parts.base ; id * copy ; mod * id ; mod) * parts.base ; parts.join by simp(+nodefs, copy_del_l, copy_del_r, copy_parts.base)
+  = id * id * copy * id ; sw[0, 2, 1, 4, 3] ; (id * parts.base ; mod) * (id * parts.base ; mod) * parts.base ; parts.join by mod_twice

@@ -1,0 +1,65 @@
+# The rule of x86/transfer/optimize, proved: neighbouring bytes, then pairs, then halves change places is `bswapq`.
+# `and` with the bits to keep may come after the shift to the left (numbers/derived/doubled) and cutting to a word after that (and_cut), so both forms of
+# a stage are the same. Assumed: only what the four numbers are.
+import lib.x86.copying
+import lib.category.numbers.derived.doubled
+
+gen n.m71777214294589696 : 0 -> 1
+gen n.m281470681808896 : 0 -> 1
+gen n.281470681808895 : 0 -> 1
+
+# --- the numbers
+rule fact.mod_8_64 : n.8 * n.64 ; mod = n.8
+rule fact.shifted_71777214294589695 : n.64 * (n.71777214294589695 * n.8 ; shl) ; wrap = n.m71777214294589696
+rule fact.mod_16_64 : n.16 * n.64 ; mod = n.16
+rule fact.shifted_281470681808895 : n.64 * (n.281470681808895 * n.16 ; shl) ; wrap = n.m281470681808896
+
+rewrite swap.bytes_kept :
+  n.m71777214294589696 * (x86_low64 * n.8 ; x86_shl64) ; x86_and
+  = n.64 * (n.71777214294589695 * n.8 ; shl) * (x86_low64 * n.8 ; shl) ; copy * id * id ; sw[0, 2, 1, 3] ; wrap * wrap ; band by simp(+nodefs, +nobound, x86_and_def, x86_shl64_def, -fact.shifted_71777214294589695, fact.mod_8_64, dup_n.64, copy_assoc)
+  = n.64 * (n.71777214294589695 * n.8 ; shl) * (x86_low64 * n.8 ; shl) ; id * band ; wrap by simp(+nodefs, +nobound, -and_cut, copy_assoc)
+  = n.64 * n.71777214294589695 * n.1 * n.8 * x86_low64 * n.8 ; id * id * shl * shl ; id * mul * id ; id * band ; wrap by shl_is_mul
+  = n.64 * n.71777214294589695 * n.1 * n.8 * x86_low64 * n.1 * n.8 ; id * id * shl * id * shl ; id * mul * mul ; id * band ; wrap by shl_is_mul
+  = n.64 * n.71777214294589695 * n.256 * x86_low64 * n.1 * n.8 ; id * mul * id * shl ; id * id * mul ; id * band ; wrap by fact.shl_1_8
+  = n.64 * n.71777214294589695 * n.256 * x86_low64 * n.256 ; id * mul * mul ; id * band ; wrap by fact.shl_1_8
+  = n.64 * n.71777214294589695 * x86_low64 * n.256 ; id * band * id ; id * mul ; wrap by and_by_256
+  = n.64 * n.71777214294589695 * x86_low64 * n.1 * n.8 ; id * band * shl ; id * mul ; wrap by -fact.shl_1_8
+  = n.64 * n.71777214294589695 * x86_low64 * n.8 ; id * band * id ; id * shl ; wrap by -shl_is_mul
+  = n.64 * n.71777214294589695 * x86_low64 * n.8 * n.64 ; id * band * mod ; id * shl ; wrap by -fact.mod_8_64
+  = n.71777214294589695 * x86_low64 * n.8 ; x86_and * id ; x86_shl64 by simp(+nodefs, +nobound, -x86_and_def, -x86_shl64_def, copy_assoc)
+  = x86_low64 * n.71777214294589695 * n.8 ; x86_and * id ; x86_shl64 by step_and_turn
+  = id * n.71777214294589695 * n.8 ; x86_and * id ; x86_shl64 by simp(+nodefs, +nobound, step_shl_and, copy_assoc)
+rewrite swap.bytes_same :
+  copy ; (n.m71777214294589696 * (x86_low64 * n.8 ; x86_shl64) ; x86_and) * ((x86_low64 * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) ; x86_or
+  = copy * n.71777214294589695 * n.8 * n.8 * n.71777214294589695 ; id * sw * id * id * id ; x86_and * x86_shr64 * id * id ; id * sw * id ; x86_shl64 * x86_and ; bor by simp(+nodefs, +nobound, x86_or_def, swap.bytes_kept, step_shr_low, copy_assoc)
+  = n.8 * copy * n.71777214294589695 * n.71777214294589695 * n.8 ; sw[2, 0, 3, 1] * id * id ; x86_shr64 * id * x86_and * id ; x86_and * x86_shl64 ; bor by or_turn
+  = copy.crossed ; sw ; ((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or by simp(+nodefs, +nobound, -x86_or_def, copy.crossed_is, copy_assoc)
+  = copy ; ((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or by simp(+nodefs, +nobound, -x86_or_def, copy.crossed_def, copy_assoc)
+rewrite swap.pairs_kept :
+  n.m281470681808896 * (x86_low64 * n.16 ; x86_shl64) ; x86_and
+  = n.64 * (n.281470681808895 * n.16 ; shl) * (x86_low64 * n.16 ; shl) ; copy * id * id ; sw[0, 2, 1, 3] ; wrap * wrap ; band by simp(+nodefs, +nobound, x86_and_def, x86_shl64_def, fact.mod_16_64, -fact.shifted_281470681808895, dup_n.64, copy_assoc)
+  = n.64 * (n.281470681808895 * n.16 ; shl) * (x86_low64 * n.16 ; shl) ; id * band ; wrap by simp(+nodefs, +nobound, -and_cut, copy_assoc)
+  = n.64 * n.281470681808895 * n.1 * n.16 * x86_low64 * n.16 ; id * id * shl * shl ; id * mul * id ; id * band ; wrap by shl_is_mul
+  = n.64 * n.281470681808895 * n.1 * n.16 * x86_low64 * n.1 * n.16 ; id * id * shl * id * shl ; id * mul * mul ; id * band ; wrap by shl_is_mul
+  = n.64 * n.281470681808895 * n.65536 * x86_low64 * n.1 * n.16 ; id * mul * id * shl ; id * id * mul ; id * band ; wrap by fact.shl_1_16
+  = n.64 * n.281470681808895 * n.65536 * x86_low64 * n.65536 ; id * mul * mul ; id * band ; wrap by fact.shl_1_16
+  = n.64 * n.281470681808895 * x86_low64 * n.65536 ; id * band * id ; id * mul ; wrap by and_by_65536
+  = n.64 * n.281470681808895 * x86_low64 * n.1 * n.16 ; id * band * shl ; id * mul ; wrap by -fact.shl_1_16
+  = n.64 * n.281470681808895 * x86_low64 * n.16 ; id * band * id ; id * shl ; wrap by -shl_is_mul
+  = n.64 * n.281470681808895 * x86_low64 * n.16 * n.64 ; id * band * mod ; id * shl ; wrap by -fact.mod_16_64
+  = n.281470681808895 * x86_low64 * n.16 ; x86_and * id ; x86_shl64 by simp(+nodefs, +nobound, -x86_and_def, -x86_shl64_def, copy_assoc)
+  = x86_low64 * n.281470681808895 * n.16 ; x86_and * id ; x86_shl64 by step_and_turn
+  = id * n.281470681808895 * n.16 ; x86_and * id ; x86_shl64 by simp(+nodefs, +nobound, step_shl_and, copy_assoc)
+rewrite swap.pairs_same :
+  copy ; (n.m281470681808896 * (x86_low64 * n.16 ; x86_shl64) ; x86_and) * ((x86_low64 * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) ; x86_or
+  = copy * n.281470681808895 * n.16 * n.16 * n.281470681808895 ; id * sw * id * id * id ; x86_and * x86_shr64 * id * id ; id * sw * id ; x86_shl64 * x86_and ; bor by simp(+nodefs, +nobound, x86_or_def, swap.pairs_kept, step_shr_low, copy_assoc)
+  = n.16 * copy * n.281470681808895 * n.281470681808895 * n.16 ; sw[2, 0, 3, 1] * id * id ; x86_shr64 * id * x86_and * id ; x86_and * x86_shl64 ; bor by or_turn
+  = copy.crossed ; sw ; ((id * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) * ((id * n.281470681808895 ; x86_and) * n.16 ; x86_shl64) ; x86_or by simp(+nodefs, +nobound, -x86_or_def, copy.crossed_is, copy_assoc)
+  = copy ; ((id * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) * ((id * n.281470681808895 ; x86_and) * n.16 ; x86_shl64) ; x86_or by simp(+nodefs, +nobound, -x86_or_def, copy.crossed_def, copy_assoc)
+rewrite swap_bytes :
+  copy ; (n.m71777214294589696 * (x86_low64 * n.8 ; x86_shl64) ; x86_and) * ((x86_low64 * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) ; x86_or ;
+  copy ; (n.m281470681808896 * (x86_low64 * n.16 ; x86_shl64) ; x86_and) * ((x86_low64 * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) ; x86_or ;
+  id * n.32 ; x86_rol64
+  = copy ; ((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or ; copy ; (n.m281470681808896 * (x86_low64 * n.16 ; x86_shl64) ; x86_and) * ((x86_low64 * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) ; x86_or ; id * n.32 ; x86_rol64 by swap.bytes_same
+  = copy ; ((id * n.8 ; x86_shr64) * n.71777214294589695 ; x86_and) * ((id * n.71777214294589695 ; x86_and) * n.8 ; x86_shl64) ; x86_or ; copy ; ((id * n.16 ; x86_shr64) * n.281470681808895 ; x86_and) * ((id * n.281470681808895 ; x86_and) * n.16 ; x86_shl64) ; x86_or ; id * n.32 ; x86_rol64 by swap.pairs_same
+  = x86_bswap64 by -x86_bswap64_def

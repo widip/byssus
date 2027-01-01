@@ -21,7 +21,7 @@ A program can be a normal command line tool. [`todo.chyp`](examples/native/todo.
     $ examples/native/build/todo
     1. buy some bread
 
-[`echo.chyp`](examples/native/echo.chyp) is small enough to show here. It writes every line that it reads, in 186 instructions:
+[`echo.chyp`](examples/native/echo.chyp) is small enough to show here. It writes every line that it reads, in 184 instructions:
 
     def echo = read.line ; copy * id ; (id * n.0 ; lt) * quote.echo.end * quote.echo.line * cons ; branch
     def echo.line = unpair ; copy * id ; id * (n.1 * read.room * id * id ; write) ; (id * n.4095 ; lt) * quote.echo.newline * quote.same * id ; branch ; echo
@@ -53,7 +53,7 @@ searches that we timed on the Linux sources it was faster than ripgrep: numbers 
 
 Other examples: a [small web server](examples/native/serve.chyp),
 [questions to a SQLite database](examples/native/query.chyp), and
-[a translator from a small part of Python](examples/from-python).
+[a small part of Python](examples/from-python), which `byssus run` and `byssus compile` take as it is.
 
 byssus doesn't try to bring a library for everything. Its own library is for what can be stated, and in part proved, about
 diagrams: laws, loops, arrays, instructions. For the rest, a program calls what is installed: a box `clib.sqlite3.sqlite3_open` is a
@@ -88,7 +88,7 @@ writes a page with one diagram for each step. `--in` draws it in one of Peter Se
 
 ## One file, without Python
 
-    mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.0.0/byssus-linux-x86_64
+    mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.1.0/byssus-linux-x86_64
     chmod +x ~/.local/bin/byssus && ~/.local/bin/byssus
 
 `byssus` is also one native program of about 3.0 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
@@ -106,7 +106,7 @@ A program that looks inside another one, with `body` or `fst`, may see it writte
 ## Make the same files again
 
 Every file of a release has its SHA-256 in `SHA256SUMS`, and `python tools/release.py --check SHA256SUMS` in a clone of the tag makes the source archive, the package
-and the searcher again and compares. It leaves out two files: the long proofs, which a search found and Chyp checks, and the native `byssus`, which takes about an hour to build.
+and the searcher again and compares. It leaves out two files: the long proofs, which a search found and Chyp checks, and the native `byssus`, which takes about ten minutes to build on four processors, and 8 GB of memory.
 
 ## What byssus does
 
@@ -173,8 +173,6 @@ with a number beyond 32 bits, and work shared over the cores could give a wrong 
 Erasing a program that never ends is enough to prove 0 = 1, so `byssus check` refuses that unless it can see that the program ends:
 [`examples/unsound`](examples/unsound/zero_is_one.chyp). A way to 0 = 1 that `check` accepts is a bug, and we want to know.
 
-**1.0.0 has several such bugs.** It takes some programs to end that never do, and then accepts a proof of 0 = 1. So don't take its answer as enough for a proof with programs that call themselves or run others. We are repairing that for 1.1.0.
-
 **The library's laws need that refusal.** With Chyp alone, x = y follows from them: [`x_is_y.chyp`](examples/unsound/x_is_y.chyp) proves it, through `run_ite`, a law about running one of two programs. Chyp accepts
 that file and `byssus check` refuses it. So a proof from these laws needs both: every step right, and no step that erases a program that may not end.
 
@@ -187,10 +185,10 @@ You need Python, git and this repository. byssus doesn't have to be installed: t
     git clone https://github.com/akissinger/chyp /tmp/chyp
     PYTHONPATH=/tmp/chyp python tools/upstream_check.py examples/*/*_proof.chyp examples/linux/*_run.chyp
 
-Chyp accepts every step of the 15 files. It takes a few minutes on 4 cores. The script lets Chyp read each file once and hands the result to all that import it; Chyp judges every step. With `--every-import`
+Chyp accepts every step of the 16 files. It takes a few minutes on 4 cores. The script lets Chyp read each file once and hands the result to all that import it; Chyp judges every step. With `--every-import`
 Chyp reads the imports itself, again for each one, which takes about 40 minutes. For each file it says what is proved and how many rules that takes on trust. `--rules` prints them,
 and they are for you to judge: a proof is as good as its rules. Chyp doesn't look for steps that erase a program that may not end, and the library's laws need that (see above), so give the files to
-`byssus check` too. It accepts 14 of the 15. It refuses `examples/from-python/isomorphism_proof.chyp`, which erases programs that it can't see end: that they do is assumed there. A rule such as `power5_spec` only gives a name to what the proof is about.
+`byssus check` too. It accepts 15 of the 16. It refuses `examples/from-python/isomorphism_proof.chyp`, which erases programs that it can't see end: that they do is assumed there. A rule such as `power5_spec` only gives a name to what the proof is about.
 
 The [script](tools/upstream_check.py) is ours, and short enough to read. Chyp judges the steps. The script gives it the imported files too,
 because Chyp uses their results without checking them, and it refuses a proof that isn't about the definitions in the `.chyp` file beside it.
@@ -224,8 +222,8 @@ Most of the code was written by an AI, Claude, directed by a person.
 
 ## The theorems
 
-[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 204 theories and 4,958 theorems about logic, relations, programs,
-programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. 74 known theorems and one conjecture, Goldbach's, are [granted](theorems/granted): assumed, each with its source, and not proved by us. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it.
+[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 217 theories and 5,440 theorems about logic, relations, programs,
+programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. 79 known theorems and one conjecture, Goldbach's, are [granted](theorems/granted): assumed, each with its source, and not proved by us. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it. One of the known theorems, that a whole number is known by its binary digits, is in byssus's own library too: two laws about turning bytes round rest on it.
 
 ## The name
 

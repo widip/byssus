@@ -1,0 +1,89 @@
+# The rules of x86/flags/pick_checked.chyp that say what the opposite of a test is, proved, and that a check of a value against itself is no check.
+# The names and the statements are the same (tests/test_flags.py compares them). A file of its own, because `compile` reads the other one each time.
+import lib.x86.shift.pick_checked
+import lib.x86.flags.laws
+import lib.x86.arithmetic.never
+import lib.machine.common_laws
+
+# ------------------------------------------------------------ "is the answer of this test 0?" is the opposite test
+rewrite asked.set : eq * n.0 ; x86.set
+  = eq * n.0 ; sw ; x86_put8 by x86.set_def
+  = (eq * n.2 ; mod) * n.0 ; sw ; x86_put8 by -eq_mod_2
+  = n.0 * (eq * n.2 ; mod) ; copy * id ; (id * (id * n.256 ; mod) ; sub) * (id * n.256 ; mod) ; add by x86_put8_def
+  = (n.0 * (n.0 * n.256 ; mod) ; sub) * ((eq * n.2 ; mod) * n.256 ; mod) ; add by simp(+nodefs, copy_n0)
+  = (eq * n.2 ; mod) * n.256 ; mod by set_low
+  = eq * n.2 ; mod by bit_plain
+  = eq by eq_mod_2
+rewrite asked.low : eq ; x86_low64
+  = (eq * n.256 ; mod) ; x86_low64 by -plain_eq8
+  = n.64 * (eq * n.256 ; mod) ; wrap by x86_low64_def
+  = eq * n.256 ; mod by plain_fits_8_64
+  = eq by plain_eq8
+rewrite asked.low_0 : n.0 ; x86_low64
+  = n.0 * n.1 ; eq ; x86_low64 by -fact.eq_0_1
+  = n.0 * n.1 ; eq by asked.low
+  = n.0 by fact.eq_0_1
+rewrite asked.no : eq * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e
+  = eq * n.0 ; sw ; x86.cmpq ; x86.if_e by asked.set
+  = eq * n.0 ; x86_flags_sub64 ; x86_if_e by simp(+nodefs, x86.cmpq_def, x86.if_e_def)
+  = eq * n.0 ; x86_low64 * x86_low64 ; x86_equal by after_sub_e64
+  = eq * (n.0 ; x86_low64) ; x86_equal by asked.low
+  = eq * n.0 ; x86_equal by asked.low_0
+  = eq ; x86_not by simp(+nodefs, x86_equal_def, x86_not_def)
+rewrite asked.no_no : eq ; x86_not ; x86_not
+  = eq * n.0 * n.0 ; eq * id ; eq by simp(+nodefs, x86_not_def)
+  = eq by equal_twice_not
+rewrite asked.not_set : eq ; x86_not ; id * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e
+  = (eq * n.0 ; eq) * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e by simp(+nodefs, x86_not_def)
+  = eq * n.0 ; eq ; x86_not by asked.no
+  = eq ; x86_not ; x86_not by simp(+nodefs, x86_not_def)
+  = eq by asked.no_no
+rewrite asked.equal : x86.cmpq ; x86.if_e
+  = sw ; x86_flags_sub64 ; x86_if_e by simp(+nodefs, x86.cmpq_def, x86.if_e_def)
+  = sw ; x86_low64 * x86_low64 ; x86_equal by after_sub_e64
+  = sw ; x86_low64 * x86_low64 ; eq by x86_equal_def
+rewrite asked.not_equal : x86.cmpq ; x86.if_ne
+  = sw ; x86_flags_sub64 ; x86_if_ne by simp(+nodefs, x86.cmpq_def, x86.if_ne_def)
+  = sw ; x86_low64 * x86_low64 ; x86_equal ; x86_not by after_sub_ne64
+  = sw ; x86_low64 * x86_low64 ; eq ; x86_not by x86_equal_def
+rewrite asked.less : x86.if_l
+  = copy ; ask.minus * ask.over ; eq * n.0 ; eq by simp(+nodefs, x86.if_l_def, x86_if_l_def, ask.less_def, flag.changed_def)
+rewrite pick_no_e : x86.cmpq ; x86.if_e * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e
+  = sw ; x86_low64 * x86_low64 ; eq * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e by asked.equal
+  = sw ; x86_low64 * x86_low64 ; eq ; x86_not by asked.no
+  = x86.cmpq ; x86.if_ne by -asked.not_equal
+rewrite pick_no_ne : x86.cmpq ; x86.if_ne * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e
+  = sw ; x86_low64 * x86_low64 ; eq ; x86_not ; id * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e by asked.not_equal
+  = sw ; x86_low64 * x86_low64 ; eq by asked.not_set
+  = x86.cmpq ; x86.if_e by -asked.equal
+rewrite pick_no_l : x86.if_l * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e
+  = copy ; ask.minus * ask.over ; eq * n.0 ; eq * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e by asked.less
+  = copy ; ask.minus * ask.over ; eq * n.0 ; eq ; x86_not by asked.no
+  = x86.if_ge by simp(+nodefs, x86.if_ge_def, x86_if_ge_def, ask.less_def, flag.changed_def)
+rewrite pick_no_ge : x86.if_ge * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e
+  = copy ; ask.minus * ask.over ; eq * n.0 ; eq ; x86_not ; id * n.0 ; x86.set ; id * n.0 ; sw ; x86.cmpq ; x86.if_e by simp(+nodefs, x86.if_ge_def, x86_if_ge_def, ask.less_def, flag.changed_def)
+  = copy ; ask.minus * ask.over ; eq * n.0 ; eq by asked.not_set
+  = x86.if_l by -asked.less
+
+# ------------------------------------------------------------ the two numbers in the other order
+rewrite turn_ne : sw ; x86.cmpq ; x86.if_ne
+  = x86_low64 * x86_low64 ; eq ; x86_not by asked.not_equal
+  = sw ; x86_low64 * x86_low64 ; eq ; x86_not by eq_turn
+  = x86.cmpq ; x86.if_ne by -asked.not_equal
+rewrite turn_ge : sw ; x86.cmpq ; x86.if_ge
+  = x86_flags_sub64 ; x86_if_ge by simp(+nodefs, x86.cmpq_def, x86.if_ge_def)
+  = x86_low64 * x86_low64 ; x86_less ; x86_not by after_sub_ge64
+  = sw ; x86_flags_sub64 ; x86_if_le by -after_sub_le64
+  = x86.cmpq ; x86.if_le by simp(+nodefs, x86.cmpq_def, x86.if_le_def)
+
+# ------------------------------------------------------------ a value is the same as itself
+rule del_quote.not.equal : quote.not.equal ; del = id0
+rewrite pick_same : copy ; must.equal
+  = copy ; copy * id ; id * eq ; sw ; id * quote.same * quote.not.equal * id ; branch by must.equal_def
+  = copy ; id * (copy ; eq) ; sw ; id * quote.same * quote.not.equal * id ; branch by copy_assoc
+  = copy ; id * (del ; n.1) ; sw ; id * quote.same * quote.not.equal * id ; branch by eq_same
+  = n.1 * quote.same * quote.not.equal * id ; branch by simp(+nodefs, copy_del_r)
+  = quote.same * quote.not.equal * id ; id * del * id ; run by branch_1
+  = quote.same * id ; run by simp(+nodefs, del_quote.not.equal)
+  = same by run_quote.same
+  = id by same_def

@@ -4,11 +4,11 @@
     python translate.py FILE.chyp NAME            Chyp -> Python, one definition and all that it uses
 Both check that the way back gives the same program."""
 import os, sys
-here = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [here, os.path.join(here, 'python')]
-import front
+here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 from close import close, with_supercompiler
-from letters import letters, text
 from byssus.loader import load
+from byssus.python import front
+from byssus.python.letters import letters, text
 from byssus.runtime import Runtime, _eq, deeply
 
 

@@ -9,14 +9,13 @@ import signal
 import sys
 from pathlib import Path
 
-FOLDER = Path(__file__).parents[1] / 'examples' / 'from-python'
-sys.path[:0] = [str(FOLDER), str(FOLDER / 'python')]
-import front  # noqa: E402
-import translator as T  # noqa: E402
-from letters import letters, text  # noqa: E402
+from byssus.loader import load
+from byssus.python import front, translator as T
+from byssus.python.letters import letters, text
+from byssus.runtime import Runtime, _poke
 
-from byssus.loader import load  # noqa: E402
-from byssus.runtime import Runtime, _poke  # noqa: E402
+FOLDER = Path(__file__).parents[1] / 'examples' / 'from-python'
+sys.path[:0] = [str(FOLDER), str(FOLDER / 'python')]          # make.py, and letters.py for programs in small Python
 
 
 class Late(Exception):

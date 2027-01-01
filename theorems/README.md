@@ -163,6 +163,14 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `primes/residues` | squares modulo a prime p: a^((p - 1) / 2) is 1 or -1, and Pepin's test in full: 2^(2 k) + 1 is prime exactly if it divides 3^(2^(2 k - 1)) + 1 | 377 |
 | `primes/lucas_test` | Lucas's primality test: n is prime if a^(n - 1) is 1 modulo n, and a^((n - 1) / p) isn't for any prime p that divides n - 1 | 373 |
 | `primes/spread` | a prime of any number of bits; for any q a prime p with q dividing p - 1, so that a^((p - 1) / q) to the power q is 1 modulo p; the product of the primes up to n divides that up to n + k | 79 |
+| `primes/certificates` | certificates of primality (Pratt): a program that takes a number a and a list of primes, and what it gives is always a prime | 160 |
+| `primes/has_certificate` | every odd prime has a certificate: a primitive root, and the primes whose product is p - 1 | 313 |
+| `primes/counting` | the number of primes up to n: if it is k, (k + 1)! is at most their product and less than 4^n. Chebyshev's lower bound, 2^n is at most (n + 1) n^k, is granted | 196 |
+| `primes/reciprocals` | the sum of 1/p over the primes up to n grows without bound: for every c there is a number from which on it is at least c | 123 |
+| `primes/in_real_numbers` | the same two with fractions and logarithms, as the books write them: 1 + the sum of 1/p gets above every number, and n log 2 + log n is at most log(n + 1) + (pi(n) + 1) log n | 128 |
+| `primes/limits` | the sum of 1/p has no bound, said as a limit: 1/(1 + the sum up to n) goes to 0 | 39 |
+| `primes/sieve` | what is left of the numbers 1 to P when the multiples of every prime up to n are crossed out, for the product P of these primes | 136 |
+| `primes/mertens` | the sum of 1/p grows like log log n: where it gets to a number c, and at most one number in log n is left by the sieve | 304 |
 | `lenses/laws` | reading a part of a whole, and replacing it: what follows from three laws | 30 |
 | `lenses/fitted` | lenses that give back what was put, cut to size, and running a program on the part | 38 |
 | `lenses/inside` | a lens inside a lens is a lens | 45 |
@@ -171,6 +179,8 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `numbers/sizes` | numbers cut to N bits, for any N, with a sign and without. Two's complement is a definition here, and its laws are theorems about remainders | 127 |
 | `numbers/division` | three laws about remainders, from known theorems about whole numbers | 23 |
 | `numbers/reals` | the real numbers, with fractions, exp and log. That they exist is granted, and their laws as a field come from `core/fields` | 180 |
+| `numbers/limits` | limits of sequences of real numbers, as one equation: a sequence has one limit only, the limit of a sum is the sum of the limits, and 1/n goes to 0 | 421 |
+| `numbers/limits_of_products` | the limit of a product is the product of the limits | 370 |
 | `numbers/digits` | the rule from school: a number and the sum of its digits leave the same rest divided by 3 or 9. For any number of digits, in any base b, and any d that divides b - 1 | 119 |
 | `numbers/cuts` | 175 rules of byssus about numbers cut to 8, 16, 32 and 64 bits, from `numbers/sizes` and four laws about "and" of bits, from which "or" and "exclusive or" are defined | 531 |
 | `lenses/processor` | memory, registers and arrays of byssus are lenses: 50 of its rules follow | 173 |
@@ -186,6 +196,14 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `computability/truths`, `computability/halting`, `computability/rice` | no program tells which programs end (Turing), nor any other thing about what programs do (Rice) | 130 |
 | `computability/substitutions` | a program for substitutions does what composing them does | 134 |
 | `categories/terms`, `categories/arrows`, `categories/terms_are_arrows`, `categories/arrows_are_terms`, `categories/there_and_back_terms`, `categories/there_and_back_arrows` | see Categories below | 224 |
+| `languages/two` | any two programming languages are isomorphic, if each can be translated into the other and the original can be read back | 91 |
+| `languages/third` | languages that are translated into one in the middle are translated into each other | 17 |
+| `languages/specializers` | a specializer for one language gives one for every language | 20 |
+
+In `languages/` a language is a value on a wire, so one theorem holds for all of them, and Chyp, Python or an assembly are values that can be put there. It is
+section 8.3.3 of "Programs as Diagrams". Given are two translations that keep the original inside, that every program ends, and that walking back from
+translation to original ends too. Whether a real translator does this is another question, which these files don't answer.
+`tests/test_languages.py` tries axioms and theorems on three small languages.
 
 The theorems about sets are short because the work is in theories that are not about sets. In `relations/inside` the notion is an adjunction
 (`inside_use` and `inside_make`): before it, the prover did not find in 40 seconds that "is a subset of" is transitive; with it, 10 steps.
@@ -207,7 +225,8 @@ such a box gives for a K that isn't one, so that no law is false, and `tests/tes
 `core/functions` reads a value as a function in some way V, `value.at(V, F, X)`, because one value may be read in more than one: a sequence at a number, an array at a place. Its head names a law that must
 not be added, that every operation goes value by value: with it all values would be the same. Sequences and arrays are tables, read with
 `entry.at`, and there is no "one after another" for them: a sequence that is a value in a sequence could then be read at itself, and from Cantor's diagonal all values would
-be the same.
+be the same. `tools/what_kind.py` says what kind of thing each wire of these theories carries (a number, a sequence, an operation, a map ...) and that every step of every
+proof keeps the kinds, so no proof rests on a sequence that is read at itself.
 
 The definitions follow those of mathlib (Apache 2.0). Which ones come first was read from a published graph of what depends on what in mathlib:
 X. Li et al., The Network Structure of Mathlib, arXiv 2604.24797, for mathlib of 2 February 2026. In its ranking by PageRank (table 18) the first are categories, then orders.
@@ -474,7 +493,7 @@ find x and y in the pairs of 4 sets. The axiom of pairs itself needs infinitely 
   and "there is no" is about `not` and `all`. That is why sets start from relations here (Tarski and Givant, 1987).
 - **For every property**, as in replacement or induction: no. Each use is a rule of its own, and `check.py` lists it.
 
-A theory chooses its own foundation. Here a wire is a value in `algebra/`, `arrays/`, `numbers/`, `lenses/`, `mirror/`, `computer/` and `worlds/`, a program in `computability/`, a term or an arrow in `categories/`, and a relation in `relations/`, `programs/`, `terms/` and `sets/`. Rules of one are
+A theory chooses its own foundation. Here a wire is a value in `algebra/`, `arrays/`, `numbers/`, `lenses/`, `mirror/`, `computer/` and `worlds/`, a program in `computability/`, a program or a language in `languages/`, a term or an arrow in `categories/`, and a relation in `relations/`, `programs/`, `terms/` and `sets/`. Rules of one are
 not true in the others, so theories that mix them need a proof that they may.
 
 ## Known theorems
@@ -514,6 +533,10 @@ definition with the program that byssus runs, on random terms.
 | `granted/wilson` | the test of `primes/wilson` |
 | `granted/totient_bound` | Lucas's test (`primes/lucas_test`) |
 | `granted/bertrand` (Chebyshev), `granted/dirichlet` (Dirichlet), `granted/primorial` | how primes are spread (`primes/spread`) |
+| `granted/primitive_root` (Gauss), `granted/prime_list` | every prime has a certificate (`primes/has_certificate`) |
+| `granted/greatest`, `granted/prime_count` (Chebyshev) | "at most" as an equation, and how many primes there are up to n (`primes/counting`) |
+| `granted/prime_reciprocals` (Euler) | the sum of 1/p grows without bound (`primes/reciprocals`) |
+| `granted/mertens` (1874) | how fast the sum of 1/p grows (`primes/mertens`) |
 | `granted/euler_criterion`, `granted/quadratic_reciprocity` (Gauss, 1801) | Pepin's test, the half that says "is not prime" (`primes/residues`) |
 | `granted/order`, `granted/prime_power` | the order of a number where -1 is one of its powers (`primes/minus_one`) |
 | `granted/bezout` (Bezout, 1779) | gcd(2^a - 1, 2^b - 1) = 2^gcd(a, b) - 1 (`numbers/powers`). Our own proof, from division with remainder, is in `known/` of the proofs download |
@@ -581,7 +604,9 @@ one theorem of `says.chyp` and prints it, with `python tools/from_twee.py TWEE s
 values are equal by what a theory assumes: run it on every new theory. It can find a contradiction, and can't show that there is none.
 `tools/collapse_relations.py` asks the same with the laws about relations too, as first-order logic, and also whether two constants are equal, or a relation holds of everything. And it asks whether an example follows that
 is false in the world that we mean (`tests/examples/`): most wrong laws contradict nothing, but they give a wrong example. So write examples for a new theory, true and false ones. `tools/small_worlds.py` looks for a world with a few
-things of each kind where all laws of a theory are true. That does show that there is no contradiction. `tools/endless.py` says for which theories this can't be, as each world has endlessly many things. The tests and `collapse.py` read the laws from the Chyp files, as terms (`tools/theories.py`),
+things of each kind where all laws of a theory are true. That does show that there is no contradiction. `tools/endless.py` says for which theories this can't be, as each world has endlessly many things.
+For the laws about numbers there is a second judge: `tools/in_lean.py` writes each assumed law and granted theorem of `numbers/`, `primes/` and `mersenne/` in Lean, where they are proved with mathlib, real numbers and limits too, apart
+from five results that mathlib doesn't have. So nothing false follows from them, unless Lean has a contradiction itself ([lean/](lean/README.md)). Our library doesn't need Lean. The tests and `collapse.py` read the laws from the Chyp files, as terms (`tools/theories.py`),
 so what the tests try on real numbers, sets and programs is what Chyp was given. `tools/split.py` makes a theory out of one file with everything in it,
 `tools/shorten.py` shortens a proof of which most steps only copy and reorder,
 and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two sides differ in the order of the copies of some wires, it goes through a diagram with marked copies:
@@ -589,7 +614,7 @@ and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two side
 
 ## What is missing
 
-- **Size.** 204 theories and 4,958 theorems, with 20,284 steps and 75 granted theorems. mathlib's page says 301,380 theorems.
+- **Size.** 217 theories and 5,440 theorems, with 22,602 steps and 80 granted theorems. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.

@@ -1,0 +1,650 @@
+import Mathlib.NumberTheory.Chebyshev
+import Mathlib.Data.Nat.Choose.Factorization
+import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+import Mathlib.Analysis.Complex.ExponentialBounds
+import Mathlib.Tactic
+set_option maxRecDepth 100000
+open Finset Real
+namespace Mertens
+
+def P (n : ℕ) : Finset ℕ := (range (n + 1)).filter Nat.Prime
+noncomputable def S (n : ℕ) : ℝ := ∑ p ∈ P n, 1 / (p : ℝ)
+noncomputable def A (n : ℕ) : ℝ := ∑ p ∈ P n, log p / p
+noncomputable def D (n : ℕ) : ℝ := ∑ p ∈ P n, log p / (p * (p - 1))
+
+theorem mem_P {n p : ℕ} : p ∈ P n ↔ p ≤ n ∧ p.Prime := by simp [P, Nat.lt_succ_iff]
+
+theorem sum_next (f : ℕ → ℝ) (n : ℕ) : ∑ p ∈ P (n + 1), f p = ∑ p ∈ P n, f p + if (n + 1).Prime then f (n + 1) else 0 := by
+  unfold P; rw [sum_filter, sum_range_succ, ← sum_filter]
+
+theorem log_fact (n : ℕ) : log (n.factorial) = ∑ p ∈ P n, (n.factorial.factorization p : ℝ) * log p := by
+  rw [Real.log_nat_eq_sum_factorization, Finsupp.sum_of_support_subset]
+  · intro p hp
+    have := Nat.support_factorization n.factorial ▸ hp
+    rw [mem_P]
+    have h := Nat.mem_primeFactors.1 this
+    exact ⟨(h.1.dvd_factorial).1 h.2.1, h.1⟩
+  · simp
+
+/-- what Legendre's formula gives from above: n log n - n ≤ n (A + D) -/
+theorem low_A {n : ℕ} (hn : 1 ≤ n) : log n - 1 ≤ A n + D n := by
+  have n0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have h1 : (n : ℝ) * log n - n ≤ log (n.factorial) := by
+    have h := Real.pow_div_factorial_le_exp (x := (n : ℝ)) n0.le n
+    have f0 : (0 : ℝ) < n.factorial := by exact_mod_cast n.factorial_pos
+    have := Real.log_le_log (by positivity) h
+    rw [Real.log_exp, Real.log_div (by positivity) (by positivity), Real.log_pow] at this
+    linarith
+  have h2 : log (n.factorial) ≤ n * (A n + D n) := by
+    rw [log_fact, A, D, ← sum_add_distrib, mul_sum]
+    apply sum_le_sum; intro p hp
+    have pp := (mem_P.1 hp).2
+    have p1 : (1 : ℝ) < p := by exact_mod_cast pp.one_lt
+    have l0 : 0 ≤ log p := Real.log_nonneg p1.le
+    have e : (log p / p + log p / (p * (p - 1)) : ℝ) = log p / (p - 1) := by
+      have : (p : ℝ) - 1 ≠ 0 := by linarith
+      field_simp; ring
+    rw [e]
+    have := Nat.factorization_factorial_le_div_pred pp n
+    have q : ((n.factorial.factorization p : ℕ) : ℝ) ≤ n / (p - 1) := by
+      refine (Nat.cast_le.2 this).trans ?_
+      have := @Nat.cast_div_le ℝ _ _ _ n (p - 1)
+      rwa [Nat.cast_sub pp.one_lt.le, Nat.cast_one] at this
+    calc _ ≤ (n / (p - 1) : ℝ) * log p := mul_le_mul_of_nonneg_right q l0
+      _ = _ := by ring
+  have : (n : ℝ) * (log n - 1) ≤ n * (A n + D n) := by linarith
+  exact le_of_mul_le_mul_left this n0
+
+/-- and from below, with Chebyshev's bound for theta -/
+theorem high_A {n : ℕ} (hn : 1 ≤ n) : A n ≤ log n + log 4 := by
+  have n0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have h1 : log (n.factorial) ≤ n * log n := by
+    rw [← Real.log_pow]
+    exact Real.log_le_log (by exact_mod_cast n.factorial_pos) (by exact_mod_cast n.factorial_le_pow)
+  have h2 : n * A n - Chebyshev.theta n ≤ log (n.factorial) := by
+    have t : Chebyshev.theta n = ∑ p ∈ P n, log p := by rw [Chebyshev.theta_eq_sum_primesLE_log]; rfl
+    rw [log_fact, A, t, mul_sum, ← sum_sub_distrib]
+    apply sum_le_sum; intro p hp
+    have pp := (mem_P.1 hp).2
+    have p1 : (1 : ℝ) < p := by exact_mod_cast pp.one_lt
+    have l0 : 0 ≤ log p := Real.log_nonneg p1.le
+    have q : (n / p : ℕ) ≤ n.factorial.factorization p := by
+      rw [Nat.factorization_factorial pp (b := Nat.log p n + 2) (by omega)]
+      have := single_le_sum (f := fun i => n / p ^ i) (s := Ico 1 (Nat.log p n + 2)) (fun _ _ => Nat.zero_le _) (mem_Ico.2 ⟨le_refl 1, by omega⟩)
+      simpa using this
+    have q' : (n / p : ℝ) - 1 ≤ (n.factorial.factorization p : ℝ) := by
+      refine le_trans ?_ (Nat.cast_le.2 q)
+      have := Nat.lt_div_mul_add (a := n) pp.pos
+      have h : (n : ℝ) < (n / p : ℕ) * p + p := by exact_mod_cast this
+      have : (n : ℝ) / p < (n / p : ℕ) + 1 := by rw [div_lt_iff₀ (by linarith)]; linarith
+      linarith
+    calc _ = ((n / p : ℝ) - 1) * log p := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_right q' l0
+  have h3 := Chebyshev.theta_le_log4_mul_x n0.le
+  have : (n : ℝ) * A n ≤ n * (log n + log 4) := by linarith
+  exact le_of_mul_le_mul_left this n0
+
+/-- the sum of log k / (k (k - 1)) from K on, by telescoping -/
+theorem D_step {n : ℕ} (hn : 1 ≤ n) : D (n + 1) + (log (n + 2) + 1) / (n + 1) ≤ D n + (log (n + 1) + 1) / n := by
+  have n0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have key : log (n + 1) / ((n + 1) * n) + (log (n + 2) + 1) / (n + 1) ≤ (log (n + 1) + 1) / n := by
+    have h : log (n + 2) - log (n + 1) ≤ 1 / (n + 1) := by
+      rw [← Real.log_div (by positivity) (by positivity)]
+      refine (Real.log_le_sub_one_of_pos (by positivity)).trans (le_of_eq ?_)
+      field_simp; ring
+    have h' : (log (n + 2) - log (n + 1)) * n ≤ 1 := by
+      calc _ ≤ 1 / ((n : ℝ) + 1) * n := mul_le_mul_of_nonneg_right h n0.le
+        _ ≤ 1 := by rw [div_mul_eq_mul_div, div_le_one (by positivity)]; linarith
+    rw [div_add_div _ _ (by positivity) (by positivity), div_le_div_iff₀ (by positivity) (by positivity)]
+    have : 0 ≤ (1 - (log (n + 2) - log (n + 1)) * n) * (n * (n + 1) * (n + 1)) := mul_nonneg (by linarith) (by positivity)
+    nlinarith
+  have l0 : 0 ≤ log ((n : ℝ) + 1) / ((n + 1) * n) := div_nonneg (Real.log_nonneg (by linarith)) (by positivity)
+  unfold D; rw [sum_next]
+  split_ifs
+  · push_cast; simp only [add_sub_cancel_right]; linarith
+  · linarith
+
+theorem D_le {n : ℕ} (hn : 4 ≤ n) : D n + (log (n + 1) + 1) / n ≤ D 4 + (log 5 + 1) / 4 := by
+  induction n, hn using Nat.le_induction with
+  | base => norm_num
+  | succ n hn ih => refine le_trans ?_ ih; have := D_step (n := n) (by omega); push_cast; rw [show (n : ℝ) + 1 + 1 = n + 2 by ring]; exact this
+
+theorem T_step {n : ℕ} (hn : 2 ≤ n) : S (n + 1) - A (n + 1) / log (n + 1) = S n - A n / log n + A n * (1 / log n - 1 / log (n + 1)) := by
+  have l : 0 < log ((n : ℝ) + 1) := Real.log_pos (by have : (2 : ℝ) ≤ n := by exact_mod_cast hn
+                                                     linarith)
+  unfold S A; rw [sum_next, sum_next]
+  split_ifs
+  · push_cast; field_simp; ring
+  · ring
+
+theorem loglog_low {x y : ℝ} (hx : 0 < x) (hy : 0 < y) : log y - log x ≤ y / x - 1 := by
+  rw [← Real.log_div hy.ne' hx.ne']; exact Real.log_le_sub_one_of_pos (by positivity)
+
+/-- from a place N on, the lower half, if A n ≥ log (n + 1) + a from there on -/
+theorem low_from (N : ℕ) (hN : 2 ≤ N) (a : ℝ) (ha : ∀ n, N ≤ n → log (n + 1) + a ≤ A n) {n : ℕ} (hn : N ≤ n) :
+    log (log n) + (S N - A N / log N - log (log N) + 1 + a / log N) ≤ S n := by
+  have pos : ∀ m : ℕ, N ≤ m → 0 < log (m : ℝ) := fun m hm => Real.log_pos (by exact_mod_cast (by omega : 1 < m))
+  have main : log (log n) - log (log N) + a * (1 / log N - 1 / log n) ≤ (S n - A n / log n) - (S N - A N / log N) := by
+    induction n, hn using Nat.le_induction with
+    | base => simp
+    | succ n hn ih =>
+      have s := T_step (n := n) (by omega)
+      have p := pos n hn
+      have p' : 0 < log ((n : ℝ) + 1) := by exact_mod_cast pos (n + 1) (by omega)
+      have mono : log (n : ℝ) ≤ log ((n : ℝ) + 1) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by linarith)
+      have d0 : 0 ≤ 1 / log (n : ℝ) - 1 / log ((n : ℝ) + 1) := sub_nonneg.2 (one_div_le_one_div_of_le p mono)
+      have h1 := mul_le_mul_of_nonneg_right (ha n hn) d0
+      have h2 := loglog_low p p'
+      have h3 : log ((n : ℝ) + 1) * (1 / log (n : ℝ) - 1 / log ((n : ℝ) + 1)) = log ((n : ℝ) + 1) / log n - 1 := by field_simp
+      push_cast
+      nlinarith
+  have p := pos n hn
+  have mono : log (n : ℝ) ≤ log ((n : ℝ) + 1) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by linarith)
+  have e : 1 + a / log n ≤ A n / log n := by
+    rw [le_div_iff₀ p, add_mul, div_mul_cancel₀ _ p.ne']; linarith [ha n hn]
+  have : a * (1 / log N - 1 / log n) = a / log N - a / log n := by ring
+  linarith
+
+/-- the upper half, if A n ≤ log n + b -/
+theorem high_from (N : ℕ) (hN : 2 ≤ N) (b : ℝ) (hb : ∀ n, N ≤ n → A n ≤ log n + b) {n : ℕ} (hn : N ≤ n) :
+    S n ≤ log (log n) + (S N - A N / log N - log (log N) + 1 + b / log N) := by
+  have pos : ∀ m : ℕ, N ≤ m → 0 < log (m : ℝ) := fun m hm => Real.log_pos (by exact_mod_cast (by omega : 1 < m))
+  have main : (S n - A n / log n) - (S N - A N / log N) ≤ log (log n) - log (log N) + b * (1 / log N - 1 / log n) := by
+    induction n, hn using Nat.le_induction with
+    | base => simp
+    | succ n hn ih =>
+      have s := T_step (n := n) (by omega)
+      have p := pos n hn
+      have p' : 0 < log ((n : ℝ) + 1) := by exact_mod_cast pos (n + 1) (by omega)
+      have mono : log (n : ℝ) ≤ log ((n : ℝ) + 1) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by linarith)
+      have d0 : 0 ≤ 1 / log (n : ℝ) - 1 / log ((n : ℝ) + 1) := sub_nonneg.2 (one_div_le_one_div_of_le p mono)
+      have h1 := mul_le_mul_of_nonneg_right (hb n hn) d0
+      have h2 := loglog_low p' p
+      have h3 : log (n : ℝ) * (1 / log (n : ℝ) - 1 / log ((n : ℝ) + 1)) = 1 - log (n : ℝ) / log ((n : ℝ) + 1) := by field_simp
+      push_cast
+      nlinarith
+  have p := pos n hn
+  have e : A n / log n ≤ 1 + b / log n := by
+    rw [div_le_iff₀ p, add_mul, div_mul_cancel₀ _ p.ne']; linarith [hb n hn]
+  have : b * (1 / log N - 1 / log n) = b / log N - b / log n := by ring
+  linarith
+theorem ge2 {x : ℝ} (hx : 0 < x) (k m : ℕ) (hk : 0 < k) (h : 2 ^ m ≤ x ^ k) : (m / k : ℝ) * 0.6931471803 ≤ log x := by
+  have h1 := Real.log_le_log (by positivity) h
+  rw [Real.log_pow, Real.log_pow] at h1
+  have k0 : (0 : ℝ) < k := by exact_mod_cast hk
+  have : (m / k : ℝ) * log 2 ≤ log x := by rw [div_mul_eq_mul_div, div_le_iff₀ k0]; linarith
+  exact (mul_le_mul_of_nonneg_left Real.log_two_gt_d9.le (by positivity)).trans this
+theorem le2 {x : ℝ} (hx : 0 < x) (k m : ℕ) (hk : 0 < k) (h : x ^ k ≤ 2 ^ m) : log x ≤ (m / k : ℝ) * 0.6931471808 := by
+  have h1 := Real.log_le_log (by positivity) h
+  rw [Real.log_pow, Real.log_pow] at h1
+  have k0 : (0 : ℝ) < k := by exact_mod_cast hk
+  have : log x ≤ (m / k : ℝ) * log 2 := by rw [div_mul_eq_mul_div, le_div_iff₀ k0]; linarith
+  exact this.trans (mul_le_mul_of_nonneg_left Real.log_two_lt_d9.le (by positivity))
+/-- for a number below 1 -/
+theorem ge2' {x : ℝ} (hx : 0 < x) (k m : ℕ) (hk : 0 < k) (h : 1 ≤ 2 ^ m * x ^ k) : -((m / k : ℝ) * 0.6931471808) ≤ log x := by
+  have := le2 (x := x⁻¹) (by positivity) k m hk (by rw [inv_pow]; exact inv_le_of_inv_le₀ (by positivity) (by rw [inv_le_iff_one_le_mul₀ (by positivity)]; linarith))
+  rw [Real.log_inv] at this; linarith
+theorem le2' {x : ℝ} (hx : 0 < x) (k m : ℕ) (hk : 0 < k) (h : 2 ^ m * x ^ k ≤ 1) : log x ≤ -((m / k : ℝ) * 0.6931471803) := by
+  have := ge2 (x := x⁻¹) (by positivity) k m hk (by rw [inv_pow, le_inv_comm₀ (by positivity) (by positivity), ← one_div, le_div_iff₀ (by positivity)]; linarith)
+  rw [Real.log_inv] at this; linarith
+theorem S_same {p n : ℕ} (h : p ≤ n) (no : ∀ m, p < m → m ≤ n → ¬ m.Prime) : S n = S p := by
+  unfold S; congr 1; ext q; rw [mem_P, mem_P]
+  constructor
+  · rintro ⟨a, b⟩; exact ⟨by by_contra c; exact no q (by omega) a b, b⟩
+  · rintro ⟨a, b⟩; exact ⟨a.trans h, b⟩
+theorem S_2 : S 2 = 1/2 := by
+  have e : P 2 = {2} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_2 {n : ℕ} (h : 2 ≤ n) (h2 : n ≤ 2) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 2 := b.trans h2; interval_cases m <;> norm_num), S_2]
+  have al := ge2 (x := (2 : ℝ)) (by norm_num) 40 40 (by norm_num) (by norm_num)
+  have bh := le2 (x := (2 : ℝ)) (by norm_num) 40 40 (by norm_num) (by norm_num)
+  have cl := ge2' (x := ((693/1000) : ℝ)) (by norm_num) 20 11 (by norm_num) (by norm_num)
+  have dh := le2' (x := ((347/500) : ℝ)) (by norm_num) 20 10 (by norm_num) (by norm_num)
+  have n1 : log (2 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (2 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((693/1000 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((347/500 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_3 : S 3 = 5/6 := by
+  have e : P 3 = {2, 3} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_3 {n : ℕ} (h : 3 ≤ n) (h2 : n ≤ 4) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 4 := b.trans h2; interval_cases m <;> norm_num), S_3]
+  have al := ge2 (x := (3 : ℝ)) (by norm_num) 40 63 (by norm_num) (by norm_num)
+  have bh := le2 (x := (4 : ℝ)) (by norm_num) 40 80 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((1091/1000) : ℝ)) (by norm_num) 20 2 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((1387/1000) : ℝ)) (by norm_num) 20 10 (by norm_num) (by norm_num)
+  have n1 : log (3 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (4 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((1091/1000 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((1387/1000 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_5 : S 5 = 31/30 := by
+  have e : P 5 = {2, 3, 5} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_5 {n : ℕ} (h : 5 ≤ n) (h2 : n ≤ 6) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 6 := b.trans h2; interval_cases m <;> norm_num), S_5]
+  have al := ge2 (x := (5 : ℝ)) (by norm_num) 40 92 (by norm_num) (by norm_num)
+  have bh := le2 (x := (6 : ℝ)) (by norm_num) 40 104 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((797/500) : ℝ)) (by norm_num) 20 13 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((1803/1000) : ℝ)) (by norm_num) 20 18 (by norm_num) (by norm_num)
+  have n1 : log (5 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (6 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((797/500 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((1803/1000 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_7 : S 7 = 247/210 := by
+  have e : P 7 = {2, 3, 5, 7} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_7 {n : ℕ} (h : 7 ≤ n) (h2 : n ≤ 10) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 10 := b.trans h2; interval_cases m <;> norm_num), S_7]
+  have al := ge2 (x := (7 : ℝ)) (by norm_num) 40 112 (by norm_num) (by norm_num)
+  have bh := le2 (x := (10 : ℝ)) (by norm_num) 40 133 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((97/50) : ℝ)) (by norm_num) 20 19 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((461/200) : ℝ)) (by norm_num) 20 25 (by norm_num) (by norm_num)
+  have n1 : log (7 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (10 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((97/50 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((461/200 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_11 : S 11 = 2927/2310 := by
+  have e : P 11 = {2, 3, 5, 7, 11} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_11 {n : ℕ} (h : 11 ≤ n) (h2 : n ≤ 12) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 12 := b.trans h2; interval_cases m <;> norm_num), S_11]
+  have al := ge2 (x := (11 : ℝ)) (by norm_num) 40 138 (by norm_num) (by norm_num)
+  have bh := le2 (x := (12 : ℝ)) (by norm_num) 40 144 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((2391/1000) : ℝ)) (by norm_num) 20 25 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((312/125) : ℝ)) (by norm_num) 20 27 (by norm_num) (by norm_num)
+  have n1 : log (11 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (12 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((2391/1000 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((312/125 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_13 : S 13 = 40361/30030 := by
+  have e : P 13 = {2, 3, 5, 7, 11, 13} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_13 {n : ℕ} (h : 13 ≤ n) (h2 : n ≤ 16) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 16 := b.trans h2; interval_cases m <;> norm_num), S_13]
+  have al := ge2 (x := (13 : ℝ)) (by norm_num) 40 148 (by norm_num) (by norm_num)
+  have bh := le2 (x := (16 : ℝ)) (by norm_num) 40 160 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((641/250) : ℝ)) (by norm_num) 20 27 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((2773/1000) : ℝ)) (by norm_num) 20 30 (by norm_num) (by norm_num)
+  have n1 : log (13 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (16 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((641/250 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((2773/1000 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_17 : S 17 = 716167/510510 := by
+  have e : P 17 = {2, 3, 5, 7, 11, 13, 17} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_17 {n : ℕ} (h : 17 ≤ n) (h2 : n ≤ 18) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 18 := b.trans h2; interval_cases m <;> norm_num), S_17]
+  have al := ge2 (x := (17 : ℝ)) (by norm_num) 40 163 (by norm_num) (by norm_num)
+  have bh := le2 (x := (18 : ℝ)) (by norm_num) 40 167 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((353/125) : ℝ)) (by norm_num) 20 29 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((1447/500) : ℝ)) (by norm_num) 20 31 (by norm_num) (by norm_num)
+  have n1 : log (17 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (18 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((353/125 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((1447/500 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_19 : S 19 = 14117683/9699690 := by
+  have e : P 19 = {2, 3, 5, 7, 11, 13, 17, 19} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_19 {n : ℕ} (h : 19 ≤ n) (h2 : n ≤ 22) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 22 := b.trans h2; interval_cases m <;> norm_num), S_19]
+  have al := ge2 (x := (19 : ℝ)) (by norm_num) 40 169 (by norm_num) (by norm_num)
+  have bh := le2 (x := (22 : ℝ)) (by norm_num) 40 179 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((366/125) : ℝ)) (by norm_num) 20 30 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((1551/500) : ℝ)) (by norm_num) 20 33 (by norm_num) (by norm_num)
+  have n1 : log (19 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (22 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((366/125 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((1551/500 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_23 : S 23 = 334406399/223092870 := by
+  have e : P 23 = {2, 3, 5, 7, 11, 13, 17, 19, 23} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_23 {n : ℕ} (h : 23 ≤ n) (h2 : n ≤ 28) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 28 := b.trans h2; interval_cases m <;> norm_num), S_23]
+  have al := ge2 (x := (23 : ℝ)) (by norm_num) 40 180 (by norm_num) (by norm_num)
+  have bh := le2 (x := (28 : ℝ)) (by norm_num) 40 193 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((3119/1000) : ℝ)) (by norm_num) 20 32 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((669/200) : ℝ)) (by norm_num) 20 35 (by norm_num) (by norm_num)
+  have n1 : log (23 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (28 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((3119/1000 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((669/200 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_29 : S 29 = 9920878441/6469693230 := by
+  have e : P 29 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_29 {n : ℕ} (h : 29 ≤ n) (h2 : n ≤ 30) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 30 := b.trans h2; interval_cases m <;> norm_num), S_29]
+  have al := ge2 (x := (29 : ℝ)) (by norm_num) 40 194 (by norm_num) (by norm_num)
+  have bh := le2 (x := (30 : ℝ)) (by norm_num) 40 197 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((3361/1000) : ℝ)) (by norm_num) 20 34 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((1707/500) : ℝ)) (by norm_num) 20 36 (by norm_num) (by norm_num)
+  have n1 : log (29 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (30 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((3361/1000 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((1707/500 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_31 : S 31 = 314016924901/200560490130 := by
+  have e : P 31 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_31 {n : ℕ} (h : 31 ≤ n) (h2 : n ≤ 36) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 36 := b.trans h2; interval_cases m <;> norm_num), S_31]
+  have al := ge2 (x := (31 : ℝ)) (by norm_num) 40 198 (by norm_num) (by norm_num)
+  have bh := le2 (x := (36 : ℝ)) (by norm_num) 40 207 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((3431/1000) : ℝ)) (by norm_num) 20 35 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((897/250) : ℝ)) (by norm_num) 20 37 (by norm_num) (by norm_num)
+  have n1 : log (31 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (36 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((3431/1000 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((897/250 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_37 : S 37 = 11819186711467/7420738134810 := by
+  have e : P 37 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_37 {n : ℕ} (h : 37 ≤ n) (h2 : n ≤ 40) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 40 := b.trans h2; interval_cases m <;> norm_num), S_37]
+  have al := ge2 (x := (37 : ℝ)) (by norm_num) 40 208 (by norm_num) (by norm_num)
+  have bh := le2 (x := (40 : ℝ)) (by norm_num) 40 213 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((901/250) : ℝ)) (by norm_num) 20 36 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((923/250) : ℝ)) (by norm_num) 20 38 (by norm_num) (by norm_num)
+  have n1 : log (37 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (40 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((901/250 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((923/250 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_41 : S 41 = 492007393304957/304250263527210 := by
+  have e : P 41 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_41 {n : ℕ} (h : 41 ≤ n) (h2 : n ≤ 42) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 42 := b.trans h2; interval_cases m <;> norm_num), S_41]
+  have al := ge2 (x := (41 : ℝ)) (by norm_num) 40 214 (by norm_num) (by norm_num)
+  have bh := le2 (x := (42 : ℝ)) (by norm_num) 40 216 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((927/250) : ℝ)) (by norm_num) 20 37 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((3743/1000) : ℝ)) (by norm_num) 20 39 (by norm_num) (by norm_num)
+  have n1 : log (41 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (42 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((927/250 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((3743/1000 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_43 : S 43 = 21460568175640361/13082761331670030 := by
+  have e : P 43 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_43 {n : ℕ} (h : 43 ≤ n) (h2 : n ≤ 46) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 46 := b.trans h2; interval_cases m <;> norm_num), S_43]
+  have al := ge2 (x := (43 : ℝ)) (by norm_num) 40 217 (by norm_num) (by norm_num)
+  have bh := le2 (x := (46 : ℝ)) (by norm_num) 40 221 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((94/25) : ℝ)) (by norm_num) 20 38 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((383/100) : ℝ)) (by norm_num) 20 39 (by norm_num) (by norm_num)
+  have n1 : log (43 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (46 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((94/25 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((383/100 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_47 : S 47 = 1021729465586766997/614889782588491410 := by
+  have e : P 47 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_47 {n : ℕ} (h : 47 ≤ n) (h2 : n ≤ 52) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 52 := b.trans h2; interval_cases m <;> norm_num), S_47]
+  have al := ge2 (x := (47 : ℝ)) (by norm_num) 40 222 (by norm_num) (by norm_num)
+  have bh := le2 (x := (52 : ℝ)) (by norm_num) 40 229 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((1923/500) : ℝ)) (by norm_num) 20 38 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((3969/1000) : ℝ)) (by norm_num) 20 40 (by norm_num) (by norm_num)
+  have n1 : log (47 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (52 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((1923/500 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((3969/1000 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_53 : S 53 = 54766551458687142251/32589158477190044730 := by
+  have e : P 53 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_53 {n : ℕ} (h : 53 ≤ n) (h2 : n ≤ 58) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 58 := b.trans h2; interval_cases m <;> norm_num), S_53]
+  have al := ge2 (x := (53 : ℝ)) (by norm_num) 40 229 (by norm_num) (by norm_num)
+  have bh := le2 (x := (58 : ℝ)) (by norm_num) 40 235 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((496/125) : ℝ)) (by norm_num) 20 39 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((4073/1000) : ℝ)) (by norm_num) 20 41 (by norm_num) (by norm_num)
+  have n1 : log (53 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (58 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((496/125 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((4073/1000 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_59 : S 59 = 3263815694539731437539/1922760350154212639070 := by
+  have e : P 59 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_59 {n : ℕ} (h : 59 ≤ n) (h2 : n ≤ 60) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 60 := b.trans h2; interval_cases m <;> norm_num), S_59]
+  have al := ge2 (x := (59 : ℝ)) (by norm_num) 40 235 (by norm_num) (by norm_num)
+  have bh := le2 (x := (60 : ℝ)) (by norm_num) 40 237 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((509/125) : ℝ)) (by norm_num) 20 40 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((4107/1000) : ℝ)) (by norm_num) 20 41 (by norm_num) (by norm_num)
+  have n1 : log (59 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (60 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((509/125 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((4107/1000 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_61 : S 61 = 201015517717077830328949/117288381359406970983270 := by
+  have e : P 61 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_61 {n : ℕ} (h : 61 ≤ n) (h2 : n ≤ 66) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 66 := b.trans h2; interval_cases m <;> norm_num), S_61]
+  have al := ge2 (x := (61 : ℝ)) (by norm_num) 40 237 (by norm_num) (by norm_num)
+  have bh := le2 (x := (66 : ℝ)) (by norm_num) 40 242 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((2053/500) : ℝ)) (by norm_num) 20 40 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((2097/500) : ℝ)) (by norm_num) 20 42 (by norm_num) (by norm_num)
+  have n1 : log (61 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (66 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((2053/500 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((2097/500 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_67 : S 67 = 13585328068403621603022853/7858321551080267055879090 := by
+  have e : P 67 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_67 {n : ℕ} (h : 67 ≤ n) (h2 : n ≤ 70) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 70 := b.trans h2; interval_cases m <;> norm_num), S_67]
+  have al := ge2 (x := (67 : ℝ)) (by norm_num) 40 242 (by norm_num) (by norm_num)
+  have bh := le2 (x := (70 : ℝ)) (by norm_num) 40 246 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((4193/1000) : ℝ)) (by norm_num) 20 41 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((4263/1000) : ℝ)) (by norm_num) 20 42 (by norm_num) (by norm_num)
+  have n1 : log (67 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (70 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((4193/1000 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((4263/1000 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem S_71 : S 71 = 972416614407737400870501653/557940830126698960967415390 := by
+  have e : P 71 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71} := by decide
+  unfold S; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+theorem small_71 {n : ℕ} (h : 71 ≤ n) (h2 : n ≤ 72) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  rw [S_same h (by intro m a b; have : m ≤ 72 := b.trans h2; interval_cases m <;> norm_num), S_71]
+  have al := ge2 (x := (71 : ℝ)) (by norm_num) 40 245 (by norm_num) (by norm_num)
+  have bh := le2 (x := (72 : ℝ)) (by norm_num) 40 247 (by norm_num) (by norm_num)
+  have cl := ge2 (x := ((849/200) : ℝ)) (by norm_num) 20 41 (by norm_num) (by norm_num)
+  have dh := le2 (x := ((4281/1000) : ℝ)) (by norm_num) 20 42 (by norm_num) (by norm_num)
+  have n1 : log (71 : ℝ) ≤ log n := Real.log_le_log (by norm_num) (by exact_mod_cast h)
+  have n2 : log (n : ℝ) ≤ log (72 : ℝ) := Real.log_le_log (by exact_mod_cast (by omega : 0 < n)) (by exact_mod_cast h2)
+  norm_num at al bh cl dh
+  have m1 : log ((849/200 : ℝ)) ≤ log (log n) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (n : ℝ)) ≤ log ((4281/1000 : ℝ)) := Real.log_le_log (by linarith) (by linarith)
+  norm_num at m1 m2
+  constructor <;> linarith
+theorem P_N : P 72 = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71} := by decide
+theorem S_N : S 72 = S 71 := S_same (by norm_num) (by intro m a b; interval_cases m <;> norm_num)
+theorem A_N : 1547/500 ≤ A 72 ∧ A 72 ≤ 3117/1000 := by
+  have x2l := ge2 (x := (2 : ℝ)) (by norm_num) 40 40 (by norm_num) (by norm_num)
+  have x2h := le2 (x := (2 : ℝ)) (by norm_num) 40 40 (by norm_num) (by norm_num)
+  have x3l := ge2 (x := (3 : ℝ)) (by norm_num) 40 63 (by norm_num) (by norm_num)
+  have x3h := le2 (x := (3 : ℝ)) (by norm_num) 40 64 (by norm_num) (by norm_num)
+  have x5l := ge2 (x := (5 : ℝ)) (by norm_num) 40 92 (by norm_num) (by norm_num)
+  have x5h := le2 (x := (5 : ℝ)) (by norm_num) 40 93 (by norm_num) (by norm_num)
+  have x7l := ge2 (x := (7 : ℝ)) (by norm_num) 40 112 (by norm_num) (by norm_num)
+  have x7h := le2 (x := (7 : ℝ)) (by norm_num) 40 113 (by norm_num) (by norm_num)
+  have x11l := ge2 (x := (11 : ℝ)) (by norm_num) 40 138 (by norm_num) (by norm_num)
+  have x11h := le2 (x := (11 : ℝ)) (by norm_num) 40 139 (by norm_num) (by norm_num)
+  have x13l := ge2 (x := (13 : ℝ)) (by norm_num) 40 148 (by norm_num) (by norm_num)
+  have x13h := le2 (x := (13 : ℝ)) (by norm_num) 40 149 (by norm_num) (by norm_num)
+  have x17l := ge2 (x := (17 : ℝ)) (by norm_num) 40 163 (by norm_num) (by norm_num)
+  have x17h := le2 (x := (17 : ℝ)) (by norm_num) 40 164 (by norm_num) (by norm_num)
+  have x19l := ge2 (x := (19 : ℝ)) (by norm_num) 40 169 (by norm_num) (by norm_num)
+  have x19h := le2 (x := (19 : ℝ)) (by norm_num) 40 170 (by norm_num) (by norm_num)
+  have x23l := ge2 (x := (23 : ℝ)) (by norm_num) 40 180 (by norm_num) (by norm_num)
+  have x23h := le2 (x := (23 : ℝ)) (by norm_num) 40 181 (by norm_num) (by norm_num)
+  have x29l := ge2 (x := (29 : ℝ)) (by norm_num) 40 194 (by norm_num) (by norm_num)
+  have x29h := le2 (x := (29 : ℝ)) (by norm_num) 40 195 (by norm_num) (by norm_num)
+  have x31l := ge2 (x := (31 : ℝ)) (by norm_num) 40 198 (by norm_num) (by norm_num)
+  have x31h := le2 (x := (31 : ℝ)) (by norm_num) 40 199 (by norm_num) (by norm_num)
+  have x37l := ge2 (x := (37 : ℝ)) (by norm_num) 40 208 (by norm_num) (by norm_num)
+  have x37h := le2 (x := (37 : ℝ)) (by norm_num) 40 209 (by norm_num) (by norm_num)
+  have x41l := ge2 (x := (41 : ℝ)) (by norm_num) 40 214 (by norm_num) (by norm_num)
+  have x41h := le2 (x := (41 : ℝ)) (by norm_num) 40 215 (by norm_num) (by norm_num)
+  have x43l := ge2 (x := (43 : ℝ)) (by norm_num) 40 217 (by norm_num) (by norm_num)
+  have x43h := le2 (x := (43 : ℝ)) (by norm_num) 40 218 (by norm_num) (by norm_num)
+  have x47l := ge2 (x := (47 : ℝ)) (by norm_num) 40 222 (by norm_num) (by norm_num)
+  have x47h := le2 (x := (47 : ℝ)) (by norm_num) 40 223 (by norm_num) (by norm_num)
+  have x53l := ge2 (x := (53 : ℝ)) (by norm_num) 40 229 (by norm_num) (by norm_num)
+  have x53h := le2 (x := (53 : ℝ)) (by norm_num) 40 230 (by norm_num) (by norm_num)
+  have x59l := ge2 (x := (59 : ℝ)) (by norm_num) 40 235 (by norm_num) (by norm_num)
+  have x59h := le2 (x := (59 : ℝ)) (by norm_num) 40 236 (by norm_num) (by norm_num)
+  have x61l := ge2 (x := (61 : ℝ)) (by norm_num) 40 237 (by norm_num) (by norm_num)
+  have x61h := le2 (x := (61 : ℝ)) (by norm_num) 40 238 (by norm_num) (by norm_num)
+  have x67l := ge2 (x := (67 : ℝ)) (by norm_num) 40 242 (by norm_num) (by norm_num)
+  have x67h := le2 (x := (67 : ℝ)) (by norm_num) 40 243 (by norm_num) (by norm_num)
+  have x71l := ge2 (x := (71 : ℝ)) (by norm_num) 40 245 (by norm_num) (by norm_num)
+  have x71h := le2 (x := (71 : ℝ)) (by norm_num) 40 246 (by norm_num) (by norm_num)
+  unfold A; rw [P_N]; norm_num [Finset.sum_insert, Finset.sum_singleton]
+  norm_num at *
+  constructor <;> linarith
+theorem D_4 : D 4 + (log 5 + 1) / 4 ≤ 1187/1000 := by
+  have e : P 4 = {2, 3} := by decide
+  have eh := le2 (x := (5 : ℝ)) (by norm_num) 40 93 (by norm_num) (by norm_num)
+  have gh := le2 (x := (3 : ℝ)) (by norm_num) 40 64 (by norm_num) (by norm_num)
+  have f := Real.log_two_lt_d9
+  unfold D; rw [e]; norm_num [Finset.sum_insert, Finset.sum_singleton] at *
+  linarith
+/-- Mertens's second theorem, with numbers -/
+theorem mertens {n : ℕ} (hn : 2 ≤ n) : log (log n) ≤ S n ∧ S n ≤ log (log n) + 1 := by
+  by_cases big : n ≤ 72
+  · by_cases c2 : n ≤ 2
+    · exact small_2 (by omega) c2
+    by_cases c3 : n ≤ 4
+    · exact small_3 (by omega) c3
+    by_cases c5 : n ≤ 6
+    · exact small_5 (by omega) c5
+    by_cases c7 : n ≤ 10
+    · exact small_7 (by omega) c7
+    by_cases c11 : n ≤ 12
+    · exact small_11 (by omega) c11
+    by_cases c13 : n ≤ 16
+    · exact small_13 (by omega) c13
+    by_cases c17 : n ≤ 18
+    · exact small_17 (by omega) c17
+    by_cases c19 : n ≤ 22
+    · exact small_19 (by omega) c19
+    by_cases c23 : n ≤ 28
+    · exact small_23 (by omega) c23
+    by_cases c29 : n ≤ 30
+    · exact small_29 (by omega) c29
+    by_cases c31 : n ≤ 36
+    · exact small_31 (by omega) c31
+    by_cases c37 : n ≤ 40
+    · exact small_37 (by omega) c37
+    by_cases c41 : n ≤ 42
+    · exact small_41 (by omega) c41
+    by_cases c43 : n ≤ 46
+    · exact small_43 (by omega) c43
+    by_cases c47 : n ≤ 52
+    · exact small_47 (by omega) c47
+    by_cases c53 : n ≤ 58
+    · exact small_53 (by omega) c53
+    by_cases c59 : n ≤ 60
+    · exact small_59 (by omega) c59
+    by_cases c61 : n ≤ 66
+    · exact small_61 (by omega) c61
+    by_cases c67 : n ≤ 70
+    · exact small_67 (by omega) c67
+    by_cases c71 : n ≤ 72
+    · exact small_71 (by omega) c71
+    omega
+  have hN : 72 ≤ n := by omega
+  have nl := ge2 (x := (72 : ℝ)) (by norm_num) 40 246 (by norm_num) (by norm_num)
+  have nh := le2 (x := (72 : ℝ)) (by norm_num) 40 247 (by norm_num) (by norm_num)
+  have kl := ge2 (x := ((2131/500) : ℝ)) (by norm_num) 80 167 (by norm_num) (by norm_num)
+  have jh := le2 (x := ((4281/1000) : ℝ)) (by norm_num) 80 168 (by norm_num) (by norm_num)
+  norm_num at nl nh kl jh
+  have lp : 0 < log (72 : ℝ) := by linarith
+  have m1 : log ((2131/500 : ℝ)) ≤ log (log (72 : ℝ)) := Real.log_le_log (by norm_num) (by linarith)
+  have m2 : log (log (72 : ℝ)) ≤ log ((4281/1000 : ℝ)) := Real.log_le_log lp (by linarith)
+  norm_num at m1 m2
+  have l4 : log (4 : ℝ) ≤ 1.3862943616 := by rw [show (4 : ℝ) = 2 ^ 2 by norm_num, Real.log_pow]; push_cast; linarith [Real.log_two_lt_d9]
+  have l := low_from 72 (by norm_num) (-(1187/1000) - 1 - 1/72) (by
+    intro m hm
+    have m0 : (72 : ℝ) ≤ m := by exact_mod_cast hm
+    have a := low_A (n := m) (by omega)
+    have d := (D_le (n := m) (by omega)).trans D_4
+    have t : 0 ≤ (log ((m : ℝ) + 1) + 1) / m := div_nonneg (by linarith [Real.log_nonneg (by linarith : (1 : ℝ) ≤ m + 1)]) (by linarith)
+    have g := loglog_low (x := (m : ℝ)) (y := m + 1) (by linarith) (by linarith)
+    have g' : ((m : ℝ) + 1) / m - 1 = 1 / m := by have : (m : ℝ) ≠ 0 := by linarith
+                                                  field_simp; ring
+    have g'' : 1 / (m : ℝ) ≤ 1 / 72 := one_div_le_one_div_of_le (by norm_num) m0
+    linarith) hN
+  have h := high_from 72 (by norm_num) 1.3862943616 (by
+    intro m hm; linarith [high_A (n := m) (by omega)]) hN
+  have a := A_N
+  rw [S_N, S_71] at l h
+  push_cast at l h
+  have l' : 0 ≤ 871433/500000 - log (log (72 : ℝ)) + 1 + (-(1187/1000) - 1 - 1/72 - A 72) / log 72 := by
+    have : (-(1187/1000) - 1 - 1/72 - (3117/1000)) / (2131/500) ≤ (-(1187/1000) - 1 - 1/72 - A 72) / log (72 : ℝ) := by
+      rw [div_le_div_iff₀ (by norm_num) lp]; nlinarith [a.2]
+    norm_num at this ⊢; linarith
+  have h' : 1742867/1000000 - log (log (72 : ℝ)) + 1 + (1.3862943616 - A 72) / log 72 ≤ 1 := by
+    have : (1.3862943616 - A 72) / log (72 : ℝ) ≤ (1.3862943616 - (1547/500)) / (4281/1000) := by
+      rw [div_le_div_iff₀ lp (by norm_num)]; nlinarith [a.1]
+    norm_num at this ⊢; linarith
+  rw [sub_div] at l' h'
+  norm_num at l h l' h' ⊢
+  constructor <;> linarith
+end Mertens

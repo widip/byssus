@@ -9,7 +9,7 @@ from byssus.cli import main
 from byssus.runtime import deeply
 from byssus.specialize import PRELUDE
 from byssus.x86 import build
-from byssus.x86.readback import Differs, read_back
+from byssus.x86.readback import Differs, Terms, read_back
 from test_must_equal import without_rules
 
 EXAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'examples', 'native')
@@ -133,3 +133,12 @@ def main = one.argument ; (grow ; copy ; cons ; f) * id ; print.value
     assert main(['compile', str(tmp_path / 'lone.chyp')]) == 0
     out = capfd.readouterr().out
     assert 'do what their diagrams say' in out and not [n for l in out.splitlines() if 'NOT read' in l for n in l.split(': ')[-1].split(', ') if n == 'f']
+
+
+def test_the_factors_of_a_whole_product_may_change_places():
+    """`mulq` gives both halves of a product. Loading one factor or the other into rax first gives the same. What was in rdx before is no factor."""
+    t = Terms()
+    a, b, before = t.unknown(), t.unknown(), t.unknown()
+    assert t.box('x86.mulq.1', [a, b, before], 3) == t.box('x86.mulq.1', [b, a, before], 3)
+    assert t.box('x86.mulq.1', [a, b, before], 3) != t.box('x86.mulq.1', [a, before, b], 3)
+    assert t.box('x86.subq', [a, b], 2) != t.box('x86.subq', [b, a], 2)

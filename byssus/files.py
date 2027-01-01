@@ -13,6 +13,9 @@ from .runtime import deeply
 from .specialize import PRELUDE
 
 
+MAIN_READS = ('no.arguments', 'one.argument', 'two.arguments')          # what reads 0, 1 and 2 whole numbers for main, in process.chyp
+
+
 class Problem(Exception):
     pass
 
@@ -37,6 +40,8 @@ def rejected(r: FileReport, what: str) -> str:
 def loaded(path: str) -> Loaded:
     if not os.path.isfile(path):
         raise Problem(f'no such file: {path}')
+    if path.endswith('.py'):
+        raise Problem(f'this command takes a .chyp file, and {path} is in Python. `byssus compile` and `byssus specialize` write its Chyp beside it')
     prog = load(path)
     if prog.errors:
         raise Problem('\n'.join(f'{f}:{line}: {msg}' for f, line, msg in prog.errors))

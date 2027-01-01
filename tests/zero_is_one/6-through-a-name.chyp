@@ -1,0 +1,25 @@
+# 0 = 1, and `byssus check` must refuse it. `climb` calls itself and never ends. It also mentions `name`, which only names it back.
+# So both are one ring, and the calls of `name` all get a smaller input: there are none. But `climb` goes round without ever passing by `name`.
+import lib.laws
+gen climb : 1 -> 1
+gen name : 0 -> 1
+gen quote.climb : 0 -> 1
+def name = quote.climb
+def climb = (climb ; id * n.1 ; add) * name ; cons ; fst
+rule copy_climb : climb ; copy = copy ; climb * climb
+rule drop_climb : climb ; del = del
+rule drop_name : name ; del = id0
+rule minus_itself : copy ; sub = del ; n.0
+rule next_minus : copy ; (id * n.1 ; add) * id ; sub = del ; n.1
+rewrite climb_on : climb
+  = (climb ; id * n.1 ; add) * name ; cons ; fst by climb_def
+  = (climb ; id * n.1 ; add) * name ; id * del by fst_cons
+  = climb ; id * n.1 ; add by drop_name
+rewrite zero_is_one : del ; n.0
+  = climb ; del ; n.0 by -drop_climb
+  = climb ; copy ; sub by -minus_itself
+  = copy ; climb * climb ; sub by copy_climb
+  = copy ; climb * climb ; (id * n.1 ; add) * id ; sub by climb_on
+  = climb ; copy ; (id * n.1 ; add) * id ; sub by -copy_climb
+  = climb ; del ; n.1 by next_minus
+  = del ; n.1 by drop_climb

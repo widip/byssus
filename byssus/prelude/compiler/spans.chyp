@@ -47,6 +47,7 @@ gen s.x86_low32 : 0 -> 1
 gen s.x86_low64 : 0 -> 1
 gen s.x86_low8 : 0 -> 1
 gen s.x86_max64 : 0 -> 1
+gen s.x86_uhigh64 : 0 -> 1
 gen s.x86_min64 : 0 -> 1
 gen s.x86_mul32 : 0 -> 1
 gen s.x86_mul64 : 0 -> 1
@@ -80,6 +81,7 @@ gen quote.spans.sar : 0 -> 1
 gen quote.spans.shr : 0 -> 1
 gen quote.spans.min64 : 0 -> 1
 gen quote.spans.max64 : 0 -> 1
+gen quote.spans.uhigh : 0 -> 1
 gen quote.spans.choose : 0 -> 1
 gen quote.spans.when.below : 0 -> 1
 gen quote.spans.whole : 0 -> 1
@@ -124,6 +126,7 @@ def spans.max64 = copy ; spans.both * (spans.ends ; spans.cross ; larger.of.two 
 # --- only for numbers that are not negative
 let spans.positive = spans.ends ; id * del * id * del ; (id * n.0 ; lt) * (id * n.0 ; lt) ; bor ; is.zero
 def spans.mul = copy ; (copy ; spans.both * spans.positive ; band) * (spans.ends ; spans.cross ; mul * mul ; cons) * n.0 ; ite
+def spans.uhigh = copy ; (copy ; spans.both * spans.positive ; band) * (spans.ends ; spans.cross ; (mul * n.64 ; shr) * (mul * n.64 ; shr) ; cons) * n.0 ; ite      # the upper half of the product
 # --- one of the last two inputs: from the smallest to the largest
 def spans.choose = snd ; copy ; spans.both * (spans.ends ; spans.cross ; smaller.of.two * larger.of.two ; cons) * n.0 ; ite
 
@@ -158,7 +161,7 @@ def spans.udiv = copy ; (copy ; spans.above * (spans.minus ; is.zero) ; band) * 
 def spans.div  = copy ; spans.above * (copy4 ; (spans.a * spans.k ; numbers.divide) * (spans.b * spans.k ; numbers.divide) ; cons) * n.0 ; ite
 
 # ------------------------------------------------------------ which definition is for which box: a list of (box . program)
-def spans.table.10 = (s.x86_div * quote.spans.div ; cons) * (s.x86_and * quote.spans.and ; cons) * n.0 ; pair3
+def spans.table.10 = (s.x86_div * quote.spans.div ; cons) * (s.x86_and * quote.spans.and ; cons) * (s.x86_uhigh64 * quote.spans.uhigh ; cons) * n.0 ; pair4
 def spans.table.9 = (s.x86_shl64 * quote.spans.shl ; cons) * (s.x86_urem64 * quote.spans.urem ; cons) * (s.x86_rem * quote.spans.rem ; cons) * (s.x86_udiv64 * quote.spans.udiv ; cons) * spans.table.10 ; pair5
 def spans.table.8 = (s.x86_when_less * quote.spans.when.less ; cons) * (s.x86_when_not_less * quote.spans.when.not.less ; cons) * (s.x86_sar64 * quote.spans.sar ; cons) * (s.x86_shr64 * quote.spans.shr ; cons) * spans.table.9 ; pair5
 def spans.table.7 = (s.x86_min64 * quote.spans.min64 ; cons) * (s.x86_max64 * quote.spans.max64 ; cons) * (s.x86_choose * quote.spans.choose ; cons) * (s.x86_when_below * quote.spans.when.below ; cons) * spans.table.8 ; pair5

@@ -10,7 +10,7 @@ inputs is taken to end if that input does. Only giving a program to itself is no
 from __future__ import annotations
 
 import sys
-from typing import Any, Callable, Iterable, Iterator
+from typing import Any, Callable, Collection, Iterable, Iterator
 
 from . import follow
 from .backed import as_list, items
@@ -189,6 +189,24 @@ def seen(code: Any, codes: dict[str, Any], known: dict[str, set[Path]], bad: dic
     return paths(needs), to.text(why)
 
 
+def opened(g: Graph, defs: Collection[str] = ()) -> Graph:
+    """The same boxes, giving also what they erase. A box without an output gives something here, so that one sees that it runs: that needs its definition."""
+    g = g.copy()
+    gone = []
+    for e in [e for e in g.edges() if not g.target(e)]:
+        name, given = str(g.edge_data(e).value), list(g.source(e))
+        g.remove_edge(e)
+        if name in defs:
+            out = g.add_vertex()
+            g.add_edge(given, [out], name)
+            gone.append(out)
+        else:
+            gone += given
+    have = {*g.inputs(), *g.outputs()}
+    g.set_outputs([*g.outputs(), *(v for v in dict.fromkeys(gone) if v not in have)])
+    return g
+
+
 def only(g: Graph, wires: list[int]) -> Graph:
     """The part of a diagram that makes these wires."""
     g = g.copy()
@@ -207,7 +225,7 @@ def only(g: Graph, wires: list[int]) -> Graph:
 
 def throws_away(defs: dict[str, Graph], g: Graph) -> list[int]:
     """The boxes of this diagram that no output needs, and that may do something else than give a result."""
-    return [e for e in erased(g) if (l := str(g.edge_data(e).value)) in defs or prim_name(l) in ('run', 'stop')]
+    return [e for e in erased(g) if (l := str(g.edge_data(e).value)) in defs or prim_name(l) in ('run', 'stop', 'checked')]
 
 
 def not_to_be_left_out(tr: Translator, codes: dict[str, Any],
@@ -221,8 +239,9 @@ def not_to_be_left_out(tr: Translator, codes: dict[str, Any],
             found[name] = runs
     if not found:
         return {}, {}, {}
-    codes = {**codes, **known(tr.defs)}
-    alone = {(n, e): tr.translate(n, only(tr.defs[n], list(tr.defs[n].target(e)))) for n, es in found.items() for e in es}
+    # here all that is erased runs: what a definition leaves out isn't known yet, and the ones that call it have to see it
+    codes = {**codes, **{n: tr.translate(n, tr.defs[n], es) for n, es in found.items()}, **known(tr.defs)}
+    alone = {(n, e): one_alone(tr, n, e) for n, es in found.items() for e in es}
     # a definition is as good as the boxes that it erases
     bad, needs = erasable(codes, {n: ('fork', (codes[n], both([alone[n, e] for e in es]))) for n, es in found.items()})
     out = {}
@@ -230,6 +249,17 @@ def not_to_be_left_out(tr: Translator, codes: dict[str, Any],
         if stay := {e for e in es if any(look(alone[n, e], codes, needs, bad))}:
             out[n] = stay
     return out, bad, needs
+
+
+def one_alone(tr: Translator, name: str, e: int) -> Any:
+    """The program of one box of a definition, and of what it needs."""
+    g = tr.defs[name]
+    if g.target(e):
+        return tr.translate(name, only(g, list(g.target(e))))
+    box = only(g, list(g.source(e)))
+    box.add_edge(list(g.source(e)), [], str(g.edge_data(e).value))
+    box.set_outputs([])
+    return tr.translate(name, opened(box, tr.defs))
 
 
 def both(cs: list[Any]) -> Any:

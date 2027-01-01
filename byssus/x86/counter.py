@@ -18,7 +18,7 @@ from ..runtime import Runtime, deeply
 from .decode import Ins, Instruction, Source
 from .draw import data_of
 from .execute import BUS
-from .registers import CARRY, LANES, MEM
+from .registers import LANES, MEM, SAID
 from .syntax import TEXT, AsmError
 
 SIZE = 4            # every instruction takes 4 addresses, as in decode.py. The real ones take 1 to 15
@@ -59,7 +59,7 @@ class Program:
         if src.labels.get(start, 0) < TEXT:
             raise AsmError(f'there is no {start} in this file')
         self.start = src.labels[start]
-        self.boxes: dict[str, Graph] = {}           # what an instruction does to the counter and the 22 wires
+        self.boxes: dict[str, Graph] = {}           # what an instruction does to the counter and the 19 wires
         self.places: dict[str, int] = {}            # a box that goes to a place -> the address
         self.missing: dict[int, str] = {}           # instructions that can't be drawn, which only matters when the program gets there
         self.at = [self.instruction(k) for k in range(len(src.code))]
@@ -87,8 +87,6 @@ class Program:
         used = [r for i in steps for r in (*i.args, *i.outs)]
         if any(r in LANES for r in used):
             bad = f'line {self.src.code[k][0]}: vector instructions only work in functions, not in whole programs'
-        if any(r == CARRY for r in used):
-            bad = f'line {self.src.code[k][0]}: reading the carry flag only works in functions, not in whole programs'
         if bad:
             self.missing[k] = bad
             return 'pc.other'
@@ -149,7 +147,7 @@ class Program:
         lines += [f'gen {l} : 0 -> 1' for l in sorted(labels) if l.split('.')[0] in ('n', 'quote')]
         if places:
             lines += ['', '# --- where conditional jumps go: state -> state', *(f'def {b} = {term(g)}' for b, g in places.items())]
-        lines += ['', '# --- the instructions: counter, 22 wires -> next state']
+        lines += ['', '# --- the instructions: counter, 19 wires -> next state']
         lines += [f'def {b} = {term(g)}' for b, g in self.boxes.items()]
         lines += ['', '# --- the code: (address . instruction)', f'def {n}.code = {term(code)}',
                   '', '# --- the state at the start', f'def {n}.start = {term(begin)}',
@@ -160,10 +158,10 @@ class Program:
 def careful(src: Source, k: int, unset: set[str]) -> set[str]:
     """The wires without a value after this instruction. Stops where one of them is used: the diagram has a 0 there."""
     for i in src.ins[k]:
-        bad = unset & {a for a in i.args if isinstance(a, str)}
+        bad = unset & {*i.reads()}
         if bad:
-            raise Problem(f'line {src.code[k][0]} uses {min(bad)}, which has no value')
-        unset = unset - set(i.outs) | set(i.unset if i.kind == 'op' else i.outs)
+            raise Problem(f'line {src.code[k][0]} uses {SAID.get(min(bad), min(bad))}, which has no value')
+        unset = i.lost(unset)
         if i.kind == 'syscall':
             unset |= {'rcx', 'r11'}
     return unset

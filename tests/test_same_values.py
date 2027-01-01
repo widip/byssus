@@ -9,10 +9,12 @@ from byssus.loader import load
 from byssus.runtime import Runtime, deeply
 from byssus.specialize import PRELUDE
 from byssus.x86.emit import naming, picks
+from edges import EDGES
 
 WORD = 2**64
 ONE = ('x86_low32', 'x86_zero32', 'x86_low16', 'x86_zero16', 'x86_low8', 'x86_zero8', 'x86_not')
-TWO = ('x86_add64', 'x86_sub64', 'x86_mul64', 'x86_add32', 'x86_sub32', 'x86_mul32', 'x86_and', 'x86_or', 'x86_xor', 'x86_equal', 'x86_less')
+TWO = ('x86_add64', 'x86_sub64', 'x86_mul64', 'x86_add32', 'x86_sub32', 'x86_mul32', 'x86_and', 'x86_or', 'x86_xor', 'x86_equal', 'x86_less',
+       'x86_quot32', 'x86_rest32', 'x86_uquot32', 'x86_urest32')
 SHIFTS = ('x86_shl32', 'x86_shr32', 'x86_sar32', 'x86_shl64', 'x86_shr64', 'x86_sar64')
 
 
@@ -23,10 +25,9 @@ def signed(n):
 def test_values_with_one_name_are_equal():
     r, rt = random.Random(1), Runtime(load(f'{PRELUDE}/x86.chyp'))
     rules, shared, cuts = picks(PRELUDE), 0, 0
-    edges = [0, 1, -1, 2**31 - 1, 2**31, -2**31, 2**32, 2**32 - 1, 2**63 - 1, -2**63, 2**40, -2**32, 2**32 + 1]
     for _ in range(200):
         digest = naming(rules)
-        inputs = [[r.choice(edges) if r.random() < .5 else signed(r.getrandbits(64)) for _ in range(5)] for _ in range(2)]
+        inputs = [[r.choice([*EDGES, 2**40]) if r.random() < .5 else signed(r.getrandbits(64)) for _ in range(5)] for _ in range(2)]
         made = {f'input {i}': (vs, '') for i, vs in enumerate(inputs)}
         for n in (0, 1, -1, 5, 65535, 2**31 - 1, 2**31, 2**32 + 7):
             made[str(n)] = [n] * 5, ''

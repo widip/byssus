@@ -164,11 +164,12 @@ def test_goedel_for_a_system_that_is_wrong():
 
 # ------------------------------------------------------------ the proofs, and what they take on trust
 @pytest.mark.parametrize('name, trust', [
-    ('truth', ''), ('against', ''), ('halting', ''), ('same', ''), ('total_evaluator', 'copy_u_run del_u_run'),
-    ('rice', 'copy_q_run del_q_run a_has_it b_has_not'), ('goedel', 'copy_c_run del_c_run c_is_right r_is_right'),
-    ('goedel2', 'and_not prove_and prove_prove g_says')])
+    ('truth', ''), ('against', ''), ('halting', ''), ('same', ''), ('total_evaluator', 'copy_u_run del_u_run del_u'),
+    ('rice', 'copy_q_run del_q_run a_has_it b_has_not del_q del_a del_b'),
+    ('goedel', 'copy_c_run del_c_run c_is_right r_is_right del_c del_r del_w'),
+    ('goedel2', 'and_not prove_and prove_prove g_says del_prove del_g')])
 def test_proofs(name, trust):
-    """Only what the theorem says about a claim is taken on trust."""
+    """Only what the theorem says about a claim is taken on trust, and that the claim is a program that ends."""
     report = check_file(f'{LIMITS}/{name}.chyp')
     assert report.ok and report.proofs and sorted(report.assumed) == sorted(trust.split())
 

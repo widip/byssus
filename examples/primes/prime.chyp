@@ -1,0 +1,254 @@
+# Is n prime? The cheapest test that a theorem covers, chosen by the form of n.
+#
+#     byssus run prime.chyp prime.or.unknown n.2147483647      n.1: prime. n.0: not prime. n.2: no rule here settles it
+#     byssus run prime.chyp tell n.2147483647                  the same with the rule's name: s.lucas_lehmer * s.prime ; cons
+#     byssus run prime.chyp prime n.91                         n.1 or n.0. Where no rule settles it, this tries divisors, for as long as it takes
+#
+# `plan` chooses, and nobody has to trust it: prime_proof.chyp proves that prime.by(c, n) = is.prime(n) for any choice c whatever. A bad plan only costs time.
+# The rules are in granted/, one file for each known theorem, with its conditions and where it is proved.
+import notions
+
+gen lucas.fits : 1 -> 1
+gen pocklington.asked : 1 -> 1
+gen fermat.asked : 1 -> 1
+gen strong.asked : 1 -> 1
+gen size.from : 1 -> 1
+gen cheapest : 1 -> 1
+gen by.bases : 3 -> 1
+gen enough : 1 -> 1
+gen zeros : 1 -> 1
+gen by.twos : 3 -> 1
+gen no.square : 1 -> 1
+gen no.square.in : 1 -> 1
+gen factors : 1 -> 1
+gen by.part : 3 -> 1
+gen base.for : 1 -> 1
+gen choice.of : 2 -> 1
+gen choice.or : 3 -> 1
+gen tell.by : 2 -> 1
+gen quote.settle.lucas : 0 -> 1
+gen quote.settle.pocklington : 0 -> 1
+gen quote.settle.fermat : 0 -> 1
+gen quote.settle.strong : 0 -> 1
+gen quote.settle.bases : 0 -> 1
+gen quote.unknown : 0 -> 1
+gen quote.finish.trying : 0 -> 1
+gen quote.finish.known : 0 -> 1
+gen quote.outcome.trying : 0 -> 1
+gen quote.outcome.settled : 0 -> 1
+gen quote.size.end : 0 -> 1
+gen quote.size.more : 0 -> 1
+gen quote.enough.next : 0 -> 1
+gen quote.enough.on : 0 -> 1
+gen quote.enough.here : 0 -> 1
+gen quote.zeros.look : 0 -> 1
+gen quote.zeros.more : 0 -> 1
+gen quote.no.square.none : 0 -> 1
+gen quote.no.square.look : 0 -> 1
+gen quote.no.square.next : 0 -> 1
+gen quote.no.square.here : 0 -> 1
+gen quote.factors.found : 0 -> 1
+gen quote.factors.try : 0 -> 1
+gen quote.factors.check : 0 -> 1
+gen quote.factors.once : 0 -> 1
+gen quote.factors.next : 0 -> 1
+gen quote.by.enough : 0 -> 1
+gen quote.by.fermat : 0 -> 1
+gen quote.base.none : 0 -> 1
+gen quote.base.look : 0 -> 1
+gen quote.base.here : 0 -> 1
+gen quote.base.next : 0 -> 1
+gen quote.choice.same : 0 -> 1
+gen quote.choice.factors : 0 -> 1
+gen n.14 : 0 -> 1
+gen n.1000 : 0 -> 1
+gen s.prime : 0 -> 1
+gen s.proth : 0 -> 1
+gen n.100000 : 0 -> 1
+gen s.fermat : 0 -> 1
+gen s.unknown : 0 -> 1
+gen s.not_prime : 0 -> 1
+gen s.pocklington : 0 -> 1
+gen s.lucas_lehmer : 0 -> 1
+gen s.strong_tests : 0 -> 1
+gen n.1099511627776 : 0 -> 1
+gen s.trying_divisors : 0 -> 1
+
+# ------------------------------------------------------------ what a plan can settle
+# x is (n . plan), and a plan is (p . (a . (l . m))):
+#   p     n may be 2^p - 1: Lucas and Lehmer                          0 for no
+#   a, l  a base, and a part of n - 1 in factors: Pocklington. With a alone, Fermat, which can only say "not prime"
+#   m     strong tests to the first m prime bases                     0 for no
+# Each rule asks for its own conditions, cheap ones first. When they don't hold, the next rule gets x.
+# settle(x) = if(lucas.fits(x), 'settle.lucas, 'settle.pocklington, x)
+def settle = copy ; lucas.fits * quote.settle.lucas * quote.settle.pocklington * id ; branch
+# lucas.fits[n, p, a, l, m] = and(lt(2, p), eq(mersenne(p), n))
+def lucas.fits = unpair5 ; id * copy * del * del * del ; sw[1, 2, 0] ; (n.2 * id ; lt) * (mersenne * id ; eq) * n.0 ; ite
+# settle.lucas[n, p, a, l, m] = lucas.passes(p)
+def settle.lucas = unpair5 ; del * id * del * del * del ; lucas.passes
+# settle.pocklington(x) = if(pocklington.asked(x), 'answer.yes, 'settle.fermat, x)
+def settle.pocklington = copy ; pocklington.asked * quote.answer.yes * quote.settle.fermat * id ; branch
+# pocklington.asked[n, p, a, l, m] = pocklington(pair(n, a, l))
+def pocklington.asked = unpair5 ; id * del * id * id * del ; (id * cons ; cons) ; pocklington
+# settle.fermat(x) = if(fermat.asked(x), 'answer.no, 'settle.strong, x)
+def settle.fermat = copy ; fermat.asked * quote.answer.no * quote.settle.strong * id ; branch
+# fermat.asked[n, p, a, l, m] = fermat.fails(n, a)
+def fermat.asked = unpair5 ; id * del * id * del * del ; fermat.fails
+# settle.strong(x) = if(strong.asked(x), 'settle.bases, 'unknown, x)
+def settle.strong = copy ; strong.asked * quote.settle.bases * quote.unknown * id ; branch
+# strong.asked[n, p, a, l, m] = strong.fits(n, m)
+def strong.asked = unpair5 ; id * del * del * del * id ; strong.fits
+# settle.bases[n, p, a, l, m] = strong.all(n, m)
+def settle.bases = unpair5 ; id * del * del * del * id ; strong.all
+# unknown(x) = snd(cons(x, 2))
+def unknown = (id * n.2 ; cons) ; snd
+
+# n and an answer: where the answer is 2, try divisors
+# finish(n, k) = if(eq(k, 2), 'finish.trying, 'finish.known, cons(n, k))
+def finish = id * copy ; sw[1, 0, 2] ; (id * n.2 ; eq) * quote.finish.trying * quote.finish.known * cons ; branch
+# finish.trying[n, k] = is.prime(n)
+def finish.trying = unpair ; id * del ; is.prime
+# finish.known[n, k] = k
+def finish.known = unpair ; del * id
+# n and a choice (cost . (name . plan)): 1, 0, or 2 for unknown
+# outcome(n, c) = if(eq(fst(snd(c)), s.trying_divisors), 'outcome.trying, 'outcome.settled, pair(n, snd(snd(c))))
+def outcome = id * copy ; sw[1, 0, 2] ; ((snd ; fst) * s.trying_divisors ; eq) * quote.outcome.trying * quote.outcome.settled * (id * (snd ; snd) ; cons) ; branch
+# outcome.trying(x) = is.prime(fst(x))
+def outcome.trying = fst ; is.prime
+# outcome.settled(x) = settle(x)
+def outcome.settled = settle
+# prime.by(c, n) = finish(n, outcome(n, c))
+def prime.by = id * copy ; sw[1, 2, 0] ; id * outcome ; finish
+
+# ------------------------------------------------------------ what each rule costs at most, in multiplications or divisions of numbers as long as n
+# b is how many bits n has. Trying: a divisor for each number up to the root of n
+# cost.trying(b) = power(2, div(add(b, 1), 2))
+def cost.trying = n.2 * ((id * n.1 ; add) * n.2 ; div) ; power
+# cost.lucas(b) = b
+def cost.lucas = id
+# one power for a^(n - 1), and one for each prime factor
+# cost.pocklington(b, k) = mul(mul(2, b), add(k, 1))
+def cost.pocklington = (n.2 * id ; mul) * (id * n.1 ; add) ; mul
+# cost.strong(b, m) = mul(mul(2, b), m)
+def cost.strong = (n.2 * id ; mul) * id ; mul
+
+# ------------------------------------------------------------ choosing. A choice is (cost . (name . plan)), and 0 where the rule doesn't fit
+# size.of(l) = size.from(cons(l, 0))
+def size.of = (id * n.0 ; cons) ; size.from
+# size.from(x) = if(pairp(fst(x)), 'size.more, 'size.end, x)
+def size.from = copy ; (fst ; pairp) * quote.size.more * quote.size.end * id ; branch
+# size.end[l, k] = k
+def size.end = unpair ; del * id
+# size.more[l, k] = size.from(cons(snd(l), add(k, 1)))
+def size.more = unpair ; (snd * (id * n.1 ; add) ; cons) ; size.from
+# cheaper(x, y) = cheapest(pair(pairp(x), pairp(y), x, y))
+def cheaper = copy * copy ; sw[0, 2, 1, 3] ; (pairp * (pairp * cons ; cons) ; cons) ; cheapest
+# cheapest[i, j, x, y] = ite(i, ite(j, ite(lt(fst(y), fst(x)), y, x), x), y)
+def cheapest = unpair4 ; id * id * (copy ; id * copy) * (copy ; id * copy) ; sw[0, 1, 5, 2, 6, 3, 4, 7] ; id * (id * ((fst * fst ; lt) * id * id ; ite) * id ; ite) * id ; ite
+# an even number has a divisor at the first try
+# by.trying(n, b) = pair(ite(mod(n, 2), cost.trying(b), 1), s.trying_divisors, 0, 0, 0, 0)
+def by.trying = ((id * n.2 ; mod) * cost.trying * n.1 ; ite) * (s.trying_divisors * (n.0 * (n.0 * (n.0 * n.0 ; cons) ; cons) ; cons) ; cons) ; cons
+# by.lucas(n, b) = ite(and(lt(2, b), eq(mersenne(b), n)), pair(cost.lucas(b), s.lucas_lehmer, b, 0, 0, 0), 0)
+def by.lucas = id * (copy ; id * copy ; id * id * copy) ; sw[1, 2, 0, 3, 4] ; ((n.2 * id ; lt) * (mersenne * id ; eq) * n.0 ; ite) * (cost.lucas * (s.lucas_lehmer * (id * (n.0 * (n.0 * n.0 ; cons) ; cons) ; cons) ; cons) ; cons) * n.0 ; ite
+# the fewest bases that are enough for n
+# by.strong(n, b) = by.bases(b, enough(cons(1, n)), mul(mod(n, 2), lt(41, n)))
+def by.strong = (copy ; id * copy) * id ; sw[3, 0, 1, 2] ; id * ((n.1 * id ; cons) ; enough) * ((id * n.2 ; mod) * (n.41 * id ; lt) ; mul) ; by.bases
+# by.bases(b, m, fits) = ite(and(fits, m), pair(cost.strong(b, m), s.strong_tests, 0, 0, 0, m), 0)
+def by.bases = id * (copy ; id * copy) * id ; sw[4, 1, 0, 2, 3] ; (id * id * n.0 ; ite) * (cost.strong * (s.strong_tests * (n.0 * (n.0 * (n.0 * id ; cons) ; cons) ; cons) ; cons) ; cons) * n.0 ; ite
+# enough.no[m, n] = lt(m, 14)
+let enough.no = unpair ; id * del ; id * n.14 ; lt
+# enough(x) = if(enough.no(x), 'enough.next, 'enough.here, x)
+def enough = copy ; enough.no * quote.enough.next * quote.enough.here * id ; branch
+# enough.yes[m, n] = lt(n, psi(m))
+let enough.yes = unpair ; sw ; id * psi ; lt
+# enough.next(x) = if(enough.yes(x), 'enough.here, 'enough.on, x)
+def enough.next = copy ; enough.yes * quote.enough.here * quote.enough.on * id ; branch
+# enough.on[m, n] = enough(cons(add(m, 1), n))
+def enough.on = unpair ; ((id * n.1 ; add) * id ; cons) ; enough
+# enough.here[m, n] = ite(lt(m, 14), m, 0)
+def enough.here = unpair ; copy * del ; (id * n.14 ; lt) * id * n.0 ; ite
+# Proth: n - 1 = k 2^e with 2^e above k. The part 2^e is read off the bits. The base is one that is no square modulo n: if n is prime, it works at the first try
+# by.proth(n, b) = by.twos(n, b, zeros(cons(bits(sub(n, 1)), 0)))
+def by.proth = copy * id ; sw[0, 2, 1] ; id * id * ((((id * n.1 ; sub) ; bits) * n.0 ; cons) ; zeros) ; by.twos
+# zeros(x) = if(pairp(fst(x)), 'zeros.look, 'size.end, x)
+def zeros = copy ; (fst ; pairp) * quote.zeros.look * quote.size.end * id ; branch
+# zeros.look(x) = if(fst(fst(x)), 'size.end, 'zeros.more, x)
+def zeros.look = copy ; (fst ; fst) * quote.size.end * quote.zeros.more * id ; branch
+# zeros.more[l, k] = zeros(cons(snd(l), add(k, 1)))
+def zeros.more = unpair ; (snd * (id * n.1 ; add) ; cons) ; zeros
+# by.twos(n, b, e) = ite(and(lt(1, e), lt(b, add(add(e, e), 1))), pair(cost.pocklington(b, 1), s.proth, 0, no.square(n), cons(cons(2, e), 0), 0), 0)
+def by.twos = id * copy * (copy ; id * copy ; id * id * copy) ; sw[3, 1, 4, 5, 2, 0, 6] ; ((n.1 * id ; lt) * (id * (add * n.1 ; add) ; lt) * n.0 ; ite) * ((id * n.1 ; cost.pocklington) * (s.proth * (n.0 * (no.square * (((n.2 * id ; cons) * n.0 ; cons) * n.0 ; cons) ; cons) ; cons) ; cons) ; cons) * n.0 ; ite
+# no.square(n) = no.square.in(cons(pair(3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 0), n))
+def no.square = ((n.3 * (n.5 * (n.7 * (n.11 * (n.13 * (n.17 * (n.19 * (n.23 * (n.29 * (n.31 * (n.37 * (n.41 * n.0 ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) * id ; cons) ; no.square.in
+# no.square.in(x) = if(pairp(fst(x)), 'no.square.look, 'no.square.none, x)
+def no.square.in = copy ; (fst ; pairp) * quote.no.square.look * quote.no.square.none * id ; branch
+# no.square.none[l, n] = 3
+def no.square.none = unpair ; del * del ; n.3
+# n = 1 modulo 4 here, so an odd prime q is a square modulo a prime n just when n is one modulo q (quadratic reciprocity), which takes no time to ask
+# no.square.look[l, n] = if(eq(rest(fst(l), mod(n, fst(l)), div(sub(fst(l), 1), 2)), 1), 'no.square.next, 'no.square.here, cons(l, n))
+def no.square.look = unpair ; (copy ; id * copy ; id * id * copy) * copy ; sw[0, 4, 1, 2, 3, 5] ; ((fst * (id * fst ; mod) * ((fst * n.1 ; sub) * n.2 ; div) ; rest) * n.1 ; eq) * quote.no.square.next * quote.no.square.here * cons ; branch
+# no.square.next[l, n] = no.square.in(cons(snd(l), n))
+def no.square.next = unpair ; (snd * id ; cons) ; no.square.in
+# no.square.here[l, n] = fst(l)
+def no.square.here = unpair ; id * del ; fst
+# Above the last known bound for strong tests: the prime factors of n - 1 below 1,000. If they make up enough of it, Pocklington; if not, only Fermat, which may leave n unknown
+# by.factors(n, b) = by.part(n, b, factors(pair(sub(n, 1), 2, 0, 0)))
+def by.factors = copy * id ; sw[0, 2, 1] ; id * id * (((id * n.1 ; sub) * (n.2 * (n.0 * n.0 ; cons) ; cons) ; cons) ; factors) ; by.part
+# factors.left[m, d, e, l] = lt(d, 1000)
+let factors.left = unpair4 ; del * id * del * del ; id * n.1000 ; lt
+# factors(x) = if(factors.left(x), 'factors.try, 'factors.found, x)
+def factors = copy ; factors.left * quote.factors.try * quote.factors.found * id ; branch
+# factors.found[m, d, e, l] = l
+def factors.found = unpair4 ; del * del * del * id
+# factors.divides[m, d, e, l] = mod(m, d)
+let factors.divides = unpair4 ; id * id * del * del ; mod
+# factors.try(x) = if(factors.divides(x), 'factors.next, 'factors.check, x)
+def factors.try = copy ; factors.divides * quote.factors.next * quote.factors.check * id ; branch
+# the bound on e is only there so that this is seen to end
+# factors.few[m, d, e, l] = lt(e, 100000)
+let factors.few = unpair4 ; del * del * id * del ; id * n.100000 ; lt
+# factors.check(x) = if(factors.few(x), 'factors.once, 'factors.found, x)
+def factors.check = copy ; factors.few * quote.factors.once * quote.factors.found * id ; branch
+# factors.once[m, d, e, l] = factors(pair(div(m, d), d, add(e, 1), l))
+def factors.once = unpair4 ; id * copy * id * id ; (div * (id * ((id * n.1 ; add) * id ; cons) ; cons) ; cons) ; factors
+# factors.next[m, d, e, l] = factors(pair(m, add(d, 1), 0, ite(e, cons(cons(d, e), l), l)))
+def factors.next = unpair4 ; id * copy * copy * copy ; sw[0, 1, 3, 2, 4, 5, 6] ; (id * ((id * n.1 ; add) * (n.0 * (id * (cons * id ; cons) * id ; ite) ; cons) ; cons) ; cons) ; factors
+# by.part(n, b, l) = if(pocklington.fits(n, part(l)), 'by.enough, 'by.fermat, pair(n, b, l))
+def by.part = copy * id * copy ; sw[0, 3, 1, 2, 4] ; (id * part ; pocklington.fits) * quote.by.enough * quote.by.fermat * (id * cons ; cons) ; branch
+# by.enough[n, b, l] = pair(cost.pocklington(b, size.of(l)), s.pocklington, 0, base.for(pair(pair(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 0), n, l)), l, 0)
+def by.enough = unpair3 ; id * id * (copy ; id * copy) ; sw[1, 2, 0, 3, 4] ; (id * size.of ; cost.pocklington) * (s.pocklington * (n.0 * ((((n.2 * (n.3 * (n.5 * (n.7 * (n.11 * (n.13 * (n.17 * (n.19 * (n.23 * (n.29 * (n.31 * (n.37 * (n.41 * n.0 ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) * cons ; cons) ; base.for) * (id * n.0 ; cons) ; cons) ; cons) ; cons) ; cons
+# by.fermat[n, b, l] = pair(cost.pocklington(b, 0), s.fermat, 0, 2, 0, 0)
+def by.fermat = unpair3 ; del * id * del ; (id * n.0 ; cost.pocklington) * (s.fermat * (n.0 * (n.2 * (n.0 * n.0 ; cons) ; cons) ; cons) ; cons) ; cons
+# the first base that says something: that n is not prime, or that Pocklington's conditions hold
+# base.for(x) = if(pairp(fst(x)), 'base.look, 'base.none, x)
+def base.for = copy ; (fst ; pairp) * quote.base.look * quote.base.none * id ; branch
+# base.none(x) = answer.of(x, 2)
+def base.none = id * n.2 ; answer.of
+# base.look[l, n, f] = if(ite(fermat.holds(n, fst(l)), factors.good(pair(f, n, fst(l))), 1), 'base.here, 'base.next, pair(l, n, f))
+def base.look = unpair3 ; (copy ; id * copy) * (copy ; id * copy) * copy ; sw[3, 0, 6, 4, 1, 2, 5, 7] ; ((id * fst ; fermat.holds) * ((id * (id * fst ; cons) ; cons) ; factors.good) * n.1 ; ite) * quote.base.here * quote.base.next * (id * cons ; cons) ; branch
+# base.here[l, n, f] = fst(l)
+def base.here = unpair3 ; id * del * del ; fst
+# base.next[l, n, f] = base.for(pair(snd(l), n, f))
+def base.next = unpair3 ; (snd * cons ; cons) ; base.for
+
+# choice(n) = choice.of(n, size.of(bits(n)))
+def choice = copy ; id * (bits ; size.of) ; choice.of
+# choice.of(n, b) = choice.or(cheaper(by.lucas(n, b), cheaper(by.trying(n, b), cheaper(by.strong(n, b), by.proth(n, b)))), n, b)
+def choice.of = (copy ; id * copy ; id * id * copy ; id * id * id * copy) * (copy ; id * copy ; id * id * copy ; id * id * id * copy) ; sw[0, 5, 1, 6, 2, 7, 3, 8, 4, 9] ; (by.lucas * (by.trying * (by.strong * by.proth ; cheaper) ; cheaper) ; cheaper) * id * id ; choice.or
+# trying more than 2^40 divisors is no plan
+# choice.or(c, n, b) = if(and(lt(1099511627776, fst(c)), eq(fst(snd(c)), s.trying_divisors)), 'choice.factors, 'choice.same, pair(c, n, b))
+def choice.or = (copy ; id * copy) * id * id ; ((n.1099511627776 * fst ; lt) * ((snd ; fst) * s.trying_divisors ; eq) * n.0 ; ite) * quote.choice.factors * quote.choice.same * (id * cons ; cons) ; branch
+# choice.same[c, n, b] = c
+def choice.same = unpair3 ; id * del * del
+# choice.factors[c, n, b] = by.factors(n, b)
+def choice.factors = unpair3 ; del * id * id ; by.factors
+
+# ------------------------------------------------------------ the answers
+# prime(n) = prime.by(choice(n), n)
+def prime = copy ; choice * id ; prime.by
+# prime.or.unknown(n) = outcome(n, choice(n))
+def prime.or.unknown = copy ; id * choice ; outcome
+# tell(n) = tell.by(n, choice(n))
+def tell = copy ; id * choice ; tell.by
+# tell.by(n, c) = cons(fst(snd(c)), assoc(outcome(n, c), pair(cons(0, s.not_prime), cons(1, s.prime), cons(2, s.unknown), 0)))
+def tell.by = id * copy ; sw[1, 0, 2] ; (snd ; fst) * (outcome * ((n.0 * s.not_prime ; cons) * ((n.1 * s.prime ; cons) * ((n.2 * s.unknown ; cons) * n.0 ; cons) ; cons) ; cons) ; assoc) ; cons

@@ -1,4 +1,4 @@
-from letters import letters
+from .letters import letters
 # What the two languages are made of. Everything here is small Python, so it is a Chyp program too.
 #
 # A Chyp program is a value made of whole numbers, pairs and the words below. A Python program is a text: the list of its

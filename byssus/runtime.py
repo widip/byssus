@@ -1,6 +1,7 @@
 """The Python runtime: compiles program bodies to Python functions and runs them."""
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 import threading
@@ -133,6 +134,8 @@ def _letters(v: Any) -> bytes:
 
 
 def _symbyte(v: Any, i: Any) -> int:
+    if type(v) is str and v.isascii():           # one byte for each letter, so a long symbol is not encoded again each time
+        return ord(v[_num(i)]) if 0 <= _num(i) < len(v) else 0
     text = _letters(v)
     return text[_num(i)] if 0 <= _num(i) < len(text) else 0
 
@@ -662,6 +665,30 @@ class Runtime:
         for a in reversed(args[:-1]):
             x = (a, x)
         return self.run_code(('call', Name(name)), x)
+
+
+known_at_length: dict[Any, Any] = {}
+
+
+def at_length(prog: Loaded, name: str, x: int) -> Any:
+    """What a definition gives for one number, also after millions of steps. A `run` is a call of Python here, and not of C: Python has room for
+    only a few thousand of those, one in another. It is a little slower. The compiler asks again each time that it starts over, so it is remembered,
+    with the programs of all definitions that this one needs."""
+    needs: dict[str, Any] = {}
+    todo: list[Any] = [Name(name)]
+    while todo:
+        c = todo.pop()
+        if type(c) is tuple:
+            todo += c
+        elif type(c) is Name and c.name in prog.codes and c.name not in needs:
+            needs[c.name] = prog.codes[c.name]
+            todo.append(needs[c.name])
+    key = hashlib.sha256(repr((x, name, sorted(needs.items()))).encode()).digest()
+    if key not in known_at_length:
+        rt = Runtime(prog)
+        rt.env['_run'] = lambda c, v: drive(rt.plain, c, v)
+        known_at_length[key] = deeply(lambda: rt.call(name, [x]), depth=10_000_000)
+    return known_at_length[key]
 
 
 def deeply(fn: Callable[[], Any], stack_mb: int = 900, depth: int = 400_000) -> Any:

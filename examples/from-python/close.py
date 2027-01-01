@@ -1,8 +1,6 @@
 """A definition of a .chyp file as a Chyp program that stands alone: the supercompiler of byssus runs it with nothing known, so
 the names of other definitions go away. Names of the functions that it makes become texts, such as ('power', 1)."""
-import os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'python'))
-from letters import letters
+from byssus.python.letters import letters
 from byssus.specialize import with_supercompiler
 from byssus.values import Name
 

@@ -4,6 +4,7 @@ import collections
 import random
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from python_programs import (FOLDER, INPUTS, REFUSED, T, answer, change, code, front, interpreted, letters, load, python, printing_program, shaped, small_program,
@@ -98,10 +99,10 @@ def main(argc, argv):
 
 def test_a_side_that_never_runs(folder):
     """the last loop begins with i = 3, so its first test needs no jump to the end. The assembly has one, and reading it back takes that as it is.
-    Python itself stops here with an error, and in Chyp a pair counts as 0 in a sum"""
+    The program adds a pair to a number, so it stops, as Python does"""
     (folder / 'sides.chyp').write_text(front.translate(SIDES, 'sides.py'))
     compile_program(str(folder / 'sides.chyp'))
-    assert subprocess.run([folder / 'build' / 'sides'], capture_output=True).stdout == b'2\n'
+    assert subprocess.run([folder / 'build' / 'sides'], capture_output=True).returncode == 1
 
 
 @pytest.mark.parametrize('source, line, words', REFUSED)
@@ -170,8 +171,9 @@ def test_files_with_mistakes(folder):
 
 # ------------------------------------------------------------ the isomorphism, and small Python against Python itself
 def test_the_files_are_those_that_make_py_writes():
-    for name, t in make.sources().items():
-        assert (FOLDER / 'python' / name).read_text() == t, name
+    made = make.sources()
+    assert (FOLDER / 'python' / 'sources.py').read_text() == made['sources.py']
+    assert Path(T.__file__).read_text() == make.packaged(made['translator.py'])
     for name, t in deeply(make.chyp_files).items():
         assert (FOLDER / name).read_text() == t, name
 

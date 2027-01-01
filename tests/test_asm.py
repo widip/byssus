@@ -6,7 +6,8 @@ import shutil
 
 import pytest
 
-from byssus.x86.registers import ARGUMENTS, ORDER
+from byssus.x86.convention import ARGUMENTS
+from byssus.x86.registers import ORDER
 from byssus.x86.syntax import AsmError
 from byssus.x86.draw import Program, assemble
 from byssus.x86.decode import Source
@@ -109,7 +110,7 @@ def test_needless_widening_is_removed(level, found, size, work, capsys):
 def test_new_rules_are_found_and_proved(work, capsys):
     before = (work / 'lib' / 'x86/registers/found.chyp').read_text()
     assert main(['discover', str(work / 'lib' / 'x86/registers/width.chyp'), '--as', 'found']) == 0
-    assert '444 new rules from 130' in capsys.readouterr().out
+    assert '480 new rules from 141' in capsys.readouterr().out
     after = (work / 'lib' / 'x86/registers/found.chyp').read_text()
     assert [l for l in after.splitlines() if l[:7] == 'rewrite'] == [l for l in before.splitlines() if l[:7] == 'rewrite']
     # one of them as a claim that is not true
@@ -123,7 +124,7 @@ def test_where_the_order_of_rules_matters(work, capsys):
     before = sorted(p.name for p in (work / 'lib' / 'x86/registers').iterdir())
     assert main(['discover', str(work / 'lib' / 'x86/registers/width.chyp'), '--orders']) == 0
     out = capsys.readouterr().out
-    assert '887 of 1964 overlaps end differently' in out
+    assert '935 of 2222 overlaps end differently' in out
     assert ('low_load, low64_sar64: x86_load64 * id ; x86_low64 * id ; x86_sar64 ; x86_low64\n'
             '     low_load first: x86_load64 * id ; x86_sar64 ; x86_low64\n'
             '     low64_sar64 first: x86_load64 * id ; x86_sar64\n') in out

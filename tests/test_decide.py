@@ -4,8 +4,8 @@ from random import Random
 from byssus import backend
 from byssus.x86.decide import CUTS, ONLY, USES, WIDE, decide, proof
 from byssus.x86.spans import ALWAYS, BOTH, BY, FULL, WHOLE
+from edges import EDGES
 
-EDGES = [-2**63, -2**31 - 1, -2**31, -32768, -129, -128, -1, 0, 1, 2, 3, 7, 8, 127, 128, 255, 256, 65535, 2**31 - 1, 2**31, 2**32 - 1, 2**32, 2**63 - 1]
 
 
 def some(random):
@@ -20,7 +20,7 @@ def test_both_decide_the_same():
     random, said = Random(0), {}
     with backend('both'):
         for box in sorted(USES):
-            for _ in range(400):
+            for _ in range(5000):
                 count = 1 if box in CUTS else 3 if box == 'x86_choose' else 2
                 inputs = []
                 for _ in range(count):

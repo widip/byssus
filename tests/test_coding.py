@@ -4,7 +4,7 @@ import random
 import pytest
 
 from byssus.backed import as_list, backend
-from byssus.coding import code
+from byssus.coding import code, whole
 from byssus.runtime import deeply
 
 ID = ('id', 0)
@@ -48,8 +48,8 @@ def parts(v, n):
     return [*out, v]
 
 
-def whole(vs):
-    return vs[0] if len(vs) == 1 else (vs[0], whole(vs[1:]))
+def together(vs):
+    return vs[0] if len(vs) == 1 else (vs[0], together(vs[1:]))
 
 
 def diagram(r):
@@ -96,14 +96,14 @@ def diagram(r):
             add(('prim', 'run'), [f, x], [box('run', [value[f], value[x]])])
         elif kind == 'call':
             args, p = take(r.randint(1, 3)), r.choice([ID, ('op', 'fst')])
-            v = run(p, whole([value[a] for a in args]))
+            v = run(p, together([value[a] for a in args]))
             add(('call', p), args, parts(v, 2) if type(v) is tuple and r.random() < .5 else [v])
         else:
             name = r.choice(sorted(BOXES))
             args = take(SIZE[name])
             add(('prim', name), args, [box(name, [value[a] for a in args])])
     outs = take(r.randint(1, 3))
-    return (as_list(boxes), ins, as_list(outs)), whole([value[i] for i in range(n)]), whole([value[o] for o in outs])
+    return (as_list(boxes), ins, as_list(outs)), together([value[i] for i in range(n)]), together([value[o] for o in outs])
 
 
 @pytest.mark.parametrize('part', range(4))
@@ -112,11 +112,12 @@ def test_random_diagrams(part):
     for seed in range(part * 150, part * 150 + 150):
         asked, given, wanted = diagram(random.Random(seed))
         made = []
-        for one in ('python', 'chyp'):
-            with backend(one):
-                made.append(deeply(lambda: code(*asked)))
-        assert made[0] == made[1], seed
-        assert run(made[0], given) == wanted, seed
+        for f in (code, whole):
+            for one in ('python', 'chyp'):
+                with backend(one):
+                    made.append(deeply(lambda: f(*asked)))
+        assert made[0] == made[1] and made[2] == made[3], seed
+        assert run(made[0], given) == run(made[2], given) == wanted, seed
         shapes |= {tag for tag in ('if', 'fork', 'const', 'run') if repr(tag) in repr(made[0])}
     assert len(shapes) == 4
 
@@ -134,3 +135,17 @@ def test_a_result_that_nobody_uses():
         return code(as_list([(('call', ('op', 'fst')), (as_list([0]), (as_list([1]), stays))), (('del', 0), (as_list([1]), (0, 0))),
                              (('const', 7), (0, (as_list([2]), 0)))]), as_list([0]), as_list([2]))
     assert made(0) == ('const', 7) and "'fst'" in repr(made(1)) and run(made(1), (1, 2)) == 7
+
+
+def test_a_program_that_runs_all_that_is_drawn():
+    """Also what is copied before it is erased, a box that gives nothing, what only such a box needs, and a box without a meaning, as `stop`."""
+    def call(n, ins, outs):
+        return (('call', ('const', n)), (as_list(ins), (as_list(outs), 0)))
+    boxes = [call(11, [0], [1]), (('copy', 0), (as_list([1]), (as_list([2, 3]), 0))), (('del', 0), (as_list([2]), (0, 0))), (('del', 0), (as_list([3]), (0, 0))),
+             call(12, [], [4]), call(13, [4], []), call(7, [], [5])]
+    for one in ('python', 'chyp'):
+        with backend(one):
+            made = whole(as_list(boxes), as_list([0]), as_list([5]))
+            assert all(repr(made).count(n) == 1 for n in ('11', '12', '13')) and run(made, 5) == 7
+            made = whole(as_list([*boxes, (('prim', 'nobody'), (0, (0, 0)))]), as_list([0]), as_list([5]))
+            assert repr(made).count("'stop'") == 1 and 'nobody' not in repr(made)

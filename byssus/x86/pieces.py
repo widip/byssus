@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from ..kernel.graph import Graph
+
+if TYPE_CHECKING:
+    from .select import Rewritten
 
 SHORT = {'movb': 8, 'movl': 32}                  # instructions that store part of a register
 PLACES = {'room': 'room', 'read.room': 'read.room', 'file.room': 'file.room', 'parts.room': 'parts.room', 'qemu.line': 'qemu.line', 'heap.free': 'heap.free', 'heap.nil': 'heap.nil',
           'heap.end': 'heap.end', 'heap.cells': 'heap.cells', 'heap.array.free': 'heap.array.free',
           'jit.memory.free': 'jit.memory.free', 'jit.memory.end': 'jit.memory.end'}      # box -> label
-ADDRESSES = ('text.', 'symbol.', 'quoted.', 'named.', 'code.')      # boxes for something that is written in the program
+ADDRESSES = ('text.', 'symbol.', 'quoted.', 'named.', 'code.', 'pair.')      # boxes for something that is written in the program
 # instructions that talk to devices -> their registers (see x86/io/). The world goes in and out too, but not in a register
 DEVICES = {'x86.outb': ('rax', 'rdx'), 'x86.outw': ('rax', 'rdx'), 'x86.inb': ('rax', 'rdx'), 'x86.cli': ()}
 # system calls that take the memory and give a number and the memory (see x86/system/calls.chyp) -> their numbers
@@ -56,7 +59,7 @@ class Piece:
     outputs: int = 0                             # how many it really has. The others say where pairs are
     pairs: list['Held'] = field(default_factory=list)        # the values in it that may be pairs in memory
     picked: Graph = field(default_factory=Graph)
-    steps: list[tuple[str, dict[str, tuple[int, int]], str]] = field(default_factory=list)
+    steps: list['Rewritten'] = field(default_factory=list)      # how they were picked, see select.py
 
 
 @dataclass

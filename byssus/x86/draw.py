@@ -19,7 +19,8 @@ from ..diagram import Diagram, term
 from ..kernel.graph import Graph
 from .decode import Ins, Source
 from ..numbers import signed
-from .registers import ARGUMENTS, CARRY, FLAGS, LANES, MEM, ORDER
+from .convention import ARGUMENTS
+from .registers import LANES, MEM, ORDER, PARTS
 from .syntax import DATA, TEXT, AsmError
 
 ENDS = ('jump', 'branch', 'ret')
@@ -130,8 +131,9 @@ class Program:
                         continue
                     if i.outs and not now & set(i.outs):
                         continue           # nobody reads the results
-                    now -= set(i.outs)
-                    now |= {a for a in i.args if isinstance(a, str)}
+                    kept = now & set(i.keeps)
+                    now -= set(i.writes())
+                    now |= {a for a in i.args if isinstance(a, str)} | {*i.needs} | kept
                 if w != self.writes[f] or now != self.live[b]:
                     self.writes[f], self.live[b] = w, now
                     changed = True
@@ -141,7 +143,7 @@ class Program:
         for i in body:
             if i.kind == 'call':
                 out |= self.writes[i.target]
-            out |= {o for o in i.outs if not o.startswith('temp')}
+            out |= {o for o in i.writes() if not o.startswith('temp')}
         return out
 
     def loops(self) -> None:
@@ -180,10 +182,9 @@ class Drawer:
         self.defs: list[tuple[str, int, Graph]] = []
         self.drawn: dict[str, str] = {}      # the instructions' boxes, and what they mean
         self.boxes: set[str] = set()
-        used = {r for body in prog.blocks.values() for i in body for r in (*i.outs, *i.args) if r in LANES or r == CARRY}
+        used = {r for body in prog.blocks.values() for i in body for r in (*i.outs, *i.args) if r in LANES}
         self.lanes = [r for r in LANES if r in used]
-        self.extra = [*[CARRY] * (CARRY in used), *self.lanes]
-        self.regs = [*ORDER, *self.extra]       # the wires between two boxes
+        self.regs = [*ORDER, *self.lanes]       # the wires between two boxes
         labels: dict[int, str] = {}
         for l, at in prog.src.labels.items():
             if at >= TEXT:
@@ -217,7 +218,7 @@ class Drawer:
         return '\n'.join(lines) + '\n'
 
     def order(self, regs: set[str]) -> list[str]:
-        return sorted(regs, key=lambda r: self.regs.index(r))
+        return sorted(regs - {*PARTS}, key=lambda r: self.regs.index(r))
 
     def pack(self, d: Diagram, env: dict[str, int], b: int) -> int:
         """The input of block b: the registers it needs, on one wire."""
@@ -227,25 +228,31 @@ class Drawer:
     def check(self, b: int) -> None:
         """Refuse code that reads something without a value. On the wires it is a 0."""
         have = set(self.p.live[b])
+        why: dict[str, str] = {}                 # something without a value -> what was read to work it out and had none
 
         def need(regs: Iterable[str]) -> None:
             for r in regs:
                 if r not in have:
-                    what = ('flags that no comparison has set' if r in (*FLAGS, CARRY) or r.startswith('temp')
+                    r = why.get(r, r)
+                    what = ('flags that no comparison has set' if r.startswith(('flags', 'temp'))
                             else f'{r}, which has no value')
+                    if r == PARTS[1]:
+                        what = 'the carry flag, which no instruction gives a value there'
                     raise AsmError(f'line {self.p.src.code[b][0]}: the code from here on uses {what}')
         body = self.p.blocks[b]
         for i in body[:-1]:
             if i.kind == 'call':
                 need(self.p.live[i.target])
                 have = have - self.p.writes[i.target] | self.p.results[i.target]
-            elif i.kind == 'op' and all(isinstance(a, int) or a in have for a in i.args):
-                have = (have | set(i.outs)) - set(i.unset)
+            elif i.kind == 'op' and have.issuperset(i.reads()):
+                have = (have | set(i.writes())) - i.lost({*PARTS} - have)
             else:
-                have -= set(i.outs)
+                missing = next((r for r in i.reads() if r not in have), '')
+                have -= set(i.writes())
+                why.update({r: why.get(missing, missing) for r in i.writes()})
         if body[-1].kind == 'ret':
             need(self.p.results[self.p.home[b]])
-        need(a for a in body[-1].args if isinstance(a, str))
+        need(body[-1].reads())
         for n in self.p.next[b]:
             need(self.p.live[n])
 
@@ -343,7 +350,7 @@ class Drawer:
         d = Diagram(memory + max(k, not memory))     # with no arguments, one that is ignored
         mem = d.inputs[0] if memory else d.value(data_of(self.p.src, self.used()))
         wires = d.box(f'sysv_args{k}', [mem, *d.inputs[memory:][:k]], len(ORDER))
-        wires = [*wires, *(d.value(0) for _ in self.extra)]
+        wires = [*wires, *(d.value(0) for _ in self.lanes)]
         c = Diagram(len(self.regs))
         env = dict(zip(self.regs, c.inputs))
         e = self.p.entry

@@ -1,5 +1,53 @@
 # Changes
 
+## 1.1.0
+
+- **`byssus check` of 1.0.0 accepts false proofs, one of 0 = 1 among them. Don't rely on it: use this version.** `check` refuses steps that erase a program that it can't see end. 1.0.0 took some programs to end that
+  never do: where several definitions call each other, it looked at one of them, and where a definition hides the next one in a value, such as its quoted name given to `list.map`, it didn't see the call. Both are repaired,
+  and the false proofs that we know are tests now, such as `tests/zero_is_one/6-through-a-name.chyp`. Chyp accepts their steps too: what may be erased, only byssus looks at. The candidates rc9, rc10 and rc11 have the
+  first mistake too, and we didn't try the older ones. That a program which `check` takes to end does end is tested on many programs, not proved.
+
+**Run and build**
+
+- `byssus run`, `check`, `draw`, `specialize` and `compile` take a `.py` file, in the small part of Python that `examples/from-python` translated before: functions, whole numbers, pairs, `if`, `while`,
+  `for`, `break` and `print`. `compile` and `specialize` write the Chyp beside it. `moves`, `loop`, `mutate` and `discover` take Chyp only. Dividing by 0 stops the program, and so do
+  sums and `<` with a pair. That a translation does what Python does is tested, not proved.
+- `compile FILE NAME` makes a function that C calls of a file without a `main`, and says what it takes and gives.
+- `compile` uses the rules of `optimize`: dividing by a number that is known is a product and shifts, `x % 8` is a mask, a loop ends with its own test. The sum of the digits of all numbers up to 2,000,000
+  takes 12% of the time it took.
+- The processor's flags are one wire, and there is one box for all jumps, so `compile` takes what `run` takes: a sum or a product whose overflow the program itself wants to know.
+- An argument that does not fit in 64 bits has its own message, apart from a calculation that does not fit.
+- A loop over the rows of an array, with `array.fold.rows`, is compiled to one flat loop, also when the rows have different lengths.
+- `examples/primes` is a program that chooses which test for prime numbers to use, and proves what it chose. It rests on four granted theorems, in its own folder.
+- The native program `byssus-linux-x86_64` checks proofs too: without Python, `byssus check FILE` checks a file with proofs, and `byssus specialize` checks the proof that it wrote. Importing the
+  library takes 2% to 32% of the time, as the program read it when it was built. The file is larger: about 42 MB.
+
+**Prove**
+
+- `byssus optimize` takes `a / b` and `a % b` of two 32-bit numbers that are not known, signed or not. Before, it refused them.
+- It finds the upper half of a product from the limits of both numbers, and does not test again whether a number is odd after a test that said so.
+- `byssus check` refuses the false proofs that 1.0.0 took. Of definitions that call each other, each way round needs one that gets a smaller input, and a definition that hands on another one of them as a value is
+  not known to end.
+- 1.0.0 took other false proofs for true as well, because it only followed rules of some forms. What a rule or a definition erases has to end, and now it looks at all that is erased: also a box without
+  an output, what stands beside another result or beside a box without a meaning, a rule that says so without `del`, and a program that `checked` runs. A box that another rule says what it is counts
+  with what that rule says.
+- It names more of what it assumes: a rule that erases a box without a meaning, when another rule is assumed about that box, and a rule that held on examples although one of its sides may never end.
+- A rule can only say once what a new box is: what `quote.foo` is says what `foo` is too. If two rules do so, or if a box of Chyp itself gets another meaning, the report names one as assumed.
+- The report names a law of the library too, if a file of the program says what one of its boxes is, or has another definition of it: the law was only tried about the library's own.
+- The check of the native program refuses or names the same false rules, or refuses more. It also names the rules that a proof rests on and that were only tried, as the part in Python does.
+- Without Python, `byssus check` no longer accepts `examples/regex/meaning_proof.chyp`: it uses a rule that holds only for programs that end, and the native program can't check that.
+- A box without an output runs, as any other: `f = copy ; leave * id`, where `leave = stop ; del`, stops. `compile` refuses such a program, where it left `leave` out without a word.
+- `byssus check` tries each rule on inputs that grow, up to lists of 40 items, and shows a small input for a rule that is false.
+- 46 laws about lists and strings of any length are rules that you can use: `lib/list_laws.chyp` and `lib/string_laws.chyp`. They follow from one induction, which is assumed and tested.
+- Fewer laws of our own are assumed about words, flags, memory and bytes: 598 in `machine/` and `x86/`, where 1.0.0 has 667. The others are proved from small laws about whole numbers.
+- The order of bytes in memory is a layer of its own, and only one line in `x86/` says that x86-64 puts the low byte first.
+- The library uses its first granted theorem: a whole number is known by its binary digits. It is in `granted/digits.chyp`, and two laws about turning bytes round are proved with it. It is about whole numbers, not
+  about words or a processor. Nothing that is run or compiled reads it.
+- `theorems/` has 217 theories and 5,440 theorems, in 22,602 steps. New: real numbers, limits of sequences, that there are infinitely many primes, where the sum of 1/p over the primes gets to a given number (after
+  Mertens), a sieve, and any two programming languages: if each can be translated into the other and the original can be read back, they are isomorphic.
+  Each law about numbers there that mathlib can state was given to Lean: it proves 1,602 of them, in 52 theories. The README there names the five that it doesn't.
+- 79 known theorems and one conjecture, Goldbach's above 4 * 10^18, are granted there.
+
 ## 1.0.0
 
 The first public version. Write a program as a string diagram, in the language of [Chyp](https://github.com/akissinger/chyp), by Aleks Kissinger, and get a small Linux program,

@@ -1100,7 +1100,7 @@ rewrite wide_sign64 : copy ; (x86_low64 * n.63 ; x86_sar64) * id ; x86_wide64
   = copy ; n.64 * id * id ; (copy ; id * (copy ; id * (copy ; id * copy))) * id * id ; id * sw[4, 0, 1, 2, 5, 3] ; ((wrap * (id * n.1 ; sub) ; shr) * id ; shl) * (wrap * (n.1 * id ; shl) ; mod) ; add by simp(+nodefs, dup_n.64)
   = n.64 * id ; wrap by sign_and_plain
   = x86_low64 by -x86_low64_def
-rewrite wide_sign32 : copy ; (x86_low32 ; id * n.31 ; x86_sar32) * x86_low32 ; x86_wide32
+rewrite wide_sign32_low32 : copy ; (x86_low32 ; id * n.31 ; x86_sar32) * x86_low32 ; x86_wide32
   = copy ; ((x86_low32 ; x86_low32) * (n.31 * n.32 ; mod) ; shr) * x86_low32 ; x86_wide32 by x86_sar32_def
   = copy ; ((x86_low32 ; x86_low32) * n.31 ; shr) * x86_low32 ; x86_wide32 by fact.mod_31_32
   = copy ; (((x86_low32 ; x86_low32) * n.31 ; shr) * n.32 ; shl) * (x86_low32 * n.4294967296 ; mod) ; add by x86_wide32_def
@@ -1120,6 +1120,100 @@ rewrite wide_sign32 : copy ; (x86_low32 ; id * n.31 ; x86_sar32) * x86_low32 ; x
   = n.32 * id ; copy * id ; id * wrap ; wrap by simp(+nodefs, dup_n.32)
   = n.32 * id ; wrap by cut_twice
   = x86_low32 by -x86_low32_def
+rewrite sar32_low_l : x86_low32 * id ; x86_sar32
+  = x86_low32 * n.32 * id ; x86_low32 * sw ; id * mod ; shr by x86_sar32_def
+  = x86_low32 * n.32 * id ; id * sw ; id * mod ; shr by low32_low32
+  = x86_sar32 by -x86_sar32_def
+rewrite wide_sign32 : copy ; (id * n.31 ; x86_sar32) * id ; x86_wide32
+  = copy ; (x86_low32 * n.31 ; x86_sar32) * id ; x86_wide32 by -sar32_low_l
+  = copy ; ((x86_low32 * n.31 ; x86_sar32) * n.32 ; shl) * (id * n.4294967296 ; mod) ; add by x86_wide32_def
+  = copy ; ((x86_low32 * n.31 ; x86_sar32) * n.32 ; shl) * ((n.32 * id ; wrap) * n.4294967296 ; mod) ; add by -plain_of_cut32
+  = copy ; ((x86_low32 * n.31 ; x86_sar32) * n.32 ; shl) * (x86_low32 * n.4294967296 ; mod) ; add by -x86_low32_def
+  = copy ; (x86_low32 * n.31 ; x86_sar32) * x86_low32 ; x86_wide32 by -x86_wide32_def
+  = x86_low32 by wide_sign32_low32
+rewrite sar32_zero_l : x86_zero32 * id ; x86_sar32
+  = x86_zero32 * n.32 * id ; x86_low32 * sw ; id * mod ; shr by x86_sar32_def
+  = x86_low32 * n.32 * id ; id * sw ; id * mod ; shr by low32_zero32
+  = x86_sar32 by -x86_sar32_def
+rewrite sar32_low64_l : x86_low64 * id ; x86_sar32
+  = x86_low64 * n.32 * id ; x86_low32 * sw ; id * mod ; shr by x86_sar32_def
+  = x86_low32 * n.32 * id ; id * sw ; id * mod ; shr by low32_low64
+  = x86_sar32 by -x86_sar32_def
+# the same for a number of 64 bits that is cut in both places. (Of 32 bits, `sign_joined` in x86/optimize.py says it for any box.)
+rewrite wide_sign64_low8 : copy ; (x86_low8 ; id * n.63 ; x86_sar64) * x86_low8 ; x86_wide64
+  = x86_low8 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -low8_copy
+  = x86_low8 ; x86_low64 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -low64_low8
+  = x86_low8 ; copy ; (x86_low64 * n.63 ; x86_sar64) * x86_low64 ; x86_wide64 by low_copy
+  = x86_low8 ; copy ; (x86_low64 * n.63 ; x86_sar64) * id ; x86_wide64 by wide64_low_r
+  = x86_low8 ; x86_low64 by wide_sign64
+  = x86_low8 by low64_low8
+rewrite wide_sign64_zero8 : copy ; (x86_zero8 ; id * n.63 ; x86_sar64) * x86_zero8 ; x86_wide64
+  = x86_zero8 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -zero8_copy
+  = x86_zero8 ; x86_low64 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -low64_zero8
+  = x86_zero8 ; copy ; (x86_low64 * n.63 ; x86_sar64) * x86_low64 ; x86_wide64 by low_copy
+  = x86_zero8 ; copy ; (x86_low64 * n.63 ; x86_sar64) * id ; x86_wide64 by wide64_low_r
+  = x86_zero8 ; x86_low64 by wide_sign64
+  = x86_zero8 by low64_zero8
+rewrite wide_sign64_low16 : copy ; (x86_low16 ; id * n.63 ; x86_sar64) * x86_low16 ; x86_wide64
+  = x86_low16 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -low16_copy
+  = x86_low16 ; x86_low64 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -low64_low16
+  = x86_low16 ; copy ; (x86_low64 * n.63 ; x86_sar64) * x86_low64 ; x86_wide64 by low_copy
+  = x86_low16 ; copy ; (x86_low64 * n.63 ; x86_sar64) * id ; x86_wide64 by wide64_low_r
+  = x86_low16 ; x86_low64 by wide_sign64
+  = x86_low16 by low64_low16
+rewrite wide_sign64_zero16 : copy ; (x86_zero16 ; id * n.63 ; x86_sar64) * x86_zero16 ; x86_wide64
+  = x86_zero16 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -zero16_copy
+  = x86_zero16 ; x86_low64 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -low64_zero16
+  = x86_zero16 ; copy ; (x86_low64 * n.63 ; x86_sar64) * x86_low64 ; x86_wide64 by low_copy
+  = x86_zero16 ; copy ; (x86_low64 * n.63 ; x86_sar64) * id ; x86_wide64 by wide64_low_r
+  = x86_zero16 ; x86_low64 by wide_sign64
+  = x86_zero16 by low64_zero16
+rewrite wide_sign64_low32 : copy ; (x86_low32 ; id * n.63 ; x86_sar64) * x86_low32 ; x86_wide64
+  = x86_low32 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -low32_copy
+  = x86_low32 ; x86_low64 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -low64_low32
+  = x86_low32 ; copy ; (x86_low64 * n.63 ; x86_sar64) * x86_low64 ; x86_wide64 by low_copy
+  = x86_low32 ; copy ; (x86_low64 * n.63 ; x86_sar64) * id ; x86_wide64 by wide64_low_r
+  = x86_low32 ; x86_low64 by wide_sign64
+  = x86_low32 by low64_low32
+rewrite wide_sign64_zero32 : copy ; (x86_zero32 ; id * n.63 ; x86_sar64) * x86_zero32 ; x86_wide64
+  = x86_zero32 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -zero32_copy
+  = x86_zero32 ; x86_low64 ; copy ; (id * n.63 ; x86_sar64) * id ; x86_wide64 by -low64_zero32
+  = x86_zero32 ; copy ; (x86_low64 * n.63 ; x86_sar64) * x86_low64 ; x86_wide64 by low_copy
+  = x86_zero32 ; copy ; (x86_low64 * n.63 ; x86_sar64) * id ; x86_wide64 by wide64_low_r
+  = x86_zero32 ; x86_low64 by wide_sign64
+  = x86_zero32 by low64_zero32
+rewrite wide_zero64 : n.0 * x86_zero32 ; x86_wide64
+  = (n.0 * n.64 ; shl) * (x86_zero32 * n.18446744073709551616 ; mod) ; add by x86_wide64_def
+  = (n.0 * (n.1 * n.64 ; shl) ; mul) * (x86_zero32 * n.18446744073709551616 ; mod) ; add by shl_is_mul
+  = ((n.1 * n.64 ; shl) * n.0 ; mul) * (x86_zero32 * n.18446744073709551616 ; mod) ; add by turn_mul
+  = ((n.1 * n.64 ; shl) ; del) * n.0 * (x86_zero32 * n.18446744073709551616 ; mod) ; add by mul_none
+  = (n.18446744073709551616 ; del) * n.0 * (x86_zero32 * n.18446744073709551616 ; mod) ; add by fact.shl_1_64
+  = n.0 * (x86_zero32 * n.18446744073709551616 ; mod) ; add by simp(+nodefs, drop_n.18446744073709551616)
+  = n.0 * ((id * n.4294967296 ; mod) * n.18446744073709551616 ; mod) ; add by x86_zero32_def
+  = n.0 * (id * n.4294967296 ; mod) ; add by plain_wide_32_64
+  = (id * n.4294967296 ; mod) * n.0 ; add by turn_add
+  = id * n.4294967296 ; mod by mod_number
+  = x86_zero32 by -x86_zero32_def
+rewrite wide_zero64_zero8 : n.0 * x86_zero8 ; x86_wide64
+  = x86_zero8 ; n.0 * x86_zero32 ; x86_wide64 by -zero32_zero8
+  = x86_zero8 ; x86_zero32 by wide_zero64
+  = x86_zero8 by zero32_zero8
+rewrite wide_zero64_zero16 : n.0 * x86_zero16 ; x86_wide64
+  = x86_zero16 ; n.0 * x86_zero32 ; x86_wide64 by -zero32_zero16
+  = x86_zero16 ; x86_zero32 by wide_zero64
+  = x86_zero16 by zero32_zero16
+# two copies only after that: a quotient and a remainder use the same number
+rewrite copy_join : x86_wide32 ; copy
+  = copy * copy ; id * sw * id ; x86_wide32 * x86_wide32 by dup_x86_wide32
+
+# --- dividing 32 bits without a sign, as numbers of 64 bits that are not below 0. The answer is not above the number that is
+# divided, and what is left over not above either of them. x86/arithmetic/derived/division32.chyp proves these five for words
+# of any even size, and puts in 32 and 64 at the end
+rule udiv32_wide : x86_udiv32 = x86_zero32 * x86_zero32 ; x86_udiv64 ; x86_low32
+rule urem32_wide : x86_urem32 = x86_zero32 * x86_zero32 ; x86_urem64 ; x86_low32
+rule zero_udiv64   : x86_zero32 * id ; x86_udiv64 ; x86_zero32 = x86_zero32 * id ; x86_udiv64
+rule zero_urem64_l : x86_zero32 * id ; x86_urem64 ; x86_zero32 = x86_zero32 * id ; x86_urem64
+rule zero_urem64_r : id * x86_zero32 ; x86_urem64 ; x86_zero32 = id * x86_zero32 ; x86_urem64
 
 # --- comparing the last 32 bits of two registers takes no widening
 rewrite equal_short : x86_low32 * x86_low32 ; x86_equal

@@ -5,7 +5,7 @@ import shutil
 import pytest
 
 from byssus.check import check_file
-from byssus.ends import names, not_known_to_end
+from byssus.ends import erasable, names, not_known_to_end
 from byssus.loader import load
 from byssus.specialize import PRELUDE
 from byssus.values import Name
@@ -295,3 +295,45 @@ def test_what_ends_is_worked_out_again_only_when_a_definition_changes(tmp_path, 
     assert len(seen) == 2 and 'f' not in changed[1]
     native.LAST.clear()
     assert changed == endings(prog)
+
+
+# ------------------------------------------------------------ definitions that call each other: `f` goes round without an end
+ROUND = """import lib.run
+import lib.list
+gen f : 1 -> 1
+gen g : 1 -> 1
+gen h : 1 -> 1
+gen n.3 : 0 -> 1
+gen quote.f : 0 -> 1
+gen quote.g : 0 -> 1
+gen quote.h : 0 -> 1
+def h = {h}
+def g = {g}
+def f = {f}
+"""
+
+@pytest.mark.parametrize('f, g, h', [
+    ('copy ; f * g ; add', 'del ; quote.f', 'id'),                          # g only names f, so its own calls are no trouble
+    ('copy ; (quote.f * id ; run) * g ; add', 'del ; quote.f', 'id'),       # the same, and f runs itself by its name
+    ('copy ; f * g ; add', 'copy ; pairp * quote.h * quote.g * id ; branch', 'snd ; copy ; g * (del ; quote.f) ; cons'),   # g gets smaller, f doesn't
+    ('g', 'copy ; h * (del ; quote.f) ; cons ; fst', 'copy ; (fst ; f) * snd ; add'),        # all three in one round
+    ('copy ; (copy ; g * id ; run) * id ; add', 'del ; quote.f', 'id'),            # g gives f, and f runs what it gets
+    ('copy ; pairp * quote.f * quote.g * id ; branch', 'del ; quote.f', 'id'),     # chosen first and then run
+    ('copy ; (quote.f * id ; cons ; h) * g ; add', 'del ; quote.f', 'copy ; fst * snd ; run'),         # handed to a definition that runs it
+    ('copy ; (quote.f * (id * n.0 ; cons) ; list.map) * g ; cons', 'del ; quote.f', 'id'),           # and to one that calls itself
+])
+def test_each_round_has_to_get_smaller(write, f, g, h):
+    p = load(write('f.chyp', ROUND.format(f=f, g=g, h=h)))
+    assert not p.errors, p.errors
+    bad = erasable(p.codes, {})[0]
+    assert 'f' in bad, bad
+
+
+@pytest.mark.parametrize('f, g, h', [
+    ('copy ; pairp * quote.g * quote.h * id ; branch', 'copy ; (fst ; f) * (snd ; f) ; cons', 'id'),
+    ('copy ; pairp * quote.g * quote.h * id ; branch', 'snd ; copy ; pairp * quote.f * quote.h * id ; branch', 'id'),
+])
+def test_rounds_that_get_smaller(write, f, g, h):
+    p = load(write('f.chyp', ROUND.format(f=f, g=g, h=h)))
+    assert not p.errors, p.errors
+    assert not {'f', 'g', 'h'} & set(erasable(p.codes, {})[0])

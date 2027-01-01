@@ -17,6 +17,7 @@ gen n.0 : 0 -> 1
 gen n.1 : 0 -> 1
 gen n.3 : 0 -> 1
 gen n.46 : 0 -> 1
+gen s.basic : 0 -> 1
 gen s.call : 0 -> 1
 gen s.const : 0 -> 1
 gen s.copy : 0 -> 1
@@ -55,11 +56,13 @@ gen quote.draw.pick : 0 -> 1
 gen quote.draw.seq : 0 -> 1
 gen quote.link : 0 -> 1
 gen quote.link.call : 0 -> 1
+gen quote.link.call.basic : 0 -> 1
 gen quote.link.call.done : 0 -> 1
 gen quote.link.call.fresh : 0 -> 1
 gen quote.link.call.marked : 0 -> 1
 gen quote.link.call.new : 0 -> 1
 gen quote.link.call.stays : 0 -> 1
+gen quote.link.const : 0 -> 1
 gen quote.link.if : 0 -> 1
 gen quote.link.one : 0 -> 1
 gen quote.link.same : 0 -> 1
@@ -74,6 +77,7 @@ gen quote.number.one : 0 -> 1
 gen quote.order.at : 0 -> 1
 gen quote.order.number : 0 -> 1
 gen quote.programs.one : 0 -> 1
+gen quote.programs.whole.one : 0 -> 1
 gen quote.reach.end : 0 -> 1
 gen quote.reach.look : 0 -> 1
 gen quote.reach.new : 0 -> 1
@@ -106,14 +110,14 @@ def draw.kinds = (s.seq * quote.draw.seq ; cons) * (s.par * quote.draw.par ; con
 def draw = unpair ; unpair * id ; (id * draw.kinds ; assoc) * cons ; run
 let how.many = list1 ; count.from                                  # k -> the wires 0 to k - 1
 # (how many inputs . (how many outputs . (node . program))) -> (wires that go in . (wires that come out . boxes))
-def drawn = unpair3 ; copy3 * del * id ; how.many * how.many * id * fst ; sw[0, 3, 1, 2] ; id * id * id * (id * n.0 ; cons) ; id * draw.next ; id * id * (snd ; list.turn) ; pair3
+def drawn = unpair3 ; (copy ; id * copy) * del * id ; how.many * how.many * id * fst ; sw[0, 3, 1, 2] ; id * id * id * (id * n.0 ; cons) ; id * draw.next ; id * id * (snd ; list.turn) ; pair3
 
 # ------------------------------------------------------------ what a box is
 # (box . table) -> (kind . (name or value . (wires that go in . wires that come out))). kind: s.def for a definition that is called,
 # s.quoted for one that is quoted, s.const, or the word of a box of Chyp itself, such as s.add. A name is (key . text)
 let last.of = snd ; id * (n.46 ; string.one) ; string.split ; list.turn ; fst          # (key . text) -> the text after the last dot
-def box.const = fst ; unpair ; snd * id ; copy3 * id ; is.quoted * (snd ; snd) * id * id ; copy * id * id * id ; (id * s.quoted * s.const ; ite) * ite * id ; pair3
-def box.call = unpair ; unpair * id ; (snd ; fst) * id * id ; copy3 * id * id ; sw[0, 4, 1, 2, 3] ; (dict.at ; fst ; id * s.def ; eq) * (last.of ; symbol) * id * id ; (id * s.def * id ; ite) * id * id ; pair3
+def box.const = fst ; unpair ; snd * id ; (copy ; id * copy) * id ; is.quoted * (snd ; snd) * id * id ; copy * id * id * id ; (id * s.quoted * s.const ; ite) * ite * id ; pair3
+def box.call = unpair ; unpair * id ; (snd ; fst) * id * id ; (copy ; id * copy) * id * id ; sw[0, 4, 1, 2, 3] ; (dict.at ; fst ; id * s.def ; eq) * (last.of ; symbol) * id * id ; (id * s.def * id ; ite) * id * id ; pair3
 def box.missing = fst ; unpair ; unpair * id ; pair3
 def box.no.const = copy ; (fst ; fst ; fst ; id * s.missing ; eq) * quote.box.missing * quote.box.call * id ; branch
 def box.known = copy ; (fst ; fst ; fst ; id * s.const ; eq) * quote.box.const * quote.box.no.const * id ; branch
@@ -145,49 +149,49 @@ let boxes.known = id * id ; quote.boxes.one * (id * n.0 ; cons) * id ; list.fold
 let entry.written = id * id * id ; id * entry.drawn * id ; sw[0, 4, 3, 1, 2] ; id * boxes.known * cons ; pair3      # name, entry, table -> what is written down
 let reach.number = id * id * id ; snd * (id * n.1 ; add) * id ; dict.put               # name, how many, numbers -> numbers. They start at 1
 let uses.of = snd ; fst ; uses                                                # what is written down -> names
-def reach.new = reach.open ; copy3 * id * id * copy * id * copy ; sw[0, 5, 4, 1, 2, 8, 9, 3, 6, 7] ; reach.number * id * dict.at * id * id * id * id ; id * id * id * copy * id * id * id ; id * entry.written * id * id * id * id ; id * copy * id * id * id * id ; sw[1, 4, 0, 5, 2, 6, 3] ; uses.of * id * id * (id * n.1 ; add) * cons * id ; list.join * id * id * id * id ; id * id * pair3 ; pair3 ; reach.from
+def reach.new = reach.open ; (copy ; id * copy) * id * id * copy * id * copy ; sw[0, 5, 4, 1, 2, 8, 9, 3, 6, 7] ; reach.number * id * dict.at * id * id * id * id ; id * id * id * copy * id * id * id ; id * entry.written * id * id * id * id ; id * copy * id * id * id * id ; sw[1, 4, 0, 5, 2, 6, 3] ; uses.of * id * id * (id * n.1 ; add) * cons * id ; list.join * id * id * id * id ; id * id * pair3 ; pair3 ; reach.from
 let reach.is.seen = reach.open ; id * del * id * del * del * del ; dict.at
-def reach.look = copy ; reach.is.seen * quote.reach.seen * quote.reach.new * id ; branch
+def reach.look = copy ; (reach.is.seen * quote.reach.seen * quote.reach.new ; ite) * id ; run
 def reach.from = copy ; (fst ; pairp) * quote.reach.look * quote.reach.end * id ; branch
 # names, table -> (numbers of the names . (how many . (what is written down, the last one first . table)))
 let reach = id * id ; id * n.0 * n.0 * n.0 * id ; pair5 ; reach.from
 
 # ------------------------------------------------------------ which definitions come back to themselves
 # (numbers of the names . numbers so far), name -> the same with the number of this one
-def number.one = unpair ; unpair * id ; copy * id * id ; sw[0, 3, 1, 2] ; id * dict.at * id ; pair3
+def number.one = unpair ; unpair * id ; copy * id * id ; sw[0, 3, 1, 2] ; id * dict.at * id ; id * cons ; cons
 let numbers.of = sw ; quote.number.one * (id * n.0 ; cons) * id ; list.fold ; snd           # names, numbers of the names -> their numbers
 # (wires that a `run` chooses . names so far), box -> the names, with the one of the definition that it quotes, if a `run` chooses it
 def by.run.one = unpair ; unpair * id ; copy * copy * copy3 ; sw[4, 5, 0, 6, 2, 3, 1] ; (id * s.quoted ; box.is) * ((box.out ; fst) * id ; table.get) * box.name * id * id * id ; mul * cons * id * id ; ite * id ; sw ; cons
 let by.run = copy ; chosen * id ; (id * n.0 ; cons) * id ; quote.by.run.one * id * id ; list.fold ; snd     # boxes -> names
 # (numbers of the names . (number of this one . (its calls . (calls that a `run` chooses, and all of these so far)))), what is written down -> the same
-def turns.one = unpair ; unpair4 * (snd ; fst) ; copy3 * copy3 * id * id * copy ; sw[0, 3, 4, 8, 1, 6, 5, 9, 2, 7] ; id * (id * n.1 ; add) * id * (uses * id ; numbers.of) * id * id * (by.run * id ; numbers.of) * id ; id * id * (cons * id ; cons) * (cons * id ; cons) ; pair4
+def turns.one = unpair ; unpair4 * (snd ; fst) ; (copy ; id * copy) * (copy ; id * copy) * id * id * copy ; sw[0, 3, 4, 8, 1, 6, 5, 9, 2, 7] ; id * (id * n.1 ; add) * id * (uses * id ; numbers.of) * id * id * (by.run * id ; numbers.of) * id ; id * id * (cons * id ; cons) * (cons * id ; cons) ; pair4
 def ring.one = unpair ; unpair * id ; copy * id * id ; sw[0, 1, 3, 2] ; (id * n.1 ; add) * (cons * id ; table.put) ; cons
 let ring.table = list.turn ; rings.all ; quote.ring.one * (n.1 * n.0 ; cons) * id ; list.fold ; snd         # calls, the last first -> table: number -> (its ring . whether it comes back)
 # numbers of the names, what is written down in the order of the numbers -> (rings of all calls . rings of the calls that a `run` chooses)
-let turns = id * id ; quote.turns.one * (id * n.1 * n.0 * n.0 ; pair4) * id ; list.fold ; snd ; snd ; unpair ; ring.table * ring.table ; cons
+let turns = id * id ; quote.turns.one * (id * (n.1 * n.0 * n.0 ; pair3) ; cons) * id ; list.fold ; snd ; snd ; unpair ; ring.table * ring.table ; cons
 
 # ------------------------------------------------------------ from a drawing to a program
 # `about` is (numbers of the names . (rings of all . (rings of the chosen . the number of the definition that the box is in)))
 let program.call = (id * s.mcall * s.call ; ite) * s.name * id ; pair3    # whether it comes back, name -> program
-let about.back = id * unpair ; id * id * fst ; (dict.at) * id ; table.get ; snd           # name, about -> whether it comes back to itself
+let about.back = id * copy ; id * fst * (snd ; fst) ; (dict.at) * id ; table.get ; snd           # name, about -> whether it comes back to itself
 let about.here = snd ; snd ; copy ; snd * fst ; table.get              # about -> what the rings of the chosen say of this definition
-let about.there = id * unpair ; id * id * (snd ; fst) ; dict.at * id ; table.get
+let about.there = id * copy ; id * fst * (snd ; snd ; fst) ; dict.at * id ; table.get
 # name, about -> whether a choice of it goes back
 let about.choice = id * copy ; about.there * about.here ; id * copy ; (fst * fst ; eq) * snd ; mul
 # (box . about) -> what it is, as lib/compiler/coding.chyp wants it
 def make.def = unpair ; box.name * id ; copy * id ; sw[0, 2, 1] ; about.back * id ; program.call ; s.call * id ; cons
-def make.quoted = unpair ; box.name * id ; copy4 * copy ; sw[0, 4, 1, 2, 5, 3] ; (about.back * id ; program.call) * (about.choice * id ; program.call) ; cons ; s.quoted * id ; cons
+def make.quoted = unpair ; box.name * id ; (copy ; copy * copy) * copy ; sw[0, 4, 1, 2, 5, 3] ; (about.back * id ; program.call) * (about.choice * id ; program.call) ; cons ; s.quoted * id ; cons
 def make.value = fst ; box.name ; s.const * id ; cons
 def make.wires = fst ; fst ; list1
 def make.prim = fst ; fst ; s.prim * id ; cons
 def make.kinds = (s.def * quote.make.def ; cons) * (s.quoted * quote.make.quoted ; cons) * (s.const * quote.make.value ; cons) * (s.copy * quote.make.wires ; cons) * ((s.del * quote.make.wires ; cons) ; list1) ; id * id * id * id * id ; pair5
-def make.one = copy ; ((fst ; fst) * make.kinds ; assoc ; copy ; id * id * quote.make.prim) * id ; branch
+def make.one = copy ; ((fst ; fst) * make.kinds ; assoc ; copy ; id * id * quote.make.prim ; ite) * id ; run
 # (about . boxes so far, turned round), box -> the same with this one
-def make.next = unpair ; unpair * id ; copy * id * copy3 ; sw[0, 3, 1, 4, 5, 2] ; id * (cons ; make.one) * box.in * (box.out ; id * n.0 ; cons) * id ; id * pair3 * id ; pair3
+def make.next = unpair ; unpair * id ; copy * id * (copy ; id * copy) ; sw[0, 3, 1, 4, 5, 2] ; id * (cons ; make.one) * box.in * (box.out ; id * n.0 ; cons) * id ; id * pair3 * id ; id * cons ; cons
 # --- the boxes in the order in which they are drawn
 def order.number = unpair ; unpair3 * id ; copy3 * id * id * copy ; sw[0, 1, 5, 2, 6, 3, 4] ; (id * n.1 ; add) * cons * id * (snd ; snd) * id * id ; sw[0, 1, 4, 2, 3, 5] ; id * table.put * cons * id ; pair4
 def order.at = unpair ; unpair * id ; copy * id * id ; sw[0, 3, 1, 2] ; id * table.get * id ; pair3
-let order = quote.order.at * ((quote.order.number * (n.0 * n.0 ; list2) * id ; list.fold ; snd ; unpair) * id ; list1 * (list.turn * id ; drawing.order)) ; list.fold ; snd ; list.turn       # boxes, wires that go in -> boxes
+let order = id * id ; (quote.order.number * (n.0 * n.0 * n.0 ; pair3) * id ; list.fold ; snd ; unpair) * id ; id * id * id ; id * (list.turn) * id ; id * drawing.order ; (id * n.0 ; cons) * id ; quote.order.at * id * id ; list.fold ; snd ; list.turn       # boxes, wires that go in -> boxes
 # about, what is written down -> its program
 let written.program = snd ; unpair3
 def made.program = unpair ; id * written.program ; id * id * copy * id ; id * order * id * id ; ((id * n.0 ; cons) * id ; quote.make.next * id * id ; list.fold ; snd ; list.turn) * id * id ; coding.code
@@ -195,7 +199,11 @@ def made.program = unpair ; id * written.program ; id * id * copy * id ; id * or
 let entry.with = id * id ; unpair4 * id ; id * id * id * id * id ; id * id * id * fst * id ; pair5
 def programs.one = unpair ; unpair3 * id ; copy * copy * copy * copy ; sw[0, 2, 3, 1, 6, 7, 4, 5] ; id * (id * n.1 ; add) * (id * unpair3) * id * id * id * id ; id * id * id * id * id * id * id * copy * id * id ; sw[0, 1, 7, 8, 10, 3, 4, 5, 2, 6, 9] ; id * id * (fst ; snd) * (fst * id ; dict.at) * (pair4 * id ; cons ; made.program) * id ; id * id * id * entry.with * id ; id * id * dict.put ; pair3
 # names, table -> table, where these definitions and all that they need have the programs that Python gives them
-def programs = reach ; unpair4 ; copy * del * id * id ; id * (id * list.turn ; id * copy ; turns * id) * id ; sw[0, 1, 3, 2] ; cons * n.1 * id * id ; pair3 * id ; quote.programs.one * id * id ; list.fold ; snd ; snd
+def programs = reach ; unpair4 ; copy * del * id * id ; id * (id * list.turn ; id * copy ; turns * id) * id ; sw[0, 1, 3, 2] ; cons * (n.1 * id ; cons) * id ; cons * id ; quote.programs.one * id * id ; list.fold ; snd ; snd
+# the same for `check`, to see whether they end: there everything runs, also what a definition erases
+def whole.program = unpair ; id * written.program ; id * id * copy * id ; id * order * id * id ; ((id * n.0 ; cons) * id ; quote.make.next * id * id ; list.fold ; snd ; list.turn) * id * id ; coding.whole
+def programs.whole.one = unpair ; unpair3 * id ; copy * copy * copy * copy ; sw[0, 2, 3, 1, 6, 7, 4, 5] ; id * (id * n.1 ; add) * (id * unpair3) * id * id * id * id ; id * id * id * id * id * id * id * copy * id * id ; sw[0, 1, 7, 8, 10, 3, 4, 5, 2, 6, 9] ; id * id * (fst ; snd) * (fst * id ; dict.at) * (pair4 * id ; cons ; whole.program) * id ; id * id * id * entry.with * id ; id * id * dict.put ; pair3
+def programs.whole = reach ; unpair4 ; copy * del * id * id ; id * (id * list.turn ; id * copy ; turns * id) * id ; sw[0, 1, 3, 2] ; cons * (n.1 * id ; cons) * id ; cons * id ; quote.programs.whole.one * id * id ; list.fold ; snd ; snd
 
 # ------------------------------------------------------------ calls without a look at the table
 # A program calls a definition by its name, and what runs it looks the name up each time. Here the program of the definition takes the place of
@@ -204,19 +212,24 @@ def programs = reach ; unpair4 ; copy * del * id * id ; id * (id * list.turn ; i
 # the same. marks: a name has 1 while it is worked on, and (1 . its program) after that
 let link.by = cons ; quote.link * id ; by.value ; unpair                     # program, state -> program, state
 def link.same = id
-def link.two = unpair ; unpair3 * id ; sw[0, 2, 1, 3] ; id * id * link.by ; sw[0, 2, 1, 3] ; id * id * link.by ; pair3 * id ; cons
-def link.if = unpair ; unpair4 * id ; sw[0, 2, 3, 1, 4] ; id * id * id * link.by ; sw[0, 2, 3, 1, 4] ; id * id * id * link.by ; sw[0, 2, 3, 1, 4] ; id * id * id * link.by ; pair4 * id ; cons
+def link.two = unpair ; copy * id ; fst * (snd ; unpair) * id ; sw[0, 2, 1, 3] ; id * id * link.by ; sw[0, 2, 1, 3] ; id * id * link.by ; (id * cons ; cons) * id ; cons
+def link.if = unpair ; copy * id ; fst * (snd ; unpair3) * id ; sw[0, 2, 3, 1, 4] ; id * id * id * link.by ; sw[0, 2, 3, 1, 4] ; id * id * id * link.by ; sw[0, 2, 3, 1, 4] ; id * id * id * link.by ; (id * pair3 ; cons) * id ; cons
 # --- a call. With what the marks, or the table, say about the name: (that . (program . (marks . table)))
 def link.call.done = unpair ; snd * snd ; cons
 def link.call.stays = snd
-def link.call.new = unpair3 ; id * (snd ; snd ; snd) * unpair ; copy * copy * id * id ; sw[2, 0, 1, 3, 4, 5] ; id * id * entry.program * (id * n.1 * id ; dict.put) * id ; id * id * id * cons ; id * id * link.by ; id * id * copy3 * id ; sw[0, 2, 1, 3, 4, 5] ; id * id * entry.with * id * unpair ; copy * id * id * id * id * id ; sw[0, 2, 5, 1, 3, 6, 4] ; ((id * (n.1 * id ; cons) * id ; dict.put) * dict.put ; cons) * id ; sw ; cons
+def link.call.new = unpair ; id * (unpair ; (snd ; snd ; snd) * unpair) ; copy * copy * id * id ; sw[2, 0, 1, 3, 4, 5] ; id * id * entry.program * (id * n.1 * id ; dict.put) * id ; id * id * id * cons ; id * id * link.by ; id * id * (copy ; id * copy) * id ; sw[0, 2, 1, 3, 4, 5] ; id * id * entry.with * id * unpair ; copy * id * id * id * id * id ; sw[0, 2, 5, 1, 3, 6, 4] ; ((id * (n.1 * id ; cons) * id ; dict.put) * dict.put ; cons) * id ; sw ; cons
 let link.name = fst ; snd ; snd                                              # (program . state) -> (key . text)
-def link.call.look = copy4 ; (link.name * (snd ; snd) ; dict.at) * id * id ; copy * id * del ; (fst ; id * s.def ; eq ; id * quote.link.call.new * quote.link.call.stays) * cons ; branch
+# --- a box of Chyp itself, which has another name in a file that is imported with `as`
+def link.call.basic = unpair ; entry.program * snd ; cons
+def link.call.look = (copy ; copy * copy) ; (link.name * (snd ; snd) ; dict.at) * id * id ; (copy ; id * copy) * id * del ; ((fst ; id * s.def ; eq) * quote.link.call.new * ((fst ; id * s.basic ; eq) * quote.link.call.basic * quote.link.call.stays ; ite) ; ite) * cons ; run
 def link.call.marked = copy ; (fst ; pairp) * quote.link.call.done * quote.link.call.stays * id ; branch
 def link.call.fresh = snd ; link.call.look
-def link.call = copy3 ; (link.name * (snd ; fst) ; dict.at) * id ; cons ; copy ; fst * quote.link.call.marked * quote.link.call.fresh * id ; branch
+def link.call = (copy ; id * copy) ; (link.name * (snd ; fst) ; dict.at) * id ; cons ; copy ; (fst * quote.link.call.marked * quote.link.call.fresh ; ite) * id ; run
 let link.kind = fst ; (copy ; id * copy4) ; (id * s.seq ; eq) * (id * s.fork ; eq) * (id * s.if ; eq) * (id * s.mcall ; eq) * (id * s.call ; eq) ; add * id * add ; id * id * id ; id * (id * quote.link.if * (id * quote.link.call * quote.link.same ; ite) ; ite) ; id * quote.link.two * id ; ite
-def link = copy ; (fst ; link.kind) * id ; run
+# --- a program that is quoted stays a name, because somebody may look at it. But the table gets such a program for it too
+let link.quoted = copy ; (fst ; id * s.mcall ; eq) * id * n.0 ; ite
+def link.const = unpair ; copy * id ; id * (snd ; link.quoted) * id ; id * (link.by ; del * id) ; cons
+def link = copy3 ; (fst ; fst ; id * s.const ; eq) * quote.link.const * (fst ; link.kind) * id ; branch
 def link.one = unpair ; sw ; (s.name * id ; cons ; s.mcall * id ; cons) * id ; cons ; link ; snd
 # names, table -> the same table, where the programs of these and of all that they need are such
 def linked = id * id ; id * (n.0 * id ; cons) ; quote.link.one * sw ; list.fold ; snd

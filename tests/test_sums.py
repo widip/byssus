@@ -1,4 +1,4 @@
-"""compiler/sums.chyp, and what was added to decide.chyp and terms.chyp for choices.py and memory.py."""
+"""compiler/sums.chyp, and what was added to terms.chyp for memory.py."""
 from itertools import product
 from random import Random
 
@@ -7,9 +7,9 @@ from byssus.loader import load
 from byssus.numbers import signed
 from byssus.runtime import Runtime
 from byssus.specialize import PRELUDE
-from byssus.x86.decide import picks, turns
 from byssus.x86.sums import SUMS, disjoint, last_rule, parts, two_shifts, with_known
 from byssus.x86.terms import first_copy
+from edges import FEW
 
 BOXES = (*SUMS, 'x86_mul64', 'x86_shl64')
 WORD = 2**64
@@ -42,7 +42,7 @@ def at(t, way):
 def test_disjoint_is_the_test_of_the_rule():
     rt = Runtime(load(f'{PRELUDE}/x86/logical/equal.chyp'))
     random = Random(0)
-    numbers = [0, 1, -1, 8, 7, 12, 2**62, -2**63, 2**63 - 1, *(random.randrange(-2**63, 2**63) >> random.randrange(64) for _ in range(12))]
+    numbers = [*FEW, 8, 12, *(random.randrange(-2**63, 2**63) >> random.randrange(64) for _ in range(12))]
     with backend('both'):
         for c, k in product(numbers, numbers):
             assert disjoint(c, k) == (rt.call('x86_disjoint', [c, k]) == 1)
@@ -115,25 +115,6 @@ def test_two_shifts_that_fill_a_word():
             found = two_shifts((box, (one, ('',), j), (two, ('',), k)))
             assert (found is not None) == (one[7:] == two[7:] and one != two and j in (13, 32) and j + k == int(one[7:]) and (box != 'x86_add64' or one[7:] == '64'))
         assert two_shifts(('x86_or', 5, ('x86_shr64', ('',), 51))) is None
-
-
-def test_choices():
-    def run(box, a, b):
-        return a == b if box == 'x86_equal' else a < b if box == 'x86_less' else a % WORD < b % WORD
-    of = {'x86_min64': min, 'x86_max64': max, 'x86_umin64': lambda a, b: min(a, b, key=lambda v: v % WORD), 'x86_umax64': lambda a, b: max(a, b, key=lambda v: v % WORD),
-          'choose_equal_same': lambda a, b: b, 'choose_equal_other': lambda a, b: a}
-    with backend('both'):
-        assert picks('x86_and', [1, 2], [1, 2]) is None is picks('x86_less', [1, 2], [1, 3])
-        assert picks('x86_less', [1, 'n.5'], ['n.5', 1]) == ('x86_max64', 1)
-        for box, given in product(('x86_equal', 'x86_less', 'x86_below'), ([1, 2], [2, 1])):
-            rule, turned = picks(box, [1, 2], given)
-            for a, b in ((3, 4), (4, 3), (-1, 4), (4, -1), (5, 5)):
-                x, y = (b, a) if turned else (a, b)
-                assert (x if run(box, a, b) else y) == of[rule](a, b), (box, given, rule)
-        for box, c, alike in product(('x86_less', 'x86_below', 'x86_equal'), (0, 5, -5, 2**63 - 1, -2**63, 2**63, ('',)), (False, True)):
-            fine = isinstance(c, int) and (0 if box == 'x86_below' else -2**63) <= c < 2**63 - 1
-            assert turns(box, c, ('',), alike) == (box != 'x86_equal' and fine and not (alike and box == 'x86_less'))
-            assert not turns(box, c, 7, alike)
 
 
 def test_the_first_copy():

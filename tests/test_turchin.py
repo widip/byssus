@@ -251,7 +251,7 @@ def test_the_laws_hold(tmp_path):
     shutil.copy(tmp_path / 'lib' / 'turchin_laws.chyp', tmp_path / 'laws.chyp')
     report = check_file(str(tmp_path / 'laws.chyp'))
     assert report.ok, report.errors
-    assert len(report.proofs) == 7
+    assert len(report.proofs) == 8
 
 
 BOTH = '''import lib.run

@@ -7,6 +7,7 @@ import glob
 import json
 import os
 import random
+import re
 import shutil
 import sys
 import time
@@ -21,7 +22,7 @@ from .x86.native import LINUX
 from .x86.program import STARTS
 from .boot import boot
 from .compiled import WHERE, for_shell, ran, shell
-from .codebase import checked_with_library, main_file, start, with_library
+from .codebase import checked_with_library, has_main, main_file, only_function, start, with_library
 from .check import FileReport, check_file, chyp_files, quick, samples, short_lists, within
 from .diagram import Unsupported, term
 from . import languages
@@ -30,13 +31,14 @@ from .x86.discover import Discover
 from .x86.counter import with_counter
 from .x86.execute import MADE as MADE_RUN, Execution, execute, only_calls, written
 from .files import Problem, Rejected, add_prelude, loaded, ours, rejected
-from .inputs import InputError, read_all
+from .inputs import InputError
 from .laws import check_laws
 from .loader import LIBRARY, Loaded, check_proofs, home
 from . import moves, ready
 from .mutate import SLOW, SURVIVED, Judge, Mutant, mutants, program_folder, try_mutants
 from .loader import library
-from .prove import ProofFailed, Prover
+from .prove import ProofFailed, proof_text
+from .python.files import beside, is_python, readable
 from .runtime import Runtime, RunError, Stopped, deeply
 from .specialize import PRELUDE, export, with_supercompiler
 from .values import show_inputs, show_value
@@ -73,8 +75,8 @@ def report_json(r: FileReport) -> dict[str, Any]:
 
 
 def cmd_check(a: argparse.Namespace) -> int:
-    with checked_with_library(a.target) as (target, name), ready.nothing_kept():
-        return check_all(a, target, name)
+    with readable(a.target) as source, checked_with_library(source.path) as (target, name), ready.nothing_kept():
+        return check_all(a, target, (lambda text: a.target if text == target else name(text)) if source.python else name)
 
 
 def check_all(a: argparse.Namespace, target: str, name: Callable[[str], str]) -> int:
@@ -144,17 +146,21 @@ def cmd_run(a: argparse.Namespace) -> int:
         start(a.file, a.rest if os.path.isdir(a.file) else a.rest[1:], a.release)
     if a.release:
         raise Problem(f'--release is for a whole program: byssus run --release {a.file} -- ARGUMENT...')
-    if ran(a.file, a.rest):
+    if not is_python(a.file) and ran(a.file, a.rest):
         return 0
-    with with_library(a.file) as path:
+    with readable(a.file) as source, with_library(source.path) as path:
         rt = Runtime(loaded(path))
-    if a.rest[0] not in rt.prog.defs and 'main' in rt.prog.defs:
-        raise Problem(f'{a.file} does not define {a.rest[0]}. To run its main with arguments: byssus run {a.file} -- {" ".join(a.rest)}')
-    print(show_value(deeply(lambda: rt.call(a.rest[0], read_all(rt, a.rest[1:]))), 10 ** 9))
+        name = source.name(a.rest[0])
+        if name not in rt.prog.defs and 'main' in rt.prog.defs:
+            raise Problem(f'{a.file} does not define {a.rest[0]}. To run its main with arguments: byssus run {a.file} -- {" ".join(a.rest)}')
+        print(source.show(deeply(lambda: rt.call(name, source.inputs(rt, a.rest[1:])))))
     return 0
 
 
 def cmd_draw(a: argparse.Namespace) -> int:
+    if is_python(a.file):
+        with readable(a.file) as source, with_library(source.path) as path:
+            return cmd_draw(argparse.Namespace(**{**vars(a), 'file': path, 'name': source.name(a.name), 'out': a.out or f'{a.name}.svg'}))
     prog = loaded(a.file)
     if a.language:
         made, what = languages.drawing(prog, a.name, a.language)
@@ -187,6 +193,8 @@ def cmd_draw(a: argparse.Namespace) -> int:
 
 
 def cmd_specialize(a: argparse.Namespace) -> int:
+    given = beside(a.file)
+    a.file, a.name = given.path, given.name(a.name)
     prog = loaded(a.file)
     if a.name not in prog.defs:
         raise Problem(f'{a.name} has no definition in {a.file}')
@@ -204,7 +212,7 @@ def cmd_specialize(a: argparse.Namespace) -> int:
     if any(n == a.out or n.startswith(a.out + '_') for n in prog.defs):
         raise Problem(f'{a.file} already uses names starting with {a.out}; choose another name')
     rt = with_supercompiler(prog, a.whole)
-    known = deeply(lambda: read_all(rt, a.known))
+    known = deeply(lambda: given.inputs(rt, a.known))
     shown = show_inputs(known, 300)
     add_prelude(folder, 'bits', 'laws')
     start = time.time()
@@ -219,8 +227,8 @@ def cmd_specialize(a: argparse.Namespace) -> int:
     if a.no_proof:
         return 0
     try:
-        text = deeply(lambda: Prover(prog, Runtime(prog), module).run(
-            f'{about}\nThe theorems say that {a.out}.chyp computes the same thing.', source, a.name, known))
+        text = deeply(lambda: proof_text(
+            prog, Runtime(prog), module, f'{about}\nThe theorems say that {a.out}.chyp computes the same thing.', source, a.name, known))
     except (ProofFailed, Unsupported) as e:
         print(f'NOT PROVED: {str(e).splitlines()[0]}')
         print(agree(prog, rt, a.name, known, target, a.out))
@@ -247,6 +255,13 @@ def cmd_asm(a: argparse.Namespace) -> int:
 
 
 def cmd_optimize(a: argparse.Namespace) -> int:
+    if a.file.endswith('.chyp') or os.path.isdir(a.file):
+        if a.function != 'main':
+            raise Problem(f'of a chyp file, optimize takes `main`: the whole program, for arguments that are known. For {a.function} alone there is `byssus specialize`')
+        if not a.known:
+            raise Problem('say what the arguments of the program are: a number, or id for one that is not known yet')
+        compile_program(main_file(a.file) if os.path.isdir(a.file) else a.file, a.out, known=a.known)
+        return 0
     optimize(a.file, a.function, a.known, a.out, a.pointer, a.void, a.march)
     return 0
 
@@ -274,7 +289,15 @@ def cmd_boot(a: argparse.Namespace) -> int:
 
 
 def cmd_compile(a: argparse.Namespace) -> int:
-    compile_program(main_file(a.file) if os.path.isdir(a.file) else a.file, a.out or '', a.system, a.release, a.threads)
+    if os.path.isdir(a.file):
+        a.file = main_file(a.file)
+    source = beside(a.file, numbers=True)
+    function = source.name(a.name or '')
+    if not function and os.path.isfile(source.path) and not has_main(source.path):
+        function = only_function(source)
+    if function and not a.out:
+        a.out = re.sub(r'\W', '_', source.spoken(function))
+    compile_program(source.path, a.out or '', a.system, a.release, a.threads, function)
     return 0
 
 
@@ -460,9 +483,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                              '       byssus run FILE NAME [INPUT ...]',
                        description='The first two compile the program with a `main` and start it with these arguments. The directory needs only the\n'
                                    'files of the program: no lib/, no build step. The third runs one definition, without compiling. Its inputs are\n'
-                                   'chyp diagrams: n.5, n.m5 (minus 5), s.red, quote.f (the program f), "n.2 * n.3 ; cons" (a pair).')
+                                   'chyp diagrams: n.5, n.m5 (minus 5), s.red, quote.f (the program f), "n.2 * n.3 ; cons" (a pair).\n'
+                                   'A file in Python is translated first, and its inputs are as in Python: 5, "(2, 3)".')
     p.add_argument('--release', action='store_true', help='specialize first, as in `compile --release`')
-    p.add_argument('file', help='a directory, or a .chyp file')
+    p.add_argument('file', help='a directory, or a .chyp or .py file')
     p.set_defaults(fn=cmd_run)
     p = sub.add_parser('draw', help='draw a definition as SVG, or a proof as a page with one diagram for each step')
     p.add_argument('file')
@@ -536,8 +560,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument('name')
     p.add_argument('--as', dest='out', required=True, help='name of the new program')
     p.set_defaults(fn=cmd_loop)
-    p = sub.add_parser('compile', help='make a native x86-64 program of a chyp file with a `main`')
-    p.add_argument('file', help='a .chyp file, or a directory where one file has a `main`')
+    p = sub.add_parser('compile', help='make a native x86-64 program of a file with a `main`, or a function that C can call of one without')
+    p.add_argument('file', help='a .chyp or .py file, or a directory where one file has a `main`')
+    p.add_argument('name', nargs='?', help='compile only this definition, from numbers to a number, as a function that C can call. '
+                   'Not needed for a file without a `main` where nothing else uses it')
     p.add_argument('--release', action='store_true',
                    help='before, specialize the calls whose first inputs are written in the program, as `specialize --whole` does. Tested, not proved')
     p.add_argument('--as', dest='out', help='name of the program, in build/ (default: the name of the file)')
@@ -570,7 +596,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     if argv[:1] == ['run']:                  # what comes after the file is for the program, options too
         at = next((i for i, x in enumerate(argv[1:], 2) if not x.startswith('-')), len(argv))
         argv, rest = argv[:at], argv[at:]
-    a = ap.parse_args(argv, argparse.Namespace(rest=rest))
+    a, more = ap.parse_known_args(argv, argparse.Namespace(rest=rest))
+    if more and getattr(a, 'known', None) == [] and all(re.fullmatch(r'-\d+|[^-].*', x) for x in more):
+        a.known, more = more, []             # until Python 3.12 argparse doesn't take these after an option, as in `f.s f --as g id n.5`
+    if more:
+        ap.error('unrecognized arguments: ' + ' '.join(more))
     try:
         return int(a.fn(a))
     except Rejected as e:

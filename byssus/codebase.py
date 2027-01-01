@@ -17,8 +17,10 @@ import tempfile
 from typing import Callable, Iterator
 
 from .check import chyp_files
-from .files import Problem, add_prelude, program, used
+from .files import Problem, add_prelude, loaded, program, used
 from .loader import LIBRARY
+from .python.files import Source, readable
+from .rewriter import names
 from .saved import HERE, cache, digest
 from .x86.build import BUILD, compile_program
 
@@ -47,6 +49,19 @@ def main_file(target: str) -> str:
     if not found:
         raise Problem(f'no .chyp file in {target} has a `def main`')
     raise Problem(f'{len(found)} files in {target} have a `def main`, so name one: ' + ', '.join(os.path.relpath(f) for f in found))
+
+
+def only_function(source: Source) -> str:
+    """For a file without a `main`: the definition to compile, which is the only one that no other one of the file uses."""
+    with with_library(source.path) as copy:
+        prog = loaded(copy)
+        own = {n for n in prog.defs if os.path.realpath(prog.state.where[n][0]) == os.path.realpath(copy)}
+    inside = {n: {b.removeprefix('quote.') for b in names(prog.defs[n])} for n in own}
+    found = sorted(own - {b for n, bs in inside.items() for b in bs if b != n})
+    if len(found) == 1:
+        return found[0]
+    say = f'{source.given} has no `{"main" if source.python else "def main"}`, so say which function to compile: byssus compile {source.given} NAME'
+    raise Problem(say + (f'. It has {", ".join(map(source.spoken, found))}' if 0 < len(found) <= 20 else ''))
 
 
 def staged(path: str, to: str) -> str:
@@ -99,8 +114,8 @@ def checked_with_library(target: str) -> Iterator[tuple[str, Callable[[str], str
         yield os.path.join(to, os.path.relpath(where, folder)) if where != folder else to, lambda text: text.replace(to, shown.rstrip(os.sep))
 
 
-def built(target: str, release: bool = False) -> str:
-    """The native program of a file or directory, made now if it was not made before."""
+def built(target: str, release: bool = False, shown: str = '') -> str:
+    """The native program of a file or directory, made now if it was not made before. `shown` is what the person called it."""
     if (platform.system(), platform.machine()) != ('Linux', 'x86_64'):
         raise Problem(f'native programs are for Linux on x86-64, and this is {platform.system()} on {platform.machine()}. '
                       '`byssus run FILE NAME INPUT...` runs a definition anywhere')
@@ -117,7 +132,7 @@ def built(target: str, release: bool = False) -> str:
     missing = [tool for tool in ('as', 'ld') if not shutil.which(tool)]
     if missing:
         raise Problem(f'{" and ".join(f"`{t}`" for t in missing)} not found: install binutils, which makes the program')
-    print(f'byssus: compiling {target}. Next time it starts right away', file=sys.stderr, flush=True)
+    print(f'byssus: compiling {shown or target}. Next time it starts right away', file=sys.stderr, flush=True)
     os.makedirs(cache('programs'), exist_ok=True)
     work = tempfile.mkdtemp(prefix='.making_', dir=cache('programs'))
     said = io.StringIO()
@@ -146,7 +161,10 @@ def built(target: str, release: bool = False) -> str:
 
 def start(target: str, args: list[str], release: bool = False) -> None:
     """Become the program. So it has the terminal, what comes in, and its own exit status."""
-    made = built(target, release)
+    with readable(target) as source:
+        if source.python and not has_main(source.path):
+            raise Problem(f'{target} has functions only, so say which one to run: byssus run {target} {next(iter(source.names))} INPUT...')
+        made = built(source.path, release, target)
     sys.stdout.flush()
     sys.stderr.flush()
     os.execv(made, [os.path.basename(made), *args])

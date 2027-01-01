@@ -13,18 +13,18 @@ from byssus.x86.decode import table
 from byssus.loader import load
 from byssus.runtime import Runtime
 from byssus.specialize import PRELUDE
+from edges import EDGES
 
 pytestmark = pytest.mark.skipif(platform.machine() != 'x86_64' or os.name != 'posix' or not shutil.which('gcc'),
                                 reason='needs gcc on x86-64')
 SOURCE = {'b': '%cl', 'w': '%cx', 'l': '%ecx', 'q': '%rcx'}
 TARGET = {'b': '%al', 'w': '%ax', 'l': '%eax', 'q': '%rax'}
-CONDITIONS = ['e', 'ne', 's', 'ns', 'l', 'ge', 'g', 'le', 'b', 'ae', 'a', 'be']
+CONDITIONS = ['o', 'no', 'e', 'ne', 's', 'ns', 'l', 'ge', 'g', 'le', 'b', 'ae', 'a', 'be']
 # from the bits of the flags register: carry, zero, sign, overflow
-HOLDS = {'e': lambda c, z, s, o: z, 's': lambda c, z, s, o: s, 'l': lambda c, z, s, o: s != o,
+HOLDS = {'o': lambda c, z, s, o: o, 'e': lambda c, z, s, o: z, 's': lambda c, z, s, o: s, 'l': lambda c, z, s, o: s != o,
          'b': lambda c, z, s, o: c, 'g': lambda c, z, s, o: not z and s == o, 'a': lambda c, z, s, o: not c and not z}
 HOLDS.update({n: (lambda f: lambda *a: not f(*a))(HOLDS[p])
-              for n, p in [('ne', 'e'), ('ns', 's'), ('ge', 'l'), ('ae', 'b'), ('le', 'g'), ('be', 'a')]})
-NUMBERS = [0, 1, -1, 2, 7, 127, 128, 255, 256, -128, 32767, 65535, 2**31 - 1, 2**31, 2**32 - 1, 2**32, -2**31, 2**63 - 1, -2**63]
+              for n, p in [('no', 'o'), ('ne', 'e'), ('ns', 's'), ('ge', 'l'), ('ae', 'b'), ('le', 'g'), ('be', 'a')]})
 
 
 def text(box):
@@ -95,7 +95,7 @@ def machine(tmp_path_factory):
 
 def inputs(box, count):
     r = random.Random(box)
-    pick = lambda: r.choice([r.choice(NUMBERS), r.randrange(-2**63, 2**63), r.randrange(-300, 300)])
+    pick = lambda: r.choice([r.choice(EDGES), r.randrange(-2**63, 2**63), r.randrange(-300, 300)])
     for _ in range(count):
         src, rax, rdx = pick(), pick(), pick()
         size = box.partition('.')[0][-1]
@@ -133,7 +133,7 @@ def test_box(box, machine, rt):
         elif base[:-1] in ('idiv', 'div') or box.endswith('.1'):
             args = [src, rax, rdx]
         elif base[:-1] in ('adc', 'sbb'):
-            args = [src, rdx & 1, rax]
+            args = [src, (0, (rdx & 1, (0, 0))), rax]
         elif base[:-1] in ('andn', 'shlx', 'shrx', 'sarx'):
             args = [src, rdx, rax]
         elif base[:-1] == 'rorx':
@@ -151,23 +151,18 @@ def test_box(box, machine, rt):
             out.append(v[0])
             v = v[1]
         out.append(v)
-        if box.endswith('.c') or base[:-1] == 'bt':
-            assert out.pop() == bits[0], (box, args)
-        flags = {}
-        if len(out) >= 4:
-            flags, out = dict(zip(range(len(out) - 4, len(out)), out[-4:])), out[:-4]
+        flags = out.pop() if isinstance(out[-1], tuple) or len(out) - 1 in b.unset else 0         # one wire with all of them, or nothing that is known
         if base in ('cltd', 'cqto'):
             assert out == [got_rdx], (box, args)
         elif len(out) == 2:
             assert out == [got_rax, got_rdx], (box, args)
         elif out:
             assert out == [got_rax], (box, args)
-        known = [i for i in flags if i not in b.unset]
-        for c in CONDITIONS if known else []:
-            if len(known) == 4 or 2 in table()['if_' + c].unread:
-                assert rt.call('x86.if_' + c, list(flags.values())) == int(HOLDS[c](*bits)), (box, c, args)
+        for c in CONDITIONS if isinstance(flags, tuple) else []:
+            if not set(table()['if_' + c].needs) & set(b.lacks):
+                assert rt.call('x86.if_' + c, [flags]) == int(HOLDS[c](*bits)), (box, c, args)
                 seen += 1
-    assert seen or len(b.unset) >= 4 or b.outs < 4 or b.outs == 5 and box.endswith('.c')
+    assert seen or len(b.lacks) in (0, 4)
 
 
 @pytest.fixture(scope='module')

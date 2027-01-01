@@ -2,19 +2,24 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
-from ..diagram import Unsupported, term
+from ..diagram import Unsupported
+from ..partly import shape
 from ..rewriter import names
 from ..shapes import rows
-from .native import ARGS, CELL, COUNTING, LINUX, NAME, SYMBOL, TROUBLES, Compiler, Function, pack, pair_count
+from .native import ARGS, CELL, COUNTING, LINUX, NAME, SYMBOL, TROUBLES, Alone, Compiler, Function, pack, pair_count
+from .dividing import Lemma
 from .registers import REG
-from .lines import LOW, REGISTERS as POOL
+from .lines import KEEPS, LOW, REGISTERS as POOL
+from .regions import OWN
+from .select import Rewritten
 from .write import Writer, row_count, written
 
 ENTRY = 'start'                                  # in process.chyp
+PASSED = 6                                       # numbers that C hands over in registers, the first ones of ARGS
+BODY = '.body'                                   # after the name of the function that C calls, for the one that does the work
 ROOM = 32                                        # bytes, for `room`
 HEAP = 1 << 30                                   # bytes for pairs. Linux only gives what is used
 MACHINE = 1 << 24                                # bytes for machine code that the program makes itself
@@ -35,35 +40,61 @@ class Proof:
     text: str                                    # what comes after the name
     gens: dict[str, tuple[int, int]]             # the boxes in it that x86/pick_checked.chyp does not have
     size: int                                    # how many rewrites
+    needs: list[Lemma] = field(default_factory=list)        # theorems made for this program that it uses
+    head: str = ''                               # names and theorems for its parts, with OWN for the name of this one, see regions.py
 
 
-def picked(c: Compiler) -> list[Proof]:
-    """The rewriting of every piece, from a diagram of numbers to one of instructions."""
-    out = []
-    used: Counter[str] = Counter()
+def drafts(c: Compiler) -> tuple[list[Proof], list[Rewritten]]:
+    """The rewriting of every piece, from a diagram of numbers to one of instructions, still without its text: see `write_out`.
+    Where x86_low64 is written before the comparisons, because every number in the program is a word, a new theorem starts:
+    that is no law about all numbers."""
+    out, steps = [], []
+    used: set[str] = set()
     for f in c.functions.values():
         for k, p in f.pieces.items():
             if not p.steps or f.left is not None and k not in f.left:
                 continue
             gens = c.picker.others(p.drawn)
-            for _, others, _ in p.steps:
-                gens.update(others)
+            for part in p.steps:
+                for g in (part.start, *(m.rule.rhs for m in part.moves)):
+                    gens.update(c.picker.others(g))
             name = 'picked.' + re.sub(r'\W', '.', p.name)
-            used[name] += 1
-            if used[name] > 1:
-                name += f'.v{used[name]}'
-            text = f'  {term(p.drawn)}\n' + ''.join(f'  = {text} by {r}\n' for text, _, r in p.steps)
-            out.append(Proof(name, text, gens, len(p.steps)))
+            needs = [l for part in p.steps for l in c.picker.lemmas(part)]
+            for i, part in enumerate(p.steps):
+                out.append(Proof(unused(name + '.words' * i, used), '', gens, len(part.moves), needs))
+                steps.append(part)
+    return out, steps
+
+
+def write_out(steps: list[Rewritten]) -> list[tuple[str, str]]:
+    """The text of these theorems: what comes before each, and its lines."""
+    out = []
+    for part in steps:
+        head, ((first, _), *rest) = part.shown()
+        out.append((head, f'  {first}\n' + ''.join(f'  = {text} by {r}\n' for text, r in rest)))
     return out
+
+
+def unused(name: str, used: set[str]) -> str:
+    """The name, with a number after it if another theorem has it: a function may be called `f.words` or `f.v2` too."""
+    new, i = name, 1
+    while new in used:
+        i += 1
+        new = f'{name}.v{i}'
+    used.add(new)
+    return new
 
 
 def proof_file(proofs: list[Proof]) -> str:
     """A chyp file with these theorems. The chyp kernel checks each step."""
-    gens = {n: ab for p in proofs for n, ab in p.gens.items()}
+    needs = [l for p in proofs for l in p.needs]
+    gens = {n: ab for x in (*needs, *proofs) for n, ab in x.gens.items()}
     lines = ['# How the instructions were picked, piece by piece: a diagram of numbers, and the same',
-             '# in boxes that are instructions. The rules are in lib/x86/pick_checked.chyp.', 'import lib.x86.pick_checked', '',
-             *(f'gen {n} : {a} -> {b}' for n, (a, b) in gens.items()), '']
-    return '\n'.join(lines) + '\n' + '\n'.join(f'rewrite {p.name} :\n{p.text}' for p in proofs)
+             '# in boxes that are instructions. The rules are in lib/x86/pick_checked.chyp.',
+             '# A theorem that ends in .words goes on where the one before it ends, with x86_low64 before each comparison: every number',
+             '# in the program is a word, so that changes nothing in it.', 'import lib.x86.pick_checked', '',
+             *(f'gen {n} : {a} -> {b}' for n, (a, b) in gens.items()), '', *dict.fromkeys(s for l in needs for s in l.text)]
+    return '\n'.join(lines) + '\n' + '\n'.join(f'{p.head}rewrite {OWN} :\n{p.text}'.replace(OWN, p.name) for p in proofs)
 
 
 def settle_stops(c: Compiler) -> dict[str, Writer]:
@@ -83,7 +114,7 @@ def dead_ends(c: Compiler, writers: dict[str, Writer]) -> None:
     while todo:
         cut = {w.f.label: w for w in (Writer(c, f) for f in todo) if w.short}
         writers.update(cut)
-        new = {n for n, w in cut.items() if not w.comes_back() and w.f.first[0] != ('quote', ENTRY)} - c.hopeless
+        new = {n for n, w in cut.items() if not w.comes_back() and w.f.first[0] != ('quote', c.renamed.get(c.root, c.root) if c.alone else ENTRY)} - c.hopeless
         c.hopeless |= new
         todo = [f for f in c.functions.values() if writers[f.label].calls(new)]
     if not any(w.short for w in writers.values()):
@@ -190,12 +221,50 @@ def reads(texts: dict[str, str], label: str, register: str) -> bool:
     return False
 
 
+def head_alone(alone: Alone, saved: list[str], recurs: bool) -> str:
+    """What comes before the text of a function that C calls. If it has to give registers back as they were, or needs the large stack, it is
+    called from here. Otherwise it is that function itself."""
+    head = f'\t.text\n\t.globl\t{alone.symbol}\n\t.type\t{alone.symbol}, @function\n'
+    if not alone.wrapped:
+        return head
+    return head + f'{alone.symbol}:\n' + ''.join(f'\tpushq\t%{r}\n' for r in saved) + (
+        '\tmovq\t%rsp, %rax\n\tmovq\t$stack.top, %rsp\n\tpushq\t%rax\n' if recurs else '') + f'\tcall\t{alone.symbol}{BODY}\n' + (
+        '\tpopq\t%rsp\n' if recurs else '') + ''.join(f'\tpopq\t%{r}\n' for r in reversed(saved)) + '\tret\n'
+
+
+def changed(texts: dict[str, str], first: str) -> list[str]:
+    """The registers of KEEPS that this function may write, or those that it calls. A call of an address, as the interpreter does it, may go to any."""
+    seen, todo = {first}, [first]
+    while todo:
+        text = texts[todo.pop()]
+        away = set(re.findall(r'\t(?:call|jmp)\t(\S+)', text)) - set(re.findall(r'(?m)^(\S+):$', text))
+        if not away <= texts.keys():
+            return list(KEEPS)
+        new = away - seen
+        seen |= new
+        todo += new
+    return [r for r in KEEPS if any('%' + low[r] in texts[n] for n in seen for low in LOW.values())]
+
+
+class NeedsMore(Exception):
+    """A function that is compiled alone can't be what C calls."""
+
+
 def compiled(c: Compiler) -> str:
-    """The whole program, from `_start`."""
+    """The whole program, from `_start`. Or for a definition alone, the function that C calls, and all that it needs."""
     program = ('quote', ENTRY)
     start = pack([('quote', 'main'), ('w', 0), ('pair', ('mem', 0), ('out', 0))])
+    if c.alone:
+        inputs = len(c.defs[c.root].inputs())
+        if inputs > PASSED:
+            raise Unsupported(f'{c.root} takes {inputs} inputs, and a function for C can take {PASSED}')
+        program, start = ('quote', c.renamed.get(c.root, c.root)), pack([('w', 0)] * inputs)
+        c.before[shape(program, []), shape(start, [])] = c.alone.symbol + BODY * c.alone.wrapped
     first, _ = c.function(program, start)
-    if first.stops:
+    if c.alone and first.result != 'number':
+        raise Unsupported(f'{c.spot(c.root)}{c.root} ' + ('never gives an answer' if first.result is None else 'does not always give a number')
+                          + ', and only a number can go back to C')
+    if first.stops and not c.alone:
         raise Unsupported(f'{ENTRY} itself may stop, and nothing would say why')
     given, remark = STARTS[c.system]
     entries: dict[str, Function] = {}
@@ -227,9 +296,10 @@ def compiled(c: Compiler) -> str:
     if cut := any(w.short for w in writers.values()):
         leave_out(c, first, writers, entries)
         entries = {n: f for n, f in entries.items() if any(f is g for g in c.functions.values())}
-    c.troubles = c.found_troubles()
-    c.forget(first.first)
-    first, _ = c.function(program, start)
+    if not c.alone:
+        c.troubles = c.found_troubles()
+        c.forget(first.first)
+        first, _ = c.function(program, start)
     writers = {n: w for n, w in writers.items() if any(w.f is f for f in c.functions.values())}
     boxes = {n for f in c.functions.values() for p in f.pieces.values() if f.label not in writers or not cut for n in names(p.picked)}
     if cut:
@@ -257,6 +327,13 @@ def compiled(c: Compiler) -> str:
     # argc and argv are only passed on if the program may look at them
     head = f'\t.text\n\t.globl\t_start\n_start:                                  # {remark}\n' + f'\tmovq\t%{given}, %rdi\n' * reads(texts, first.label, 'rdi')
     parts = [head + '\tmovq\t$stack.top, %rsp\n' * recurs, *texts.values()]
+    if c.alone:
+        if c.libraries:
+            raise Unsupported(f'{c.root} calls C libraries, which only works in a program with a `main`')
+        saved = changed(texts, first.label)
+        if (saved or recurs) and not c.alone.wrapped:
+            raise NeedsMore()
+        parts[0] = head_alone(c.alone, saved, recurs)
     if c.texts:
         parts.append('\n\t.section\t.rodata\n' + ''.join(
             f'{l}:\n\t.ascii\t"{t.replace("_", " ")}\\n"\n' for t, l in ((t.rstrip(chr(10)), l) for t, l in c.texts.items())))
@@ -270,8 +347,11 @@ def compiled(c: Compiler) -> str:
                           f'\t.quad\t{f.label}, {len(text.encode())}\n{name}:\n\t.ascii\t"{text}"\n')
     if pairs:                                    # the programs of the definitions, as `body` gives them
         parts.append('\n\t.section\t.rodata\n\t.balign\t8\n' + ''.join(pairs))
+    if c.data:
+        parts.append('\n\t.section\t.rodata\n\t.balign\t8\n' + ''.join(
+            f'{l}:\n\t.quad\t{a[0]}, {a[1]}, {b[0]}, {b[1]}\n' for (a, b), l in c.data.items()))
     used = c.symbols                             # c.symbols keeps all: `compare` in meaning.py reads diagrams from before the unused ones went
-    if cut and not entries and not pairs:
+    if cut and not entries and not pairs and not c.data:
         used = {s: l for s, l in used.items() if 'symbol.' + l.removeprefix('.L') in boxes}
     if used:
         parts.append('\n\t.section\t.rodata\n' + ''.join(

@@ -2,6 +2,8 @@
 #
 # `ite (c, u, v)` picks a program. The one for yes may be given `ite (c, p, q)` for p, and the one for no `ite (c, p, q)` for q. The value is written into the text of the
 # program (`text.const`), because a text can be left out where it is not picked, and a run can't: it may never end. x86/flags/derived/paths.chyp uses this for comparisons of registers.
+#
+# `shown` at the end says it once for any test. Each rule per test in x86/flags/ is a case of it. `optimize` applies the cases, not `shown` itself: they are its steps joined into one.
 import lib.pure.texts
 import lib.category.products.copies
 import lib.machine.derived.choices
@@ -26,10 +28,44 @@ rewrite const_choice :                                                  # the pr
   = id * text.const * text.const ; ite by simp(+nodefs, +nobound, text.const_def, cons_choice, copy_s.const, copy_assoc)
 rewrite by_const :                                                      # a program that takes its input from its text
   sw ; (text.const * id ; comp) * n.0 ; run
-  = run by simp(+nodefs, +nobound, run_text.const, run_comp, del_n0, copy_assoc)
+  = run by simp(+nodefs, +nobound, del_n0, run_comp, run_text.const, copy_assoc)
 rewrite shown_yes :                                                     # the program for yes may be given the choice
   copy * id * id * id * id ; sw[0, 1, 3, 4, 2, 5] ; id * ((ite ; text.const) * id ; comp) * id ; ite
-  = id * id * id * del * id ; sw[0, 2, 1, 3] ; id * (text.const * id ; comp) * id ; ite by simp(+nodefs, +nobound, copy_del_r, ite_comp, del_comp, ite_then_then, del_text.const, const_choice, copy_assoc)
+  = id * id * id * del * id ; sw[0, 2, 1, 3] ; id * (text.const * id ; comp) * id ; ite by simp(+nodefs, +nobound, copy_del_r, del_text.const, del_comp, ite_then_then, ite_comp, const_choice, copy_assoc)
 rewrite shown_no :                                                      # and the one for no
   copy * id * id * id * id ; sw[0, 5, 1, 3, 4, 2] ; id * id * ((ite ; text.const) * id ; comp) ; ite
-  = id * id * del * id * id ; sw[0, 3, 2, 1] ; id * id * (text.const * id ; comp) ; ite by simp(+nodefs, +nobound, copy_del_l, ite_comp, del_comp, del_text.const, const_choice, asked_no, copy_assoc)
+  = id * id * del * id * id ; sw[0, 3, 2, 1] ; id * id * (text.const * id ; comp) ; ite by simp(+nodefs, +nobound, copy_del_l, asked_no, del_text.const, del_comp, ite_comp, const_choice, copy_assoc)
+# ------------------------------------------------------------ one theorem for any test
+# --- c, u, v, s, p, q: two programs, chosen by c, get s. The one for yes may get ite (c, s, p), and the one for no ite (c, q, s), whatever p and q are.
+# The values are in the texts of the programs, since what is not chosen may never end, and so must not run.
+# Every rule in x86/flags/derived/paths.chyp and parity.chyp that gives a branch what its test has shown is a case of this: only c, s, p and q change.
+rewrite shown :
+  id * id * id * sw[1, 2, 0] ; ite * del * del * id ; run
+  = id * id * sw[2, 3, 0, 1] ; id * id * del * del * id * copy ; id * id * sw * id ; id * run * run ; ite by simp(+nodefs, +nobound, run_ite, copy_assoc)
+  = id * id * id * id * del * del ; id * id * id * copy ; sw[0, 1, 3, 4, 2] ; id * run * ((text.const * id ; comp) * n.0 ; run) ; ite by -by_const
+  = id * id * id * id * del * del ; id * id * id * copy ; sw[0, 1, 3, 4, 2] ; id * (sw ; (text.const * id ; comp) * n.0 ; run) * ((text.const * id ; comp) * n.0 ; run) ; ite by -by_const
+  = id * sw[3, 0, 4, 1, 2] ; id * n.0 * del * id * del * id * copy ; id * id * id * sw * id ; id * copy * id * text.const * id * text.const ; id * id * sw[2, 1, 0] * sw ; id * id * comp * id * comp ; id * sw * sw ; id * run * run ; ite by simp(+nodefs, +nobound, copy_n0, copy_assoc)
+  = copy * id * id * copy * id * id ; sw[0, 2, 4, 6, 1, 7, 5, 3] ; (id * id * id * id * ((ite ; text.const) * id ; comp) ; id * id * id * del * id ; sw[0, 2, 1, 3] ; id * (text.const * id ; comp) * id ; ite) * n.0 ; run by simp(+nodefs, +nobound, -shown_no, -run_ite, copy_assoc)
+  = copy * id * id * copy * id * id ; id * copy * id * id * id * id * id * id ; sw[0, 1, 5, 7, 3, 2, 8, 6, 4] ; (id * ((ite ; text.const) * id ; comp) * ((ite ; text.const) * id ; comp) ; ite) * n.0 ; run by simp(+nodefs, +nobound, -shown_yes, copy_assoc)
+# --- the same as programs: the test is a program t that reads s, and d and e are what a branch would get where its test fails
+gen quote.branch.yes : 0 -> 1
+gen quote.branch.no : 0 -> 1
+def branch.yes = copy ; fst * snd ; id * copy ; id * fst * snd ; sw[0, 2, 1] ; id * copy * id ; run * id * id ; ite          # (t, (d, s)) -> s, or d if t says no
+def branch.no = copy ; fst * snd ; id * copy ; id * fst * snd ; sw[0, 2, 1] ; id * copy * id ; run * sw ; ite                # (t, (d, s)) -> s, or d if t says yes
+rule run_quote.branch.yes : quote.branch.yes * id ; run = branch.yes
+rule run_quote.branch.no : quote.branch.no * id ; run = branch.no
+rewrite path_any :
+  id * id * id * id * id * copy ; sw[0, 5, 3, 4, 6, 1, 2] ; run * id * id * id * id * id ; id * id * id * id * del * del ; ite * id ; run
+  = id * id * id * id * id * copy ; sw[0, 5, 3, 4, 6, 1, 2] ; run * id * id * id * id * id ; copy * id * id * copy * id * id ; id * copy * id * id * id * id * id * id ; sw[0, 1, 5, 7, 3, 2, 8, 6, 4] ; (id * ((ite ; text.const) * id ; comp) * ((ite ; text.const) * id ; comp) ; ite) * n.0 ; run by shown
+  = copies.3 * id * id * id * id * (copy ; id * (copy ; id * (copy ; copy.crossed * id))) ; id * sw[6, 4, 0, 7, 9, 2, 5, 1, 8, 3] * id ; run * (id * (run * id * id ; ite) ; run) * (id * (run * id * id ; ite) ; run) ; ite by simp(+nodefs, +nobound, branch.no_def, copy_del_r, copy_del_l, fst_cons, snd_cons, copy.crossed_is, del_cons, by_const, run_ite, copy_snd, copy_cons, copy_n0, copy_run, copy_assoc)
+  = id * sw[2, 0, 1] * sw ; copy * id * id * id * copy * id ; id * sw[4, 1, 0, 2, 3] * id * id ; run * id * copy * id * id * copy * id ; id * id * id * sw[3, 1, 0, 2] * sw ; id * id * run * id * id * id * id * copy ; id * id * id * sw[4, 0, 1, 3, 2] * id ; id * id * ite * id * id * cons ; id * id * id * sw * id ; id * run * id * cons ; id * id * id * branch.no ; id * id * run ; ite by simp(+nodefs, +nobound, copy.crossed_def, branch.no_def, copy_del_r, copy_del_l, fst_cons, snd_cons, del_cons, by_const, run_ite, copy_snd, copy_cons, copy_n0, copy_run, copy_assoc)
+  = id * id * sw * sw ; copy * quote.branch.no * id * id * id * copy * id ; id * sw[5, 1, 0, 3, 2, 4] * id * id ; run * id * copy * id * id * id * copy * id ; id * id * sw[2, 0, 5, 1, 3, 4] * id * id ; id * id * id * run * id * id * id * copy * id ; id * sw * id * sw[3, 1, 0, 2] * id * id ; id * id * id * ite * id * cons * id ; id * id * sw * id * id * id ; id * run * id * cons * id ; id * id * run * id ; id * id * sw ; id * id * run ; ite by -run_quote.branch.no
+  = id * sw[2, 0, 1] * sw ; copy * id * id * quote.branch.no * id * copy * id ; id * sw[5, 1, 0, 2, 3, 4] * sw ; run * id * copy * id * id * id * id * copy ; id * id * id * sw[5, 1, 2, 0, 4, 3] * id ; id * id * run * id * pev * id * id * copy ; id * id * id * sw[4, 0, 1, 2, 3] * id ; id * id * ite * id * id * cons ; id * id * id * sw * id ; id * run * id * run ; id * id * run ; ite by -run_pev
+  = id * sw[2, 0, 1] * sw ; copy * id * id * quote.branch.no * id * copy * id ; id * sw[5, 1, 0, 2, 3, 4] * id * id ; run * id * copy * id * id * id * copy * id ; id * id * id * sw[4, 1, 2, 0, 3] * id * id ; id * id * run * id * pev * id * copy * id ; id * id * id * sw[3, 0, 1, 2] * sw ; id * id * ite * pev * id * id ; id * id * id * sw * id ; id * run * id * run ; id * id * run ; ite by -run_pev
+  = copy * id * id * id * id * copy ; id * copy * id * id * id * id * id * copy ; id * id * id * id * id * id * id * id * id * copy ; sw[0, 7, 5, 1, 8, 9, 3, 2, 4, 6, 10] ; run * (id * (run * id * id ; ite) ; run) * ((((quote.branch.no * id ; pev) * id ; pev) * id ; comp) * id ; run) ; ite by -run_comp
+  = id * id * sw * sw ; copy * id * quote.branch.no * id * id * copy * id ; id * sw[5, 0, 1, 2, 3, 4] * id * id ; run * copy * id * id * id * id * copy * id ; sw * sw[1, 5, 2, 0, 3, 4] * sw ; id * id * cons * pev * id * id * id * id ; sw * id * sw * id * id * id ; id * cons * id * pev * id * id ; id * sw * id * id * id ; id * id * branch.yes * comp * id ; id * run * run ; ite by simp(+nodefs, branch.yes_def, copy_assoc, copy_del_l, copy_del_r, copy_cons, del_cons, copy_snd, fst_cons, snd_cons)
+  = id * id * sw * sw ; quote.branch.yes * copy * quote.branch.no * id * id * id * copy * id ; id * id * sw[5, 0, 1, 3, 2, 4] * sw ; id * run * copy * id * id * id * id * id * copy ; sw * id * sw[2, 1, 0] * id * sw[2, 0, 1] * id ; id * id * id * id * pev * cons * id * id * id ; id * id * sw * sw * id * id * id ; id * id * id * cons * pev * id * id ; id * sw * id * id * id * id ; id * id * run * comp * id ; id * run * run ; ite by -run_quote.branch.yes
+  = id * id * sw * sw ; quote.branch.yes * copy * quote.branch.no * id * id * id * copy * id ; id * id * sw[5, 0, 1, 3, 2, 4] * sw ; id * run * copy * id * id * id * id * id * copy ; sw * id * sw[2, 1, 0] * id * sw[2, 0, 1] * id ; id * pev * id * pev * cons * id * id * id ; id * sw * sw * id * id * id ; id * id * run * pev * id * id ; id * run * comp * id ; id * id * run ; ite by -run_pev
+  = id * id * sw * sw ; quote.branch.yes * copy * id * quote.branch.no * id * id * copy * id ; id * sw * sw[4, 0, 1, 2, 3] * sw ; id * copy * run * id * id * id * id * id * copy ; id * id * sw[1, 2, 3, 0] * id * id * sw * id ; pev * id * id * pev * id * id * id * id * id ; sw * id * sw * id * id * id * id ; id * pev * id * pev * id * id * id ; id * sw * sw * id * id ; id * id * run * comp * id ; id * run * run ; ite by -run_pev
+  = id * id * sw * sw ; quote.branch.yes * copy * id * quote.branch.no * id * id * copy * id ; id * sw * sw[4, 0, 1, 2, 3] * sw ; id * copy * run * id * id * id * id * id * copy ; id * id * sw[1, 2, 3, 0] * id * id * sw * id ; pev * id * id * pev * id * id * id * id * id ; sw * id * sw * id * id * id * id ; id * pev * id * pev * id * id * id ; id * id * id * sw * id * id ; id * comp * id * comp * id ; id * run * run ; ite by -run_comp
+  = copy * id * id * id * id * copy ; id * copy * id * id * id * id * id * id ; sw[0, 7, 1, 3, 5, 2, 4, 6, 8] ; (run * (((quote.branch.yes * id ; pev) * id ; pev) * id ; comp) * (((quote.branch.no * id ; pev) * id ; pev) * id ; comp) ; ite) * id ; run by -run_ite

@@ -14,6 +14,7 @@ import tempfile
 import time
 from importlib import import_module
 from pathlib import Path
+from runpy import run_path
 
 import pytest
 
@@ -289,6 +290,56 @@ def test_files_on_the_disk_go_first(ask, tmp_path):
     assert 'lib/nothing.chyp cannot be read' in out + err
 
 
+def test_an_import_after_something_else(ask, tmp_path):
+    """The library is read already, but not if the file has names of its own before the import: one may be taken."""
+    (tmp_path / 'one.chyp').write_text('import lib.run\ndef list.fold = id\nimport lib.list\n')
+    code, out, err = ask('one.chyp', '-c', 'n.1')
+    assert 'list.fold is there already' in out + err
+    (tmp_path / 'one.chyp').write_text('import lib.run\ndef mine = id\nimport lib.list\nimport lib.string\n')
+    assert ask('one.chyp', '-c', 's.a_b ; string.of ; list.size ; mine') == (0, 'n.3\n', '')
+
+
+def test_a_library_next_to_the_file(ask, tmp_path):
+    """The same files as those inside, then one of them changed, which a file between them imports, then one taken away."""
+    (tmp_path / 'one.chyp').write_text('import lib.string\n')
+    alone = ask('one.chyp', '-c', ':names')
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    assert ask('one.chyp', '-c', ':names') == alone
+    lists = tmp_path / 'lib' / 'list.chyp'
+    lists.write_text(lists.read_text().replace('def list.fold =', 'def list.mine = id\ndef list.fold ='))
+    changed = ask('one.chyp', '-c', ':names')
+    assert 'list.mine' in changed[1] and changed[1].replace('list.mine : 1 -> 1\n', '') == alone[1]
+    assert ask('one.chyp', '-c', 'n.3 ; list.mine')[1] == 'n.3\n'
+    lists.unlink()
+    assert ask('one.chyp', '-c', ':names') == alone
+
+
+def test_an_import_takes_what_was_read_while_compiling(shell, tmp_path):
+    """The answers are the same if it reads the text, so this looks at the time: about a twentieth of what the text takes."""
+    (tmp_path / 'one.chyp').write_text('import lib.app\nimport lib.supercompiler\n')
+    (tmp_path / 'text.chyp').write_text('gen n.1 : 0 -> 1\nimport lib.app\nimport lib.supercompiler\n')
+
+    def quickest(name):
+        times = []
+        for _ in range(9):
+            start = time.perf_counter()
+            assert subprocess.run([shell, name, '-c', 'n.1 * n.2 ; add'], cwd=tmp_path, capture_output=True, text=True).stdout == 'n.3\n'
+            times.append(time.perf_counter() - start)
+        return min(times)
+    assert quickest('one.chyp') < quickest('text.chyp') / 2
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    assert quickest('one.chyp') < quickest('text.chyp') / 2
+    plain = run_path(str(HOME / 'prelude.py'))['plain']
+    for file in (tmp_path / 'lib').rglob('*.chyp'):          # as `specialize` writes them, without comments and proofs
+        file.write_text(plain(file.read_text()))
+    assert quickest('one.chyp') < quickest('text.chyp') / 2
+
+
+def test_import_as_after_import(ask, tmp_path):
+    (tmp_path / 'one.chyp').write_text('import lib.list as l\nimport lib.list\n')
+    assert ask('one.chyp', '-c', 'n.1 * (n.2 * n.0 ; cons) ; cons ; list.size') == (0, 'n.2\n', '')
+
+
 # --- byssus run, and the other commands
 MORE = """import lib.list
 gen n.5 : 0 -> 1
@@ -522,6 +573,12 @@ def test_a_symbol_has_no_parts_for_a_program_of_the_supercompiler(ask, tmp_path)
         assert ask('run', 'lone.chyp', 'go', program, x) == (0, show_value(want, 10 ** 9) + '\n', ''), x
 
 
+def test_a_call_of_something_that_is_no_name_gives_0(ask, tmp_path):
+    (tmp_path / 'lone.chyp').write_text(LONE)
+    for called in 's.call', 'n.3', 's.red', 'n.1 * n.2 ; cons':
+        assert ask('run', 'lone.chyp', 'go', f's.call * ({called}) ; cons', 'n.5') == (0, 'n.0\n', ''), called
+
+
 # ------------------------------------------------------------ byssus specialize, without Python
 BASICS = HOME.parent / 'basics'
 KNOWN = [('power.chyp', 'power', 'n.5'), ('power.chyp', 'power', 'n.13', '--runs'), ('power.chyp', 'power', 's.word', '--whole'),
@@ -583,15 +640,176 @@ def test_specialize_refuses_inputs_that_are_none(shell, two, words):
     assert (code, out) == (1, '') and err and not (there / 'made.chyp').exists()
 
 
-def test_specialize_with_a_proof_says_that_it_needs_python(shell, two, tmp_path):
+@pytest.mark.parametrize('words', KNOWN, ids=' '.join)
+def test_specialize_writes_the_same_proof_as_python(shell, two, monkeypatch, capfd, words):
+    here, there = two
+    monkeypatch.chdir(here)
+    main(['specialize', *words, '--as', 'made', '--no-check'])
+    said = [line for line in capfd.readouterr().out.split('\n') if line.startswith('NOT PROVED')]
+    want = 2 if said else 0                                                        # Python also runs the program then, and that may go wrong
+    code, out, err = native(shell, there, *words, '--as', 'made', '--no-check')
+    assert (code, err) == (want, '') and out.startswith('wrote made.chyp: ') and [line for line in out.split('\n') if line.startswith('NOT PROVED')] == said
+    assert (there / 'made.chyp').read_text() == (here / 'made.chyp').read_text()
+    assert (there / 'made_proof.chyp').exists() == (want == 0)
+    if want == 0:
+        assert (there / 'made_proof.chyp').read_text() == (here / 'made_proof.chyp').read_text()
+
+
+def test_specialize_says_why_there_is_no_proof(shell, two):
+    there = two[1]
+    (there / 'made_proof.chyp').write_text('# Made by byssus specialize.\n')                # it was about the version before
+    code, out, err = native(shell, there, 'power.chyp', 'power', 'n.13', '--whole', '--as', 'made', '--no-check')
+    assert (code, err) == (2, '') and 'NOT PROVED: the two sides end up different\n' in out
+    assert (there / 'made.chyp').exists() and not (there / 'made_proof.chyp').exists()
+
+
+def test_specialize_checks_the_proof_if_python_is_there(shell, two, tmp_path):
     there = two[1]
     words = ('power.chyp', 'power', 'n.5', '--as', 'made')
-    code, out, err = native(shell, there, *words)
-    assert (code, out) == (1, '') and not (there / 'made.chyp').exists()
-    assert err.endswith('the proof needs the part of byssus that is in Python. --no-proof makes the program without it\n')
+    code, out, err = native(shell, there, *words, '--no-check')
+    assert (code, err) == (0, '') and 'nobody checked them yet. byssus check made_proof.chyp' in out
+    code, out, err = native(shell, there, *words)                                  # without Python it checks the proof itself
+    assert (code, err) == (0, '') and 'every step holds in 6 proofs' in out and 'nobody' not in out
+    proof = (there / 'made_proof.chyp').read_text()
     python = tmp_path / 'started.sh'
     python.write_text(f'#!/bin/sh\nexec {sys.executable} "$@"\n')
     python.chmod(0o755)
     r = subprocess.run([shell, 'specialize', *words], cwd=there, capture_output=True, text=True, timeout=100,
                        env={**os.environ, 'BYSSUS_PYTHON': str(python), 'PYTHONPATH': str(Path(__file__).parents[1])})
-    assert r.returncode == 0 and (there / 'made_proof.chyp').exists(), r.stderr
+    assert r.returncode == 0 and 'checked: ' in r.stdout and (there / 'made_proof.chyp').read_text() == proof, r.stderr
+
+
+# ---------------------------------------------------------------- `check` without Python
+
+@pytest.fixture(scope='module')
+def proof(shell, tmp_path_factory):
+    folder = tmp_path_factory.mktemp('check')
+    shutil.copytree(BASICS, folder / 'basics', ignore=shutil.ignore_patterns('build', '*.py'))
+    code, out, err = native(shell, folder / 'basics', 'power.chyp', 'power', 'n.5', '--as', 'made', '--no-check')
+    assert (code, err) == (0, ''), out
+    return folder / 'basics', (folder / 'basics/made_proof.chyp').read_text()
+
+
+def native_check(shell, folder, name):
+    r = subprocess.run([shell, 'check', name], cwd=folder, capture_output=True, text=True, timeout=100, env={'PATH': '/nowhere', 'BYSSUS_PYTHON': '/nowhere/python'})
+    return r.returncode, r.stdout, r.stderr
+
+
+def broken(proof, change):
+    folder, text = proof
+    new = change(text)
+    assert new != text
+    (folder / 'broken_proof.chyp').write_text(new)
+    (folder / 'broken.chyp').write_text((folder / 'made.chyp').read_text())
+    return folder
+
+
+HOLDS = 'every definition in made.chyp has its theorem\nchecked: every step holds in 6 proofs and the rules that this file only states passed their tests\n'
+ONLY_IF = 'only if these rules hold which were tried on examples and are not proved:'
+
+
+def test_check_needs_no_python(shell, proof):
+    assert native_check(shell, proof[0], 'made_proof.chyp') == (0, HOLDS, '')
+
+
+def test_check_finds_a_step_that_is_left_out(shell, proof):
+    folder = broken(proof, lambda t: t.replace('  = power.step by run_quote_power.step\n', '', 1))
+    code, out, err = native_check(shell, folder, 'broken_proof.chyp')
+    assert code == 1 and 'does not hold' in out + err
+
+
+def test_check_finds_a_name_that_is_not_there(shell, proof):
+    folder = broken(proof, lambda t: t.replace(' ; mul by', ' ; mull by', 1))
+    code, out, err = native_check(shell, folder, 'broken_proof.chyp')
+    assert code == 1 and 'broken_proof.chyp:' in out + err
+
+
+@pytest.mark.parametrize('rule, says', [
+    ('n.5 * n.2 ; add = n.6', 'is false'),
+    ('n.5 = n.6', 'has a meaning already'),
+    ('endless ; del = del', 'not known to end'),
+    ('sub = sw ; sub', 'is false'),
+    ('nothing ; nothing = nothing', 'could not be tried')], ids=['a sum', 'a constant', 'an endless program', 'an order', 'a box without a meaning'])
+def test_check_finds_a_rule_that_is_wrong(shell, proof, rule, says):
+    boxes = 'gen n.6 : 0 -> 1\ngen nothing : 1 -> 1\ngen endless : 1 -> 1\ndef endless = copy ; add ; endless\n'
+    folder = broken(proof, lambda t: t.replace('\nrule ', f'\n{boxes}rule wrong : {rule}\nrule ', 1))
+    code, out, err = native_check(shell, folder, 'broken_proof.chyp')
+    assert code == 1 and says in out + err
+
+
+@pytest.mark.parametrize('file', sorted((Path(__file__).parent / 'zero_is_one').glob('*.chyp')), ids=lambda f: f.stem)
+def test_check_refuses_what_the_part_in_python_refuses(shell, tmp_path, file):
+    """The files of test_trust.py that prove 0 = 1, or state a rule from which that follows. As there, a rule that no trial can show to be wrong is named."""
+    shutil.copy(file, tmp_path)
+    code, out, err = native_check(shell, tmp_path, file.name)
+    if int(file.stem.split('-')[0]) in range(37, 41):
+        assert code == 0 and re.search(ONLY_IF + r'.* r\b', out), out + err
+    else:
+        assert code == 1 and ('the rule ' in out + err or 'a proof uses ' in out + err)
+
+
+def test_check_names_the_rules_that_were_only_tried(shell, tmp_path):
+    """Those that a proof rests on, as Python does. What an `ite` takes is known by its form, and a rule without inputs was tried on all there is."""
+    (tmp_path / 'a.chyp').write_text("""import lib.laws
+gen n.7 : 0 -> 1
+gen n.14 : 0 -> 1
+rule unused : add = sw ; add
+rule turned : mul = sw ; mul
+rule yes : n.7 * id * id ; ite = id * del
+rule twice : n.7 * n.7 ; add = n.14
+rewrite one : mul = sw ; mul by turned
+rewrite two : n.7 * n.7 * id ; id * id * copy ; id * mul * id ; ite = n.7 * id ; mul by simp(+nodefs, yes, copy_del_r)
+rewrite three : n.7 * n.7 ; add = n.14 by twice
+""")
+    code, out, err = native_check(shell, tmp_path, 'a.chyp')
+    assert code == 0 and ONLY_IF + ' turned\n' in out, out + err
+
+
+def test_check_takes_no_law_of_the_library_about_other_definitions(shell, tmp_path):
+    from test_trust import other_library
+    file = other_library(tmp_path / 'program')
+    code, out, err = native_check(shell, file.parent, file.name)
+    assert code == 1 and 'another' in out + err
+
+
+@pytest.mark.parametrize('rule, says', [
+    ('id * n.123456789 ; eq ; copy ; add = del ; n.0', 'is false'),                         # the number in the rule
+    ('is.big = del ; n.0', 'is false'),                                                     # and the one in a definition
+    ('ite * id ; run = id * id * id * copy ; id * id * sw * id ; id * run * run ; ite', 'on one side only'),
+    ('copy ; (endless ; del) * id = id', 'not known to end')])
+def test_check_finds_what_only_some_inputs_show(shell, tmp_path, rule, says):
+    boxes = ('gen n.123456789 : 0 -> 1\ngen endless : 1 -> 1\ndef endless = copy ; add ; endless\n'
+             'def is.big = id * n.123456789 ; eq ; copy ; add\n')
+    (tmp_path / 'a.chyp').write_text(f'import lib.laws\n{boxes}rule wrong : {rule}\n')
+    code, out, err = native_check(shell, tmp_path, 'a.chyp')
+    assert code == 1 and says in out + err
+
+
+def test_check_takes_a_rule_that_both_sides_run(shell, tmp_path):
+    (tmp_path / 'a.chyp').write_text('import lib.laws\nrule late : copy * id ; id * sw ; run * id ; cons = copy * id ; id * sw ; run * id ; copy * id ; id * del * id ; cons\n'
+                                     'rule order : run * run ; sw = sw[2, 3, 0, 1] ; run * run\n')
+    code, out, err = native_check(shell, tmp_path, 'a.chyp')
+    assert code == 0, out + err
+
+
+def test_check_knows_a_file_of_byssus_by_what_it_says(shell, proof, tmp_path):
+    """The program carries what a proof says, without its steps. So steps may differ, and what is proved may not."""
+    folder, _ = proof
+    shutil.copytree(folder, tmp_path / 'm')
+    file = tmp_path / 'm/lib/category/products/comonoid.chyp'
+    text = file.read_text()
+    step = '  = copy ; copy * id by -copy_assoc\n'
+    assert step in text
+    file.write_text(text.replace(step, f'# a remark\n\n{step}  = copy ; copy * id ; id * id * id by copy_assoc\n'))
+    assert native_check(shell, tmp_path / 'm', 'made_proof.chyp') == (0, HOLDS, '')
+    file.write_text(text + '\nrule one_more : copy = copy\n')
+    code, out, err = native_check(shell, tmp_path / 'm', 'made_proof.chyp')
+    assert code == 1 and 'of another file' in out + err
+
+
+def test_check_only_believes_rules_that_come_with_byssus(shell, proof):
+    theorem = 'theorem wrong : n.5 * n.2 ; add = n.6\nproof\n  rewrite LHS\n    = n.6 by five_and_two\nqed\n'
+    folder = broken(proof, lambda t: t.replace('import lib.laws', 'import lib.laws\nimport mine', 1) + theorem)
+    (folder / 'mine.chyp').write_text('gen n.5 : 0 -> 1\ngen n.2 : 0 -> 1\ngen n.6 : 0 -> 1\ngen add : 2 -> 1\nrule five_and_two : n.5 * n.2 ; add = n.6\n')
+    code, out, err = native_check(shell, folder, 'broken_proof.chyp')
+    assert code == 1 and 'of another file' in out + err

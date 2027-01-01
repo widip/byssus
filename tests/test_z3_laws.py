@@ -11,14 +11,14 @@ pytest.importorskip('z3')
 from z3_laws import PRELUDE, File, Unsup, prove  # noqa: E402
 
 # in lib/x86/: how many rules it proves, at least
-FILES = {'registers/width': 144, 'flags/tests': 22, 'flags/choices': 11, 'flags/ranges': 71, 'flags/paths': 5, 'flags/pick': 15, 'flags/pick_checked': 7,
+FILES = {'registers/width': 144, 'flags/tests': 22, 'flags/choices': 11, 'flags/ranges': 71, 'flags/laws': 199, 'flags/paths': 5, 'flags/parity': 5, 'flags/pick': 21, 'flags/pick_checked': 20,
          'memory/optimize': 0, 'memory/overlap': 3, 'memory/pointers': 6, 'memory/pick': 12, 'memory/pick_checked': 12,
-         'arithmetic/optimize': 7, 'arithmetic/multiples': 1, 'arithmetic/division': 1, 'arithmetic/digits': 3, 'arithmetic/products': 5,
-         'arithmetic/sums': 3, 'arithmetic/widen': 3, 'arithmetic/carry': 34, 'arithmetic/pick': 17, 'arithmetic/pick_checked': 1,
-         'logical/optimize': 11, 'logical/same': 10, 'logical/equal': 25, 'logical/pick': 5, 'logical/pick_checked': 4,
-         'shift/equal': 7, 'shift/optimize': 19, 'shift/pick': 14, 'shift/pick_times': 62, 'shift/pick_checked': 6,
+         'arithmetic/optimize': 7, 'arithmetic/multiples': 1, 'arithmetic/division': 1, 'arithmetic/division32': 40, 'arithmetic/digits': 3, 'arithmetic/products': 5,
+         'arithmetic/sums': 3, 'arithmetic/widen': 3, 'arithmetic/carry': 34, 'arithmetic/pick': 14, 'arithmetic/pick_checked': 5, 'arithmetic/floor': 0,
+         'logical/optimize': 11, 'logical/same': 10, 'logical/equal': 25, 'logical/pick_checked': 9,
+         'shift/equal': 7, 'shift/optimize': 17, 'shift/none': 2, 'shift/pick': 12, 'shift/pick_times': 62, 'shift/pick_checked': 8,
          'bit/optimize': 14, 'bit/count': 2, 'bit/pick': 11, 'bmi/optimize': 12, 'bmi/pick': 11,
-         'address/pick': 4, 'transfer/optimize': 4, 'transfer/pick': 9, 'transfer/pick_checked': 1, 'vector/lanes': 19}
+         'address/pick': 4, 'transfer/optimize': 4, 'transfer/pick': 9, 'transfer/pick_checked': 12, 'vector/lanes': 19}
 WRONG = """import lib.x86.pick
 import lib.x86.vector.lanes
 gen n.63 : 0 -> 1

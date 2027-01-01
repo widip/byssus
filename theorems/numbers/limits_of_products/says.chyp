@@ -1,0 +1,205 @@
+import numbers.limits_of_products.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.wide : wide ; copy = copy * copy ; sw[0, 2, 1, 3] ; wide * wide
+rule drop.wide : wide ; del = del * del
+rule dup.fine.size : fine.size ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; fine.size * fine.size
+rule drop.fine.size : fine.size ; del = del * del * del
+rule dup.product.from : product.from ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; product.from * product.from
+rule drop.product.from : product.from ; del = del * del * del
+
+# r.max(r.0, r.inv(real(plus(one, one)))) = r.inv(real(plus(one, one)))
+rule inv_two : r.0 * one * one ; id * plus ; id * real ; id * r.inv ; r.max
+  = one * one ; plus ; real ; r.inv
+
+# r.mul(r.inv(real(plus(one, one))), r.max(r.0, r.add(x, x))) = r.max(r.0, x)
+rule half_max : one * one * r.0 * copy ; plus * id * r.add ; real * r.max ; r.inv * id ; r.mul
+  = r.0 * id ; r.max
+
+# r.max(r.0, r.add(abs(x), abs(x))) = r.add(abs(x), abs(x))
+rule abs_twice : r.0 * copy ; id * abs * abs ; id * r.add ; r.max
+  = copy ; abs * abs ; r.add
+
+# r.mul(r.inv(real(plus(one, one))), r.add(x, x)) = x
+rule half_back : one * one * copy ; plus * r.add ; real * id ; r.inv * id ; r.mul
+  = id
+
+# r.max(r.0, abs(x)) = abs(x)
+rule abs_least : r.0 * abs ; r.max
+  = abs
+
+# r.max(r.0, r.add(abs(x), r.neg(x))) = r.add(abs(x), r.neg(x))
+rule abs_less : r.0 * copy ; id * abs * r.neg ; id * r.add ; r.max
+  = copy ; abs * r.neg ; r.add
+
+# r.max(r.0, r.add(abs(x), x)) = r.add(abs(x), x)
+rule abs_more : r.0 * copy ; id * abs * id ; id * r.add ; r.max
+  = copy ; abs * id ; r.add
+
+# r.max(r.0, r.max(r.0, x)) = r.max(r.0, x)
+rule max_zero_twice : r.0 * r.0 * id ; id * r.max ; r.max
+  = r.0 * id ; r.max
+
+# r.max(r.0, r.mul(r.max(r.0, x), r.max(r.0, y))) = r.mul(r.max(r.0, x), r.max(r.0, y))
+rule products_least : r.0 * r.0 * id * r.0 * id ; id * r.max * r.max ; id * r.mul ; r.max
+  = r.0 * id * r.0 * id ; r.max * r.max ; r.mul
+
+# r.max(r.0, r.add(r.max(r.0, x), r.max(r.0, y))) = r.add(r.max(r.0, x), r.max(r.0, y))
+rule sums_least : r.0 * r.0 * id * r.0 * id ; id * r.max * r.max ; id * r.add ; r.max
+  = r.0 * id * r.0 * id ; r.max * r.max ; r.add
+
+# r.max(r.0, r.mul(r.add(abs(x), r.neg(x)), r.add(abs(y), y))) = r.mul(r.add(abs(x), r.neg(x)), r.add(abs(y), y))
+rule corner_one : r.0 * copy * copy ; id * abs * r.neg * abs * id ; id * r.add * r.add ; id * r.mul ; r.max
+  = copy * copy ; abs * r.neg * abs * id ; r.add * r.add ; r.mul
+
+# r.max(r.0, r.mul(r.add(abs(x), x), r.add(abs(y), r.neg(y)))) = r.mul(r.add(abs(x), x), r.add(abs(y), r.neg(y)))
+rule corner_two : r.0 * copy * copy ; id * abs * id * abs * r.neg ; id * r.add * r.add ; id * r.mul ; r.max
+  = copy * copy ; abs * id * abs * r.neg ; r.add * r.add ; r.mul
+
+# r.max(r.0, r.add(r.mul(r.add(abs(x), r.neg(x)), r.add(abs(y), y)), r.mul(r.add(abs(x), x), r.add(abs(y), r.neg(y))))) = r.add(r.mul(r.add(abs(x), r.neg(x)), r.add(abs(y), y)), r.mul(r.add(abs(x), x), r.add(abs(y), r.neg(y))))
+rule corners_least : r.0 * copy * copy ; id * abs * copy * abs * copy ; id * id * id * sw[1, 2, 0] * id ; id * id * r.neg * r.add * copy * copy ; id * r.add * id * abs * id * abs * r.neg ; id * r.mul * r.add * r.add ; id * id * r.mul ; id * r.add ; r.max
+  = copy * copy ; abs * copy * abs * copy ; id * id * sw[1, 2, 0] * id ; id * r.neg * r.add * copy * copy ; r.add * id * abs * id * abs * r.neg ; r.mul * r.add * r.add ; id * r.mul ; r.add
+
+# r.mul(r.neg(x), y) = r.neg(r.mul(x, y))
+rule neg_mul : r.neg * id ; r.mul
+  = r.mul ; r.neg
+
+# r.mul(r.add(u, r.neg(x)), r.add(v, y)) = r.add(r.add(r.mul(u, v), r.mul(u, y)), r.add(r.neg(r.mul(x, v)), r.neg(r.mul(x, y))))
+rule cross_one : id * r.neg * r.add ; r.add * id ; r.mul
+  = id * sw * id ; copy * copy * copy * copy ; id * sw * sw[3, 1, 0, 2] * id ; r.mul * r.mul * r.mul * r.mul ; r.add * r.neg * r.neg ; id * r.add ; r.add
+
+# r.mul(r.add(u, x), r.add(v, r.neg(y))) = r.add(r.add(r.mul(u, v), r.neg(r.mul(u, y))), r.add(r.mul(x, v), r.neg(r.mul(x, y))))
+rule cross_two : r.add * id * r.neg ; id * r.add ; r.mul
+  = id * sw * id ; copy * copy * copy * copy ; id * sw * sw[3, 1, 0, 2] * id ; r.mul * r.mul * r.mul * r.mul ; id * r.neg * id * r.neg ; r.add * r.add ; r.add
+
+# r.add(r.add(r.add(p, q), r.add(r.neg(r), s)), r.add(r.add(p, r.neg(q)), r.add(r, s))) = r.add(r.add(p, s), r.add(p, s))
+rule cancel : copy * copy * copy * copy ; id * sw[1, 3, 0, 5, 2, 4] * id ; r.add * r.neg * id * id * r.neg * r.add ; id * id * sw * id * id ; id * r.add * r.add * id ; r.add * r.add ; r.add
+  = sw * id * id ; del * copy * del * copy ; id * sw * id ; r.add * r.add ; r.add
+
+# r.add(r.mul(r.add(u, r.neg(x)), r.add(v, y)), r.mul(r.add(u, x), r.add(v, r.neg(y)))) = r.add(r.add(r.mul(u, v), r.neg(r.mul(x, y))), r.add(r.mul(u, v), r.neg(r.mul(x, y))))
+rule cross : copy * copy * copy * copy ; id * sw * id * id * sw * id ; id * r.neg * r.add * r.add * id * r.neg ; id * id * sw * id * id ; r.add * id * id * r.add ; r.mul * r.mul ; r.add
+  = copy * copy * copy * copy ; id * sw[3, 1, 5, 0, 4, 2] * id ; r.mul * r.mul * r.mul * r.mul ; id * r.neg * id * r.neg ; r.add * r.add ; r.add
+
+# r.max(r.0, r.add(r.mul(abs(x), abs(y)), r.neg(r.mul(x, y)))) = r.add(r.mul(abs(x), abs(y)), r.neg(r.mul(x, y)))
+rule gap_least : r.0 * copy * copy ; id * id * sw * id ; id * abs * abs * r.mul ; id * r.mul * r.neg ; id * r.add ; r.max
+  = copy * copy ; id * sw * id ; abs * abs * r.mul ; r.mul * r.neg ; r.add
+
+# r.max(r.mul(x, y), r.mul(abs(x), abs(y))) = r.mul(abs(x), abs(y))
+rule mul_below : copy * copy ; id * sw * id ; r.mul * abs * abs ; id * r.mul ; r.max
+  = abs * abs ; r.mul
+
+# r.max(r.neg(r.mul(x, y)), r.mul(abs(x), abs(y))) = r.mul(abs(x), abs(y))
+rule mul_above : copy * copy ; id * sw * id ; r.mul * abs * abs ; r.neg * r.mul ; r.max
+  = abs * abs ; r.mul
+
+# r.max(abs(r.mul(x, y)), r.mul(abs(x), abs(y))) = r.mul(abs(x), abs(y))
+rule abs_mul : copy * copy ; id * sw * id ; r.mul * abs * abs ; abs * r.mul ; r.max
+  = abs * abs ; r.mul
+
+# r.max(r.mul(abs(x), y), r.mul(abs(x), r.max(y, z))) = r.mul(abs(x), r.max(y, z))
+rule abs_times : copy * copy * id ; id * sw * id * id ; abs * id * abs * r.max ; r.mul * r.mul ; r.max
+  = abs * r.max ; r.mul
+
+# r.add(r.mul(a, b), r.neg(r.mul(l, m))) = r.add(r.mul(r.add(a, r.neg(l)), r.add(b, r.neg(m))), r.add(r.mul(l, r.add(b, r.neg(m))), r.mul(m, r.add(a, r.neg(l)))))
+rule split : r.mul * r.mul ; id * r.neg ; r.add
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 5, 2, 4] * id ; id * id * r.neg * id * r.neg * id * copy * copy ; id * sw * sw[1, 3, 2, 0] * sw * id ; r.add * r.add * id * id * id * r.neg * r.neg * id ; id * id * id * id * sw * id * id ; r.mul * id * r.add * r.add * id ; id * id * id * sw ; id * r.mul * r.mul ; id * r.add ; r.add
+
+# r.max(r.mul(abs(x), abs(y)), r.mul(r.max(abs(x), d), r.max(abs(y), d))) = r.mul(r.max(abs(x), d), r.max(abs(y), d))
+rule times_both : copy * copy * copy ; id * sw * sw * id ; abs * abs * abs * id * abs * id ; r.mul * r.max * r.max ; id * r.mul ; r.max
+  = abs * abs * copy ; id * sw * id ; r.max * r.max ; r.mul
+
+# r.max(abs(r.mul(x, y)), r.mul(r.max(abs(x), d), r.max(abs(y), d))) = r.mul(r.max(abs(x), d), r.max(abs(y), d))
+rule mul_within : copy * copy * copy ; id * sw * sw * id ; r.mul * abs * id * abs * id ; abs * r.max * r.max ; id * r.mul ; r.max
+  = abs * abs * copy ; id * sw * id ; r.max * r.max ; r.mul
+
+# r.max(abs(r.mul(x, y)), r.mul(abs(x), r.max(abs(y), d))) = r.mul(abs(x), r.max(abs(y), d))
+rule mul_side : copy * copy * id ; id * sw * id * id ; r.mul * abs * abs * id ; abs * id * r.max ; id * r.mul ; r.max
+  = abs * abs * id ; id * r.max ; r.mul
+
+# r.max(r.add(x, y), r.add(r.max(x, z), r.max(y, w))) = r.add(r.max(x, z), r.max(y, w))
+rule sum_both : copy * copy * id * id ; id * sw * sw * id ; r.add * r.max * r.max ; id * r.add ; r.max
+  = id * sw * id ; r.max * r.max ; r.add
+
+# r.max(abs(r.add(x, r.add(y, z))), r.add(abs(x), r.add(abs(y), abs(z)))) = r.add(abs(x), r.add(abs(y), abs(z)))
+rule abs_three : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * r.add * abs * abs * abs ; r.add * id * r.add ; abs * r.add ; r.max
+  = abs * abs * abs ; id * r.add ; r.add
+
+# r.max(r.add(x, r.add(y, z)), r.add(r.max(x, u), r.add(r.max(y, v), r.max(z, w)))) = r.add(r.max(x, u), r.add(r.max(y, v), r.max(z, w)))
+rule three_up : copy * copy * copy * id * id * id ; id * sw[1, 3, 0, 5, 2, 6, 4] * id ; id * r.add * r.max * r.max * r.max ; r.add * id * r.add ; id * r.add ; r.max
+  = id * sw[2, 0, 3, 1] * id ; r.max * r.max * r.max ; id * r.add ; r.add
+
+# r.max(abs(r.add(x, r.add(y, z))), r.add(r.max(abs(x), u), r.add(r.max(abs(y), v), r.max(abs(z), w)))) = r.add(r.max(abs(x), u), r.add(r.max(abs(y), v), r.max(abs(z), w)))
+rule three_within : copy * copy * copy * id * id * id ; id * sw[1, 3, 0, 2] * sw[1, 2, 0] * id ; id * r.add * abs * abs * id * id * abs * id ; id * id * id * sw * id * id * id ; r.add * r.max * r.max * r.max ; abs * id * r.add ; id * r.add ; r.max
+  = id * id * sw * id * id ; abs * abs * id * abs * id * id ; id * sw * sw * id ; r.max * r.max * r.max ; id * r.add ; r.add
+
+# r.max(abs(r.add(r.mul(p, q), r.add(r.mul(l, q), r.mul(m, p)))), r.add(r.max(abs(r.mul(p, q)), r.mul(r.max(abs(p), d), r.max(abs(q), d))), r.add(r.max(abs(r.mul(l, q)), r.mul(abs(l), r.max(abs(q), d))), r.max(abs(r.mul(m, p)), r.mul(abs(m), r.max(abs(p), d)))))) = r.add(r.max(abs(r.mul(p, q)), r.mul(r.max(abs(p), d), r.max(abs(q), d))), r.add(r.max(abs(r.mul(l, q)), r.mul(abs(l), r.max(abs(q), d))), r.max(abs(r.mul(m, p)), r.mul(abs(m), r.max(abs(p), d)))))
+rule product_terms.1 : copy * copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * sw * sw * id ; r.mul * id * copy * copy * id * copy * id * copy * copy ; id * id * sw[2, 4, 0, 1, 3] * id * sw * id * sw * id ; id * r.mul * r.mul * copy * copy * id * id * abs * id * id * abs * copy ; id * id * id * id * sw * id * id * id * sw[2, 1, 0] * id * id * id ; id * r.add * r.mul * copy * copy * id * id * id * id * id * id * id * id ; id * id * sw * sw[1, 4, 3, 5, 0, 2] * id * id * id * id * id ; r.add * abs * abs * abs * id * id * id * copy * copy * id * id * id * id * id ; id * sw * sw * sw * sw[2, 4, 0, 5, 3, 1] * sw * id ; abs * id * r.max * r.max * r.mul * r.mul * id * abs * abs * id * id * id ; id * id * id * id * id * id * id * id * sw * sw ; id * id * r.mul * abs * abs * id * r.max * r.max * id ; id * id * id * id * id * id * id * sw ; id * r.max * id * id * r.mul * r.mul ; id * id * id * sw * id ; id * id * r.max * r.max ; id * id * r.add ; id * r.add ; r.max
+  = copy * copy * copy * copy * copy ; id * sw * id * id * sw[3, 1, 0, 4, 2] ; r.mul * copy * copy * id * id * id * abs * copy * abs ; id * id * sw[1, 4, 3, 7, 2, 0, 5, 6] * sw ; abs * abs * abs * id * id * id * copy * copy * id * id * id * copy ; id * id * sw * sw * id * sw[3, 1, 4, 0, 2] * id * id * id ; id * r.max * r.max * r.mul * r.mul * id * abs * abs * id * id * id ; id * id * id * id * id * id * id * sw[2, 1, 0] * id ; id * r.mul * abs * abs * id * r.max * id * r.max ; r.max * id * id * r.mul * r.mul ; id * id * sw * id ; id * r.max * r.max ; id * r.add ; r.add
+
+# r.max(abs(r.add(r.mul(p, q), r.add(r.mul(l, q), r.mul(m, p)))), r.add(r.mul(r.max(abs(p), d), r.max(abs(q), d)), r.add(r.mul(abs(l), r.max(abs(q), d)), r.mul(abs(m), r.max(abs(p), d))))) = r.add(r.mul(r.max(abs(p), d), r.max(abs(q), d)), r.add(r.mul(abs(l), r.max(abs(q), d)), r.mul(abs(m), r.max(abs(p), d))))
+rule product_terms : copy * copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * sw * sw * id ; r.mul * id * copy * copy * id * abs * id * abs * copy ; id * id * sw[2, 4, 0, 1, 3] * sw * sw * id ; id * r.mul * r.mul * copy * copy * id * id * id * id * copy ; id * sw[2, 0, 1] * sw[1, 3, 2, 4, 5, 0] * id * id * id ; id * abs * r.add * abs * id * abs * id * id * abs * id * id * id ; id * sw * sw * sw[2, 1, 0] * sw[2, 1, 0] * id ; r.add * r.max * r.max * id * r.max * id * r.max ; abs * r.mul * r.mul * r.mul ; id * id * r.add ; id * r.add ; r.max
+  = id * id * id * sw ; copy * copy * abs * copy * abs ; id * sw[1, 4, 3, 0, 2] * id * id ; abs * abs * id * id * abs * abs * copy * id ; id * sw * sw[3, 0, 2, 1] * sw ; r.max * r.max * id * id * id * id * copy ; id * id * id * id * sw[2, 1, 0] * id ; r.mul * id * r.max * id * r.max ; id * r.mul * r.mul ; id * r.add ; r.add
+
+# r.max(dist(r.mul(a, b), r.mul(l, m)), r.add(r.mul(r.max(dist(a, l), d), r.max(dist(b, m), d)), r.add(r.mul(abs(l), r.max(dist(b, m), d)), r.mul(abs(m), r.max(dist(a, l), d))))) = r.add(r.mul(r.max(dist(a, l), d), r.max(dist(b, m), d)), r.add(r.mul(abs(l), r.max(dist(b, m), d)), r.mul(abs(m), r.max(dist(a, l), d))))
+rule product_within : copy * copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * sw * id ; r.mul * r.mul * copy * copy * copy * id * copy * copy ; id * id * id * sw[3, 1, 6, 5, 2, 0, 8, 4, 7] * id ; dist * dist * dist * id * id * id * id * copy * copy * copy ; id * id * sw * sw[2, 3, 0, 5, 1, 4] * id * id * id ; id * r.max * r.max * abs * dist * dist * abs * id * id ; id * id * id * id * id * sw[2, 1, 0] * id ; id * r.mul * id * r.max * id * r.max ; id * id * r.mul * r.mul ; id * id * r.add ; id * r.add ; r.max
+  = copy * copy * copy * copy * copy ; id * sw[3, 1, 5, 7, 2, 0, 4, 6] * id ; dist * dist * id * id * id * copy * copy * copy ; id * sw * sw[6, 2, 0, 4, 1, 3, 5] * id ; r.max * r.max * abs * dist * dist * abs * copy ; id * id * id * id * sw[2, 1, 0] * id ; r.mul * id * r.max * id * r.max ; id * r.mul * r.mul ; id * r.add ; r.add
+
+# r.max(r.1, wide(l, m)) = wide(l, m)
+rule wide_one : r.1 * wide ; r.max
+  = wide
+
+# r.exp(r.log(wide(l, m))) = wide(l, m)
+rule log_wide : wide ; r.log ; r.exp
+  = wide
+
+# r.max(r.exp(fine.size(l, m, z)), r.1) = r.1
+rule fine_one : fine.size * r.1 ; r.exp * id ; r.max
+  = r.1 * del * del * del
+
+# r.max(r.neg(r.max(r.0, x)), r.neg(x)) = r.neg(x)
+rule low : r.0 * copy ; r.max * r.neg ; r.neg * id ; r.max
+  = r.neg
+
+# r.max(fine.size(l, m, z), r.add(z, r.neg(r.log(wide(l, m))))) = r.add(z, r.neg(r.log(wide(l, m))))
+rule fine_low : copy * copy * copy ; id * sw[1, 3, 4, 0, 2] ; fine.size * id * wide ; id * id * r.log ; id * id * r.neg ; id * r.add ; r.max
+  = sw[2, 0, 1] ; id * wide ; id * r.log ; id * r.neg ; r.add
+
+# r.add(r.add(x, r.neg(y)), y) = x
+rule back_up : id * copy ; id * r.neg * id ; r.add * id ; r.add
+  = id * del
+
+# r.max(r.add(fine.size(l, m, z), r.log(wide(l, m))), z) = z
+rule fine_high : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; fine.size * wide * id ; id * r.log * id ; r.add * id ; r.max
+  = del * del * id
+
+# r.max(r.mul(r.exp(fine.size(l, m, z)), wide(l, m)), r.exp(z)) = r.exp(z)
+rule fine_wide : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; fine.size * wide * r.exp ; r.exp * id * id ; r.mul * id ; r.max
+  = del * del * r.exp
+
+# r.max(r.add(r.mul(r.exp(fine.size(l, m, z)), r.exp(fine.size(l, m, z))), r.add(r.mul(abs(l), r.exp(fine.size(l, m, z))), r.mul(abs(m), r.exp(fine.size(l, m, z))))), r.mul(r.exp(fine.size(l, m, z)), wide(l, m))) = r.mul(r.exp(fine.size(l, m, z)), wide(l, m))
+rule fine_sum : copy * copy * copy ; sw * id * sw * id ; copy * fine.size * copy * copy ; sw[1, 2, 0] * id * sw * id ; copy * r.exp * fine.size * copy * copy ; id * sw[1, 2, 0] * id * sw * id ; abs * id * r.exp * copy * id * id * copy * copy ; id * id * id * id * sw[1, 2, 3, 0] * id * id * id ; id * r.mul * fine.size * abs * copy * copy * id * id ; id * id * id * id * id * sw[1, 3, 0, 2] * id ; id * id * r.exp * id * fine.size * copy * copy * id ; sw * id * id * id * id * sw[1, 3, 0, 2] ; id * r.mul * id * r.exp * fine.size * wide ; id * id * r.mul * r.exp * id ; id * r.add * r.mul ; r.add * id ; r.max
+  = copy * copy * id ; id * sw[1, 3, 0, 2] ; fine.size * wide ; r.exp * id ; r.mul
+
+# r.max(dist(r.mul(at(settling(f), plus(product.from(f, g, z), k)), at(settling(g), plus(product.from(f, g, z), k))), r.mul(lim(f), lim(g))), r.exp(z)) = r.exp(z)
+rule product_near.1 : copy * copy * copy * copy ; id * sw * sw * sw * id ; settling * id * copy * id * copy * id * copy * id ; id * sw * sw[1, 2, 0] * sw[1, 2, 0] * sw ; id * product.from * settling * copy * id * id * copy * id * r.exp ; id * id * sw[3, 0, 1, 5, 4, 2] * sw * id ; id * plus * id * product.from * lim * id * lim * id ; id * id * id * id * sw * id * id ; at * id * plus * r.mul * id ; id * at * id * id ; r.mul * id * id ; dist * id ; r.max
+  = del * del * r.exp * del
+
+# miss(seq.mul(settling(f), settling(g)), r.mul(lim(f), lim(g)), z, plus(product.from(f, g, z), k)) = r.0
+rule product_near : copy * copy * copy * id ; id * sw * id * id * id * id ; settling * settling * copy * copy * id * id * id ; id * id * id * sw[1, 3, 0, 2] * id * id ; seq.mul * lim * lim * id * product.from * id ; id * r.mul * id * plus ; miss
+  = r.0 * del * del * del * del
+
+# misses.from(seq.mul(settling(f), settling(g)), r.mul(lim(f), lim(g)), z) = r.0
+rule product_from : copy * copy * id ; id * sw * id * id ; settling * settling * lim * lim * id ; seq.mul * r.mul * id ; misses.from
+  = r.0 * del * del * del
+
+# limit.fails(seq.mul(settling(f), settling(g)), r.mul(lim(f), lim(g))) = r.0
+rule product_fails : copy * copy ; id * sw * id ; settling * settling * lim * lim ; seq.mul * r.mul ; limit.fails
+  = r.0 * del * del
+
+# settling(seq.mul(settling(f), settling(g))) = seq.mul(settling(f), settling(g))
+rule product_settles : settling * settling ; seq.mul ; settling
+  = settling * settling ; seq.mul
+
+# lim(seq.mul(settling(f), settling(g))) = r.mul(lim(f), lim(g))
+rule product_lim : settling * settling ; seq.mul ; lim
+  = lim * lim ; r.mul

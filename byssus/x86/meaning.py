@@ -14,7 +14,8 @@ about source that is left out although it may never end.
 
 On trust: this file; what heap.chyp says about kinds and words (heap.pair makes a pair, heap.equal compares two values), and that
 native_add, native_div, ... give the sum, the quotient, ... or stop; that a loop that took the place of a definition is the same
-(chyp's kernel checks that proof elsewhere); and `counted.more`, whose sum always fits.
+(chyp's kernel checks that proof elsewhere); `counted.more`, whose sum always fits; and the values of `worked.out`, which both sides
+take from the same run.
 
 `Differs`: they are not the same. `NotFollowed`: this file can't say.
 
@@ -30,7 +31,7 @@ from typing import Any, Callable, Iterable, Optional, Sequence
 from ..kernel.graph import Graph
 from ..loader import constant, prim_name, topological
 from ..values import Name
-from .native import ARRAYS, HOW, KEPT, Compiler, Function
+from .native import ARRAYS, FLAGGED, HOW, KEPT, Compiler, Function
 from .pieces import PLACES, Piece, outside
 
 NUMBER, PAIR, SYMBOL, NAME = 0, 1, 2, 3          # kinds, as heap.chyp says
@@ -349,12 +350,16 @@ class Terms:
         return self.raw('op', name, a, b)
 
     def cut(self, v: int) -> int:
-        """A number of which only the last 64 bits, or fewer, are used. A native program stops at each sum that does not fit, also at
-        those that are cut after it, so only a sum of known numbers can be too big here."""
-        head, _, args = self.nodes[v]
+        """A number of which only the last 64 bits, or fewer, are used: then sums need not fit. See cut_add and the like in machine/cuts.chyp."""
+        head, what, args = self.nodes[v]
+        if head == 'op' and what in SUMS:
+            v = self.make_raw(what, *map(self.cut, args))
+            return self.raw('op', 'wrap', self.number(64), v) if self.const(v) is None else self.make_op('wrap', self.number(64), v)
         if head == 'over':
             return self.make_op('wrap', self.number(64), args[0])
-        return v if head not in ('coerced', 'ite', 'if') or self.done(v) else self.raw('cut', None, v)       # what is still to be run may be too big
+        if head == 'op' and what in ('band', 'bor', 'bxor'):
+            return self.make_op(what, *map(self.cut, args))
+        return v if head not in ('coerced', 'ite', 'if') or self.done(v) else self.raw('cut', None, v)       # what is still to be run may be a sum
 
     def make_cut(self, v: int) -> int:
         return self.cut(v)
@@ -634,8 +639,10 @@ class Same:
             return t.no
         if name in ('shl.up', 'shl.near', 'shr.near') and (n := t.const(b)) is not None and 0 <= n <= 62:
             return t.make_op(name[:3], a, b)
-        if name.startswith(('shl.', 'shr.', 'native_')) and self.c.library(name) and t.ground(x):
+        if name.startswith(('shl.', 'shr.', 'wrap.', 'native_')) and self.c.library(name) and t.ground(x):
             return self.worked_out(p, x)
+        if name == 'native_wrap' and t.const(a) in (8, 16, 32, 64):
+            return t.make_op('wrap', a, b)
         if name == 'heap.equal':
             return t.make_eqv(a, b)
         if name == 'heap.run.with' and a == self.how and t.head(b) == 'pair' and (t.head(p := t.nodes[b][2][0]) in NUMBERS or t.head(p) in ('sym', 'name')):
@@ -752,7 +759,7 @@ class Same:
             return [t.raw('got', box)]
         if box == 'heap.nil':
             return [t.raw('got', box)]
-        if box.startswith('text.'):
+        if box.startswith(('text.', 'pair.')):
             return [t.raw('got', box)]
         worlds = {'syscall.write': (1,), 'syscall.read': (1, 2)}.get(box, (1,) if outside(box) else ())
         if box.startswith(('syscall.', 'x86.')) or outside(box):
@@ -821,6 +828,10 @@ class Same:
             return self.other(box, [v if t.head(v) == 'world' or memory and i == len(a) - 1 else t.make_num(v) for i, v in enumerate(a)], outs)
         if box == 'trouble.is' and (known := c.is_trouble(t.const(a[1]) or 0)) is not None:
             return [t.number(int(known))]
+        if box in FLAGGED and c.stand_in(name, box):
+            if t.const(a[0]) == 64:
+                a = [a[0], *(t.make_op('wrap', a[0], v) for v in a[1:3]), *a[3:]]
+            return self.split(self.run(t.raw('quote', 'native_' + box), self.pack(a)), outs)
         if box in c.defs:
             return self.split(self.run(t.raw('quote', c.renamed.get(box, box)), self.pack(a)), outs)
         k = constant(box)
@@ -868,6 +879,10 @@ class Same:
             return [t.make_raw(p, *a)]
         if box == 'add' and name == 'counted.more' and c.library(name):
             return [t.raw('op', 'wrap', t.number(64), t.make_raw('add', *a))]
+        if p == 'wrap' and c.stand_in(name, p):
+            if (size := t.const(a[0])) is not None and 0 < size < 64:
+                a = [a[0], t.cut(t.make_num(a[1]))]
+            return [self.run(t.raw('quote', 'native_wrap'), t.make_pair(*map(t.make_num, a)))]
         if p in OPS:
             return [t.make_op(p, *a)]
         raise NotFollowed(f'it uses {box}')
@@ -876,6 +891,9 @@ class Same:
         t = self.t
         if box in PLACES:
             return self.other(box, a, outs)
+        if box == 'worked.out' and t.head(a[0]) == 'quote':
+            kind, word = self.c.worked_out(self.c.spoken(t.nodes[a[0]][1]))
+            return [t.number(word) if kind == NUMBER else t.make_cell(t.raw('got', 'pair.' + str(word)[2:]))]
         if box == 'fits':
             return [t.fits(t.make_num(a[0]))]
         if box == 'truth':
@@ -1002,6 +1020,9 @@ class Same:
                     most[a] = min(n - 1, most.get(a, n - 1))
         if any(least[x] > most[x] for x in least.keys() & most.keys()):
             return None
+        for k, v in known.items():               # the word of a symbol is its address in the file, and no pair is there
+            if t.head(k) == t.head(v) == 'word' and t.head(t.nodes[v][2][0]) == 'sym' and t.const(known.get(t.raw('kind', None, t.nodes[k][2][0]), k)) == PAIR:
+                return None
         return {k: v for k, v in known.items() if v == k or t.head(v) == 'cell' or not self.within(k, v)}
 
     def within(self, a: int, b: int) -> bool:
@@ -1103,7 +1124,7 @@ class Same:
         """Whether what differs has shifts, or numbers of which only some bits are used, or was found after a test on such numbers."""
         def found(head: str, what: Any) -> bool:
             return (head in ('cut', 'over') or head == 'op' and what in ('shl', 'shr', 'wrap') or
-                    head == 'quote' and what.startswith(('shl', 'shr', 'native_shl', 'native_shr')))
+                    head == 'quote' and what.startswith(('shl', 'shr', 'native_shl', 'native_shr', 'native_wrap')))
         if self.about is None:
             return any(found(head, what) for head, what, _ in self.t.nodes)
         return 'world' not in map(self.t.head, self.about[:2]) and any(self.t.has(v, found) for v in self.about)
@@ -1257,12 +1278,26 @@ def tried(piece: Same) -> Optional[str]:
     return None
 
 
-def compare(c: Compiler, only: Iterable[str] = (), first: bool = False) -> Meaning:
-    """Every function of a program with its source, or until the first difference."""
+def together(c: Compiler, shares: Iterable[Meaning]) -> Meaning:
+    """What was said about shares of the functions, in the order of the functions."""
+    at = {f.label: i for i, f in enumerate(c.functions.values())}
+    all_of = Meaning()
+    for said in shares:
+        all_of.same += said.same
+        all_of.unread += said.unread
+        all_of.differ += said.differ
+    all_of.same.sort(key=lambda where: at[where.split(', from ')[0]])
+    for told in (all_of.unread, all_of.differ):
+        told.sort(key=lambda entry: at[entry[0].split(', from ')[0]])
+    return all_of
+
+
+def compare(c: Compiler, only: Iterable[str] = (), first: bool = False, share: slice = slice(None)) -> Meaning:
+    """Every function of a program with its source, or a share of them, or until the first difference."""
     said = Meaning()
     by_label = {f.label: f for f in (*c.behind.values(), *c.functions.values())}
     symbols = {label[2:]: text for text, label in c.symbols.items()}
-    for f in c.functions.values():
+    for f in list(c.functions.values())[share]:
         if only and f.label not in only:
             continue
         for key, p in f.pieces.items():

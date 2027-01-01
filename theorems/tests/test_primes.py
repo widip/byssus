@@ -95,16 +95,39 @@ def steps(a, q, n): return next((k for k in range(1, 500) if factor(a + q * (n +
 def primorial(n): return math.prod(p for p in range(2, n + 1) if factor(p) == p)
 
 
+@functools.cache
+def primitive_root(n): p = factor(n); return next(g for g in range(1, p + 1) if math.gcd(g, p) == 1 and order(g, p) == max(p - 1, 1))
+
+
+@functools.cache
+def prime_factors(m): return (factor(m), *(prime_factors(m // factor(m)) if m > factor(m) else ())) if m > 1 else (2,)
+
+
+def all_of(l, k): return math.prod(factor(at(l, i)) for i in range(1, k + 1))
+
+
+@functools.cache
+def and_one(n): return 1 + sum(factor(p) == p for p in range(2, n + 1))
+
+
+@functools.cache
+def inverses(n): return primorial(n) + sum(primorial(n) // p for p in range(2, n + 1) if factor(p) == p)
+
+
+@functools.cache
+def reaching(c): return next(n for n in itertools.count(1) if c * primorial(n) <= inverses(n))      # 1, 5, 277, and for 4 it is 361139
+
+
 # a test is 1 for yes and 2 for no, and choice takes everything else for no
 NUMBERS = {'choice': lambda a, x, y: x if a == 1 else y, 'alike': lambda x, y: 1 if x == y else 2, 'holds': lambda: 1, 'fails': lambda: 2, 'at': at, 'last': last, 'times': lambda x, y: (x + y - rest(x, y)) // y, 'remainder': rest, 'short': lambda x, y: y - x % y,
            'up': lambda x, y: bezout(x, y)[0], 'down': lambda x, y: bezout(x, y)[1], 'part_at': lambda x: lambda y: math.gcd(x, x ** y), 'mers_at': lambda x: lambda y: math.gcd(2 ** x - 1, 2 ** (x * y) - 1),
-           'totient': totient, 'order': order, 'root': root, 'prime_between': between, 'prime_above': lambda n: between(n) - n, 'prime_below': lambda n: 2 * n + 1 - between(n), 'progression': lambda a, q, n: a + q * (n + steps(a, q, n)), 'prime_steps': steps, 'primorial': primorial, 'spare': lambda n: 4 ** n - primorial(n), 'square': square, 'three': lambda: 3, 'factorial': math.factorial, 'apart_at': lambda x, y: lambda z: when(math.gcd(x, y), 1, math.gcd(x ** z, y), 1),
+           'totient': totient, 'order': order, 'root': root, 'prime_between': between, 'prime_above': lambda n: between(n) - n, 'prime_below': lambda n: 2 * n + 1 - between(n), 'progression': lambda a, q, n: a + q * (n + steps(a, q, n)), 'prime_steps': steps, 'primorial': primorial, 'spare': lambda n: 4 ** n - primorial(n), 'square': square, 'primitive_root': primitive_root, 'most': max, 'counted': and_one, 'inverses': inverses, 'reaching': reaching, 'prime_list': lambda m: (lambda i: prime_factors(m)[i - 1] if i <= len(prime_factors(m)) else 2), 'prime_count': lambda m: len(prime_factors(m)), 'all_of': all_of, 'three': lambda: 3, 'factorial': math.factorial, 'apart_at': lambda x, y: lambda z: when(math.gcd(x, y), 1, math.gcd(x ** z, y), 1),
            'product': lambda a, b: a * b, 'gcd': math.gcd, 'over': lambda a, b: a // b if a % b == 0 else 9, 'one': lambda: 1, 'plus': lambda a, b: a + b, 'when': when, 'factor': factor,
            'power': lambda a, b: a ** b, 'less': lambda a: max(a - 1, 1), 'mers': lambda n: 2 ** n - 1, 'two': lambda: 2, 'seven': lambda: 7, 'eighth': lambda n: n % 8 or 8, 'part': part, 'where': where, 'core': core}
 
 
 @pytest.mark.parametrize('module', ['granted.if_then_else', 'logic.when.says', 'granted.positive_numbers', 'granted.common_divisor', 'granted.induction', 'numbers.divisors.given', 'numbers.divisors.says', 'numbers.primes.given', 'numbers.primes.says',
-                                    'granted.exponents', 'granted.polynomials', 'numbers.induction.says', 'granted.remainder', 'granted.bezout', 'granted.totient', 'granted.wilson', 'granted.order', 'granted.prime_power', 'granted.euler_criterion', 'granted.quadratic_reciprocity', 'granted.totient_bound', 'granted.bertrand', 'granted.dirichlet', 'granted.primorial', 'numbers.powers.given', 'numbers.powers.says',
+                                    'granted.exponents', 'granted.polynomials', 'numbers.induction.says', 'granted.remainder', 'granted.bezout', 'granted.totient', 'granted.wilson', 'granted.order', 'granted.prime_power', 'granted.euler_criterion', 'granted.quadratic_reciprocity', 'granted.totient_bound', 'granted.bertrand', 'granted.dirichlet', 'granted.primorial', 'numbers.powers.given', 'numbers.powers.says', 'granted.primitive_root', 'granted.prime_list', 'granted.greatest', 'granted.prime_count',
                                     'granted.square_of_two', 'primes.mersenne.given', 'primes.mersenne.says',
                                     'granted.factorization', 'granted.square_part', 'primes.factorization.given', 'primes.factorization.says'])
 def test_numbers(module):
@@ -236,6 +259,69 @@ def test_spread():
     for n in range(1, 2000): assert n < between(n) <= 2 * n and factor(between(n)) == between(n)
     for a in range(1, 30):
         for q in range(1, 30): assert math.gcd(a, q) > 1 or factor(p := a + q * (5 + steps(a, q, 5))) == p
+
+
+def test_certificates():
+    """the lemmas on small numbers; the program on every certificate with small numbers, right or wrong; and real certificates, made by hand from factors"""
+    known, r = rules('primes.lucas_test.given', 'primes.certificates.given', 'primes.certificates.says'), random.Random(10)
+    box = {**NUMBERS, 'factor': functools.cache(factor), 'power': lambda a, b: a ** min(b, 200)}
+    entry = lambda l, i: factor(at(l, i))
+    passes = lambda a, m, q: pow(a, box['over'](m, q), m + 1) != 1 % (m + 1)
+    tested = lambda a, m, l, k: 1 if all(passes(a, m, entry(l, i)) for i in range(1, k + 1)) else 2
+    box |= {'tested': tested, 'unit_at': lambda a, k, m: math.gcd(m + 1, pow(a, k, m + 1) + m)}
+    box['clean'] = lambda a, m, s: value(known['clean_def'].rhs, [a, m, s], box, known)[0]
+    box['kept'] = lambda a, m, l: lambda k: box['clean'](a, m, all_of(l, k)) if tested(a, m, l, k) == 1 else 1
+    for name in tried('primes.certificates.says'):
+        n = len(known[name].lhs.inputs())
+        for given in [[r.randrange(1, 9 if n < 4 else 5) for _ in range(n)] for _ in range(150)]:
+            assert holds(known[name], given, box, known), (name, given)
+    certified = lambda a, primes: value(known['certified_def'].rhs, [a, lambda i: primes[i - 1], len(primes)], box, known)[0]
+    found = set()
+    for primes in itertools.chain(*(itertools.combinations_with_replacement((2, 3, 5, 7, 11, 13), k) for k in range(1, 7))):
+        if math.prod(primes) < 500: found |= {certified(a, primes) for a in range(1, 14)}
+    assert all(factor(p) == p for p in found) and found >= {p for p in range(3, 60) if factor(p) == p and all(q < 14 for q in range(2, p) if (p - 1) % q == 0 and factor(q) == q)}
+    # and the other way round: every odd prime gets a certificate
+    more = rules('primes.lucas_test.given', 'primes.certificates.given', 'primes.has_certificate.given', 'primes.has_certificate.says'); known.update(more)
+    box['certified_for'] = lambda a, l, k, m: value(known['certified_for_def'].rhs, [a, l, k, m], box, known)[0]
+    box['goes_on'] = lambda n, l: lambda k: tested(primitive_root(n), factor(n) - 1, l, k) if (factor(n) - 1) % all_of(l, k) == 0 else 1
+    for name in tried('primes.has_certificate.says'):
+        n = len(more[name].lhs.inputs())
+        for given in [[r.randrange(1, 9 if n < 4 else 5) for _ in range(n)] for _ in range(150)]:
+            assert holds(more[name], given, box, more), (name, given)
+    for p in range(3, 400):
+        if factor(p) == p: assert certified(primitive_root(p), prime_factors(p - 1)) == p and holds(more['complete'], [p, 1], box, more)
+    assert certified(7, (2, 3, 3, 7, 11, 31, 151, 331)) == 2 ** 31 - 1          # Euler's prime
+    assert certified(2, (2, 2, 5, 17)) == 2                                     # 341 = 11 * 31 has none, though 2^340 is 1 modulo 341
+
+
+def test_sieve():
+    known, r = rules('primes.sieve.given', 'primes.sieve.says'), random.Random(13)
+    box = {**NUMBERS, 'factor': functools.cache(factor), 'in_factorial': lambda: lambda n: 1 if math.factorial(n) % primorial(n) == 0 else 2}
+    for name in tried('primes.sieve.says'):
+        n = len(known[name].lhs.inputs())
+        for given in [[r.randrange(1, 9 if n < 4 else 5) for _ in range(n)] for _ in range(150)]: assert holds(known[name], given, box, known), (name, given)
+    for n in range(1, 12): assert totient(primorial(n)) == math.prod(p - 1 for p in range(2, n + 1) if factor(p) == p)
+
+
+def test_counting():
+    known, r = rules('primes.counting.given', 'primes.counting.says'), random.Random(11)
+    box = {**NUMBERS, 'factor': functools.cache(factor), 'below_n': lambda: lambda n: 1 if and_one(n) <= n else 2, 'low': lambda: lambda n: 1 if math.factorial(and_one(n)) <= primorial(n) else 2}
+    for name in tried('primes.counting.says'):
+        n = len(known[name].lhs.inputs())
+        for given in [[r.randrange(1, 40 if n < 4 else 6) for _ in range(n)] for _ in range(150)]:
+            assert holds(known[name], given, box, known), (name, given)
+    for n in range(1, 400): assert math.factorial(and_one(n)) < 4 ** n and n * 2 ** n <= (n + 1) * n ** and_one(n)
+
+
+def test_reciprocals():
+    known, r = rules('granted.prime_reciprocals', 'primes.reciprocals.given', 'primes.reciprocals.says'), random.Random(12)
+    box = {**NUMBERS, 'factor': functools.cache(factor)}
+    box['held'] = lambda c: lambda k: value(known['claim_def'].rhs, [c, reaching(c) + k], box, known)[0]
+    for name in itertools.chain(tried('granted.prime_reciprocals'), tried('primes.reciprocals.says')):
+        n = len(known[name].lhs.inputs())
+        for given in [[r.randrange(1, 4) for _ in range(n)] for _ in range(100)]:
+            assert holds(known[name], given, box, known), (name, given)
+    assert [reaching(c) for c in (1, 2, 3)] == [1, 5, 277]
 
 
 # ------------------------------------------------------------ Pocklington and Proth
@@ -648,7 +734,9 @@ def test_a_function_of_a_choice():
     arrows = ('curried_', 'start_', 'end_', 'to_one_', 'pairing_', 'first_of_', 'second_of_', 'equal_part_', 'through_part_')
     module = 'granted.function_of_choice'
     known, r, (box, table) = rules(module), random.Random(module), tables(2)
-    box = {**box, **{k: v for k, v in NUMBERS.items() if k not in box}, 'whole': WHOLE['whole'], 'sigma': sigma, 'with': lambda k, x, y: k(x, y), 'add': lambda x, y: x + y, 'mod': lambda x, y: x % y if y else x, 'rise': lambda k, c, x: k(c, x), 'fall': lambda k, c, x: k(x, c), **{k: CHEN[k] for k in ('most', 'minus', 'cofactor')}}
+    box = {**box, **{k: v for k, v in NUMBERS.items() if k not in box}, 'whole': WHOLE['whole'], 'sigma': sigma, 'with': lambda k, x, y: k(x, y), 'add': lambda x, y: x + y, 'mod': lambda x, y: x % y if y else x, 'rise': lambda k, c, x: k(c, x), 'fall': lambda k, c, x: k(x, c), **{k: CHEN[k] for k in ('most', 'minus', 'cofactor')},
+           # the rule holds for any function: these only have as many inputs as the boxes
+           'tested': lambda a, m, l, k: a * m + l ** k, 'r.exp': lambda x: 2 ** x, 'real': lambda n: n, 'inverse.in': lambda k, x: fractions.Fraction(k, x)}
     operations = [lambda x, y: x + y, lambda x, y: x * y, lambda x, y: 2 * x + 3 * y, max]
     for name in tried(module):
         if name.startswith(arrows): continue
