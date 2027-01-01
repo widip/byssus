@@ -22,7 +22,7 @@ from .x86.program import STARTS
 from .boot import boot
 from .compiled import WHERE, for_shell, ran, shell
 from .codebase import checked_with_library, main_file, start, with_library
-from .check import FileReport, check_file, chyp_files, quick, samples, within
+from .check import FileReport, check_file, chyp_files, quick, samples, short_lists, within
 from .diagram import Unsupported, term
 from . import languages
 from .draw import diagram, frames, load_closed, page, svg
@@ -408,8 +408,11 @@ def agree(prog: Loaded, rt: Runtime, name: str, known: list[Any], path: str, out
     rng = random.Random(1)
     n = len(prog.defs[name].inputs()) - len(known)
     tried = 0
-    for _ in range(50):
+    lists = short_lists(rng, 50)
+    for i in range(100):
         rest = list(samples(rng, max(n, 1)))
+        if i % 2:
+            rest = [*(rng.randrange(8) for _ in rest[1:]), next(lists)]
         x: Any = rest[-1]
         for v in reversed(rest[:-1]):
             x = (v, x)

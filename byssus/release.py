@@ -4,6 +4,7 @@ The supercompiler of lib/turchin.chyp (`specialize --whole`) makes a program for
 system or a C library stay as they are: their defs say what `byssus run` gives, not what the machine will do."""
 from __future__ import annotations
 
+import itertools
 import multiprocessing
 import os
 import random
@@ -11,7 +12,7 @@ import re
 import time
 from typing import Any
 
-from .check import TooSlow, quick, samples, within
+from .check import TooSlow, quick, samples, short_lists, within
 from .diagram import Unsupported
 from .export import Module, giving
 from .files import Problem, loaded, ours
@@ -147,7 +148,7 @@ def compared(rt: Runtime, made: Runtime, name: str, known: tuple[Any, ...], out:
     """Run both on sample inputs. Says what is wrong, or nothing."""
     rng = random.Random(1)
     until, tried = time.time() + SECONDS / 4, 0
-    for x in samples(rng, TRIES):
+    for x in itertools.chain.from_iterable(zip(samples(rng, TRIES), short_lists(rng, TRIES))):
         if time.time() > until:
             break
         try:

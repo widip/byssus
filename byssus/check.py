@@ -351,6 +351,16 @@ def samples(rng: random.Random, n: int) -> Iterator[Any]:
         yield rng.choice([0, 1, 2, -1, -3, *EDGES, *BEYOND]) if numbers and rng.random() < 0.7 else value(3)
 
 
+def short_lists(rng: random.Random, n: int) -> Iterator[Any]:
+    """1 to 4 small numbers, as the state of a loop is: `samples` rarely gives one that a loop runs on."""
+    for i in range(n):
+        numbers = [rng.randrange(rng.choice([8, 40])) for _ in range(1 + i % 4)]
+        x: Any = numbers.pop()
+        while numbers:
+            x = (numbers.pop(), x)
+        yield x
+
+
 def outcome(rt: Runtime, code: Any, x: Any) -> Any:
     try:
         return rt.run_code(code, x)

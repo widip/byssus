@@ -10,7 +10,8 @@ import pytest
 from byssus.cli import main
 from byssus.codebase import main_file
 from byssus.files import Problem, loaded, program, used
-from byssus.release import Calls
+from byssus.release import Calls, compared
+from byssus.runtime import Runtime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXAMPLES = os.path.join(HERE, '..', 'examples')
@@ -185,3 +186,28 @@ def test_check_without_a_library(tmp_path, capsys):
     assert main(['check', str(tmp_path)]) == 1
     assert f'{tmp_path}/bad.chyp:3: Undefined term: nowhere.to.be.found' in capsys.readouterr().out
     assert not (tmp_path / 'lib').exists()
+
+
+LOOP = '''import lib.machine.common
+import lib.run
+
+gen sum : 1 -> 1
+gen quote.sum : 0 -> 1
+gen quote.sum.more : 0 -> 1
+gen quote.sum.done : 0 -> 1
+
+# sum[n, r]: n + ... + 1 + r
+def sum = copy ; (unpair ; (n.0 * id ; lt) * del) * quote.sum.more * quote.sum.done * id ; branch
+def sum.done = unpair ; del * id
+def sum.more = unpair ; copy * id ; id * add ; ((id * n.1 ; sub) * id ; cons) ; sum
+'''
+
+
+def test_the_comparison_reaches_loops(tmp_path):
+    """a loop that goes wrong only above 10: random values rarely are the state of a loop"""
+    (tmp_path / 'lib').symlink_to(os.path.join(HERE, '..', 'byssus', 'prelude'))
+    wrong = 'copy * id ; (n.10 * id ; lt) * n.0 * add ; ite'
+    write(tmp_path, right=LOOP, wrong=LOOP.replace('id * add ;', f'id * ({wrong}) ;').replace('gen sum ', 'gen n.10 : 0 -> 1\ngen sum '))
+    right, wrong = [Runtime(loaded(str(tmp_path / f'{name}.chyp'))) for name in ('right', 'wrong')]
+    for made, same in (right, True), (wrong, False):
+        assert (compared(right, made, 'sum', (), 'sum') == '') == same
