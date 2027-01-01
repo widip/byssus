@@ -9,7 +9,7 @@ from byssus.kernel.matcher import find_iso
 from byssus.loader import load
 from byssus.specialize import PRELUDE
 
-HAVE = {'shown': (69, 1), 'facts': (205, 29), 'uses': (302, 0), 'ranges': (85, 0), 'paths': (34, 2)}         # at least so many proofs, and so many laws on trust
+HAVE = {'shown': (69, 1), 'facts': (205, 29), 'uses': (313, 0), 'ranges': (85, 0), 'paths': (35, 2)}         # at least so many proofs, and so many laws on trust
 
 
 def path(name):

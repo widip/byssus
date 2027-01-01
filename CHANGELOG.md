@@ -123,7 +123,9 @@ built from `examples/shell` on one machine. Nobody has built it on another one y
 - `byssus check` only tests the rules that you write yourself, so it can miss a false one, and a false rule proves anything. It names the rules that a proof rests on, and `--strict` exits with 1 for them.
 - A native program that uses lists reserves about 1.3 GB of addresses, not memory, and crashes where `ulimit -v` allows less.
 - The candidates on PyPI, 1.0.0rc2 and later, are older. Don't use rc2: its `check` accepts a false proof made with a program that never ends. In rc5, four
-  theories of `theorems/` rest on a false law and prove nothing. That is corrected since rc6.
+  theories of `theorems/` rest on a false law and prove nothing. That is corrected since rc6. Another law, in `algebra/sums`, was wrong up to rc9: from it follows x = y, and Chyp accepts that proof
+  in rc7, rc8 and rc9 (rc6 has the same law, in an older form). So `algebra/sums`, `algebra/additive`, `matrices/products` and `matrices/three` prove nothing there. That is corrected since rc10. The package
+  never had any of `theorems/`. The laws of `theorems/` are assumed: we look for contradictions in them, and that none is known now doesn't prove that there is none.
 - 1.0.0 is a number, not a promise of maturity: this is a research tool, and commands may still change.
 
 byssus is a project of [WIDIP LLC](https://widip.llc), under the Apache License 2.0 with LLVM Exceptions, so programs that you make with byssus don't have to carry its licence. byssus's checker is a copy of

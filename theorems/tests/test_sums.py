@@ -85,7 +85,7 @@ BOXES = {
     'flat': lambda f: (('each', f) if isinstance(f, tuple) else lambda i, *s: f(*s),), 'later': lambda f: (lambda i, *s: f(i + 1, *s),), 'next': lambda n: (n + 1,), 'none': lambda: (0,),
     'total': lambda f, n: (total(f, n),), 'totals': lambda f: (lambda n, *s: total(f, n)(*s),), 'same': lambda x, y: (equal(x, y),), 'yes': lambda: (True,),
     'pick': lambda b, x, y: (x if b else y,), 'choice': lambda b, x, y: (x if b else y,), 'alike': lambda x, y: (equal(x, y),), 'holds': lambda: (True,), 'when': lambda a, b, x, y: (x if equal(a, b) else y,),
-    'some_sequences': lambda: ('sequences',), 'value.at': lambda v, f, i: (at(f, i),), 'constant': lambda v, f: BOXES['flat'](f), 'apart.at': lambda v, f, g: (apart(f, g),),
+    'some_sequences': lambda: ('sequences',), 'entry.at': lambda v, f, i: (at(f, i),), 'entry.all': lambda v, f: BOXES['flat'](f), 'entry.apart': lambda v, f, g: (apart(f, g),),
      'apart': lambda f, g: (apart(f, g),), 'on': lambda m, f: (m[1](f),), 'endo': lambda k, m: (m,), 'inverse': lambda k, f: BOXES['neg'](f),
     'some_numbers': lambda: ('numbers',), 'numbers': lambda: ('numbers',), 'ring': lambda r: (r,), 'sum.of': lambda r: BOXES['adding'](), 'product.of': lambda r: ((lambda *s: 'mul'),), 'multiplying': lambda: ((lambda *s: 'mul'),),
     'by.left': lambda r, a: BOXES['times'](a), 'by.right': lambda r, a: BOXES['timed'](a),

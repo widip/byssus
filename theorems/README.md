@@ -204,7 +204,9 @@ such a box gives for a K that isn't one, so that no law is false, and `tests/tes
 `core/categories` has a law with a condition: a functor keeps F and then G if G starts where F ends. Without the condition it is false, and the test shows it.
 
 `core/functions` reads a value as a function in some way V, `value.at(V, F, X)`, because one value may be read in more than one: a sequence at a number, an array at a place. Its head names a law that must
-not be added, that every operation goes value by value: with it all values would be the same.
+not be added, that every operation goes value by value: with it all values would be the same. Sequences and arrays are tables, read with
+`entry.at`, and there is no "one after another" for them: a sequence that is a value in a sequence could then be read at itself, and from Cantor's diagonal all values would
+be the same.
 
 The definitions follow those of mathlib (Apache 2.0). Which ones come first was read from a published graph of what depends on what in mathlib:
 X. Li et al., The Network Structure of Mathlib, arXiv 2604.24797, for mathlib of 2 February 2026. In its ranking by PageRank (table 18) the first are categories, then orders.

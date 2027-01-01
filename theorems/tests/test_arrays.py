@@ -173,7 +173,7 @@ BOXES |= {
 }
 BOXES |= {                                                 # a value is read as a function in four ways
     'some_sequences': lambda: seq, 'some_arrays': lambda: arr, 'some_moves': lambda: go, 'some_doings': lambda: (lambda f: Fun('give', f)),
-    'value.at': lambda way, f, x: f(x), 'constant': lambda way, x: way(lambda p: x), 'chaining': lambda way: composing, 'still': lambda way: way(same), 'chained': lambda way, f, g: way(lambda x: f(g(x))),
+    'value.at': lambda way, f, x: f(x), 'constant': lambda way, x: way(lambda p: x), 'entry.at': lambda way, f, x: f(x), 'entry.all': lambda way, x: way(lambda p: x), 'chaining': lambda way: composing, 'still': lambda way: way(same), 'chained': lambda way, f, g: way(lambda x: f(g(x))),
 }
 BOXES['follows'] = lambda k, h, f, i: alike(h(i + 1), put_together(k, h(i), f(i)), random.Random(i))
 

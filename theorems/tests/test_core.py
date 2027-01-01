@@ -232,7 +232,9 @@ half = lambda z: next((n - z + n * (n + 1) // 2, z - n * (n + 1) // 2) for n in 
 VALUES = {'value.at': lambda v, f, x: WAYS_TO_READ[v][0](f, x), 'constant': lambda v, x: WAYS_TO_READ[v][1](x), 'chaining': lambda v: WAYS_TO_READ[v][2:], 'chained': lambda v, f, g: WAYS_TO_READ[v][2](f, g),
           'still': lambda v: WAYS_TO_READ[v][3], 'with': lambda k, x, y: k[0](x, y), 'unit': lambda k: k[1], 'when': lambda a, b, x, y: x if a == b else y,
           'apart.at': lambda v, f, g: next((x for x in range(40) if WAYS_TO_READ[v][0](f, x) != WAYS_TO_READ[v][0](g, x)), 0),
+          'entry.at': lambda v, f, x: WAYS_TO_READ[v][0](f, x), 'entry.all': lambda v, x: WAYS_TO_READ[v][1](x),
           'pair.of': lambda p, x, y: two(x, y), 'left.of': lambda p, z: half(z)[0], 'right.of': lambda p, z: half(z)[1], 'tidy.of': lambda p, z: two(*half(z))}
+VALUES['entry.apart'] = VALUES['apart.at']
 
 
 def tried(sides, boxes=VALUES):
@@ -261,6 +263,15 @@ def test_false_laws_of_functions_and_pairs(theory, law, box, wrong):
     assert not tried(CASES[theory].equations[law], {**VALUES, box: wrong})
 
 
+def test_tables_have_no_one_after_another():
+    """A sequence or an array is read with entry.at, and no law may say what "one after another" (chaining) does there: with the laws of algebra/sums all values
+    would be the same. R = with(chaining(some_sequences), up, own) has at(R, N) = next(at(N, N)) for each N, so next(T) = T for T = at(R, R)."""
+    for theory, case in CASES.items():
+        for name, rule in case.rules.items():
+            boxes = {g.edge_data(e).value for g in (rule.lhs, rule.rhs) for e in g.edges()}
+            assert not (boxes & {'entry.at', 'some_sequences', 'some_arrays'} and boxes & {'chaining', 'chained', 'still'}), (theory, name)
+
+
 # core/recursion: a value is a number from 0 to 4, a sequence is its first 40 of them, and a program (a, b, c) makes a X X + b X + c I of X in round I, all modulo 5
 def loop(g, s, n):
     for i in range(n): s = does(g, s, i)
@@ -270,12 +281,12 @@ def loop(g, s, n):
 does = lambda g, x, i: (g[0] * x * x + g[1] * x + g[2] * i) % 5
 LOOPS = {'none': lambda: 0, 'next': lambda n: n + 1, 'at': lambda f, i: f[i], 'does': does, 'loop': loop, 'loops': lambda g, s: tuple(loop(g, s, i) for i in range(40)),
          'goes': lambda g, h, i: h[i + 1] == does(g, h[i], i), 'breaks': lambda g, h: next((i for i in range(39) if h[i + 1] != does(g, h[i], i)), 0), 'choice': lambda c, x, y: x if c else y,
-         'some_sequences': lambda: None, 'value.at': lambda v, f, i: f[i], 'alike': lambda x, y: x == y}
+         'some_sequences': lambda: None, 'entry.at': lambda v, f, i: f[i], 'alike': lambda x, y: x == y}
 
 
 def rounds(sides, boxes=LOOPS):
     """what each input is, a program, a sequence, a number of rounds or a value, is read off from where it goes in"""
-    where = {('loop', 0): 'g', ('loops', 0): 'g', ('does', 0): 'g', ('goes', 0): 'g', ('breaks', 0): 'g', ('at', 0): 'f', ('value.at', 1): 'f', ('goes', 1): 'f', ('breaks', 1): 'f'}
+    where = {('loop', 0): 'g', ('loops', 0): 'g', ('does', 0): 'g', ('goes', 0): 'g', ('breaks', 0): 'g', ('at', 0): 'f', ('entry.at', 1): 'f', ('goes', 1): 'f', ('breaks', 1): 'f'}
     def look(t, out):
         for i, x in enumerate(t[1:] if t[0] != 'v' else ()): out.update({x[1]: where[t[0], i]} if x[0] == 'v' and (t[0], i) in where else {}); out.setdefault(x[1], 'x') if x[0] == 'v' else look(x, out)
         return out
