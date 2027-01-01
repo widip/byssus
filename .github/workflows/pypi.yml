@@ -1,4 +1,6 @@
-# Uploads the wheel of a GitHub release to PyPI. Only by hand: Actions > pypi > Run workflow.
+# Uploads a wheel to PyPI. Only by hand: Actions > pypi > Run workflow.
+# With `tag`, the wheel of that GitHub release. With `commit`, the wheel made here from that commit, when there is no release yet.
+# Either way its hash must be the one in docs/SHA256SUMS of the branch that this runs from. Without `upload` it only checks.
 # There is no token: PyPI knows this file, this repository and the environment `pypi` as a trusted publisher.
 # The source archive of the release is not uploaded: PyPI takes only .tar.gz files of its own form.
 name: pypi
@@ -7,7 +9,12 @@ on:
     inputs:
       tag:
         description: The release whose wheel goes to PyPI, such as v1.0.0
-        required: true
+      commit:
+        description: Or the full commit to make the wheel from, in the history of this branch
+      upload:
+        description: Upload it, after the checks
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -15,20 +22,35 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       TAG: ${{ inputs.tag }}
+      COMMIT: ${{ inputs.commit }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: A tag or a whole commit, and not both
+        run: |
+          if [ -n "$TAG" ]; then test -z "$COMMIT"; else [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
         with:
           path: main
+          fetch-depth: 0
+      - name: The commit is in the history of this branch
+        if: inputs.commit
+        run: git -C main merge-base --is-ancestor "$COMMIT" HEAD
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ inputs.commit || format('refs/tags/{0}', inputs.tag) }}
           path: tag
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
         with:
           python-version: '3.13'
       - name: The files of the release
+        if: inputs.tag
         run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release --pattern '*.whl' --pattern SHA256SUMS
+      - name: Or the wheel made from the commit
+        if: inputs.commit
+        run: |
+          pip install setuptools==84.2.1 lark==1.3.1
+          (cd tag && python tools/release.py "$RUNNER_TEMP/made" package)
+          mkdir release && cp "$RUNNER_TEMP"/made/*.whl release/ && cp main/docs/SHA256SUMS release/
       - name: The hashes are those in docs/SHA256SUMS, and the wheel has its hash
         run: |
           cmp main/docs/SHA256SUMS release/SHA256SUMS
@@ -47,6 +69,7 @@ jobs:
           if-no-files-found: error
   upload:
     needs: compare
+    if: inputs.upload
     runs-on: ubuntu-24.04
     environment:
       name: pypi
