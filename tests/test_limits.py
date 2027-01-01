@@ -4,6 +4,7 @@ import os
 import random
 import re
 import signal
+import sys
 
 import pytest
 
@@ -59,6 +60,14 @@ def program(folder):
 def rt(tmp_path_factory):
     global RT
     RT = program(tmp_path_factory.mktemp('limits'))
+
+
+@pytest.fixture(autouse=True)
+def not_too_deep():
+    before = sys.getrecursionlimit()
+    sys.setrecursionlimit(2500)          # Python 3.10 crashes in deeper recursions without an error, and other tests raise the limit
+    yield
+    sys.setrecursionlimit(before)
 
 
 class Slow(Exception):
