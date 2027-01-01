@@ -18,7 +18,9 @@ jobs:
       - run: pip install -c .github/versions.txt -e '.[laws,test]'
       - name: One twelfth of the tests
         run: |
-          python -m pytest --collect-only -q | grep :: | awk 'NR % 12 == ${{ matrix.part }}' > part.txt
+          # a file that Python can't read must fail here, and not just be left out
+          python -m pytest --collect-only -q > all.txt || { tail -n 30 all.txt; exit 1; }
+          grep :: all.txt | awk 'NR % 12 == ${{ matrix.part }}' > part.txt
           test -s part.txt
           # the native program first, alone: compiling it beside other tests takes more memory than the machine has
           grep -m 1 '^tests/test_shell.py' part.txt > first.txt || true

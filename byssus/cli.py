@@ -596,7 +596,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     if argv[:1] == ['run']:                  # what comes after the file is for the program, options too
         at = next((i for i, x in enumerate(argv[1:], 2) if not x.startswith('-')), len(argv))
         argv, rest = argv[:at], argv[at:]
-    a = ap.parse_args(argv, argparse.Namespace(rest=rest))
+    a, more = ap.parse_known_args(argv, argparse.Namespace(rest=rest))
+    if more and getattr(a, 'known', None) == [] and all(re.fullmatch(r'-\d+|[^-].*', x) for x in more):
+        a.known, more = more, []             # until Python 3.12 argparse doesn't take these after an option, as in `f.s f --as g id n.5`
+    if more:
+        ap.error('unrecognized arguments: ' + ' '.join(more))
     try:
         return int(a.fn(a))
     except Rejected as e:

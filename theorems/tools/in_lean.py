@@ -133,13 +133,13 @@ def write(out, some):
             parts["Hand2" if "'" in n else 'Hand'].append(head.replace(' :', f' (h : {believed[n]}) :', 1) * bool(believed[n]) or head); parts["Hand2" if "'" in n else 'Hand'][-1] += '\n' + by_hand[n]; continue
         if re.search(r"_def('\d+)?$", law) and '↔' not in said[law] and module[law] != 'numbers.sizes.given': how = 'rfl'
         elif '↔' in said[law] and module[law] != 'granted.function_of_choice':
-            how = f'try simp only [↓existsAndEq, and_true, true_and]\n  refine iff_of_eq (congrArg (· = _) ?_)\n  first | sums | (into_ints; ring1) | (simp only [gcd_eq, plus_eq, product_eq, power_eq, one_eq]; exact PNat.eq (by simp [PNat.gcd_coe])) | {numbers.format('b_pow')} | grind'
+            how = f'try simp only [↓existsAndEq, and_true, true_and]\n  refine iff_of_eq (congrArg (· = _) ?_)\n  first | sums | (into_ints; ring1) | (simp only [gcd_eq, plus_eq, product_eq, power_eq, one_eq]; exact PNat.eq (by simp [PNat.gcd_coe])) | {numbers.format("b_pow")} | grind'
         elif module[law] == 'granted.real_numbers': how = 'reals'
         elif module[law] == 'granted.polynomials': how = 'sums'
         elif module[law] == 'granted.if_then_else': how = 'first | choices | (simp only [when_eq, choice_eq, alike_eq]; grind)'
         elif module[law].endswith('.copies') or module[law] == 'granted.function_of_choice': how = 'first | (simp only [when_eq]; grind) | choices | grind'
         elif module[law].startswith('mersenne') or module[law] == 'numbers.sizes.given':
-            how = f'first | exact ⟨rfl, rfl⟩ | rfl | trivial | {numbers.format('b_add, b_mul, b_sub, b_mod, b_lt, b_pow')}'
+            how = f'first | exact ⟨rfl, rfl⟩ | rfl | trivial | {numbers.format("b_add, b_mul, b_sub, b_mod, b_lt, b_pow")}'
         else: how = 'first | sums | (ints; done) | choices | (simp only [when_eq]; grind)'
         parts[f"Auto{zlib.crc32(n.split(chr(39))[0].encode()) % PARTS}"].append(f'{head}; intros; {how}')
     texts = {'Boxes': ''.join(f'import Mathlib.{m}\n' for m in ('Tactic', 'NumberTheory.Primorial', 'Data.Nat.Totient', 'Data.ZMod.Basic', 'NumberTheory.Divisors', 'Data.Int.Bitwise', 'Analysis.SpecialFunctions.Log.Basic', 'Algebra.Order.Floor.Semiring', 'Data.Finset.SymmDiff'))

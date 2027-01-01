@@ -102,6 +102,9 @@ def test_compile_keeps_them_and_checks_a_changed_library(tmp_path, monkeypatch, 
     assert main(['compile', str(path)]) == 0
     rests, held = kept(str(path))
     assert 'pick_add' in rests and held
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'other'))        # the rules are not tried again in this process, and are kept all the same
+    assert main(['compile', str(path)]) == 0 and kept(str(path))[1] == held
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
     law = tmp_path / 'lib' / 'x86' / 'arithmetic' / 'pick_checked.chyp'
     text = law.read_text()
     at = text.index('rewrite pick_add ')

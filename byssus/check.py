@@ -206,8 +206,8 @@ def tried(prog: Loaded, rt: Runtime, name: str, before: Optional[Proved] = None)
     key = whole(prog, rule)
     if key not in TRIED:
         TRIED[key] = ('held', '') if before is not None and before.did_hold(name, key) else try_rule(prog, rt, rule)
-        if before is not None and TRIED[key][0] == 'held':
-            before.holds(name, key)
+    if before is not None and TRIED[key][0] == 'held':
+        before.holds(name, key)
     return TRIED[key]
 
 

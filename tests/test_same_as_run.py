@@ -67,6 +67,7 @@ def test_the_same_as_run(name, tmp_path, capsys):
     assert main(['compile', str(tmp_path / 'p.chyp'), 'f']) == 0
     struct = 'struct {' in capsys.readouterr().out
     kind = 'struct { long value, trouble; }' if struct else 'long'
+    say = 'if (x.trouble) printf("trouble %ld\\n", x.trouble); else printf("%ld\\n", x.value);' if struct else 'printf("%ld\\n", x);'
     (tmp_path / 'm.c').write_text(f'''#include <stdio.h>
 typedef {kind} answer;
 answer f({', '.join(['long'] * n)});
@@ -74,7 +75,7 @@ int main(void) {{
     long v[4];
     while (scanf("{'%ld' * n}", {', '.join(f'v + {i}' for i in range(n))}) == {n}) {{
         answer x = f({', '.join(f'v[{i}]' for i in range(n))});
-        {'if (x.trouble) printf("trouble %ld\\n", x.trouble); else printf("%ld\\n", x.value);' if struct else 'printf("%ld\\n", x);'}
+        {say}
     }}
 }}''')
     subprocess.run(['gcc', '-no-pie', '-o', tmp_path / 'm', tmp_path / 'm.c', tmp_path / 'build' / 'f.o'], check=True)
