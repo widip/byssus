@@ -1,0 +1,103 @@
+import polynomials.numbers.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.number : number ; copy = number * number
+rule drop.number : number ; del = id0
+rule dup.nexts : nexts ; copy = nexts * nexts
+rule drop.nexts : nexts ; del = id0
+rule dup.moves : moves ; copy = copy ; moves * moves
+rule drop.moves : moves ; del = del
+rule dup.none : none ; copy = none * none
+rule drop.none : none ; del = id0
+rule dup.next : next ; copy = copy ; next * next
+rule drop.next : next ; del = del
+rule dup.counted : counted ; copy = copy * copy ; sw[0, 2, 1, 3] ; counted * counted
+rule drop.counted : counted ; del = del * del
+rule dup.plus : plus ; copy = copy * copy ; sw[0, 2, 1, 3] ; plus * plus
+rule drop.plus : plus ; del = del * del
+rule dup.again : again ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; again * again
+rule drop.again : again ; del = del * del * del
+rule dup.is.none : is.none ; copy = copy ; is.none * is.none
+rule drop.is.none : is.none ; del = del
+rule dup.before : before ; copy = copy ; before * before
+rule drop.before : before ; del = del
+
+# answer(nexts, r, w) = next(r)
+rule answer_nexts : nexts * id * id ; answer
+  = next * del
+
+# answer(moves(f), r, w) = value(f, r)
+rule answer_moves : moves * id * id ; answer
+  = value * del
+
+# data(number) = number
+rule data_number : number ; data
+  = number
+
+# lift(number, f, x) = tagged(is.left(x), absent, value(f, part(x)))
+rule lift_number : number * id * id ; lift
+  = absent * id * copy ; id * sw * id ; id * is.left * id * part ; sw * id * id ; id * id * value ; tagged
+
+# lift(number, f, in.left(x)) = in.left(absent)
+rule lift_none : number * id * in.left ; lift
+  = absent * del * del ; in.left
+
+# lift(number, f, in.right(x)) = in.right(value(f, x))
+rule lift_next : number * id * in.right ; lift
+  = value ; in.right
+
+# value(rec(number, a), node(number, x)) = answer(a, lift(number, rec(number, a), x), node(number, x))
+rule rec_number : number * id * number * id ; rec * node ; value
+  = number * number * copy * number * copy ; id * sw * id * sw * id ; id * id * rec * id * node ; sw * id * id * id ; id * lift * id ; answer
+
+# value(counted(z, g), none) = z
+rule counted_none : counted * none ; value
+  = id * del
+
+# value(counted(z, g), next(n)) = answer(g, value(counted(z, g), n), next(n))
+rule counted_next : counted * next ; value
+  = id * copy * copy ; sw * id * id * id ; id * counted * id * next ; id * value * id ; answer
+
+# plus(n, none) = n
+rule plus_none : id * none ; plus
+  = id
+
+# plus(n, next(m)) = next(plus(n, m))
+rule plus_next : id * next ; plus
+  = plus ; next
+
+# again(f, z, none) = z
+rule again_none : id * id * none ; again
+  = del * id
+
+# again(f, z, next(n)) = value(f, again(f, z, n))
+rule again_next : id * id * next ; again
+  = copy * id * id ; id * again ; value
+
+# lift(number, f, open(number, w)) = tagged(is.none(w), absent, value(f, before(w)))
+rule count_open : number * id * number * id ; id * id * open ; lift
+  = absent * id * copy ; id * sw * id ; id * is.none * id * before ; sw * id * id ; id * id * value ; tagged
+
+# fuses(number, cases(gives(z), g), k, cases(gives(y), h), w) = alike(choice(is.none(w), y, answer(h, value(k, value(counted(z, g), before(w))), w)), choice(is.none(w), value(k, z), value(k, answer(g, value(counted(z, g), before(w)), w))))
+rule count_fuses : number * gives * id * id * gives * id * id ; id * cases * id * cases * id ; fuses
+  = copy * copy * copy * id * id * copy ; id * sw * id * id * sw * sw * id ; counted * copy * copy * id * id * copy * is.none * id * copy ; sw[3, 7, 1, 0, 5, 6, 2, 4] * sw[1, 3, 2, 0] * id ; id * value * id * id * id * counted * id * before * id * id * copy ; id * id * sw[2, 1, 4, 0, 5, 3] * id * id * id * id ; id * id * id * id * id * value * id * id * id * id * copy ; sw * id * sw * id * sw * id * id * id * id ; id * id * id * id * value * id * id * id * id * is.none * copy ; id * sw[2, 1, 0] * sw * sw[2, 1, 0] * id * id * id ; id * id * id * id * answer * id * id * id * before * id ; id * id * id * sw[1, 2, 0] * sw * id * id ; id * choice * id * id * id * value * id ; id * id * id * sw * id * id ; id * id * id * id * answer ; sw * sw * id ; id * id * id * value ; id * sw * id ; id * choice ; alike
+
+# choice(fuses(number, cases(gives(z), g), k, cases(gives(y), h), meeting(number, cases(gives(z), g), k, cases(gives(y), h))), value(k, value(counted(z, g), n)), value(counted(y, h), n)) = value(counted(y, h), n)
+rule count_fuse : number * number * copy * copy * copy * copy * copy * copy ; id * sw * sw * sw * id * id * id * id * id * id * id ; id * gives * id * id * copy * id * copy * copy * gives * copy * id * copy * id * id ; id * id * sw * id * sw[1, 2, 4, 7, 0, 3, 10, 6, 9, 5, 12, 8, 11] * id ; id * cases * id * gives * id * id * id * gives * counted * id * cases * id * id * counted * id ; id * id * id * sw * id * id * id * sw[1, 2, 3, 0] * id * id * id ; id * id * id * id * cases * id * cases * id * id * value * value ; id * id * sw * id * id * id * id * id * id * id ; id * id * id * meeting * id * value * id ; id * id * id * sw * id * id ; fuses * id * id ; choice
+  = del * del * del * counted * id ; value
+
+# fuses(number, cases(gives(m), nexts), counted(l, nexts), cases(gives(plus(l, m)), nexts), w) = holds
+rule plus_group_fuses : number * nexts * nexts * copy * nexts * copy * id ; id * id * sw[1, 4, 0, 3, 5, 2] * id ; id * id * gives * counted * id * plus * id ; id * sw * id * id * id * id ; id * cases * id * id * gives * id ; id * id * id * sw * id ; id * id * id * cases * id ; fuses
+  = holds * del * del * del
+
+# plus(plus(l, m), n) = plus(l, plus(m, n))
+rule plus_group : plus * id ; plus
+  = id * plus ; plus
+
+# fuses(number, cases(gives(n), nexts), counted(z, moves(f)), cases(gives(again(f, z, n)), moves(f)), w) = holds
+rule again_plus_fuses : number * nexts * copy * copy * copy * id ; id * sw * sw[1, 3, 0, 2] * id * id ; id * gives * id * id * moves * id * id * copy * id ; id * id * id * id * id * sw[2, 1, 0] * id * id ; id * cases * counted * again * moves * id ; id * id * id * gives * id * id ; id * id * id * cases * id ; fuses
+  = holds * del * del * del * del
+
+# again(f, z, plus(n, m)) = again(f, again(f, z, n), m)
+rule again_plus : id * id * plus ; again
+  = copy * id * id * id ; id * again * id ; again

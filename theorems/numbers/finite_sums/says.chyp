@@ -1,0 +1,399 @@
+import numbers.finite_sums.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.seq.keep : seq.keep ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; seq.keep * seq.keep
+rule drop.seq.keep : seq.keep ; del = del * del * del
+rule dup.seq.leave : seq.leave ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; seq.leave * seq.leave
+rule drop.seq.leave : seq.leave ; del = del * del * del
+rule dup.seq.abs : seq.abs ; copy = copy ; seq.abs * seq.abs
+rule drop.seq.abs : seq.abs ; del = del
+rule dup.like : like ; copy = copy * copy ; sw[0, 2, 1, 3] ; like * like
+rule drop.like : like ; del = del * del
+rule dup.like.gap : like.gap ; copy = copy * copy ; sw[0, 2, 1, 3] ; like.gap * like.gap
+rule drop.like.gap : like.gap ; del = del * del
+rule dup.max.gap : max.gap ; copy = copy * copy ; sw[0, 2, 1, 3] ; max.gap * max.gap
+rule drop.max.gap : max.gap ; del = del * del
+rule dup.max.gap.too : max.gap.too ; copy = copy * copy ; sw[0, 2, 1, 3] ; max.gap.too * max.gap.too
+rule drop.max.gap.too : max.gap.too ; del = del * del
+rule dup.zero.gap : zero.gap ; copy = copy ; zero.gap * zero.gap
+rule drop.zero.gap : zero.gap ; del = del
+rule dup.split.gap : split.gap ; copy = copy * copy ; sw[0, 2, 1, 3] ; split.gap * split.gap
+rule drop.split.gap : split.gap ; del = del * del
+rule dup.keep.gap : keep.gap ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; keep.gap * keep.gap
+rule drop.keep.gap : keep.gap ; del = del * del * del
+rule dup.keep.less : keep.less ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; keep.less * keep.less
+rule drop.keep.less : keep.less ; del = del * del * del
+rule dup.same.gap : same.gap ; copy = copy ; same.gap * same.gap
+rule drop.same.gap : same.gap ; del = del
+
+# r.max(r.max(x, y), r.add(r.max(x, y), r.max(r.0, z))) = r.add(r.max(x, y), r.max(r.0, z))
+rule more_both.1 : copy * copy * r.0 * id ; id * sw * id * id * id ; r.max * r.max * r.max ; id * r.add ; r.max
+  = r.max * r.0 * id ; id * r.max ; r.add
+
+# r.max(r.add(x, z), r.add(r.max(x, y), r.max(z, w))) = r.add(r.max(x, y), r.max(z, w))
+rule max_both : copy * copy * id * id ; id * sw * sw * id ; r.add * r.max * r.max ; id * r.add ; r.max
+  = id * sw * id ; r.max * r.max ; r.add
+
+# at(seq.keep(s, v, f), n) = when(at(s, n), v, at(f, n), r.0)
+rule at_keep : seq.keep * id ; at
+  = id * id * sw ; id * id * r.0 * copy * id ; id * sw[2, 0, 1] * sw ; at * id * id * at ; id * id * sw ; when
+
+# at(seq.leave(s, v, f), n) = when(at(s, n), v, r.0, at(f, n))
+rule at_leave : seq.leave * id ; at
+  = id * id * sw ; id * id * r.0 * copy * id ; id * sw[2, 0, 1] * sw ; at * id * id * at ; when
+
+# at(seq.abs(f), n) = abs(at(f, n))
+rule at_abs : seq.abs * id ; at
+  = at ; abs
+
+# at(like(f, g), n) = at(g, n)
+rule like_at : like * id ; at
+  = del * at
+
+# at(seq.sums(like(f, g)), one) = at(seq.sums(g), one)
+rule sums_like.1 : like * one ; seq.sums * id ; at
+  = del * seq.sums * one ; at
+
+# at(like.gap(f, g), n) = r.add(at(seq.sums(like(f, g)), n), r.neg(at(seq.sums(g), n)))
+rule sums_like.0 : like.gap * id ; at
+  = id * copy * copy ; id * id * sw * id ; like * id * seq.sums * id ; seq.sums * id * at ; at * r.neg ; r.add
+
+# at(like.gap(f, g), one) = r.0
+rule sums_like.2 : like.gap * one ; at
+  = r.0 * del * del
+
+# at(like.gap(f, g), last(like.gap(f, g), r.0)) = r.0
+rule sums_like.3 : copy * copy * r.0 ; id * sw * id * id ; like.gap * like.gap * id ; id * last ; at
+  = r.0 * del * del
+
+# at(seq.sums(like(f, g)), last(like.gap(f, g), r.0)) = at(seq.sums(g), last(like.gap(f, g), r.0))
+rule sums_like.4 : copy * copy * r.0 ; id * sw * id * id ; like * like.gap * id ; seq.sums * last ; at
+  = id * copy * r.0 ; sw * id * id ; seq.sums * like.gap * id ; id * last ; at
+
+# at(seq.sums(like(f, g)), plus(last(like.gap(f, g), r.0), one)) = at(seq.sums(g), plus(last(like.gap(f, g), r.0), one))
+rule sums_like.5 : copy * copy * r.0 * one ; id * sw * id * id * id ; like * like.gap * id * id ; seq.sums * last * id ; id * plus ; at
+  = id * copy * r.0 * one ; sw * id * id * id ; seq.sums * like.gap * id * id ; id * last * id ; id * plus ; at
+
+# at(like.gap(f, g), plus(last(like.gap(f, g), r.0), one)) = r.0
+rule sums_like.6 : copy * r.0 * copy * one ; id * sw[2, 1, 0] * id * id ; like.gap * id * like.gap * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = r.0 * del * del
+
+# at(like.gap(f, g), n) = r.0
+rule sums_like.7 : like.gap * id ; at
+  = r.0 * del * del * del
+
+# at(seq.sums(like(f, g)), n) = at(seq.sums(g), n)
+rule sums_like : like * id ; seq.sums * id ; at
+  = del * seq.sums * id ; at
+
+# when(at(f, differs.at(f, g)), at(g, differs.at(f, g)), at(seq.sums(f), n), at(seq.sums(g), n)) = at(seq.sums(g), n)
+rule sums_same : copy * copy * copy ; id * copy * id * copy * id * id ; id * id * sw[1, 2, 0] * id * id * id ; id * differs.at * id * copy * copy * id * id ; id * id * id * id * sw * sw * id ; at * id * differs.at * seq.sums * id * seq.sums * id ; id * at * at * at ; when
+  = del * seq.sums * id ; at
+
+# r.max(at(seq.sums(f), one), at(seq.sums(seq.max(f, g)), one)) = at(seq.sums(seq.max(f, g)), one)
+rule sums_max.1 : copy * one * one * id ; id * sw * sw ; seq.sums * id * seq.max * id ; at * seq.sums * id ; id * at ; r.max
+  = seq.max * one ; seq.sums * id ; at
+
+# at(max.gap(f, g), n) = r.add(r.max(at(seq.sums(f), n), at(seq.sums(seq.max(f, g)), n)), r.neg(at(seq.sums(seq.max(f, g)), n)))
+rule sums_max.0 : max.gap * id ; at
+  = copy * copy * copy ; id * sw[3, 0, 1, 2] * id ; seq.sums * id * copy * id * id * copy ; id * id * id * sw[1, 3, 0, 2] * id ; at * seq.max * id * seq.max * id ; id * seq.sums * id * seq.sums * id ; id * at * at ; r.max * r.neg ; r.add
+
+# at(max.gap(f, g), one) = r.0
+rule sums_max.2 : max.gap * one ; at
+  = r.0 * del * del
+
+# at(max.gap(f, g), last(max.gap(f, g), r.0)) = r.0
+rule sums_max.3 : copy * copy * r.0 ; id * sw * id * id ; max.gap * max.gap * id ; id * last ; at
+  = r.0 * del * del
+
+# r.max(at(seq.sums(f), last(max.gap(f, g), r.0)), at(seq.sums(seq.max(f, g)), last(max.gap(f, g), r.0))) = at(seq.sums(seq.max(f, g)), last(max.gap(f, g), r.0))
+rule sums_max.4 : r.0 * copy * r.0 * copy ; sw * sw * id * id ; seq.sums * id * id * copy * id * copy ; id * id * sw[1, 3, 0, 2] * id * id ; id * id * max.gap * id * copy * id * id ; id * sw * sw[1, 3, 0, 2] * id ; id * last * seq.max * id * max.gap ; id * id * id * sw ; at * seq.sums * last ; id * at ; r.max
+  = copy * copy * r.0 ; id * sw * id * id ; seq.max * max.gap * id ; seq.sums * last ; at
+
+# at(seq.sums(seq.max(f, g)), plus(last(max.gap(f, g), r.0), one)) = r.add(r.max(at(seq.sums(f), last(max.gap(f, g), r.0)), at(seq.sums(seq.max(f, g)), last(max.gap(f, g), r.0))), r.max(at(f, plus(last(max.gap(f, g), r.0), one)), at(g, plus(last(max.gap(f, g), r.0), one))))
+rule sums_max.8 : copy * copy * r.0 * one ; id * sw * id * id * id ; seq.max * max.gap * id * id ; seq.sums * last * id ; id * plus ; at
+  = r.0 * r.0 * r.0 * one * r.0 * one * copy * copy ; id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * seq.sums * id * copy * id * copy ; id * id * sw * sw * sw[1, 3, 0, 2] * sw ; id * id * id * id * id * id * max.gap * id * copy * copy * id ; id * sw * sw[1, 3, 0, 2] * id * sw[2, 1, 0] * sw ; id * id * id * id * last * id * id * id * copy * seq.max * copy ; id * id * sw[1, 2, 0] * sw[3, 2, 0, 5, 1, 4] * id * id ; id * id * at * id * max.gap * id * seq.sums * id * copy * id * copy ; id * sw * sw * sw * sw * id * id * sw ; id * id * id * last * id * id * id * id * copy * id * id * id ; sw * sw[2, 1, 0] * sw[3, 5, 1, 0, 2, 4] * id * id ; id * id * at * id * max.gap * id * id * id * max.gap * id ; id * sw[1, 3, 0, 2] * id * sw[2, 0, 1] * id ; r.max * last * id * id * last * id * id ; id * plus * id * plus * id ; id * sw * sw ; id * at * at ; id * r.max ; r.add
+
+# r.max(at(seq.sums(f), plus(last(max.gap(f, g), r.0), one)), at(seq.sums(seq.max(f, g)), plus(last(max.gap(f, g), r.0), one))) = at(seq.sums(seq.max(f, g)), plus(last(max.gap(f, g), r.0), one))
+rule sums_max.5 : r.0 * one * r.0 * copy * one * copy ; id * id * id * id * sw[2, 0, 1] * id ; id * id * id * seq.sums * id * copy * id * copy ; id * id * sw[3, 2, 1, 0] * id * sw * id ; id * id * max.gap * id * id * copy * id * id * id ; sw[2, 0, 1] * id * sw[1, 3, 0, 2] * sw ; last * id * id * seq.max * id * max.gap * id ; id * id * id * id * sw * id ; plus * id * seq.sums * last * id ; sw * id * id * id ; at * id * plus ; id * at ; r.max
+  = copy * copy * r.0 * one ; id * sw * id * id * id ; seq.max * max.gap * id * id ; seq.sums * last * id ; id * plus ; at
+
+# at(max.gap(f, g), plus(last(max.gap(f, g), r.0), one)) = r.0
+rule sums_max.6 : copy * r.0 * copy * one ; id * sw[2, 1, 0] * id * id ; max.gap * id * max.gap * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = r.0 * del * del
+
+# at(max.gap(f, g), n) = r.0
+rule sums_max.7 : max.gap * id ; at
+  = r.0 * del * del * del
+
+# r.max(at(seq.sums(f), n), at(seq.sums(seq.max(f, g)), n)) = at(seq.sums(seq.max(f, g)), n)
+rule sums_max : copy * copy * id ; id * sw * sw ; seq.sums * id * seq.max * id ; at * seq.sums * id ; id * at ; r.max
+  = id * sw ; seq.max * id ; seq.sums * id ; at
+
+# r.max(at(seq.sums(g), one), at(seq.sums(seq.max(f, g)), one)) = at(seq.sums(seq.max(f, g)), one)
+rule sums_max_too.1 : one * copy * id * one ; sw * sw * id ; seq.sums * id * seq.max * id ; at * seq.sums * id ; id * at ; r.max
+  = sw ; seq.max * one ; seq.sums * id ; at
+
+# at(max.gap.too(f, g), n) = r.add(r.max(at(seq.sums(g), n), at(seq.sums(seq.max(f, g)), n)), r.neg(at(seq.sums(seq.max(f, g)), n)))
+rule sums_max_too.0 : max.gap.too * id ; at
+  = copy * copy * copy ; id * sw * id * id * id ; id * seq.sums * id * copy * id * copy ; id * sw[2, 0, 4, 1, 3] * id * id ; seq.max * at * seq.max * id * id ; seq.sums * id * seq.sums * id * id ; sw * sw * id ; id * at * at ; r.max * r.neg ; r.add
+
+# at(max.gap.too(f, g), one) = r.0
+rule sums_max_too.2 : max.gap.too * one ; at
+  = r.0 * del * del
+
+# at(max.gap.too(f, g), last(max.gap.too(f, g), r.0)) = r.0
+rule sums_max_too.3 : copy * copy * r.0 ; id * sw * id * id ; max.gap.too * max.gap.too * id ; id * last ; at
+  = r.0 * del * del
+
+# r.max(at(seq.sums(g), last(max.gap.too(f, g), r.0)), at(seq.sums(seq.max(f, g)), last(max.gap.too(f, g), r.0))) = at(seq.sums(seq.max(f, g)), last(max.gap.too(f, g), r.0))
+rule sums_max_too.4 : r.0 * r.0 * copy * copy ; sw[2, 0, 1] * sw * id ; seq.sums * id * id * id * copy * copy ; id * id * sw[1, 2, 0] * sw * id ; id * id * max.gap.too * id * id * copy * id ; id * sw * sw[1, 2, 0] * sw ; id * last * seq.max * id * max.gap.too ; id * id * id * sw ; at * seq.sums * last ; id * at ; r.max
+  = copy * copy * r.0 ; sw[2, 0, 3, 1] * id ; seq.max * max.gap.too * id ; seq.sums * last ; at
+
+# r.max(r.add(x, z), r.add(r.max(x, y), r.max(w, z))) = r.add(r.max(x, y), r.max(w, z))
+rule max_both_turned : copy * copy * id * id ; id * sw * sw[1, 2, 0] ; r.add * r.max * r.max ; id * r.add ; r.max
+  = id * sw[1, 2, 0] ; r.max * r.max ; r.add
+
+# at(seq.sums(seq.max(f, g)), plus(last(max.gap.too(f, g), r.0), one)) = r.add(r.max(at(seq.sums(g), last(max.gap.too(f, g), r.0)), at(seq.sums(seq.max(f, g)), last(max.gap.too(f, g), r.0))), r.max(at(f, plus(last(max.gap.too(f, g), r.0), one)), at(g, plus(last(max.gap.too(f, g), r.0), one))))
+rule sums_max_too.8 : copy * copy * r.0 * one ; id * sw * id * id * id ; seq.max * max.gap.too * id * id ; seq.sums * last * id ; id * plus ; at
+  = one * r.0 * r.0 * r.0 * r.0 * one * copy * copy ; id * id * id * id * id * sw * sw * id ; id * id * id * id * id * id * id * seq.sums * copy * copy ; id * id * id * id * id * id * sw[4, 1, 0, 3, 2] * id ; id * id * id * id * id * max.gap.too * id * id * copy * id * copy ; id * id * id * sw[2, 0, 1] * id * sw[2, 1, 0] * id * id * id ; id * id * id * last * id * id * copy * id * id * seq.max * copy ; id * id * sw[4, 0, 3, 1, 2] * sw[1, 4, 0, 2, 3] * id ; id * id * id * id * at * id * max.gap.too * copy * id * seq.sums * copy ; id * sw * sw[4, 8, 1, 3, 0, 2, 7, 6, 5] * id ; id * id * id * max.gap.too * id * last * id * id * id * id * copy ; sw * sw * id * sw[2, 0, 1] * id * id * sw ; id * id * last * id * at * id * id * max.gap.too * id ; id * sw * id * id * sw[2, 0, 1] * id ; id * plus * r.max * last * id * id ; at * id * plus * id ; sw * sw ; id * id * at ; id * r.max ; r.add
+
+# r.max(at(seq.sums(g), plus(last(max.gap.too(f, g), r.0), one)), at(seq.sums(seq.max(f, g)), plus(last(max.gap.too(f, g), r.0), one))) = at(seq.sums(seq.max(f, g)), plus(last(max.gap.too(f, g), r.0), one))
+rule sums_max_too.5 : r.0 * one * r.0 * copy * one * copy ; id * id * sw[4, 0, 1, 2, 3] * id ; id * id * id * id * seq.sums * copy * id * copy ; id * id * id * sw[2, 1, 0] * sw[2, 0, 1] * id ; id * id * max.gap.too * id * id * id * copy * id * id ; sw[2, 0, 1] * id * sw[1, 2, 0] * sw[2, 0, 1] ; last * id * id * seq.max * id * max.gap.too * id ; id * id * id * id * sw * id ; plus * id * seq.sums * last * id ; sw * id * id * id ; at * id * plus ; id * at ; r.max
+  = copy * copy * r.0 * one ; sw[2, 0, 3, 1] * id * id ; seq.max * max.gap.too * id * id ; seq.sums * last * id ; id * plus ; at
+
+# at(max.gap.too(f, g), plus(last(max.gap.too(f, g), r.0), one)) = r.0
+rule sums_max_too.6 : copy * r.0 * copy * one ; id * sw[2, 1, 0] * id * id ; max.gap.too * id * max.gap.too * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = r.0 * del * del
+
+# at(max.gap.too(f, g), n) = r.0
+rule sums_max_too.7 : max.gap.too * id ; at
+  = r.0 * del * del * del
+
+# r.max(at(seq.sums(g), n), at(seq.sums(seq.max(f, g)), n)) = at(seq.sums(seq.max(f, g)), n)
+rule sums_max_too : copy * copy * id ; id * sw[1, 3, 0, 2] ; seq.sums * id * seq.max * id ; at * seq.sums * id ; id * at ; r.max
+  = sw[2, 0, 1] ; seq.max * id ; seq.sums * id ; at
+
+# r.max(z, when(x, y, a, b)) = when(x, y, r.max(z, a), r.max(z, b))
+rule when_less.1 : id * when ; r.max
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * r.max * r.max ; when
+
+# when(at(seq.max(f, g), differs.at(seq.max(f, g), g)), at(g, differs.at(seq.max(f, g), g)), r.max(at(seq.sums(f), n), at(seq.sums(g), n)), at(seq.sums(g), n)) = at(seq.sums(g), n)
+rule sums_less : copy * copy * copy ; id * sw * id * id * id ; seq.max * copy * copy * id * copy ; id * id * sw * id * id * id * id ; id * seq.max * copy * copy * id * id * id ; id * id * sw[2, 0, 1] * id * id * id * id ; id * differs.at * id * seq.sums * copy * id * id * id ; id * id * id * sw * sw * id * id ; at * id * id * at * copy * id * id ; id * sw * sw * id * id * id ; id * id * seq.max * id * copy * id * id ; id * id * id * sw * id * id * id ; id * id * differs.at * id * copy * id * id ; id * id * id * id * id * sw * id ; id * at * id * seq.sums * id * seq.sums * id ; id * id * id * at * at ; id * id * r.max * id ; when
+  = del * seq.sums * id ; at
+
+# at(seq.sums(seq.mul(seq.same(r.neg(r.1)), f)), n) = r.neg(at(seq.sums(f), n))
+rule sums_neg : r.1 * id * id ; r.neg * id * id ; seq.same * id * id ; seq.mul * id ; seq.sums * id ; at
+  = seq.sums * id ; at ; r.neg
+
+# r.max(abs(at(seq.sums(f), n)), at(seq.sums(seq.abs(f)), n)) = at(seq.sums(seq.abs(f)), n)
+rule sums_abs : copy * copy ; id * sw * id ; seq.sums * id * seq.abs * id ; at * seq.sums * id ; abs * at ; r.max
+  = seq.abs * id ; seq.sums * id ; at
+
+# at(seq.sums(seq.minus(f, g)), n) = r.add(at(seq.sums(f), n), r.neg(at(seq.sums(g), n)))
+rule sums_minus : seq.minus * id ; seq.sums * id ; at
+  = seq.sums * seq.sums * copy ; id * sw * id ; at * at ; id * r.neg ; r.add
+
+# r.max(dist(at(seq.sums(f), n), at(seq.sums(g), n)), at(seq.sums(seq.abs(seq.minus(f, g))), n)) = at(seq.sums(seq.abs(seq.minus(f, g))), n)
+rule sums_dist : copy * copy * copy ; id * sw[1, 3, 0, 4, 2] ; seq.sums * id * seq.sums * seq.minus * copy ; id * id * id * sw * id ; at * at * seq.abs * id ; dist * seq.sums * id ; id * at ; r.max
+  = id * sw ; seq.minus * id ; seq.abs * id ; seq.sums * id ; at
+
+# at(seq.abs(seq.minus(f, g)), n) = dist(at(f, n), at(g, n))
+rule at_distance : seq.minus * id ; seq.abs * id ; at
+  = id * id * copy ; id * sw * id ; at * at ; dist
+
+# r.max(r.0, r.add(r.max(r.0, x), r.max(r.0, y))) = r.add(r.max(r.0, x), r.max(r.0, y))
+rule sum_positive : r.0 * r.0 * id * r.0 * id ; id * r.max * r.max ; id * r.add ; r.max
+  = r.0 * id * r.0 * id ; r.max * r.max ; r.add
+
+# r.max(r.0, at(seq.sums(seq.max(seq.same(r.0), f)), one)) = at(seq.sums(seq.max(seq.same(r.0), f)), one)
+rule zero_sum.1 : r.0 * r.0 * id * one ; id * seq.same * id * id ; id * seq.max * id ; id * seq.sums * id ; id * at ; r.max
+  = r.0 * id * one ; seq.same * id * id ; seq.max * id ; seq.sums * id ; at
+
+# at(zero.gap(f), n) = r.add(r.max(r.0, at(seq.sums(seq.max(seq.same(r.0), f)), n)), r.neg(at(seq.sums(seq.max(seq.same(r.0), f)), n)))
+rule zero_sum.0 : zero.gap * id ; at
+  = r.0 * r.0 * r.0 * copy * copy ; id * id * sw * sw * id ; id * seq.same * id * seq.same * id * id * id ; id * id * id * sw * id * id ; id * seq.max * id * seq.max * id ; id * seq.sums * id * seq.sums * id ; id * at * at ; r.max * r.neg ; r.add
+
+# at(zero.gap(f), one) = r.0
+rule zero_sum.2 : zero.gap * one ; at
+  = r.0 * del
+
+# at(zero.gap(f), last(zero.gap(f), r.0)) = r.0
+rule zero_sum.3 : r.0 * copy ; sw * id ; zero.gap * id * zero.gap ; id * sw ; id * last ; at
+  = r.0 * del
+
+# r.max(r.0, at(seq.sums(seq.max(seq.same(r.0), f)), last(zero.gap(f), r.0))) = at(seq.sums(seq.max(seq.same(r.0), f)), last(zero.gap(f), r.0))
+rule zero_sum.4 : r.0 * r.0 * copy * r.0 ; id * seq.same * id * zero.gap * id ; id * seq.max * last ; id * seq.sums * id ; id * at ; r.max
+  = r.0 * copy * r.0 ; seq.same * id * zero.gap * id ; seq.max * last ; seq.sums * id ; at
+
+# r.max(r.0, at(seq.sums(seq.max(seq.same(r.0), f)), plus(last(zero.gap(f), r.0), one))) = at(seq.sums(seq.max(seq.same(r.0), f)), plus(last(zero.gap(f), r.0), one))
+rule zero_sum.5 : r.0 * r.0 * r.0 * copy * one ; id * id * sw * id * id ; id * seq.same * id * id * zero.gap * id ; id * id * id * sw * id ; id * seq.max * last * id ; id * seq.sums * plus ; id * at ; r.max
+  = r.0 * copy * r.0 * one ; seq.same * id * zero.gap * id * id ; seq.max * last * id ; seq.sums * plus ; at
+
+# at(zero.gap(f), plus(last(zero.gap(f), r.0), one)) = r.0
+rule zero_sum.6 : r.0 * copy * one ; sw * id * id ; zero.gap * id * zero.gap * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = r.0 * del
+
+# at(zero.gap(f), n) = r.0
+rule zero_sum.7 : zero.gap * id ; at
+  = r.0 * del * del
+
+# r.max(r.0, at(seq.sums(seq.max(seq.same(r.0), f)), n)) = at(seq.sums(seq.max(seq.same(r.0), f)), n)
+rule zero_sum : r.0 * r.0 * id * id ; id * seq.same * id * id ; id * seq.max * id ; id * seq.sums * id ; id * at ; r.max
+  = r.0 * id * id ; seq.same * id * id ; seq.max * id ; seq.sums * id ; at
+
+# at(seq.sums(f), plus(plus(n, one), m)) = r.add(at(seq.sums(f), plus(n, m)), at(f, plus(plus(n, one), m)))
+rule sums_next_far : seq.sums * id * one * id ; id * plus * id ; id * plus ; at
+  = copy * copy * one * copy ; id * id * id * sw[2, 0, 1] * id ; seq.sums * id * plus * plus * id ; id * sw * id * id ; at * id * plus ; id * at ; r.add
+
+# at(seq.sums(f), plus(one, m)) = r.add(at(seq.sums(f), m), at(seq.sums(seq.from(f, m)), one))
+rule sums_split.1 : seq.sums * one * id ; id * plus ; at
+  = one * copy * copy ; sw * sw * id ; seq.sums * id * id * seq.from ; id * sw * id ; at * id * seq.sums ; id * sw ; id * at ; r.add
+
+# at(split.gap(f, m), n) = r.add(at(seq.sums(f), plus(n, m)), r.neg(r.add(at(seq.sums(f), m), at(seq.sums(seq.from(f, m)), n))))
+rule sums_split.0 : split.gap * id ; at
+  = copy * copy * copy ; id * sw[3, 1, 0, 2] * id ; seq.sums * plus * copy * copy * id ; id * id * id * sw * id * id ; at * seq.sums * id * seq.from * id ; id * at * seq.sums * id ; id * id * at ; id * r.add ; id * r.neg ; r.add
+
+# at(split.gap(f, m), one) = r.0
+rule sums_split.2 : split.gap * one ; at
+  = r.0 * del * del
+
+# at(split.gap(f, m), last(split.gap(f, m), r.0)) = r.0
+rule sums_split.3 : copy * copy * r.0 ; id * sw * id * id ; split.gap * split.gap * id ; id * last ; at
+  = r.0 * del * del
+
+# at(seq.sums(f), plus(last(split.gap(f, m), r.0), m)) = r.add(at(seq.sums(f), m), at(seq.sums(seq.from(f, m)), last(split.gap(f, m), r.0)))
+rule sums_split.4 : r.0 * copy * copy ; sw * id * id * id ; seq.sums * id * split.gap * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = copy * copy * r.0 ; id * sw * id * id ; seq.sums * id * copy * copy * id ; id * id * id * sw * id * id ; at * seq.from * split.gap * id ; id * seq.sums * last ; id * at ; r.add
+
+# at(seq.sums(f), plus(plus(last(split.gap(f, m), r.0), one), m)) = r.add(at(seq.sums(f), m), at(seq.sums(seq.from(f, m)), plus(last(split.gap(f, m), r.0), one)))
+rule sums_split.5 : copy * r.0 * one * copy ; id * id * sw[2, 0, 1] * id ; seq.sums * split.gap * id * id * id ; id * last * id * id ; id * plus * id ; id * plus ; at
+  = copy * r.0 * copy * one ; id * id * sw * id * id ; seq.sums * copy * id * id * copy * id ; id * sw[2, 0, 4, 1, 5, 3] * id ; at * seq.from * split.gap * id * id ; id * seq.sums * last * id ; id * id * plus ; id * at ; r.add
+
+# at(split.gap(f, m), plus(last(split.gap(f, m), r.0), one)) = r.0
+rule sums_split.6 : copy * r.0 * copy * one ; id * sw[2, 1, 0] * id * id ; split.gap * id * split.gap * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = r.0 * del * del
+
+# at(split.gap(f, m), n) = r.0
+rule sums_split.7 : split.gap * id ; at
+  = r.0 * del * del * del
+
+# at(seq.sums(f), plus(n, m)) = r.add(at(seq.sums(f), m), at(seq.sums(seq.from(f, m)), n))
+rule sums_split : seq.sums * plus ; at
+  = id * sw ; copy * copy * id ; id * sw * id * id ; seq.sums * id * seq.from * id ; at * seq.sums * id ; id * at ; r.add
+
+# r.add(at(seq.keep(s, v, f), n), at(seq.leave(s, v, f), n)) = at(f, n)
+rule keep_leave : copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; seq.keep * id * seq.leave * id ; at * at ; r.add
+  = del * del * at
+
+# r.add(at(seq.sums(seq.keep(s, v, f)), one), at(seq.sums(seq.leave(s, v, f)), one)) = at(seq.sums(f), one)
+rule sums_keep.1 : one * copy * one * copy * copy ; id * id * sw[2, 4, 1, 0, 3] * id ; id * seq.keep * id * seq.leave ; id * seq.sums * id * seq.sums ; sw * sw ; at * at ; r.add
+  = del * del * seq.sums * one ; at
+
+# at(keep.gap(s, v, f), n) = r.add(r.add(at(seq.sums(seq.keep(s, v, f)), n), at(seq.sums(seq.leave(s, v, f)), n)), r.neg(at(seq.sums(f), n)))
+rule sums_keep.0 : keep.gap * id ; at
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * id * id * id ; seq.keep * id * id * copy * id * copy ; id * id * id * id * sw[1, 2, 0] * id ; seq.sums * seq.leave * id * id * seq.sums * id ; id * sw * id * id * id ; at * seq.sums * id * at ; id * at * r.neg ; r.add * id ; r.add
+
+# at(keep.gap(s, v, f), one) = r.0
+rule sums_keep.2 : keep.gap * one ; at
+  = r.0 * del * del * del
+
+# at(keep.gap(s, v, f), last(keep.gap(s, v, f), r.0)) = r.0
+rule sums_keep.3 : copy * copy * copy * r.0 ; id * sw[1, 3, 0, 2] * id * id ; keep.gap * keep.gap * id ; id * last ; at
+  = r.0 * del * del * del
+
+# r.add(at(seq.sums(seq.keep(s, v, f)), last(keep.gap(s, v, f), r.0)), at(seq.sums(seq.leave(s, v, f)), last(keep.gap(s, v, f), r.0))) = at(seq.sums(f), last(keep.gap(s, v, f), r.0))
+rule sums_keep.4 : r.0 * copy * r.0 * copy * copy ; id * id * sw[2, 4, 1, 0, 3] * id ; id * seq.keep * id * copy * copy * copy ; id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * seq.sums * keep.gap * id * copy * copy * copy ; sw[1, 2, 0] * sw[1, 3, 5, 0, 2, 4] * id ; id * last * seq.leave * id * keep.gap ; id * id * id * sw ; at * seq.sums * last ; id * at ; r.add
+  = id * id * copy * r.0 ; sw[2, 0, 1] * id * id ; seq.sums * keep.gap * id ; id * last ; at
+
+# r.add(at(seq.sums(seq.keep(s, v, f)), plus(last(keep.gap(s, v, f), r.0), one)), at(seq.sums(seq.leave(s, v, f)), plus(last(keep.gap(s, v, f), r.0), one))) = at(seq.sums(f), plus(last(keep.gap(s, v, f), r.0), one))
+rule sums_keep.5 : r.0 * one * copy * r.0 * copy * one * copy ; id * id * id * sw[2, 5, 1, 0, 3, 4] * id ; id * id * seq.keep * id * copy * copy * id * copy ; id * sw * sw[1, 3, 6, 0, 2, 4, 5] * id ; id * seq.sums * id * keep.gap * id * copy * copy * id * copy ; sw[1, 3, 0, 2] * sw[1, 3, 6, 0, 2, 4, 7, 5] ; id * last * id * seq.leave * id * keep.gap * id ; id * id * id * id * sw * id ; id * plus * seq.sums * last * id ; at * id * plus ; id * at ; r.add
+  = r.0 * id * id * copy * one ; sw[3, 0, 1, 2] * id * id ; seq.sums * id * keep.gap * id ; id * sw * id ; id * last * id ; id * plus ; at
+
+# at(keep.gap(s, v, f), plus(last(keep.gap(s, v, f), r.0), one)) = r.0
+rule sums_keep.6 : copy * r.0 * copy * copy * one ; id * sw[2, 4, 1, 0, 3] * id * id ; keep.gap * id * keep.gap * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = r.0 * del * del * del
+
+# at(keep.gap(s, v, f), n) = r.0
+rule sums_keep.7 : keep.gap * id ; at
+  = r.0 * del * del * del * del
+
+# r.add(at(seq.sums(seq.keep(s, v, f)), n), at(seq.sums(seq.leave(s, v, f)), n)) = at(seq.sums(f), n)
+rule sums_keep : copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; seq.keep * id * seq.leave * id ; seq.sums * id * seq.sums * id ; at * at ; r.add
+  = del * del * seq.sums * id ; at
+
+# r.max(at(seq.keep(s, v, seq.max(seq.same(r.0), f)), n), at(seq.max(seq.same(r.0), f), n)) = at(seq.max(seq.same(r.0), f), n)
+rule keep_small : id * r.0 * r.0 * id * copy * copy ; id * id * sw * id * id * id * id ; id * seq.same * id * seq.same * id * id * id * id ; id * sw * sw * id * id * id ; id * id * seq.max * seq.max * id * id ; id * id * id * sw * id ; seq.keep * id * at ; at * id ; r.max
+  = r.0 * del * del * id * id ; seq.same * id * id ; seq.max * id ; at
+
+# r.max(at(seq.sums(seq.keep(s, v, seq.max(seq.same(r.0), f))), one), at(seq.sums(seq.max(seq.same(r.0), f)), one)) = at(seq.sums(seq.max(seq.same(r.0), f)), one)
+rule sums_keep_less.1 : one * r.0 * id * r.0 * id * one * copy ; id * id * id * sw * sw * id ; id * seq.same * id * id * seq.same * id * id * id ; id * sw[1, 2, 0] * sw * sw ; id * id * id * seq.max * seq.max * id ; id * seq.keep * seq.sums * id ; sw * id * id ; seq.sums * id * at ; at * id ; r.max
+  = r.0 * del * del * one * id ; id * sw ; seq.same * id * id ; seq.max * id ; seq.sums * id ; at
+
+# at(keep.less(s, v, f), n) = r.add(r.max(at(seq.sums(seq.keep(s, v, seq.max(seq.same(r.0), f))), n), at(seq.sums(seq.max(seq.same(r.0), f)), n)), r.neg(at(seq.sums(seq.max(seq.same(r.0), f)), n)))
+rule sums_keep_less.0 : keep.less * id ; at
+  = id * r.0 * r.0 * id * r.0 * copy * copy ; id * id * sw * sw * id * id * id ; id * seq.same * id * seq.same * id * seq.same * copy * id * copy ; id * sw * sw * sw[1, 3, 0, 2] * id * id ; id * id * seq.max * seq.max * id * seq.max * id * id ; id * id * id * id * id * sw * id ; seq.keep * seq.sums * id * id * seq.sums * id ; id * sw * id * id * id ; seq.sums * id * at * at ; at * id * r.neg ; r.max * id ; r.add
+
+# at(keep.less(s, v, f), one) = r.0
+rule sums_keep_less.2 : keep.less * one ; at
+  = r.0 * del * del * del
+
+# at(keep.less(s, v, f), last(keep.less(s, v, f), r.0)) = r.0
+rule sums_keep_less.3 : copy * copy * copy * r.0 ; id * sw[1, 3, 0, 2] * id * id ; keep.less * keep.less * id ; id * last ; at
+  = r.0 * del * del * del
+
+# r.max(at(seq.sums(seq.keep(s, v, seq.max(seq.same(r.0), f))), last(keep.less(s, v, f), r.0)), at(seq.sums(seq.max(seq.same(r.0), f)), last(keep.less(s, v, f), r.0))) = at(seq.sums(seq.max(seq.same(r.0), f)), last(keep.less(s, v, f), r.0))
+rule sums_keep_less.4 : r.0 * r.0 * copy * r.0 * r.0 * copy * copy ; id * sw * sw[3, 1, 5, 2, 0, 4] * id ; seq.same * id * id * id * seq.same * id * id * copy * copy * copy ; sw[1, 3, 0, 5, 2, 4] * sw[1, 3, 5, 0, 2, 4] * id ; id * id * seq.max * id * id * keep.less * id * id * id * copy ; id * id * id * sw[2, 0, 1] * sw[3, 0, 1, 2] * id ; seq.keep * last * seq.max * id * keep.less ; id * id * id * sw ; seq.sums * id * seq.sums * last ; at * at ; r.max
+  = r.0 * id * id * copy * r.0 ; id * sw[2, 0, 1] * id * id ; seq.same * id * keep.less * id ; seq.max * last ; seq.sums * id ; at
+
+# r.max(at(seq.sums(seq.keep(s, v, seq.max(seq.same(r.0), f))), plus(last(keep.less(s, v, f), r.0), one)), at(seq.sums(seq.max(seq.same(r.0), f)), plus(last(keep.less(s, v, f), r.0), one))) = at(seq.sums(seq.max(seq.same(r.0), f)), plus(last(keep.less(s, v, f), r.0), one))
+rule sums_keep_less.5 : r.0 * r.0 * one * r.0 * copy * r.0 * one * copy * copy ; id * id * sw[2, 0, 1] * sw[3, 5, 1, 0, 2, 4] * id ; id * seq.same * id * id * seq.same * id * id * id * copy * id * copy * copy ; sw[2, 0, 1] * sw[3, 2, 0, 1] * sw[1, 4, 6, 0, 2, 3, 5] * id ; id * id * seq.max * id * id * id * keep.less * id * id * id * id * copy ; id * sw[2, 1, 5, 0, 3, 4] * sw[4, 0, 1, 3, 5, 2] ; seq.keep * last * id * seq.max * id * keep.less * id ; id * id * id * id * sw * id ; seq.sums * plus * seq.sums * last * id ; at * id * plus ; id * at ; r.max
+  = r.0 * r.0 * id * id * copy * one ; id * sw[3, 0, 1, 2] * id * id ; seq.same * id * id * keep.less * id ; id * id * sw * id ; seq.max * last * id ; seq.sums * plus ; at
+
+# at(keep.less(s, v, f), plus(last(keep.less(s, v, f), r.0), one)) = r.0
+rule sums_keep_less.6 : copy * r.0 * copy * copy * one ; id * sw[2, 4, 1, 0, 3] * id * id ; keep.less * id * keep.less * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = r.0 * del * del * del
+
+# at(keep.less(s, v, f), n) = r.0
+rule sums_keep_less.7 : keep.less * id ; at
+  = r.0 * del * del * del * del
+
+# r.max(at(seq.sums(seq.keep(s, v, seq.max(seq.same(r.0), f))), n), at(seq.sums(seq.max(seq.same(r.0), f)), n)) = at(seq.sums(seq.max(seq.same(r.0), f)), n)
+rule sums_keep_less : id * r.0 * r.0 * id * copy * copy ; id * id * sw * id * id * id * id ; id * seq.same * id * seq.same * id * id * id * id ; id * sw * sw * id * id * id ; id * id * seq.max * seq.max * id * id ; id * id * id * sw * id ; seq.keep * id * seq.sums * id ; seq.sums * id * at ; at * id ; r.max
+  = r.0 * del * del * id * id ; seq.same * id * id ; seq.max * id ; seq.sums * id ; at
+
+# at(seq.sums(seq.same(x)), one) = r.mul(x, real(one))
+rule sums_of_same.1 : seq.same * one ; seq.sums * id ; at
+  = id * one ; id * real ; r.mul
+
+# at(same.gap(x), n) = r.add(at(seq.sums(seq.same(x)), n), r.neg(r.mul(x, real(n))))
+rule sums_of_same.0 : same.gap * id ; at
+  = copy * copy ; id * sw * id ; seq.same * id * id * real ; seq.sums * id * r.mul ; at * r.neg ; r.add
+
+# at(same.gap(x), one) = r.0
+rule sums_of_same.2 : same.gap * one ; at
+  = r.0 * del
+
+# at(same.gap(x), last(same.gap(x), r.0)) = r.0
+rule sums_of_same.3 : r.0 * copy ; sw * id ; same.gap * id * same.gap ; id * sw ; id * last ; at
+  = r.0 * del
+
+# at(seq.sums(seq.same(x)), last(same.gap(x), r.0)) = r.mul(x, real(last(same.gap(x), r.0)))
+rule sums_of_same.4 : r.0 * copy ; sw * id ; seq.same * id * same.gap ; id * sw ; seq.sums * last ; at
+  = r.0 * copy ; sw * id ; id * id * same.gap ; id * sw ; id * last ; id * real ; r.mul
+
+# at(seq.sums(seq.same(x)), plus(last(same.gap(x), r.0), one)) = r.mul(x, real(plus(last(same.gap(x), r.0), one)))
+rule sums_of_same.5 : copy * r.0 * one ; seq.same * same.gap * id * id ; seq.sums * last * id ; id * plus ; at
+  = r.0 * copy * one ; sw * id * id ; id * id * same.gap * id ; id * sw * id ; id * last * id ; id * plus ; id * real ; r.mul
+
+# at(same.gap(x), plus(last(same.gap(x), r.0), one)) = r.0
+rule sums_of_same.6 : r.0 * copy * one ; sw * id * id ; same.gap * id * same.gap * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = r.0 * del
+
+# at(same.gap(x), n) = r.0
+rule sums_of_same.7 : same.gap * id ; at
+  = r.0 * del * del
+
+# at(seq.sums(seq.same(x)), n) = r.mul(x, real(n))
+rule sums_of_same : seq.same * id ; seq.sums * id ; at
+  = id * real ; r.mul

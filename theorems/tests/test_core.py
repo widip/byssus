@@ -309,3 +309,24 @@ def test_recursion():
     for name, sides in rules.items(): assert rounds(sides), name
     assert not rounds(rules['loop_next'], {**LOOPS, 'does': lambda g, x, i: does(g, x, i + 1)})
     assert not rounds(rules['only_loop'], {**LOOPS, 'breaks': lambda g, h: 0}) and not rounds(rules['loop_none'], {**LOOPS, 'loop': lambda g, s, n: loop(g, s, n + 1)})
+
+
+def test_sums_and_jagged_arrays_stay_apart():
+    """arrays/jagged puts one sequence after another: at(picked(F, table(G)), N) = at(F, at(G, N)). With "the value at a place" as a map, which algebra/sums has, all values would very likely be the same.
+    So no theory may have both below it"""
+    below = {}
+
+    def rests_on(theory):
+        if theory not in below:
+            below[theory] = set()
+            folder = os.path.join(ROOT, theory)
+            files = [os.path.join(folder, f) for f in os.listdir(folder)] if os.path.isdir(folder) else [folder + '.chyp']
+            for file in files:
+                for name in re.findall(r'(?m)^import ([\w.]+)', open(file).read()) if file.endswith('.chyp') else []:
+                    name = re.sub(r'\.(given|says|proof)$', '', name).replace('.', '/')
+                    if name != theory: below[theory] |= {name} | rests_on(name)
+        return below[theory]
+
+    given = [os.path.relpath(at, ROOT) for at, _, files in os.walk(ROOT) if 'given.chyp' in files]
+    assert 'algebra/sums' in rests_on('matrices/three') and 'arrays/jagged' in rests_on('arrays/loops')
+    assert not [t for t in given if {'algebra/sums', 'arrays/jagged'} <= rests_on(t) | {t}]

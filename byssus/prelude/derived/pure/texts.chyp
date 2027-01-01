@@ -1,0 +1,141 @@
+# The programs that make programs, `pev` and `comp`, from the texts that they write ("Programs as Diagrams", section 2.2.2).
+#
+# A program is a text made of pairs, such as (seq . (f . g)). Assumed here: what `run` does with four kinds of text, and which
+# text `pev` and `comp` write. `byssus check` runs both sides of each. From that come the laws that proofs use: run_pev,
+# run_comp, and that a program made by `pev` or `comp` can be copied and erased.
+import lib.derived.category.products.pair
+
+gen s.seq   : 0 -> 1
+gen s.fork  : 0 -> 1
+gen s.const : 0 -> 1
+gen s.id    : 0 -> 1
+gen n.0     : 0 -> 1    # only something to fill a place with
+rule copy_s.seq   : s.seq ; copy = s.seq * s.seq
+rule copy_s.fork  : s.fork ; copy = s.fork * s.fork
+rule copy_s.const : s.const ; copy = s.const * s.const
+rule copy_s.id : s.id ; copy = s.id * s.id
+rule del_s.seq    : s.seq ; del = id0
+rule del_s.fork   : s.fork ; del = id0
+rule del_s.const  : s.const ; del = id0
+rule del_s.id : s.id ; del = id0
+rule copy_n0 : n.0 ; copy = n.0 * n.0
+rule del_n0  : n.0 ; del = id0
+
+# --- the kinds of text. byssus has four more: `if` asks for a machine number (lib/machine/laws.chyp), `op` is one operation,
+# `call` a definition, and `rec` a block of recursive functions
+def text.seq   = s.seq * cons ; cons        # f, g -> "f, then g"
+def text.fork  = s.fork * cons ; cons       # f, g -> "the pair of what f and g give"
+def text.const = s.const * id ; cons        # y -> "y, whatever comes in"
+def text.same  = s.id * n.0 ; cons          # "what comes in"
+
+# --- what run does with each
+rule run_text.seq   : text.seq * id ; run = sw * id ; id * run ; run
+rule run_text.fork  : text.fork * id ; run = id * id * copy ; id * sw * id ; run * run ; cons
+rule run_text.const : text.const * id ; run = id * del
+rule run_text.same  : text.same * id ; run = id
+
+# ------------------------------------------------------------ a text can be copied and dropped, because its parts can
+rewrite copy_text.seq :
+  text.seq ; copy
+  = s.seq * cons ; cons ; copy by text.seq_def
+  = s.seq * cons ; copy * copy ; id * sw * id ; cons * cons by copy_cons
+  = s.seq * s.seq * (cons ; copy) ; id * sw * id ; cons * cons by copy_s.seq
+  = s.seq * s.seq * (copy * copy ; id * sw * id ; cons * cons) ; id * sw * id ; cons * cons by copy_cons
+  = copy * copy ; id * sw * id ; text.seq * (s.seq * cons ; cons) by -text.seq_def
+  = copy * copy ; id * sw * id ; text.seq * text.seq by -text.seq_def
+rewrite del_text.seq :
+  text.seq ; del
+  = s.seq * cons ; cons ; del by text.seq_def
+  = s.seq * cons ; del * del by del_cons
+  = cons ; del by del_s.seq
+  = del * del by del_cons
+rewrite copy_text.fork :
+  text.fork ; copy
+  = s.fork * cons ; cons ; copy by text.fork_def
+  = s.fork * cons ; copy * copy ; id * sw * id ; cons * cons by copy_cons
+  = s.fork * s.fork * (cons ; copy) ; id * sw * id ; cons * cons by copy_s.fork
+  = s.fork * s.fork * (copy * copy ; id * sw * id ; cons * cons) ; id * sw * id ; cons * cons by copy_cons
+  = copy * copy ; id * sw * id ; text.fork * (s.fork * cons ; cons) by -text.fork_def
+  = copy * copy ; id * sw * id ; text.fork * text.fork by -text.fork_def
+rewrite del_text.fork :
+  text.fork ; del
+  = s.fork * cons ; cons ; del by text.fork_def
+  = s.fork * cons ; del * del by del_cons
+  = cons ; del by del_s.fork
+  = del * del by del_cons
+rewrite copy_text.const :
+  text.const ; copy
+  = s.const * id ; cons ; copy by text.const_def
+  = s.const * id ; copy * copy ; id * sw * id ; cons * cons by copy_cons
+  = copy ; s.const * id * s.const * id ; cons * cons by copy_s.const
+  = copy ; text.const * (s.const * id ; cons) by -text.const_def
+  = copy ; text.const * text.const by -text.const_def
+rewrite del_text.const :
+  text.const ; del
+  = s.const * id ; cons ; del by text.const_def
+  = s.const * id ; del * del by del_cons
+  = del by del_s.const
+rewrite copy_text.same :
+  text.same ; copy
+  = s.id * n.0 ; cons ; copy by text.same_def
+  = s.id * n.0 ; copy * copy ; id * sw * id ; cons * cons by copy_cons
+  = s.id * s.id * (n.0 ; copy) ; id * sw * id ; cons * cons by copy_s.id
+  = s.id * n.0 * s.id * n.0 ; cons * cons by copy_n0
+  = text.same * (s.id * n.0 ; cons) by -text.same_def
+  = text.same * text.same by -text.same_def
+rewrite del_text.same :
+  text.same ; del
+  = s.id * n.0 ; cons ; del by text.same_def
+  = s.id * n.0 ; del * del by del_cons
+  = n.0 ; del by del_s.id
+  = id0 by del_n0
+
+# ------------------------------------------------------------ partial evaluation: "pair y with what comes in, then p"
+rule pev_text : pev = sw ; text.const * text.same * id ; text.fork * id ; text.seq
+
+rewrite run_pev :
+  pev * id ; run
+  = sw * id ; text.const * text.same * id * id ; text.fork * id * id ; text.seq * id ; run by pev_text
+  = id * text.const * text.same * id ; id * text.fork * id ; id * run ; run by run_text.seq
+  = id * text.const * text.same * copy ; id * id * sw * id ; id * run * run ; id * cons ; run by run_text.fork
+  = id * id * text.same * copy ; id * id * sw * id ; id * id * del * run ; id * cons ; run by run_text.const
+  = id * id * copy ; id * id * del * id ; id * cons ; run by run_text.same
+  = id * cons ; run by copy_del_l
+
+rewrite copy_pev :
+  pev ; copy
+  = sw ; text.const * text.same * id ; text.fork * id ; text.seq ; copy by pev_text
+  = sw ; text.const * text.same * id ; text.fork * id ; copy * copy ; id * sw * id ; text.seq * text.seq by copy_text.seq
+  = sw ; text.const * text.same * id ; copy * copy * copy ; id * sw * id * id * id ; text.fork * text.fork * id * id ; id * sw * id ; text.seq * text.seq by copy_text.fork
+  = sw ; copy * text.same * copy ; text.const * text.const * copy * id * id ; id * sw * id * id * id ; text.fork * text.fork * id * id ; id * sw * id ; text.seq * text.seq by copy_text.const
+  = sw ; copy * text.same * text.same * copy ; text.const * text.const * id * id * id * id ; id * sw * id * id * id ; text.fork * text.fork * id * id ; id * sw * id ; text.seq * text.seq by copy_text.same
+  = copy * copy ; id * sw * id ; pev * (sw ; text.const * text.same * id ; text.fork * id ; text.seq) by -pev_text
+  = copy * copy ; id * sw * id ; pev * pev by -pev_text
+
+rewrite del_pev :
+  pev ; del
+  = sw ; text.const * text.same * id ; text.fork * id ; text.seq ; del by pev_text
+  = sw ; text.const * text.same * id ; text.fork * id ; del * del by del_text.seq
+  = sw ; text.const * text.same * id ; del * del * del by del_text.fork
+  = sw ; id * text.same * id ; del * del * del by del_text.const
+  = del * del by del_text.same
+
+# ------------------------------------------------------------ composition is one of these texts already
+rule comp_text : comp = text.seq
+rewrite run_comp :
+  comp * id ; run
+  = text.seq * id ; run by comp_text
+  = sw * id ; id * run ; run by run_text.seq
+rewrite copy_comp :
+  comp ; copy
+  = text.seq ; copy by comp_text
+  = copy * copy ; id * sw * id ; text.seq * text.seq by copy_text.seq
+  = copy * copy ; id * sw * id ; comp * text.seq by -comp_text
+  = copy * copy ; id * sw * id ; comp * comp by -comp_text
+rewrite del_comp :
+  comp ; del
+  = text.seq ; del by comp_text
+  = del * del by del_text.seq
+
+# ------------------------------------------------------------ a mark for the supercompiler
+rule dyn_id : dyn = id

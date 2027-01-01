@@ -4,6 +4,8 @@ inductive Fn where
   | list (l : List ℕ+) | part (x : ℕ+) | mers (x : ℕ+) | apart (x y : ℕ+) | upTo (x : ℕ+) | same (m b d : ℕ+) | kept (a n : ℕ+) (f : Fn)
   | goesOn (x : ℕ+) (f : Fn) | held (x : ℕ+) | low | belowN | both (x : ℕ+) | goodUp (x : ℕ+) | inFactorial | belowE
   | seqAdd (f g : Fn) | seqMul (f g : Fn) | seqNeg (f : Fn) | seqSame (x : ℕ+) | oneOver | overSums
+  | nextClass (q k : ℕ+) | noRest (q : ℕ+) | firstOnly (q : ℕ+)
+  | seqFrom (f : Fn) (m : ℕ+) | seqSums (f : Fn) | seqProducts (f : Fn) | seqMax (f g : Fn) | seqChoose (s : Fn) (v : ℕ+) (f g : Fn) | seqReal | seqExp (f : Fn)
   deriving Encodable
 instance : Infinite Fn := Infinite.of_injective Fn.part fun _ _ h => by injection h
 instance : Infinite (List ℤ) := inferInstance
@@ -154,21 +156,31 @@ noncomputable def value : Fn → ℕ+ → ℕ+
   | .mers x, k => PNat.gcd (b_mers x) (b_mers (x * k))
   | .apart x y, k => if PNat.gcd x y = 1 then PNat.gcd (x ^ (k : ℕ)) y else 1
   | .upTo x, k => PNat.gcd (b_primorial x) (b_primorial (x + k))
-  | .same m b d, k => if b_mod (b_number_of (b_base m b) d k) m = b_mod (b_digit_sum d k) m then b_n_1 else b_n_0
+  | .same m b d, k => if (Pattern.same m b d).holds k then b_n_1 else b_n_0
   | .kept a n f, k => if testedF a n (value f) k = 1 then b_clean a n (allOf (value f) k) else 1
   | .goesOn x f, k => if PNat.gcd (allOf (value f) k) (b_before x) = allOf (value f) k then testedF (b_primitive_root x) (b_before x) (value f) k else 1
   | .held x, k => b_claim x (b_reaching x + k)
-  | .low, k => if max (b_factorial (b_counted k)) (b_primorial k) = b_primorial k then 1 else 2
-  | .belowN, k => if max (b_counted k) k = k then 1 else 2
-  | .both x, k => if b_free_side x k = b_kind_side x k then 1 else 2
+  | .low, k => if Pattern.low.holds k then 1 else 2
+  | .belowN, k => if Pattern.belowN.holds k then 1 else 2
+  | .both x, k => if (Pattern.both x).holds k then 1 else 2
   | .goodUp x, k => b_count_good x k
   | .seqAdd f g, k => b_r_add (value f k) (value g k)
   | .seqMul f g, k => b_r_mul (value f k) (value g k)
   | .seqNeg f, k => b_r_neg (value f k)
   | .seqSame x, _ => x
+  | .seqFrom f m, k => value f (k + m)
+  | .seqProducts f, k => k.recOn (value f 1) fun m r => b_r_mul r (value f (m + 1))
+  | .seqChoose s v f g, k => if value s k = v then value f k else value g k
+  | .seqReal, k => b_real k
+  | .seqExp f, k => b_r_exp (value f k)
+  | .seqMax f g, k => b_r_max (value f k) (value g k)
+  | .seqSums f, k => k.recOn (value f 1) fun m r => b_r_add r (value f (m + 1))
+  | .nextClass q c, k => if (Pattern.nextClass q c).holds k then 1 else 2
+  | .noRest q, k => if (Pattern.noRest q).holds k then 1 else 2
+  | .firstOnly q, k => if (Pattern.firstOnly q).holds k then 1 else 2
   | .oneOver, k => b_r_inv (b_real k)
   | .overSums, k => b_r_inv (b_over_primes k)
-  | .inFactorial, k => if PNat.gcd (b_primorial k) (b_factorial k) = b_primorial k then 1 else 2
+  | .inFactorial, k => if Pattern.inFactorial.holds k then 1 else 2
   | .belowE, k => b_r_max (b_weighed k) (b_r_exp b_r_1)
 --- b_at
 noncomputable def b_at (f k : ℕ+) : ℕ+ := value (fn.symm f) k
@@ -293,11 +305,14 @@ noncomputable def b_large_second (x : ℕ+) : ℕ+ := if h : ∃ q r : ℕ+, b_f
 --- b_large_third
 open Classical in
 noncomputable def b_large_third (x : ℕ+) : ℕ+ := if h : ∃ r : ℕ+, b_factor (b_large_first x) + (b_factor (b_large_second x) + b_factor r) = 2 * x + 1 then h.choose else 1
+--- b_off_line
+/-- a name for "a zero that is not on the line". Here there is one, and no computation has reached it: so the laws that ask for the Riemann hypothesis say nothing, and nobody has to believe them -/
+def b_off_line : ℕ+ := 2
 --- b_across
-/-- "all zeros of this function up to the height are on the line": here each name stands for a function of which that is so -/
-def b_across (x : ℕ+) : ℕ+ := x
+/-- "all zeros of this function up to the height are on the line": here each name but off.line stands for a function of which that is so -/
+def b_across (x : ℕ+) : ℕ+ := if x = 2 then 1 else x
 --- b_conductor
-def b_conductor (_ : ℕ+) : ℕ+ := 1
+noncomputable def b_conductor (x : ℕ+) : ℕ+ := if x = 2 then b_platt_moduli + 1 else 1
 --- b_scaled_height
 def b_scaled_height (_ : ℕ+) : ℕ+ := 1
 --- b_platt_moduli
@@ -360,22 +375,48 @@ noncomputable def b_claim (x0 x1 : ℕ+) : ℕ+ := b_when (b_most (b_product x0 
 noncomputable def b_in_factorial : ℕ+ := fn .inFactorial
 --- b_below_e
 noncomputable def b_below_e : ℕ+ := fn .belowE
---- Re
-/-- the real numbers that can be written with 0, 1, +, *, -, 1/x, exp and log. They are a field with an order, closed under exp and log, and there are as many as numbers 1, 2, 3 ..., so all
-things can be one kind of thing -/
-inductive Written where
-  | zero | one | add (x y : Written) | mul (x y : Written) | neg (x : Written) | inv (x : Written) | exp (x : Written) | log (x : Written)
+--- Pattern
+/-- what some functions ask of k -/
+inductive Pattern where
+  | low | belowN | both (x : ℕ+) | same (m b d : ℕ+) | inFactorial | held (x : ℕ+) | nextClass (q k : ℕ+) | noRest (q : ℕ+) | firstOnly (q : ℕ+)
   deriving Encodable
-noncomputable def Written.is : Written → ℝ
-  | .zero => 0 | .one => 1 | .add x y => x.is + y.is | .mul x y => x.is * y.is | .neg x => - x.is | .inv x => (x.is)⁻¹ | .exp x => Real.exp x.is | .log x => Real.log x.is
-def InK (x : ℝ) : Prop := ∃ w : Written, w.is = x
+def Pattern.holds : Pattern → ℕ+ → Prop
+  | .low, k => max (b_factorial (b_counted k)) (b_primorial k) = b_primorial k
+  | .belowN, k => max (b_counted k) k = k
+  | .both x, k => b_free_side x k = b_kind_side x k
+  | .same m b d, k => b_mod (b_number_of (b_base m b) d k) m = b_mod (b_digit_sum d k) m
+  | .inFactorial, k => PNat.gcd (b_primorial k) (b_factorial k) = b_primorial k
+  | .held x, k => b_most (b_product x (b_primorial (b_reaching x + k))) (b_inverses (b_reaching x + k)) = b_inverses (b_reaching x + k)
+  | .nextClass q c, k => b_classes_to q (c + 1) k + 1 = b_classes_to q c k + b_count_in q (c + 1) k
+  | .noRest q, k => b_classes_to q q k = b_counted k
+  | .firstOnly q, k => b_classes_to q 1 k = b_count_in q 1 k
+noncomputable instance (p : Pattern) (k : ℕ+) : Decidable (p.holds k) := Classical.propDecidable _
+--- Re
+/-- the sequences of real numbers that can be written with the ones here: +, *, exp and so on for each place, the next, the sums, and the limit, which is a sequence that stays the same -/
+inductive Written where
+  | zero | one | add (x y : Written) | mul (x y : Written) | neg (x : Written) | inv (x : Written) | exp (x : Written) | log (x : Written) | max (x y : Written)
+  | next (x : Written) | sums (x : Written) | products (x : Written) | equal (x y : Written) | lim (x : Written) | spike (p : ℕ+) | pattern (p : Pattern) | place | inverses | primorials | spared | pi
+  deriving Encodable
+open Classical in
+noncomputable def Written.is : Written → ℕ+ → ℝ
+  | .zero, _ => 0 | .one, _ => 1 | .add x y, k => x.is k + y.is k | .mul x y, k => x.is k * y.is k | .neg x, k => - x.is k | .inv x, k => (x.is k)⁻¹ | .exp x, k => Real.exp (x.is k)
+  | .log x, k => Real.log (x.is k) | .max x y, k => Max.max (x.is k) (y.is k) | .next x, k => x.is (k + 1) | .sums x, k => k.recOn (x.is 1) fun m r => r + x.is (m + 1)
+  | .products x, k => k.recOn (x.is 1) fun m r => r * x.is (m + 1) | .equal x y, k => if x.is k = y.is k then 1 else 0
+  | .lim x, _ => if h : ∃ l, Filter.Tendsto x.is Filter.atTop (nhds l) then h.choose else 0
+  | .spike p, k => if k = p then 1 else 0 | .pattern p, k => if p.holds k then 1 else 0
+  | .place, k => (k : ℕ) | .inverses, k => (b_inverses k : ℕ) | .primorials, k => (b_primorial k : ℕ) | .spared, k => (b_totient (b_primorial k) : ℕ) | .pi, _ => Real.pi
+def InS (s : ℕ+ → ℝ) : Prop := ∃ w : Written, w.is = s
+/-- the real numbers that can be written so. They are a field with an order, closed under exp and log and under the limits of these sequences, and there are as many as numbers 1, 2, 3 ..., so all
+things can be one kind of thing -/
+def InK (x : ℝ) : Prop := InS fun _ => x
 theorem inK_nat (n : ℕ) : InK n := by
   induction n with
-  | zero => exact ⟨.zero, by simp [Written.is]⟩
-  | succ n ih => obtain ⟨w, h⟩ := ih; exact ⟨.add w .one, by simp [Written.is, h]⟩
+  | zero => exact ⟨.zero, by funext k; simp [Written.is]⟩
+  | succ n ih => obtain ⟨w, h⟩ := ih; exact ⟨.add w .one, by funext k; simp [Written.is, h]⟩
 instance : Countable {x // InK x} := by
-  apply Function.Surjective.countable (f := fun w : Written => (⟨w.is, w, rfl⟩ : {x // InK x}))
-  rintro ⟨x, w, h⟩; exact ⟨w, Subtype.ext h⟩
+  refine Function.Injective.countable (f := fun x : {x // InK x} => x.2.choose) fun x y h => Subtype.ext ?_
+  have a := x.2.choose_spec; have b := y.2.choose_spec
+  simp only at h; rw [h, b] at a; exact (congrFun a 1).symm
 instance : Infinite {x // InK x} := Infinite.of_injective (fun n : ℕ => ⟨n, inK_nat n⟩) fun a b h => by simpa using h
 noncomputable def re : {x // InK x} ≃ ℕ+ := (@Denumerable.eqv _ (Classical.choice (nonempty_denumerable _))).trans Equiv.pnatEquivNat.symm
 /-- the real number that x stands for -/
@@ -493,8 +534,86 @@ noncomputable def b_worst_size (f l : ℕ+) : ℕ+ := if h : ∃ z, b_misses_fro
 --- b_lim
 open Classical in
 noncomputable def b_lim (f : ℕ+) : ℕ+ := if h : ∃ l, b_limit_fails f l = b_r_0 then h.choose else b_r_0
---- b_settling
-open Classical in
-noncomputable def b_settling (f : ℕ+) : ℕ+ := if ∃ l, b_limit_fails f l = b_r_0 then f else b_seq_same b_r_0
 --- b_above
 noncomputable def b_above (x : ℕ+) : ℕ+ := pos ⌈rv x⌉₊
+--- b_seq_from
+noncomputable def b_seq_from (f m : ℕ+) : ℕ+ := fn (.seqFrom (fn.symm f) m)
+--- b_seq_products
+noncomputable def b_seq_products (f : ℕ+) : ℕ+ := fn (.seqProducts (fn.symm f))
+--- b_seq_choose
+noncomputable def b_seq_choose (s v f g : ℕ+) : ℕ+ := fn (.seqChoose (fn.symm s) v (fn.symm f) (fn.symm g))
+--- b_seq_real
+noncomputable def b_seq_real : ℕ+ := fn .seqReal
+--- b_seq_exp
+noncomputable def b_seq_exp (f : ℕ+) : ℕ+ := fn (.seqExp (fn.symm f))
+--- b_differs_at
+open Classical in
+noncomputable def b_differs_at (f g : ℕ+) : ℕ+ := if h : ∃ n, b_at f n ≠ b_at g n then h.choose else 1
+--- b_seq_sums
+noncomputable def b_seq_sums (f : ℕ+) : ℕ+ := fn (.seqSums (fn.symm f))
+--- b_seq_max
+noncomputable def b_seq_max (f g : ℕ+) : ℕ+ := fn (.seqMax (fn.symm f) (fn.symm g))
+--- b_falls_at
+open Classical in
+noncomputable def b_falls_at (f : ℕ+) : ℕ+ := if h : ∃ n, b_r_max (b_at f n) (b_at f (n + 1)) ≠ b_at f (n + 1) then h.choose else 1
+--- b_passes_at
+open Classical in
+noncomputable def b_passes_at (f x : ℕ+) : ℕ+ := if h : ∃ n, b_r_max (b_at f n) x ≠ x then h.choose else 1
+--- b_next_class
+noncomputable def b_next_class (q k : ℕ+) : ℕ+ := fn (.nextClass q k)
+--- b_no_rest
+noncomputable def b_no_rest (q : ℕ+) : ℕ+ := fn (.noRest q)
+--- b_first_only
+noncomputable def b_first_only (q : ℕ+) : ℕ+ := fn (.firstOnly q)
+--- b_count_in
+def b_count_in (q a n : ℕ+) : ℕ+ := n.recOn 1 fun m r => if b_factor (m + 1) = m + 1 then if b_remainder (m + 1) q = a then r + 1 else r else r
+--- b_classes_to
+def b_classes_to (q k n : ℕ+) : ℕ+ := n.recOn 1 fun m r => if b_factor (m + 1) = m + 1 then if max (b_remainder (m + 1) q) k = k then r + 1 else r else r
+--- b_furthest
+noncomputable def b_furthest (q a n : ℕ+) : ℕ+ := n.recOn b_r_0 fun m r => b_r_max r (b_off_weight q a (m + 1))
+--- b_worst_class
+noncomputable def b_worst_class (q k n : ℕ+) : ℕ+ := k.recOn (b_furthest q 1 n) fun m r => if PNat.gcd (m + 1) q = 1 then b_r_max r (b_furthest q (m + 1) n) else r
+--- b_total_off
+noncomputable def b_total_off (m n : ℕ+) : ℕ+ := m.recOn (b_worst_class 1 1 n) fun j r => b_r_add r (b_worst_class (j + 1) (j + 1) n)
+--- inClass
+/-- how many primes up to n leave the same remainder as a when they are divided by q -/
+def inClass (q a n : ℕ) : ℕ := ((Finset.range (n + 1)).filter fun p => p.Prime ∧ p % q = a % q).card
+--- b_past_start
+def b_past_start (q m : ℕ+) : ℕ+ := 50 * (q * q) + m
+--- b_moduli_end
+def b_moduli_end : ℕ+ := 1200
+--- b_grh_end
+def b_grh_end : ℕ+ := 5 * 10 ^ 19
+--- b_prime_weight
+/-- von Mangoldt's function of mathlib -/
+noncomputable def b_prime_weight (n : ℕ+) : ℕ+ := rc (ArithmeticFunction.vonMangoldt n)
+--- b_weight_in
+noncomputable def b_weight_in (q a n : ℕ+) : ℕ+ := n.recOn b_r_0 fun m r => b_r_add r (if b_remainder (m + 1) q = a then b_prime_weight (m + 1) else b_r_0)
+--- b_worst_share
+noncomputable def b_worst_share (q k n : ℕ+) : ℕ+ := k.recOn (b_off_share q 1 n) fun m r => if PNat.gcd (m + 1) q = 1 then b_r_max r (b_off_share q (m + 1) n) else r
+--- b_total_share
+noncomputable def b_total_share (m n : ℕ+) : ℕ+ := m.recOn (b_worst_share 1 1 n) fun j r => b_r_add r (b_worst_share (j + 1) (j + 1) n)
+--- psi
+/-- the sum of von Mangoldt's function over the numbers up to n that leave the same remainder as a when they are divided by q -/
+noncomputable def psi (q a n : ℕ) : ℝ := ∑ m ∈ (Finset.range (n + 1)).filter fun m => m % q = a % q, ArithmeticFunction.vonMangoldt m
+--- evenly
+/-- Bombieri and Vinogradov: for moduli up to m, whatever class a q and place y q we pick for each modulus q, the distances of psi from y / phi(q) add up to at most c x / log(x)^k -/
+def evenly (k c : ℕ) : Prop := ∀ m x : ℕ, 1 ≤ m → 2 ≤ x → (m : ℝ) * m * Real.exp ((2 * (3 * k + 23) : ℕ) * Real.log (Real.log x)) ≤ x →
+  ∀ a y : ℕ → ℕ, (∀ q, 1 ≤ q → q ≤ m → Nat.Coprime (a q) q ∧ 2 ≤ y q ∧ y q ≤ x) →
+  (∑ q ∈ Finset.Icc 1 m, |psi q (a q) (y q) - y q / Nat.totient q|) * Real.exp (k * Real.log (Real.log x)) ≤ c * x
+--- evenlyPrimes
+/-- the same for the number of primes below x, as Maynard writes it -/
+def evenlyPrimes (k b c : ℕ) : Prop := ∀ m n : ℕ, 1 ≤ m → 1 ≤ n → (m : ℝ) * m * Real.exp ((2 * b : ℕ) * Real.log (Real.log (n + 1 : ℕ))) ≤ (n + 1 : ℕ) →
+  ∀ a : ℕ → ℕ, (∀ q, 1 ≤ q → q ≤ m → Nat.Coprime (a q) q) →
+  (∑ q ∈ Finset.Icc 1 m, |(inClass q (a q) n : ℝ) - inClass 1 0 n / Nat.totient q|) * Real.exp (k * Real.log (Real.log (n + 1 : ℕ))) ≤ c * (n + 1 : ℕ)
+--- b_spread_size
+open Classical in
+noncomputable def b_spread_size (k : ℕ+) : ℕ+ := if h : ∃ c : ℕ+, evenly k c then h.choose else 1
+--- b_share_power
+open Classical in
+noncomputable def b_share_power (k : ℕ+) : ℕ+ := if h : ∃ b : ℕ+, ∃ c : ℕ+, evenlyPrimes k b c then h.choose else 1
+--- b_share_size
+open Classical in
+noncomputable def b_share_size (k : ℕ+) : ℕ+ := if h : ∃ c : ℕ+, evenlyPrimes k (b_share_power k) c then h.choose else 1
+--- b_r_pi
+noncomputable def b_r_pi : ℕ+ := rc Real.pi

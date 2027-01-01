@@ -1,0 +1,65 @@
+import polynomials.anything.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.tests : tests ; copy = copy ; tests * tests
+rule drop.tests : tests ; del = del
+rule dup.such : such ; copy = copy ; such * such
+rule drop.such : such ; del = del
+rule dup.against : against ; copy = copy ; against * against
+rule drop.against : against ; del = del
+rule dup.with.such : with.such ; copy = copy ; with.such * with.such
+rule drop.with.such : with.such ; del = del
+rule dup.with.against : with.against ; copy = copy ; with.against * with.against
+rule drop.with.against : with.against ; del = del
+
+# value(tests(r), y) = choice(value(r, y), holds, fails)
+rule value_tested : tests * id ; value
+  = value * holds * fails ; choice
+
+# choice(alike(holds, fails), x, y) = y
+rule apart : holds * fails * id * id ; alike * id * id ; choice
+  = del * id
+
+# value(with.such(r), n) = value(r, couple(n, value(such(r), n)))
+rule value_such : with.such * id ; value
+  = copy * copy ; id * sw * id ; id * id * such * id ; id * id * value ; id * couple ; value
+
+# value(with.against(r), n) = value(r, couple(n, value(against(r), n)))
+rule value_against : with.against * id ; value
+  = copy * copy ; id * sw * id ; id * id * against * id ; id * id * value ; id * couple ; value
+
+# choice(alike(choice(value(with.such(r), n), holds, fails), fails), choice(value(r, couple(n, x)), holds, fails), fails) = fails
+rule such_law : holds * fails * fails * holds * copy * fails * fails * copy * id ; id * id * sw[2, 0, 1] * sw[3, 0, 1, 2] * id * id ; id * id * with.such * id * id * id * id * id * id * couple ; id * id * id * sw[2, 0, 1] * id * sw[2, 0, 1] ; id * id * value * id * id * value * id * id ; sw[2, 0, 1] * id * sw * id * id ; choice * id * choice * id ; alike * id * id ; choice
+  = fails * del * del * del
+
+# choice(alike(choice(value(with.against(r), n), holds, fails), holds), choice(value(r, couple(n, x)), holds, fails), holds) = holds
+rule against_law : holds * fails * holds * holds * copy * fails * holds * copy * id ; id * id * sw[2, 0, 1] * sw[3, 0, 1, 2] * id * id ; id * id * with.against * id * id * id * id * id * id * couple ; id * id * id * sw[2, 0, 1] * id * sw[2, 0, 1] ; id * id * value * id * id * value * id * id ; sw[2, 0, 1] * id * sw * id * id ; choice * id * choice * id ; alike * id * id ; choice
+  = holds * del * del * del
+
+# choice(alike(choice(c, holds, fails), fails), x, y) = choice(c, y, x)
+rule like_fails : id * holds * fails * fails * id * id ; choice * id * id * id ; alike * id * id ; choice
+  = id * sw ; choice
+
+# choice(alike(fails, holds), x, y) = y
+rule unlike : fails * holds * id * id ; alike * id * id ; choice
+  = del * id
+
+# choice(alike(choice(c, holds, fails), holds), x, y) = choice(c, x, y)
+rule like_holds : id * holds * fails * holds * id * id ; choice * id * id * id ; alike * id * id ; choice
+  = choice
+
+# choice(value(with.such(r), n), b, choice(value(r, couple(n, x)), a, b)) = b
+rule such_cut : copy * copy * copy * id * id ; id * sw * sw * sw[1, 2, 0] ; with.such * id * id * id * couple * id * id ; id * id * sw * id * id * id ; value * id * value * id * id ; id * id * choice ; choice
+  = del * del * id * del * del
+
+# choice(value(with.against(r), n), choice(value(r, couple(n, x)), a, b), a) = a
+rule every_such : copy * copy * id * copy * id ; id * sw * id * id * id * sw ; with.against * id * id * couple * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(c, choice(d, a, b), a) = choice(d, a, choice(c, b, a))
+rule turn_in : id * id * copy * id ; id * id * id * sw ; id * choice * id ; choice
+  = sw * id * id ; id * id * copy * id ; id * sw * sw ; id * id * choice ; choice
+
+# choice(value(r, couple(n, x)), choice(value(with.such(r), n), a, b), a) = a
+rule some_such : copy * copy * id * copy * id ; id * sw[1, 3, 0, 2] * id * sw ; id * couple * with.such * id * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = del * del * del * id * del

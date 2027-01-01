@@ -1,0 +1,126 @@
+# Counted loops. `count.loop` goes from place m to m + k - 1, and does a step at each. The steps are examples: the proofs of
+# the laws in counting_laws.chyp never open them, so the laws hold for any steps that end.
+import lib.derived.category.numbers.order
+import lib.derived.loops
+
+gen count.step : 2 -> 1
+gen count.loop : 3 -> 1
+gen quote.count.loop.more : 0 -> 1
+gen quote.count.loop.end : 0 -> 1
+gen count.rows : 3 -> 1
+gen quote.count.rows.more : 0 -> 1
+gen quote.count.rows.end : 0 -> 1
+gen count.look : 2 -> 1
+gen count.first : 2 -> 1
+gen quote.count.first.more : 0 -> 1
+gen quote.count.first.end : 0 -> 1
+gen count.second : 3 -> 1
+gen quote.count.second.more : 0 -> 1
+gen quote.count.second.end : 0 -> 1
+gen count.both : 2 -> 1
+gen quote.count.both.more : 0 -> 1
+gen quote.count.both.end : 0 -> 1
+gen count.yes : 2 -> 1
+gen count.no : 2 -> 1
+gen count.test : 3 -> 1
+gen quote.count.test.more : 0 -> 1
+gen quote.count.test.end : 0 -> 1
+gen count.yes.loop : 2 -> 1
+gen quote.count.yes.loop.more : 0 -> 1
+gen quote.count.yes.loop.end : 0 -> 1
+gen count.no.loop : 3 -> 1
+gen quote.count.no.loop.more : 0 -> 1
+gen quote.count.no.loop.end : 0 -> 1
+gen quote.count.join.left : 0 -> 1
+gen quote.count.join.right : 0 -> 1
+gen quote.count.join.next : 0 -> 1
+gen quote.count.flat.left : 0 -> 1
+gen quote.count.flat.right : 0 -> 1
+gen quote.count.flat.next : 0 -> 1
+gen quote.count.fuse.left : 0 -> 1
+gen quote.count.fuse.right : 0 -> 1
+gen quote.count.fuse.next : 0 -> 1
+gen quote.count.below.left : 0 -> 1
+gen quote.count.below.right : 0 -> 1
+gen quote.count.below.next : 0 -> 1
+gen quote.count.split.left : 0 -> 1
+gen quote.count.split.right : 0 -> 1
+gen quote.count.split.next : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.5 : 0 -> 1
+gen n.7 : 0 -> 1
+
+# --- four steps. They stand for any program that ends: no proof opens them (none has a step "by count.step_def"). They are
+# written out so that byssus can run the laws
+def count.step = (n.3 * id ; mul) * id ; sub
+def count.look = (id * n.2 ; mul) * id ; sub
+def count.yes = (id * n.5 ; mul) * id ; add
+def count.no = id * (id * n.7 ; mul) ; sub
+
+# --- start, first place m, rounds k -> step(... step(step(start . m) . m + 1) ... . m + k - 1)
+def count.loop.more = unpair3 * n.1 ; id * copy * sub ; id * id * id * copy ; id * id * sw * id ; count.loop * add ; count.step
+def count.loop.end = fst
+def count.loop = id * sw ; n.0 * quote.count.loop.more * quote.count.loop.end * id * copy * id ; id * sw[3, 0, 1, 2] * sw ; lt * id * id * id * cons ; ite * cons ; run
+# --- start, columns, rows: a loop in a loop, one row after the other
+def count.rows.more = unpair3 * n.1 ; id * copy * sub ; id * id * sw ; id * id * copy * copy ; count.rows * mul * id ; count.loop
+def count.rows.end = fst
+def count.rows = id * sw ; n.0 * quote.count.rows.more * quote.count.rows.end * id * copy * id ; id * sw[3, 0, 1, 2] * sw ; lt * id * id * id * cons ; ite * cons ; run
+# --- start, k
+def count.first.more = unpair * n.1 ; id * sub ; id * copy ; count.first * id ; count.step
+def count.first.end = fst
+def count.first = n.0 * quote.count.first.more * quote.count.first.end * id * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * id * cons ; branch
+# --- start, start of the first loop, k: a loop that reads what the first one gives after each round
+def count.second.more = unpair3 * n.1 ; id * copy * sub ; id * id * id * copy ; id * id * sw * id ; count.second * id * succ ; id * count.first ; count.look
+def count.second.end = fst
+def count.second = id * sw ; n.0 * quote.count.second.more * quote.count.second.end * id * copy * id ; id * sw[3, 0, 1, 2] * sw ; lt * id * id * id * cons ; ite * cons ; run
+# --- (start of the second . start of the first), k: both in one loop
+def count.both.more = unpair * n.1 ; id * sub ; id * copy ; count.both * id ; copy * id ; sw * id ; fst * snd * id ; id * count.step ; id * copy ; count.look * id ; cons
+def count.both.end = fst
+def count.both = n.0 * quote.count.both.more * quote.count.both.end * id * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * id * cons ; branch
+# --- start, m, k: `count.yes` in the rounds below m, `count.no` from there on
+def count.test.more = unpair3 * n.1 ; id * copy * sub ; id * sw * id ; id * id * id * copy ; sw * id * id * id ; id * count.test * copy ; sw[2, 0, 1] * id ; lt * copy * copy ; id * id * sw * id ; id * count.yes * count.no ; ite
+def count.test.end = fst
+def count.test = id * sw ; n.0 * quote.count.test.more * quote.count.test.end * id * copy * id ; id * sw[3, 0, 1, 2] * sw ; lt * id * id * id * cons ; ite * cons ; run
+def count.yes.loop.more = unpair * n.1 ; id * sub ; id * copy ; count.yes.loop * id ; count.yes
+def count.yes.loop.end = fst
+def count.yes.loop = n.0 * quote.count.yes.loop.more * quote.count.yes.loop.end * id * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * id * cons ; branch
+def count.no.loop.more = unpair3 * n.1 ; id * copy * sub ; id * id * id * copy ; id * id * sw * id ; count.no.loop * add ; count.no
+def count.no.loop.end = fst
+def count.no.loop = id * sw ; n.0 * quote.count.no.loop.more * quote.count.no.loop.end * id * copy * id ; id * sw[3, 0, 1, 2] * sw ; lt * id * id * id * cons ; ite * cons ; run
+
+# ------------------------------------------------------------ one range after another
+def count.join.left = unpair ; unpair3 * id ; id * copy * copy * id ; id * id * sw * id * id ; id * id * nat * id * nat * id ; count.loop * add * id ; count.loop
+def count.join.right = unpair ; unpair3 * id ; id * id * nat * id ; id * id * add ; count.loop
+def count.join.next = copy ; snd * fst ; copy * snd ; sw * id ; snd * fst * unpair ; id * sw * id ; id * id * id * nat ; id * id * sw ; id * add * id ; id * add ; count.step
+
+# ------------------------------------------------------------ a loop in a loop
+def count.flat.left = unpair ; unpair * id ; id * nat * id ; count.rows
+def count.flat.right = unpair ; unpair * id ; id * n.0 * (sw ; id * nat ; mul) ; count.loop
+def count.flat.next = copy ; snd * fst ; copy * snd ; sw * id ; snd * fst * copy ; id * id * nat * nat ; id * mul * id ; count.loop
+
+# ------------------------------------------------------------ a loop that reads another
+def count.fuse.left = unpair ; unpair * copy ; id * copy * id * id ; id * id * sw * id ; count.second * count.first ; cons
+def count.fuse.right = unpair ; unpair * id ; cons * id ; count.both
+def count.fuse.next = snd ; copy ; sw ; snd * fst ; copy * id ; sw * id ; fst * snd * id ; id * count.step ; id * copy ; count.look * id ; cons
+
+# ------------------------------------------------------------ a test that is the same in each part
+def count.below.left = (unpair ; unpair * copy ; id * copy * id * id ; sw[2, 4, 0, 1, 3] ; (sw ; id * (nat ; succ) ; lt) * (id * nat * id ; count.test)) * n.0 ; ite
+def count.below.right = (unpair ; unpair * copy ; sw[1, 3, 0, 2] ; (sw ; id * (nat ; succ) ; lt) * count.yes.loop) * n.0 ; ite
+def count.below.next = copy * n.0 ; snd * fst * id ; copy * snd * id ; id * sw * id ; fst * nat * snd * id ; copy * id * id * id ; id * sw[1, 2, 0] * id ; lt * count.yes * id ; ite
+def count.split.left = unpair ; unpair * id ; id * copy * id ; id * nat * nat * id ; id * id * add ; count.test
+def count.split.right = unpair ; unpair * id ; id * copy * id ; id * nat * nat * id ; count.yes.loop * id * id ; count.no.loop
+def count.split.next = copy ; snd * fst ; copy * snd ; sw * id ; snd * fst * nat ; id * sw ; id * add ; count.no
+
+# ------------------------------------------------------------ choices between two values. Only tested
+rewrite ite_twice : copy * id * id * id ; sw * id * id * id ; id * ite * id ; ite
+  = copy * id * id * id ; id * ite * id ; ite by copy_comm
+  = id * id * sw ; ite * del by ite_then_then
+rewrite ite_yes : id * id * id * sw[2, 0, 1] ; ite * id * id * id ; sw * id * id ; id * count.yes * id ; ite
+  = sw[5, 0, 1, 2, 3, 4] ; id * ((ite * n.5 ; mul) * id ; add) * id ; ite by count.yes_def
+  = n.5 * id * id * id * id * id * id ; copy * id * id * id * id * id * id ; sw[7, 2, 3, 0, 4, 1, 5, 6] ; id * ((id * mul * mul ; ite) * id ; add) * id ; ite by ite_mul
+  = sw[5, 0, 1, 2, 3, 4] ; id * ((id * (id * n.5 ; mul) * (id * n.5 ; mul) ; ite) * id ; add) * id ; ite by simp(+nodefs, dup_n.5)
+  = id * id * id * copy * id * id ; sw[6, 0, 1, 3, 2, 4, 5] ; id * (id * ((id * n.5 ; mul) * id ; add) * ((id * n.5 ; mul) * id ; add) ; ite) * id ; ite by ite_add
+  = id * id * id * copy * id * id ; sw[6, 0, 1, 3, 2, 4, 5] ; id * (id * count.yes * ((id * n.5 ; mul) * id ; add) ; ite) * id ; ite by -count.yes_def
+  = id * id * sw[3, 0, 1, 2] ; id * id * id * id * copy * id ; id * sw * sw * id * id ; id * id * count.yes * count.yes * id ; sw * id * id * id ; id * ite * id ; ite by -count.yes_def
+rule ite_less_more : copy * copy * id * id * id ; id * sw * id * id * id * id ; lt * id * succ * id * id * id ; id * lt * id * id * id ; id * ite * id ; ite
+  = id * id * sw * id ; lt * del * id * id ; ite

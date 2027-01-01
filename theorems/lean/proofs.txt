@@ -145,7 +145,7 @@
 --- apart_is
   intro x y z; rw [when_eq]; exact at_fn _ _
 --- same_rest_is
-  intro x y z w; rw [when_eq]; exact at_fn _ _
+  intro x y z w; rw [when_eq]; exact (at_fn _ _).trans (same_if _ _ _ _)
 --- kept_is
   intro x y z w; rw [when_eq]; exact at_fn _ _
 --- goes_on_is
@@ -153,9 +153,9 @@
 --- held_is good_up_is
   intro x y; exact at_fn _ _
 --- balance_is
-  intro x y; rw [when_eq]; exact at_fn _ _
+  intro x y; rw [when_eq]; exact (at_fn _ _).trans (same_if _ _ _ _)
 --- below_n_is low_is
-  intro x; rw [when_eq]; exact at_fn _ _
+  intro x; rw [when_eq]; exact (at_fn _ _).trans (same_if _ _ _ _)
 --- number_one digits_one count_free_one count_middle_one count_triple_one count_rare_one count_good_one
   intros; exact PNat.recOn_one _ _
 --- all_one
@@ -714,6 +714,10 @@
   · apply max_eq_left; by_contra k
     have k : (x : ℕ) < y := not_le.1 k
     exact h (PNat.eq (by rw [plus_eq, PNat.add_coe]; unfold b_apart; rw [if_pos (show x < y from k), pos_coe (by omega)]; omega))
+--- past_start_is
+  intro q m; rfl
+--- grh_end_is
+  exact PNat.eq (by norm_num [b_grh_end, b_ten, b_five, plus_eq, product_eq, power_eq, two_eq, one_eq])
 --- checked_end_is ladder_end_is platt_moduli_is platt_heights_one
   exact PNat.eq (by first | rfl | norm_num [b_checked_end, b_ladder_end, b_platt_moduli, b_platt_heights, b_ten, b_five, plus_eq, product_eq, power_eq, two_eq, one_eq])
 --- platt_heights_even
@@ -725,11 +729,15 @@
   have f : ¬ Even ((b_plus (b_product b_two x) b_one : ℕ+) : ℕ) := by rintro ⟨k, hk⟩; change 2 * (x : ℕ) + 1 = _ at hk; omega
   unfold b_platt_heights b_taller; rw [if_neg e, if_neg f]; rfl
 --- platt_check
-  intro x y z; rw [when_eq, when_eq]; split_ifs <;> rfl
+  intro x y z; rw [when_eq, when_eq]; split_ifs with h
+  · unfold b_across; apply if_neg; intro e; unfold b_conductor at h; rw [if_pos e] at h
+    exact absurd h (PNat.lt_add_right _ _).ne'
+  · rfl
+  · rfl
 --- suspect_conductor
-  exact add_comm _ _
+  unfold b_conductor b_suspect; rw [if_neg (by decide)]; exact add_comm _ _
 --- suspect_height
-  exact add_comm _ _
+  unfold b_conductor b_suspect; rw [if_neg (by decide)]; exact add_comm _ _
 --- goldbach_checked GoldbachChecked
   intro x y; apply if_then; intro e
   exact two_primes (h x (by rw [← e]; exact PNat.lt_add_right x y))
@@ -897,7 +905,7 @@
   have := (Mertens.mertens (n := (x + y : ℕ+)) (by rw [PNat.add_coe]; have := x.pos; have := y.pos; omega)).2
   exact max_eq_right (by rw [plus_eq, show ((b_two : ℕ+) : ℕ) = 2 from rfl]; push_cast at this ⊢; linarith)
 --- in_factorial_is
-  intro x; unfold b_in_factorial; rw [at_fn, when_eq]; rfl
+  intro x; unfold b_in_factorial; rw [at_fn, when_eq]; exact same_if _ _ _ _
 --- below_e_is
   intro x; unfold b_below_e; rw [at_fn]; rfl
 --- some_place
@@ -908,17 +916,6 @@
   intro f l z k; rw [when_eq]; split_ifs with h
   · exact close_ok (fails_ok h z) k
   · rfl
---- settles
-  intro f l; rw [when_eq]; split_ifs with h
-  · unfold b_settling; exact if_pos ⟨l, h⟩
-  · rfl
---- has_limit
-  intro f; unfold b_settling b_lim
-  by_cases h : ∃ l, b_limit_fails f l = b_r_0
-  · rw [if_pos h, dif_pos h]; exact h.choose_spec
-  · rw [if_neg h, dif_neg h, goes_is]
-    have e : (fun n : ℕ+ => rv (b_at (b_seq_same b_r_0) n)) = fun _ => rv b_r_0 := by funext n; unfold b_seq_same; rw [at_fn]; rfl
-    rw [e]; exact tendsto_const_nhds
 --- no_gap
   intro x; rw [when_eq]; split_ifs with h
   · apply rv_inj; have h := congrArg rv h
@@ -930,14 +927,14 @@
     have : Real.exp (-1) < 1 := by rw [Real.exp_lt_one_iff]; norm_num
     nlinarith
   · rfl
---- above_is
-  intro x; apply rv_inj; simp only [r_max_is, real_is]; apply max_eq_right
+--- above_is above_least
+  intro x; show b_r_max x _ = _; apply rv_inj; simp only [r_max_is, real_is]; apply max_eq_right
   unfold b_above pos; refine (Nat.le_ceil _).trans ?_
   rw [Nat.toPNat'_coe]; split_ifs with h
   · exact le_refl _
   · have : ⌈rv x⌉₊ = 0 := by omega
     rw [this]; norm_num
---- fails_when lim_when
+--- fails_when lim_when sums_when at_when_first
   intros; rw [when_eq, when_eq]; split_ifs <;> rfl
 --- at_add
   intro f g n; unfold b_seq_add; rw [at_fn]; rfl
@@ -951,3 +948,150 @@
   intro n; unfold b_one_over; rw [at_fn]; rfl
 --- at_over_sums
   intro n; unfold b_over_sums; rw [at_fn]; rfl
+--- at_from
+  intro f m n; unfold b_seq_from; rw [at_fn]; rfl
+--- at_choose
+  intro s v f g n; rw [when_eq]; unfold b_seq_choose; rw [at_fn]; rfl
+--- at_real
+  intro n; unfold b_seq_real; rw [at_fn]; rfl
+--- at_exp
+  intro f n; unfold b_seq_exp; rw [at_fn]; rfl
+--- products_one
+  intro f; unfold b_seq_products; rw [at_fn]; exact PNat.recOn_one _ _
+--- products_next
+  intro f n; unfold b_seq_products; rw [at_fn, at_fn]; exact PNat.recOn_succ _ _ _
+--- same_there
+  intro f g n; rw [when_eq]; split_ifs with h
+  · by_contra c; have e : ∃ n, b_at f n ≠ b_at g n := ⟨n, c⟩
+    have d : b_differs_at f g = e.choose := by unfold b_differs_at; exact dif_pos e
+    rw [d] at h; exact e.choose_spec h
+  · rfl
+--- at_max
+  intro f g n; unfold b_seq_max; rw [at_fn]; rfl
+--- sums_one
+  intro f; unfold b_seq_sums; rw [at_fn]; exact PNat.recOn_one _ _
+--- sums_next
+  intro f n; unfold b_seq_sums; rw [at_fn, at_fn]; exact PNat.recOn_succ _ _ _
+--- rising_bounded
+  intro f x; rw [when_eq, when_eq]; split_ifs with h h'
+  · have ex := rising (f := f) (x := x)
+      (fun n => by
+        by_contra c
+        have e : ∃ n, b_r_max (b_at f n) (b_at f (n + 1)) ≠ b_at f (n + 1) := ⟨n, fun e => c (by rw [rv_iff, r_max_is] at e; exact max_eq_right_iff.1 e)⟩
+        unfold b_falls_at at h; rw [dif_pos e] at h; exact e.choose_spec h)
+      (fun n => by
+        by_contra c
+        have e : ∃ n, b_r_max (b_at f n) x ≠ x := ⟨n, fun e => c (by rw [rv_iff, r_max_is] at e; exact max_eq_right_iff.1 e)⟩
+        unfold b_passes_at at h'; rw [dif_pos e] at h'; exact e.choose_spec h')
+    unfold b_lim; rw [dif_pos ex]; exact ex.choose_spec
+  · rfl
+  · rfl
+--- has_limit
+  intro f l; rw [when_eq]; split_ifs with h
+  · have ex : ∃ l, b_limit_fails f l = b_r_0 := ⟨l, h⟩
+    unfold b_lim; rw [dif_pos ex]; exact ex.choose_spec
+  · rfl
+--- order_next
+  intro x k y z; simp only [when_eq]; rw [show b_most x (b_plus k b_one) = max x (k + 1) from rfl, show b_most x k = max x k from rfl, plus_eq, one_eq]
+  simp only [max_eq_right_iff]
+  by_cases h : x ≤ k
+  · rw [if_pos h, if_pos (h.trans (PNat.lt_add_right k 1).le)]
+  · rw [if_neg h]; by_cases e : x = k + 1
+    · rw [if_pos e, if_pos e.le]
+    · rw [if_neg e, if_neg (fun l => h (PNat.lt_add_one_iff.1 (lt_of_le_of_ne l e)))]
+--- not_next
+  intro x k y z w; simp only [when_eq]; rw [show b_most x k = max x k from rfl, plus_eq, one_eq]
+  simp only [max_eq_right_iff]; split_ifs with h e
+  · exact absurd (e ▸ h) (not_le.2 (PNat.lt_add_right k 1))
+  · rfl
+  · rfl
+--- count_in_one classes_to_one
+  intro q a; rfl
+--- count_in_next
+  intro q a n; rw [when_eq, when_eq]; exact PNat.recOn_succ _ _ _
+--- classes_to_next
+  intro q a n; rw [when_eq, when_eq]; exact PNat.recOn_succ _ _ _
+--- furthest_one worst_class_one worst_share_one weight_one
+  intro q a; exact PNat.recOn_one _ _
+--- total_off_one total_share_one
+  intro n; exact PNat.recOn_one _ _
+--- furthest_next
+  intro q a n; exact PNat.recOn_succ _ _ _
+--- worst_class_next worst_share_next
+  intro q k n; rw [when_eq]; exact PNat.recOn_succ _ _ _
+--- total_off_next total_share_next
+  intro m n; exact PNat.recOn_succ _ _ _
+--- next_class_is
+  intro q k n; rw [when_eq]; exact (at_fn _ _).trans (same_if _ _ _ _)
+--- no_rest_is first_only_is
+  intro q n; rw [when_eq]; exact (at_fn _ _).trans (same_if _ _ _ _)
+--- grh_large
+  intro x y; rw [when_eq, if_neg (by decide)]
+--- grh_spread
+  intro a q n; rw [when_eq, if_neg (by decide)]
+--- moduli_end_is
+  exact PNat.eq (by norm_num [b_moduli_end, b_ten, plus_eq, product_eq, power_eq, two_eq, one_eq])
+--- few_in_class BrunTitchmarsh
+  intro q a m; apply rv_inj; rw [r_max_is]; apply max_eq_right
+  simp only [b_ratio, r_mul_is, r_log_is, r_inv_is, real_is]; rw [totient_coe]
+  have q0 : (0 : ℝ) < (q : ℕ) := by exact_mod_cast q.pos
+  have lt : (q : ℕ) < (b_plus q m : ℕ) := by rw [plus_eq, PNat.add_coe]; have := m.pos; omega
+  rcases le_or_gt a q with c | c
+  · rw [in_class_is c, ← div_eq_mul_inv]; exact h q a _ q.pos lt
+  · have z : rv (b_in_class q a (b_plus q m)) = 0 := by unfold b_in_class; rw [count_in_none c, r_add_is, r_neg_is, r_1_is, real_is]; norm_num
+    rw [z, zero_mul, zero_mul]; positivity
+--- class_not_below FirstModuli
+  intro a q m; rw [when_eq, when_eq]; split_ifs with g l
+  · apply rv_inj; rw [r_max_is]; apply max_eq_right
+    simp only [r_mul_is, r_log_is, real_is]; rw [totient_coe, in_class_rest]
+    exact (h q a _ q.pos (moduli_le l) ((gcd_one_iff _ _).1 g) (by rw [past_start_coe]; omega)).1
+  · rfl
+  · rfl
+--- class_not_above FirstModuli
+  intro a q m; rw [when_eq, when_eq]; split_ifs with g l
+  · apply rv_inj; rw [r_max_is]; apply max_eq_right
+    simp only [r_mul_is, r_add_is, r_inv_is, r_log_is, real_is]; rw [totient_coe, in_class_rest]
+    have := (h q a (b_past_start q m) q.pos (moduli_le l) ((gcd_one_iff _ _).1 g) (by rw [past_start_coe]; omega)).2
+    rw [show ((b_five : ℕ+) : ℕ) = 5 from rfl, show ((b_two : ℕ+) : ℕ) = 2 from rfl]; push_cast; rw [← div_eq_mul_inv]; exact this
+  · rfl
+  · rfl
+--- weight_by_one
+  apply rv_inj; rw [weight_is, r_0_is]; exact ArithmeticFunction.vonMangoldt_apply_one
+--- weight_by_power
+  intro x k; apply rv_inj; rw [weight_is, r_log_is, real_is, power_eq, PNat.pow_coe, ArithmeticFunction.vonMangoldt_apply_pow k.ne_zero]
+  exact ArithmeticFunction.vonMangoldt_apply_prime (factor_prime x)
+--- weight_by_apart
+  intro x y; simp only [when_eq]; split_ifs with g a b
+  · rfl
+  · rfl
+  · apply rv_inj; rw [weight_is, r_0_is, product_eq, PNat.mul_coe, ArithmeticFunction.vonMangoldt_eq_zero_iff]; intro p
+    have c := (gcd_one_iff _ _).1 g
+    have x1 : (x : ℕ) ≠ 1 := fun h => a (PNat.eq h)
+    have y1 : (y : ℕ) ≠ 1 := fun h => b (PNat.eq h)
+    rcases (c.isPrimePow_dvd_mul p).1 dvd_rfl with h | h
+    · have := Nat.le_of_dvd x.pos h; have := x.pos; have := y.pos; nlinarith [show 2 ≤ (y : ℕ) by omega]
+    · have := Nat.le_of_dvd y.pos h; have := x.pos; have := y.pos; nlinarith [show 2 ≤ (x : ℕ) by omega]
+  · rfl
+--- weight_next
+  intro q a n; rw [when_eq]; exact PNat.recOn_succ _ _ _
+--- near_sum near_bound
+  intro x y; rw [when_eq, if_neg (by decide)]
+--- spread_evenly BombieriVinogradov
+  intro m k n; rw [when_eq]; split_ifs with c
+  · have c := congrArg rv c
+    apply rv_inj; rw [r_max_is] at c ⊢; apply max_eq_right; have c := max_eq_right_iff.1 c
+    simp only [r_mul_is, r_exp_is, r_log_is, real_is] at c ⊢
+    obtain ⟨a, y, ok, le⟩ := total_at m (b_plus n b_one)
+    have two : 2 ≤ (b_plus n b_one : ℕ) := by rw [plus_eq, one_eq, PNat.add_coe, PNat.one_coe]; have := n.pos; omega
+    have g := spread_ok h k m (b_plus n b_one) m.pos two (by rw [product_eq, PNat.mul_coe] at c; push_cast at c ⊢; convert c using 4; norm_num [plus_eq, product_eq, one_eq, two_eq, b_ten]) a y fun q h _ => ⟨(ok q h).1, (ok q h).2 two⟩
+    exact (mul_le_mul_of_nonneg_right le (Real.exp_pos _).le).trans g
+  · rfl
+--- share_evenly BombieriVinogradovPrimes
+  intro m k n; rw [when_eq]; split_ifs with c
+  · have c := congrArg rv c
+    apply rv_inj; rw [r_max_is] at c ⊢; apply max_eq_right; have c := max_eq_right_iff.1 c
+    simp only [r_mul_is, r_exp_is, r_log_is, real_is] at c ⊢
+    obtain ⟨a, ok, le⟩ := total_share_at m n
+    have g := share_ok h k m n m.pos n.pos (by rw [product_eq, PNat.mul_coe] at c; push_cast at c ⊢; convert c using 4 <;> norm_num [plus_eq, product_eq, one_eq, two_eq]) a fun q h _ => ok q h
+    exact (mul_le_mul_of_nonneg_right le (Real.exp_pos _).le).trans g
+  · rfl

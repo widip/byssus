@@ -1,0 +1,250 @@
+# A box after a choice is a choice between two results: if c then a else b, times d, is if c then a * d else b * d.
+#
+# One theorem says it for any program, `chosen`. It follows from two laws about programs in lib/machine/laws.chyp: a choice between two
+# programs can be run, and composed. A box gets its own law by being named as a program: see the end of this file.
+# Helpers, except comp_ite, pev_ite: `byssus moves` offers the laws of this file only where a program imports it by its name.
+import lib.derived.pure.texts
+import lib.derived.machine.laws
+import lib.derived.category.products.bits
+
+# --- a choice between two values is a program, chosen by c, that takes one of them from the pair
+gen quote.chosen.first  : 0 -> 1
+gen quote.chosen.second : 0 -> 1
+def chosen.first  = fst
+def chosen.second = snd
+def chosen.by = id * quote.chosen.first * quote.chosen.second ; ite    # c -> that program
+rule run_chosen.first  : quote.chosen.first * id ; run = chosen.first
+rule run_chosen.second : quote.chosen.second * id ; run = chosen.second
+
+rewrite chosen_value : # c, a, b
+  id * cons ; chosen.by * id ; run
+  = ite by simp(+nodefs, +nobound, chosen.second_def, chosen.first_def, chosen.by_def, unpair_cons, run_chosen.first, run_ite, run_chosen.second, copy_assoc)
+
+# ------------------------------------------------------------ running a program on a choice
+# f gets the pair of d and what was chosen. That is one program, chosen by c: it takes a or b first, and then does what f does with d.
+# (Not said here: that this is the choice between running f on a and on b. That is false if f may never end on the one that is not chosen,
+# so it is only said below, for boxes that end.)
+def chosen.left  = pev ; quote.chosen.first * id ; comp
+def chosen.right = pev ; quote.chosen.second * id ; comp
+rewrite chosen : # f, d, c, a, b
+  id * id * ite ; id * cons ; run
+  = pev * ite ; run by -run_pev
+  = pev * id * cons ; id * chosen.by * id ; id * run ; run by -chosen_value
+  = pev * id * cons ; sw * id ; chosen.by * id * id ; comp * id ; run by -run_comp
+  = copy * copy * id * cons ; id * sw * id * id * id ; chosen.left * chosen.right * id * id ; sw[2, 0, 1, 3] ; ite * id ; run by simp(+nodefs, +nobound, chosen.by_def, -chosen.right_def, -chosen.left_def, ite_comp, copy_pev, copy_assoc)
+rewrite chosen_left : # f, d, both
+  chosen.left * id ; run
+  = id * id * fst ; id * cons ; run by simp(+nodefs, +nobound, chosen.left_def, chosen.first_def, run_chosen.first, run_comp, run_pev, copy_assoc)
+rewrite chosen_right : # f, d, both
+  chosen.right * id ; run
+  = id * id * snd ; id * cons ; run by simp(+nodefs, +nobound, chosen.second_def, chosen.right_def, run_comp, run_pev, run_chosen.second, copy_assoc)
+
+# --- the boxes, each on the pair of d and the choice
+def chosen.pick = id * (copy ; fst * snd) ; ite
+def chosen.then = id * (copy ; fst * snd) ; sw * id ; ite
+def chosen.else = id * (copy ; fst * snd) ; sw[1, 2, 0] ; ite
+def chosen.mul = copy ; fst * snd ; sw ; mul
+def chosen.add = copy ; fst * snd ; sw ; add
+def chosen.lt = copy ; fst * snd ; lt
+def chosen.lt_first = copy ; fst * snd ; sw ; lt
+def chosen.eq = copy ; fst * snd ; sw ; eq
+def chosen.div = copy ; fst * snd ; sw ; div
+def chosen.div_second = copy ; fst * snd ; div
+def chosen.comp = copy ; fst * snd ; comp
+def chosen.pev = copy ; fst * snd ; pev
+def chosen.pick_from = copy ; fst * snd ; sw ; chosen.pick
+def chosen.then_from = copy ; fst * snd ; sw ; chosen.then
+def chosen.else_from = copy ; fst * snd ; sw ; chosen.else
+# all of them at once, in pairs of pairs. This is the only program here that has to be known: each box is this one, and then the way to its place
+def chosen.all = copy ; (copy ; (copy ; (copy ; chosen.mul * chosen.add ; cons) * chosen.lt ; cons) * (copy ; (copy ; chosen.lt_first * chosen.eq ; cons) * chosen.div ; cons) ; cons) * (copy ; (copy ; (copy ; chosen.div_second * chosen.comp ; cons) * chosen.pev ; cons) * (copy ; (copy ; chosen.pick_from * chosen.then_from ; cons) * chosen.else_from ; cons) ; cons) ; cons
+gen quote.chosen.all : 0 -> 1
+rule run_chosen.all : quote.chosen.all * id ; run = chosen.all
+rule copy_chosen.all : quote.chosen.all ; copy = quote.chosen.all * quote.chosen.all
+rule copy_chosen.first : quote.chosen.first ; copy = quote.chosen.first * quote.chosen.first
+rule copy_chosen.second : quote.chosen.second ; copy = quote.chosen.second * quote.chosen.second
+def chosen.do.mul = quote.chosen.all * (quote.chosen.first * (quote.chosen.first * (quote.chosen.first * quote.chosen.first ; comp) ; comp) ; comp) ; comp
+def chosen.do.add = quote.chosen.all * (quote.chosen.first * (quote.chosen.first * (quote.chosen.first * quote.chosen.second ; comp) ; comp) ; comp) ; comp
+def chosen.do.lt = quote.chosen.all * (quote.chosen.first * (quote.chosen.first * quote.chosen.second ; comp) ; comp) ; comp
+def chosen.do.lt_first = quote.chosen.all * (quote.chosen.first * (quote.chosen.second * (quote.chosen.first * quote.chosen.first ; comp) ; comp) ; comp) ; comp
+def chosen.do.eq = quote.chosen.all * (quote.chosen.first * (quote.chosen.second * (quote.chosen.first * quote.chosen.second ; comp) ; comp) ; comp) ; comp
+def chosen.do.div = quote.chosen.all * (quote.chosen.first * (quote.chosen.second * quote.chosen.second ; comp) ; comp) ; comp
+def chosen.do.div_second = quote.chosen.all * (quote.chosen.second * (quote.chosen.first * (quote.chosen.first * quote.chosen.first ; comp) ; comp) ; comp) ; comp
+def chosen.do.comp = quote.chosen.all * (quote.chosen.second * (quote.chosen.first * (quote.chosen.first * quote.chosen.second ; comp) ; comp) ; comp) ; comp
+def chosen.do.pev = quote.chosen.all * (quote.chosen.second * (quote.chosen.first * quote.chosen.second ; comp) ; comp) ; comp
+def chosen.do.pick_from = quote.chosen.all * (quote.chosen.second * (quote.chosen.second * (quote.chosen.first * quote.chosen.first ; comp) ; comp) ; comp) ; comp
+def chosen.do.then_from = quote.chosen.all * (quote.chosen.second * (quote.chosen.second * (quote.chosen.first * quote.chosen.second ; comp) ; comp) ; comp) ; comp
+def chosen.do.else_from = quote.chosen.all * (quote.chosen.second * (quote.chosen.second * quote.chosen.second ; comp) ; comp) ; comp
+rewrite run_chosen.mul :
+  chosen.do.mul * id ; run
+  = chosen.mul by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.pev_def, chosen.then_def, chosen.do.mul_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_add, del_comp, run_chosen.first, del_eq, del_lt, del_pev, copy_fst, copy_assoc)
+rewrite copy_chosen.mul :
+  chosen.do.mul ; copy
+  = chosen.do.mul * chosen.do.mul by simp(+nodefs, +nobound, chosen.do.mul_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_assoc)
+rewrite run_chosen.add :
+  chosen.do.add * id ; run
+  = chosen.add by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.pev_def, chosen.then_def, chosen.do.add_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_mul, run_chosen.second, del_comp, run_chosen.first, del_eq, del_lt, del_pev, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.add :
+  chosen.do.add ; copy
+  = chosen.do.add * chosen.do.add by simp(+nodefs, +nobound, chosen.do.add_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+rewrite run_chosen.lt :
+  chosen.do.lt * id ; run
+  = chosen.lt by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.add_def, chosen.else_from_def, chosen.do.lt_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.pev_def, chosen.then_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_mul, run_chosen.second, del_add, del_comp, run_chosen.first, del_eq, del_lt, del_pev, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.lt :
+  chosen.do.lt ; copy
+  = chosen.do.lt * chosen.do.lt by simp(+nodefs, +nobound, chosen.do.lt_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+rewrite run_chosen.lt_first :
+  chosen.do.lt_first * id ; run
+  = chosen.lt_first by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.do.lt_first_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.pev_def, chosen.then_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_mul, run_chosen.second, del_add, del_comp, run_chosen.first, del_eq, del_lt, del_pev, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.lt_first :
+  chosen.do.lt_first ; copy
+  = chosen.do.lt_first * chosen.do.lt_first by simp(+nodefs, +nobound, chosen.do.lt_first_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+rewrite run_chosen.eq :
+  chosen.do.eq * id ; run
+  = chosen.eq by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.do.eq_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.pev_def, chosen.then_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_mul, run_chosen.second, del_add, del_comp, run_chosen.first, del_lt, del_pev, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.eq :
+  chosen.do.eq ; copy
+  = chosen.do.eq * chosen.do.eq by simp(+nodefs, +nobound, chosen.do.eq_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+rewrite run_chosen.div :
+  chosen.do.div * id ; run
+  = chosen.div by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.pev_def, chosen.then_def, chosen.do.div_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_mul, run_chosen.second, del_add, del_comp, run_chosen.first, del_eq, del_lt, del_pev, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.div :
+  chosen.do.div ; copy
+  = chosen.do.div * chosen.do.div by simp(+nodefs, +nobound, chosen.do.div_def, copy_chosen.first, copy_chosen.all, copy_chosen.second, copy_comp, copy_assoc)
+rewrite run_chosen.div_second :
+  chosen.do.div_second * id ; run
+  = chosen.div_second by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.do.div_second_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.pev_def, chosen.then_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_mul, run_chosen.second, del_add, del_comp, run_chosen.first, del_eq, del_lt, del_pev, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.div_second :
+  chosen.do.div_second ; copy
+  = chosen.do.div_second * chosen.do.div_second by simp(+nodefs, +nobound, chosen.do.div_second_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+rewrite run_chosen.comp :
+  chosen.do.comp * id ; run
+  = chosen.comp by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.do.comp_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.pev_def, chosen.then_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_mul, run_chosen.second, del_add, run_chosen.first, del_eq, del_lt, del_pev, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.comp :
+  chosen.do.comp ; copy
+  = chosen.do.comp * chosen.do.comp by simp(+nodefs, +nobound, chosen.do.comp_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+rewrite run_chosen.pev :
+  chosen.do.pev * id ; run
+  = chosen.pev by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.do.pev_def, chosen.pev_def, chosen.then_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_mul, run_chosen.second, del_add, del_comp, run_chosen.first, del_eq, del_lt, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.pev :
+  chosen.do.pev ; copy
+  = chosen.do.pev * chosen.do.pev by simp(+nodefs, +nobound, chosen.do.pev_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+rewrite run_chosen.pick_from : chosen.do.pick_from * id ; run
+  = copy ; fst * copy ; id * sw ; fst * snd * fst ; id * id * snd ; sw * id ; ite by simp(+nodefs, chosen.do.pick_from_def, run_comp, run_chosen.all, run_chosen.first, run_chosen.second, chosen.all_def, chosen.first_def, chosen.second_def, snd_cons, fst_cons, chosen.pick_from_def, chosen.pick_def, chosen.then_from_def, chosen.then_def, chosen.else_from_def, chosen.else_def, chosen.mul_def, chosen.add_def, chosen.lt_def, chosen.lt_first_def, chosen.eq_def, chosen.div_def, chosen.div_second_def, chosen.comp_def, chosen.pev_def, del_cons, del_ite, copy_fst, del_pev, del_fst, del_snd, del_div, del_lt, del_comp, del_eq, del_mul, del_add, copy_assoc, copy_del_l, copy_del_r)
+  = copy ; snd * copy ; id * fst * fst ; id * fst * snd ; ite by turn_copies_end_2
+  = copy ; fst * copy ; id * sw ; fst * snd * fst ; id * id * snd ; sw * id ; ite by -turn_copies_end_2
+  = chosen.pick_from by simp(+nodefs, chosen.pick_from_def, chosen.pick_def, copy_fst, copy_assoc)
+rewrite copy_chosen.pick_from :
+  chosen.do.pick_from ; copy
+  = chosen.do.pick_from * chosen.do.pick_from by simp(+nodefs, +nobound, chosen.do.pick_from_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+rewrite run_chosen.then_from :
+  chosen.do.then_from * id ; run
+  = chosen.then_from by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.first_def, chosen.pick_from_def, chosen.mul_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.do.then_from_def, chosen.pev_def, chosen.then_def, chosen.comp_def, copy_del_l, copy_del_r, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, fst_cons, del_ite, del_mul, run_chosen.second, del_add, del_comp, run_chosen.first, del_eq, del_lt, del_pev, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.then_from :
+  chosen.do.then_from ; copy
+  = chosen.do.then_from * chosen.do.then_from by simp(+nodefs, +nobound, chosen.do.then_from_def, copy_chosen.first, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+rewrite run_chosen.else_from :
+  chosen.do.else_from * id ; run
+  = chosen.else_from by simp(+nodefs, +nobound, chosen.all_def, chosen.div_second_def, chosen.eq_def, chosen.second_def, chosen.lt_first_def, chosen.pick_def, chosen.then_from_def, chosen.pick_from_def, chosen.mul_def, chosen.add_def, chosen.else_from_def, chosen.lt_def, chosen.div_def, chosen.else_def, chosen.pev_def, chosen.then_def, chosen.do.else_from_def, chosen.comp_def, copy_del_l, run_chosen.all, del_fst, del_cons, run_comp, del_div, del_snd, del_ite, del_mul, run_chosen.second, del_add, del_comp, del_eq, del_lt, del_pev, snd_cons, copy_fst, copy_assoc)
+rewrite copy_chosen.else_from :
+  chosen.do.else_from ; copy
+  = chosen.do.else_from * chosen.do.else_from by simp(+nodefs, +nobound, chosen.do.else_from_def, copy_chosen.all, copy_comp, copy_chosen.second, copy_assoc)
+
+# ------------------------------------------------------------ the law for each box
+# `chosen.x` is box x as a program: it gets the pair of d and the choice
+rewrite ite_mul : # c, a, b, d
+  ite * id ; mul
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; mul by -unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.mul * id ; run) * (id * snd ; cons ; chosen.do.mul * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.mul_def, chosen_right, chosen, -run_chosen.mul, chosen_left, run_ite, copy_chosen.mul, copy_assoc)
+  = id * id * id * copy ; id * id * sw * id ; id * mul * mul ; ite by simp(+nodefs, +nobound, chosen.mul_def, run_chosen.mul, unpair_cons, copy_assoc)
+rewrite ite_add : # c, a, b, d
+  ite * id ; add
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; add by -unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.add * id ; run) * (id * snd ; cons ; chosen.do.add * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.add_def, chosen_right, chosen, chosen_left, run_ite, -run_chosen.add, copy_chosen.add, copy_assoc)
+  = id * id * id * copy ; id * id * sw * id ; id * add * add ; ite by simp(+nodefs, +nobound, chosen.add_def, unpair_cons, run_chosen.add, copy_assoc)
+rewrite ite_less : # z, c, a, b
+  id * ite ; lt
+  = id * ite ; cons ; copy ; fst * snd ; lt by -unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.lt * id ; run) * (id * snd ; cons ; chosen.do.lt * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.lt_def, chosen_right, chosen, chosen_left, -run_chosen.lt, run_ite, copy_chosen.lt, copy_assoc)
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * lt * lt ; ite by simp(+nodefs, +nobound, chosen.lt_def, run_chosen.lt, unpair_cons, copy_assoc)
+rewrite ite_lt : # c, a, b, d
+  ite * id ; lt
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; lt by -unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.lt_first * id ; run) * (id * snd ; cons ; chosen.do.lt_first * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.lt_first_def, chosen_right, chosen, -run_chosen.lt_first, chosen_left, run_ite, copy_chosen.lt_first, copy_assoc)
+  = id * id * id * copy ; id * id * sw * id ; id * lt * lt ; ite by simp(+nodefs, +nobound, chosen.lt_first_def, unpair_cons, run_chosen.lt_first, copy_assoc)
+rewrite ite_eq : # c, a, b, d
+  ite * id ; eq
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; eq by -unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.eq * id ; run) * (id * snd ; cons ; chosen.do.eq * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.eq_def, chosen_right, chosen, chosen_left, run_ite, -run_chosen.eq, copy_chosen.eq, copy_assoc)
+  = id * id * id * copy ; id * id * sw * id ; id * eq * eq ; ite by simp(+nodefs, +nobound, chosen.eq_def, run_chosen.eq, unpair_cons, copy_assoc)
+rewrite ite_div : # c, a, b, d
+  ite * id ; div
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; div by -unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.div * id ; run) * (id * snd ; cons ; chosen.do.div * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.div_def, chosen_right, chosen, chosen_left, run_ite, -run_chosen.div, copy_chosen.div, copy_assoc)
+  = id * id * id * copy ; id * id * sw * id ; id * div * div ; ite by simp(+nodefs, +nobound, chosen.div_def, run_chosen.div, unpair_cons, copy_assoc)
+rewrite ite_div_by : # x, c, a, b
+  id * ite ; div
+  = id * ite ; cons ; copy ; fst * snd ; div by -unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.div_second * id ; run) * (id * snd ; cons ; chosen.do.div_second * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.div_second_def, chosen_right, chosen, -run_chosen.div_second, chosen_left, run_ite, copy_chosen.div_second, copy_assoc)
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * div * div ; ite by simp(+nodefs, +nobound, chosen.div_second_def, run_chosen.div_second, unpair_cons, copy_assoc)
+rewrite comp_ite : # f, c, g, h
+  id * ite ; comp
+  = id * ite ; cons ; copy ; fst * snd ; comp by -unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.comp * id ; run) * (id * snd ; cons ; chosen.do.comp * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.comp_def, chosen_right, chosen, chosen_left, run_ite, -run_chosen.comp, copy_chosen.comp, copy_assoc)
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * comp * comp ; ite by simp(+nodefs, +nobound, chosen.comp_def, run_chosen.comp, unpair_cons, copy_assoc)
+rewrite pev_ite : # f, c, a, b
+  id * ite ; pev
+  = id * ite ; cons ; copy ; fst * snd ; pev by -unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.pev * id ; run) * (id * snd ; cons ; chosen.do.pev * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.pev_def, -run_chosen.pev, chosen_right, chosen, chosen_left, run_ite, copy_chosen.pev, copy_assoc)
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * pev * pev ; ite by simp(+nodefs, +nobound, chosen.pev_def, unpair_cons, run_chosen.pev, copy_assoc)
+
+# --- a choice can also be the question of another choice: `chosen.pick` gets the pair of what that one chooses from
+rewrite ite_pick : # c, a, b, d
+  ite * id ; chosen.pick
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; chosen.pick by -unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.pick_from * id ; run) * (id * snd ; cons ; chosen.do.pick_from * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.pick_from_def, chosen_right, chosen, chosen_left, -run_chosen.pick_from, run_ite, copy_chosen.pick_from, copy_assoc)
+  = id * id * id * copy ; id * id * sw * id ; id * chosen.pick * chosen.pick ; ite by simp(+nodefs, +nobound, chosen.pick_from_def, unpair_cons, run_chosen.pick_from, copy_assoc)
+rewrite ite_ite : # c, a, b, x, y
+  ite * id * id ; ite
+  = ite * (cons ; copy ; fst * snd) ; ite by -unpair_cons
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (chosen.pick) * (chosen.pick) ; ite by simp(+nodefs, +nobound, -chosen.pick_def, ite_pick, copy_cons, copy_assoc)
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * sw[1, 2, 0] * id * id ; id * (ite) * (ite) ; ite by simp(+nodefs, +nobound, chosen.pick_def, unpair_cons, copy_assoc)
+
+# --- or what another choice, by z, gives
+rewrite ite_then : # c, a, b, d
+  ite * id ; chosen.then
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; chosen.then by -unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.then_from * id ; run) * (id * snd ; cons ; chosen.do.then_from * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.then_from_def, chosen_right, chosen, -run_chosen.then_from, chosen_left, run_ite, copy_chosen.then_from, copy_assoc)
+  = id * id * id * copy ; id * id * sw * id ; id * chosen.then * chosen.then ; ite by simp(+nodefs, +nobound, chosen.then_from_def, unpair_cons, run_chosen.then_from, copy_assoc)
+rewrite ite_in_then : # c, a, b, z, w
+  ite * id * id ; sw * id ; ite
+  = ite * (cons ; copy ; fst * snd) ; sw * id ; ite by -unpair_cons
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (chosen.then) * (chosen.then) ; ite by simp(+nodefs, +nobound, -chosen.then_def, ite_then, copy_cons, copy_assoc)
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * sw[1, 2, 0] * id * id ; id * (sw * id ; ite) * (sw * id ; ite) ; ite by simp(+nodefs, +nobound, chosen.then_def, unpair_cons, copy_assoc)
+
+# --- or in the other place
+rewrite ite_else : # c, a, b, d
+  ite * id ; chosen.else
+  = sw[3, 0, 1, 2] ; id * ite ; cons ; copy ; fst * snd ; sw ; chosen.else by -unpair_cons
+  = sw[3, 0, 1, 2] ; copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; chosen.do.else_from * id ; run) * (id * snd ; cons ; chosen.do.else_from * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.else_from_def, chosen_right, chosen, chosen_left, run_ite, -run_chosen.else_from, copy_chosen.else_from, copy_assoc)
+  = id * id * id * copy ; id * id * sw * id ; id * chosen.else * chosen.else ; ite by simp(+nodefs, +nobound, chosen.else_from_def, run_chosen.else_from, unpair_cons, copy_assoc)
+rewrite ite_in_else : # c, a, b, z, w
+  ite * id * id ; sw[1, 2, 0] ; ite
+  = ite * (cons ; copy ; fst * snd) ; sw[1, 2, 0] ; ite by -unpair_cons
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * id * cons * cons ; id * id * sw * id ; id * (chosen.else) * (chosen.else) ; ite by simp(+nodefs, +nobound, -chosen.else_def, ite_else, copy_cons, copy_assoc)
+  = id * id * id * copy * copy ; id * id * id * id * sw * id ; id * id * sw[1, 2, 0] * id * id ; id * (sw[1, 2, 0] ; ite) * (sw[1, 2, 0] ; ite) ; ite by simp(+nodefs, +nobound, chosen.else_def, unpair_cons, copy_assoc)
+
+# --- in boxes that are made of others
+rewrite ite_sub :
+  ite * id ; sub
+  = id * id * id * copy ; id * id * sw * id ; id * (id * (id * n.m1 ; mul) ; add) * (id * (id * n.m1 ; mul) ; add) ; ite by simp(+nodefs, +nobound, ite_add, sub_is_add, copy_mul, dup_n.m1, copy_assoc)
+  = id * id * id * copy ; id * id * sw * id ; id * sub * sub ; ite by simp(+nodefs, +nobound, -sub_is_add, copy_assoc)
+
+gen quote.chosen.band : 0 -> 1
+def chosen.band = copy ; fst * snd ; band
+rule run_chosen.band : quote.chosen.band * id ; run = chosen.band
+rule copy_chosen.band : quote.chosen.band ; copy = quote.chosen.band * quote.chosen.band
+rewrite ite_band : # x, c, a, b
+  id * ite ; band
+  = id * ite ; cons ; copy ; fst * snd ; band by -unpair_cons
+  = copy * id * cons ; id * id * id * copy ; sw[2, 0, 3, 1, 4] ; id * (id * fst ; cons ; quote.chosen.band * id ; run) * (id * snd ; cons ; quote.chosen.band * id ; run) ; ite by simp(+nodefs, +nobound, -chosen.band_def, chosen_right, -run_chosen.band, chosen, chosen_left, run_ite, copy_chosen.band, copy_assoc)
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * band * band ; ite by simp(+nodefs, +nobound, chosen.band_def, run_chosen.band, unpair_cons, copy_assoc)

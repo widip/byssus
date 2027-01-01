@@ -1,0 +1,187 @@
+import polynomials.sequences.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.earlier : earlier ; copy = earlier * earlier
+rule drop.earlier : earlier ; del = id0
+rule dup.rounds : rounds ; copy = copy ; rounds * rounds
+rule drop.rounds : rounds ; del = del
+rule dup.at : at ; copy = copy * copy ; sw[0, 2, 1, 3] ; at * at
+rule drop.at : at ; del = del * del
+rule dup.does : does ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; does * does
+rule drop.does : does ; del = del * del * del
+rule dup.loops : loops ; copy = copy * copy ; sw[0, 2, 1, 3] ; loops * loops
+rule drop.loops : loops ; del = del * del
+rule dup.loop : loop ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; loop * loop
+rule drop.loop : loop ; del = del * del * del
+rule dup.goes : goes ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; goes * goes
+rule drop.goes : goes ; del = del * del * del
+rule dup.whole.of : whole.of ; copy = copy ; whole.of * whole.of
+rule drop.whole.of : whole.of ; del = del
+rule dup.flat : flat ; copy = copy ; flat * flat
+rule drop.flat : flat ; del = del
+rule dup.later : later ; copy = copy ; later * later
+rule drop.later : later ; del = del
+rule dup.past : past ; copy = copy * copy ; sw[0, 2, 1, 3] ; past * past
+rule drop.past : past ; del = del * del
+rule dup.fed : fed ; copy = copy * copy ; sw[0, 2, 1, 3] ; fed * fed
+rule drop.fed : fed ; del = del * del
+rule dup.one.less : one.less ; copy = one.less * one.less
+rule drop.one.less : one.less ; del = id0
+rule dup.going.back : going.back ; copy = going.back * going.back
+rule drop.going.back : going.back ; del = id0
+rule dup.back : back ; copy = copy * copy ; sw[0, 2, 1, 3] ; back * back
+rule drop.back : back ; del = del * del
+rule dup.breaks : breaks ; copy = copy * copy ; sw[0, 2, 1, 3] ; breaks * breaks
+rule drop.breaks : breaks ; del = del * del
+
+# value(earlier, x) = tidy(number, before(x))
+rule value_earlier : earlier * id ; value
+  = number * before ; tidy
+
+# answer(rounds(g), r, w) = does(g, r, before(w))
+rule answer_rounds : rounds * id * id ; answer
+  = id * id * before ; does
+
+# does(fed(g, f), z, w) = answer(g, z, at(f, w))
+rule does_fed : fed * id * id ; does
+  = id * sw * id ; id * id * at ; answer
+
+# before(next(n)) = n
+rule before_next : next ; before
+  = id
+
+# tidy(number, node(number, u)) = node(number, tagged(is.left(u), absent, tidy(number, part(u))))
+rule tidy_put : number * number * id ; id * node ; tidy
+  = number * copy * absent * number ; id * id * sw * id ; id * is.left * id * part * id ; id * id * id * sw ; id * id * id * tidy ; id * tagged ; node
+
+# tidy(number, none) = none
+rule tidy_none : number * none ; tidy
+  = none
+
+# tidy(number, next(n)) = next(tidy(number, n))
+rule tidy_next : number * next ; tidy
+  = number * id ; tidy ; next
+
+# tidy(number, x) = choice(is.none(x), none, next(tidy(number, before(x))))
+rule tidy_is : number * id ; tidy
+  = none * number * copy ; id * sw * id ; id * is.none * id * before ; sw * id * id ; id * id * tidy ; id * id * next ; choice
+
+# tidy(number, tidy(number, x)) = tidy(number, x)
+rule tidy_twice : number * number * id ; id * tidy ; tidy
+  = number * id ; tidy
+
+# at(f, tidy(number, x)) = at(f, x)
+rule at_tidy : id * number * id ; id * tidy ; at
+  = at
+
+# at(f, x) = choice(is.none(x), at(f, none), at(f, next(before(x))))
+rule at_open : at
+  = none * copy * copy ; sw * sw * id ; at * is.none * id * before ; id * id * id * next ; sw * id * id ; id * id * at ; choice
+
+# value(whole.of(f), x) = at(f, x)
+rule whole_at : whole.of * id ; value
+  = at
+
+# loop(g, s, n) = value(counted(s, rounds(g)), tidy(number, n))
+rule loop_row : loop
+  = sw * id ; id * rounds * number * id ; counted * tidy ; value
+
+# at(loops(x, y), z) = loop(x, y, z)
+rule at_loops : loops * id ; at
+  = loop
+
+# loop(x, y, none) = y
+rule loop_none : id * id * none ; loop
+  = del * id
+
+# loop(x, y, next(z)) = does(x, loop(x, y, z), z)
+rule loop_next : id * id * next ; loop
+  = copy * id * copy ; id * loop * id ; does
+
+# loop(x, y, tidy(number, z)) = loop(x, y, z)
+rule loop_tidy : id * id * number * id ; id * id * tidy ; loop
+  = loop
+
+# obeys(number, cases(gives(at(y, none)), rounds(x)), whole.of(y), w) = choice(is.none(w), holds, goes(x, y, before(w)))
+rule goes_open : number * none * copy * rounds * id ; id * sw * sw * id ; id * at * id * whole.of * id ; id * gives * id * id * id ; id * cases * id * id ; obeys
+  = sw * id ; holds * id * id * copy ; id * sw[2, 0, 1] * id ; id * is.none * id * id * before ; sw * id * id * id ; id * id * goes ; choice
+
+# choice(choice(c, holds, g), q, holds) = choice(c, q, choice(g, q, holds))
+rule behind : id * holds * id * holds * id ; id * id * id * sw ; choice * id * id ; choice
+  = id * id * copy * holds ; id * sw * id * id ; id * id * choice ; choice
+
+# choice(g, choice(c, q, choice(g, q, holds)), holds) = choice(g, q, holds)
+rule from_there : copy * id * holds * copy * holds ; id * sw[1, 3, 0, 4, 2] * id ; id * id * id * choice * id ; id * choice * id ; choice
+  = id * del * holds * id ; id * sw ; choice
+
+# choice(is.none(asked(number, cases(gives(at(y, none)), rounds(x)), whole.of(y))), alike(at(y, z), loop(x, at(y, none), z)), choice(goes(x, y, breaks(x, y)), alike(at(y, z), loop(x, at(y, none), z)), holds)) = holds
+rule loop_there_open : number * none * none * holds * copy * none * copy * copy ; id * sw[3, 0, 1, 2] * sw[1, 2, 0] * sw * id ; id * at * id * id * id * rounds * copy * id * copy * copy ; id * id * id * sw[3, 2, 0, 1] * id * id * id * id * id * id ; id * gives * id * whole.of * id * id * id * copy * id * id * copy * id * copy ; id * id * sw[2, 1, 3, 0] * id * id * sw * id * id * sw * id * id ; id * cases * id * id * id * id * at * copy * id * id * id * copy * id * id ; id * id * id * id * sw[2, 3, 0, 1] * sw * sw * id * sw * id ; asked * id * id * at * id * id * copy * id * id * id * id * id * id ; id * id * id * sw[3, 2, 0, 5, 1, 6, 7, 4] * id * id * id ; is.none * id * id * id * loop * id * id * id * copy * id * id * id ; id * id * id * sw * sw[1, 2, 3, 0] * id * id * id * id ; id * id * alike * id * id * breaks * id * copy * id * id * id ; id * id * id * sw * id * sw[1, 3, 2, 0] * id * id ; id * id * id * goes * at * at * id * id ; id * sw * id * id * sw * id ; id * id * id * id * id * loop ; id * id * sw * id * id ; id * id * id * id * alike ; id * id * id * sw ; id * id * choice ; choice
+  = holds * del * del * del
+
+# choice(goes(x, y, breaks(x, y)), alike(at(y, z), loop(x, at(y, none), z)), holds) = holds
+rule loop_there : copy * none * holds * copy * copy ; id * sw[3, 0, 1, 2] * id * id * id ; id * id * copy * id * id * copy * id * id ; id * id * id * sw[3, 0, 1, 4, 2] * id * id ; id * id * breaks * id * id * copy * id * id * id ; id * id * id * id * sw[1, 4, 2, 0, 3] * id ; goes * id * at * at * id * id ; id * sw * id * sw ; id * id * loop * id ; id * alike * id ; choice
+  = holds * del * del * del
+
+# choice(c, choice(q, x, y), y) = choice(c, choice(choice(c, q, holds), x, y), y)
+rule known_then : id * id * id * copy ; id * choice * id ; choice
+  = copy * id * holds * id * copy ; id * choice * id * id * id ; id * choice * id ; choice
+
+# choice(goes(x, y, breaks(x, y)), loops(x, at(y, none)), y) = y
+rule only_loop : copy * none * copy ; id * sw[2, 0, 1] * id ; id * id * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * breaks * id * id * copy ; id * id * id * id * sw * id ; goes * id * at * id ; id * loops * id ; choice
+  = del * id
+
+# at(flat(x), y) = x
+rule at_flat : flat * id ; at
+  = id * del
+
+# at(later(x), y) = at(x, next(y))
+rule at_later : later * id ; at
+  = id * next ; at
+
+# obeys(data(number), cases(gives(n), nexts), composed(tidier(data(number)), rec(data(number), cases(gives(n), nexts))), w) = holds
+rule plus_obeys : number * nexts * number * number * copy * nexts * id ; id * id * sw[2, 0, 1] * sw * id ; data * id * gives * data * data * id * gives * id ; id * sw * id * id * sw * id ; id * cases * tidier * id * cases * id ; id * id * id * rec * id ; id * id * composed * id ; obeys
+  = holds * del * del
+
+# plus(n, tidy(number, x)) = plus(n, x)
+rule plus_tidy : id * number * id ; id * tidy ; plus
+  = plus
+
+# at(past(x, y), z) = at(x, plus(y, z))
+rule at_past : past * id ; at
+  = id * plus ; at
+
+# choice(goes(x, h, breaks(x, h)), loop(x, at(h, none), n), at(h, n)) = at(h, n)
+rule loop_is : copy * none * copy * copy ; id * sw[2, 0, 1] * id * id * id ; id * id * copy * id * copy * id * id ; id * id * id * sw[2, 0, 1] * id * id * id ; id * id * breaks * id * id * copy * id * id ; id * id * id * id * sw * sw * id ; goes * id * at * id * at ; id * loop * id ; choice
+  = del * at
+
+# value(one.less, x) = before(x)
+rule value_less : one.less * id ; value
+  = before
+
+# answer(going.back, r, w) = before(r)
+rule answer_back : going.back * id * id ; answer
+  = before * del
+
+# at(back(x, n), z) = at(x, value(counted(before(n), going.back), tidy(number, z)))
+rule back_at : back * id ; at
+  = id * before * going.back * number * id ; id * counted * tidy ; id * value ; at
+
+# fuses(number, cases(gives(n), going.back), one.less, cases(gives(before(n)), going.back), w) = holds
+rule less_fuses : number * going.back * one.less * copy * going.back * id ; id * id * sw * sw * id ; id * id * gives * id * id * before * id ; id * sw * id * sw * id ; id * cases * id * gives * id * id ; id * id * id * cases * id ; fuses
+  = holds * del * del
+
+# before(value(counted(n, going.back), i)) = value(counted(before(n), going.back), i)
+rule less_back : id * going.back * id ; counted * id ; value ; before
+  = before * going.back * id ; counted * id ; value
+
+# at(back(x, next(y)), none) = at(x, y)
+rule back_first : id * next * none ; back * id ; at
+  = at
+
+# at(later(back(x, next(y))), z) = at(back(x, y), z)
+rule back_there : id * next * id ; back * id ; later * id ; at
+  = back * id ; at
+
+# later(back(x, next(y))) = back(x, y)
+rule back_later : id * next ; back ; later
+  = back

@@ -1,4 +1,4 @@
-# Limits of sequences of real numbers (mathlib: Filter.Tendsto with Filter.atTop, in Mathlib/Order/Filter, and Metric.tendsto_atTop, which has our form of it).
+# Limits of sequences of real numbers (mathlib: Filter.Tendsto with Filter.atTop, in Mathlib/Order/Filter/Defs.lean, and Metric.tendsto_atTop, which has our form of it).
 #
 # A sequence is a value F, and at(F, n) is its real number at n = 1, 2, 3 ... "F goes to L" means: for every z there is a place from which on F is within exp(z) of L. exp(z) is any number above 0.
 # "For every" and "there is" are boxes, as elsewhere here:
@@ -7,22 +7,21 @@
 #   far.after(F, L, z, n)    a k such that F at n + k is not that close, if there is one, and any k if not. So to know that n is such a place, it is enough to look there (some_place)
 #   worst.size(F, L)         a z for which there is no place, if there is one
 #   limit.fails(F, L) = 0    so this says that F goes to L. It is one equation, without "for every" (all_places)
-#   settling(F)              any sequence that has a limit, lim(F): F itself if it has one, and the sequence 0, 0, 0 ... if not
+#   lim(F)                   a number that F goes to, if there is one, and any number if not (has_limit)
 #   made(F, L)               any sequence that goes to L: F itself if it does, and L, L, L ... if not
+#   settling(F)              any sequence that has a limit: F itself if it has one, and lim(F), lim(F) ... if not. So its limit is lim(F) always
 # To prove that F goes to L, prove miss(F, L, z, n + k) = 0 for some n that may depend on z. Then misses.from, limit.fails, and lim(F) = L follow (one_limit): see over_near to over_lim for 1/n.
-# no_gap says that a number above 0 is more than its e-th part, and above(X) is one of the numbers 1, 2, 3 ... that is at least X (Archimedes; mathlib: exists_nat_ge).
-# fails_when and lim_when say that a function of a choice is a choice of its values (granted/function_of_choice).
+# The first three laws say that such choices can be made, and the others say what three boxes do. That a sequence has one limit only, and all the rest, is proved.
 import numbers.reals.given
 import numbers.induction.given
-gen settling : 1 -> 1
-gen lim : 1 -> 1
+import granted.archimedes
+rule dup.lim : lim ; copy = copy ; lim * lim
+rule drop.lim : lim ; del = del
 gen close.from : 3 -> 1
 gen far.after : 4 -> 1
 gen worst.size : 2 -> 1
-gen above : 1 -> 1
 gen seq.add : 2 -> 1
 gen seq.same : 1 -> 1
-gen seq.neg : 1 -> 1
 gen one.over : 0 -> 1
 # abs(x) = r.max(x, r.neg(x))
 def abs = copy ; id * r.neg ; r.max
@@ -34,55 +33,37 @@ def miss = id * sw[2, 0, 1] ; at * id * copy ; dist * r.exp * r.exp ; r.max * r.
 def misses.from = copy * copy * copy ; id * sw * id * id * id ; id * id * copy * copy * id * copy ; id * id * id * sw[1, 4, 0, 3, 2] * id ; id * id * close.from * copy * id * copy * copy ; id * id * sw * sw[1, 2, 4, 0, 3] * id ; id * id * id * id * id * id * id * close.from ; id * id * sw[2, 1, 0] * id * id * id ; id * id * id * id * far.after ; id * id * id * plus ; miss
 # limit.fails(f, l) = misses.from(f, l, worst.size(f, l))
 def limit.fails = copy * copy ; id * sw * id ; id * id * worst.size ; misses.from
+# made(f, l) = when(limit.fails(f, l), r.0, f, seq.same(l))
+def made = copy * r.0 * copy ; id * sw[2, 1, 0] * id ; limit.fails * id * id * seq.same ; when
+# settling(f) = made(f, lim(f))
+def settling = copy ; id * lim ; made
 # when(miss(f, l, z, plus(n, far.after(f, l, z, n))), r.0, misses.from(f, l, z), r.0) = r.0
 rule some_place : r.0 * r.0 * copy * copy * copy * copy ; id * sw * sw[1, 3, 0, 2] * sw[2, 0, 1] ; id * id * id * id * id * copy * copy * id * copy * id ; id * id * sw * id * id * sw[1, 4, 3, 6, 0, 2, 5] ; id * id * id * id * id * far.after * id * misses.from ; id * id * id * sw * sw * id ; id * id * id * id * id * plus * id ; id * id * id * id * sw[1, 2, 0] ; id * miss * id * id ; sw * id * id ; when = r.0 * del * del * del * del
 # when(limit.fails(f, l), r.0, miss(f, l, z, plus(close.from(f, l, z), k)), r.0) = r.0
 rule all_places : r.0 * copy * r.0 * copy * copy * id ; id * id * sw[2, 1, 0] * id * id * id * id ; id * limit.fails * id * copy * copy * id * id * id ; sw * id * id * sw[1, 3, 0, 2] * id * id ; id * id * id * id * id * id * close.from * id ; id * id * id * id * id * id * plus ; id * id * id * miss ; id * id * sw ; when = r.0 * del * del * del * del
-# when(limit.fails(f, l), r.0, settling(f), f) = f
-rule settles : r.0 * copy * id ; id * id * sw ; id * limit.fails * copy ; sw * id * id ; id * id * settling * id ; when = id * del
-# limit.fails(settling(f), lim(f)) = r.0
-rule has_limit : copy ; settling * lim ; limit.fails = r.0 * del
-# when(r.max(r.max(r.0, x), r.exp(r.add(r.log(r.max(r.0, x)), r.neg(r.1)))), r.exp(r.add(r.log(r.max(r.0, x)), r.neg(r.1))), r.max(r.0, x), r.0) = r.0
-rule no_gap : r.1 * r.0 * r.0 * r.0 * r.1 * copy * r.0 * r.0 ; id * id * id * sw[2, 0, 1] * sw * id ; r.neg * id * r.max * id * r.neg * id * copy * id ; id * sw * sw[3, 0, 1, 2] * id * id ; id * id * r.max * id * id * id * copy * id ; sw * id * id * sw[2, 0, 1] * id * id ; id * id * r.log * r.max * id * r.max * id ; id * sw * id * id * id * id ; id * r.add * r.log * id * id * id ; id * r.exp * r.add * id * id ; r.max * r.exp * id * id ; when = r.0 * del
-# r.max(x, real(above(x))) = real(above(x))
-rule above_is : copy ; id * above ; id * real ; r.max = above ; real
-# limit.fails(when(x, y, f, g), l) = when(x, y, limit.fails(f, l), limit.fails(g, l))
-rule fails_when : when * id ; limit.fails = id * id * id * id * copy ; id * id * id * sw * id ; id * id * limit.fails * limit.fails ; when
-# lim(when(x, y, f, g)) = when(x, y, lim(f), lim(g))
-rule lim_when : when ; lim = id * id * lim * lim ; when
+# when(limit.fails(f, l), r.0, limit.fails(f, lim(f)), r.0) = r.0
+rule has_limit : r.0 * copy * r.0 * id ; id * sw * sw ; id * copy * limit.fails * id ; id * id * sw * id ; id * id * id * lim * id ; id * sw * id * id ; id * id * limit.fails * id ; sw * id * id ; when = r.0 * del * del
 # at(seq.add(f, g), n) = r.add(at(f, n), at(g, n))
 rule at_add : seq.add * id ; at = id * id * copy ; id * sw * id ; at * at ; r.add
 # at(seq.same(x), n) = x
 rule at_same : seq.same * id ; at = id * del
 # at(one.over, n) = r.inv(real(n))
 rule at_over : one.over * id ; at = real ; r.inv
-# at(seq.neg(f), n) = r.neg(at(f, n))
-rule at_neg : seq.neg * id ; at = at ; r.neg
 # half.size(z) = r.add(z, r.neg(r.log(real(plus(one, one)))))
 def half.size = id * one * one ; id * plus ; id * real ; id * r.log ; id * r.neg ; r.add
-# made(f, l) = when(limit.fails(f, l), r.0, f, seq.same(l))
-def made = copy * r.0 * copy ; id * sw[2, 1, 0] * id ; limit.fails * id * id * seq.same ; when
 # sum.from(f, g, z) = plus(close.from(settling(f), lim(f), half.size(z)), close.from(settling(g), lim(g), half.size(z)))
 def sum.from = copy * copy * copy ; id * id * id * sw * id ; settling * lim * settling * half.size * lim * half.size ; id * id * sw * id * id ; close.from * close.from ; plus
 
 # ------------------------------------------------------------ values can be copied and erased
-rule dup.settling : settling ; copy = copy ; settling * settling
-rule drop.settling : settling ; del = del
-rule dup.lim : lim ; copy = copy ; lim * lim
-rule drop.lim : lim ; del = del
 rule dup.close.from : close.from ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; close.from * close.from
 rule drop.close.from : close.from ; del = del * del * del
 rule dup.far.after : far.after ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; far.after * far.after
 rule drop.far.after : far.after ; del = del * del * del * del
 rule dup.worst.size : worst.size ; copy = copy * copy ; sw[0, 2, 1, 3] ; worst.size * worst.size
 rule drop.worst.size : worst.size ; del = del * del
-rule dup.above : above ; copy = copy ; above * above
-rule drop.above : above ; del = del
 rule dup.seq.add : seq.add ; copy = copy * copy ; sw[0, 2, 1, 3] ; seq.add * seq.add
 rule drop.seq.add : seq.add ; del = del * del
 rule dup.seq.same : seq.same ; copy = copy ; seq.same * seq.same
 rule drop.seq.same : seq.same ; del = del
-rule dup.seq.neg : seq.neg ; copy = copy ; seq.neg * seq.neg
-rule drop.seq.neg : seq.neg ; del = del
 rule dup.one.over : one.over ; copy = one.over * one.over
 rule drop.one.over : one.over ; del = id0

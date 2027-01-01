@@ -42,6 +42,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `core/operations` | any operation, commutative or not, with a unit, with inverses: semigroups, monoids and groups | 43 |
 | `core/maps` | maps that take one operation into another. Between groups they keep the unit and inverses | 33 |
 | `core/rings` | any sum and product that go together, and rings. If X X = X for all X, the product is commutative (Stone) | 169 |
+| `core/modules` | modules over any ring with a one, submodules, maps of modules and their kernels; that vectors add in any order follows from the other laws | 321 |
 | `core/lattices` | any lattice, and the same one read from above, so what holds of joins holds of meets. One distributive law gives the other | 51 |
 | `logic/boolean` | "and", "or", "not", from Huntington's axioms | 116 |
 | `logic/copies` | copies whose ends are turned: they put the copies of any wires in another order in two steps. Only proofs use them | 4 |
@@ -86,7 +87,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `computer/own_text` | the evaluator of clauses as a list of eleven clauses: each of them says what it should, within a count, and nothing false | 246 |
 | `computer/evaluator` | so the evaluator, run on its own text, does what it does, and it takes at most a fixed factor longer than the clauses that it runs, one for each program | 224 |
 | `computer/composition` | two programs of clauses, one after the other: the answers of the second for the answers of the first, and no others | 39 |
-| `computer/halting`, `computer/rice` | no program tells which programs end, and none that always answers tells what programs do. One proof for programs and for clauses | 35 |
+| `computer/halting`, `computer/rice` | no program tells which programs end, and none that always answers tells what programs do. One proof for programs and for clauses | 22 |
 | `computer/time` | programs that run in polynomial time, one after the other, do so too. One proof for programs and for clauses, where a run may have many answers | 39 |
 | `computer/overhead` | what two programs of clauses take, one after the other, with the evaluator run by itself: a sum of multiples of the two times, as `computer/time` asks | 89 |
 | `computer/traces` | so the law of `computer/time` about two programs holds for clauses: a trace is an answer, with the time of its quickest derivation | 226 |
@@ -130,7 +131,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `arrays/jagged` | rows of any lengths in one long row, at any depth: D loops one inside the other give what one flat loop gives, for any operation with a unit | 66 |
 | `arrays/loops` | loops with any program in them. A loop in a loop over rows of any lengths is one loop that keeps nothing of the rows, and with one operation that has a unit it is one flat loop | 28 |
 | `matrices/strassen` | Strassen, 1969: two 2×2 matrices with 7 products, also when the entries are matrices | 114 |
-| `mersenne/trial_P`, `mersenne/lucas_P` | 2^P - 1 is prime: for P = 3, 7 and 13 by trying every divisor, and for the same and 127 with one granted theorem | 677 |
+| `mersenne/trial_P`, `mersenne/lucas_P` | 2^P - 1 is prime: for P = 3, 7 and 13 by trying every divisor, and for the same and 127 with one granted theorem | 134 |
 | `numbers/divisors` | "divides", gcd and lcm for 1, 2, 3 ... Their laws are granted, by the exponents of primes (`granted/exponents`) | 3 |
 | `numbers/primes` | Euclid's lemma for primes, two primes are apart or the same, and for any number there is a prime that doesn't divide it | 101 |
 | `numbers/induction` | induction over 1, 2, 3 ... for any function, as two equations | 26 |
@@ -148,14 +149,17 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `primes/rsa` | RSA: for two different primes p and q, and e d = 1 modulo totient(p q), (x^e)^d is x modulo p q, for every x | 97 |
 | `primes/goldbach` | Goldbach's conjecture as far as it goes without assuming it: if three primes add up to an even number, two of them add up to 2 less (Euler, 1742); and for two primes with sum 2 (m + 1), the totients add up to 2 m | 236 |
 | `primes/ternary` | the ternary Goldbach theorem, every odd number above 5 is the sum of three primes, from the parts of its proof: large numbers (Helfgott, given Platt's check), Platt's check of zeros, a ladder of primes, and two primes up to 4 * 10^18. The conjecture about two primes is not used | 60 |
+| `primes/ternary_grh` | the same from the generalized Riemann hypothesis, the way of 1997: if it holds, every odd number above 5 is the sum of three primes. The hypothesis is a condition of the theorem, not an assumption | 68 |
+| `primes/in_classes` | the primes up to n by their remainder modulo q: the classes add up to all primes, and beyond q only classes without a factor in common with q have any. Von Mangoldt's function, and what the theorem of Bombieri and Vinogradov adds up | 317 |
+| `primes/class_bounds` | what the known bounds say of one class: at most so many primes (Brun and Titchmarsh), at least one below 50 q^2 + 2 for q up to 1200, and li(n) / phi(q) up to a known error if the generalized Riemann hypothesis holds | 118 |
 | `primes/sums_of_primes` | from it: every even number from 10 on is the sum of four primes, and every even number from 4 on is the sum of the totients of three primes; and what the computation up to 4 * 10^18 and Chen's theorem give | 70 |
 | `primes/smallest_factor` | the smallest prime factor: if three primes or more make up x, the cube of the smallest is at most x | 165 |
 | `primes/chen_kinds` | for a prime j, the kinds of numbers n - j in Chen's count, and that there are no others | 332 |
 | `primes/chen_count` | Chen's weighted count as an equation, by induction: twice the numbers without small prime factors are those with a middle prime, three large ones, and the rare ones, and twice the good ones | 133 |
 | `primes/chen_found` | if the first count is large enough, a prime and a product of at most two primes with sum n, by name | 370 |
 | `primes/chen_weights` | the same for 2 x, in the form that Chen's theorem needs | 16 |
-| `primes/logarithms` | the logarithm of the product of the primes up to n, and that it is at most n log 4 (Chebyshev) | 7 |
 | `primes/chen` | Chen's theorem, every large enough even number is a prime and a product of at most two primes: his weighted count, which is proved here, and three bounds from the linear sieve | 169 |
+| `primes/logarithms` | the logarithm of the product of the primes up to n, and that it is at most n log 4 (Chebyshev) | 7 |
 | `primes/goldbach_follows` | Goldbach's conjecture from the computation up to 4 * 10^18 and from the part above it, which is **only believed**; and what follows: each number above 5 is the sum of three primes, and each even number is the sum of two totients of primes | 54 |
 | `primes/goldbach_back` | the other direction (Euler, 1742): from three primes with an even sum, two primes with 2 less. So Goldbach's conjecture says the same as: every even number above 4 is the sum of three primes | 17 |
 | `primes/three_primes` | every number above 5 is the sum of three primes. The odd half is the ternary theorem; the even half rests on Goldbach's conjecture, **only believed** above 4 * 10^18 | 52 |
@@ -179,8 +183,12 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `numbers/sizes` | numbers cut to N bits, for any N, with a sign and without. Two's complement is a definition here, and its laws are theorems about remainders | 127 |
 | `numbers/division` | three laws about remainders, from known theorems about whole numbers | 23 |
 | `numbers/reals` | the real numbers, with fractions, exp and log. That they exist is granted, and their laws as a field come from `core/fields` | 180 |
-| `numbers/limits` | limits of sequences of real numbers, as one equation: a sequence has one limit only, the limit of a sum is the sum of the limits, and 1/n goes to 0 | 421 |
-| `numbers/limits_of_products` | the limit of a product is the product of the limits | 370 |
+| `numbers/limits` | limits of sequences of real numbers, as one equation: a sequence has one limit only, the limit of a sum is the sum of the limits, and 1/n goes to 0 | 527 |
+| `numbers/limits_of_products` | the limit of a product is the product of the limits | 374 |
+| `numbers/series` | sums of series of real numbers, as limits: each limit gives a sum, and 1/(1 2) + 1/(2 3) + 1/(3 4) + ... is 1 | 336 |
+| `numbers/series_of_squares` | 1/4 + 1/9 + 1/16 + ... has a sum, and it is at most 1 | 215 |
+| `numbers/finite_sums` | finite sums F(1) + ... + F(n): split in two, equal or smaller term by term, sizes and distances, and terms left out by a condition | 453 |
+| `numbers/finite_products` | the same for products of real numbers, and the product of exp(F(n)) is exp of the sum | 375 |
 | `numbers/digits` | the rule from school: a number and the sum of its digits leave the same rest divided by 3 or 9. For any number of digits, in any base b, and any d that divides b - 1 | 119 |
 | `numbers/cuts` | 175 rules of byssus about numbers cut to 8, 16, 32 and 64 bits, from `numbers/sizes` and four laws about "and" of bits, from which "or" and "exclusive or" are defined | 531 |
 | `lenses/processor` | memory, registers and arrays of byssus are lenses: 50 of its rules follow | 173 |
@@ -193,6 +201,30 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `worlds/printing` | what was printed only grows at its end, and what was there before changes nothing | 19 |
 | `worlds/files` | saving and loading, if files are lenses that give back what was put | 27 |
 | `worlds/talk` | a program and the world in turns: a small world that a larger one imitates can stand for it | 8 |
+| `logic/choices` | choices behind choices, for proofs where a condition is known further out | 25 |
+| `polynomials/shapes` | what a value is made of, as a polynomial: 1 + X, 1 + A x X, A + X x X. One grammar for the shapes, doing a function at every place, and asking a claim at every place | 441 |
+| `polynomials/data` | one induction and one recursion for data of any shape. A function after a recursion is one recursion, two recursions are one, and a step that sees the whole value needs no recursion of its own | 177 |
+| `polynomials/operations` | putting a couple together with an operation, as a function | 6 |
+| `polynomials/lists` | lists: append, folds with any operation, doing a function to every item | 152 |
+| `algebra/lists` | lists as loops: folds from both ends, turning round, keeping some items, counting, and what one text does to another. One law is assumed: the start of a recursion may come in with its input | 410 |
+| `polynomials/numbers` | whole numbers as data: adding, and doing something in N rounds | 80 |
+| `polynomials/sequences` | sequences, and loops with any program in them, as a case of numbers; their induction is a theorem | 156 |
+| `polynomials/trees` | trees: a fold in the order of the forks is the fold of the list of leaves, and with a commutative operation the mirrored tree gives the same | 99 |
+| `polynomials/maps` | maps between polynomials: lenses are some of them. Machines side by side run as each alone, and a machine that imitates another in each step does in every run | 123 |
+| `polynomials/wired` | machines wired together: what one shows is the input of the next, feedback, and a wired pair does what the first does alone and then the second on what it showed. Machines that agree step by step give the same answers | 96 |
+| `polynomials/anything` | "for every value" and "there is a value" as values, so that an induction on a number can speak of every list at once. One law, Hilbert's epsilon | 46 |
+| `polynomials/texts` | what comes of running any program of byssus, also one that never ends, on the texts and pairs of `core/programs` | 32 |
+| `algebra/programs` | byssus's own `list.turn`, `join`, `size`, `map`, `keep`, `fold`, `each`, `add`, `skip`, `at` and `take`, made from `list.chyp` by `tools/texts.py`: they end on every list and give what the folds of `algebra/lists` give. What `take` gives and what `skip` leaves are the whole list | 861 |
+| `algebra/terms` | byssus's programs that go down a term, `term.count`, `least`, `look`, `apply`, `occurs`, `lower` and `fresh`, made from `unify.chyp` by `tools/texts.py`: they end on every term and give a fold of the tree. With two theorems for any program of that form | 345 |
+| `algebra/merging` | byssus's own `list.merge`, made from `list.chyp` by `tools/texts.py`: for any program that says which item comes first and always ends, it ends on any two lists, and no item is lost or doubled | 574 |
+| `algebra/halves` | a whole number in two halves, and taking away | 143 |
+| `algebra/every` | induction for a claim about a number, or a list, and any value at once. Nothing is assumed | 251 |
+| `algebra/order` | lists in order, for any relation: `list.merge` keeps them in order, and if the relation goes through (is transitive), each item may stand before every later one | 800 |
+| `algebra/sorting` | byssus's own `list.sort`, made from `list.chyp` by `tools/texts.py`: for any program that says which item comes first and always ends, it ends on every list, no item is lost or doubled, and the result is in order. One induction on halves gives all three | 932 |
+| `algebra/powers` | byssus's `power` (`examples/basics/power.chyp`), by repeated squaring: on every whole number N and any X it ends and gives X multiplied N times. All that is asked of multiplying is that it is associative | 372 |
+| `categories/initial` | folds in any category: the only arrow from an initial algebra. Lambek's lemma | 185 |
+| `categories/variable` | C[x]: an arrow with a variable is an arrow without it after the pair of x and its input, so no program needs a name for its input | 77 |
+| `categories/names` | programs with any number of names are programs without: reading names in an environment is one arrow after it. Terms put for names, and that there is only one way to put a value for x | 177 |
 | `computability/truths`, `computability/halting`, `computability/rice` | no program tells which programs end (Turing), nor any other thing about what programs do (Rice) | 130 |
 | `computability/substitutions` | a program for substitutions does what composing them does | 134 |
 | `categories/terms`, `categories/arrows`, `categories/terms_are_arrows`, `categories/arrows_are_terms`, `categories/there_and_back_terms`, `categories/there_and_back_arrows` | see Categories below | 224 |
@@ -344,7 +376,8 @@ overlap, and is not proved here.
 ## Worlds
 
 A program that reads and writes hands on the world: a wire with its memory, what it printed, and all else that it can change. `worlds/` is about such a wire. A
-step is a program from (state, input) to (next state, output), and what is said holds for all steps at once, because a step is a wire too:
+step is a program from (state, input) to (next state, output), and what is said holds for all steps at once, because a step is a wire too. It is a function in the sense of
+`polynomials/shapes`, from a couple to a couple, and a lens is a map between polynomials: two functions, what is read and what is put. So what `through`, `look`, `say` and the others do is proved, and not assumed:
 
 - **A step on a part** is a step on the whole: `through(L, P)`, for any lens L. Going in and out between two steps changes nothing (`through_after`).
 - **Two parts that are apart** (`steps_turn`, `others_stay`, `others_unseen`): the steps can change order, and neither changes what the other one has.
@@ -354,8 +387,33 @@ step is a program from (state, input) to (next state, output), and what is said 
 What it doesn't prove is that Linux keeps `worlds/files`: that a file gives back what was saved there, that two names are two files, and that nobody else writes to it. For a function of
 a C library one assumption is enough, that it is a step through one part: the rest is `worlds/apart`, which asks nothing about what the function does there.
 
-Every step has an answer here, so a program that never ends is no step (`drop.do`). `tests/test_worlds.py` tries the axioms and theorems on random Python functions with
+Every step has an answer here, so a program that never ends is no step (`drop.value`). `tests/test_worlds.py` tries the axioms and theorems on random Python functions with
 states of three kinds, and shows that the laws of `worlds/apart` are false for one part under two names, and those of `worlds/looks` for a step that reads the next line.
+
+## Shapes and variables
+
+"Polynomial" has two meanings here, and both have theories.
+
+**Polynomial functors** (`polynomials/`). A shape such as 1 + A x X says what a value is made of and where the smaller values stand in it. `polynomials/data` has one
+recursion and one induction for all shapes, so a new kind of data is one definition: `list`, `number` and `tree` assume nothing about lists, numbers or trees. A theorem about a recursion is one step,
+at any value, and `rec_fuse`. What it asks for is assumed once: `induct`, `rec_open`, `open_node`, and in `polynomials/shapes` what a shape does with a function and with a claim.
+That lifting keeps composition, and that it knows a function only by its values, are theorems, by one induction over how a shape is written (`shape_induct`). Small programs are put together from a few functions
+(`composed`, `pairing`, `gives`, the parts of a couple), so what they do needs no law.
+
+**Sequences and loops** (`polynomials/sequences`) are the case of numbers. `algebra/folds` and `arrays/loops` rest on `core/recursion` instead, which says the same for a loop over any program. That a loop starts with its first value, what its next value is, and that whatever follows
+the loop is the loop (`only_loop`, `only_fold`) are theorems here. Two laws are assumed: what the sequence of a function's values is, and that a sequence is known by its values.
+A sequence reads any value as a number, so a law about `at` or `does` must hold for a last input that is no number.
+
+`granted/induction` and `unification/machine` have inductions of their own still.
+
+A place may depend on its shape in the books, as the inputs of a machine may depend on what it shows. A wire has no types, so `polynomials/maps` gives an answer for every input.
+
+**Adding a variable** (`categories/variable`). An arrow that uses x is an arrow from the pair of x and its input. This is why Chyp needs no names for wires. It copies x and throws it away: without
+copying, x can't be taken out in this way.
+
+**Programs of byssus** (`algebra/programs`, `terms`, `merging`, `sorting`, `powers`). The texts of the programs are read from the files of byssus, and what is proved is about those texts: that `list.map`, `list.sort` and the others end on
+every list, and what they give. `list.sort` sorts: no item is lost or doubled (`sort_items`), and if the program that compares goes with a relation, the result is in order for it (`sort_ordered`, `sort_far`). Each box that the texts use
+has one law that says what it gives, and those laws are assumed. Numbers have no upper end here, and byssus's words have 64 bits. That a compiled program does what its text says is not proved here.
 
 ## Primes
 
@@ -537,6 +595,7 @@ definition with the program that byssus runs, on random terms.
 | `granted/greatest`, `granted/prime_count` (Chebyshev) | "at most" as an equation, and how many primes there are up to n (`primes/counting`) |
 | `granted/prime_reciprocals` (Euler) | the sum of 1/p grows without bound (`primes/reciprocals`) |
 | `granted/mertens` (1874) | how fast the sum of 1/p grows (`primes/mertens`) |
+| `granted/archimedes`, `granted/rising` | limits and sums of series (`numbers/limits`, `numbers/series_of_squares`) |
 | `granted/euler_criterion`, `granted/quadratic_reciprocity` (Gauss, 1801) | Pepin's test, the half that says "is not prime" (`primes/residues`) |
 | `granted/order`, `granted/prime_power` | the order of a number where -1 is one of its powers (`primes/minus_one`) |
 | `granted/bezout` (Bezout, 1779) | gcd(2^a - 1, 2^b - 1) = 2^gcd(a, b) - 1 (`numbers/powers`). Our own proof, from division with remainder, is in `known/` of the proofs download |
@@ -584,11 +643,13 @@ A shorter proof is not a proof of more: what rests on these is proved up to them
 
 | P | steps, nothing granted | steps, one theorem granted |
 |---|---|---|
-| 3 | 22 | 35 |
-| 7 | 40 | 43 |
-| 13 | 199 | 55 |
-| 31 | 93,796 | 91 |
-| 127 | about 10^20, not run | 283 |
+| 3 | 16 | 19 |
+| 7 | 16 | 19 |
+| 13 | 20 | 19 |
+| 31 | 2,549 | 20 |
+| 127 | about 10^18, not run | 25 |
+
+One step does 20 rounds. It is a `simp` that unfolds the next round only when the question before it has its answer, and stops at a name for what is left.
 
 The two proofs for 31 are not in the library: `tools/mersenne.py` writes them, and those for other exponents. Both kinds of proof have arithmetic on constants on trust, such as 14 mod 7 = 0, one rule for each fact
 (632 for P = 127). Python works them out, and `tests/test_mersenne.py` does it again.
@@ -606,7 +667,7 @@ values are equal by what a theory assumes: run it on every new theory. It can fi
 is false in the world that we mean (`tests/examples/`): most wrong laws contradict nothing, but they give a wrong example. So write examples for a new theory, true and false ones. `tools/small_worlds.py` looks for a world with a few
 things of each kind where all laws of a theory are true. That does show that there is no contradiction. `tools/endless.py` says for which theories this can't be, as each world has endlessly many things.
 For the laws about numbers there is a second judge: `tools/in_lean.py` writes each assumed law and granted theorem of `numbers/`, `primes/` and `mersenne/` in Lean, where they are proved with mathlib, real numbers and limits too, apart
-from five results that mathlib doesn't have. So nothing false follows from them, unless Lean has a contradiction itself ([lean/](lean/README.md)). Our library doesn't need Lean. The tests and `collapse.py` read the laws from the Chyp files, as terms (`tools/theories.py`),
+from nine results that mathlib doesn't have. So nothing false follows from them, unless Lean has a contradiction itself ([lean/](lean/README.md)). Our library doesn't need Lean. The tests and `collapse.py` read the laws from the Chyp files, as terms (`tools/theories.py`),
 so what the tests try on real numbers, sets and programs is what Chyp was given. `tools/split.py` makes a theory out of one file with everything in it,
 `tools/shorten.py` shortens a proof of which most steps only copy and reorder,
 and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two sides differ in the order of the copies of some wires, it goes through a diagram with marked copies:
@@ -614,7 +675,7 @@ and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two side
 
 ## What is missing
 
-- **Size.** 217 theories and 5,440 theorems, with 22,602 steps and 80 granted theorems. mathlib's page says 301,380 theorems.
+- **Size.** 249 theories and 8,700 theorems, with 30,965 steps and 90 granted theorems. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.

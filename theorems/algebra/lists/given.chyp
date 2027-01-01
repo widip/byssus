@@ -1,0 +1,65 @@
+# Folds from both ends of a list, and what mapping, keeping, turning round, joining and counting do to each other. Texts are lists of characters.
+#
+# Lists are those of polynomials/lists, and a program is a function there: value(F, couple(X, S)) is what F makes of the item X and of what it has so far, S.
+#   right.list(F, S, L)   from the last item to the first, starting with S. Haskell's foldr
+#   left.list(F, S, L)    from the first item to the last: a loop that goes down the list with a state. left_put is its step
+#   onto.list(L, M)       the loop that puts the items of L on M one by one. turn.list(L) is L from its end to its beginning
+#   keep.list(P, L)       the items X of L for which value(P, X) holds
+#   after.list(A, B)      in.left(what comes after A in B) if B starts with A, and if not in.right(absent)
+# One law is assumed: the value with which a recursion starts can come in together with what it goes down (begun_couple).
+# Each theorem ending in _fuses is the whole induction of the one after it: one step, at any list W.
+import polynomials.lists.given
+import polynomials.numbers.given
+gen begun : 2 -> 1
+# value(begun(s, b), couple(z, x)) = value(rec(s, cases(gives(z), b)), x)
+rule begun_couple : begun * couple ; value = id * sw * id ; id * gives * id * id ; id * cases * id ; rec * id ; value
+# just(x) = put.on(x, nil)
+def just = id * nil ; put.on
+# begins = begun(list, puts)
+def begins = list * puts ; begun
+# lasts = composed(ones, composed(pairing(composed(pairing(ones, gives(nil)), putting), others), begins))
+def lasts = ones * ones * nil * putting * others * begins ; id * id * gives * id * id * id ; id * pairing * id * id * id ; id * composed * id * id ; id * pairing * id ; id * composed ; composed
+# to.front(z) = composed(pairing(as.is, gives(z)), begins)
+def to.front = as.is * gives * begins ; pairing * id ; composed
+# turn.list(l) = value(listed(nil, lasts), l)
+def turn.list = nil * lasts * id ; listed * id ; value
+# right.list(f, s, l) = value(listed(s, composed(ones, f)), l)
+def right.list = sw * id ; id * ones * id * id ; id * composed * id ; listed * id ; value
+# left.list(f, s, l) = right.list(f, s, turn.list(l))
+def left.list = id * id * turn.list ; right.list
+# onto.list(l, m) = left.list(putting, m, l)
+def onto.list = sw ; putting * id * id ; left.list
+# keeping.if(p, g) = one.or(composed(composed(ones, ones), p), g, composed(ones, others))
+def keeping.if = ones * ones * id * ones * id * others ; id * id * id * sw * id ; composed * id * id * composed ; composed * id * id ; one.or
+# keep.list(p, l) = value(listed(nil, keeping.if(p, puts)), l)
+def keep.list = nil * id * puts * id ; id * keeping.if * id ; listed * id ; value
+# one.more = composed(to.right, making(number))
+def one.more = to.right * number ; id * making ; composed
+# count.items = composed(ones, composed(others, one.more))
+def count.items = ones * others * one.more ; id * composed ; composed
+# size.list(l) = value(listed(none, count.items), l)
+def size.list = none * count.items * id ; listed * id ; value
+# on.first(f) = pairing(composed(ones, f), others)
+def on.first = ones * id * others ; composed * id ; pairing
+# both.tests(p, q) = one.or(p, q, gives(fails))
+def both.tests = id * fails * id ; id * gives * id ; id * sw ; one.or
+# passing(p, f) = one.or(composed(ones, p), f, others)
+def passing = ones * id * others * id ; id * id * sw ; composed * id * id ; one.or
+# what.is.left = composed(composed(others, parts), opening(list))
+def what.is.left = others * parts * list ; composed * opening ; composed
+# fits = one.or(composed(others, lefts), one.or(composed(what.is.left, lefts), gives(fails), agrees(ones, composed(composed(what.is.left, parts), ones))), gives(fails))
+def fits = others * lefts * what.is.left * lefts * fails * ones * what.is.left * parts * ones * fails ; composed * composed * gives * id * composed * id * gives ; id * id * id * id * composed * id ; id * id * id * agrees * id ; id * one.or * id ; one.or
+# strips = one.or(fits, composed(composed(composed(what.is.left, parts), others), to.left), gives(in.right(absent)))
+def strips = fits * what.is.left * parts * others * to.left * absent ; id * composed * id * id * in.right ; id * composed * id * gives ; id * composed * id ; one.or
+# after.list(a, b) = left.list(strips, in.left(b), a)
+def after.list = sw ; strips * in.left * id ; left.list
+# starts.with(a, b) = is.left(after.list(a, b))
+def starts.with = after.list ; is.left
+# ends.with(a, b) = starts.with(turn.list(a), turn.list(b))
+def ends.with = turn.list * turn.list ; starts.with
+# goes.along(b) = composed(pairing(composed(listed(b, puts), to.left), listed(nil, lasts)), begun(list, composed(ones, strips)))
+def goes.along = id * puts * to.left * nil * lasts * list * ones * strips ; listed * id * listed * id * composed ; composed * id * begun ; pairing * id ; composed
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.begun : begun ; copy = copy * copy ; sw[0, 2, 1, 3] ; begun * begun
+rule drop.begun : begun ; del = del * del

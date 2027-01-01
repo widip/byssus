@@ -167,6 +167,8 @@ mirrored (section 7) would need programs that run backwards.
 
 The laws are those of the file and of `lib/laws.chyp`, without those that `check` refuses because a box may never end. "The same drawing" is worked out by the drawing program and tested, not proved; `byssus check` says what is proved. Chyp's own diagrams have no loops, so
 `loops` reads them off the definitions: each box is one definition, up to its last step. A call that is not the last step stays inside its box.
+`byssus moves FILE NAME --to DIAGRAM` uses `center` and `computer`, with the definitions opened: it says whether a proof still needs a law about what the boxes do, or only laws that copy and erase,
+and puts the moves that reach the drawing of the goal first. With `--finish` it writes the steps of the second kind by itself.
 The first wire is on top, as in Chyp; the survey has it at the bottom. Every wire goes from left to right, so only `loops` has the survey's arrows. The survey's black corners, which tell a box
 from its mirror image, are left out: no box is mirrored here.
 

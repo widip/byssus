@@ -1,0 +1,105 @@
+import polynomials.anything.given
+import logic.when.says
+import logic.choices.says
+import polynomials.shapes.says
+
+# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
+def copy.turned = copy ; sw
+rewrite copy.turned_is : copy.turned
+  = copy ; sw by copy.turned_def
+  = copy by copy_comm
+
+rewrite dup.tests : tests ; copy
+  = copy ; tests * tests by simp(+nodefs, +nobound, tests_def, dup.fails, dup.gives, dup.holds, dup.one.or)
+rewrite drop.tests : tests ; del
+  = del by simp(+nodefs, +nobound, tests_def, drop.fails, drop.gives, drop.holds, drop.one.or, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.such : such ; copy
+  = copy ; such * such by simp(+nodefs, +nobound, such_def, dup.tests, dup.fails, dup.gives, dup.worst)
+rewrite drop.such : such ; del
+  = del by simp(+nodefs, +nobound, such_def, drop.fails, drop.gives, drop.tests, drop.worst, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.against : against ; copy
+  = copy ; against * against by simp(+nodefs, +nobound, against_def, dup.tests, dup.gives, dup.holds, dup.worst)
+rewrite drop.against : against ; del
+  = del by simp(+nodefs, +nobound, against_def, drop.gives, drop.holds, drop.tests, drop.worst, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.with.such : with.such ; copy
+  = as.is * as.is * copy ; id * id * copy * id ; id * sw * id * id ; id * such * id * copy.turned * id ; id * id * id * sw * id ; pairing * id * id * such * id ; id * sw * id * id ; composed * pairing * id ; id * composed by simp(+nodefs, +nobound, with.such_def, copy.turned_is, dup.such, dup.as.is, dup.composed, dup.pairing, copy_assoc)
+  = copy ; with.such * with.such by simp(+nodefs, +nobound, copy.turned_def, with.such_def, copy_assoc)
+rewrite drop.with.such : with.such ; del
+  = del by simp(+nodefs, +nobound, with.such_def, drop.as.is, drop.composed, drop.pairing, drop.such, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.with.against : with.against ; copy
+  = as.is * as.is * copy ; id * id * copy * id ; id * sw * id * id ; id * against * id * copy.turned * id ; id * id * id * sw * id ; pairing * id * id * against * id ; id * sw * id * id ; composed * pairing * id ; id * composed by simp(+nodefs, +nobound, with.against_def, copy.turned_is, dup.against, dup.as.is, dup.composed, dup.pairing, copy_assoc)
+  = copy ; with.against * with.against by simp(+nodefs, +nobound, copy.turned_def, with.against_def, copy_assoc)
+rewrite drop.with.against : with.against ; del
+  = del by simp(+nodefs, +nobound, with.against_def, drop.against, drop.as.is, drop.composed, drop.pairing, copy_assoc, copy_del_l, copy_del_r)
+
+# value(tests(x), y) = choice(value(x, y), holds, fails)
+rewrite value_tested : tests * id ; value
+  = value * holds * fails ; choice by simp(+nodefs, +nobound, tests_def, copy_del_l, copy_del_r, or_at, value_gives)
+
+# choice(alike(holds, fails), x, y) = y
+rewrite apart : holds * fails * id * id ; alike * id * id ; choice
+  = holds * fails * id * id ; copy * copy * id * id ; id * sw * id * id * id ; alike * id * id * id * id ; choice * id * id ; choice by simp(+nodefs, +nobound, copy_del_l, copy_del_r, choice_fails, choice_holds, choice_asked, dup.fails, dup.holds)
+  = del * id by simp(+nodefs, +nobound, choice_fails, alike_use, drop.holds)
+
+# value(with.such(x), y) = value(x, couple(y, value(such(x), y)))
+rewrite value_such : with.such * id ; value
+  = copy.turned * copy ; sw * id * id ; id * such * id * id ; id * sw * id ; id * id * value ; id * couple ; value by simp(+nodefs, +nobound, with.such_def, copy.turned_is, value_composed, value_pairing, value_as.is, copy_assoc)
+  = copy * copy ; id * sw * id ; id * id * such * id ; id * id * value ; id * couple ; value by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+
+# value(with.against(x), y) = value(x, couple(y, value(against(x), y)))
+rewrite value_against : with.against * id ; value
+  = copy.turned * copy ; sw * id * id ; id * against * id * id ; id * sw * id ; id * id * value ; id * couple ; value by simp(+nodefs, +nobound, with.against_def, copy.turned_is, value_composed, value_pairing, value_as.is, copy_assoc)
+  = copy * copy ; id * sw * id ; id * id * against * id ; id * id * value ; id * couple ; value by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+
+# choice(alike(choice(value(with.such(x), y), holds, fails), fails), choice(value(x, couple(y, z)), holds, fails), fails) = fails
+rewrite such_law : holds * fails * fails * holds * copy * fails * copy * fails * id ; id * id * sw[2, 0, 1] * sw[2, 0, 1] * id * sw ; id * id * with.such * id * id * id * id * id * couple * id ; id * id * id * sw[2, 0, 1] * id * sw * id ; id * id * value * id * id * value * id * id ; sw[2, 0, 1] * id * sw * id * id ; choice * id * choice * id ; alike * id * id ; choice
+  = tests * fails * copy * copy ; copy * gives * id * copy * id * id ; id * id * id * sw * id * id * id ; id * copy * copy * id * id * copy * id * id ; id * id * sw[1, 3, 4, 0, 2] * id * id * id * id ; id * worst * id * id * copy * copy * id * copy * id * id ; id * id * id * id * id * sw * id * id * id * id * id * id ; id * value * id * id * id * id * copy * id * id * copy * id * id ; id * sw * sw * sw[1, 3, 0, 4, 2] * id * sw * id ; id * couple * id * worst * id * id * id * id * couple * couple ; id * id * id * sw * sw * sw * id ; value * id * id * value * value * value ; id * id * couple * id * id ; id * value * id * id ; alike * id * id ; choice by simp(+nodefs, +nobound, such_def, copy_del_l, copy_del_r, value_tested, value_gives, drop.tests, value_such, dup.tests, drop.couple, drop.fails, drop.gives, drop.value, drop.worst, dup.fails, dup.gives, copy_assoc)
+  = fails * del * del * del by simp(+nodefs, +nobound, value_gives, drop.tests, worst_law, drop.couple)
+
+# choice(alike(choice(value(with.against(x), y), holds, fails), holds), choice(value(x, couple(y, z)), holds, fails), holds) = holds
+rewrite against_law : holds * fails * holds * holds * copy * fails * copy * holds * id ; id * id * sw[2, 0, 1] * sw[2, 0, 1] * id * sw ; id * id * with.against * id * id * id * id * id * couple * id ; id * id * id * sw[2, 0, 1] * id * sw * id ; id * id * value * id * id * value * id * id ; sw[2, 0, 1] * id * sw * id * id ; choice * id * choice * id ; alike * id * id ; choice
+  = tests * holds * copy * copy ; copy * gives * id * copy * id * id ; id * id * id * sw * id * id * id ; id * copy * copy * id * id * copy * id * id ; id * id * sw[1, 3, 4, 0, 2] * id * id * id * id ; id * worst * id * id * copy * copy * id * copy * id * id ; id * id * id * id * id * sw * id * id * id * id * id * id ; id * value * id * id * id * id * copy * id * id * copy * id * id ; id * sw * sw * sw[1, 3, 0, 4, 2] * id * sw * id ; id * couple * id * worst * id * id * id * id * couple * couple ; id * id * id * sw * sw * sw * id ; value * id * id * value * value * value ; id * id * couple * id * id ; id * value * id * id ; alike * id * id ; choice by simp(+nodefs, +nobound, against_def, copy_del_l, copy_del_r, value_tested, value_gives, drop.tests, value_against, dup.tests, drop.couple, drop.gives, drop.holds, drop.value, drop.worst, dup.gives, dup.holds, copy_assoc)
+  = holds * del * del * del by simp(+nodefs, +nobound, value_gives, drop.tests, worst_law, drop.couple)
+
+# choice(alike(choice(x, holds, fails), fails), y, z) = choice(x, z, y)
+rewrite like_fails : id * holds * fails * fails * id * id ; choice * id * id * id ; alike * id * id ; choice
+  = holds * copy * fails * fails * id * id ; sw * sw * id * id * id ; choice * id * copy * id * id ; id * choice * id * id ; alike * id * id ; choice by simp(+nodefs, +nobound, copy_del_r, choice_both)
+  = holds * fails * id * fails * id * id ; alike * id * copy * id * id ; id * id * alike * id * id ; sw * id * id * id ; choice * id * id ; choice by simp(+nodefs, +nobound, alike_choice, dup.fails)
+  = id * sw ; choice by simp(+nodefs, +nobound, copy_del_l, copy_del_r, alike_same, choice_asked, choice_holds, apart, drop.fails)
+
+# choice(alike(fails, holds), x, y) = y
+rewrite unlike : fails * holds * id * id ; alike * id * id ; choice
+  = holds * fails * id * id ; alike * id * id ; choice by alike_turn
+  = holds * fails * id * id ; copy * copy * id * id ; id * sw * id * id * id ; alike * id * id * id * id ; choice * id * id ; choice by simp(+nodefs, +nobound, copy_del_l, copy_del_r, choice_fails, choice_holds, choice_asked, dup.fails, dup.holds)
+  = del * id by simp(+nodefs, +nobound, choice_fails, alike_use, drop.holds)
+
+# choice(alike(choice(x, holds, fails), holds), y, z) = choice(x, y, z)
+rewrite like_holds : id * holds * fails * holds * id * id ; choice * id * id * id ; alike * id * id ; choice
+  = holds * copy * fails * holds * id * id ; sw * sw * id * id * id ; choice * id * copy * id * id ; id * choice * id * id ; alike * id * id ; choice by simp(+nodefs, +nobound, copy_del_r, choice_both)
+  = holds * id * fails * holds * id * id ; copy * id * alike * id * id ; alike * id * id * id * id ; sw * id * id * id ; choice * id * id ; choice by simp(+nodefs, +nobound, alike_choice, dup.holds)
+  = choice by simp(+nodefs, +nobound, copy_del_l, copy_del_r, alike_same, choice_asked, choice_holds, unlike, drop.holds)
+
+# choice(value(with.such(x), y), z, choice(value(x, couple(y, w)), v, z)) = z
+rewrite such_cut : copy * copy * copy * id * id ; id * sw * sw * sw[1, 2, 0] ; with.such * id * id * id * couple * id * id ; id * id * sw * id * id * id ; value * id * value * id * id ; id * id * choice ; choice
+  = id * id * sw * id ; fails * holds * copy * fails * copy * id * id * id ; id * sw * sw[2, 0, 1] * id * id * sw ; id * with.such * id * id * id * id * couple * id * id ; id * id * sw * id * sw * id * id ; id * value * id * value * id * id * id ; id * id * sw * id * id * id ; id * id * choice * id * id ; sw * id * id * id ; choice * id * id ; choice by simp(+nodefs, +nobound, copy_del_l, copy_del_r, choice_fails, choice_holds, choice_asked)
+  = id * id * sw * id ; holds * holds * fails * copy * fails * fails * fails * copy * id * id * id ; id * sw[2, 0, 1] * sw[4, 1, 2, 3, 0] * id * id * sw ; id * with.such * id * id * id * id * id * id * id * couple * id * id ; id * id * sw[2, 1, 0] * sw * sw[1, 2, 0] * id * id ; id * value * id * id * id * id * value * id * id * id ; sw * id * sw[1, 3, 0, 2] * id * id * id ; choice * id * choice * id * id * id ; alike * id * id * id * id ; choice * id * id ; choice by -like_fails
+  = del * del * id * del * del by simp(+nodefs, +nobound, choice_fails, such_law)
+
+# choice(value(with.against(x), y), choice(value(x, couple(y, z)), w, v), w) = w
+rewrite every_such : copy * copy * id * copy * id ; id * sw * id * id * id * sw ; with.against * id * id * couple * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = holds * holds * fails * copy * fails * holds * holds * copy * id * id * id ; id * sw[2, 0, 1] * sw[4, 1, 2, 3, 0] * id * id * id * id ; id * with.against * id * id * id * id * id * id * id * couple * id * id ; id * id * sw[2, 1, 0] * sw * sw[1, 2, 0] * id * id ; id * value * id * id * id * id * value * id * id * id ; sw * id * sw[1, 3, 0, 2] * id * id * id ; choice * id * choice * id * id * id ; alike * id * id * id * id ; choice * id * id ; choice by simp(+nodefs, +nobound, copy_del_l, copy_del_r, choice_holds, choice_fails, choice_asked, like_holds, copy_assoc)
+  = del * del * del * id * del by simp(+nodefs, +nobound, choice_holds, against_law)
+
+# choice(x, choice(y, z, w), z) = choice(y, z, choice(x, w, z))
+rewrite turn_in : id * id * copy * id ; id * id * id * sw ; id * choice * id ; choice
+  = id * copy * copy * id ; id * id * sw[1, 3, 0, 2] ; id * choice * id * copy ; id * id * choice ; choice by simp(+nodefs, +nobound, copy_del_r, choice_both)
+  = copy * id * copy * id ; id * sw[1, 2, 0] * id * id ; id * id * id * id * copy * id ; sw * id * sw * sw ; id * choice * choice ; choice by -choice_turn
+  = sw * id * id ; id * copy * copy * id ; id * id * sw * sw ; id * id * copy * choice ; id * choice * id ; choice by simp(+nodefs, copy_assoc)
+  = sw * id * id ; id * id * copy * id ; id * sw * sw ; id * id * choice ; choice by simp(+nodefs, +nobound, copy_del_l, choice_both)
+
+# choice(value(x, couple(y, z)), choice(value(with.such(x), y), w, v), w) = w
+rewrite some_such : copy * copy * id * copy * id ; id * sw[1, 3, 0, 2] * id * sw ; id * couple * with.such * id * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = copy.turned * copy.turned * id * copy * id ; sw * sw * id * id * sw ; with.such * id * id * couple * id * id * id ; id * sw * id * id * id * id ; value * value * id * id * id ; id * sw * id * id ; id * id * choice ; choice by simp(+nodefs, +nobound, copy.turned_is, turn_in, copy_assoc)
+  = copy * copy * id * copy * id ; id * sw * sw[2, 0, 1] * sw ; with.such * id * id * id * couple * id * id ; id * id * sw * id * id * id ; value * id * value * id * id ; id * id * choice ; choice by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = del * del * del * id * del by such_cut
+

@@ -1,0 +1,254 @@
+# Whole numbers of any size, with a sign, and ranges of them. No number of bits is in this file.
+#
+# Chyp has no way to say "if x is at least a". So a number that is at least a is written as a + d, with d a natural number, and one that is at most b
+# as b - d. Then what holds for all numbers of a range is an equation with a wire for d: `nat` makes any number a natural one.
+#
+# The rules are the laws of whole numbers with a sign (adding, multiplying, the negative of a number) and three about their order. They are not proved in Chyp:
+# tests/test_word.py has z3 prove them, and `byssus check` runs both sides. All that a `rewrite` says is proved from them.
+import lib.derived.category.numbers.order
+
+# ------------------------------------------------------------ whole numbers with a sign
+def whole.neg = n.0 * id ; sub                                                # x -> -x
+rewrite whole_add_group : add * id ; add
+  = id * add ; add by -regroup_add
+rewrite whole_add_turn : add
+  = sw ; add by -turn_add
+rewrite whole_mul_turn : mul
+  = sw ; mul by -turn_mul
+rewrite whole_mul_over_add : add * id ; mul
+  = id * id * copy ; id * sw * id ; mul * mul ; add by mul_over_add
+rewrite whole_sub_is_add : sub
+  = id * (id * n.m1 ; mul) ; add by sub_is_add
+  = id * (n.m1 * id ; mul) ; add by -whole_mul_turn
+  = id * ((n.m1 * id ; mul) * n.0 ; add) ; add by -product_number
+  = n.m1 * id * id ; del * id * id ; id * ((n.m1 * id ; mul) * n.0 ; add) ; add by simp(+nodefs, drop_n.m1)
+  = id * ((n.m1 * id ; mul) * (n.0 * n.m1 ; mul) ; add) ; add by -zero_mul
+  = id * ((n.m1 * id ; mul) * n.0 ; sub) ; add by -sub_is_add
+  = id * ((id * n.m1 ; mul) * n.0 ; sub) ; add by whole_mul_turn
+  = id * ((id * n.m1 ; mul) * (n.0 * n.m1 ; mul) ; add) ; add by sub_is_add
+  = n.m1 * id * id ; del * id * id ; id * ((id * n.m1 ; mul) * n.0 ; add) ; add by zero_mul
+  = id * ((id * n.m1 ; mul) * n.0 ; add) ; add by simp(+nodefs, drop_n.m1)
+  = id * (n.0 * (id * n.m1 ; mul) ; add) ; add by whole_add_turn
+  = id * (n.0 * id ; sub) ; add by -sub_is_add
+  = id * whole.neg ; add by -whole.neg_def
+rewrite whole_neg_sum : add ; whole.neg
+  = sw ; add ; whole.neg by -whole_add_turn
+  = sw ; n.0 * add ; sub by whole.neg_def
+  = sw ; n.0 * (add * n.m1 ; mul) ; add by sub_is_add
+  = sw ; (add * n.m1 ; mul) * n.0 ; add by -whole_add_turn
+  = sw ; add * n.m1 ; mul by product_number
+  = n.m1 * id * id ; copy * id * id ; sw[3, 0, 2, 1] ; mul * mul ; add by whole_mul_over_add
+  = sw ; (id * n.m1 ; mul) * (id * n.m1 ; mul) ; add by simp(+nodefs, dup_n.m1)
+  = sw ; ((id * n.m1 ; mul) * n.0 ; add) * (id * n.m1 ; mul) ; add by -product_number
+  = sw ; (n.0 * (id * n.m1 ; mul) ; add) * (id * n.m1 ; mul) ; add by whole_add_turn
+  = sw ; (n.0 * id ; sub) * (id * n.m1 ; mul) ; add by -sub_is_add
+  = sw ; whole.neg * (id * n.m1 ; mul) ; add by -whole.neg_def
+  = (id * n.m1 ; mul) * whole.neg ; add by -whole_add_turn
+  = (id * n.m1 ; mul) * id ; sub by -whole_sub_is_add
+  = ((id * n.m1 ; mul) * n.0 ; add) * id ; sub by -product_number
+  = (n.0 * (id * n.m1 ; mul) ; add) * id ; sub by whole_add_turn
+  = (n.0 * id ; sub) * id ; sub by -sub_is_add
+  = whole.neg * id ; sub by -whole.neg_def
+  = whole.neg * whole.neg ; add by whole_sub_is_add
+rewrite whole_neg_twice : whole.neg ; whole.neg
+  = n.0 * whole.neg ; sub by whole.neg_def
+  = n.0 * (whole.neg * n.m1 ; mul) ; add by sub_is_add
+  = (whole.neg * n.m1 ; mul) * n.0 ; add by -whole_add_turn
+  = whole.neg * n.m1 ; mul by product_number
+  = n.m1 * whole.neg ; mul by whole_mul_turn
+  = n.m1 * (n.0 * id ; sub) ; mul by whole.neg_def
+  = n.m1 * (n.0 * (id * n.m1 ; mul) ; add) ; mul by sub_is_add
+  = n.m1 * ((id * n.m1 ; mul) * n.0 ; add) ; mul by -whole_add_turn
+  = n.m1 * (id * n.m1 ; mul) ; mul by product_number
+  = n.m1 * (n.m1 * id ; mul) ; mul by -whole_mul_turn
+  = (n.m1 * n.m1 ; mul) * id ; mul by regroup_mul
+  = id * (n.m1 * n.m1 ; mul) ; mul by whole_mul_turn
+  = id * ((n.m1 * n.m1 ; mul) * n.0 ; add) ; mul by -product_number
+  = id * (n.0 * (n.m1 * n.m1 ; mul) ; add) ; mul by whole_add_turn
+  = id * (n.0 * n.m1 ; sub) ; mul by -sub_is_add
+  = id * ((n.1 * n.1 ; sub) * n.m1 ; sub) ; mul by -fact.sub_1_1
+  = id * ((n.1 * (n.1 ; whole.neg) ; add) * n.m1 ; sub) ; mul by whole_sub_is_add
+  = id * ((n.1 * (n.0 * n.1 ; sub) ; add) * n.m1 ; sub) ; mul by whole.neg_def
+  = id * ((n.1 * n.m1 ; add) * n.m1 ; sub) ; mul by fact.sub_0_1
+  = id * ((n.m1 * n.1 ; add) * n.m1 ; sub) ; mul by -whole_add_turn
+  = id * ((n.m1 ; succ) * n.m1 ; sub) ; mul by -succ_def
+  = id * ((n.m1 ; succ) * (n.m1 ; whole.neg) ; add) ; mul by whole_sub_is_add
+  = id * ((n.m1 ; whole.neg) * (n.m1 ; succ) ; add) ; mul by whole_add_turn
+  = id * (((n.m1 ; whole.neg) * n.m1 ; add) ; succ) ; mul by add_succ
+  = id * ((n.m1 * (n.m1 ; whole.neg) ; add) ; succ) ; mul by -whole_add_turn
+  = id * ((n.m1 * n.m1 ; sub) ; succ) ; mul by -whole_sub_is_add
+  = id * (((n.0 * n.1 ; sub) * n.m1 ; sub) ; succ) ; mul by -fact.sub_0_1
+  = id * (((n.1 ; whole.neg) * n.m1 ; sub) ; succ) ; mul by -whole.neg_def
+  = id * (((n.1 ; whole.neg) * (n.m1 ; whole.neg) ; add) ; succ) ; mul by whole_sub_is_add
+  = id * (((n.1 * n.m1 ; add) ; whole.neg) ; succ) ; mul by -whole_neg_sum
+  = id * (((n.1 * (n.0 * n.1 ; sub) ; add) ; whole.neg) ; succ) ; mul by -fact.sub_0_1
+  = id * (((n.1 * (n.1 ; whole.neg) ; add) ; whole.neg) ; succ) ; mul by -whole.neg_def
+  = id * (((n.1 * n.1 ; sub) ; whole.neg) ; succ) ; mul by -whole_sub_is_add
+  = id * ((n.0 ; whole.neg) ; succ) ; mul by fact.sub_1_1
+  = id * ((n.0 * n.0 ; sub) ; succ) ; mul by whole.neg_def
+  = id * (n.0 ; succ) ; mul by fact.sub_0_0
+  = id * (n.0 * n.1 ; add) ; mul by succ_def
+  = id * n.1 ; mul by fact.add_0_1
+  = n.1 * id ; mul by -whole_mul_turn
+  = (n.0 * n.1 ; add) * id ; mul by -fact.add_0_1
+  = (n.0 ; succ) * id ; mul by -succ_def
+  = copy ; (n.0 * id ; mul) * id ; add by succ_mul
+  = copy ; sw ; id * (n.0 * id ; mul) ; add by whole_add_turn
+  = copy * n.0 ; del * add by zero_mul
+  = id * n.0 ; add by simp(+nodefs, copy_del_l)
+rewrite whole_mul_signs : whole.neg * whole.neg ; mul
+  = sw ; whole.neg * whole.neg ; mul by -whole_mul_turn
+  = sw ; whole.neg * (n.0 * id ; sub) ; mul by whole.neg_def
+  = sw ; whole.neg * (n.0 * (id * n.m1 ; mul) ; add) ; mul by sub_is_add
+  = sw ; whole.neg * ((id * n.m1 ; mul) * n.0 ; add) ; mul by -whole_add_turn
+  = sw ; whole.neg * (id * n.m1 ; mul) ; mul by product_number
+  = sw ; (whole.neg * id ; mul) * n.m1 ; mul by regroup_mul
+  = sw ; ((whole.neg * id ; mul) * n.m1 ; mul) * n.0 ; add by -product_number
+  = sw ; n.0 * ((whole.neg * id ; mul) * n.m1 ; mul) ; add by whole_add_turn
+  = sw ; n.0 * (whole.neg * id ; mul) ; sub by -sub_is_add
+  = sw ; (whole.neg * id ; mul) ; whole.neg by -whole.neg_def
+  = (id * whole.neg ; mul) ; whole.neg by -whole_mul_turn
+  = (id * (n.0 * id ; sub) ; mul) ; whole.neg by whole.neg_def
+  = (id * (n.0 * (id * n.m1 ; mul) ; add) ; mul) ; whole.neg by sub_is_add
+  = (id * ((id * n.m1 ; mul) * n.0 ; add) ; mul) ; whole.neg by -whole_add_turn
+  = (id * (id * n.m1 ; mul) ; mul) ; whole.neg by product_number
+  = (mul * n.m1 ; mul) ; whole.neg by regroup_mul
+  = ((mul * n.m1 ; mul) * n.0 ; add) ; whole.neg by -product_number
+  = (n.0 * (mul * n.m1 ; mul) ; add) ; whole.neg by whole_add_turn
+  = (n.0 * mul ; sub) ; whole.neg by -sub_is_add
+  = (mul ; whole.neg) ; whole.neg by -whole.neg_def
+  = mul * n.0 ; add by whole_neg_twice
+  = mul by product_number
+rewrite whole_mul_sign : whole.neg * id ; mul
+  = sw ; id * whole.neg ; mul by -whole_mul_turn
+  = sw ; id * (n.0 * id ; sub) ; mul by whole.neg_def
+  = sw ; id * (n.0 * (id * n.m1 ; mul) ; add) ; mul by sub_is_add
+  = sw ; id * ((id * n.m1 ; mul) * n.0 ; add) ; mul by -whole_add_turn
+  = sw ; id * (id * n.m1 ; mul) ; mul by product_number
+  = sw ; mul * n.m1 ; mul by regroup_mul
+  = sw ; (mul * n.m1 ; mul) * n.0 ; add by -product_number
+  = sw ; n.0 * (mul * n.m1 ; mul) ; add by whole_add_turn
+  = sw ; n.0 * mul ; sub by -sub_is_add
+  = sw ; mul ; whole.neg by -whole.neg_def
+  = mul ; whole.neg by -whole_mul_turn
+rewrite whole_sum_number : add ; id * n.0 ; add
+  = add by sum_number
+rule whole_nat_one   : n.1 ; nat = n.1
+rewrite whole_copy_nat : nat ; copy
+  = copy ; nat * nat by dup_nat
+rewrite whole_del_nat : nat ; del
+  = del by drop_nat
+
+# ------------------------------------------------------------ from a on, and up to b
+def range.from = id * nat ; add                                               # a, d -> a + d: at least a
+def range.upto = id * (nat ; whole.neg) ; add                                       # b, d -> b - d: at most b
+
+rewrite whole_four_sums :                                                     # (a + b) + (c + d) = (a + c) + (b + d)
+  add * add ; add
+  = id * id * add ; id * add ; add by whole_add_group
+  = id * add * id ; id * add ; add by -whole_add_group
+  = id * sw * id ; id * add * id ; id * add ; add by whole_add_turn
+  = id * sw * id ; id * id * add ; id * add ; add by whole_add_group
+  = id * sw * id ; add * add ; add by -whole_add_group
+rewrite sum_from :                                                      # at least a, plus at least b: at least a + b
+  range.from * range.from ; add
+  = id * nat * id * nat ; add * add ; add by simp(+nodefs, range.from_def)
+  = id * nat * id * nat ; id * sw * id ; add * add ; add by whole_four_sums
+  = id * sw * id ; add * (nat * nat ; add ; nat) ; add by -nat_add
+  = id * sw * id ; add * (nat * nat ; add) ; range.from by -range.from_def
+rewrite sum_upto :                                                      # at most a, plus at most b: at most a + b
+  range.upto * range.upto ; add
+  = id * (nat ; whole.neg) * id * (nat ; whole.neg) ; add * add ; add by simp(+nodefs, range.upto_def)
+  = id * (nat ; whole.neg) * id * (nat ; whole.neg) ; id * sw * id ; add * add ; add by whole_four_sums
+  = id * sw * id ; add * (nat * nat ; add ; whole.neg) ; add by -whole_neg_sum
+  = id * sw * id ; add * (nat * nat ; add ; nat ; whole.neg) ; add by -nat_add
+  = id * sw * id ; add * (nat * nat ; add) ; range.upto by -range.upto_def
+rewrite neg_from :                                                      # -(at least a): at most -a
+  range.from ; whole.neg
+  = id * nat ; add ; whole.neg by range.from_def
+  = whole.neg * (nat ; whole.neg) ; add by whole_neg_sum
+  = whole.neg * id ; range.upto by -range.upto_def
+rewrite neg_upto :                                                      # -(at most b): at least -b
+  range.upto ; whole.neg
+  = id * (nat ; whole.neg) ; add ; whole.neg by range.upto_def
+  = whole.neg * (nat ; whole.neg ; whole.neg) ; add by whole_neg_sum
+  = whole.neg * (nat ; id * n.0 ; add) ; add by whole_neg_twice
+  = whole.neg * nat * n.0 ; add * id ; add by -whole_add_group
+  = whole.neg * nat ; add by whole_sum_number
+  = whole.neg * id ; range.from by -range.from_def
+rewrite sub_from :                                                      # at least a, minus at most b: at least a - b
+  range.from * range.upto ; sub
+  = range.from * (range.upto ; whole.neg) ; add by whole_sub_is_add
+  = range.from * (whole.neg * id ; range.from) ; add by neg_upto
+  = id * id * whole.neg * id ; id * sw * id ; add * (nat * nat ; add) ; range.from by sum_from
+  = id * sw * id ; sub * (nat * nat ; add) ; range.from by -whole_sub_is_add
+rewrite sub_upto :                                                      # at most a, minus at least b: at most a - b
+  range.upto * range.from ; sub
+  = range.upto * (range.from ; whole.neg) ; add by whole_sub_is_add
+  = range.upto * (whole.neg * id ; range.upto) ; add by neg_from
+  = id * id * whole.neg * id ; id * sw * id ; add * (nat * nat ; add) ; range.upto by sum_upto
+  = id * sw * id ; sub * (nat * nat ; add) ; range.upto by -whole_sub_is_add
+
+# ------------------------------------------------------------ copying and dropping
+rewrite whole.copy_neg :
+  whole.neg ; copy
+  = copy ; whole.neg * whole.neg by simp(+nodefs, whole.neg_def, copy_sub, copy_n0)
+rewrite whole.del_neg :
+  whole.neg ; del
+  = del by simp(+nodefs, whole.neg_def, del_sub, del_n0)
+rewrite range.copy_from :
+  range.from ; copy
+  = copy * copy ; id * sw * id ; range.from * range.from by simp(+nodefs, range.from_def, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite range.del_from :
+  range.from ; del
+  = del * del by simp(+nodefs, range.from_def, whole_del_nat, del_add)
+rewrite range.copy_upto :
+  range.upto ; copy
+  = copy * copy ; id * sw * id ; range.upto * range.upto by simp(+nodefs, range.upto_def, whole.copy_neg, copy_assoc, copy_del_l, copy_del_r, whole_copy_nat, whole_del_nat, copy_add, del_add, copy_sub, del_sub, copy_mod, del_mod, copy_lt, del_lt, copy_eq, del_eq, copy_n0, del_n0, copy_n1, del_n1)
+rewrite range.del_upto :
+  range.upto ; del
+  = del * del by simp(+nodefs, range.upto_def, whole.del_neg, whole_del_nat, del_add)
+
+# ------------------------------------------------------------ products, of ranges that do not cross 0
+rewrite whole_mul_over_add_r :                                                # x * (y + z) = x * y + x * z
+  id * add ; mul
+  = sw[1, 2, 0] ; add * id ; mul by whole_mul_turn
+  = sw[1, 2, 0] ; id * id * copy ; id * sw * id ; mul * mul ; add by whole_mul_over_add
+  = copy * id * id ; sw[2, 0, 1, 3] ; mul * mul ; add by whole_mul_turn
+  = copy * id * id ; id * sw * id ; mul * mul ; add by whole_mul_turn
+# a, d, b, e -> how much more (a + d) * (b + e) is than a * b, if none is below 0: a * e + d * (b + e)
+def range.grown = id * id * id * copy ; sw[0, 3, 1, 2, 4] ; mul * (id * add ; mul) ; add
+rewrite nat_grown :                                                     # and that is a natural number
+  nat * nat * nat * nat ; range.grown ; nat
+  = nat * nat * nat * nat ; id * id * id * copy ; sw[0, 3, 1, 2, 4] ; mul * (id * add ; mul) ; add ; nat by range.grown_def
+  = nat * nat * nat * copy ; id * id * id * nat * nat ; sw[0, 3, 1, 2, 4] ; mul * (id * add ; mul) ; add ; nat by whole_copy_nat
+  = nat * nat * nat * copy ; id * id * id * nat * nat ; sw[0, 3, 1, 2, 4] ; (mul ; nat) * (id * add ; mul) ; add ; nat by -nat_mul
+  = nat * nat * nat * copy ; id * id * id * nat * nat ; sw[0, 3, 1, 2, 4] ; (mul ; nat) * (id * (add ; nat) ; mul) ; add ; nat by -nat_add
+  = nat * nat * nat * copy ; id * id * id * nat * nat ; sw[0, 3, 1, 2, 4] ; (mul ; nat) * (id * (add ; nat) ; mul ; nat) ; add ; nat by -nat_mul
+  = nat * nat * nat * copy ; id * id * id * nat * nat ; sw[0, 3, 1, 2, 4] ; (mul ; nat) * (id * (add ; nat) ; mul ; nat) ; add by nat_add
+  = nat * nat * nat * copy ; id * id * id * nat * nat ; sw[0, 3, 1, 2, 4] ; (mul ; nat) * (id * (add ; nat) ; mul) ; add by nat_mul
+  = nat * nat * nat * copy ; id * id * id * nat * nat ; sw[0, 3, 1, 2, 4] ; mul * (id * (add ; nat) ; mul) ; add by nat_mul
+  = nat * nat * nat * copy ; id * id * id * nat * nat ; sw[0, 3, 1, 2, 4] ; mul * (id * add ; mul) ; add by nat_add
+  = nat * nat * nat * nat ; id * id * id * copy ; sw[0, 3, 1, 2, 4] ; mul * (id * add ; mul) ; add by -whole_copy_nat
+  = nat * nat * nat * nat ; range.grown by -range.grown_def
+rewrite mul_from :                                                      # at least a, times at least b, both from 0 on: at least a * b
+  (nat * id ; range.from) * (nat * id ; range.from) ; mul
+  = nat * nat * nat * nat ; add * add ; mul by simp(+nodefs, range.from_def)
+  = nat * nat * nat * nat ; id * id * add ; id * id * copy ; id * sw * id ; mul * mul ; add by whole_mul_over_add
+  = nat * nat * nat * nat ; id * id * copy * copy ; id * id * id * sw * id ; id * id * add * add ; id * sw * id ; mul * mul ; add by copy_add
+  = nat * nat * nat * nat ; copy * id * copy * copy ; sw[0, 3, 1, 5, 2, 4, 6] ; mul * mul * (id * add ; mul) ; add * id ; add by whole_mul_over_add_r
+  = nat * nat * nat * nat ; copy * id * copy * copy ; sw[0, 3, 1, 5, 2, 4, 6] ; mul * mul * (id * add ; mul) ; id * add ; add by whole_add_group
+  = nat * nat * nat * nat ; copy * id * copy * id ; sw[0, 3, 1, 2, 4, 5] ; mul * range.grown ; add by -range.grown_def
+  = copy * id * copy * id ; sw[0, 3, 1, 2, 4, 5] ; (nat * nat ; mul) * (nat * nat * nat * nat ; range.grown) ; add by simp(+nodefs, whole_copy_nat)
+  = copy * id * copy * id ; sw[0, 3, 1, 2, 4, 5] ; (nat * nat ; mul) * (nat * nat * nat * nat ; range.grown ; nat) ; add by -nat_grown
+  = copy * id * copy * id ; sw[0, 3, 1, 2, 4, 5] ; (nat * nat ; mul) * (nat * nat * nat * nat ; range.grown) ; range.from by -range.from_def
+# a number that is at most -a is -(a + d), and the negative of both numbers changes no product
+rewrite mul_from_neg :                                                  # at most -a, times at most -b: at least a * b
+  (nat * id ; range.from ; whole.neg) * (nat * id ; range.from ; whole.neg) ; mul
+  = (nat * id ; range.from) * (nat * id ; range.from) ; mul by whole_mul_signs
+  = copy * id * copy * id ; sw[0, 3, 1, 2, 4, 5] ; (nat * nat ; mul) * (nat * nat * nat * nat ; range.grown) ; range.from by mul_from
+rewrite mul_upto :                                                      # at most -a, times at least b: at most -(a * b)
+  (nat * id ; range.from ; whole.neg) * (nat * id ; range.from) ; mul
+  = (nat * id ; range.from) * (nat * id ; range.from) ; mul ; whole.neg by whole_mul_sign
+  = copy * id * copy * id ; sw[0, 3, 1, 2, 4, 5] ; (nat * nat ; mul) * (nat * nat * nat * nat ; range.grown) ; range.from ; whole.neg by mul_from
+  = copy * id * copy * id ; sw[0, 3, 1, 2, 4, 5] ; (nat * nat ; mul ; whole.neg) * (nat * nat * nat * nat ; range.grown) ; range.upto by neg_from
