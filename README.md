@@ -4,6 +4,8 @@
 
     git clone https://github.com/widip/byssus && cd byssus && python3 -m venv .venv && . .venv/bin/activate && pip install .
 
+For the program without the examples and the proofs, `pip install byssus` in an environment of its own is enough.
+
 **Write programs as diagrams. Keep the proof.** byssus compiles string diagrams, in plain text files, to small Linux
 programs. When it specializes a program, turns a recursion into a loop or picks an instruction, it writes the proof, in
 [Chyp](https://github.com/akissinger/chyp), by Aleks Kissinger, a theorem prover that you can also run without byssus.
