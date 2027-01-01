@@ -1194,7 +1194,8 @@ It is for single letters, has no reader for `(a|b)*`, and is written to be read,
 definitions and the laws, and proves `X_meaning`, for example
 `power5 = n.5 * id ; power`. The proof search is not trusted. The chyp kernel
 checks every step, also of the rewrites that a proof uses from imported files, and the
-unmodified Chyp accepts the same steps: `tools/upstream_check.py` runs it without any code of byssus. Chyp reads a file again for every import, and then
+unmodified Chyp accepts the same steps: `tools/upstream_check.py` runs it without any code of byssus. Chyp alone is not enough, though, for a proof from this library's laws: from
+`run_ite` it accepts x = y (`examples/unsound/x_is_y.chyp`). `byssus check` refuses that file, because it also refuses steps that erase a program that may not end. Chyp reads a file again for every import, and then
 reports its names as "already defined", which byssus does not. The script lets it read each file once and hands the result to
 all that import it (`--every-import` leaves that to Chyp too, with the same verdict, but slowly). As in Chyp, only a `rule`,
 a `rewrite` or a definition can stand after `by`: to use a result in another proof, write
