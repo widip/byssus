@@ -22,7 +22,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = '1.0.0'
+VERSION = '1.0.0rc10'
 SETUPTOOLS = '84.2.1'
 DATE = 1798588800                                # 2026-12-30, 00:00 UTC
 HOW = 'python tools/release.py --check SHA256SUMS '
