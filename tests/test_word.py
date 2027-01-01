@@ -30,7 +30,7 @@ HAVE = {NUMBERS + 'ranges': (30, 1), NUMBERS + 'twos': (37, 4), NUMBERS + 'bound
         NUMBERS + 'boxes': (16, 0),
         NUMBERS + 'derived/orders': (118, 0),
         NUMBERS + 'derived/boxes': (20, 0),
-        'machine/derived/floor': (183, 1), NUMBERS + 'odd': (20, 0), 'machine/derived/parity': (10, 0), 'machine/derived/narrow': (182, 0), 'machine/derived/high': (59, 0)}          # at least so many proofs, and so many laws on trust
+        'machine/derived/floor': (185, 0), NUMBERS + 'odd': (20, 0), 'machine/derived/parity': (10, 0), 'machine/derived/narrow': (182, 0), 'machine/derived/high': (59, 0)}          # at least so many proofs, and so many laws on trust
 
 
 DIGITS = {'cons', 'bxor', 'fst', 'wrap', 'band', 'bor', 'shr', 'shl', 'peek', 'x86_rem', 'x86_div'}         # what z3 has no whole numbers for, or takes too long about
@@ -122,7 +122,7 @@ def test_the_rules_hold_for_all_whole_numbers(name):
 NEAR = [*EDGES, *BEYOND, 5, 65, 2**64 + 3]
 
 
-@pytest.mark.parametrize('name', ['machine/results', 'machine/derived/floor', 'machine/derived/branches', DERIVED + 'facts'])
+@pytest.mark.parametrize('name', ['machine/results', 'machine/derived/branches', DERIVED + 'facts'])
 def test_the_rules_about_digits(name):
     """All small numbers, and random ones near the edges of words. A premise is seldom true for random numbers: so wires often get the same or the next one."""
     prog, here = rules(name)

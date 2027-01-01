@@ -540,6 +540,23 @@ def test_platt():
     assert holds(known['ternary_large'], [9, 6], {**beside, **wrong}, known) and not holds(known['ternary_large'], [9, 6], {**LADDER, **wrong}, known)
 
 
+GRH = {**LADDER, 'off_line': lambda: 7, 'grh_end': lambda: 10, 'near_prime': LADDER['ladder'], 'near_step': LADDER['step'], 'near_rest': LADDER['rest'], 'grh_first': LADDER['large_first'], 'grh_second': LADDER['large_second'], 'grh_third': LADDER['large_third']}
+
+
+def test_ternary_from_grh():
+    """with 20 in place of 10^20, so that both halves are used; and if the hypothesis were false, nothing is promised: the rules hold whatever the primes are"""
+    modules = ('granted.grh_ternary', 'granted.grh_near', 'primes.ternary_grh.says')
+    known = rules('primes.ternary_grh.given', *modules)
+    false = {**GRH, 'across': lambda z: z + 1, 'near_prime': lambda n: 2, 'near_step': lambda n: 1, 'near_rest': lambda n: 1, 'grh_first': lambda m: 2, 'grh_second': lambda m: 2, 'grh_third': lambda m: 2}
+    for name in (n for m in modules for n in tried(m) if n != 'grh_end_is'):
+        free = len(known[name].lhs.inputs())
+        for n in range(3, 30):
+            for k in (1, 2, 5, abs(8 - n) or 1, abs(9 - n) or 1, abs(n + 1 - 10) or 1):
+                assert all(holds(known[name], [n, k][:free], box, known) for box in (GRH, false)), (name, n, k)
+    assert not all(holds(known['ternary_grh'], [n], {**false, 'across': lambda z: z}, known) for n in range(3, 30))
+    assert value(known['grh_end_is'].rhs, [], GRH, known) == [5 * 10 ** 19]
+
+
 @pytest.mark.parametrize('end', [4, 10, 5 * 10 ** 26])
 def test_ternary(end):
     """the parts of Helfgott's proof, and what follows. With the end of the ladder at 5 * 10^26, small numbers only see the ladder; so it is put at 4 and at 10 too, and both sides are used"""
@@ -736,7 +753,8 @@ def test_a_function_of_a_choice():
     known, r, (box, table) = rules(module), random.Random(module), tables(2)
     box = {**box, **{k: v for k, v in NUMBERS.items() if k not in box}, 'whole': WHOLE['whole'], 'sigma': sigma, 'with': lambda k, x, y: k(x, y), 'add': lambda x, y: x + y, 'mod': lambda x, y: x % y if y else x, 'rise': lambda k, c, x: k(c, x), 'fall': lambda k, c, x: k(x, c), **{k: CHEN[k] for k in ('most', 'minus', 'cofactor')},
            # the rule holds for any function: these only have as many inputs as the boxes
-           'tested': lambda a, m, l, k: a * m + l ** k, 'r.exp': lambda x: 2 ** x, 'real': lambda n: n, 'inverse.in': lambda k, x: fractions.Fraction(k, x)}
+           'tested': lambda a, m, l, k: a * m + l ** k, 'r.exp': lambda x: 2 ** x, 'real': lambda n: n, 'inverse.in': lambda k, x: fractions.Fraction(k, x),
+           'prime_weight': lambda n: 3 * n + 1, 'r.log': lambda x: 5 * x + 2, 'lim': lambda f: 5 * f + 2, 'seq.sums': lambda f: f * f + 1, 'seq.products': lambda f: 7 * f + 3, 'send': lambda c, x: 3 * c + 5 * x, 'in.part': lambda m, p, x: 7 * m + 3 * p + x}
     operations = [lambda x, y: x + y, lambda x, y: x * y, lambda x, y: 2 * x + 3 * y, max]
     for name in tried(module):
         if name.startswith(arrows): continue

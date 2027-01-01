@@ -1,5 +1,40 @@
 # Changes
 
+## 1.2.0
+
+**Theorems**
+
+- `theorems/` has 249 theories and 8,700 theorems, in 30,965 steps. 89 known theorems and one conjecture, Goldbach's above 4 * 10^18, are granted there. New besides what follows: series and finite sums of numbers, modules,
+  primes in classes of remainders, and the ternary Goldbach theorem from the Riemann hypothesis for all characters, which is a hypothesis of that theorem and not assumed elsewhere.
+- Lean, with mathlib, was given the laws about numbers and sums. `grh_ternary`, `grh_near` and `grh_classes` hold there only because their hypothesis is false in the world that Lean was given. So Lean doesn't check
+  these three against their sources: we read those.
+- `theorems/algebra/`: byssus's own programs on lists and terms are proved to do what they are for. The texts are read from `byssus/prelude/list.chyp` and `unify.chyp`, and a test compares them again.
+  `list.turn`, `join`, `size`, `map`, `keep`, `fold`, `each`, `add`, `skip`, `at` and `take` end on every list, and give what the folds of the library give. So do seven programs that go down a term.
+- **`list.sort` sorts.** It ends on every list, no item is lost or doubled, and the result is in order. That holds for any program that compares two items, if that program always ends and goes with the relation in question.
+  If the relation is transitive, every item of the result may stand before every later one. `list.merge` keeps lists in order.
+- `power` in `examples/basics`, by repeated squaring, gives x multiplied n times. All it asks of multiplying is that it is associative.
+- These theorems are about the Chyp programs. Numbers in them have no upper end, and byssus's words have 64 bits. That a compiled program does the same is tested, not proved.
+- `theorems/polynomials/`: one definition for what a kind of data is made of, 1 + X for numbers, 1 + A x X for lists, A + X x X for trees. Induction, recursion and "two loops are one loop" come with it for every such kind.
+  Machines are maps between polynomials, and so are lenses: 22 laws that `worlds/` and `lenses/` assumed are theorems now.
+- `theorems/categories/variable`: C[x]. A program with a name for its input is a program without, that gets the input as a pair. Nothing is assumed for it. `categories/names` does the same for any number of names.
+
+**Prove**
+
+- **`byssus check` of 1.1.0 and 1.0.0 still accepts false proofs, also with `--strict`. Don't rely on them: use this version.** Four ways to hide that nobody proved a rule of an imported file each gave "ok" to a proof of 0 = 1:
+  a blank or a comment after its name, as in `rule(mine )`; a rule or a rewrite whose name ends in `_def`, which `simp` uses without being told; two statements that don't each begin a line, which were read as one; and a
+  rewrite of two or more steps that is proved by itself. All four are refused now, and are tests. The native `byssus` had the second one.
+
+- `byssus moves --to GOAL` says whether a proof still needs a law about what the boxes do, or only copying, erasing and definitions. It compares the two drawings in Selinger's graphical languages. Where they are the
+  same drawing, `--finish` writes the steps that are left, and `byssus check` judges them like any other.
+- More laws that `optimize` and `compile` use are proved: a sum without carries is an "or", x xor -1 is -1 - x, and "and" with a positive number. 37 files in `lib/derived/` prove laws of the library from fewer ones.
+  For these the library uses four more granted theorems about the binary digits of whole numbers, all proved in Rocq's library.
+
+**Optimize**
+
+- It writes loops in functions that read memory, such as the whole of rapidhash, for keys of any length. Where the function also keeps registers on its own stack, it asks for a condition that only you can give, `--away`: no
+  pointer that the function is given leads to that stack, however far a loop goes. The written file says that this was given, not proved. Loops that also store for the caller are still refused.
+- Registers that the caller needs back are saved only on the way that uses them: in rapidhash, for keys over 112 bytes.
+
 ## 1.1.0
 
 - **`byssus check` of 1.0.0 accepts false proofs, one of 0 = 1 among them. Don't rely on it: use this version.** `check` refuses steps that erase a program that it can't see end. 1.0.0 took some programs to end that

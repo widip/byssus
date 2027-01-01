@@ -115,6 +115,7 @@ def facts() -> dict[str, str]:
     assert len(report) == len(found)
     assert all(r['ok'] for r in report)
     assumed = {rule for r in report for rule in r['rules_assumed']}
+    assumed -= {'must_turn', 'pick_same'}               # about `must.equal`, which may stop the program, so `check` can't tell that both sides end alike; the page says so
     assumed -= {'other_is_right', 'pure.del_where'}     # what the theorem of double_compiling.chyp supposes, and what test_trust.py looks at, as the page says
     assert all(rule.startswith(INDUCTION) for rule in assumed), assumed
     files = [os.path.join(d, f) for d, _, names in os.walk(prelude) for f in names]

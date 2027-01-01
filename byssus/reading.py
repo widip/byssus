@@ -1293,7 +1293,7 @@ def named_by_proofs(l):
             if how[0] == 'rule':
                 used = put(how[1][0], 1, used)
             if how[0] == 'simp':
-                used = all_used(how[1][1][1], used)
+                used = all_used(how[1][1][0], all_used(how[1][1][1], used))
             todo = todo[1]
         l = l[1]
     return used

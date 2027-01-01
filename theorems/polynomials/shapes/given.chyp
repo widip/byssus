@@ -1,0 +1,194 @@
+# Functions as values, and shapes: polynomial functors, by the way they are written down.
+#
+# value(F, X) is what the function F gives for X. Functions are put together from a few: as.is, composed(F, G) (F, then G), pairing(F, G) (both, as a couple), gives(Z) (always Z),
+# agrees(F, G) (do both give the same?), cases(A, B) (A on the left and B on the right), and the parts of a couple and of something tagged. So a small program needs no law of its own.
+# answer(A, U, W) is a program with a second input W: a function of the couple. A claim is a function whose value is holds or something else.
+# tagged(C, X, Y) is X, marked as left, if C holds, and Y, marked as right, if not.
+#
+# A shape says what a value is made of, and at which places smaller values stand in it.
+#   dot  nothing      kept.still  any fixed value      gap  a place      one.of(S, T)  one of the two      both.of(S, T)  a couple of the two
+# So 1 + X is one.of(dot, gap), and 1 + A x X is one.of(dot, both.of(kept.still, gap)).
+# lift(S, F, U) does the function F at every place of U and changes nothing else. all.at(S, P, U): does the claim P hold at every place of U?
+#
+# shape_induct is induction over how a shape is written. A claim P is about a shape and a value: value(P, couple(S, X)). If it fails at all, then it fails at a shape made from low.left(P) and
+# low.right(P) and the value low.at(P), though it holds at the parts: step.holds(P) says that this doesn't happen. From it: twice lift is lift once (lift_composed), and lift knows a function only
+# by its values at the places (lift_known), which is what makes a functor a container: M. Abbott, T. Altenkirch, N. Ghani, Containers: constructing strictly positive types, 2005.
+#
+# Why no law is false for other values: every value is a shape. atom(N) is N if N is written in no other way, and dot if not, and all atoms are shapes with nothing in them. What is not marked
+# counts as marked right with nothing in it, and what is no couple has nothing in both halves.
+import logic.choices.given
+gen value : 2 -> 1
+gen as.is : 0 -> 1
+gen composed : 2 -> 1
+gen pairing : 2 -> 1
+gen gives : 1 -> 1
+gen agrees : 2 -> 1
+gen cases : 2 -> 1
+gen couple : 2 -> 1
+gen ones : 0 -> 1
+gen others : 0 -> 1
+gen tagging : 0 -> 1
+gen lefts : 0 -> 1
+gen parts : 0 -> 1
+gen absent : 0 -> 1
+gen lifting : 1 -> 1
+gen everywhere : 1 -> 1
+gen atom : 1 -> 1
+gen kept.still : 0 -> 1
+gen gap : 0 -> 1
+gen one.of : 2 -> 1
+gen both.of : 2 -> 1
+gen low.left : 1 -> 1
+gen low.right : 1 -> 1
+gen low.at : 1 -> 1
+# answer(a, u, w) = value(a, couple(u, w))
+def answer = id * couple ; value
+# one.half(x) = value(ones, x)
+def one.half = ones * id ; value
+# other.half(x) = value(others, x)
+def other.half = others * id ; value
+# tagged(c, x, y) = value(tagging, couple(c, couple(x, y)))
+def tagged = tagging * id * couple ; id * couple ; value
+# in.left(x) = tagged(holds, x, absent)
+def in.left = holds * id * absent ; tagged
+# in.right(x) = tagged(fails, absent, x)
+def in.right = fails * absent * id ; tagged
+# is.left(x) = value(lefts, x)
+def is.left = lefts * id ; value
+# part(x) = value(parts, x)
+def part = parts * id ; value
+# dot = atom(absent)
+def dot = absent ; atom
+# lift(s, f, x) = value(lifting(f), couple(s, x))
+def lift = sw * id ; lifting * couple ; value
+# all.at(s, p, x) = value(everywhere(p), couple(s, x))
+def all.at = sw * id ; everywhere * couple ; value
+# both.hold(x, y) = choice(x, y, fails)
+def both.hold = id * id * fails ; choice
+# one.step(p, s, t, x) = choice(value(p, couple(s, part(x))), choice(value(p, couple(t, part(x))), value(p, couple(one.of(s, t), x)), holds), holds)
+def one.step = holds * copy * holds * copy * copy * copy ; id * id * sw[2, 1, 0] * sw[3, 1, 0, 2] * id ; id * id * id * id * copy * part * id * one.of * copy ; sw * sw[2, 0, 4, 1, 5, 3] * sw * id ; id * id * id * couple * id * id * id * part * couple ; id * sw[2, 1, 0] * sw[1, 3, 0, 2] * id ; value * id * id * couple * id * value ; id * id * sw * sw ; id * value * id * id * id ; id * id * sw * id ; id * choice * id ; choice
+# both.step(p, s, t, x) = choice(value(p, couple(s, one.half(x))), choice(value(p, couple(t, other.half(x))), value(p, couple(both.of(s, t), x)), holds), holds)
+def both.step = holds * copy * holds * copy * copy * copy ; id * id * sw[2, 1, 0] * sw[3, 1, 0, 2] * id ; id * id * id * id * copy * one.half * id * both.of * copy ; sw * sw[2, 0, 4, 1, 5, 3] * sw * id ; id * id * id * couple * id * id * id * other.half * couple ; id * sw[2, 1, 0] * sw[1, 3, 0, 2] * id ; value * id * id * couple * id * value ; id * id * sw * sw ; id * value * id * id * id ; id * id * sw * id ; id * choice * id ; choice
+# leaf.step(p, n, x) = both.hold(value(p, couple(atom(n), x)), both.hold(value(p, couple(kept.still, x)), value(p, couple(gap, x))))
+def leaf.step = kept.still * copy * atom * gap * copy ; sw * sw[1, 3, 0, 2] * id ; id * id * couple * copy * id * copy ; id * sw[1, 2, 0] * sw[2, 0, 1] * id ; value * id * couple * id * couple ; id * value * value ; id * both.hold ; both.hold
+# step.at(p, s, t, x) = both.hold(leaf.step(p, s, x), both.hold(one.step(p, s, t, x), both.step(p, s, t, x)))
+def step.at = copy * copy * copy * copy ; id * sw[1, 5, 0, 3, 2, 4] * id ; leaf.step * copy * id * copy * id * copy ; id * id * sw[2, 1, 5, 0, 3, 4] * id ; id * one.step * both.step ; id * both.hold ; both.hold
+# step.holds(p) = step.at(p, low.left(p), low.right(p), low.at(p))
+def step.holds = copy ; id * copy ; id * low.left * copy ; id * id * low.right * low.at ; step.at
+
+# ------------------------------------------------------------ axioms
+# value(as.is, x) = x
+rule value_as.is : as.is * id ; value = id
+# value(composed(f, g), x) = value(g, value(f, x))
+rule value_composed : composed * id ; value = sw * id ; id * value ; value
+# value(pairing(f, g), x) = couple(value(f, x), value(g, x))
+rule value_pairing : pairing * id ; value = id * id * copy ; id * sw * id ; value * value ; couple
+# value(gives(z), x) = z
+rule value_gives : gives * id ; value = id * del
+# value(agrees(f, g), x) = alike(value(f, x), value(g, x))
+rule value_agrees : agrees * id ; value = id * id * copy ; id * sw * id ; value * value ; alike
+# value(f, choice(c, x, y)) = choice(c, value(f, x), value(f, y))
+rule value_choice : id * choice ; value = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * value * value ; choice
+# one.half(couple(x, y)) = x
+rule half_one : couple ; one.half = id * del
+# other.half(couple(x, y)) = y
+rule half_other : couple ; other.half = del * id
+# tagged(c, x, y) = choice(c, in.left(x), in.right(y))
+rule tagged_is : tagged = id * in.left * in.right ; choice
+# is.left(tagged(c, x, y)) = choice(c, holds, fails)
+rule left_tagged : tagged ; is.left = id * del * holds * del * fails ; choice
+# part(tagged(c, x, y)) = choice(c, x, y)
+rule part_tagged : tagged ; part = choice
+# answer(cases(a, b), tagged(c, x, y), z) = choice(c, answer(a, x, z), answer(b, y, z))
+rule answer_cases : cases * tagged * id ; answer = id * sw[1, 2, 0] * id * id ; id * id * id * id * id * copy ; sw * id * sw[2, 0, 1] * id ; id * answer * answer ; choice
+# the grammar of shapes
+# lift(atom(n), f, x) = absent
+rule lift_atom : atom * id * id ; lift = absent * del * del * del
+# lift(kept.still, f, x) = x
+rule lift_still : kept.still * id * id ; lift = del * id
+# lift(gap, f, x) = value(f, x)
+rule lift_gap : gap * id * id ; lift = value
+# lift(one.of(s, t), f, x) = tagged(is.left(x), lift(s, f, part(x)), lift(t, f, part(x)))
+rule lift_one : one.of * id * id ; lift = id * id * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * id * is.left * id * id * copy ; id * sw * id * sw * id ; id * id * id * id * part * id * part ; sw * id * sw * id * id ; id * lift * lift ; tagged
+# lift(both.of(s, t), f, x) = couple(lift(s, f, one.half(x)), lift(t, f, other.half(x)))
+rule lift_both : both.of * id * id ; lift = id * id * copy * copy ; id * sw * sw * id ; id * id * id * one.half * id * other.half ; id * id * sw * id * id ; lift * lift ; couple
+# all.at(atom(n), p, x) = holds
+rule all_atom : atom * id * id ; all.at = holds * del * del * del
+# all.at(kept.still, p, x) = holds
+rule all_still : kept.still * id * id ; all.at = holds * del * del
+# all.at(gap, p, x) = value(p, x)
+rule all_gap : gap * id * id ; all.at = value
+# all.at(one.of(s, t), p, x) = choice(is.left(x), all.at(s, p, part(x)), all.at(t, p, part(x)))
+rule all_one : one.of * id * id ; all.at = id * id * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * id * is.left * id * id * copy ; id * sw * id * sw * id ; id * id * id * id * part * id * part ; sw * id * sw * id * id ; id * all.at * all.at ; choice
+# all.at(both.of(s, t), p, x) = choice(all.at(s, p, one.half(x)), all.at(t, p, other.half(x)), fails)
+rule all_both : both.of * id * id ; all.at = id * id * fails * copy * copy ; id * sw[2, 0, 4, 1, 3] * id ; id * id * id * one.half * id * id * other.half ; id * id * sw * sw[1, 2, 0] ; all.at * all.at * id ; choice
+# choice(step.holds(p), value(p, couple(s, x)), holds) = holds
+rule shape_induct : copy * holds * couple ; id * id * sw ; step.holds * value * id ; choice = holds * del * del * del
+# twice(f, g) = agrees(lifting(composed(f, g)), composed(pairing(ones, lifting(f)), lifting(g)))
+def twice = copy * ones * copy ; id * sw[2, 1, 0] * id ; composed * id * lifting * lifting ; lifting * pairing * id ; id * composed ; agrees
+# one.or(c, f, g) = composed(composed(pairing(c, pairing(f, g)), tagging), parts)
+def one.or = id * tagging * pairing * parts ; id * sw * id ; pairing * id * id ; composed * id ; composed
+# known(f, g) = one.or(everywhere(agrees(f, g)), agrees(lifting(f), lifting(g)), gives(holds))
+def known = copy * copy * holds ; id * sw * id * id ; agrees * lifting * lifting * gives ; everywhere * agrees * id ; one.or
+# ones.back(f, g) = agrees(composed(pairing(f, g), ones), f)
+def ones.back = copy * ones * id ; id * sw[2, 1, 0] ; pairing * id * id ; composed * id ; agrees
+# others.back(f, g) = agrees(composed(pairing(f, g), others), g)
+def others.back = id * others * copy ; id * sw * id ; pairing * id * id ; composed * id ; agrees
+# held(p) = agrees(everywhere(p), gives(holds))
+def held = everywhere * holds ; id * gives ; agrees
+# to.left = composed(pairing(gives(holds), pairing(as.is, gives(absent))), tagging)
+def to.left = holds * as.is * absent * tagging ; gives * id * gives * id ; id * pairing * id ; pairing * id ; composed
+# to.right = composed(pairing(gives(fails), pairing(gives(absent), as.is)), tagging)
+def to.right = fails * absent * as.is * tagging ; gives * gives * id * id ; id * pairing * id ; pairing * id ; composed
+# lifts(s, f) = composed(pairing(gives(s), as.is), lifting(f))
+def lifts = gives * as.is * lifting ; pairing * id ; composed
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.value : value ; copy = copy * copy ; sw[0, 2, 1, 3] ; value * value
+rule drop.value : value ; del = del * del
+rule dup.as.is : as.is ; copy = as.is * as.is
+rule drop.as.is : as.is ; del = id0
+rule dup.composed : composed ; copy = copy * copy ; sw[0, 2, 1, 3] ; composed * composed
+rule drop.composed : composed ; del = del * del
+rule dup.pairing : pairing ; copy = copy * copy ; sw[0, 2, 1, 3] ; pairing * pairing
+rule drop.pairing : pairing ; del = del * del
+rule dup.gives : gives ; copy = copy ; gives * gives
+rule drop.gives : gives ; del = del
+rule dup.agrees : agrees ; copy = copy * copy ; sw[0, 2, 1, 3] ; agrees * agrees
+rule drop.agrees : agrees ; del = del * del
+rule dup.cases : cases ; copy = copy * copy ; sw[0, 2, 1, 3] ; cases * cases
+rule drop.cases : cases ; del = del * del
+rule dup.couple : couple ; copy = copy * copy ; sw[0, 2, 1, 3] ; couple * couple
+rule drop.couple : couple ; del = del * del
+rule dup.ones : ones ; copy = ones * ones
+rule drop.ones : ones ; del = id0
+rule dup.others : others ; copy = others * others
+rule drop.others : others ; del = id0
+rule dup.tagging : tagging ; copy = tagging * tagging
+rule drop.tagging : tagging ; del = id0
+rule dup.lefts : lefts ; copy = lefts * lefts
+rule drop.lefts : lefts ; del = id0
+rule dup.parts : parts ; copy = parts * parts
+rule drop.parts : parts ; del = id0
+rule dup.absent : absent ; copy = absent * absent
+rule drop.absent : absent ; del = id0
+rule dup.lifting : lifting ; copy = copy ; lifting * lifting
+rule drop.lifting : lifting ; del = del
+rule dup.everywhere : everywhere ; copy = copy ; everywhere * everywhere
+rule drop.everywhere : everywhere ; del = del
+rule dup.atom : atom ; copy = copy ; atom * atom
+rule drop.atom : atom ; del = del
+rule dup.kept.still : kept.still ; copy = kept.still * kept.still
+rule drop.kept.still : kept.still ; del = id0
+rule dup.gap : gap ; copy = gap * gap
+rule drop.gap : gap ; del = id0
+rule dup.one.of : one.of ; copy = copy * copy ; sw[0, 2, 1, 3] ; one.of * one.of
+rule drop.one.of : one.of ; del = del * del
+rule dup.both.of : both.of ; copy = copy * copy ; sw[0, 2, 1, 3] ; both.of * both.of
+rule drop.both.of : both.of ; del = del * del
+rule dup.low.left : low.left ; copy = copy ; low.left * low.left
+rule drop.low.left : low.left ; del = del
+rule dup.low.right : low.right ; copy = copy ; low.right * low.right
+rule drop.low.right : low.right ; del = del
+rule dup.low.at : low.at ; copy = copy ; low.at * low.at
+rule drop.low.at : low.at ; del = del

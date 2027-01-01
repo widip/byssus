@@ -132,9 +132,11 @@ def law_of(lhs: Graph, rhs: Graph) -> tuple[str, str]:
     return '', ''
 
 
-def laws_in(state: ProgramState) -> Laws:
+def laws_in(state: ProgramState, before: float = math.inf) -> Laws:
     found: dict[str, set[str]] = {'copied': set(), 'erased': set(), '': set()}
-    for rule in state.rules.values():
+    for name, rule in state.rules.items():
+        if state.rule_sequence.get(name, 0) >= before:
+            continue
         for lhs, rhs in (rule.lhs, rule.rhs), (rule.rhs, rule.lhs):
             how, label = law_of(lhs, rhs)
             found[how].add(label)
@@ -146,16 +148,17 @@ def library() -> Laws:
     return laws_in(load(os.path.join(os.path.dirname(__file__), 'prelude', 'laws.chyp')).state)
 
 
-def laws(prog: Loaded) -> Laws:
-    """What the file and the library say, but for a law that `byssus check` refuses, because the box may never end. A box of the file with the name of one in the library is that one, as everywhere in byssus."""
-    here, there = laws_in(prog.state), library()
+def laws(prog: Loaded, before: float = math.inf) -> Laws:
+    """What the file and the library say, but for a law that `byssus check` refuses, because the box may never end. A box of the file with the name of one in the library is that one, as everywhere in byssus.
+    `before` leaves out the laws from that place on, for a proof, which can't use itself or what comes after it."""
+    here, there = laws_in(prog.state, before), library()
     if here[1] <= there[1]:
         return here[0] | there[0], here[1] | there[1]
     ends, erased = Endings(prog), set(there[1])
     for rule in prog.state.rules.values():
         for lhs, rhs in (rule.lhs, rule.rhs), (rule.rhs, rule.lhs):
             how, label = law_of(lhs, rhs)
-            if how == 'erased' and label not in erased and not ends.blame(opened(lhs)):
+            if how == 'erased' and label in here[1] and label not in erased and not ends.blame(opened(lhs)):
                 erased.add(label)
     return here[0] | there[0], frozenset(erased)
 

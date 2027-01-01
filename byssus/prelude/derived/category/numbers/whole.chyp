@@ -1,0 +1,51 @@
+# Whole numbers with a sign: adding, multiplying, subtracting. The laws of a ring, and nothing about bits or sizes.
+#
+# These are the laws that the library takes on trust about `add`, `mul` and `sub`. All others about them are proved from these.
+# The boxes read anything that is not a number, such as a pair, as 0. So "x + 0 = x" is false for a pair, and here x + 0 is how to write "x, as a number".
+# Helpers, except eq_same, less_add, mul_none, mul_one, regroup_add, turn_add, turn_mul: `byssus moves` offers the laws of this file only where a program imports it by its name.
+import lib.derived.machine.chosen
+import lib.derived.machine.facts
+import lib.derived.category.products.bits
+
+
+rule regroup_add : id * add ; add = add * id ; add                              # regroup_mul, for products, is in machine/laws.chyp
+rule turn_add : add = sw ; add
+rule turn_mul : mul = sw ; mul
+rule mul_over_add : add * id ; mul = id * id * copy ; id * sw * id ; mul * mul ; add
+rule sum_number : add ; id * n.0 ; add = add                                    # a sum is a number
+rule product_number : mul ; id * n.0 ; add = mul
+rule mul_one : id * n.1 ; mul = id * n.0 ; add
+rule opposite : n.m1 * copy ; sw * id ; mul * id ; add = n.0 * del   # x
+rewrite mul_none : id * n.0 ; mul
+  = n.1 * id ; del * id ; id * n.0 ; mul by simp(+nodefs, del_n1)
+  = n.1 * id ; copy * id ; sw[2, 0, 1] ; id * ((id * n.m1 ; mul) * id ; add) ; mul by -opposite
+  = id * ((n.1 * n.m1 ; mul) * n.1 ; add) ; mul by simp(+nodefs, copy_n1)
+  = id * (n.1 * (n.1 * n.m1 ; mul) ; add) ; mul by turn_add
+  = id * (n.1 * (n.m1 * n.1 ; mul) ; add) ; mul by turn_mul
+  = id * (n.1 * (n.m1 * n.0 ; add) ; add) ; mul by mul_one
+  = id * ((n.1 * n.m1 ; add) * n.0 ; add) ; mul by regroup_add
+  = id * (n.1 * n.m1 ; add) ; mul by sum_number
+  = id * (n.m1 * n.1 ; add) ; mul by -turn_add
+  = (n.m1 * n.1 ; add) * id ; mul by -turn_mul
+  = copy ; (n.m1 * id ; mul) * (n.1 * id ; mul) ; add by mul_over_add
+  = copy ; (n.m1 * id ; mul) * (id * n.1 ; mul) ; add by -turn_mul
+  = copy ; (n.m1 * id ; mul) * (id * n.0 ; add) ; add by mul_one
+  = copy ; ((n.m1 * id ; mul) * id ; add) * n.0 ; add by regroup_add
+  = copy ; (n.m1 * id ; mul) * id ; add by sum_number
+  = copy ; sw ; id * (n.m1 * id ; mul) ; add by turn_add
+  = copy ; sw ; id * (id * n.m1 ; mul) ; add by turn_mul
+  = copy ; (id * n.m1 ; mul) * id ; add by -turn_add
+  = del ; n.0 by opposite
+rule less_add : copy * id * id ; id * sw * id ; add * add ; lt = del * lt   # z, x, y. adding the same to both keeps their order
+rule not_less : lt * n.0 ; eq = sw ; id * id * n.1 ; id * add ; lt   # x, y. not less means at least
+rule positive_number : n.0 * copy * n.0 * id ; lt * add * id ; ite = n.0 * copy * id ; lt * id * id ; ite   # x, z. what is more than 0 is a number
+rewrite ite_else_else : copy * id * id * id ; id * sw * id * id ; id * id * ite ; ite
+  = copy * id * id * id ; id * sw * sw ; id * id * ((id * n.0 ; eq) * id * id ; ite) ; ite by -ite_swap
+  = copy * id * id * id ; id * id * sw[2, 1, 0] ; (id * n.0 ; eq) * ((id * n.0 ; eq) * id * id ; ite) * id ; ite by -ite_swap
+  = (id * n.0 ; eq) * id * id * id ; copy * id * id * id ; id * id * sw[2, 1, 0] ; id * ite * id ; ite by simp(+nodefs, copy_eq, copy_n0)
+  = id * id * del * id ; id * sw ; (id * n.0 ; eq) * id * id ; ite by ite_then_then
+  = id * id * sw ; ite * del by ite_swap
+rule eq_swap : eq = sw ; eq   # x, y
+rule eq_same   : copy ; eq = del ; n.1
+rule less_through : sw * id ; n.0 * n.0 * copy * copy * copy ; sw[2, 4, 0, 1, 6, 3, 7, 5] ; lt * id * id * lt * lt ; id * id * sw * id ; id * id * ite ; ite = n.0 * del * del * del   # x, y, z. from x <= y and y <= z follows x <= z
+rule less_times : n.0 * id * n.0 * id * copy ; id * sw[3, 0, 1, 2] * id ; lt * id * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * mul * id * mul ; id * id * sw ; id * lt * id ; ite = sw[2, 0, 1] ; n.0 * id * lt * n.0 ; lt * id * id ; ite   # x, y, z. multiplying by a positive number keeps the order

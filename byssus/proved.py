@@ -51,7 +51,7 @@ class Proved:
         """As `check_imported`. Those of the library that hold are kept, if there is nothing else to say about them."""
         out = check_imported(self.st, theorems)
         good = {r.name for r in out if r.ok} - {r.name for r in out if not r.ok}
-        self.new[0].update({n: named(self.st.steps_of(n)) for n in theorems if n in good and self.place and self.ours(self.st.where[n][0]) and ordinary(n)})
+        self.new[0].update({n: named(self.st, self.st.steps_of(n)) for n in theorems if n in good and self.place and self.ours(self.st.where[n][0]) and ordinary(n)})
         return out
 
     def did_hold(self, name: str, meaning: Any) -> bool:

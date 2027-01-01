@@ -1,0 +1,124 @@
+# The primes up to n, by their remainder modulo q. They are counted class by class, and the classes add up to all of them.
+#
+#   classes_first  the primes with a remainder up to 1 are those of class 1
+#   classes_next   the primes with a remainder up to k + 1 are those with a remainder up to k and those of class k + 1 (numbers have no 0 here, so every count is one more than the number of primes)
+#   classes_all    the classes 1, 2 ... q together have all primes up to n. The remainder 0 is called q (granted/remainder)
+#   class_shares   if a and q have a factor in common, the primes of class a divide q. So beyond q only the classes without one have primes, and there are totient(q) of these
+#   one_class      for q = 1 there is one class, and it has all primes
+#   near_above     a number x is at most y and the distance between the two. This turns a bound for off_share into bounds for the number of primes in a class
+#
+# The even share of a class is the number of primes up to n, divided by totient(q). off_share is how far a class is from it, a real number. The theorem of Bombieri and Vinogradov
+# (granted/bombieri_vinogradov) speaks of psi(n; q, a) in place of the number of primes, here weight_in: every prime p counts as log p, and so does every power of p. furthest, worst_class and total_off are what it adds up. For the number of primes itself (granted/bombieri_vinogradov_primes) the sum is total_share.
+#
+#   weight_of_prime   a prime n + 1 of class a adds log(n + 1) to it
+import granted.order_next
+import granted.remainder
+import granted.prime_count
+import numbers.reals.given
+gen count_in : 3 -> 1
+gen classes_to : 3 -> 1
+gen next_class : 2 -> 1
+gen no_rest : 1 -> 1
+gen first_only : 1 -> 1
+gen prime_weight : 1 -> 1
+gen weight_in : 3 -> 1
+gen furthest : 3 -> 1
+gen worst_class : 3 -> 1
+gen total_off : 2 -> 1
+gen worst_share : 3 -> 1
+gen total_share : 2 -> 1
+# ------------------------------------------------------------ definitions
+# 1 + the number of primes up to n with the remainder a modulo q
+# count_in(q, a, one) = one
+rule count_in_one : id * id * one ; count_in = one * del * del
+# count_in(q, a, plus(n, one)) = when(factor(plus(n, one)), plus(n, one), when(remainder(plus(n, one), q), a, plus(count_in(q, a, n), one), count_in(q, a, n)), count_in(q, a, n))
+rule count_in_next : id * id * one * id ; id * id * sw ; id * id * plus ; count_in = id * sw ; one * one * one * one * copy * copy * copy ; sw[6, 0, 1, 2, 3, 4, 5] * sw * id ; plus * id * id * id * id * copy * id * copy * copy ; id * id * sw[6, 0, 2, 1, 3, 5, 8, 4, 7] * id ; factor * id * plus * id * id * id * id * id * copy * copy * copy ; id * sw * id * sw[6, 0, 1, 2, 3, 4, 5] * sw * id ; id * id * id * id * plus * id * id * id * id * id * id * copy * id ; id * id * sw[2, 1, 0] * sw * id * sw[3, 0, 2, 1] * sw ; id * id * remainder * id * id * count_in * id * id * id * id * copy ; id * id * id * sw[1, 2, 0] * id * id * sw[2, 0, 1] * id ; id * id * id * id * plus * count_in * count_in ; id * id * when * id ; when
+# 1 + the number of primes up to n with one of the remainders 1, 2 ... k
+# classes_to(q, k, one) = one
+rule classes_to_one : id * id * one ; classes_to = one * del * del
+# classes_to(q, k, plus(n, one)) = when(factor(plus(n, one)), plus(n, one), when(most(remainder(plus(n, one), q), k), k, plus(classes_to(q, k, n), one), classes_to(q, k, n)), classes_to(q, k, n))
+rule classes_to_next : id * id * one * id ; id * id * sw ; id * id * plus ; classes_to = id * sw ; one * one * one * one * copy * copy * copy ; sw[6, 0, 1, 2, 3, 4, 5] * sw * id ; plus * id * id * id * id * copy * id * copy * copy ; id * id * sw[6, 0, 2, 1, 3, 5, 4] * sw * id ; factor * id * plus * id * id * id * id * copy * id * copy * copy ; id * sw * id * sw[6, 0, 1, 2, 3, 8, 5, 4, 9, 7] ; id * id * id * id * plus * id * id * id * id * id * id * copy * copy ; id * id * sw[2, 1, 0] * sw * sw[1, 6, 0, 2, 4, 3, 5] * id ; id * id * remainder * id * id * classes_to * id * id * id * id * id * copy ; id * id * id * sw[1, 2, 0] * sw * id * sw[2, 0, 1] * id ; id * id * most * plus * id * classes_to * classes_to ; id * id * id * sw * id * id ; id * id * when * id ; when
+# the number of primes in a class, as a real number, its even share, and how far apart the two are
+# away(x, y) = r.max(r.add(x, r.neg(y)), r.add(y, r.neg(x)))
+def away = copy * copy ; id * sw * id ; id * r.neg * r.neg * id ; id * id * sw ; r.add * r.add ; r.max
+# in_class(q, a, n) = r.add(real(count_in(q, a, n)), r.neg(r.1))
+def in_class = count_in * r.1 ; real * r.neg ; r.add
+# even_part(q, n) = r.mul(r.add(real(counted(n)), r.neg(r.1)), r.inv(real(totient(q))))
+def even_part = sw ; r.1 * counted * totient ; r.neg * real * real ; sw * id ; r.add * r.inv ; r.mul
+# off_share(q, a, n) = away(in_class(q, a, n), even_part(q, n))
+def off_share = copy * id * copy ; id * sw[1, 2, 0] * id ; in_class * even_part ; away
+# von Mangoldt's function: log p for p, p^2, p^3 ... with p a prime, and 0 for all else. A number that is neither 1 nor one of these is a product of two numbers above 1 without a common factor
+# prime_weight(one) = r.0
+rule weight_by_one : one ; prime_weight = r.0
+# prime_weight(power(factor(x), k)) = r.log(real(factor(x)))
+rule weight_by_power : factor * id ; power ; prime_weight = factor * del ; real ; r.log
+# when(gcd(x, y), one, when(x, one, r.0, when(y, one, r.0, prime_weight(product(x, y)))), r.0) = r.0
+rule weight_by_apart : one * one * r.0 * one * r.0 * copy * r.0 * copy ; id * id * id * id * sw[1, 4, 0, 3, 2] * id ; id * id * id * id * gcd * id * id * copy * copy ; id * id * id * sw * sw[2, 0, 1] * sw * id ; id * id * id * id * id * id * id * id * id * product ; id * id * sw * sw * id * sw * id ; id * id * id * id * id * id * id * id * id * prime_weight ; id * sw * sw * sw[2, 0, 1] * sw ; id * id * id * id * id * when * id ; id * id * sw * id * id * id ; id * id * when * id ; sw * id * id ; when = r.0 * del * del
+# psi(n; q, a): the sum of prime_weight over the numbers up to n with the remainder a modulo q
+# weight_in(q, a, one) = r.0
+rule weight_one : id * id * one ; weight_in = r.0 * del * del
+# weight_in(q, a, plus(n, one)) = r.add(weight_in(q, a, n), when(remainder(plus(n, one), q), a, prime_weight(plus(n, one)), r.0))
+rule weight_next : id * id * one * id ; id * id * sw ; id * id * plus ; weight_in = one * r.0 * copy * one * copy * copy ; id * sw[2, 0, 1] * sw[1, 3, 4, 0, 2] ; id * id * id * weight_in * copy * id * id ; sw[4, 0, 1, 3, 2] * sw[2, 0, 1] ; plus * id * id * id * id * plus ; remainder * id * id * id * prime_weight ; sw * sw[1, 2, 0] ; id * when ; r.add
+# how far it is from n / phi(q)
+# off_weight(q, a, n) = away(weight_in(q, a, n), r.mul(real(n), r.inv(real(totient(q)))))
+def off_weight = copy * id * copy ; id * sw[1, 2, 0] * id ; weight_in * totient * real ; id * real * id ; id * r.inv * id ; id * sw ; id * r.mul ; away
+# the furthest at any of 2, 3 ... n
+# furthest(q, a, one) = r.0
+rule furthest_one : id * id * one ; furthest = r.0 * del * del
+# furthest(q, a, plus(n, one)) = r.max(furthest(q, a, n), off_weight(q, a, plus(n, one)))
+rule furthest_next : id * id * one * id ; id * id * sw ; id * id * plus ; furthest = copy * copy * copy * one ; id * sw[1, 3, 0, 2] * id * id ; furthest * id * id * plus ; id * off_weight ; r.max
+# the same for the worst of the classes 1, 2 ... k that have no factor in common with q
+# worst_class(q, one, n) = furthest(q, one, n)
+rule worst_class_one : id * one * id ; worst_class = id * one * id ; furthest
+# worst_class(q, plus(k, one), n) = when(gcd(plus(k, one), q), one, r.max(worst_class(q, k, n), furthest(q, plus(k, one), n)), worst_class(q, k, n))
+rule worst_class_next : id * id * one * id ; id * plus * id ; worst_class = one * one * one * copy * copy * copy ; id * sw[4, 0, 2, 1, 3] * sw * id ; id * plus * id * id * copy * id * copy * copy ; id * id * id * sw[1, 4, 3, 0, 2] * id * id * id ; id * gcd * worst_class * id * copy * copy * id * id ; sw * id * sw[1, 3, 0, 5, 2, 4] * id ; id * id * id * id * plus * id * worst_class ; id * id * id * furthest * id ; id * id * r.max * id ; when
+# the sum of that for the moduli 1, 2 ... m
+# total_off(one, n) = worst_class(one, one, n)
+rule total_off_one : one * id ; total_off = one * one * id ; worst_class
+# total_off(plus(m, one), n) = r.add(total_off(m, n), worst_class(plus(m, one), plus(m, one), n))
+rule total_off_next : id * one * id ; plus * id ; total_off = copy * one * one * copy ; id * sw[3, 1, 0, 2] * id ; total_off * id * copy * id * id ; id * sw * id * id * id ; id * plus * plus * id ; id * worst_class ; r.add
+# the same two for the number of primes: the furthest from its even share, up to n, of the classes 1, 2 ... k that have no factor in common with q, and the sum for the moduli 1, 2 ... m
+# worst_share(q, one, n) = off_share(q, one, n)
+rule worst_share_one : id * one * id ; worst_share = id * one * id ; off_share
+# worst_share(q, plus(k, one), n) = when(gcd(plus(k, one), q), one, r.max(worst_share(q, k, n), off_share(q, plus(k, one), n)), worst_share(q, k, n))
+rule worst_share_next : id * id * one * id ; id * plus * id ; worst_share = one * one * one * copy * copy * copy ; id * sw[4, 0, 2, 1, 3] * sw * id ; id * plus * id * id * copy * id * copy * copy ; id * id * id * sw[1, 4, 3, 0, 2] * id * id * id ; id * gcd * worst_share * id * copy * copy * id * id ; sw * id * sw[1, 3, 0, 5, 2, 4] * id ; id * id * id * id * plus * id * worst_share ; id * id * id * off_share * id ; id * id * r.max * id ; when
+# total_share(one, n) = worst_share(one, one, n)
+rule total_share_one : one * id ; total_share = one * one * id ; worst_share
+# total_share(plus(m, one), n) = r.add(total_share(m, n), worst_share(plus(m, one), plus(m, one), n))
+rule total_share_next : id * one * id ; plus * id ; total_share = copy * one * one * copy ; id * sw[3, 1, 0, 2] * id ; total_share * id * copy * id * id ; id * sw * id * id * id ; id * plus * plus * id ; id * worst_share ; r.add
+# x, and one more if n + 1 is a prime with a remainder up to k + 1
+# grown(q, k, n, x) = when(factor(plus(n, one)), plus(n, one), when(most(remainder(plus(n, one), q), k), k, plus(x, one), when(remainder(plus(n, one), q), plus(k, one), plus(x, one), x)), x)
+def grown = id * sw * id ; one * one * one * one * copy * copy * one * copy * one * one * copy ; id * sw[5, 0, 1, 2, 3, 8, 6, 4, 12, 7, 10, 9, 11] * id ; id * plus * id * id * id * id * copy * id * plus * id * copy * id * copy ; sw * sw[4, 0, 2, 1, 3] * id * id * id * sw[2, 0, 1] * sw * id ; factor * id * plus * id * id * id * copy * id * id * plus * id * plus * copy ; id * sw[1, 5, 0, 2, 4, 6, 3] * id * id * id * id * id * id * id ; id * id * plus * id * id * plus * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id * id ; id * id * remainder * id * remainder * id * id * id * id * id * id ; id * id * id * id * sw[2, 1, 0] * id * id * id * id ; id * id * most * id * id * when * id ; id * id * when * id ; when
+# the claims for induction: classes_next, classes_all and classes_first
+# at(next_class(q, k), n) = when(plus(classes_to(q, plus(k, one), n), one), plus(classes_to(q, k, n), count_in(q, plus(k, one), n)), one, plus(one, one))
+rule next_class_is : next_class * id ; at = one * one * one * copy * copy * one * one * one * copy ; id * sw[4, 0, 2, 1, 9, 3, 6, 5, 7, 8] * id ; id * plus * id * id * id * copy * id * copy * plus * copy ; id * sw * sw * id * sw[2, 5, 0, 3, 1, 4] * id ; id * classes_to * id * classes_to * id * plus * id * id ; sw * id * id * id * id * sw ; plus * id * id * count_in * id ; id * id * plus * id ; id * sw * id ; when
+# at(no_rest(q), n) = when(classes_to(q, q, n), counted(n), one, plus(one, one))
+rule no_rest_is : no_rest * id ; at = copy * one * copy * one * one ; id * id * sw * id * id * id ; classes_to * id * counted * plus ; id * sw * id ; when
+# at(first_only(q), n) = when(classes_to(q, one, n), count_in(q, one, n), one, plus(one, one))
+rule first_only_is : first_only * id ; at = one * copy * one * copy * one * one * one ; sw * sw[2, 0, 1] * id * id * id * id ; classes_to * count_in * id * plus ; when
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.count_in : count_in ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; count_in * count_in
+rule drop.count_in : count_in ; del = del * del * del
+rule dup.classes_to : classes_to ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; classes_to * classes_to
+rule drop.classes_to : classes_to ; del = del * del * del
+rule dup.next_class : next_class ; copy = copy * copy ; sw[0, 2, 1, 3] ; next_class * next_class
+rule drop.next_class : next_class ; del = del * del
+rule dup.no_rest : no_rest ; copy = copy ; no_rest * no_rest
+rule drop.no_rest : no_rest ; del = del
+rule dup.first_only : first_only ; copy = copy ; first_only * first_only
+rule drop.first_only : first_only ; del = del
+rule dup.prime_weight : prime_weight ; copy = copy ; prime_weight * prime_weight
+rule drop.prime_weight : prime_weight ; del = del
+rule dup.weight_in : weight_in ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; weight_in * weight_in
+rule drop.weight_in : weight_in ; del = del * del * del
+rule dup.furthest : furthest ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; furthest * furthest
+rule drop.furthest : furthest ; del = del * del * del
+rule dup.worst_class : worst_class ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; worst_class * worst_class
+rule drop.worst_class : worst_class ; del = del * del * del
+rule dup.total_off : total_off ; copy = copy * copy ; sw[0, 2, 1, 3] ; total_off * total_off
+rule drop.total_off : total_off ; del = del * del
+rule dup.worst_share : worst_share ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; worst_share * worst_share
+rule drop.worst_share : worst_share ; del = del * del * del
+rule dup.total_share : total_share ; copy = copy * copy ; sw[0, 2, 1, 3] ; total_share * total_share
+rule drop.total_share : total_share ; del = del * del

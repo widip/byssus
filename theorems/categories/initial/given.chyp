@@ -1,0 +1,82 @@
+# Folds in any category: the initial algebra of a functor (mathlib: Endofunctor.Algebra and its initial object, in Mathlib/CategoryTheory/Endofunctor/Algebra.lean).
+#
+# built.by(F) is any functor from a category to itself that has an initial algebra, build(F). algebra(F, A) is any arrow from F(X) to X.
+# fold.of(F, A) is the only arrow from the initial algebra to A. "Only" is an equation with the box of logic/when (fold_only).
+# between.algebras(F, M) is any map from one algebra, comes.from(F, M), to another, goes.to(F, M).
+# go, starts, ends and lifted are composition, the two ends, and the functor, in the category of F.
+#
+# An arrow that is no real one, "nothing" in core/categories, is no algebra: there is no fold to it. So no law here says that whatever has the ends of an algebra is one.
+#
+# un_build and build_un are Lambek's lemma: build has an inverse, so a value can always be taken apart. fold_fuse: a fold and then a map of algebras is one fold.
+# No theory uses this one yet: polynomials/data says the same for values, with an induction that works at one place.
+#
+# Why no law is false for other values: for an F without an initial algebra, built.by gives one fixed functor that has one. For what is no algebra, algebra gives build(F),
+# and for an M that is no map of algebras, the map from build(F) to itself that changes nothing.
+import core.categories.given
+gen built.by : 1 -> 1
+gen algebra : 2 -> 1
+gen build : 1 -> 1
+gen fold.of : 2 -> 1
+gen between.algebras : 2 -> 1
+gen comes.from : 2 -> 1
+gen goes.to : 2 -> 1
+# over(f) = carried.from(built.by(f))
+def over = built.by ; carried.from
+# lifted(f, x) = carried(built.by(f), x)
+def lifted = built.by * id ; carried
+# go(f, x, y) = with(over(f), x, y)
+def go = over * id * id ; with
+# starts(f, x) = start.of(over(f), x)
+def starts = over * id ; start.of
+# ends(f, x) = end.of(over(f), x)
+def ends = over * id ; end.of
+# carried.to(built.by(f)) = carried.from(built.by(f))
+rule built_to : built.by ; carried.to = built.by ; carried.from
+# starts(f, algebra(f, a)) = lifted(f, ends(f, algebra(f, a)))
+rule algebra_starts : copy * id ; id * algebra ; starts = copy * id ; id * copy * id ; id * id * algebra ; id * ends ; lifted
+# algebra(f, build(f)) = build(f)
+rule build_algebra : copy ; id * build ; algebra = build
+# algebra(f, lifted(f, algebra(f, a))) = lifted(f, algebra(f, a))
+rule lifted_algebra : copy * id ; id * copy * id ; id * id * algebra ; id * lifted ; algebra = copy * id ; id * algebra ; lifted
+# starts(f, build(f)) = lifted(f, ends(f, build(f)))
+rule build_starts : copy ; id * build ; starts = copy ; id * copy ; id * id * build ; id * ends ; lifted
+# starts(f, fold.of(f, algebra(f, a))) = ends(f, build(f))
+rule fold_starts : copy * id ; id * copy * id ; id * id * algebra ; id * fold.of ; starts = copy * del ; id * build ; ends
+# ends(f, fold.of(f, algebra(f, a))) = ends(f, algebra(f, a))
+rule fold_ends : copy * id ; id * copy * id ; id * id * algebra ; id * fold.of ; ends = copy * id ; id * algebra ; ends
+# go(f, build(f), fold.of(f, algebra(f, a))) = go(f, lifted(f, fold.of(f, algebra(f, a))), algebra(f, a))
+rule fold_build : copy * id ; id * copy * id ; id * build * copy * id ; id * id * id * algebra ; id * id * fold.of ; go = copy * copy ; id * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * algebra * algebra ; id * id * fold.of * id ; id * lifted * id ; go
+# when(starts(f, h), ends(f, build(f)), when(go(f, build(f), h), go(f, lifted(f, h), algebra(f, a)), h, fold.of(f, algebra(f, a))), fold.of(f, algebra(f, a))) = fold.of(f, algebra(f, a))
+rule fold_only : copy * copy * copy ; id * sw * id * id * id ; starts * copy * copy * id * copy ; id * id * copy * id * copy * id * id * id ; id * id * id * id * id * id * sw * id * id ; id * id * build * copy * id * id * id * id * id * id ; id * ends * id * copy * id * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id * id ; id * id * id * build * id * copy * id * id * id * id * id ; id * id * go * id * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * lifted * copy * id * id * id * id ; id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * algebra * copy * id * id * id ; id * id * id * id * id * id * id * id * sw * id ; id * id * id * go * id * copy * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id ; id * id * id * id * id * algebra * id * copy * id ; id * id * id * id * fold.of * id * id * algebra ; id * id * id * id * sw * id * id ; id * id * when * fold.of ; when = copy * del * id ; id * algebra ; fold.of
+# when(ends(f, x), starts(f, y), starts(f, go(f, x, y)), starts(f, x)) = starts(f, x)
+rule go_starts : copy * copy * copy ; id * sw * id * id * id ; ends * copy * copy * id * id ; id * sw[1, 2, 0] * sw * id ; id * copy * id * starts * id * id ; id * id * sw * id * sw ; id * id * id * copy * id * id * id ; id * id * sw * sw[2, 1, 0] * id ; id * id * go * id * starts ; id * starts * id * id ; id * sw * id ; when = starts * del
+# algebra(f, comes.from(f, m)) = comes.from(f, m)
+rule from_algebra : copy * id ; id * comes.from ; algebra = comes.from
+# algebra(f, goes.to(f, m)) = goes.to(f, m)
+rule to_algebra : copy * id ; id * goes.to ; algebra = goes.to
+# go(f, comes.from(f, m), between.algebras(f, m)) = go(f, lifted(f, between.algebras(f, m)), goes.to(f, m))
+rule square : copy * copy ; id * copy * id * id ; id * id * sw * id ; id * comes.from * between.algebras ; go = copy * copy ; id * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * between.algebras * goes.to ; id * lifted * id ; go
+# starts(f, between.algebras(f, m)) = ends(f, comes.from(f, m))
+rule square_starts : copy * id ; id * between.algebras ; starts = copy * id ; id * comes.from ; ends
+# across(f, m) = go(f, fold.of(f, comes.from(f, m)), between.algebras(f, m))
+def across = copy * copy ; id * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * comes.from * between.algebras ; id * fold.of * id ; go
+# unbuild(f) = fold.of(f, lifted(f, build(f)))
+def unbuild = copy ; id * copy ; id * id * build ; id * lifted ; fold.of
+# back(f) = go(f, unbuild(f), build(f))
+def back = copy ; id * copy ; id * unbuild * build ; go
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.built.by : built.by ; copy = copy ; built.by * built.by
+rule drop.built.by : built.by ; del = del
+rule dup.algebra : algebra ; copy = copy * copy ; sw[0, 2, 1, 3] ; algebra * algebra
+rule drop.algebra : algebra ; del = del * del
+rule dup.build : build ; copy = copy ; build * build
+rule drop.build : build ; del = del
+rule dup.fold.of : fold.of ; copy = copy * copy ; sw[0, 2, 1, 3] ; fold.of * fold.of
+rule drop.fold.of : fold.of ; del = del * del
+rule dup.between.algebras : between.algebras ; copy = copy * copy ; sw[0, 2, 1, 3] ; between.algebras * between.algebras
+rule drop.between.algebras : between.algebras ; del = del * del
+rule dup.comes.from : comes.from ; copy = copy * copy ; sw[0, 2, 1, 3] ; comes.from * comes.from
+rule drop.comes.from : comes.from ; del = del * del
+rule dup.goes.to : goes.to ; copy = copy * copy ; sw[0, 2, 1, 3] ; goes.to * goes.to
+rule drop.goes.to : goes.to ; del = del * del

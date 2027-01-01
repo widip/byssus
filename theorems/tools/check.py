@@ -38,6 +38,7 @@ sys.setrecursionlimit(100_000)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROOFS = ('rewrite', 'theorem')
 TACTICS = ('rule', 'simp', 'refl')
+RULE_NAME = re.compile(r'-?\s*([a-zA-Z_][\.a-zA-Z0-9_]*)')               # in an input of a tactic, as Chyp reads it: what comes after the name doesn't count
 KINDS = ('proved', 'believed')      # of a granted theorem: somebody has proved it, or most who know the field believe it
 CHUNK = 60_000              # characters of proof that one process judges at a time
 
@@ -110,7 +111,7 @@ class Statement:
                 called = any(isinstance(c, lark.Token) and c.type == 'LPAREN' for c in t.children)
                 if called and names[0] not in TACTICS:
                     raise Wrong(f'{self.where}: the tactic {names[0]} is not known here')
-                self.uses |= {n.strip().lstrip('-') for n in (names[1:] if called else names) if not n.startswith('+')}
+                self.uses |= {m[1] for n in (names[1:] if called else names) if (m := RULE_NAME.match(n))}
 
     def as_rule(self):
         return f'rule {self.name} : {self.sides[0]} = {self.sides[1]}'

@@ -1,0 +1,565 @@
+import algebra.powers.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.power.zero : power.zero ; copy = power.zero * power.zero
+rule drop.power.zero : power.zero ; del = id0
+rule dup.power.odd : power.odd ; copy = power.odd * power.odd
+rule drop.power.odd : power.odd ; del = id0
+rule dup.power.even : power.even ; copy = power.even * power.even
+rule drop.power.even : power.even ; del = id0
+rule dup.power.step : power.step ; copy = power.step * power.step
+rule drop.power.step : power.step ; del = id0
+rule dup.power : power ; copy = power * power
+rule drop.power : power ; del = id0
+rule dup.times : times ; copy = copy ; times * times
+rule drop.times : times ; del = del
+rule dup.raised : raised ; copy = copy * copy ; sw[0, 2, 1, 3] ; raised * raised
+rule drop.raised : raised ; del = del * del
+rule dup.mulling : mulling ; copy = mulling * mulling
+rule drop.mulling : mulling ; del = id0
+rule dup.multiplying : multiplying ; copy = multiplying * multiplying
+rule drop.multiplying : multiplying ; del = id0
+rule dup.doubling : doubling ; copy = doubling * doubling
+rule drop.doubling : doubling ; del = id0
+rule dup.raises : raises ; copy = raises * raises
+rule drop.raises : raises ; del = id0
+rule dup.powers : powers ; copy = powers * powers
+rule drop.powers : powers ; del = id0
+rule dup.powers.right : powers.right ; copy = powers.right * powers.right
+rule drop.powers.right : powers.right ; del = id0
+rule dup.bounded : bounded ; copy = bounded * bounded
+rule drop.bounded : bounded ; del = id0
+rule dup.bounded.right : bounded.right ; copy = bounded.right * bounded.right
+rule drop.bounded.right : bounded.right ; del = id0
+rule dup.pair.tidied : pair.tidied ; copy = pair.tidied * pair.tidied
+rule drop.pair.tidied : pair.tidied ; del = id0
+rule dup.tidied : tidied ; copy = tidied * tidied
+rule drop.tidied : tidied ; del = id0
+rule dup.powers.ready : powers.ready ; copy = powers.ready * powers.ready
+rule drop.powers.ready : powers.ready ; del = id0
+rule dup.below : below ; copy = below * below
+rule drop.below : below ; del = id0
+rule dup.odd.end : odd.end ; copy = copy ; odd.end * odd.end
+rule drop.odd.end : odd.end ; del = del
+rule dup.powers.heir : powers.heir ; copy = powers.heir * powers.heir
+rule drop.powers.heir : powers.heir ; del = id0
+
+# value(mulling, couple(x, y)) = mul(x, y)
+rule value_mulling : mulling * couple ; value
+  = mul
+
+# value(times(x), y) = mul(x, y)
+rule value_times : times * id ; value
+  = mul
+
+# value(multiplying, couple(x, y)) = couple(x, mul(x, y))
+rule value_multiplying : multiplying * couple ; value
+  = copy * id ; id * mul ; couple
+
+# raised(x, none) = n.1
+rule raised_none : id * none ; raised
+  = n.1 * del
+
+# raised(x, next(n)) = mul(x, raised(x, n))
+rule raised_next : id * next ; raised
+  = copy * id ; id * raised ; mul
+
+# raised(x, plus(none, n)) = raised(x, n)
+rule raised_tidy : id * none * id ; id * plus ; raised
+  = raised
+
+# raised(x, plus(n, m)) = again(times(x), raised(x, n), m)
+rule raised_sum : id * plus ; raised
+  = copy * id * id ; times * raised * id ; again
+
+# mul(mul(x, x), y) = value(times(x), value(times(x), y))
+rule times_twice : copy * id ; mul * id ; mul
+  = copy * id ; times * times * id ; id * value ; value
+
+# value(doubling, n) = plus(n, n)
+rule value_doubling : doubling * id ; value
+  = copy ; plus
+
+# again(f, z, plus(next(n), next(n))) = value(f, value(f, again(f, z, plus(n, n))))
+rule double_next : id * id * copy ; id * id * next * next ; id * id * plus ; again
+  = copy * id * copy ; id * copy * id * plus ; id * id * again ; id * value ; value
+
+# value(composed(doubling, composed(pairing(gives(z), as.is), begun(number, moves(f)))), n) = again(f, z, plus(n, n))
+rule value_far : doubling * gives * as.is * number * moves * id ; id * pairing * begun * id ; id * composed * id ; composed * id ; value
+  = sw * id ; id * id * copy ; id * id * plus ; again
+
+# fuses(number, cases(gives(none), nexts), composed(doubling, composed(pairing(gives(z), as.is), begun(number, moves(times(x))))), cases(gives(z), moves(times(mul(x, x)))), w) = holds
+rule square_fuses : number * none * nexts * doubling * as.is * number * copy * copy * id ; id * id * id * id * id * sw * sw * id * id ; id * gives * id * id * id * gives * id * times * gives * copy * id ; id * id * id * id * sw * id * id * id * id * id * id ; id * cases * id * pairing * id * moves * id * mul * id ; id * id * id * id * begun * id * times * id ; id * id * id * composed * id * moves * id ; id * id * composed * cases * id ; fuses
+  = holds * del * del * del
+
+# again(times(x), z, plus(plus(none, n), plus(none, n))) = again(times(mul(x, x)), z, n)
+rule square_run : times * none * id * none * copy ; id * sw * sw * id ; id * id * plus * plus ; id * id * plus ; again
+  = copy * id * id ; mul * id * id ; times * id * id ; again
+
+# again(f, z, plus(plus(none, n), plus(none, n))) = again(f, z, plus(n, n))
+rule sum_tidy : id * none * id * none * copy ; id * sw * sw * id ; id * id * plus * plus ; id * id * plus ; again
+  = id * id * copy ; id * id * plus ; again
+
+# raised(mul(x, x), n) = raised(x, plus(n, n))
+rule raised_squared : copy * id ; mul * id ; raised
+  = id * copy ; id * plus ; raised
+
+# fuses(number, cases(gives(none), nexts), composed(pairing(gives(n.1), as.is), composed(begun(number, moves(times(x))), pairing(gives(x), as.is))), cases(gives(couple(x, n.1)), moves(multiplying)), w) = holds
+rule couple_fuses : number * none * nexts * n.1 * as.is * number * as.is * n.1 * copy * multiplying * id ; id * id * id * id * id * id * id * sw * id * id * id ; id * gives * id * gives * id * id * id * times * id * copy * moves * id ; id * id * id * id * id * id * sw * sw[1, 2, 0] * id * id ; id * cases * pairing * id * moves * id * gives * couple * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * begun * pairing * gives * id * id ; id * id * id * composed * cases * id ; id * id * composed * id * id ; fuses
+  = holds * del * del
+
+# value(composed(pairing(gives(z), as.is), composed(begun(number, moves(f)), pairing(gives(x), as.is))), n) = couple(x, again(f, z, n))
+rule couple_at : gives * as.is * number * moves * as.is * gives * id ; id * id * id * id * sw * id ; pairing * begun * pairing * id ; id * composed * id ; composed * id ; value
+  = sw[2, 1, 0] * id ; id * again ; couple
+
+# again(multiplying, couple(x, n.1), n) = couple(x, raised(x, plus(none, n)))
+rule couple_run : multiplying * id * n.1 * id ; id * couple * id ; again
+  = copy * none * id ; id * id * plus ; id * raised ; couple
+
+# value(raises, couple(n, x)) = in.left(raised(x, n))
+rule value_raises : raises * couple ; value
+  = sw ; raised ; in.left
+
+# value(powers, couple(n, x)) = value(running(power), cons(numeral(n), x))
+rule value_powers : powers * couple ; value
+  = power * numeral * id ; running * cons ; value
+
+# value(powers.right, couple(n, x)) = alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n)))
+rule value_right : powers.right * couple ; value
+  = power * copy * copy ; id * id * sw[1, 2, 0] ; running * numeral * id * raised ; id * cons * in.left ; value * id ; alike
+
+# choice(alike(u, v), value(f, u), z) = choice(alike(u, v), value(f, v), z)
+rule use_in : copy * id * id * id ; id * sw[1, 2, 0] * id ; alike * value * id ; choice
+  = id * copy * id * id ; id * id * sw * id ; alike * value * id ; choice
+
+# choice(alike(u, v), u, z) = choice(alike(u, v), v, z)
+rule use_plain : copy * id * id ; id * sw * id ; alike * id * id ; choice
+  = id * copy * id ; alike * id * id ; choice
+
+# value(below, x) = lt(n.0, x)
+rule value_below : below * id ; value
+  = n.0 * id ; lt
+
+# choice(alike(u, n.0), value(below, u), z) = choice(alike(u, n.0), value(below, n.0), z)
+rule zero_cut : n.0 * copy * below * id ; sw * sw * id ; alike * value * id ; choice
+  = id * n.0 * below * n.0 * id ; alike * value * id ; choice
+
+# choice(alike(add(numeral(n), n.1), n.0), n.1, z) = choice(alike(add(numeral(n), n.1), n.0), n.0, z)
+rule add_zero : numeral * n.1 * n.0 * n.1 * id ; add * id * id * id ; alike * id * id ; choice
+  = numeral * n.1 * n.0 * n.0 * id ; add * id * id * id ; alike * id * id ; choice
+
+# value(agrees(as.is, gives(n.0)), x) = alike(x, n.0)
+rule value_agree_zero : as.is * n.0 * id ; id * gives * id ; agrees * id ; value
+  = id * n.0 ; alike
+
+# choice(alike(add(numeral(n), n.1), n.0), fails, fails) = choice(alike(add(numeral(n), n.1), n.0), holds, fails)
+rule add_zero_too : numeral * n.1 * n.0 * fails * fails ; add * id * id * id ; alike * id * id ; choice
+  = numeral * n.1 * n.0 * holds * fails ; add * id * id * id ; alike * id * id ; choice
+
+# choice(choice(a, holds, fails), x, y) = choice(a, x, y)
+rule true_in : id * holds * fails * id * id ; choice * id * id ; choice
+  = choice
+
+# choice(alike(add(numeral(n), n.1), n.0), x, y) = y
+rule next_zero : numeral * n.1 * n.0 * id * id ; add * id * id * id ; alike * id * id ; choice
+  = del * del * id
+
+# value(running(power), cons(m, x)) = value(running(ite(m, text.with(power, power.step), power.zero)), cons(m, x))
+rule power_rec : power * cons ; running * id ; value
+  = power * power.step * copy * power.zero * id ; sw[2, 0, 1] * sw * id ; id * text.with * id * cons ; ite * id ; running * id ; value
+
+# value(running(power), cons(n.0, x)) = in.left(n.1)
+rule power_none : power * n.0 * id ; running * cons ; value
+  = n.1 * del ; in.left
+
+# value(running(power), cons(add(numeral(n), n.1), x)) = value(running(text.with(power, power.step)), cons(add(numeral(n), n.1), x))
+rule power_some : power * numeral * n.1 * id ; running * add * id ; id * cons ; value
+  = power * power.step * numeral * n.1 * id ; text.with * add * id ; running * cons ; value
+
+# value(running(text.with(power, power.step)), cons(m, x)) = value(running(ite(mod(m, n.2), text.with(power, power.odd), text.with(power, power.even))), cons(m, x))
+rule step_row : power * power.step * cons ; text.with * id ; running * id ; value
+  = n.2 * power * power.odd * copy * power * power.even * id ; sw[3, 0, 1, 2] * sw[1, 2, 0] * id ; mod * text.with * text.with * cons ; ite * id ; running * id ; value
+
+# choice(alike(mod(numeral(n), n.2), n.0), x, y) = choice(alike(low(n), high(n)), x, y)
+rule mod_zero : numeral * n.2 * n.0 * id * id ; mod * id * id * id ; alike * id * id ; choice
+  = copy * id * id ; low * high * id * id ; alike * id * id ; choice
+
+# value(running(text.with(power, power.step)), cons(numeral(n), x)) = choice(alike(low(n), high(n)), value(running(text.with(power, power.even)), cons(numeral(n), x)), value(running(text.with(power, power.odd)), cons(numeral(n), x)))
+rule step_choice : power * power.step * numeral * id ; text.with * cons ; running * id ; value
+  = power * power.even * power * copy * power.odd * copy ; id * id * sw * sw * id * id ; text.with * low * text.with * copy * id * id ; running * id * running * high * copy * id * id ; id * id * sw * id * sw * id ; id * alike * id * numeral * id * numeral * id ; sw * id * id * id * id * id ; id * id * id * cons * cons ; id * id * sw * id ; id * value * value ; choice
+
+# value(running(text.with(power, power.even)), cons(numeral(n), x)) = value(running(power), cons(numeral(low(n)), mul(x, x)))
+rule even_side : power * power.even * numeral * id ; text.with * cons ; running * id ; value
+  = power * low * copy ; running * numeral * mul ; id * cons ; value
+
+# value(running(text.with(power, power.odd)), cons(add(numeral(n), n.1), x)) = value(going(running(text.mul)), value(with.both, couple(in.left(x), value(running(power), cons(numeral(n), x)))))
+rule odd_side : power * power.odd * numeral * n.1 * id ; text.with * add * id ; running * cons ; value
+  = text.mul * with.both * power * numeral * copy ; id * id * sw[2, 0, 1] * id ; running * id * in.left * running * cons ; going * id * id * value ; id * id * couple ; id * value ; value
+
+# value(running(power), cons(numeral(next(n)), x)) = choice(alike(low(next(n)), high(next(n))), value(running(power), cons(numeral(low(next(n))), mul(x, x))), value(going(running(text.mul)), value(with.both, couple(in.left(x), value(running(power), cons(numeral(n), x))))))
+rule power_next : power * next * id ; running * numeral * id ; id * cons ; value
+  = power * text.mul * with.both * power * copy * copy ; id * id * id * sw * id * id * id ; running * running * id * next * running * copy * id * copy ; id * going * id * low * id * next * copy * mul * copy ; id * id * sw * sw * id * sw * sw ; id * id * id * id * high * id * next * id * numeral * id * in.left ; id * id * id * sw * sw * id * id * id * id ; id * id * alike * id * low * id * id * cons * id ; id * id * id * sw * sw * id * id ; id * id * id * numeral * id * id * value * id ; id * sw * id * sw * sw ; id * id * id * cons * id * couple ; sw * sw * id * id ; id * value * id * value ; id * id * value ; choice
+
+# low(next(n)) = high(n)
+rule low_one : next ; low
+  = high
+
+# value(composed(pairing(gives(c), as.is), begun(number, moves(f))), m) = again(f, c, m)
+rule value_from : gives * as.is * number * moves * id ; pairing * begun * id ; composed * id ; value
+  = sw * id ; again
+
+# choice(alike(u, v), again(f, c, u), w) = choice(alike(u, v), again(f, c, v), w)
+rule even_from : sw * id * id * id ; id * copy * id * id * id ; sw * sw[1, 2, 0] * id ; alike * again * id ; choice
+  = id * copy * id * id * id ; id * id * sw[1, 2, 0] * id ; alike * again * id ; choice
+
+# choice(alike(low(n), high(n)), again(f, z, plus(low(n), low(n))), w) = choice(alike(low(n), high(n)), again(f, z, plus(low(n), high(n))), w)
+rule even_sum : copy * id * id * id ; low * copy * id * id * id ; id * id * sw * id * id ; id * high * id * copy * id * id ; alike * id * low * low * id * id ; id * id * plus * id * id ; id * id * sw * id ; id * again * id ; choice
+  = copy * id * id * id ; low * copy * id * id * id ; id * id * sw * id * id ; id * high * id * copy * id * id ; alike * id * low * high * id * id ; id * id * plus * id * id ; id * id * sw * id ; id * again * id ; choice
+
+# choice(alike(low(n), high(n)), raised(mul(x, x), low(n)), z) = choice(alike(low(n), high(n)), raised(x, n), z)
+rule square_low : copy * copy * id ; low * copy * mul * id ; id * id * sw * id ; id * high * id * low * id ; alike * raised * id ; choice
+  = copy * id * id ; low * copy * id * id ; id * id * sw * id ; id * high * raised * id ; alike * id * id ; choice
+
+# choice(alike(low(n), high(n)), value(f, raised(mul(x, x), low(n))), z) = choice(alike(low(n), high(n)), value(f, raised(x, n)), z)
+rule square_lows : copy * id * copy * id ; low * copy * id * mul * id ; id * id * sw * id * id ; id * high * id * low * id * id ; id * id * id * sw * id ; alike * id * raised * id ; id * value * id ; choice
+  = copy * id * id * id ; low * copy * id * id * id ; id * id * sw[1, 2, 0] * id ; id * high * id * raised * id ; alike * value * id ; choice
+
+# value(going(running(text.mul)), value(with.both, couple(in.left(x), in.left(y)))) = in.left(mul(x, y))
+rule mul_ends : text.mul * with.both * in.left * in.left ; running * id * couple ; going * value ; value
+  = mul ; in.left
+
+# value(odd.end(x), y) = value(going(running(text.mul)), value(with.both, couple(in.left(x), y)))
+rule value_odd_end : odd.end * id ; value
+  = text.mul * with.both * in.left * id ; running * id * couple ; going * value ; value
+
+# choice(a, choice(b, choice(e, y, x), z), z) = choice(e, choice(b, choice(a, y, z), z), choice(a, choice(b, x, z), z))
+rule spread : id * id * choice * copy ; id * choice * id ; choice
+  = id * sw * id * id * id ; copy * id * copy * id * id * copy ; sw[1, 2, 3, 0] * sw[1, 3, 0, 2] * id ; id * id * id * choice * id * id * copy ; id * id * id * id * sw[2, 0, 1] * id ; id * id * choice * id * id * copy ; sw * id * id * id * id * id ; id * id * id * choice * id ; id * sw * id * id ; id * id * choice ; choice
+
+# choice(alike(value(running(power), cons(numeral(m), y)), in.left(raised(y, m))), value(f, value(running(power), cons(numeral(m), y))), z) = choice(alike(value(running(power), cons(numeral(m), y)), in.left(raised(y, m))), value(f, in.left(raised(y, m))), z)
+rule low_known : power * power * copy * copy * id * id ; id * sw * sw * id * id * id ; running * numeral * running * id * copy * copy * id * id ; id * id * sw * sw[2, 0, 1] * sw * id ; id * cons * id * raised * numeral * id * id * id ; id * id * sw * sw * id * id ; value * in.left * id * id * cons * id ; id * id * sw * id * id ; alike * id * value * id ; id * value * id ; choice
+  = power * copy * copy * id * id ; id * id * sw * id * id * id ; running * numeral * id * copy * copy * id * id ; id * id * id * sw[2, 0, 4, 3, 1] * id ; id * cons * raised * id * raised * id ; value * in.left * id * in.left * id ; alike * value * id ; choice
+
+# value(composed(odd.end(x), f), y) = value(f, value(going(running(text.mul)), value(with.both, couple(in.left(x), y))))
+rule value_to : odd.end * id * id ; composed * id ; value
+  = sw * id ; text.mul * id * with.both * in.left * id ; running * id * id * couple ; sw * id * id ; id * going * value ; id * value ; value
+
+# choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, value(going(running(text.mul)), value(with.both, couple(in.left(x), value(running(power), cons(numeral(n), x)))))), z) = choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, in.left(raised(x, next(n)))), z)
+rule odd_known : power * text.mul * with.both * copy * power * copy * id * id ; id * id * sw * sw[2, 1, 0] * id * id * id ; running * running * numeral * id * id * running * copy * copy * id * id ; id * id * id * sw * sw[3, 1, 0, 2] * id * id * id ; id * going * cons * id * raised * id * numeral * copy * id * id ; id * sw * sw * id * sw * id * id * id ; value * id * in.left * id * id * in.left * cons * id * id ; id * sw * id * sw * id * id * id ; alike * id * id * id * value * id * id ; id * id * id * couple * id * id ; id * id * value * id * id ; id * value * id * id ; id * sw * id ; id * value * id ; choice
+  = power * copy * copy * id * id ; id * id * sw * id * id * id ; running * numeral * id * copy * copy * id * id ; id * id * id * sw[2, 0, 4, 1, 3] * id ; id * cons * raised * id * next * id * id ; id * id * id * id * sw * id ; value * in.left * id * raised * id ; alike * id * in.left * id ; id * value * id ; choice
+
+# value(composed(to.left, f), x) = value(f, in.left(x))
+rule value_lefts_of : to.left * id * id ; composed * id ; value
+  = id * in.left ; value
+
+# choice(alike(low(next(n)), high(next(n))), value(f, in.left(raised(mul(x, x), low(next(n))))), z) = choice(alike(low(next(n)), high(next(n))), value(f, in.left(raised(x, next(n)))), z)
+rule low_closed : copy * id * copy * id ; next * copy * id * mul * id ; id * id * sw * id * id ; low * next * id * next * id * id ; id * high * id * low * id * id ; id * id * id * sw * id ; alike * id * raised * id ; id * id * in.left * id ; id * value * id ; choice
+  = copy * id * id * id ; next * copy * id * id * id ; id * id * sw * id * id ; low * next * id * next * id * id ; id * id * id * sw * id ; id * high * id * raised * id ; alike * id * in.left * id ; id * value * id ; choice
+
+# value(f, value(running(power), cons(numeral(next(n)), x))) = choice(alike(low(next(n)), high(next(n))), value(f, value(running(power), cons(numeral(low(next(n))), mul(x, x)))), value(f, value(going(running(text.mul)), value(with.both, couple(in.left(x), value(running(power), cons(numeral(n), x)))))))
+rule round_row : id * power * next * id ; id * running * numeral * id ; id * id * cons ; id * value ; value
+  = power * text.mul * with.both * power * copy * copy * copy ; id * id * id * sw * sw * id * id * id ; running * running * id * id * running * next * id * copy * id * copy ; id * id * id * id * sw * sw * id * id * id * id ; id * going * id * id * low * id * next * id * copy * mul * copy ; id * id * sw * sw[4, 0, 2, 1, 3] * sw * sw ; id * id * id * id * next * id * high * id * id * id * numeral * id * in.left ; id * id * id * sw * id * id * sw[2, 1, 0] * id * id * id ; id * id * id * low * id * alike * id * id * id * cons * id ; id * id * id * id * sw[2, 1, 0] * id * id * id * id ; id * id * id * numeral * id * id * id * id * value * id ; id * sw * id * id * id * sw * sw ; id * id * id * cons * id * id * id * couple ; sw * sw[1, 2, 0] * id * id * id ; id * value * id * id * id * value ; id * id * id * sw * id ; value * id * id * value ; id * id * value ; sw * id ; choice
+
+# choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, value(running(power), cons(numeral(next(n)), x))), z), z) = choice(alike(low(next(n)), high(next(n))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), value(f, value(running(power), cons(numeral(low(next(n))), mul(x, x)))), z), z), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, value(going(running(text.mul)), value(with.both, couple(in.left(x), value(running(power), cons(numeral(n), x)))))), z), z))
+rule round_spread : power * power * power * copy * copy * id * copy ; id * id * sw * id * id * id * id * id * id ; running * running * next * running * copy * id * copy * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * low * id * next * mul * copy * copy * id * id * id ; id * id * id * id * id * id * sw[2, 0, 1] * id * id * id * id ; id * id * numeral * id * low * id * id * numeral * copy * copy * id * id * id ; id * id * id * sw[2, 1, 0] * id * sw[3, 0, 1, 2] * id * id * id * id ; id * id * cons * id * id * mul * id * id * next * copy * id * id * id ; id * sw * sw[2, 0, 1] * id * sw[2, 0, 1] * id * id * id * id ; value * id * raised * id * cons * id * numeral * copy * id * id * id ; id * sw * sw * sw[2, 0, 1] * id * id * id * id ; id * in.left * value * id * raised * cons * id * id * id ; id * id * id * sw * id * id * id * id ; alike * id * in.left * value * id * id * id ; id * id * id * sw * id * id ; id * alike * value * id * id ; id * choice * id ; choice
+  = power * power * power * power * copy * power * power * text.mul * with.both * copy * copy * copy ; id * id * id * sw * id * id * id * sw[2, 0, 1] * id * id * sw * id ; running * running * running * next * running * copy * running * running * id * running * id * copy * id * id * id * copy ; id * id * id * id * id * id * id * id * sw * sw[2, 0, 1] * id * id * id * id * id * id ; id * id * id * low * id * next * copy * id * id * id * id * going * id * copy * id * id * id * id * copy ; id * id * sw * id * id * id * id * sw * sw * id * sw * id * id * id * id * id * id * id ; id * id * id * id * id * high * numeral * copy * id * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * sw[2, 1, 0] * sw[2, 0, 3, 5, 1, 4] * id * id * id * sw * id * id * id * id * id * id * id ; id * id * alike * id * id * copy * cons * raised * id * id * id * mul * id * copy * id * id * id * id * id * id ; id * id * id * id * sw * sw * id * id * id * sw[1, 3, 0, 2] * id * id * id * id * id * id * id ; id * id * id * id * next * value * copy * in.left * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * sw[2, 1, 0] * id * sw * id * sw[2, 0, 1] * id * id * id * id * id * id * id ; id * id * id * id * low * alike * copy * next * id * id * id * mul * id * id * copy * id * id * id * id * id * id ; id * id * id * id * sw * sw * id * sw * sw * sw[2, 0, 3, 1] * id * id * id * id * id * id ; id * id * id * id * id * numeral * copy * next * low * id * id * id * id * id * id * copy * id * id * id * id * id * id * id ; id * sw * sw * sw[1, 2, 0] * sw[2, 0, 4, 1, 3] * id * id * sw[1, 2, 0] * id * id * id * id * id * id * id ; id * id * id * id * id * next * copy * cons * low * raised * id * id * mul * copy * id * id * id * id * id * id * id * id ; id * id * id * id * sw[2, 1, 0] * sw[1, 3, 2, 0] * sw[3, 0, 2, 1] * id * id * id * id * id * id * id * id * id ; id * id * id * id * next * low * value * in.left * numeral * copy * id * id * id * id * copy * id * id * id * id * id * id * id * id ; sw * id * id * id * id * id * id * sw[1, 3, 7, 0, 5, 4, 2, 6] * id * sw[2, 0, 1] * id * sw * id * id ; id * id * id * id * low * numeral * alike * numeral * mul * cons * id * copy * id * copy * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[2, 0, 1] * sw[5, 1, 0, 2, 4, 7, 3, 6] * id * sw * id * id * id * id ; id * id * id * id * id * cons * id * id * id * value * id * id * id * numeral * copy * id * id * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * sw[1, 7, 0, 5, 2, 4, 3, 10, 6, 9, 8] * id * id * id * id * id ; id * id * value * id * id * id * mul * id * value * id * id * id * id * id * copy * id * id * id * id * id ; id * id * id * id * sw[2, 0, 1] * sw[1, 4, 2, 0, 7, 3, 10, 5, 6, 9, 8] * id * id * id ; id * id * id * id * raised * choice * id * cons * id * id * id * id * id * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * sw[3, 0, 1, 7, 2, 4, 5, 6] * id * id * id * id ; id * id * in.left * id * choice * value * raised * id * id * id * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id * sw * sw[2, 0, 1] * id * id * id ; id * alike * id * id * id * in.left * id * cons * id * in.left * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * id * id * id ; id * id * id * alike * id * value * id * id * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * id * couple * id * id * id ; id * id * id * id * id * value * id * id * id ; id * id * id * id * value * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * id * value * id * id ; id * id * id * choice * id ; id * sw * id * id ; id * id * choice ; choice
+
+# choice(e, choice(b, choice(a, choice(e, y, z), z), z), w) = choice(e, choice(b, choice(a, y, z), z), w)
+rule yes_far : copy * id * id * id * copy * id ; id * sw[1, 2, 0] * id * id * id * id ; id * id * id * choice * copy * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = id * id * id * id * copy * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(alike(low(next(n)), high(next(n))), choice(b, choice(a, value(f, in.left(raised(mul(x, x), low(next(n))))), z), z), w) = choice(alike(low(next(n)), high(next(n))), choice(b, choice(a, value(f, in.left(raised(x, next(n)))), z), z), w)
+rule low_inside : id * id * id * sw * id * id ; copy * id * id * copy * id * copy * id ; next * copy * id * id * mul * id * id * id * id ; id * id * sw * id * id * id * id * id * id ; low * next * id * next * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * high * id * id * low * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; alike * id * id * raised * id * id * id * id ; id * id * id * in.left * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * id * value * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = copy * id * id * id * id * copy * id ; id * sw * id * id * id * id * id * id ; next * id * copy * id * id * id * id * id * id ; id * sw * sw[1, 2, 0] * id * id * id * id ; low * next * id * id * id * next * id * id * id * id ; id * id * id * id * id * sw * id * id * id ; id * high * id * id * id * raised * id * id * id ; alike * id * id * id * in.left * id * id * id ; id * id * id * value * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(alike(low(next(n)), high(next(n))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), value(f, value(running(power), cons(numeral(low(next(n))), mul(x, x)))), z), z), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, value(going(running(text.mul)), value(with.both, couple(in.left(x), value(running(power), cons(numeral(n), x)))))), z), z)) = choice(alike(low(next(n)), high(next(n))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), value(f, in.left(raised(mul(x, x), low(next(n))))), z), z), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, in.left(raised(x, next(n)))), z), z))
+rule round_known : power * power * power * power * copy * power * power * text.mul * with.both * copy * copy * copy ; id * id * id * sw * id * id * id * sw[2, 0, 1] * id * id * sw * id ; running * running * running * next * running * copy * running * running * id * running * id * copy * id * id * id * copy ; id * id * id * id * id * id * id * id * sw * sw[2, 0, 1] * id * id * id * id * id * id ; id * id * id * low * id * next * copy * id * id * id * id * going * id * copy * id * id * id * id * copy ; id * id * sw * id * id * id * id * sw * sw * id * sw * id * id * id * id * id * id * id ; id * id * id * id * id * high * numeral * copy * id * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * sw[2, 1, 0] * sw[2, 0, 3, 5, 1, 4] * id * id * id * sw * id * id * id * id * id * id * id ; id * id * alike * id * id * copy * cons * raised * id * id * id * mul * id * copy * id * id * id * id * id * id ; id * id * id * id * sw * sw * id * id * id * sw[1, 3, 0, 2] * id * id * id * id * id * id * id ; id * id * id * id * next * value * copy * in.left * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * sw[2, 1, 0] * id * sw * id * sw[2, 0, 1] * id * id * id * id * id * id * id ; id * id * id * id * low * alike * copy * next * id * id * id * mul * id * id * copy * id * id * id * id * id * id ; id * id * id * id * sw * sw * id * sw * sw * sw[2, 0, 3, 1] * id * id * id * id * id * id ; id * id * id * id * id * numeral * copy * next * low * id * id * id * id * id * id * copy * id * id * id * id * id * id * id ; id * sw * sw * sw[1, 2, 0] * sw[2, 0, 4, 1, 3] * id * id * sw[1, 2, 0] * id * id * id * id * id * id * id ; id * id * id * id * id * next * copy * cons * low * raised * id * id * mul * copy * id * id * id * id * id * id * id * id ; id * id * id * id * sw[2, 1, 0] * sw[1, 3, 2, 0] * sw[3, 0, 2, 1] * id * id * id * id * id * id * id * id * id ; id * id * id * id * next * low * value * in.left * numeral * copy * id * id * id * id * copy * id * id * id * id * id * id * id * id ; sw * id * id * id * id * id * id * sw[1, 3, 7, 0, 5, 4, 2, 6] * id * sw[2, 0, 1] * id * sw * id * id ; id * id * id * id * low * numeral * alike * numeral * mul * cons * id * copy * id * copy * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[2, 0, 1] * sw[5, 1, 0, 2, 4, 7, 3, 6] * id * sw * id * id * id * id ; id * id * id * id * id * cons * id * id * id * value * id * id * id * numeral * copy * id * id * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * sw[1, 7, 0, 5, 2, 4, 3, 10, 6, 9, 8] * id * id * id * id * id ; id * id * value * id * id * id * mul * id * value * id * id * id * id * id * copy * id * id * id * id * id ; id * id * id * id * sw[2, 0, 1] * sw[1, 4, 2, 0, 7, 3, 10, 5, 6, 9, 8] * id * id * id ; id * id * id * id * raised * choice * id * cons * id * id * id * id * id * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * sw[3, 0, 1, 7, 2, 4, 5, 6] * id * id * id * id ; id * id * in.left * id * choice * value * raised * id * id * id * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id * sw * sw[2, 0, 1] * id * id * id ; id * alike * id * id * id * in.left * id * cons * id * in.left * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * id * id * id ; id * id * id * alike * id * value * id * id * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * id * couple * id * id * id ; id * id * id * id * id * value * id * id * id ; id * id * id * id * value * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * id * value * id * id ; id * id * id * choice * id ; id * sw * id * id ; id * id * choice ; choice
+  = copy * power * power * power * power * copy * copy * copy ; id * id * id * id * id * sw * id * id * sw * id ; next * copy * running * running * running * id * running * copy * id * id * id * copy ; id * id * sw * id * sw * sw * id * id * id * id * id * id ; low * next * id * copy * id * id * id * id * id * copy * id * id * id * id * copy ; id * id * id * id * id * id * id * sw * sw * id * id * id * id * id * id * id ; id * high * id * numeral * copy * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * sw[3, 0, 4, 1, 5, 6, 2] * id * id * sw * id * id * id * id * id * id * id ; alike * copy * id * id * cons * raised * id * mul * id * copy * id * id * id * id * id * id ; id * id * sw * id * id * id * id * id * sw * id * id * id * id * id * id * id ; id * next * id * copy * value * in.left * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * id * sw * id * id * id * id * id * id * id ; id * low * id * next * copy * alike * id * id * mul * id * copy * id * id * id * id * id * id ; id * sw[4, 0, 1, 5, 2, 6, 7, 3] * id * sw * id * id * id * id * id * id * id ; id * copy * numeral * id * id * low * id * id * next * id * id * id * copy * id * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw[2, 1, 4, 0, 3] * sw[3, 0, 2, 1] * id * id * id * id * id * id ; id * next * copy * id * id * cons * id * raised * low * copy * mul * id * id * id * id * id * id * id ; id * sw * sw * id * sw[4, 1, 0, 2, 6, 3, 5] * id * id * id * id * id * id * id ; id * next * low * id * copy * id * id * value * in.left * raised * copy * id * id * id * id * id * id * id ; id * id * id * id * id * sw[2, 6, 1, 3, 4, 0, 5] * id * sw * id * id * id * id * id ; id * low * numeral * id * numeral * mul * id * alike * copy * in.left * copy * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw * sw[5, 0, 1, 2, 7, 4, 3, 8, 6] * id * sw * id * id ; id * id * id * cons * id * id * id * id * id * value * next * id * copy * id * id * id * id * id ; id * id * sw * sw[1, 8, 2, 0, 3, 5, 10, 7, 4, 6, 11, 9] * id * id * id ; id * value * id * mul * id * id * choice * id * id * id * id * copy * id * id * id ; id * id * sw * id * sw[1, 5, 2, 0, 6, 3, 4] * id * id * id * id ; id * id * raised * choice * id * cons * id * id * copy * id * id * id ; id * id * id * id * id * id * sw[2, 0, 3, 1] * id * id * id ; id * id * in.left * id * value * raised * raised * id * id * id ; id * alike * id * id * in.left * in.left * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * alike * value * id * id ; id * id * id * choice * id ; id * sw * id * id ; id * id * choice ; choice
+
+# choice(alike(low(next(n)), high(next(n))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), value(f, in.left(raised(mul(x, x), low(next(n))))), z), z), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, in.left(raised(x, next(n)))), z), z)) = choice(alike(low(next(n)), high(next(n))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), value(f, in.left(raised(x, next(n)))), z), z), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, in.left(raised(x, next(n)))), z), z))
+rule round_same : copy * power * power * power * power * copy * copy * copy ; id * id * id * id * id * sw * id * id * sw * id ; next * copy * running * running * running * id * running * copy * id * id * id * copy ; id * id * sw * id * sw * sw * id * id * id * id * id * id ; low * next * id * copy * id * id * id * id * id * copy * id * id * id * id * copy ; id * id * id * id * id * id * id * sw * sw * id * id * id * id * id * id * id ; id * high * id * numeral * copy * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * sw[3, 0, 4, 1, 5, 6, 2] * id * id * sw * id * id * id * id * id * id * id ; alike * copy * id * id * cons * raised * id * mul * id * copy * id * id * id * id * id * id ; id * id * sw * id * id * id * id * id * sw * id * id * id * id * id * id * id ; id * next * id * copy * value * in.left * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * id * sw * id * id * id * id * id * id * id ; id * low * id * next * copy * alike * id * id * mul * id * copy * id * id * id * id * id * id ; id * sw[4, 0, 1, 5, 2, 6, 7, 3] * id * sw * id * id * id * id * id * id * id ; id * copy * numeral * id * id * low * id * id * next * id * id * id * copy * id * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw[2, 1, 4, 0, 3] * sw[3, 0, 2, 1] * id * id * id * id * id * id ; id * next * copy * id * id * cons * id * raised * low * copy * mul * id * id * id * id * id * id * id ; id * sw * sw * id * sw[4, 1, 0, 2, 6, 3, 5] * id * id * id * id * id * id * id ; id * next * low * id * copy * id * id * value * in.left * raised * copy * id * id * id * id * id * id * id ; id * id * id * id * id * sw[2, 6, 1, 3, 4, 0, 5] * id * sw * id * id * id * id * id ; id * low * numeral * id * numeral * mul * id * alike * copy * in.left * copy * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw * sw[5, 0, 1, 2, 7, 4, 3, 8, 6] * id * sw * id * id ; id * id * id * cons * id * id * id * id * id * value * next * id * copy * id * id * id * id * id ; id * id * sw * sw[1, 8, 2, 0, 3, 5, 10, 7, 4, 6, 11, 9] * id * id * id ; id * value * id * mul * id * id * choice * id * id * id * id * copy * id * id * id ; id * id * sw * id * sw[1, 5, 2, 0, 6, 3, 4] * id * id * id * id ; id * id * raised * choice * id * cons * id * id * copy * id * id * id ; id * id * id * id * id * id * sw[2, 0, 3, 1] * id * id * id ; id * id * in.left * id * value * raised * raised * id * id * id ; id * alike * id * id * in.left * in.left * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * alike * value * id * id ; id * id * id * choice * id ; id * sw * id * id ; id * id * choice ; choice
+  = power * power * power * power * copy * copy * copy * copy ; id * id * id * id * id * id * id * id * id * sw * id ; running * running * running * running * next * copy * id * copy * id * id * id * copy ; id * id * id * id * low * next * copy * id * id * copy * id * id * id * id * copy ; id * id * id * id * id * id * id * sw * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * high * numeral * id * copy * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id * id * id * id * id * id ; id * id * id * id * alike * cons * copy * raised * mul * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * sw * id * id * id * id * id * id * id * id * id ; id * id * id * id * value * next * in.left * copy * id * id * copy * id * id * id * id * id * id ; id * id * sw * id * sw * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * alike * low * next * copy * id * mul * copy * id * id * id * id * id * id ; id * sw * id * id * id * sw[2, 3, 0, 4, 1] * id * id * id * id * id * id * id * id ; id * id * id * id * id * numeral * copy * id * low * id * next * id * copy * id * id * id * id * id * id ; id * id * id * id * sw[2, 0, 1] * sw * sw * sw[2, 1, 0] * id * id * id * id * id * id * id ; id * id * id * id * next * id * cons * copy * raised * id * raised * copy * id * id * id * id * id * id ; id * id * id * sw[1, 4, 2, 0, 3] * sw[2, 4, 1, 0, 3] * id * id * id * id * id * id * id ; id * id * id * low * next * id * value * mul * in.left * copy * in.left * copy * id * id * id * id * id * id ; id * id * id * id * id * sw[2, 4, 0, 1, 3] * sw[2, 4, 1, 3, 0] * id * sw * id * id ; id * id * id * numeral * low * id * numeral * id * alike * id * value * copy * copy * id * id * id * id * id ; sw * id * id * sw * id * sw[2, 4, 0, 1, 3] * sw[3, 1, 0, 4, 2] * id * id * id ; id * id * id * cons * id * id * mul * id * choice * id * copy * id * next * id * id * id ; id * id * sw * sw[2, 0, 1] * sw[3, 0, 1, 5, 2, 4] * sw * id * id ; id * value * id * raised * cons * choice * id * copy * id * id * id * id ; id * id * sw * id * id * sw * sw * id * id * id ; id * id * in.left * value * id * raised * id * raised * id * id ; id * alike * id * id * in.left * id * in.left * id * id ; id * id * sw * id * id * id * id * id ; id * id * id * alike * value * id * id ; id * sw * id * id * id * id ; id * id * id * choice * id ; id * id * choice ; choice
+
+# choice(e, choice(b, choice(a, y, z), z), choice(a, choice(b, y, z), z)) = choice(a, choice(b, y, z), z)
+rule spread_back : id * copy * copy * copy * copy ; id * id * sw[1, 3, 5, 2, 0, 6, 4] ; id * id * choice * id * id * copy * id ; id * id * id * sw[2, 0, 1] * sw ; id * choice * id * id * id * copy ; id * id * id * choice * id ; id * id * choice ; choice
+  = id * sw * id * id ; del * id * id * id * copy ; id * choice * id ; choice
+
+# choice(alike(low(next(n)), high(next(n))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), value(f, in.left(raised(x, next(n)))), z), z), choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, in.left(raised(x, next(n)))), z), z)) = choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, in.left(raised(x, next(n)))), z), z)
+rule round_back : power * power * power * power * copy * copy * copy * copy ; id * id * id * id * id * id * id * id * id * sw * id ; running * running * running * running * next * copy * id * copy * id * id * id * copy ; id * id * id * id * low * next * copy * id * id * copy * id * id * id * id * copy ; id * id * id * id * id * id * id * sw * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * high * numeral * id * copy * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id * id * id * id * id * id ; id * id * id * id * alike * cons * copy * raised * mul * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * sw * id * id * id * id * id * id * id * id * id ; id * id * id * id * value * next * in.left * copy * id * id * copy * id * id * id * id * id * id ; id * id * sw * id * sw * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * alike * low * next * copy * id * mul * copy * id * id * id * id * id * id ; id * sw * id * id * id * sw[2, 3, 0, 4, 1] * id * id * id * id * id * id * id * id ; id * id * id * id * id * numeral * copy * id * low * id * next * id * copy * id * id * id * id * id * id ; id * id * id * id * sw[2, 0, 1] * sw * sw * sw[2, 1, 0] * id * id * id * id * id * id * id ; id * id * id * id * next * id * cons * copy * raised * id * raised * copy * id * id * id * id * id * id ; id * id * id * sw[1, 4, 2, 0, 3] * sw[2, 4, 1, 0, 3] * id * id * id * id * id * id * id ; id * id * id * low * next * id * value * mul * in.left * copy * in.left * copy * id * id * id * id * id * id ; id * id * id * id * id * sw[2, 4, 0, 1, 3] * sw[2, 4, 1, 3, 0] * id * sw * id * id ; id * id * id * numeral * low * id * numeral * id * alike * id * value * copy * copy * id * id * id * id * id ; sw * id * id * sw * id * sw[2, 4, 0, 1, 3] * sw[3, 1, 0, 4, 2] * id * id * id ; id * id * id * cons * id * id * mul * id * choice * id * copy * id * next * id * id * id ; id * id * sw * sw[2, 0, 1] * sw[3, 0, 1, 5, 2, 4] * sw * id * id ; id * value * id * raised * cons * choice * id * copy * id * id * id * id ; id * id * sw * id * id * sw * sw * id * id * id ; id * id * in.left * value * id * raised * id * raised * id * id ; id * alike * id * id * in.left * id * in.left * id * id ; id * id * sw * id * id * id * id * id ; id * id * id * alike * value * id * id ; id * sw * id * id * id * id ; id * id * id * choice * id ; id * id * choice ; choice
+  = power * power * copy * copy * id * copy ; running * running * next * copy * id * copy * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * low * next * mul * copy * copy * id * id * id ; id * id * id * id * id * id * sw * id * id * id * id ; id * id * numeral * low * id * numeral * id * copy * copy * id * id * id ; id * id * id * sw * id * id * sw[2, 0, 3, 1] * id * id * id ; id * id * cons * id * id * mul * id * copy * next * id * id * id ; id * sw * sw[2, 0, 1] * sw * id * sw * id * id ; value * id * raised * cons * id * copy * id * id * id * id ; id * sw * id * sw * sw * id * id * id ; id * in.left * value * raised * id * raised * id * id ; alike * id * in.left * id * in.left * id * id ; id * alike * value * id * id ; id * choice * id ; choice
+
+# choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, value(running(power), cons(numeral(next(n)), x))), z), z) = choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), value(f, in.left(raised(x, next(n)))), z), z)
+rule round_closed : power * power * power * copy * copy * id * copy ; id * id * sw * id * id * id * id * id * id ; running * running * next * running * copy * id * copy * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * low * id * next * mul * copy * copy * id * id * id ; id * id * id * id * id * id * sw[2, 0, 1] * id * id * id * id ; id * id * numeral * id * low * id * id * numeral * copy * copy * id * id * id ; id * id * id * sw[2, 1, 0] * id * sw[3, 0, 1, 2] * id * id * id * id ; id * id * cons * id * id * mul * id * id * next * copy * id * id * id ; id * sw * sw[2, 0, 1] * id * sw[2, 0, 1] * id * id * id * id ; value * id * raised * id * cons * id * numeral * copy * id * id * id ; id * sw * sw * sw[2, 0, 1] * id * id * id * id ; id * in.left * value * id * raised * cons * id * id * id ; id * id * id * sw * id * id * id * id ; alike * id * in.left * value * id * id * id ; id * id * id * sw * id * id ; id * alike * value * id * id ; id * choice * id ; choice
+  = power * power * copy * copy * id * copy ; running * running * next * copy * id * copy * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * low * next * mul * copy * copy * id * id * id ; id * id * id * id * id * id * sw * id * id * id * id ; id * id * numeral * low * id * numeral * id * copy * copy * id * id * id ; id * id * id * sw * id * id * sw[2, 0, 3, 1] * id * id * id ; id * id * cons * id * id * mul * id * copy * next * id * id * id ; id * sw * sw[2, 0, 1] * sw * id * sw * id * id ; value * id * raised * cons * id * copy * id * id * id * id ; id * sw * id * sw * sw * id * id * id ; id * in.left * value * raised * id * raised * id * id ; alike * id * in.left * id * in.left * id * id ; id * alike * value * id * id ; id * choice * id ; choice
+
+# value(one.or(agrees(as.is, gives(v)), gives(x), gives(y)), u) = choice(alike(u, v), x, y)
+rule value_like : as.is * gives * gives * gives * id ; agrees * id * id * id ; one.or * id ; value
+  = sw[3, 0, 1, 2] ; alike * id * id ; choice
+
+# choice(alike(value(running(power), cons(numeral(low(next(n))), mul(x, x))), in.left(raised(mul(x, x), low(next(n))))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), choice(alike(value(running(power), cons(numeral(next(n)), x)), in.left(raised(x, next(n)))), u, v), u), u) = u
+rule round_ok : power * copy * power * power * copy * copy * id ; id * id * id * sw[2, 0, 1] * id * id * id * id ; running * next * copy * id * running * running * copy * id * copy * id ; id * id * id * id * id * sw[2, 0, 1] * id * id * id * sw ; id * low * next * copy * mul * id * id * copy * id * id * id * id ; id * id * id * id * sw[1, 4, 2, 0, 3] * id * id * id * id * id ; id * numeral * low * numeral * id * id * id * copy * id * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * sw[4, 0, 1, 2, 3] * id * id * id * id * id ; id * cons * id * id * mul * id * id * copy * id * copy * id * id * id * id ; id * id * sw[2, 0, 3, 1] * sw[4, 0, 1, 3, 2] * id * id * sw * id ; value * raised * id * cons * id * next * id * next * copy * id * id * id * id ; id * id * id * id * sw[4, 0, 1, 2, 3] * id * id * id * id * id ; id * in.left * value * raised * numeral * id * id * copy * id * id * id * id ; id * id * id * id * sw * sw[1, 2, 0] * id * id * id * id ; alike * id * in.left * id * cons * raised * id * id * id * id ; id * alike * value * in.left * id * id * id * id ; id * id * alike * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# again(lowering, next(n), next(m)) = again(lowering, n, m)
+rule fit_next : lowering * next * next ; again
+  = lowering * id * id ; again
+
+# plus(plus(none, high(n)), low(n)) = plus(none, n)
+rule high_sum : none * copy ; id * high * low ; plus * id ; plus
+  = none * id ; plus
+
+# choice(is.none(again(lowering, plus(none, n), m)), choice(is.none(again(lowering, plus(none, high(n)), m)), u, v), u) = u
+rule high_fits_in : lowering * none * lowering * copy * none * copy * copy * id ; id * id * sw * sw[2, 1, 0] * id * id * sw ; id * plus * id * id * id * high * id * id * id * id ; id * id * sw * id * id * id * id * id * id ; again * id * plus * id * id * id * id ; is.none * again * id * id * id ; id * is.none * id * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# value(bounded, couple(m, couple(n, x))) = is.none(again(lowering, n, m))
+rule value_bounded : bounded * id * couple ; id * couple ; value
+  = sw[2, 1, 0] ; lowering * del * id * id ; again ; is.none
+
+# value(composed(pairing(gives(none), ones), begun(number, nexts)), z) = plus(none, one.half(z))
+rule tidied_half : none * ones * number * nexts * id ; gives * id * begun * id ; pairing * id * id ; composed * id ; value
+  = none * one.half ; plus
+
+# value(pair.tidied, z) = couple(plus(none, one.half(z)), other.half(z))
+rule tidied_in : pair.tidied * id ; value
+  = none * copy ; id * one.half * other.half ; plus * id ; couple
+
+# value(tidied, couple(m, couple(n, x))) = couple(m, couple(plus(none, n), x))
+rule value_tidied : tidied * id * couple ; id * couple ; value
+  = id * none * id * id ; id * plus * id ; id * couple ; couple
+
+# value(tidied, couple(m, z)) = couple(m, couple(plus(none, one.half(z)), other.half(z)))
+rule tidied_open : tidied * couple ; value
+  = id * none * copy ; id * id * one.half * other.half ; id * plus * id ; id * couple ; couple
+
+# value(bounded.right, couple(m, couple(n, x))) = choice(is.none(again(lowering, n, m)), alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), holds)
+rule value_bound_right : bounded.right * id * couple ; id * couple ; value
+  = lowering * id * power * holds * copy * copy ; id * sw[3, 0, 1, 2] * id * id * id ; again * running * id * copy * id * id ; id * id * sw * sw[1, 2, 0] ; is.none * id * numeral * id * id * raised ; id * id * id * sw * id ; id * id * cons * id * in.left ; id * id * id * sw ; id * value * id * id ; id * alike * id ; choice
+
+# value(powers.ready, couple(m, couple(n, x))) = value(bounded.right, couple(m, couple(plus(none, n), x)))
+rule value_ready : powers.ready * id * couple ; id * couple ; value
+  = bounded.right * id * none * id * id ; id * id * plus * id ; id * id * couple ; id * couple ; value
+
+# alike(value(running(power), cons(numeral(plus(none, n)), x)), in.left(raised(x, plus(none, n)))) = alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n)))
+rule ok_tidy : power * none * copy * none * copy ; id * id * id * sw[2, 1, 0] * id ; running * plus * id * plus * id ; id * id * id * sw ; id * numeral * id * raised ; id * cons * in.left ; value * id ; alike
+  = power * copy * copy ; id * id * sw[1, 2, 0] ; running * numeral * id * raised ; id * cons * in.left ; value * id ; alike
+
+# value(powers.ready, couple(m, z)) = value(powers.ready, couple(m, couple(one.half(z), other.half(z))))
+rule ready_open : powers.ready * couple ; value
+  = powers.ready * id * copy ; id * id * one.half * other.half ; id * id * couple ; id * couple ; value
+
+# value(powers.ready, couple(m, couple(n, x))) = choice(is.none(again(lowering, plus(none, n), m)), alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), holds)
+rule ready_row : powers.ready * id * couple ; id * couple ; value
+  = lowering * none * power * id * holds * copy * copy ; id * id * sw[3, 0, 1, 2] * id * id * id ; id * plus * running * id * id * copy * id * id ; id * id * sw * sw * sw[1, 2, 0] ; again * id * numeral * id * id * raised ; id * id * id * sw * id ; is.none * id * cons * id * in.left ; id * id * id * sw ; id * value * id * id ; id * alike * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(value(powers.ready, couple(m, couple(n, x))), u, v), u) = u
+rule every_here : powers.ready * powers.ready * copy * couple * copy * id ; id * sw * id * id * id * sw ; with.against * id * id * couple * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(choice(a, b, holds), u, v) = choice(a, choice(b, u, v), u)
+rule ask : id * id * holds * id * id ; choice * id * id ; choice
+  = id * id * copy * id ; id * id * id * sw ; id * choice * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(value(powers.ready, couple(m, couple(n, x))), u, v), u) = choice(value(with.against(powers.ready), m), choice(choice(is.none(again(lowering, plus(none, n), m)), alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), holds), u, v), u)
+rule ready_mid : powers.ready * powers.ready * copy * couple * copy * id ; id * sw * id * id * id * sw ; with.against * id * id * couple * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = powers.ready * lowering * power * none * copy * holds * copy * copy * copy * id ; id * id * id * sw * sw[2, 1, 0] * sw * id * id * sw ; with.against * id * running * id * plus * id * id * id * copy * id * id * id * id ; id * sw[2, 1, 0] * id * sw * sw * sw * id * id * id ; value * id * again * id * numeral * id * raised * id * id * id ; id * id * is.none * id * cons * in.left * id * id * id ; id * sw * sw * id * id * id * id ; id * id * value * id * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * alike * id * id * id * id ; id * choice * id * id * id ; id * choice * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(choice(is.none(again(lowering, plus(none, n), m)), alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), holds), u, v), u) = choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), u, v), u), u)
+rule ready_end : powers.ready * lowering * power * none * copy * holds * copy * copy * copy * id ; id * id * id * sw * sw[2, 1, 0] * sw * id * id * sw ; with.against * id * running * id * plus * id * id * id * copy * id * id * id * id ; id * sw[2, 1, 0] * id * sw * sw * sw * id * id * id ; value * id * again * id * numeral * id * raised * id * id * id ; id * id * is.none * id * cons * in.left * id * id * id ; id * sw * sw * id * id * id * id ; id * id * value * id * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * alike * id * id * id * id ; id * choice * id * id * id ; id * choice * id ; choice
+  = powers.ready * lowering * none * copy * power * copy * copy * copy * id ; id * id * sw * sw[2, 1, 0] * id * id * id * id * sw ; with.against * id * id * plus * running * id * copy * id * id * id * id * copy ; id * sw * id * sw * id * sw[1, 2, 0] * id * id * id * id ; value * again * id * numeral * id * raised * id * id * id * id ; id * is.none * id * cons * in.left * id * id * id * id ; id * id * value * id * id * id * id * id ; id * id * alike * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), u, v), u), u) = u
+rule ready_any : powers.ready * lowering * none * copy * power * copy * copy * copy * id ; id * id * sw * sw[2, 1, 0] * id * id * id * id * sw ; with.against * id * id * plus * running * id * copy * id * id * id * id * copy ; id * sw * id * sw * id * sw[1, 2, 0] * id * id * id * id ; value * again * id * numeral * id * raised * id * id * id * id ; id * is.none * id * cons * in.left * id * id * id * id ; id * id * value * id * id * id * id * id ; id * id * alike * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(a, choice(b, x, y), y) = choice(b, choice(a, x, y), y)
+rule and_turn : id * id * id * copy ; id * choice * id ; choice
+  = sw * id * id ; id * id * id * copy ; id * choice * id ; choice
+
+# choice(a, choice(b, choice(a, choice(b, w, z), z), x), x) = choice(a, choice(b, w, x), x)
+rule guard_two : copy * copy * id * copy * copy ; id * sw * id * id * id * id * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = id * sw[2, 0, 1] * id ; id * del * id * id * copy ; id * choice * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), w, u), u), u) = choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), w, u), u)
+rule ready_in : powers.ready * lowering * none * copy * power * copy * copy * id * copy ; id * id * sw * sw[2, 1, 0] * id * id * id * id * id * id ; with.against * id * id * plus * running * id * copy * id * id * id * id * copy ; id * sw * id * sw * id * sw[1, 2, 0] * id * id * id * id ; value * again * id * numeral * id * raised * id * id * id * id ; id * is.none * id * cons * in.left * id * id * id * id ; id * id * value * id * id * id * id * id ; id * id * alike * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = sw[2, 0, 1] * id * id ; powers.ready * del * lowering * none * copy * id * id * copy ; id * sw[2, 0, 1] * sw * id * id * id ; with.against * id * id * plus * id * id * id * id ; value * again * id * id * id ; id * is.none * id * id * id ; id * choice * id ; choice
+
+# choice(is.none(again(lowering, plus(none, n), m)), choice(is.none(again(lowering, plus(none, n), m)), choice(is.none(again(lowering, plus(none, high(n)), m)), w, u), w), u) = choice(is.none(again(lowering, plus(none, n), m)), w, u)
+rule high_mid : lowering * lowering * none * none * copy * lowering * none * copy * copy * copy ; id * id * id * sw * sw[3, 1, 2, 0] * id * id * sw * id ; id * id * plus * id * id * id * id * copy * copy * id * id * id * id ; sw * id * sw * sw[2, 0, 4, 1, 3] * id * id * id * id * id ; id * again * plus * id * id * id * high * id * id * id * id * id ; sw * id * sw * id * id * id * id * id * id * id ; is.none * again * id * plus * id * id * id * id * id ; id * is.none * again * id * id * id * id ; id * id * is.none * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = lowering * none * id * id * id * id ; id * plus * id * id * id ; again * id * id ; is.none * id * id ; choice
+
+# choice(is.none(again(lowering, plus(none, n), m)), choice(is.none(again(lowering, plus(none, high(n)), m)), w, u), u) = choice(is.none(again(lowering, plus(none, n), m)), w, u)
+rule high_in : lowering * none * lowering * copy * none * copy * id * copy ; id * id * sw * sw[2, 1, 0] * id * id * id * id ; id * plus * id * id * id * high * id * id * id * id ; id * id * sw * id * id * id * id * id * id ; again * id * plus * id * id * id * id ; is.none * again * id * id * id ; id * is.none * id * id * id ; id * choice * id ; choice
+  = lowering * none * id * id * id * id ; id * plus * id * id * id ; again * id * id ; is.none * id * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), choice(is.none(again(lowering, plus(none, high(n)), m)), choice(alike(value(running(power), cons(numeral(high(n)), y)), in.left(raised(y, high(n)))), u, v), u), u), u) = choice(is.none(again(lowering, plus(none, n), m)), choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, high(n)), m)), choice(alike(value(running(power), cons(numeral(high(n)), y)), in.left(raised(y, high(n)))), u, v), u), u), u)
+rule half_turn : powers.ready * lowering * lowering * none * copy * none * power * copy * copy * copy * id ; id * id * id * sw * sw[3, 1, 2, 0] * id * id * id * id * id * id ; with.against * id * id * id * plus * id * running * copy * copy * id * id * id * copy * id ; id * sw[2, 1, 0] * id * sw[2, 0, 4, 1, 3] * sw * id * id * id * sw ; value * id * again * id * high * id * id * id * copy * id * id * id * id * copy ; id * id * id * id * id * sw * sw * sw * id * id * id * id * id ; id * id * is.none * plus * id * id * high * id * id * high * id * id * id * id * id ; id * sw * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * again * id * numeral * id * raised * id * id * id * id * id ; id * id * is.none * id * cons * in.left * id * id * id * id * id ; id * id * id * value * id * id * id * id * id * id ; id * id * id * alike * id * id * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = lowering * none * lowering * powers.ready * none * copy * power * copy * copy * copy * id ; id * id * sw[6, 0, 1, 3, 2, 5, 4] * id * id * id * id * id * id ; id * plus * id * with.against * id * id * running * copy * copy * id * id * id * copy * id ; id * id * sw[2, 0, 1] * sw[2, 0, 4, 1, 3] * sw * id * id * id * sw ; again * id * value * id * high * id * id * id * copy * id * id * id * id * copy ; id * id * id * id * id * sw * sw * sw * id * id * id * id * id ; is.none * id * id * plus * id * id * high * id * id * high * id * id * id * id * id ; id * sw * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * again * id * numeral * id * raised * id * id * id * id * id ; id * id * is.none * id * cons * in.left * id * id * id * id * id ; id * id * id * value * id * id * id * id * id * id ; id * id * id * alike * id * id * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), choice(is.none(again(lowering, plus(none, high(n)), m)), choice(alike(value(running(power), cons(numeral(high(n)), y)), in.left(raised(y, high(n)))), u, v), u), u), u) = u
+rule half_mid : powers.ready * lowering * lowering * none * copy * none * power * copy * copy * copy * id ; id * id * id * sw * sw[3, 1, 2, 0] * id * id * id * id * id * id ; with.against * id * id * id * plus * id * running * copy * copy * id * id * id * copy * id ; id * sw[2, 1, 0] * id * sw[2, 0, 4, 1, 3] * sw * id * id * id * sw ; value * id * again * id * high * id * id * id * copy * id * id * id * id * copy ; id * id * id * id * id * sw * sw * sw * id * id * id * id * id ; id * id * is.none * plus * id * id * high * id * id * high * id * id * id * id * id ; id * sw * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * again * id * numeral * id * raised * id * id * id * id * id ; id * id * is.none * id * cons * in.left * id * id * id * id * id ; id * id * id * value * id * id * id * id * id * id ; id * id * id * alike * id * id * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), choice(alike(value(running(power), cons(numeral(high(n)), y)), in.left(raised(y, high(n)))), u, v), u), u) = u
+rule half_any : powers.ready * lowering * none * copy * power * copy * copy * copy * id ; id * id * sw * sw[2, 1, 0] * id * id * id * id * sw ; with.against * id * id * plus * running * id * copy * id * id * id * id * copy ; id * sw * id * sw * id * sw[1, 2, 0] * id * id * id * id ; value * again * id * high * id * id * high * id * id * id * id ; id * is.none * id * numeral * id * raised * id * id * id * id ; id * id * id * cons * in.left * id * id * id * id ; id * id * value * id * id * id * id * id ; id * id * alike * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), choice(alike(value(running(power), cons(numeral(high(n)), y)), in.left(raised(y, high(n)))), w, u), u), u) = choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), w, u), u)
+rule half_in : powers.ready * lowering * none * copy * power * copy * copy * id * copy ; id * id * sw * sw[2, 1, 0] * id * id * id * id * id * id ; with.against * id * id * plus * running * id * copy * id * id * id * id * copy ; id * sw * id * sw * id * sw[1, 2, 0] * id * id * id * id ; value * again * id * high * id * id * high * id * id * id * id ; id * is.none * id * numeral * id * raised * id * id * id * id ; id * id * id * cons * in.left * id * id * id * id ; id * id * value * id * id * id * id * id ; id * id * alike * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = sw[2, 0, 1] * id * id ; powers.ready * del * lowering * none * copy * id * id * copy ; id * sw[2, 0, 1] * sw * id * id * id ; with.against * id * id * plus * id * id * id * id ; value * again * id * id * id ; id * is.none * id * id * id ; id * choice * id ; choice
+
+# choice(alike(value(running(power), cons(numeral(high(n)), mul(x, x))), in.left(raised(mul(x, x), high(n)))), choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), choice(alike(value(running(power), cons(numeral(next(n)), x)), in.left(raised(x, next(n)))), u, v), u), u) = u
+rule round_high : power * copy * power * power * copy * copy * id ; id * id * id * sw[2, 0, 1] * id * id * id * id ; running * high * copy * id * running * running * copy * id * copy * id ; id * sw * sw[1, 4, 0, 2, 3] * id * id * id * sw ; id * high * numeral * mul * copy * id * id * copy * id * id * id * id ; id * id * id * id * id * sw[3, 1, 0, 2] * id * id * id * id * id ; id * id * cons * numeral * id * id * copy * id * copy * id * id * id * id ; id * sw * id * id * sw[4, 0, 1, 2, 3] * id * id * id * id * id ; value * id * id * mul * id * id * copy * id * copy * id * id * id * id ; id * sw[2, 0, 3, 1] * sw[4, 0, 1, 3, 2] * id * id * sw * id ; id * raised * id * cons * id * next * id * next * copy * id * id * id * id ; id * id * id * id * sw[4, 0, 1, 2, 3] * id * id * id * id * id ; id * in.left * value * raised * numeral * id * id * copy * id * id * id * id ; id * id * id * id * sw * sw[1, 2, 0] * id * id * id * id ; alike * id * in.left * id * cons * raised * id * id * id * id ; id * alike * value * in.left * id * id * id * id ; id * id * alike * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# choice(value(with.against(powers.ready), m), choice(is.none(again(lowering, plus(none, n), m)), choice(alike(value(running(power), cons(numeral(next(n)), x)), in.left(raised(x, next(n)))), u, v), u), u) = u
+rule round_in : powers.ready * lowering * none * copy * power * copy * copy * copy * id ; id * id * sw * sw[2, 1, 0] * id * id * id * id * sw ; with.against * id * id * plus * running * id * copy * id * id * id * id * copy ; id * sw * id * sw * id * sw[1, 2, 0] * id * id * id * id ; value * again * id * next * id * id * next * id * id * id * id ; id * is.none * id * numeral * id * raised * id * id * id * id ; id * id * id * cons * in.left * id * id * id * id ; id * id * value * id * id * id * id * id ; id * id * alike * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# alike(value(running(power), cons(numeral(none), x)), in.left(raised(x, none))) = holds
+rule right_none : power * none * copy * none ; running * numeral * id * raised ; id * cons * in.left ; value * id ; alike
+  = holds * del
+
+# plus(none, n) = choice(is.none(n), none, next(plus(none, before(n))))
+rule tidy_row : none * id ; plus
+  = none * none * copy ; id * sw * id ; id * is.none * id * before ; sw * id * id ; id * id * plus ; id * id * next ; choice
+
+# value(powers.ready, couple(m, couple(n, x))) = choice(is.none(n), value(bounded.right, couple(m, couple(none, x))), value(bounded.right, couple(m, couple(next(plus(none, before(n))), x))))
+rule value_row : powers.ready * id * couple ; id * couple ; value
+  = bounded.right * bounded.right * none * copy * none * copy * copy ; id * sw[2, 0, 1] * sw[4, 2, 0, 1, 3] * id ; id * id * id * couple * is.none * id * id * before * id ; id * id * sw * id * id * id * id * id ; id * couple * id * id * id * plus * id ; value * id * id * id * next * id ; id * id * id * id * couple ; id * id * id * couple ; id * sw * id ; id * id * value ; sw * id ; choice
+
+# value(bounded.right, couple(m, couple(none, x))) = holds
+rule row_none : bounded.right * id * none * id ; id * id * couple ; id * couple ; value
+  = holds * del * del
+
+# alike(value(running(power), cons(numeral(next(plus(none, n))), x)), in.left(raised(x, next(plus(none, n))))) = alike(value(running(power), cons(numeral(next(n)), x)), in.left(raised(x, next(n))))
+rule ok_next_tidy : power * none * copy * none * copy ; id * id * id * sw[2, 1, 0] * id ; running * plus * id * plus * id ; id * next * id * next * id ; id * id * id * sw ; id * numeral * id * raised ; id * cons * in.left ; value * id ; alike
+  = power * copy * copy ; id * id * sw * id ; running * next * id * next * id ; id * id * id * sw ; id * numeral * id * raised ; id * cons * in.left ; value * id ; alike
+
+# value(bounded.right, couple(next(m), couple(next(plus(none, n)), x))) = choice(is.none(again(lowering, plus(none, n), m)), alike(value(running(power), cons(numeral(next(n)), x)), in.left(raised(x, next(n)))), holds)
+rule row_next : bounded.right * next * none * id * id ; id * id * plus * id ; id * id * next * id ; id * id * couple ; id * couple ; value
+  = lowering * none * power * id * holds * copy * copy ; id * id * sw[3, 0, 1, 2] * id * id * id ; id * plus * running * id * id * copy * id * id ; id * id * sw * id * id * sw[1, 2, 0] ; again * id * id * next * id * id * next ; id * id * sw * id * id * id ; is.none * id * numeral * id * id * raised ; id * id * id * sw * id ; id * id * cons * id * in.left ; id * id * id * sw ; id * value * id * id ; id * alike * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(value(bounded.right, couple(next(m), couple(next(plus(none, n)), x))), u, v), u) = u
+rule round_next : powers.ready * bounded.right * copy * none * id * id * copy * id ; id * sw * id * id * id * id * id * sw ; with.against * id * id * next * plus * id * id * id * id ; value * id * id * next * id * id * id * id ; id * id * id * couple * id * id * id ; id * id * couple * id * id * id ; id * value * id * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# value(powers.ready, couple(next(m), couple(n, x))) = choice(is.none(n), holds, value(bounded.right, couple(next(m), couple(next(plus(none, before(n))), x))))
+rule ready_split : powers.ready * next * couple ; id * couple ; value
+  = holds * bounded.right * next * none * copy * id ; id * id * id * sw * id * id ; id * id * id * is.none * id * before * id ; id * id * id * id * plus * id ; id * id * id * id * next * id ; id * id * sw * id * id ; id * id * id * id * couple ; id * sw * id * id ; id * id * id * couple ; sw * id * id ; id * id * value ; choice
+
+# choice(choice(a, holds, b), u, v) = choice(a, u, choice(b, u, v))
+rule ask_or : id * holds * id * id * id ; choice * id * id ; choice
+  = id * id * copy * id ; id * sw * id * id ; id * id * choice ; choice
+
+# choice(a, choice(b, u, w), u) = choice(b, u, choice(a, w, u))
+rule or_out : id * id * copy * id ; id * id * id * sw ; id * choice * id ; choice
+  = sw * id * id ; id * id * copy * id ; id * sw * sw ; id * id * choice ; choice
+
+# choice(value(with.against(powers.ready), m), choice(value(powers.ready, couple(next(m), couple(n, x))), u, v), u) = choice(value(with.against(powers.ready), m), choice(choice(is.none(n), holds, value(bounded.right, couple(next(m), couple(next(plus(none, before(n))), x)))), u, v), u)
+rule next_one : powers.ready * powers.ready * copy * couple * copy * id ; id * sw * id * id * id * sw ; with.against * id * id * next * id * id * id * id ; value * id * couple * id * id * id ; id * value * id * id * id ; id * choice * id ; choice
+  = holds * powers.ready * bounded.right * copy * none * copy * id * copy * id ; id * id * id * id * sw[2, 1, 0] * id * id * id * sw ; id * with.against * id * id * is.none * id * next * before * id * id * id * id ; id * id * sw * id * sw * id * id * id * id * id ; id * value * id * id * id * plus * id * id * id * id ; id * id * id * id * id * next * id * id * id * id ; sw * id * id * id * id * id * id * id * id ; id * id * id * id * id * couple * id * id * id ; id * id * id * id * couple * id * id * id ; id * id * sw * id * id * id * id ; id * id * id * value * id * id * id ; id * sw * id * id * id * id ; id * choice * id * id * id ; id * choice * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(choice(is.none(n), holds, value(bounded.right, couple(next(m), couple(next(plus(none, before(n))), x)))), u, v), u) = choice(value(with.against(powers.ready), m), choice(is.none(n), u, choice(value(bounded.right, couple(next(m), couple(next(plus(none, before(n))), x))), u, v)), u)
+rule next_two : holds * powers.ready * bounded.right * copy * none * copy * id * copy * id ; id * id * id * id * sw[2, 1, 0] * id * id * id * sw ; id * with.against * id * id * is.none * id * next * before * id * id * id * id ; id * id * sw * id * sw * id * id * id * id * id ; id * value * id * id * id * plus * id * id * id * id ; id * id * id * id * id * next * id * id * id * id ; sw * id * id * id * id * id * id * id * id ; id * id * id * id * id * couple * id * id * id ; id * id * id * id * couple * id * id * id ; id * id * sw * id * id * id * id ; id * id * id * value * id * id * id ; id * sw * id * id * id * id ; id * choice * id * id * id ; id * choice * id ; choice
+  = powers.ready * bounded.right * copy * none * copy * id * copy * id ; id * id * id * sw[2, 1, 0] * id * id * id * id * id ; with.against * id * id * is.none * id * next * before * id * id * copy * id ; id * sw * id * sw * id * id * id * id * sw ; value * id * id * id * plus * id * id * id * id * id ; id * id * id * id * next * id * id * id * id * id ; id * id * id * id * couple * id * id * id * id ; id * id * id * couple * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * value * id * id * id * id ; id * id * sw * id * id * id ; id * id * id * choice * id ; id * choice * id ; choice
+
+# choice(value(with.against(powers.ready), m), choice(is.none(n), u, choice(value(bounded.right, couple(next(m), couple(next(plus(none, before(n))), x))), u, v)), u) = choice(is.none(n), u, choice(value(with.against(powers.ready), m), choice(value(bounded.right, couple(next(m), couple(next(plus(none, before(n))), x))), u, v), u))
+rule next_three : powers.ready * bounded.right * copy * none * copy * copy * id * id ; id * id * id * sw[2, 1, 0] * id * id * sw * id ; with.against * id * id * is.none * id * next * before * id * id * copy * id ; id * sw * id * sw * id * id * id * id * id * id ; value * id * id * id * plus * id * id * id * id * id ; id * id * id * id * next * id * id * id * id * id ; id * id * id * id * id * sw * id * sw ; id * id * id * id * couple * id * id * id * id ; id * id * id * couple * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * value * id * id * id * id ; id * id * sw * id * id * id ; id * id * id * choice * id ; id * choice * id ; choice
+  = powers.ready * bounded.right * copy * none * copy * copy * id * id ; id * id * id * sw[2, 1, 0] * id * id * id * id * id ; with.against * id * id * is.none * id * next * before * id * copy * id * id ; id * sw * id * sw * id * id * id * sw * id ; value * id * id * id * plus * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * next * id * id * id * id ; id * sw * sw * id * sw * sw ; id * id * id * id * id * couple * id * id * id ; sw * id * id * id * id * id * id * id ; id * id * id * id * couple * id * id * id ; id * id * sw * id * id * id * id ; id * id * id * value * id * id * id ; id * sw * id * id * id * id ; id * id * id * choice * id ; id * id * choice ; choice
+
+# choice(is.none(n), u, choice(value(with.against(powers.ready), m), choice(value(bounded.right, couple(next(m), couple(next(plus(none, before(n))), x))), u, v), u)) = u
+rule next_four : bounded.right * powers.ready * copy * none * copy * copy * id * id ; id * sw * sw[2, 1, 4, 0, 3] * sw * id ; id * is.none * with.against * id * id * id * before * copy * id * next * id ; sw * sw * sw * id * id * sw[1, 2, 0] * id ; id * id * id * value * plus * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * id * next * id * id * id * id * id ; id * sw * id * id * id * sw * id * id ; id * id * id * id * couple * id * id * id * id ; id * id * sw * sw * id * sw ; id * id * id * id * couple * id * id * id ; id * id * id * value * id * id * id ; id * id * id * choice * id ; id * id * choice ; choice
+  = del * id * del * del * del
+
+# choice(value(with.against(powers.ready), m), choice(value(powers.ready, couple(next(m), couple(n, x))), u, v), u) = u
+rule ready_next : powers.ready * powers.ready * copy * couple * copy * id ; id * sw * id * id * id * sw ; with.against * id * id * next * id * id * id * id ; value * id * couple * id * id * id ; id * value * id * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# value(powers.ready, couple(none, couple(n, x))) = holds
+rule ready_none : powers.ready * none * couple ; id * couple ; value
+  = holds * del * del
+
+# choice(value(with.against(powers.ready), none), x, y) = x
+rule first_ok : powers.ready * none * id * id ; with.against * id * id * id ; value * id * id ; choice
+  = id * del
+
+# choice(value(with.against(powers.ready), n), choice(value(with.against(powers.ready), next(n)), x, y), x) = x
+rule next_ok : powers.ready * powers.ready * copy * copy * id ; id * sw * id * id * sw ; with.against * id * with.against * next * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = del * id * del
+
+# value(composed(others, composed(counted(none, nexts), tests(with.against(powers.ready)))), couple(a, n)) = choice(value(with.against(powers.ready), plus(none, n)), holds, fails)
+rule heir_clean : others * none * nexts * powers.ready * couple ; id * counted * with.against * id ; id * id * tests * id ; id * composed * id ; composed * id ; value
+  = powers.ready * del * none * holds * id * fails ; id * id * sw * id ; with.against * plus * id * id ; value * id * id ; choice
+
+# value(one.or(composed(ones, as.is), gives(holds), g), couple(a, n)) = choice(a, holds, value(g, couple(a, n)))
+rule heir_open : ones * as.is * holds * id * couple ; composed * gives * id * id ; one.or * id ; value
+  = holds * id * copy * id ; sw[2, 0, 1] * id * id ; id * id * id * couple ; id * id * value ; choice
+
+# answer(powers.heir, a, n) = choice(a, holds, choice(value(with.against(powers.ready), plus(none, n)), holds, fails))
+rule value_heir : powers.heir * id * id ; answer
+  = holds * powers.ready * none * id * id * holds * fails ; id * id * id * sw * id * id ; id * with.against * plus * id * id * id ; id * value * id * id * id ; id * sw * id * id ; id * id * choice ; sw * id ; choice
+
+# choice(value(with.against(powers.ready), n), choice(value(with.against(powers.ready), next(n)), holds, fails), holds) = holds
+rule heir_one : powers.ready * powers.ready * holds * copy * fails * holds ; id * id * sw * id * id * id ; with.against * with.against * id * id * next * id * id ; id * sw * sw * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = holds * del
+
+# choice(a, choice(a, x, y), x) = x
+rule close_in : copy * copy * id ; id * id * id * sw ; id * choice * id ; choice
+  = del * id * del
+
+# choice(value(with.against(powers.ready), next(n)), holds, fails) = choice(choice(value(with.against(powers.ready), n), holds, fails), holds, choice(value(with.against(powers.ready), next(n)), holds, fails))
+rule heir_next : powers.ready * next * holds * fails ; with.against * id * id * id ; value * id * id ; choice
+  = powers.ready * holds * fails * holds * powers.ready * copy * holds * fails ; id * id * id * sw[2, 0, 1] * sw * id ; with.against * id * id * id * id * with.against * id * next * id ; id * sw[2, 0, 1] * id * id * sw * id ; value * id * id * id * value * id * id ; choice * id * choice ; choice
+
+# value(with.against(powers.ready), plus(none, n)) = choice(is.none(n), value(with.against(powers.ready), none), value(with.against(powers.ready), next(plus(none, before(n)))))
+rule heir_at : powers.ready * none * id ; with.against * plus ; value
+  = powers.ready * none * powers.ready * none * copy ; id * id * id * sw * id ; with.against * id * with.against * is.none * id * before ; id * id * sw * id * id ; value * id * id * plus ; id * id * id * next ; sw * id * id ; id * id * value ; choice
+
+# choice(value(with.against(powers.ready), plus(none, n)), holds, fails) = choice(is.none(n), choice(value(with.against(powers.ready), none), holds, fails), choice(value(with.against(powers.ready), next(plus(none, before(n)))), holds, fails))
+rule heir_tidy : powers.ready * none * id * holds * fails ; with.against * plus * id * id ; value * id * id ; choice
+  = powers.ready * none * holds * fails * powers.ready * none * holds * copy * fails ; id * id * id * id * id * id * id * sw * id ; with.against * id * id * id * with.against * id * id * before * is.none * id ; id * id * id * id * id * id * sw * id * id ; value * id * id * id * plus * id * id * id ; choice * id * next * id * id * id ; id * id * id * sw * id ; id * value * id * id * id ; id * sw * id * id ; id * id * choice ; sw * id ; choice
+
+# choice(is.none(n), z, answer(powers.heir, choice(value(with.against(powers.ready), plus(none, before(n))), holds, fails), n)) = choice(is.none(n), z, choice(value(with.against(powers.ready), next(plus(none, before(n)))), holds, fails))
+rule heir_second : powers.heir * powers.ready * none * holds * fails * copy * id ; id * id * id * id * sw * id * id ; id * with.against * id * id * is.none * id * copy * id ; id * id * id * sw * sw * sw ; id * id * id * id * id * before * id * id * id ; id * id * sw * sw * id * id * id ; id * id * id * plus * id * id * id * id ; id * sw * id * id * sw * id ; id * id * value * id * id * id * id ; sw * sw[2, 0, 1] * id * id ; id * id * id * choice * id ; id * sw * id * id ; id * id * answer ; choice
+  = powers.ready * none * holds * copy * fails * id ; id * id * sw * id * id * id ; with.against * id * is.none * id * before * id * id ; id * sw * sw * id * id ; id * id * plus * id * id * id ; id * id * id * id * sw ; id * id * next * id * id * id ; sw * id * sw * id ; id * value * id * id * id ; id * sw * id * id ; id * id * choice ; choice
+
+# choice(value(with.against(powers.ready), none), holds, fails) = holds
+rule heir_first : powers.ready * none * holds * fails ; with.against * id * id * id ; value * id * id ; choice
+  = holds
+
+# fuses(number, cases(gives(none), nexts), tests(with.against(powers.ready)), cases(gives(holds), powers.heir), w) = holds
+rule heir_fuses : number * none * nexts * powers.ready * holds * powers.heir * id ; id * gives * id * with.against * gives * id * id ; id * cases * tests * cases * id ; fuses
+  = holds * del
+
+# choice(value(with.against(powers.ready), plus(none, n)), holds, fails) = value(counted(holds, powers.heir), n)
+rule heir_run : powers.ready * none * id * holds * fails ; with.against * plus * id * id ; value * id * id ; choice
+  = holds * powers.heir * id ; counted * id ; value
+
+# answer(powers.heir, holds, n) = holds
+rule heir_holds : powers.heir * holds * id ; answer
+  = holds * del
+
+# fuses(number, cases(gives(holds), moves(as.is)), as.is, cases(gives(holds), powers.heir), w) = holds
+rule all_fuses : number * holds * as.is * as.is * holds * powers.heir * id ; id * gives * moves * id * gives * id * id ; id * cases * id * cases * id ; fuses
+  = holds * del
+
+# value(counted(holds, powers.heir), n) = holds
+rule all_run : holds * powers.heir * id ; counted * id ; value
+  = holds * del
+
+# choice(value(with.against(powers.ready), plus(none, n)), x, y) = x
+rule at_all : powers.ready * none * id * id * id ; with.against * plus * id * id ; value * id * id ; choice
+  = del * id * del
+
+# choice(alike(value(running(power), cons(numeral(n), x)), in.left(raised(x, n))), u, v) = u
+rule power_ok : power * copy * copy * id * id ; id * id * sw[1, 2, 0] * id * id ; running * numeral * id * raised * id * id ; id * cons * in.left * id * id ; value * id * id * id ; alike * id * id ; choice
+  = del * del * id * del
+
+# value(running(power), cons(numeral(n), x)) = in.left(raised(x, n))
+rule power_program : power * numeral * id ; running * cons ; value
+  = sw ; raised ; in.left
+
+# run(power, cons(numeral(n), x)) = raised(x, n)
+rule power_runs_to : power * numeral * id ; id * cons ; run
+  = sw ; raised

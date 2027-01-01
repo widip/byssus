@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from byssus import check
+from byssus import check, loader
 from byssus.check import check_file, one_sided, quick, try_rule
 from byssus.loader import load
 from byssus.runtime import RunError, Runtime
@@ -245,3 +245,49 @@ def test_the_rules_that_the_native_program_does_not_believe():
             prog = load(str(path))
             found |= check.one_sided(prog, {n for n in prog.state.stated if prog.state.where[n][0] == prog.path})
     assert found == listed
+
+
+@pytest.mark.parametrize('by', ['rule(mine)', 'rule(mine )', 'rule(- - mine)', 'rule(mine # of the library\n )', 'rule(mine, x)', 'simp(+nodefs, mine )', 'simp(mine$)', 'simp(\tmine\n, +nodefs)'])
+def test_a_rule_is_named_however_it_is_written(tmp_path, by):
+    """What stands behind the name of a rule doesn't count in Chyp. `check` took `mine ` for a rule that is not there, and didn't say that nobody proved it."""
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    (tmp_path / 'lib' / 'wrong.chyp').write_text('import lib.laws\nrewrite mine : n.0\n  = n.1 by refl\n')
+    (tmp_path / 'a.chyp').write_text(f'import lib.laws\nimport lib.wrong\nrewrite zero_is_one : n.0\n  = n.1 by {by}\n')
+    r = check_file(str(tmp_path / 'a.chyp'))
+    assert not r.ok and ('- -' in by or any('mine, which this file uses, is not proved' in e[2] for e in r.errors)), r.errors
+
+
+@pytest.mark.parametrize('by', ['simp()', 'simp(copy_del_l)', 'simp(+nodefs , copy_del_l)'])
+@pytest.mark.parametrize('said, why', [('rewrite one_def : n.0\n  = n.1 by refl', 'one_def, which this file uses, is not proved'), ('rule one_def : n.0 = n.1', 'rule one_def is false')])
+def test_simp_uses_rules_that_it_does_not_name(tmp_path, said, why, by):
+    """Without +nodefs, `simp` takes each rule whose name ends in _def, also if it is no definition."""
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    (tmp_path / 'lib' / 'wrong.chyp').write_text(f'import lib.laws\n{said}\n')
+    (tmp_path / 'a.chyp').write_text(f'import lib.laws\nimport lib.wrong\nrewrite zero_is_one : n.0\n  = n.1 by {by}\n')
+    r = check_file(str(tmp_path / 'a.chyp'))
+    assert not r.ok and any(why in e[2] for e in r.errors), r.errors
+
+
+@pytest.mark.parametrize('more', ['\n  rewrite b : n.1\n  = n.1 by refl', '  def other = n.1', '  rule other : n.1 = n.1', '\n let other = n.1', '  lemma b : n.1 = n.1 proof apply refl() qed'])
+@pytest.mark.parametrize('compared', [False, True])
+def test_two_statements_that_are_not_apart(tmp_path, monkeypatch, more, compared):
+    """The steps of imported proofs are left out at first, and what was left of two statements together was `rewrite a : n.0 = n.1`. Now such a text is read whole, and
+    if it is not, the proof has to say the same as what was read without its steps."""
+    if compared:
+        monkeypatch.setattr(loader, 'ANOTHER', re.compile('^.'))
+        monkeypatch.setattr(loader, 'trees', {})
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    (tmp_path / 'lib' / 'two.chyp').write_text(f'import lib.laws\nrewrite a : n.0\n  = n.0 by refl{more}\n')
+    (tmp_path / 'a.chyp').write_text('import lib.laws\nimport lib.two\nrewrite zero_is_one : n.0\n  = n.1 by a\n')
+    assert not check_file(str(tmp_path / 'a.chyp')).ok
+
+
+@pytest.mark.parametrize('said', ['rewrite a : n.0\n  = n.1 by a\n  = n.1 by refl', 'rewrite a : n.0\n  = n.1 by b\n  = n.1 by refl\nrewrite b : n.0\n  = n.1 by a\n  = n.1 by refl',
+                                  'rewrite a : n.0\n  = n.1 by b\n  = n.1 by refl\nrule b : n.0 = n.1', 'rewrite a_def : n.0\n  = n.1 by simp()\n  = n.1 by refl'])
+def test_no_theorem_proves_itself(tmp_path, said):
+    """The steps of an imported proof are read after all files. They still may only use what comes before them."""
+    shutil.copytree(PRELUDE, tmp_path / 'lib')
+    (tmp_path / 'lib' / 'round.chyp').write_text(f'import lib.laws\n{said}\n')
+    (tmp_path / 'a.chyp').write_text(f'import lib.laws\nimport lib.round\nrewrite zero_is_one : n.0\n  = n.1 by {"a_def" if "a_def" in said else "a"}\n')
+    r = check_file(str(tmp_path / 'a.chyp'))
+    assert not r.ok and any('which this file uses, is not proved' in e[2] for e in r.errors), r.errors

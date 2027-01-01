@@ -11,7 +11,7 @@ from byssus.backed import as_list, backend, items
 from byssus.check import check_file
 from byssus.coding import has_a_meaning
 from byssus.kernel.parts import RewritePart
-from byssus.loader import PRIMS, ProgramState, check_proofs, load, parse_file
+from byssus.loader import PRIMS, ProgramState, check_proofs, load, parse_file, taken
 from byssus.runtime import deeply
 from byssus.specialize import PRELUDE
 
@@ -333,7 +333,9 @@ def assert_sorted_as_check_does(path):
             assert what not in ('other', 'apart') or not (set(words) ^ gone(rule)), name
             assert what != 'apart' or 'run' in reached(prog, rule), name
         assert not new or what == 'new' and words[0] == new, name       # whether the box is a basic one is for whoever asks
-    named = {str(a).strip('- ') for p in st.parts if isinstance(p, RewritePart) for a in p.tactic_args}
+    steps = [p for p in st.parts if isinstance(p, RewritePart)]
+    named = {n for p in steps for n in taken(st, p)} | {
+        n for p in steps if p.tactic == 'simp' and '+nodefs' not in p.tactic_args for n in st.rules if n.endswith('_def') and st.rule_sequence[n] < p.sequence}
     assert relied == {n for n in named if n in st.rule_sequence}
     assert rests == {n for n in named if found.get(n, ' ')[0] in ('other', 'apart') and st.rules[n].lhs.inputs() and not check.chooses(st.rules[n])}
     return found

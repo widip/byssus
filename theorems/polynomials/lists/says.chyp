@@ -1,0 +1,171 @@
+import polynomials.lists.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.list : list ; copy = list * list
+rule drop.list : list ; del = id0
+rule dup.putting : putting ; copy = putting * putting
+rule drop.putting : putting ; del = id0
+rule dup.puts : puts ; copy = puts * puts
+rule drop.puts : puts ; del = id0
+rule dup.kept.by : kept.by ; copy = copy * copy ; sw[0, 2, 1, 3] ; kept.by * kept.by
+rule drop.kept.by : kept.by ; del = del * del
+rule dup.carries : carries ; copy = copy * copy ; sw[0, 2, 1, 3] ; carries * carries
+rule drop.carries : carries ; del = del * del
+rule dup.nil : nil ; copy = nil * nil
+rule drop.nil : nil ; del = id0
+rule dup.put.on : put.on ; copy = copy * copy ; sw[0, 2, 1, 3] ; put.on * put.on
+rule drop.put.on : put.on ; del = del * del
+rule dup.listed : listed ; copy = copy * copy ; sw[0, 2, 1, 3] ; listed * listed
+rule drop.listed : listed ; del = del * del
+rule dup.fold.list : fold.list ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; fold.list * fold.list
+rule drop.fold.list : fold.list ; del = del * del * del
+rule dup.append : append ; copy = copy * copy ; sw[0, 2, 1, 3] ; append * append
+rule drop.append : append ; del = del * del
+rule dup.each : each ; copy = copy * copy ; sw[0, 2, 1, 3] ; each * each
+rule drop.each : each ; del = del * del
+rule dup.is.nil : is.nil ; copy = copy ; is.nil * is.nil
+rule drop.is.nil : is.nil ; del = del
+rule dup.first.in : first.in ; copy = copy ; first.in * first.in
+rule drop.first.in : first.in ; del = del
+rule dup.rest.in : rest.in ; copy = copy ; rest.in * rest.in
+rule drop.rest.in : rest.in ; del = del
+
+# answer(puts, couple(x, r), w) = put.on(x, r)
+rule answer_puts : puts * couple * id ; answer
+  = put.on * del
+
+# answer(kept.by(f, g), couple(x, r), w) = answer(g, couple(value(f, x), r), w)
+rule answer_kept : kept.by * couple * id ; answer
+  = sw * id * id * id ; id * value * id * id ; id * couple * id ; answer
+
+# answer(carries(k, f), couple(x, r), w) = with(k, value(f, x), r)
+rule answer_carries : carries * couple * id ; answer
+  = id * sw[3, 0, 1, 2] ; id * del * value * id ; with
+
+# data(list) = list
+rule data_list : list ; data
+  = list
+
+# lift(list, f, x) = tagged(is.left(x), absent, couple(one.half(part(x)), value(f, other.half(part(x)))))
+rule lift_list : list * id * id ; lift
+  = absent * id * copy ; id * sw * id ; id * is.left * id * copy ; id * id * id * part * part ; id * id * id * one.half * other.half ; sw * sw * id ; id * id * id * value ; id * id * couple ; tagged
+
+# lift(list, f, in.left(x)) = in.left(absent)
+rule lift_nil : list * id * in.left ; lift
+  = absent * del * del ; in.left
+
+# lift(list, f, in.right(couple(x, l))) = in.right(couple(x, value(f, l)))
+rule lift_put : list * id * couple ; id * id * in.right ; lift
+  = sw * id ; id * value ; couple ; in.right
+
+# value(rec(list, a), node(list, x)) = answer(a, lift(list, rec(list, a), x), node(list, x))
+rule rec_list : list * id * list * id ; rec * node ; value
+  = list * list * copy * list * copy ; id * sw * id * sw * id ; id * id * rec * id * node ; sw * id * id * id ; id * lift * id ; answer
+
+# value(listed(z, g), nil) = z
+rule listed_nil : listed * nil ; value
+  = id * del
+
+# value(listed(z, g), put.on(x, l)) = answer(g, couple(x, value(listed(z, g), l)), put.on(x, l))
+rule listed_put : listed * put.on ; value
+  = id * copy * copy * copy ; sw[1, 3, 0, 2] * sw * id ; id * id * listed * id * put.on ; id * id * value * id ; id * couple * id ; answer
+
+# append(nil, m) = m
+rule append_nil : nil * id ; append
+  = id
+
+# append(put.on(x, l), m) = put.on(x, append(l, m))
+rule append_put : put.on * id ; append
+  = id * append ; put.on
+
+# fold.list(k, z, nil) = z
+rule fold_nil : id * id * nil ; fold.list
+  = del * id
+
+# fold.list(k, z, put.on(x, l)) = with(k, x, fold.list(k, z, l))
+rule fold_put : id * id * put.on ; fold.list
+  = id * sw * id ; copy * id * id * id ; id * sw * id * id ; id * id * fold.list ; with
+
+# each(f, nil) = nil
+rule each_nil : id * nil ; each
+  = nil * del
+
+# each(f, put.on(x, l)) = put.on(value(f, x), each(f, l))
+rule each_put : id * put.on ; each
+  = copy * id * id ; id * sw * id ; value * each ; put.on
+
+# lift(list, f, open(list, w)) = tagged(is.nil(w), absent, couple(first.in(w), value(f, rest.in(w))))
+rule lift_open : list * id * list * id ; id * id * open ; lift
+  = absent * id * copy ; id * sw * id ; id * is.nil * id * copy ; id * id * id * first.in * rest.in ; sw * sw * id ; id * id * id * value ; id * id * couple ; tagged
+
+# fuses(list, cases(gives(z), g), k, cases(gives(y), h), w) = alike(choice(is.nil(w), y, answer(h, couple(first.in(w), value(k, value(listed(z, g), rest.in(w)))), w)), choice(is.nil(w), value(k, z), value(k, answer(g, couple(first.in(w), value(listed(z, g), rest.in(w))), w))))
+rule list_fuses : list * gives * id * id * gives * id * id ; id * cases * id * cases * id ; fuses
+  = copy * copy * copy * id * id * copy ; sw[1, 3, 0, 2] * sw[1, 2, 0] * sw * id ; copy * copy * listed * copy * id * id * is.nil * id * copy ; sw[5, 0, 2, 1, 3, 4] * sw * id * id * id * id * id ; value * id * listed * id * id * id * id * id * id * first.in * copy ; id * id * id * sw[1, 2, 3, 0] * id * id * sw * id ; id * id * id * id * id * id * id * id * id * rest.in * id * copy ; id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * id * id * id * id * id * id * value * id * id * copy ; id * id * sw * id * sw[1, 2, 0] * id * id * id * id * id ; id * id * id * id * id * id * id * value * id * id * is.nil * copy ; id * sw * sw[1, 2, 0] * id * sw * id * id * id * id ; id * id * id * id * id * id * id * couple * id * id * first.in * copy ; id * id * sw[2, 1, 0] * sw[1, 2, 3, 0] * id * sw * id ; id * id * id * id * id * answer * id * id * rest.in * id * id ; id * sw * sw[2, 0, 1] * sw * id * id * id ; id * choice * id * id * id * value * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * id * couple * id ; sw * id * sw * id * id ; id * id * id * id * answer ; id * id * sw * id ; id * id * id * value ; id * sw * id ; id * choice ; alike
+
+# choice(fuses(list, cases(gives(z), g), k, cases(gives(y), h), meeting(list, cases(gives(z), g), k, cases(gives(y), h))), value(k, value(listed(z, g), l)), value(listed(y, h), l)) = value(listed(y, h), l)
+rule list_fuse : list * list * copy * copy * copy * copy * copy * copy ; id * sw * sw * sw * id * id * id * id * id * id * id ; id * gives * id * id * copy * id * copy * copy * gives * copy * id * copy * id * id ; id * id * sw * id * sw[1, 2, 4, 7, 0, 3, 10, 6, 9, 5, 12, 8, 11] * id ; id * cases * id * gives * id * id * id * gives * listed * id * cases * id * id * listed * id ; id * id * id * sw * id * id * id * sw[1, 2, 3, 0] * id * id * id ; id * id * id * id * cases * id * cases * id * id * value * value ; id * id * sw * id * id * id * id * id * id * id ; id * id * id * meeting * id * value * id ; id * id * id * sw * id * id ; fuses * id * id ; choice
+  = del * del * del * listed * id ; value
+
+# fuses(list, cases(gives(m), puts), listed(z, joins(k)), cases(gives(fold.list(k, z, m)), joins(k)), w) = holds
+rule append_fuses : list * puts * copy * copy * copy * id ; id * sw * sw[1, 3, 0, 2] * id * id ; id * gives * id * id * joins * id * id * copy * id ; id * id * id * id * id * sw[2, 1, 0] * id * id ; id * cases * listed * fold.list * joins * id ; id * id * id * gives * id * id ; id * id * id * cases * id ; fuses
+  = holds * del * del * del * del
+
+# fold.list(k, z, append(l, m)) = fold.list(k, fold.list(k, z, m), l)
+rule fold_append : id * id * append ; fold.list
+  = id * id * sw ; copy * id * id * id ; id * fold.list * id ; fold.list
+
+# fuses(list, cases(gives(m), puts), listed(n, puts), cases(gives(append(m, n)), puts), w) = holds
+rule group_fuses : list * puts * puts * copy * puts * copy * id ; id * id * sw[1, 4, 0, 3, 2] * id * id ; id * id * gives * listed * id * append * id ; id * sw * id * id * id * id ; id * cases * id * id * gives * id ; id * id * id * sw * id ; id * id * id * cases * id ; fuses
+  = holds * del * del * del
+
+# append(append(l, m), n) = append(l, append(m, n))
+rule append_group : append * id ; append
+  = id * append ; append
+
+# fuses(list, cases(gives(z), joins(k)), with.last(k, y), cases(gives(with(k, z, y)), joins(k)), w) = holds
+rule out_fuses : list * copy * copy * copy * id ; id * id * sw * id * id * id * id ; id * gives * joins * id * copy * id * id * id ; id * id * id * sw[1, 3, 0, 2] * id * id ; id * cases * with.last * id * copy * id * id ; id * id * id * sw * sw * id ; id * id * id * with * joins * id ; id * id * id * gives * id * id ; id * id * id * cases * id ; fuses
+  = holds * del * del * del * del
+
+# with(k, fold.list(k, z, l), y) = fold.list(k, with(k, z, y), l)
+rule fold_out : copy * id * id * id ; id * fold.list * id ; with
+  = id * id * sw ; copy * id * id * id ; id * with * id ; fold.list
+
+# fold.list(full(k), unit(k), append(l, m)) = with(full(k), fold.list(full(k), unit(k), l), fold.list(full(k), unit(k), m))
+rule fold_two : copy * append ; full * unit * id ; fold.list
+  = copy * id * id ; full * copy * id * id ; id * full * copy * id * id ; id * id * id * sw * id ; id * id * unit * id * copy * id ; id * fold.list * full * unit * id ; id * id * fold.list ; with
+
+# fuses(list, cases(gives(nil), kept.by(f, puts)), listed(z, joins(k)), cases(gives(z), carries(k, f)), w) = holds
+rule each_fuses : list * nil * puts * copy * copy * copy * id ; id * id * sw * sw[1, 3, 2, 4, 0] * id ; id * gives * kept.by * id * joins * gives * carries * id ; id * cases * listed * cases * id ; fuses
+  = holds * del * del * del * del
+
+# fold.list(k, z, each(f, l)) = value(listed(z, carries(k, f)), l)
+rule fold_each : id * id * each ; fold.list
+  = sw * id * id ; id * carries * id ; listed * id ; value
+
+# fuses(list, cases(gives(m), puts), listed(nil, kept.by(f, puts)), cases(gives(each(f, m)), kept.by(f, puts)), w) = holds
+rule each_append_fuses : list * puts * nil * copy * puts * puts * copy * id ; id * id * sw * sw[3, 1, 0, 2] * id * id ; id * id * gives * id * kept.by * id * id * copy * id ; id * sw * id * id * sw[2, 0, 3, 1] * id ; id * cases * listed * each * kept.by * id ; id * id * id * gives * id * id ; id * id * id * cases * id ; fuses
+  = holds * del * del * del
+
+# each(f, append(l, m)) = value(listed(each(f, m), kept.by(f, puts)), l)
+rule each_append_in : id * append ; each
+  = id * sw ; copy * id * puts * id ; id * sw * id * id ; each * kept.by * id ; listed * id ; value
+
+# fuses(list, cases(gives(nil), kept.by(f, puts)), listed(m, puts), cases(gives(m), kept.by(f, puts)), w) = holds
+rule each_onto_fuses : list * nil * puts * copy * puts * puts * copy * id ; id * id * sw * sw[3, 1, 0, 2] * id * id ; id * gives * kept.by * listed * kept.by * gives * id ; id * id * id * id * sw * id ; id * cases * id * cases * id ; fuses
+  = holds * del * del * del
+
+# append(each(f, l), m) = value(listed(m, kept.by(f, puts)), l)
+rule each_onto : each * id ; append
+  = id * sw ; id * id * puts * id ; sw * id * id ; id * kept.by * id ; listed * id ; value
+
+# each(f, append(l, m)) = append(each(f, l), each(f, m))
+rule each_append : id * append ; each
+  = copy * id * id ; id * sw * id ; each * each ; append
+
+# fuses(list, cases(gives(nil), kept.by(f, puts)), listed(nil, kept.by(g, puts)), cases(gives(nil), kept.by(composed(f, g), puts)), w) = holds
+rule each_two_fuses : list * nil * puts * nil * copy * puts * nil * puts * copy * id ; id * id * sw[2, 0, 1] * sw[4, 1, 2, 3, 0] * id * id ; id * gives * kept.by * id * kept.by * gives * id * composed * id ; id * id * id * id * id * id * sw * id ; id * cases * listed * id * kept.by * id ; id * id * id * cases * id ; fuses
+  = holds * del * del * del
+
+# each(g, each(f, l)) = each(composed(f, g), l)
+rule each_two : id * each ; each
+  = sw * id ; composed * id ; each

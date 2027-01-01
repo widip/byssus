@@ -14,7 +14,13 @@ sys.path.insert(0, os.path.join(HERE, 'tools'))
 from theories import CASES, VARIABLES, places
 
 WORLDS = [n for n in CASES.names() if n.startswith('worlds/')]
-lines = lambda t: [l.replace('with(', 'with_(').split(' : ', 1) for l in t.split('\n') if l and '.' not in l]            # with is a word of Python
+ELSEWHERE = 'core/', 'logic/', 'granted/', 'polynomials/'                                       # other tests have these
+
+
+def lines(t):
+    """name and equation of each line. Names with a dot are written with _ in Python, and with is a word of Python"""
+    out = [l.split(' : ', 1) for l in t.split('\n') if l and not l.startswith(('dup.', 'drop.'))]
+    return [(name, l.replace('with(', 'with_(').replace('.', '_')) for name, l in out]
 
 
 def below(name):
@@ -52,18 +58,24 @@ through = lambda l, p: lambda x: (put(l, first(p((get(l, first(x)), second(x))))
 kept = lambda l: lambda x: (fit(l, first(x)), second(x))
 say = lambda x: (join(first(x), second(x)), None)
 round_ = lambda p, q: lambda x: through(('half', 1), q)(through(('half', 0), p)(x))
-OPS = dict(with_=lambda k, a, b: k(a, b), pair=lambda a, b: (a, b), first=first, second=second, get=get, put=put, fit=fit, join=join, empty='', some_joining=join, joining=join, full=lambda k: k, unit=lambda k: '', nothing=None,
-    do=lambda f, a: f(a), after=lambda f, g: lambda a: g(f(a)), stay=lambda a: a, fitted=lambda l: lambda a: fit(l, a),
-    pure=lambda f: lambda x: (first(x), f(second(x))), neat=neat, through=through, kept=kept, say=say,
-    beside=lambda p: lambda x: (first(p((first(x), first(second(x))))), (second(p((first(x), first(second(x))))), second(second(x)))),
-    aside=lambda p: lambda x: (first(p((first(x), second(second(x))))), (first(second(x)), second(p((first(x), second(second(x))))))),
-    look=lambda f: lambda x: (first(x), f(x)), forget=lambda a: None, twice=lambda a: (a, a),
-    outer=lambda p: p[0], inner=lambda p: p[1], within=lambda p: ('both', *p), one=lambda p: p[0], other=lambda p: p[1],
-    left=first, right=second,
-    large=lambda x: x[0], small=lambda x: x[1], seen=lambda x: x[2], on_state=lambda f: lambda x: (f(first(x)), second(x)), reads=lambda l: lambda s: get(l, s),
-    after_text=lambda t: lambda s: join(t, s), join_both=lambda x: join(first(x), second(x)),
-    file=lambda n: ('keeps', n), loading=lambda x: (first(x), first(x)), saving=lambda x: (second(x), None),
-    round=round_, on_right=lambda f: lambda t: (first(t), f(second(t))), mine=('half', 0), theirs=('half', 1))
+composed = lambda f, g: lambda a: g(f(a))
+
+
+def lensing(l):
+    """a lens as two functions: what it reads, and what is put"""
+    return l if callable(l[0]) else (lambda s: get(l, s), lambda x: put(l, second(x), first(x)))
+
+
+def same(a, b):
+    """functions are the same if they agree on a few random things"""
+    if callable(a) and callable(b): return all(same(a(x), b(x)) for x in [some(random.Random(i)) for i in range(60)])
+    return a == b or isinstance(a, tuple) and isinstance(b, tuple) and len(a) == len(b) and all(map(same, a, b))
+
+
+OPS = dict(with_=lambda k, a, b: k(a, b), couple=lambda a, b: (a, b), one_half=first, other_half=second, absent=None, value=lambda f, a: f(a), as_is=lambda a: a, composed=composed,
+    pairing=lambda f, g: lambda a: (f(a), g(a)), gives=lambda z: lambda a: z, ones=first, others=second, joined=lambda k: lambda x: k(first(x), second(x)), some_joining=join, full=lambda k: k, unit=lambda k: '',
+    lensing=lensing, fitted=lambda l: lambda a: a if callable(l[0]) else fit(l, a), outer=lambda p: p[0], inner=lambda p: p[1], within=lambda p: ('both', *p), one=lambda p: p[0], other=lambda p: p[1],
+    large=lambda x: x[0], small=lambda x: x[1], seen=lambda x: x[2], file=lambda n: ('keeps', n))
 
 
 # ------------------------------------------------------------ random things of each kind
@@ -98,8 +110,8 @@ def worlds(rng):
 
 
 # what goes into a box at a place, if it is not just any value
-KIND = {**dict.fromkeys([(b, 0) for b in 'clean cut fit fitted get kept put reads through change'.split()], 'lens'), **dict.fromkeys([(b, 0) for b in 'file load save add'.split()], 'name'),
-        **dict.fromkeys([(b, 0) for b in 'do after answer aside beside look neat on_right on_state pure round state_after'.split()] + [('after', 1), ('round', 1), ('through', 1), ('change', 1)], 'program'),
+KIND = {**dict.fromkeys([(b, 0) for b in 'clean cut fit fitted get kept put reads through change lensing getter putter'.split()], 'lens'), **dict.fromkeys([(b, 0) for b in 'file load save add'.split()], 'name'),
+        **dict.fromkeys([(b, 0) for b in 'value composed reply aside beside look neat on_right on_state pure round state_after'.split()] + [('composed', 1), ('round', 1), ('through', 1), ('change', 1)], 'program'),
         **dict.fromkeys([(b, 0) for b in 'both_get both_put one other'.split()], 'apart'), **dict.fromkeys([(b, 0) for b in 'outer inner within within_get within_put'.split()], 'inside'),
         **dict.fromkeys([(b, 0) for b in 'large small seen'.split()], 'worlds')}
 MAKE = {'lens': lens, 'name': lambda rng: rng.randrange(3), 'program': program, 'worlds': worlds, 'any': some, 'apart': lambda rng: tuple(('cuts', i) for i in rng.sample(range(3), 2)),
@@ -123,11 +135,10 @@ def things(rng, kinds):
 def told(name):
     """the boxes that a theory defines"""
     out = dict(OPS)
-    for x in [*below(name), name]:
+    for x in [x for x in [*below(name), name] if not x.startswith(ELSEWHERE)]:
         for name, l in lines(CASES[x]['defs']):
             a, b = l.split(' = ')
-            if name in OPS and 'some_' in b: continue           # a case of core/, which has it for any way to read a value
-            out[name] = eval(f'lambda {", ".join(re.findall(r"[A-Z]", a))}: {b}' if '(' in a else b, out)
+            out[name.replace('.', '_')] = eval(f'lambda {", ".join(re.findall(r"[A-Z]", a))}: {b}' if '(' in a else b, out)
     return out
 
 
@@ -135,14 +146,14 @@ def told(name):
 def test_axioms_and_theorems_hold_of_real_programs(name):
     rng = random.Random(name)
     for theory in dict.fromkeys([*below(name), name]):
-        if theory.startswith(('core/', 'logic/when')): continue           # tests/test_core.py and test_primes.py have these
+        if theory.startswith(ELSEWHERE): continue
         if theory == 'lenses/pairs' and name != 'worlds/steps': continue
         ops = told(theory)
         for law, l in lines(CASES[theory]['axioms']) + lines(CASES[theory]['goals']):
             (a, b), what = l.split(' = '), kinds(theory, law)
             for _ in range(200):
                 env = things(rng, what)
-                assert eval(a, {**ops, **env}) == eval(b, {**ops, **env}), (theory, a, b, env)
+                assert same(eval(a, {**ops, **env}), eval(b, {**ops, **env})), (theory, a, b, env)
 
 
 @pytest.mark.parametrize('law, lenses', [('steps_turn', [('cuts', 1), ('cuts', 1)]), ('others_stay', [('cuts', 1), ('cuts', 1)])])

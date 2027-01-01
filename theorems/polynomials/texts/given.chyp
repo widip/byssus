@@ -1,0 +1,113 @@
+# Programs of byssus as texts, and what comes of running them. The texts are byssus's own program values: text.then is `seq`, text.both is `fork`, text.always is `const`, text.same is `id`.
+#
+# value(running(Q), X) is in.left(Y) if the program Q ends on X and gives Y, and in.right(absent) if it doesn't end, or is no program. So nothing here assumes that a program ends.
+# text.rec(Q) is a program that calls itself: Q, which gets the couple of text.rec(Q) itself and the input. text.run runs the first half of what comes in on the second.
+# run_ends joins it to run of core/programs, the one box that runs programs: if Q ends on X with Y, run(Q, X) is Y.
+# running is a function of this theory and not a text: no program can ask whether a program ends. There is no text for "the function F" either, because with both the halting problem gives x = y.
+# sure(P) is P if P ends on everything, and if not, some program that does. effect(P) is the function that it computes. A theorem about sure(P) is one about every program that always ends.
+# cons(X, Y) is byssus's pair (core/programs), and conses is the function that makes one of a couple. ite(C, X, Y) is Y if C is the number 0, and X if not.
+import polynomials.shapes.given
+import core.programs.given
+gen running : 1 -> 1
+gen sure : 1 -> 1
+gen effect : 1 -> 1
+gen text.rec : 1 -> 1
+gen text.pairp : 0 -> 1
+gen text.ite : 0 -> 1
+gen text.pev : 0 -> 1
+gen text.add : 0 -> 1
+gen text.sub : 0 -> 1
+gen text.lt : 0 -> 1
+gen sub : 2 -> 1
+gen lt : 2 -> 1
+gen conses : 0 -> 1
+gen pairp : 1 -> 1
+gen adding : 0 -> 1
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+# add(x, y) = value(adding, couple(x, y))
+def add = adding * couple ; value
+# stuck = in.right(absent)
+def stuck = absent ; in.right
+# going(f) = one.or(lefts, composed(parts, f), gives(stuck))
+def going = lefts * parts * id * stuck ; id * composed * gives ; one.or
+# with.both = one.or(composed(ones, lefts), one.or(composed(others, lefts), composed(composed(pairing(composed(ones, parts), composed(others, parts)), conses), to.left), gives(stuck)), gives(stuck))
+def with.both = ones * lefts * others * lefts * ones * parts * others * parts * conses * to.left * stuck * stuck ; composed * composed * composed * composed * id * id * gives * gives ; id * id * pairing * id * id * id * id ; id * id * composed * id * id * id ; id * id * composed * id * id ; id * one.or * id ; one.or
+# ite(c, x, y) = choice(alike(c, n.0), y, x)
+def ite = id * sw ; id * n.0 * id * id ; alike * id * id ; choice
+# value(conses, couple(x, y)) = cons(x, y)
+rule value_conses : conses * couple ; value = cons
+# run(choice(is.left(value(running(q), x)), text.always(part(value(running(q), x))), q), x) = run(q, x)
+rule run_ends : copy * copy ; id * sw * id ; running * id * copy * copy ; id * id * id * sw * id ; value * running * id * id * id ; is.left * value * id * id ; id * part * id * id ; id * text.always * id * id ; choice * id ; run = run
+# value(running(text.then(p, q)), x) = value(going(running(q)), value(running(p), x))
+rule running_then : text.then * id ; running * id ; value = sw * id ; running * running * id ; going * value ; value
+# value(running(text.both(p, q)), x) = value(with.both, couple(value(running(p), x), value(running(q), x)))
+rule running_both : text.both * id ; running * id ; value = with.both * running * running * copy ; id * id * sw * id ; id * value * value ; id * couple ; value
+# value(running(text.always(z)), x) = in.left(z)
+rule running_always : text.always * id ; running * id ; value = in.left * del
+# value(running(text.rec(q)), x) = value(running(q), cons(text.rec(q), x))
+rule running_rec : text.rec * id ; running * id ; value = copy * id ; running * text.rec * id ; id * cons ; value
+# value(running(text.run), x) = value(running(fst(x)), snd(x))
+rule running_run : text.run * id ; running * id ; value = copy ; fst * snd ; running * id ; value
+# value(running(text.same), x) = in.left(x)
+rule running_same : text.same * id ; running * id ; value = in.left
+# value(running(text.fst), x) = in.left(fst(x))
+rule running_fst : text.fst * id ; running * id ; value = fst ; in.left
+# value(running(text.snd), x) = in.left(snd(x))
+rule running_snd : text.snd * id ; running * id ; value = snd ; in.left
+# value(running(text.pairp), x) = in.left(pairp(x))
+rule running_pairp : text.pairp * id ; running * id ; value = pairp ; in.left
+# value(running(text.ite), x) = in.left(ite(fst(x), fst(snd(x)), snd(snd(x))))
+rule running_ite : text.ite * id ; running * id ; value = copy ; fst * copy ; id * snd * snd ; id * fst * snd ; ite ; in.left
+# value(running(text.pev), x) = in.left(text.with(snd(x), fst(x)))
+rule running_pev : text.pev * id ; running * id ; value = copy ; snd * fst ; text.with ; in.left
+# value(running(text.add), x) = in.left(add(fst(x), snd(x)))
+rule running_add : text.add * id ; running * id ; value = copy ; fst * snd ; add ; in.left
+# value(running(text.sub), x) = in.left(sub(fst(x), snd(x)))
+rule running_sub : text.sub * id ; running * id ; value = copy ; fst * snd ; sub ; in.left
+# value(running(text.lt), x) = in.left(lt(fst(x), snd(x)))
+rule running_lt : text.lt * id ; running * id ; value = copy ; fst * snd ; lt ; in.left
+# value(running(sure(p)), x) = in.left(value(effect(p), x))
+rule running_sure : sure * id ; running * id ; value = effect * id ; value ; in.left
+# pairp(cons(x, y)) = n.1
+rule pairp_cons : cons ; pairp = n.1 * del * del
+# pairp(n.0) = n.0
+rule pairp_zero : n.0 ; pairp = n.0
+# alike(n.1, n.0) = fails
+rule one_zero : n.1 * n.0 ; alike = fails
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.running : running ; copy = copy ; running * running
+rule drop.running : running ; del = del
+rule dup.sure : sure ; copy = copy ; sure * sure
+rule drop.sure : sure ; del = del
+rule dup.effect : effect ; copy = copy ; effect * effect
+rule drop.effect : effect ; del = del
+rule dup.text.rec : text.rec ; copy = copy ; text.rec * text.rec
+rule drop.text.rec : text.rec ; del = del
+rule dup.text.pairp : text.pairp ; copy = text.pairp * text.pairp
+rule drop.text.pairp : text.pairp ; del = id0
+rule dup.text.ite : text.ite ; copy = text.ite * text.ite
+rule drop.text.ite : text.ite ; del = id0
+rule dup.text.pev : text.pev ; copy = text.pev * text.pev
+rule drop.text.pev : text.pev ; del = id0
+rule dup.text.add : text.add ; copy = text.add * text.add
+rule drop.text.add : text.add ; del = id0
+rule dup.text.sub : text.sub ; copy = text.sub * text.sub
+rule drop.text.sub : text.sub ; del = id0
+rule dup.text.lt : text.lt ; copy = text.lt * text.lt
+rule drop.text.lt : text.lt ; del = id0
+rule dup.sub : sub ; copy = copy * copy ; sw[0, 2, 1, 3] ; sub * sub
+rule drop.sub : sub ; del = del * del
+rule dup.lt : lt ; copy = copy * copy ; sw[0, 2, 1, 3] ; lt * lt
+rule drop.lt : lt ; del = del * del
+rule dup.conses : conses ; copy = conses * conses
+rule drop.conses : conses ; del = id0
+rule dup.pairp : pairp ; copy = copy ; pairp * pairp
+rule drop.pairp : pairp ; del = del
+rule dup.adding : adding ; copy = adding * adding
+rule drop.adding : adding ; del = id0
+rule dup.n.0 : n.0 ; copy = n.0 * n.0
+rule drop.n.0 : n.0 ; del = id0
+rule dup.n.1 : n.1 ; copy = n.1 * n.1
+rule drop.n.1 : n.1 ; del = id0

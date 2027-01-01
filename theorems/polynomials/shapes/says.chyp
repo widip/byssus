@@ -1,0 +1,347 @@
+import polynomials.shapes.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.answer : answer ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; answer * answer
+rule drop.answer : answer ; del = del * del * del
+rule dup.one.half : one.half ; copy = copy ; one.half * one.half
+rule drop.one.half : one.half ; del = del
+rule dup.other.half : other.half ; copy = copy ; other.half * other.half
+rule drop.other.half : other.half ; del = del
+rule dup.tagged : tagged ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; tagged * tagged
+rule drop.tagged : tagged ; del = del * del * del
+rule dup.in.left : in.left ; copy = copy ; in.left * in.left
+rule drop.in.left : in.left ; del = del
+rule dup.in.right : in.right ; copy = copy ; in.right * in.right
+rule drop.in.right : in.right ; del = del
+rule dup.is.left : is.left ; copy = copy ; is.left * is.left
+rule drop.is.left : is.left ; del = del
+rule dup.part : part ; copy = copy ; part * part
+rule drop.part : part ; del = del
+rule dup.dot : dot ; copy = dot * dot
+rule drop.dot : dot ; del = id0
+rule dup.lift : lift ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; lift * lift
+rule drop.lift : lift ; del = del * del * del
+rule dup.all.at : all.at ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; all.at * all.at
+rule drop.all.at : all.at ; del = del * del * del
+rule dup.both.hold : both.hold ; copy = copy * copy ; sw[0, 2, 1, 3] ; both.hold * both.hold
+rule drop.both.hold : both.hold ; del = del * del
+rule dup.one.step : one.step ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; one.step * one.step
+rule drop.one.step : one.step ; del = del * del * del * del
+rule dup.both.step : both.step ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; both.step * both.step
+rule drop.both.step : both.step ; del = del * del * del * del
+rule dup.leaf.step : leaf.step ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; leaf.step * leaf.step
+rule drop.leaf.step : leaf.step ; del = del * del * del
+rule dup.step.at : step.at ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; step.at * step.at
+rule drop.step.at : step.at ; del = del * del * del * del
+rule dup.step.holds : step.holds ; copy = copy ; step.holds * step.holds
+rule drop.step.holds : step.holds ; del = del
+rule dup.twice : twice ; copy = copy * copy ; sw[0, 2, 1, 3] ; twice * twice
+rule drop.twice : twice ; del = del * del
+rule dup.one.or : one.or ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; one.or * one.or
+rule drop.one.or : one.or ; del = del * del * del
+rule dup.known : known ; copy = copy * copy ; sw[0, 2, 1, 3] ; known * known
+rule drop.known : known ; del = del * del
+rule dup.ones.back : ones.back ; copy = copy * copy ; sw[0, 2, 1, 3] ; ones.back * ones.back
+rule drop.ones.back : ones.back ; del = del * del
+rule dup.others.back : others.back ; copy = copy * copy ; sw[0, 2, 1, 3] ; others.back * others.back
+rule drop.others.back : others.back ; del = del * del
+rule dup.held : held ; copy = copy ; held * held
+rule drop.held : held ; del = del
+rule dup.to.left : to.left ; copy = to.left * to.left
+rule drop.to.left : to.left ; del = id0
+rule dup.to.right : to.right ; copy = to.right * to.right
+rule drop.to.right : to.right ; del = id0
+rule dup.lifts : lifts ; copy = copy * copy ; sw[0, 2, 1, 3] ; lifts * lifts
+rule drop.lifts : lifts ; del = del * del
+
+# lift(dot, f, x) = absent
+rule lift_dot : dot * id * id ; lift
+  = absent * del * del
+
+# all.at(dot, p, x) = holds
+rule all_dot : dot * id * id ; all.at
+  = holds * del * del
+
+# couple(choice(c, x, y), z) = choice(c, couple(x, z), couple(y, z))
+rule couple_first : choice * id ; couple
+  = id * id * id * copy ; id * id * sw * id ; id * couple * couple ; choice
+
+# couple(z, choice(c, x, y)) = choice(c, couple(z, x), couple(z, y))
+rule couple_second : id * choice ; couple
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * couple * couple ; choice
+
+# answer(a, choice(c, x, y), w) = choice(c, answer(a, x, w), answer(a, y, w))
+rule answer_choice : id * choice * id ; answer
+  = sw * id * id * id ; id * copy * id * id * copy ; id * id * sw[1, 3, 0, 2] * id ; id * answer * answer ; choice
+
+# lift(s, f, choice(c, x, y)) = choice(c, lift(s, f, x), lift(s, f, y))
+rule lift_choice : id * id * choice ; lift
+  = sw[2, 0, 1] * id * id ; id * copy * copy * id * id ; id * id * sw[1, 3, 0, 2] * id ; id * lift * lift ; choice
+
+# lift(one.of(s, t), f, in.left(x)) = in.left(lift(s, f, x))
+rule lift_left : one.of * id * in.left ; lift
+  = sw * id * id ; del * lift ; in.left
+
+# lift(one.of(s, t), f, in.right(x)) = in.right(lift(t, f, x))
+rule lift_right : one.of * id * in.right ; lift
+  = del * lift ; in.right
+
+# lift(both.of(s, t), f, couple(x, y)) = couple(lift(s, f, x), lift(t, f, y))
+rule lift_couple : both.of * id * couple ; lift
+  = id * id * copy * id * id ; id * sw[1, 3, 0, 2] * id ; lift * lift ; couple
+
+# lift(one.of(s, t), f, tagged(c, x, y)) = tagged(c, lift(s, f, x), lift(t, f, y))
+rule lift_tagged : one.of * id * tagged ; lift
+  = id * sw[2, 0, 1] * id * id ; id * id * id * copy * id * id ; sw * sw[1, 3, 0, 2] * id ; id * lift * lift ; tagged
+
+# answer(cases(a, b), in.left(x), z) = answer(a, x, z)
+rule answer_left : cases * in.left * id ; answer
+  = sw * id * id ; del * answer
+
+# answer(cases(a, b), in.right(x), z) = answer(b, x, z)
+rule answer_right : cases * in.right * id ; answer
+  = del * answer
+
+# choice(alike(x, y), alike(value(f, x), value(f, y)), holds) = holds
+rule value_known : copy * holds * copy * copy ; id * sw[2, 4, 0, 1, 5, 3] ; alike * value * id * value ; id * id * sw ; id * alike * id ; choice
+  = holds * del * del * del
+
+# choice(a, alike(x, y), holds) = alike(choice(a, x, y), y)
+rule if_same : id * alike * holds ; choice
+  = id * id * copy ; choice * id ; alike
+
+# choice(alike(x, y), value(f, x), value(f, y)) = value(f, y)
+rule by_value : copy * copy * copy ; id * sw[1, 3, 0, 4, 2] ; alike * value * value ; choice
+  = id * sw ; del * value
+
+# alike(value(f, x), value(f, y)) = choice(alike(x, y), holds, alike(value(f, x), value(f, y)))
+rule value_same : copy * id * id ; id * sw * id ; value * value ; alike
+  = sw * id ; holds * copy * copy * copy ; id * id * sw[3, 1, 0, 2] * id ; id * alike * value * value ; sw * id * id ; id * id * alike ; choice
+
+# alike(in.left(x), in.left(y)) = choice(alike(x, y), holds, alike(in.left(x), in.left(y)))
+rule left_same : in.left * in.left ; alike
+  = copy * holds * copy ; id * sw[2, 1, 0] * id ; alike * id * in.left * in.left ; id * id * alike ; choice
+
+# alike(in.right(x), in.right(y)) = choice(alike(x, y), holds, alike(in.right(x), in.right(y)))
+rule right_same : in.right * in.right ; alike
+  = copy * holds * copy ; id * sw[2, 1, 0] * id ; alike * id * in.right * in.right ; id * id * alike ; choice
+
+# alike(tagged(c, x, y), tagged(c, z, w)) = choice(c, choice(alike(x, z), holds, alike(in.left(x), in.left(z))), choice(alike(y, w), holds, alike(in.right(y), in.right(w))))
+rule tagged_same : copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; tagged * tagged ; alike
+  = id * id * sw * id ; id * holds * copy * holds * copy * copy * copy ; id * id * id * sw[2, 0, 1] * id * id * sw * id ; id * id * alike * in.left * id * in.left * alike * in.right * in.right ; id * id * id * id * sw * id * id * id ; id * id * id * alike * id * id * alike ; id * sw * id * sw * id ; id * choice * choice ; choice
+
+# choice(alike(x, z), choice(alike(y, w), couple(x, y), couple(z, w)), couple(z, w)) = couple(z, w)
+rule couple_there : copy * copy * copy * copy ; id * sw * sw[2, 1, 3, 0] * id ; alike * couple * alike * copy * copy ; id * id * id * id * sw * id ; id * id * id * couple * couple ; id * sw * id * id ; id * choice * id ; choice
+  = id * id * sw ; del * couple * del
+
+# choice(alike(x, z), choice(alike(y, w), alike(couple(x, y), couple(z, w)), holds), holds) = holds
+rule couple_true : holds * copy * copy * holds * copy * copy ; sw[1, 3, 0, 6, 8, 2, 7, 5, 4] * id ; alike * id * alike * couple * id * couple ; id * sw * id * sw ; id * id * id * alike * id ; id * id * sw * id ; id * choice * id ; choice
+  = holds * del * del * del * del
+
+# choice(alike(x, y), holds, alike(x, y)) = alike(x, y)
+rule test_twice : copy * holds * copy ; id * sw[2, 1, 0] * id ; alike * id * alike ; choice
+  = alike
+
+# choice(choice(p, choice(r, q, holds), holds), choice(p, choice(r, holds, q), q), q) = choice(p, choice(r, choice(q, holds, q), q), q)
+rule two_in : holds * copy * holds * holds * copy * copy ; sw * sw[3, 5, 1, 0, 2, 4] * id ; id * id * choice * id * id * id * copy ; id * sw * id * sw * id * id ; choice * id * choice * copy ; id * choice * id ; choice
+  = id * id * holds * copy ; id * id * id * id * copy ; id * id * sw * id * id ; id * id * choice * copy ; id * choice * id ; choice
+
+# choice(choice(p, choice(r, alike(x, y), holds), holds), choice(p, choice(r, holds, alike(x, y)), alike(x, y)), alike(x, y)) = alike(x, y)
+rule two_rows : holds * holds * copy * holds * copy * copy * copy ; id * sw * sw[2, 1, 0] * sw[1, 3, 0, 2] * id ; id * id * id * id * id * id * alike * id * copy * copy ; sw * sw[1, 4, 0, 3, 2] * id * id * sw * id ; id * id * choice * id * id * id * alike * copy * copy ; id * sw * id * sw * id * id * sw * id ; choice * id * choice * alike * alike ; id * choice * id ; choice
+  = del * del * alike
+
+# alike(couple(x, y), couple(z, w)) = choice(alike(x, z), choice(alike(y, w), holds, alike(couple(x, y), couple(z, w))), alike(couple(x, y), couple(z, w)))
+rule couple_same : couple * couple ; alike
+  = holds * copy * copy * copy * copy ; id * id * sw[3, 0, 2, 1] * sw * id ; id * alike * copy * copy * alike * copy * copy ; sw * id * sw[1, 3, 0, 2] * id * sw * id ; id * id * couple * id * couple * couple * couple ; id * id * sw * sw * id ; id * id * id * alike * alike ; id * sw * id * id ; id * choice * id ; choice
+
+# choice(choice(a, p, holds), choice(b, choice(a, choice(p, holds, q), holds), holds), holds) = holds
+rule one_row : id * id * sw ; copy * holds * holds * copy * holds * holds * holds * id * id ; id * sw[3, 1, 0, 2] * id * id * sw[2, 0, 3, 1] ; choice * id * id * choice * id * id * id ; id * id * sw * sw * id ; id * choice * id * id * id ; id * sw * id * id ; id * choice * id ; choice
+  = holds * del * del * del * del
+
+# choice(a, choice(choice(b, r, holds), choice(b, choice(r, holds, s), holds), holds), holds) = holds
+rule other_row : id * holds * copy * holds * copy * holds * holds * holds * id ; id * sw[1, 4, 0, 2, 3] * id * id * sw[2, 0, 1] ; id * choice * id * id * choice * id * id ; id * id * id * sw * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = holds * del * del * del * del
+
+# choice(x, choice(y, choice(choice(c, a, b), choice(c, p, q), holds), holds), holds) = choice(c, choice(x, choice(y, choice(a, p, holds), holds), holds), choice(x, choice(y, choice(b, q, holds), holds), holds))
+rule rows_apart : id * id * sw * id * id * id ; id * id * holds * holds * id * copy * id * holds * id * id ; id * id * id * sw[2, 1, 4, 0, 3] * sw[1, 2, 0] ; id * id * id * choice * id * choice * id ; id * id * sw[1, 3, 0, 2] * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = id * sw * id * sw * id ; holds * holds * copy * id * holds * copy * id * holds * holds * id * holds * id * id ; sw[2, 0, 4, 1, 6, 8, 11, 5, 3, 9, 7, 10] * sw[1, 2, 0] ; id * id * id * id * id * choice * id * id * id * id * choice ; id * sw * sw[1, 2, 0] * id * id * id * sw ; id * id * id * choice * id * id * choice ; sw * sw * id * sw ; id * choice * choice ; choice
+
+# choice(choice(a, p, holds), choice(choice(b, r, holds), choice(choice(c, a, b), choice(c, choice(p, holds, q), choice(r, holds, s)), holds), holds), holds) = holds
+rule one_rows : holds * holds * copy * holds * holds * copy * copy * holds * copy * holds * copy * holds * id * id ; sw[2, 6, 0, 1, 8, 11, 4, 5, 14, 3, 9, 7, 10, 17, 15, 13, 12, 16] * id ; choice * id * choice * id * choice * choice * id * id * choice ; id * sw * sw * sw * sw ; id * id * id * id * id * choice * id ; id * id * sw[1, 3, 0, 2] * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = holds * del * del * del * del * del * del * del
+
+# choice(choice(a, p, holds), choice(choice(b, r, holds), choice(choice(a, b, fails), choice(p, choice(r, holds, q), q), holds), holds), holds) = holds
+rule both_rows : holds * copy * holds * copy * fails * copy * holds * holds * holds * copy * holds * copy ; sw[1, 4, 0, 7, 12, 3, 2, 8, 6, 9, 10, 5, 13, 11] * sw * id ; choice * choice * choice * id * id * id * choice * id * id ; id * id * id * id * id * id * id * sw ; id * id * id * id * id * choice * id ; id * id * id * sw[2, 0, 1] * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = holds * del * del * del * del * del
+
+# choice(choice(a, alike(x, z), holds), choice(choice(b, alike(y, w), holds), choice(choice(c, a, b), alike(tagged(c, x, y), tagged(c, z, w)), holds), holds), holds) = holds
+rule tagged_from : holds * holds * holds * holds * copy * copy * copy * copy * holds * copy * copy * copy ; id * sw[3, 0, 5, 7, 1, 2, 9, 12, 14, 16, 4, 10, 6, 11, 13, 8, 17, 15] ; id * id * id * alike * id * id * id * alike * choice * id * id * id * id * copy * id ; sw[1, 3, 0, 2] * sw[2, 3, 0, 1] * id * sw[4, 0, 2, 1, 5, 3] * id ; choice * id * choice * id * id * tagged * id * tagged ; id * sw * sw * id * sw ; id * id * id * id * id * alike * id ; id * id * sw[1, 3, 0, 2] * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = holds * del * del * del * del * del * del * del
+
+# choice(choice(a, alike(x, z), holds), choice(choice(b, alike(y, w), holds), choice(choice(a, b, fails), alike(couple(x, y), couple(z, w)), holds), holds), holds) = holds
+rule couple_from : id * id * sw * id * id ; holds * holds * copy * holds * copy * fails * copy * holds * copy * holds * copy * copy ; id * sw[1, 4, 10, 0, 7, 3, 2, 8, 6, 13, 15, 9, 5, 14, 12, 11] * id ; id * id * alike * id * id * id * choice * alike * id * couple * id * couple ; sw[1, 2, 0] * sw[1, 4, 0, 3, 2] * sw[1, 3, 0, 2] ; choice * choice * id * id * alike * id * id ; id * id * id * sw * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = holds * del * del * del * del * del * del
+
+# value(ones, couple(x, y)) = x
+rule ones_couple : ones * couple ; value
+  = id * del
+
+# value(twice(f, g), couple(s, x)) = alike(lift(s, composed(f, g), x), lift(s, g, lift(s, f, x)))
+rule twice_at : twice * couple ; value
+  = copy * copy * copy * copy ; id * sw[1, 3, 5, 2, 0, 4] * id ; composed * id * id * id * id * copy * id ; sw * id * sw[2, 0, 3, 1] * id ; lift * id * id * lift ; id * lift ; alike
+
+# leaf.step(twice(f, g), n, x) = holds
+rule twice_leaf : twice * id * id ; leaf.step
+  = holds * del * del * del * del
+
+# one.step(twice(f, g), s, t, x) = holds
+rule twice_one : twice * id * id * id ; one.step
+  = holds * del * del * del * del * del
+
+# both.step(twice(f, g), s, t, x) = holds
+rule twice_both : twice * id * id * id ; both.step
+  = holds * del * del * del * del * del
+
+# alike(lift(s, composed(f, g), x), lift(s, g, lift(s, f, x))) = holds
+rule lift_agrees : copy * copy * copy * copy ; id * sw[1, 3, 0, 5, 4, 2] * id ; id * composed * copy * id * id * id * id ; id * id * sw[2, 0, 3, 1] * id * id ; lift * id * id * lift ; id * lift ; alike
+  = holds * del * del * del * del
+
+# lift(s, composed(f, g), x) = lift(s, g, lift(s, f, x))
+rule lift_composed : id * composed * id ; lift
+  = id * sw * id ; copy * id * id * id ; id * sw * id * id ; id * id * lift ; lift
+
+# value(one.or(c, f, g), x) = choice(value(c, x), value(f, x), value(g, x))
+rule or_at : one.or * id ; value
+  = id * id * id * copy ; id * sw[2, 0, 1] * id ; value * id * id * copy ; id * id * sw * id ; id * value * value ; choice
+
+# value(known(f, g), y) = choice(value(everywhere(agrees(f, g)), y), value(agrees(lifting(f), lifting(g)), y), value(gives(holds), y))
+rule known_mid : known * id ; value
+  = copy * copy * holds * copy ; id * sw * sw[2, 0, 1] * id ; agrees * lifting * id * lifting * gives * copy ; id * sw * id * sw * id ; everywhere * id * agrees * id * value ; value * value * id ; choice
+
+# value(known(f, g), y) = choice(value(everywhere(agrees(f, g)), y), alike(value(lifting(f), y), value(lifting(g), y)), holds)
+rule known_open : known * id ; value
+  = copy * holds * copy * copy ; id * sw[2, 0, 4, 1, 3] * id ; agrees * lifting * id * id * lifting * copy ; id * sw * sw[2, 0, 1] * id ; everywhere * id * value * id * value ; id * id * id * sw ; value * alike * id ; choice
+
+# value(known(f, g), couple(s, x)) = choice(all.at(s, agrees(f, g), x), alike(lift(s, f, x), lift(s, g, x)), holds)
+rule known_at : known * couple ; value
+  = copy * holds * copy * copy * copy ; id * sw[2, 4, 0, 6, 1, 5, 3] * id ; agrees * id * id * id * id * copy * id * copy ; sw * sw[1, 3, 0, 6, 2, 4, 5] * id ; all.at * lift * id * lift ; id * id * sw ; id * alike * id ; choice
+
+# choice(alike(x, y), alike(x, y), holds) = holds
+rule imply_self : copy * copy * holds ; id * sw * id * id ; alike * alike * id ; choice
+  = holds * del * del
+
+# leaf.step(known(f, g), n, x) = holds
+rule known_leaf : known * id * id ; leaf.step
+  = holds * del * del * del * del
+
+# one.step(known(f, g), s, t, x) = holds
+rule known_one : known * id * id * id ; one.step
+  = holds * del * del * del * del * del
+
+# both.step(known(f, g), s, t, x) = holds
+rule known_both : known * id * id * id ; both.step
+  = holds * del * del * del * del * del
+
+# choice(all.at(s, agrees(f, g), x), alike(lift(s, f, x), lift(s, g, x)), holds) = holds
+rule known_holds : copy * holds * copy * copy * copy ; id * sw[2, 4, 6, 1, 0, 3, 5] * id ; id * agrees * id * id * copy * id * id * copy ; id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; all.at * lift * id * lift ; id * id * sw ; id * alike * id ; choice
+  = holds * del * del * del * del
+
+# choice(all.at(s, agrees(f, g), x), lift(s, f, x), lift(s, g, x)) = lift(s, g, x)
+rule known_lift : copy * copy * copy * copy ; id * sw[1, 3, 0, 5, 2, 4] * id ; id * agrees * copy * id * id * id * copy ; id * id * sw[2, 0, 3, 5, 1, 4] * id ; all.at * lift * lift ; choice
+  = sw * id * id ; del * lift
+
+# choice(all.at(s, agrees(f, g), x), answer(a, lift(s, f, x), z), answer(a, lift(s, g, x), z)) = answer(a, lift(s, g, x), z)
+rule lift_known : copy * copy * copy * copy * copy * copy ; id * sw[1, 3, 5, 2, 0, 7, 6, 4] * sw * id ; id * agrees * id * id * copy * id * copy * id * id * id * id ; id * id * id * sw * sw[2, 1, 5, 0, 4, 3] * id * id ; all.at * lift * id * id * lift * id * id ; id * sw * id * sw * id ; id * answer * answer ; choice
+  = sw[1, 4, 0, 2, 3] * id ; del * id * lift * id ; answer
+
+# value(ones.back(f, g), x) = holds
+rule ones_back : ones.back * id ; value
+  = holds * del * del * del
+
+# value(others.back(f, g), x) = holds
+rule others_back : others.back * id ; value
+  = holds * del * del * del
+
+# choice(alike(x, holds), choice(alike(y, holds), alike(choice(c, x, y), holds), holds), holds) = holds
+rule hold_or : holds * holds * copy * holds * copy * holds * id * holds ; sw[2, 0, 5, 1, 4, 8, 3, 6, 7] * id ; alike * alike * id * choice * id * id ; id * id * sw * id * id ; id * id * alike * id * id ; id * choice * id ; choice
+  = holds * del * del * del
+
+# choice(alike(x, holds), choice(x, y, z), y) = y
+rule hold_first : holds * copy * copy * id ; sw * id * id * sw ; alike * choice * id ; choice
+  = del * id * del
+
+# choice(alike(x, holds), choice(alike(y, holds), alike(choice(x, y, fails), holds), holds), holds) = holds
+rule hold_and : holds * copy * holds * fails * copy * holds * holds * holds ; sw * sw[3, 1, 0, 4, 2] * id * id * id ; alike * alike * choice * id * id * id ; id * id * alike * id * id ; id * choice * id ; choice
+  = holds * del * del
+
+# value(held(p), couple(s, x)) = alike(all.at(s, p, x), holds)
+rule held_at : held * couple ; value
+  = sw * id ; all.at * holds ; alike
+
+# one.step(held(p), s, t, x) = holds
+rule held_one : held * id * id * id ; one.step
+  = holds * del * del * del * del
+
+# both.step(held(p), s, t, x) = holds
+rule held_both : held * id * id * id ; both.step
+  = holds * del * del * del * del
+
+# leaf.step(held(ones.back(f, g)), n, x) = holds
+rule ones_leaf : ones.back * id * id ; held * id * id ; leaf.step
+  = holds * del * del * del * del
+
+# alike(all.at(s, ones.back(f, g), x), holds) = holds
+rule ones_all : id * ones.back * holds * id ; id * id * sw ; all.at * id ; alike
+  = holds * del * del * del * del
+
+# all.at(s, ones.back(f, g), x) = holds
+rule ones_held : id * ones.back * id ; all.at
+  = holds * del * del * del * del
+
+# leaf.step(held(others.back(f, g)), n, x) = holds
+rule others_leaf : others.back * id * id ; held * id * id ; leaf.step
+  = holds * del * del * del * del
+
+# alike(all.at(s, others.back(f, g), x), holds) = holds
+rule others_all : id * others.back * holds * id ; id * id * sw ; all.at * id ; alike
+  = holds * del * del * del * del
+
+# all.at(s, others.back(f, g), x) = holds
+rule others_held : id * others.back * id ; all.at
+  = holds * del * del * del * del
+
+# lift(s, ones, lift(s, pairing(f, g), x)) = lift(s, f, x)
+rule lift_ones : ones * copy * pairing * id ; sw * id * id * id ; id * id * lift ; lift
+  = id * id * sw ; lift * del
+
+# lift(s, others, lift(s, pairing(f, g), x)) = lift(s, g, x)
+rule lift_others : others * copy * pairing * id ; sw * id * id * id ; id * id * lift ; lift
+  = sw * id * id ; del * lift
+
+# value(ones, x) = one.half(x)
+rule value_ones : ones * id ; value
+  = one.half
+
+# value(others, x) = other.half(x)
+rule value_others : others * id ; value
+  = other.half
+
+# value(others, couple(x, y)) = y
+rule others_couple : others * couple ; value
+  = del * id
+
+# value(to.left, x) = in.left(x)
+rule value_to.left : to.left * id ; value
+  = in.left
+
+# value(to.right, x) = in.right(x)
+rule value_to.right : to.right * id ; value
+  = in.right
+
+# value(lifts(s, f), x) = lift(s, f, x)
+rule lifts_at : lifts * id ; value
+  = lift
+
+# answer(gives(z), x, w) = z
+rule answer_gives : gives * id * id ; answer
+  = id * del * del

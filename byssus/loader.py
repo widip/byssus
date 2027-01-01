@@ -8,6 +8,7 @@ import os
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from itertools import chain
 from typing import Any, Callable, Collection, Iterator, NamedTuple, Optional
 
 from lark import UnexpectedInput, v_args
@@ -17,6 +18,7 @@ from .backed import as_list, backed, inside, items
 from .coding import code
 from .kernel import parser as kparser
 from .kernel.graph import Graph
+from .kernel.matcher import find_iso
 from .kernel.parts import ApplyTacticPart, ImportPart, Part, ProofQedPart, ProofStartPart, ProofStepPart, RewritePart, TheoremPart
 from .kernel.rule import Rule
 from .kernel.state import State, module_filename
@@ -47,6 +49,7 @@ class ProgramError(Exception):
 
 STATEMENT = re.compile(r'^(?=[a-z])', re.M)
 PROOF = re.compile(r'rewrite\s+([\w.]+)\s*:')
+ANOTHER = re.compile(r'\b(gen|let|def|rule|rewrite|theorem|lemma|proposition|import|show)\s+[-\w]')      # a second statement in the same piece
 proofs_of: dict[str, tuple[float, dict[str, Piece]]] = {}      # imported file -> when it was written, and its proofs that were left out
 trees: dict[bytes, tuple[Any, dict[str, Piece]]] = {}         # text of a file -> its tree without proofs, and those proofs. Copies of the library share it
 hashes: dict[str, tuple[tuple[int, int, int], bytes]] = {}  # file -> when it was written, its size and which one it is, and the hash of its text
@@ -83,7 +86,7 @@ def without_proofs(text: str) -> tuple[str, dict[str, Piece]]:
         if name:
             plain = re.sub('#.*', lambda m: ' ' * len(m[0]), piece)
             first, last = plain.find('='), plain.rfind('=')
-            if first < last and not re.search('<=|~>|==', plain):
+            if first < last and not re.search('<=|~>|==', plain) and len(ANOTHER.findall(plain)) == 1:
                 left_out[name[1]] = Piece(at, lines, piece)
                 piece = piece[:first] + re.sub(r'\S', ' ', piece[first:last]) + piece[last:]
         out.append(piece)
@@ -222,6 +225,7 @@ class ProgramState(State):
         self.forgotten: dict[str, tuple[str, Piece]] = {}       # theorem -> file, text, where the diagrams of its steps were forgotten
         self.read_again: tuple[str, list[Part]] = '', []      # the last one of those that was read again
         self.proving = ''                 # the one that is being read
+        self.whole: Optional[list[tuple[str, Any, Any]]] = None      # where a proof is read that was left out: the name and the sides of each `rewrite` there
         self.file_stack = [file_name]
         self.home = home(file_name)
         self.only_imports = True          # so far
@@ -237,8 +241,7 @@ class ProgramState(State):
         if not isinstance(p, ImportPart):
             self.only_imports = False
         if isinstance(p, (RewritePart, ApplyTacticPart)):
-            for a in map(str, p.tactic_args):
-                name = a.strip().removeprefix('-')
+            for name in map(rule_in, p.tactic_args):
                 if name in self.theorems and name not in self.rules:
                     self.errors.append((self._file(), p.line, f'{name} is a theorem, and Chyp only takes a `rule` or a `rewrite` after `by`. '
                                         f'Write it as `rewrite {name} : ...`'))
@@ -260,14 +263,24 @@ class ProgramState(State):
         return self.imported_proofs.get(name, [])
 
     def read_proof(self, name: str, path: str, piece: Piece) -> None:
+        """Read the text that was cut, with the steps. They have to prove what the rest of the text was taken for, and they get the number that they have
+        in their file: what comes after that, the kernel doesn't let them use, and not the theorem itself."""
         self.imported_proofs[name] = []
+        sequence, self.sequence = self.sequence, self.rule_sequence.get(name, 0) - 1
         before, self.import_depth = len(self.errors), self.import_depth + 1
         self.file_stack.append(path)
         try:
-            self.transform(kparser.GRAMMAR.parse(piece.whole()))
+            tree, self.whole = kparser.GRAMMAR.parse(piece.whole()), []
+            self.transform(tree)
+            rule = self.rules.get(name)
+            said, self.whole = self.whole, None
+            if not rule or self.sequence != self.rule_sequence[name] or len(tree.children) != 1 or len(said) != 1 or said[0][0] != name or not all(
+                    isinstance(g, Graph) and find_iso(g, side) for g, side in zip(said[0][1:], (rule.lhs, rule.rhs))):
+                self.errors.append((path, piece.lines + 1, f'the proof of {name} was not understood: begin each statement in a line of its own, without blanks before it'))
         except UnexpectedInput as e:
             self.errors.append((path, e.line, f'Parse error in the proof of {name}'))
         finally:
+            self.whole, self.sequence = None, sequence
             self.file_stack.pop()
             self.import_depth -= 1
         again = f"Rule '{name}' already defined"          # it is: this only adds the steps
@@ -476,6 +489,8 @@ class ProgramState(State):
     @v_args(meta=True)
     def rewrite(self, meta: Any, items: list[Any]) -> None:
         super().rewrite(meta, items)
+        if self.whole is not None:
+            self.whole.append((items[1], items[2], items[-1][-1] if len(items) > 3 else None))
         if items[1] in self.rules:
             self.where.setdefault(items[1], (self._file(), meta.line))
 
@@ -614,6 +629,9 @@ class StepReport:
     detail: str = ''
 
 
+NO_STEPS = 'the proof has no steps yet: `byssus moves FILE NAME --to DIAGRAM` shows the rules that fit'
+
+
 def check_proofs(st: ProgramState) -> list[StepReport]:
     """Run the chyp kernel over every proof stated in this file."""
     before = len(st.errors)
@@ -628,7 +646,7 @@ def check_proofs(st: ProgramState) -> list[StepReport]:
             r = out.setdefault((p.name, 0), StepReport(p.name, p.line, True))
             if p.status != Part.VALID and r.ok:
                 r.ok, r.line = False, p.line
-                r.detail = 'no proof steps' if p.stub else f'step by {" ".join(p.tactic_args) or p.tactic} does not hold: delete it and what follows, and `byssus moves` shows the rules that fit there'
+                r.detail = NO_STEPS if p.stub else f'step by {" ".join(p.tactic_args) or p.tactic} does not hold: delete it and what follows, and `byssus moves` shows the rules that fit there'
         elif isinstance(p, TheoremPart):
             ok = p.status == Part.VALID
             theorem = StepReport(p.name, p.line, ok, '' if ok else 'the proof is missing or incomplete')
@@ -636,13 +654,31 @@ def check_proofs(st: ProgramState) -> list[StepReport]:
     extra = st.errors[before:]
     for _, line, msg in extra:
         for r in out.values():
-            if not r.ok and r.line == line:
+            if not r.ok and r.line == line and r.detail != NO_STEPS:
                 r.detail = msg
     return list(out.values())
 
 
-def named(parts: list[Part]) -> list[str]:
-    return [a.removeprefix('-') for p in parts if isinstance(p, (RewritePart, ApplyTacticPart)) for a in map(str, p.tactic_args)]
+RULE_NAME = re.compile(r'-?\s*([a-zA-Z_][\.a-zA-Z0-9_]*)')
+
+
+def rule_in(said: object) -> str:
+    """The name of the rule in an input of a tactic, as Chyp reads it, or ''. What comes after the name doesn't count, also a blank: `rule(f_g )` uses f_g."""
+    m = RULE_NAME.match(str(said))
+    return m[1] if m else ''
+
+
+def taken(st: ProgramState, p: RewritePart | ApplyTacticPart) -> list[str]:
+    """The rules that a step may use: those that it names, and for a `simp` without +nodefs each earlier one whose name ends in _def. Chyp takes it for a definition,
+    also if it is a `rule` or a `rewrite`. Those that a `def` makes are true by what the word means, so they are left out where nobody names them."""
+    names = [name for name in map(rule_in, p.tactic_args) if name]
+    if p.tactic == 'simp' and '+nodefs' not in p.tactic_args:
+        names += [n for n in chain(st.stated, st.imported_proofs) if n.endswith('_def') and st.rule_sequence.get(n, p.sequence) < p.sequence]
+    return names
+
+
+def named(st: ProgramState, parts: list[Part]) -> list[str]:
+    return [name for p in parts if isinstance(p, (RewritePart, ApplyTacticPart)) for name in taken(st, p)]
 
 
 def used_rules(st: ProgramState, known: Optional[dict[str, list[str]]] = None) -> tuple[set[str], list[str]]:
@@ -650,12 +686,12 @@ def used_rules(st: ProgramState, known: Optional[dict[str, list[str]]] = None) -
     and which of them are such rewrites. `known` says what some of those name, so that their steps are not read."""
     known = known or {}
     seen: set[str] = set()
-    todo = named(st.parts)
+    todo = named(st, st.parts)
     while todo:
         name = todo.pop()
         if name not in seen:
             seen.add(name)
-            todo += known[name] if name in known else named(st.steps_of(name))
+            todo += known[name] if name in known else named(st, st.steps_of(name))
     return seen, [n for n in st.imported_proofs if n in seen and n not in known]
 
 

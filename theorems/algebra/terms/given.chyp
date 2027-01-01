@@ -1,0 +1,125 @@
+# The programs of byssus that go down a term (byssus/prelude/unify.chyp): they end on every term, and give a fold of it, the parts of a pair put together.
+#
+# term.of(T) is the tree T as byssus writes it: a fork is a pair, and a leaf is what is no pair. plain(X) is X, or 0 if X is a pair. Any value of byssus that is made of pairs is such a term.
+# folded(Z, G) is the fold of a tree: Z at each leaf, and G of the couple of what the two parts give.
+# The texts are made from the lines of unify.chyp by tools/texts.py, and the tests make them again and compare.
+#   sides_program, with_program     for any programs P and E, which need not end: the program "if it is a pair, do both halves and then P, and if not, E" is a fold. With with.sides both halves also get a value that doesn't change
+#   count_program, least_program    how many variables there are, and the lowest one
+#   look_program                    what a substitution gives for a variable
+#   apply_program, apply_nothing    filling in a substitution: each leaf becomes what look gives, and the pairs stay. With no substitution the term stays the same
+#   occurs_program                  is a value one of the leaves? The program stops when it finds one, and this fold is "one or the other"
+#   lower_program, fresh_program    the same term with new variables
+# Only text.eq is new: is the first half of what comes in the same as the second?
+import polynomials.trees.given
+import algebra.programs.given
+gen text.eq : 0 -> 1
+# eq(x, y) = choice(alike(x, y), n.1, n.0)
+def eq = alike * n.1 * n.0 ; choice
+# gets(p) = composed(running(p), parts)
+def gets = running * parts ; composed
+# plains = one.or(agrees(gets(text.pairp), gives(n.0)), as.is, gives(n.0))
+def plains = text.pairp * n.0 * as.is * n.0 ; gets * gives * id * gives ; agrees * id * id ; one.or
+# plain(x) = value(plains, x)
+def plain = plains * id ; value
+# folded(z, g) = treed(composed(ones, z), composed(ones, g))
+def folded = ones * id * ones * id ; composed * composed ; treed
+# terms = folded(plains, conses)
+def terms = plains * conses ; folded
+# term.of(t) = value(terms, t)
+def term.of = terms * id ; value
+# then.both(p) = composed(with.both, going(running(p)))
+def then.both = with.both * running ; id * going ; composed
+# beside(c) = composed(pairing(gives(c), as.is), conses)
+def beside = gives * as.is * conses ; pairing * id ; composed
+# both.sides = text.both(text.then(text.both(text.fst, text.then(text.snd, text.fst)), text.run), text.then(text.both(text.fst, text.then(text.snd, text.snd)), text.run))
+def both.sides = text.fst * text.snd * text.fst * text.run * text.fst * text.snd * text.snd * text.run ; id * text.then * id * id * text.then * id ; text.both * id * text.both * id ; text.then * text.then ; text.both
+# with.sides = text.both(text.then(text.both(text.fst, text.both(text.then(text.snd, text.fst), text.then(text.then(text.snd, text.snd), text.fst))), text.run), text.then(text.both(text.fst, text.both(text.then(text.snd, text.fst), text.then(text.then(text.snd, text.snd), text.snd))), text.run))
+def with.sides = text.fst * text.snd * text.fst * text.snd * text.snd * text.fst * text.run * text.fst * text.snd * text.fst * text.snd * text.snd * text.snd * text.run ; id * text.then * text.then * id * id * id * text.then * text.then * id * id ; id * id * text.then * id * id * id * text.then * id ; id * text.both * id * id * text.both * id ; text.both * id * text.both * id ; text.then * text.then ; text.both
+# tree.loop(m, e) = rounds.of(text.then(text.snd, text.pairp), m, e)
+def tree.loop = text.snd * text.pairp * id * id ; text.then * id * id ; rounds.of
+# with.loop(m, e) = rounds.of(text.then(text.then(text.snd, text.snd), text.pairp), m, e)
+def with.loop = text.snd * text.snd * text.pairp * id * id ; text.then * id * id * id ; text.then * id * id ; rounds.of
+# smaller = text.then(text.both(text.then(text.both(text.fst, text.snd), text.lt), text.both(text.fst, text.snd)), text.ite)
+def smaller = text.fst * text.snd * text.lt * text.fst * text.snd * text.ite ; text.both * id * text.both * id ; text.then * id * id ; text.both * id ; text.then
+# term.look.next = text.then(text.both(text.fst, text.both(text.then(text.then(text.snd, text.fst), text.snd), text.then(text.snd, text.snd))), text.run)
+def term.look.next = text.fst * text.snd * text.fst * text.snd * text.snd * text.snd * text.run ; id * text.then * id * text.then * id ; id * text.then * id * id ; id * text.both * id ; text.both * id ; text.then
+# term.look.found = text.then(text.then(text.fst, text.fst), text.snd)
+def term.look.found = text.fst * text.fst * text.snd ; text.then * id ; text.then
+# term.look.none = text.snd
+def term.look.none = text.snd
+# term.look.here = text.then(text.both(text.then(text.both(text.then(text.both(text.then(text.then(text.then(text.snd, text.fst), text.fst), text.fst), text.then(text.snd, text.snd)), text.eq), text.both(text.always(term.look.found), text.then(text.both(text.always(term.look.next), text.fst), text.pev))), text.ite), text.snd), text.run)
+def term.look.here = text.snd * text.fst * text.fst * text.fst * text.snd * text.snd * text.eq * term.look.found * term.look.next * text.fst * text.pev * text.ite * text.snd * text.run ; text.then * id * id * text.then * id * text.always * text.always * id * id * id * id * id ; text.then * id * id * id * id * text.both * id * id * id * id ; text.then * id * id * id * text.then * id * id * id ; text.both * id * text.both * id * id * id ; text.then * id * id * id * id ; text.both * id * id * id ; text.then * id * id ; text.both * id ; text.then
+# term.look = goes.down(term.look.here, term.look.none)
+def term.look = term.look.here * term.look.none ; goes.down
+# term.apply.leaf = text.then(text.both(text.then(text.both(text.then(text.both(text.snd, text.always(n.0)), text.lt), text.both(text.always(term.look), text.always(term.look.none))), text.ite), text.same), text.run)
+def term.apply.leaf = text.snd * n.0 * text.lt * term.look * term.look.none * text.ite * text.same * text.run ; id * text.always * id * text.always * text.always * id * id * id ; text.both * id * text.both * id * id * id ; text.then * id * id * id * id ; text.both * id * id * id ; text.then * id * id ; text.both * id ; text.then
+# term.apply.pair = with.sides
+def term.apply.pair = with.sides
+# term.apply.from = with.loop(term.apply.pair, term.apply.leaf)
+def term.apply.from = term.apply.pair * term.apply.leaf ; with.loop
+# term.yes = text.always(n.1)
+def term.yes = n.1 ; text.always
+# term.occurs.rest = text.then(text.both(text.fst, text.both(text.then(text.snd, text.fst), text.then(text.then(text.snd, text.snd), text.snd))), text.run)
+def term.occurs.rest = text.fst * text.snd * text.fst * text.snd * text.snd * text.snd * text.run ; id * text.then * text.then * id * id ; id * id * text.then * id ; id * text.both * id ; text.both * id ; text.then
+# term.occurs.leaf = text.then(text.both(text.fst, text.snd), text.eq)
+def term.occurs.leaf = text.fst * text.snd * text.eq ; text.both * id ; text.then
+# term.occurs.pair = text.then(text.both(text.then(text.both(text.then(text.both(text.fst, text.both(text.then(text.snd, text.fst), text.then(text.then(text.snd, text.snd), text.fst))), text.run), text.both(text.always(term.yes), text.then(text.both(text.always(term.occurs.rest), text.fst), text.pev))), text.ite), text.snd), text.run)
+def term.occurs.pair = text.fst * text.snd * text.fst * text.snd * text.snd * text.fst * text.run * term.yes * term.occurs.rest * text.fst * text.pev * text.ite * text.snd * text.run ; id * text.then * text.then * id * id * text.always * text.always * id * id * id * id * id ; id * id * text.then * id * id * text.both * id * id * id * id ; id * text.both * id * id * text.then * id * id * id ; text.both * id * text.both * id * id * id ; text.then * id * id * id * id ; text.both * id * id * id ; text.then * id * id ; text.both * id ; text.then
+# term.occurs.from = with.loop(term.occurs.pair, term.occurs.leaf)
+def term.occurs.from = term.occurs.pair * term.occurs.leaf ; with.loop
+# term.count.leaf = text.then(text.both(text.same, text.always(n.0)), text.lt)
+def term.count.leaf = text.same * n.0 * text.lt ; id * text.always * id ; text.both * id ; text.then
+# term.count.pair = text.then(both.sides, text.add)
+def term.count.pair = both.sides * text.add ; text.then
+# term.count = tree.loop(term.count.pair, term.count.leaf)
+def term.count = term.count.pair * term.count.leaf ; tree.loop
+# term.least.leaf = text.then(text.both(text.then(text.both(text.same, text.always(n.0)), text.lt), text.both(text.same, text.always(n.0))), text.ite)
+def term.least.leaf = text.same * n.0 * text.lt * text.same * n.0 * text.ite ; id * text.always * id * id * text.always * id ; text.both * id * text.both * id ; text.then * id * id ; text.both * id ; text.then
+# term.least.pair = text.then(both.sides, smaller)
+def term.least.pair = both.sides * smaller ; text.then
+# term.least = tree.loop(term.least.pair, term.least.leaf)
+def term.least = term.least.pair * term.least.leaf ; tree.loop
+# term.lower.leaf = text.then(text.both(text.then(text.both(text.snd, text.always(n.0)), text.lt), text.both(text.then(text.both(text.fst, text.snd), text.add), text.snd)), text.ite)
+def term.lower.leaf = text.snd * n.0 * text.lt * text.fst * text.snd * text.add * text.snd * text.ite ; id * text.always * id * text.both * id * id * id ; text.both * id * text.then * id * id ; text.then * text.both * id ; text.both * id ; text.then
+# term.lower.pair = with.sides
+def term.lower.pair = with.sides
+# term.lower.from = with.loop(term.lower.pair, term.lower.leaf)
+def term.lower.from = term.lower.pair * term.lower.leaf ; with.loop
+# term.apply = text.then(text.both(text.fst, text.snd), term.apply.from)
+def term.apply = text.fst * text.snd * term.apply.from ; text.both * id ; text.then
+# term.occurs = text.then(text.both(text.fst, text.snd), term.occurs.from)
+def term.occurs = text.fst * text.snd * term.occurs.from ; text.both * id ; text.then
+# term.fresh = text.then(text.both(text.then(text.fst, term.least), text.snd), term.lower.from)
+def term.fresh = text.fst * term.least * text.snd * term.lower.from ; text.then * id * id ; text.both * id ; text.then
+# counted.leaf = composed(plains, gets(term.count.leaf))
+def counted.leaf = plains * term.count.leaf ; id * gets ; composed
+# least.leaf = composed(plains, gets(term.least.leaf))
+def least.leaf = plains * term.least.leaf ; id * gets ; composed
+# least.two = composed(conses, gets(smaller))
+def least.two = conses * smaller ; id * gets ; composed
+# found.in(x) = one.or(agrees(composed(ones, gets(text.fst)), gives(x)), composed(ones, gets(text.snd)), others)
+def found.in = ones * text.fst * gives * ones * text.snd * others ; id * gets * id * id * gets * id ; composed * id * composed * id ; agrees * id * id ; one.or
+# found.now(x) = one.or(agrees(composed(ones, gets(text.fst)), gives(x)), composed(composed(ones, gets(text.snd)), to.left), others)
+def found.now = ones * text.fst * gives * ones * text.snd * to.left * others ; id * gets * id * id * gets * id * id ; composed * id * composed * id * id ; agrees * composed * id ; one.or
+# looking(x) = composed(composed(pairing(as.is, gives(x)), conses), running(term.look))
+def looking = as.is * gives * conses * term.look ; pairing * id * running ; composed * id ; composed
+# found(x, l) = value(listed(x, composed(ones, found.in(x))), l)
+def found = ones * copy * id ; sw * id * id ; id * id * found.in * id ; id * composed * id ; listed * id ; value
+# filled.leaf(s) = composed(plains, composed(beside(s), gets(term.apply.leaf)))
+def filled.leaf = plains * beside * term.apply.leaf ; id * id * gets ; id * composed ; composed
+# filled(s) = folded(filled.leaf(s), conses)
+def filled = filled.leaf * conses ; folded
+# found.leaf(x) = composed(plains, composed(beside(x), gets(term.occurs.leaf)))
+def found.leaf = plains * beside * term.occurs.leaf ; id * id * gets ; id * composed ; composed
+# either = one.or(agrees(ones, gives(n.0)), others, gives(n.1))
+def either = ones * n.0 * others * n.1 ; id * gives * id * gives ; agrees * id * id ; one.or
+# either.now = one.or(composed(ones, lefts), one.or(agrees(composed(ones, parts), gives(n.0)), others, gives(in.left(n.1))), gives(stuck))
+def either.now = ones * lefts * ones * parts * n.0 * others * n.1 * stuck ; composed * composed * gives * id * in.left * gives ; id * agrees * id * gives * id ; id * one.or * id ; one.or
+# lower.leaf(k) = composed(plains, composed(beside(k), gets(term.lower.leaf)))
+def lower.leaf = plains * beside * term.lower.leaf ; id * id * gets ; id * composed ; composed
+# value(running(text.eq), x) = in.left(eq(fst(x), snd(x)))
+rule running_eq : text.eq * id ; running * id ; value = copy ; fst * snd ; eq ; in.left
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.text.eq : text.eq ; copy = text.eq * text.eq
+rule drop.text.eq : text.eq ; del = id0

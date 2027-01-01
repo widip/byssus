@@ -9,7 +9,7 @@
     mersenne/lucas_P            the same statement, from the granted theorem
 
 The facts of arithmetic (n_3 * n_4 ; mul = n_12) are worked out here with Python's integers and stand in each given.chyp. tests/test_mersenne.py works them out again.
-Both kinds of proof are written the same way: one rule of Chyp for each step, or one `simp` that moves copies."""
+Both kinds of proof are written the same way: one `simp` does about 20 rounds. It unfolds a round only when the question before it has its answer, and stops at a name for the next round."""
 import argparse
 import os
 import re
@@ -185,69 +185,53 @@ rewrite no_1 : n_0 * n_1 * id ; ite
 simp = lambda *rules: f'simp(+nodefs, {", ".join(dict.fromkeys(rules))})'
 
 
-def once(name, box, N, short, var, unfold, by, folds):
-    """the round of a box for one n, for all other inputs: so that n is not copied in each round"""
-    rest = ' * '.join(['id'] * len(var))
-    put = lambda t, new: N if t == new[0] else t if isinstance(t, str) else tuple([t[0], *(put(a, new) for a in t[1:])])
-    closed = put(unfold, (folds, N))
-    fold = lambda t: t if isinstance(t, str) else (short, *map(fold, t[2:])) if t[0] == box else (t[0], *map(fold, t[1:]))
-    return (f'def {short} = {N} * {rest} ; {box}\nrewrite {short}_round : {short}\n  = {N} * {rest} ; {box} by {short}_def\n'
-            f'  = {N} * {rest} ; {draw(unfold, (folds, *var))} by {by}\n  = {draw(closed, var)} by {simp("dup." + N)}\n'
-            f'  = {draw(fold(closed), var)} by -{short}_def\n')
+ROUNDS = 20     # rounds in one simp: at most 12 rewrites each, and Chyp stops at 255
 
 
 def trial(p):
     M, f = 2**p - 1, Facts()
     N = n(M)
     f('lt', 1, M)
-    lines = [SMALL + once('try_round', 'tries', N, 'try', ('d',), TRY, 'one_try', 'n')]
-    top = Chain(f'prime_{M}', ('is_prime', N))
-    d, c = 2, top
-    T = ('ite', ('lt', N, ('mul', 'd', 'd')), 'n_1', ('ite', ('lt', 'n_0', ('mod', N, 'd')), ('try', ('add', 'd', 'n_1')), 'n_0'))
-    c.to(('ite', ('lt', 'n_1', N), ('tries', N, 'n_2'), 'n_0'), simp('prime_is', 'dup.' + N))
-    c.to(('ite', 'n_1', ('tries', N, 'n_2'), 'n_0'), f.name('lt', 1, M))
-    c.to(('tries', N, 'n_2'), 'yes_0')
-    c.to(('try', 'n_2'), '-try_def')
-    # a proof of its own for every 50 divisors, so that Chyp can judge many side by side
-    parts, start = [], 2
+    # try(d) asks whether d d > n; past answers that question, and if not asks for the rest; left answers that one
+    lines = [SMALL + f"""def try = {N} * id ; tries
+def left = id * id * n_0 ; id * (id * n_1 ; add ; try) * id ; ite
+def past = id * copy ; id * (n_0 * ({N} * id ; mod) ; lt) * id ; id * left ; id * n_1 * id ; ite
+rewrite try_asks : try
+  = {N} * id ; tries by try_def
+  = {N} * id ; {draw(TRY, ('n', 'd'))} by one_try
+  = copy ; id * copy ; ({N} * (id * id ; mul) ; lt) * id ; past by simp(+nodefs, try_def, left_def, past_def, dup.{N})
+rewrite past_no : n_0 * id ; past
+  = copy ; (n_0 * ({N} * id ; mod) ; lt) * id ; left by simp(+nodefs, past_def, ite_no, drop.n_1)
+rewrite past_yes : n_1 * id ; past
+  = copy ; n_1 * del * del by simp(+nodefs, past_def, left_def, try_def, ite_yes, drop.ite, drop.lt, drop.mod, drop.tries, drop.add, drop.n_0, drop.n_1, drop.{N})
+rewrite left_yes : n_1 * id ; left
+  = (id * n_1 ; add) ; try by simp(+nodefs, left_def, ite_yes, drop.n_0)
+"""]
+    # a proof of its own for every ROUNDS divisors, so that Chyp can judge many side by side
+    d, starts = 2, [2]
     while True:
-        end = d
-        q = Chain(f'from_{start}', ('try', n(start)))
-        done = False
-        while not done and end < start + 50:
-            D, more = n(end), ('try', ('add', n(end), 'n_1'))
-            rest = lambda m: ('ite', ('lt', 'n_0', m), more, 'n_0')
-            square = f('mul', end, end)
-            q.to(f'{D} ; {draw(T, ("d",))}', 'try_round')
-            begun = len(q.lines)
-            q.to(('ite', ('lt', N, ('mul', D, D)), 'n_1', rest(('mod', N, D))), simp('dup.' + D))
-            q.to(('ite', ('lt', N, n(square)), 'n_1', rest(('mod', N, D))), f.name('mul', end, end))
-            past = f('lt', M, square)
-            q.to(('ite', n(past), 'n_1', rest(('mod', N, D))), f.name('lt', M, square))
-            if past:
-                q.to('n_1', simp('ite_yes', 'try_def', 'drop.ite', 'drop.lt', 'drop.mod', 'drop.tries', 'drop.add', 'drop.n_0', 'drop.n_1', 'drop.' + N, 'drop.' + D))
-                done = True
+        rules = []
+        for d in range(starts[-1], starts[-1] + ROUNDS):
+            done = f('lt', M, f('mul', d, d))
+            rules += ['dup.' + n(d), f.name('mul', d, d), f.name('lt', M, d * d)]
+            if done:
+                rules += ['past_yes', 'drop.' + n(d)]
                 break
-            q.to(rest(('mod', N, D)), 'no_1')
-            r = f('mod', M, end)
-            assert r, f'{end} divides {M}'
-            q.to(rest(n(r)), f.name('mod', M, end))
-            f('lt', 0, r)
-            q.to(('ite', 'n_1', more, 'n_0'), f.name('lt', 0, r))
-            q.to(more, 'yes_0')
-            f('add', end, 1)
-            q.to(('try', n(end + 1)), f.name('add', end, 1))
-            q.join(begun)
-            end += 1
-        parts.append((q, start, None if done else end))
+            rest = f('mod', M, d)
+            assert rest, f'{d} divides {M}'
+            f('lt', 0, rest), f('add', d, 1)
+            rules += ['past_no', f.name('mod', M, d), f.name('lt', 0, rest), 'left_yes', f.name('add', d, 1)]
+        here = starts[-1]
         if done:
+            lines.append(f'rewrite from_{here} : ({n(here)} ; try)\n  = n_1 by {simp("try_asks", *rules)}\n')
             break
-        start = d = end
-    for q, start, end in parts:
-        lines.append(q.text())
-    for q, start, end in parts:
-        top.to(('try', n(end)) if end else 'n_1', f'from_{start}')
-    lines.append(top.text())
+        starts.append(d + 1)
+        lines.append(f'def at_{d + 1} = {n(d + 1)} ; try\nrewrite from_{here} : ({n(here)} ; try)\n  = ({n(d + 1)} ; try) by {simp(f"-at_{d + 1}_def", "try_asks", *rules)}\n')
+    c = Chain(f'prime_{M}', ('is_prime', N))
+    c.to(('tries', N, 'n_2'), simp('prime_is', 'dup.' + N, f.name('lt', 1, M), 'yes_0'))
+    c.to(('try', 'n_2'), '-try_def')
+    c.to('n_1', simp(*(f'from_{a}' for a in starts)))
+    lines.append(c.text())
     given = (f'# {M} = 2^{p} - 1 is prime, by trying: what is assumed is what prime means, choices, and arithmetic on constants\nimport mersenne.primes\n\n'
              f'# ------------------------------------------------------------ arithmetic, worked out by machine: {len(f.rules):,} facts\n' + f.text())
     return given, says(f'trial_{p}', M), f'import mersenne.trial_{p}.given\n\n' + '\n'.join(lines), len(f.rules)
@@ -261,10 +245,9 @@ def pieces(p, many):
     shared = f'# {M} = 2^{p} - 1, held fixed: try(d) is tries({M}, d)\nimport mersenne.primes\n\ngen {N} : 0 -> 1\ndef try = {N} * id ; tries\n'
     write_all[f'mersenne/at_{p}.chyp'] = shared
     given, _, proof, facts = trial(p)
-    head, body = proof.split('\nrewrite from_2 :')[0], []
-    chunks = [c for c in ('\nrewrite from_2 :' + proof.split('\nrewrite from_2 :', 1)[1]).split('\nrewrite ') if c.strip()]
-    rounds, top = [c for c in chunks if c.startswith('from_')], next(c for c in chunks if c.startswith('prime_'))
-    head = head.split('\n\n', 1)[1].replace(f'def try = {N} * id ; tries\n', '')
+    rounds = re.findall(r'(?m)^((?:def at_\d+ = .*\n)?rewrite from_\d+ :.*\n  = .*\n)', proof)
+    head = proof[:proof.index(rounds[0])].split('\n\n', 1)[1].replace(f'def try = {N} * id ; tries\n', '')
+    top = proof[proof.index(f'rewrite prime_{M} '):]
     f = {l.split()[1]: l for l in given.splitlines() if l.startswith('rule ') and not l.startswith(('rule dup', 'rule drop'))}
     consts = lambda text: [k for k in dict.fromkeys(re.findall(r'\bn_\d+\b', text))]
     old = ('n_0', 'n_1', 'n_2', 'n_4', N)
@@ -277,17 +260,19 @@ def pieces(p, many):
     size, tops, imports = -(-len(rounds) // many), [], []
     for i in range(0, len(rounds), size):
         mine, name = rounds[i:i + size], f'part_{i // size + 1}'
-        a = int(mine[0].split()[0][5:])
+        a = int(re.search(r'rewrite from_(\d+)', mine[0])[1])
         end = re.findall(r'^  = (.*) by ', mine[-1], re.M)[-1].strip('()')
-        text = head + '\n' + '\n'.join('rewrite ' + m for m in mine) + f'\nrewrite tried_{a} : {n(a)} ; try\n'
-        for m in mine:
-            text += f'  = {re.findall(r"^  = (.*) by ", m, re.M)[-1]} by {m.split()[0]}\n'
+        froms = [re.search(r'rewrite (from_\d+)', m)[1] for m in mine]
+        text = head + '\n' + '\n'.join(mine) + f'\nrewrite tried_{a} : {n(a)} ; try\n'
+        for b in range(0, len(mine), 200):
+            last = mine[b:b + 200][-1]
+            text += f'  = {re.findall(r"^  = (.*) by ", last, re.M)[-1]} by {simp(*froms[b:b + 200])}\n'
         write_all[f'mersenne/trial_{p}/{name}/given.chyp'] = given_for(text, f'{M}: some of the divisors, from {a} on')
         write_all[f'mersenne/trial_{p}/{name}/says.chyp'] = f'import {whole}.{name}.given\n\nrule tried_{a} : {n(a)} ; try = {end}\n'
         write_all[f'mersenne/trial_{p}/{name}/proof.chyp'] = f'import {whole}.{name}.given\n\n{text}'
         tops.append(f'  = {end} by tried_{a}\n')
         imports.append(f'import {whole}.{name}.says\n')
-    lines = [l for l in ('rewrite ' + top).splitlines() if l.strip() and ' by from_' not in l]
+    lines = [l for l in top.splitlines() if l.strip() and 'from_' not in l]
     last = SMALL + '\n'.join(lines) + '\n' + ''.join(tops)
     # the last theory names every number where one part ends and the next starts
     write_all[f'mersenne/trial_{p}/whole/given.chyp'] = given_for(last, f'{M} = 2^{p} - 1 is prime, by trying')
@@ -304,52 +289,48 @@ def lucas(p):
     M, f = 2**p - 1, Facts()
     N, P = n(M), n(p)
     f('pow', p), f('sub', 2**p, 1), f('lt', p, 2), f('sub', p, 2), f('lt', 1, p), f('lt', 0, 1)
-    lines = [SMALL + once('do_round', 'rounds', N, 'do', ('k', 's'), ROUND, 'round', 'm'),
-             f'rewrite mersenne_{p} : {P} ; mersenne\n  = {P} * n_1 ; pow * id ; sub by mersenne_def\n  = {n(2**p)} * n_1 ; sub by {f.name("pow", p)}\n  = {N} by {f.name("sub", 2**p, 1)}\n']
-    c = Chain(f'lucas_{p}', ('lucas', P))
-    start = ('sub', P, 'n_2')
-    D = ('ite', ('lt', 'n_0', 'k'), ('do', ('sub', 'k', 'n_1'), ('mod', ('sub', ('mul', 's', 's'), 'n_2'), N)), 's')
-    c.to(('rounds', ('mersenne', P), ('ite', ('lt', P, 'n_2'), 'n_0', start), ('mod', 'n_4', ('mersenne', P))), simp('lucas_def', 'dup.' + P))
-    c.to(('rounds', N, ('ite', ('lt', P, 'n_2'), 'n_0', start), ('mod', 'n_4', N)), simp(f'mersenne_{p}'))
-    c.to(('do', ('ite', ('lt', P, 'n_2'), 'n_0', start), ('mod', 'n_4', N)), '-do_def')
-    c.to(('do', ('ite', 'n_0', 'n_0', start), ('mod', 'n_4', N)), f.name('lt', p, 2))
-    c.to(('do', start, ('mod', 'n_4', N)), simp('ite_no', 'drop.n_0'))
-    k = f('sub', p, 2)
-    c.to(('do', n(k), ('mod', 'n_4', N)), f.name('sub', p, 2))
-    s = f('mod', 4, M)
-    c.to(('do', n(k), n(s)), f.name('mod', 4, M))
+    step = f'(id * n_1 ; sub) * (((id * id ; mul) * n_2 ; sub) * {N} ; mod) * id'
+    # do(k, s) asks whether 0 < k; then answers it: one more round, or s
+    lines = [SMALL + f"""def do = {N} * id * id ; rounds
+def then = id * id * (copy ; id * copy) ; id * {step} ; id * do * id ; ite
+rewrite do_asks : do
+  = {N} * id * id ; rounds by do_def
+  = {N} * id * id ; {draw(ROUND, ('m', 'k', 's'))} by round
+  = copy * id ; (n_0 * id ; lt) * id * id ; then by simp(+nodefs, do_def, then_def, dup.{N})
+rewrite then_yes : n_1 * id * id ; then
+  = id * (copy ; id * copy) ; {step} ; do * del by simp(+nodefs, then_def, ite_yes)
+rewrite then_no : n_0 * id * id ; then
+  = id * (copy ; id * copy) ; del * del * del * id by simp(+nodefs, then_def, ite_no, do_def, drop.rounds, drop.mod, drop.sub, drop.mul, drop.n_1, drop.n_2, drop.{N})
+""", f'rewrite mersenne_{p} : {P} ; mersenne\n  = {N} by {simp("mersenne_def", f.name("pow", p), f.name("sub", 2**p, 1))}\n']
+    f('sub', p, 2), f('mod', 4, M)
+    k, s, todo = p - 2, 4 % M, []
     while True:
-        K, S = n(k), n(s)
-        after = lambda x: ('do', ('sub', K, 'n_1'), x)
-        step = ('mod', ('sub', ('mul', S, S), 'n_2'), N)
-        c.to(f'{K} * {S} ; {draw(D, ("k", "s"))}', 'do_round')
-        begun = len(c.lines)
-        c.to(('ite', ('lt', 'n_0', K), after(step), S), simp('dup.' + S, 'dup.' + K))
-        go = f('lt', 0, k)
-        c.to(('ite', n(go), after(step), S), f.name('lt', 0, k))
-        if not go:
-            c.to(S, simp('ite_no', 'do_def', 'drop.rounds', 'drop.mod', 'drop.sub', 'drop.mul', 'drop.n_1', 'drop.n_2', 'drop.' + N, 'drop.' + S, 'drop.' + K))
+        rules = ['dup.' + n(k), f.name('lt', 0, k)]
+        todo.append((k, s, rules))
+        if not f('lt', 0, k):
+            rules += ['then_no', 'dup.' + n(s), 'drop.' + n(s), 'drop.' + n(k)]
             break
-        c.to(after(step), simp('ite_yes', 'drop.' + S))
-        k2, sq = f('sub', k, 1), f('mul', s, s)
-        c.to(('do', n(k2), step), f.name('sub', k, 1))
-        c.to(('do', n(k2), ('mod', ('sub', n(sq), 'n_2'), N)), f.name('mul', s, s))
-        less = f('sub', sq, 2)
-        c.to(('do', n(k2), ('mod', n(less), N)), f.name('sub', sq, 2))
-        k, s = k2, f('mod', less, M)
-        c.to(('do', n(k), n(s)), f.name('mod', less, M))
-        c.join(begun)
+        square = f('mul', s, s)
+        less = f('sub', square, 2)
+        after = f('mod', less, M)
+        f('sub', k, 1)
+        rules += ['then_yes', f.name('sub', k, 1), 'dup.' + n(s), 'drop.' + n(s), f.name('mul', s, s), f.name('sub', square, 2), f.name('mod', less, M)]
+        k, s = k - 1, after
     assert s == 0, f'the test says nothing about 2^{p} - 1'
+    # from the last rounds to the first: each simp stops where the one before it began
+    before = []
+    for i in range((len(todo) - 1) // ROUNDS * ROUNDS, -1, -ROUNDS):
+        part = todo[i:i + ROUNDS]
+        k, s, _ = part[0]
+        lines.append(f'rewrite rounds_{k} : ({n(k)} * {n(s)} ; do)\n  = n_0 by {simp(*before, "do_asks", *(r for _, _, rules in part for r in rules))}\n')
+        before = [f'rounds_{k}']
+    c = Chain(f'lucas_{p}', ('lucas', P))
+    c.to(('rounds', N, n(p - 2), n(4 % M)), simp('lucas_def', 'dup.' + P, f'mersenne_{p}', f.name('lt', p, 2), 'ite_no', 'drop.n_0', f.name('sub', p, 2), f.name('mod', 4, M)))
+    c.to(('do', n(p - 2), n(4 % M)), '-do_def')
+    c.to('n_0', before[0])
     lines.append(c.text())
     c = Chain(f'prime_{M}', ('is_prime', N))
-    mine = ('is_prime', N)
-    c.to(('ite', 'n_1', mine, 'n_1'), '-yes_1')
-    c.to(('ite', 'n_1', ('ite', 'n_1', mine, 'n_1'), 'n_1'), '-yes_1')
-    c.to(('ite', 'n_1', ('ite', ('lt', 'n_0', 'n_1'), mine, 'n_1'), 'n_1'), f'-{f.name("lt", 0, 1)}')
-    c.to(('ite', 'n_1', ('ite', ('lt', ('lucas', P), 'n_1'), mine, 'n_1'), 'n_1'), f'-lucas_{p}')
-    c.to(('ite', ('lt', 'n_1', P), ('ite', ('lt', ('lucas', P), 'n_1'), mine, 'n_1'), 'n_1'), f'-{f.name("lt", 1, p)}')
-    c.to(('ite', ('lt', 'n_1', P), ('ite', ('lt', ('lucas', P), 'n_1'), ('is_prime', ('mersenne', P)), 'n_1'), 'n_1'), f'-mersenne_{p}')
-    c.to(f'{P} ; {draw(THEOREM, ("p",))}', simp('dup.' + P))
+    c.to(f'{P} ; {draw(THEOREM, ("p",))}', simp('dup.' + P, f.name('lt', 1, p), f'lucas_{p}', f.name('lt', 0, 1), f'mersenne_{p}', 'yes_1'))
     c.to(f'{P} * n_1 ; del * id', 'lucas_lehmer')
     c.to('n_1', 'drop.' + P)
     lines.append(c.text())

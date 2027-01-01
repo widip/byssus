@@ -18,7 +18,7 @@ from .kernel.graph import Graph
 from .kernel.matcher import find_iso
 from .kernel.parts import ApplyTacticPart, RewritePart
 from .kernel.rule import Rule
-from .loader import LIBRARY, PRIMS, Loaded, ProgramError, StepReport, Translator, check_imported, check_proofs, constant, load, named, prim_name, topological, used_rules
+from .loader import LIBRARY, PRIMS, Loaded, ProgramError, StepReport, Translator, check_imported, check_proofs, constant, load, named, prim_name, taken, topological, used_rules
 from .proved import Proved
 from .runtime import Runtime, RunError, Stopped, _poke
 from .specialize import PRELUDE
@@ -234,7 +234,7 @@ def tried(prog: Loaded, rt: Runtime, name: str, before: Optional[Proved] = None)
 
 def ordinary(prog: Loaded, theorem: str) -> bool:
     """A proof that opens no def of a Linux call or a C function, and uses no rule that runs a program on one side only: `believed` and `judge_endings` have nothing to say about it"""
-    return not believed(prog, set(), [theorem], own=False) and not one_sided(prog, set(named(prog.state.steps_of(theorem))))
+    return not believed(prog, set(), [theorem], own=False) and not one_sided(prog, set(named(prog.state, prog.state.steps_of(theorem))))
 
 
 def whole(prog: Loaded, rule: Rule) -> tuple[Any, ...]:
@@ -924,9 +924,8 @@ def judge_endings(prog: Loaded, rep: FileReport, used: set[str]) -> None:
             parts.append((prog.path, p))
     for name in used & set(st.imported_proofs):
         parts += [(st.where[name][0], p) for p in st.steps_of(name) if isinstance(p, (RewritePart, ApplyTacticPart))]
-    named = {str(a).removeprefix('-') for _, p in parts for a in p.tactic_args}
-    one = one_sided(prog, named)
-    steps = [(f, p) for f, p in parts if one & {str(a).removeprefix('-') for a in p.tactic_args}]
+    one = one_sided(prog, {name for _, p in parts for name in taken(st, p)})
+    steps = [(f, p) for f, p in parts if one & set(taken(st, p))]
     if not rules and not steps:
         return
     ends = Endings(prog)
@@ -955,15 +954,16 @@ def judge_endings(prog: Loaded, rep: FileReport, used: set[str]) -> None:
     # Both readings are the same where no `ite` chooses from such an answer, so only the other steps are looked at.
     lazy = []
     for f, p in steps:
-        for rule in [str(a) for a in p.tactic_args if str(a).removeprefix('-') in one]:
-            meaning = st.rules[rule.removeprefix('-')]
+        for rule in [name for name in taken(st, p) if name in one]:
+            meaning = st.rules[rule]
             why = next((why for g in st.sides(p) if (why := ends.one_side(g, meaning))), '')
             if not why:
                 continue
             if is_run_ite(meaning):
                 lazy.append(why)
                 continue
-            rep.errors.append((f, p.line, f'{rule} only holds for programs that end, and the one in this step {why}'))
+            sign = '-' if f'-{rule}' in {str(a).strip() for a in p.tactic_args} else ''
+            rep.errors.append((f, p.line, f'{sign}{rule} only holds for programs that end, and the one in this step {why}'))
     # A theorem that says so itself would call two programs equal of which only one ends, as `{ite(b, F, G)} x` and `ite(b, {F} x, {G} x)`
     for name in dict.fromkeys(p.name for _, p in parts if p.name in st.rules) if lazy else []:
         l, r = st.rules[name].lhs, st.rules[name].rhs

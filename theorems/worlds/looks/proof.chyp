@@ -1,33 +1,62 @@
 import worlds.looks.given
-import logic.copies.says
+import logic.when.says
+import logic.choices.says
+import polynomials.shapes.says
 import lenses.laws.says
-import lenses.pairs.says
 import lenses.fitted.says
+import lenses.pairs.says
 import worlds.steps.says
+import logic.copies.says
+
+
+rewrite dup.look : look ; copy
+  = copy ; look * look by simp(+nodefs, +nobound, look_def, dup.ones, dup.pairing)
+rewrite drop.look : look ; del
+  = del by simp(+nodefs, +nobound, look_def, drop.ones, drop.pairing, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.forget : forget ; copy
+  = forget * forget by simp(+nodefs, +nobound, forget_def, dup.absent, dup.gives)
+rewrite drop.forget : forget ; del
+  = id0 by simp(+nodefs, +nobound, forget_def, drop.absent, drop.gives, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.doubled : doubled ; copy
+  = doubled * doubled by simp(+nodefs, +nobound, doubled_def, dup.as.is, dup.pairing)
+rewrite drop.doubled : doubled ; del
+  = id0 by simp(+nodefs, +nobound, doubled_def, drop.as.is, drop.pairing, copy_assoc, copy_del_l, copy_del_r)
+
+# value(look(x), couple(y, z)) = couple(y, value(x, couple(y, z)))
+rewrite do_look : look * couple ; value
+  = id * copy * id ; sw * id * id ; id * id * couple ; id * value ; couple by simp(+nodefs, +nobound, look_def, copy_del_l, value_pairing, ones_couple, dup.couple)
+
+# value(forget, x) = absent
+rewrite do_forget : forget * id ; value
+  = absent * del by simp(+nodefs, +nobound, forget_def, value_gives)
+
+# value(doubled, x) = couple(x, x)
+rewrite do_twice : doubled * id ; value
+  = copy ; couple by simp(+nodefs, +nobound, doubled_def, value_pairing, value_as.is)
 
 # state_after(look(x), y, z) = y
 rewrite look_keeps : look * id * id ; state_after
-  = del * id * del by simp(+nodefs, +nobound, state_after_def, copy_del_r, do_look, first_pair, drop.do, drop.pair)
-# answer(look(x), y, z) = do(x, pair(y, z))
-rewrite look_answer : look * id * id ; answer
-  = id * pair ; do by simp(+nodefs, +nobound, answer_def, copy_del_l, do_look, second_pair)
-# do(beside(look(x)), pair(y, pair(z, w))) = pair(y, pair(do(x, pair(y, z)), w))
-rewrite beside_look : look * id * pair ; beside * pair ; do
-  = id * copy * id * id ; sw * id * id * id ; id * id * pair * id ; id * do * id ; id * pair ; pair by simp(+nodefs, +nobound, copy_del_l, do_beside, do_look, first_pair, second_pair, drop.do, drop.pair, dup.look, copy_assoc)
-# do(aside(look(x)), pair(y, pair(z, w))) = pair(y, pair(z, do(x, pair(y, w))))
-rewrite aside_look : look * id * pair ; aside * pair ; do
-  = id * copy * id * id ; sw * sw * id ; id * id * id * pair ; id * sw * id ; id * id * do ; id * pair ; pair by simp(+nodefs, +nobound, copy_del_l, do_aside, do_look, first_pair, second_pair, drop.do, drop.pair, dup.look, copy_assoc)
-# do(after(beside(look(x)), aside(look(y))), pair(z, pair(w, v))) = do(after(aside(look(y)), beside(look(x))), pair(z, pair(w, v)))
-rewrite look_turn : look * look * id * pair ; beside * aside * pair ; after * id ; do
-  = id * id * copy * id * id ; id * sw * id * id * id ; id * id * id * copy.turned * id * id ; sw * id * sw[1, 2, 0] * id ; id * id * id * pair * pair ; id * id * sw * id ; id * do * do ; id * pair ; pair by simp(+nodefs, +nobound, copy.turned_is, do_after, beside_look, aside_look, copy_assoc)
-  = sw * id * id * id ; look * look * id * pair ; aside * beside * pair ; after * id ; do by simp(+nodefs, +nobound, copy.turned_def, do_after, beside_look, aside_look, copy_assoc)
-# do(after(look(x), pure(forget)), pair(y, z)) = do(pure(forget), pair(y, z))
-rewrite look_gone : look * forget * pair ; id * pure * id ; after * id ; do
-  = forget * del * pair ; pure * id ; do by simp(+nodefs, +nobound, copy_del_r, do_after, do_look, do_pure, do_forget, drop.do, drop.pair)
-# do(after(pure(twice), after(beside(look(x)), aside(look(x)))), pair(y, z)) = do(after(look(x), pure(twice)), pair(y, z))
-rewrite look_once : twice * copy * pair ; pure * look * look * id ; id * beside * aside * id ; id * after * id ; after * id ; do
-  = copy * copy * copy ; id * sw * id * id * id ; id * id * id * copy.turned * id * id ; sw * id * sw[1, 2, 0] * id ; id * id * id * pair * pair ; id * id * sw * id ; id * do * do ; id * pair ; pair by simp(+nodefs, +nobound, copy_del_l, copy.turned_is, do_after, do_pure, do_twice, do_beside, do_look, first_pair, second_pair, do_aside, drop.do, drop.pair, dup.do, dup.first, dup.look, dup.pair, copy_assoc)
-  = look * twice * pair ; id * pure * id ; after * id ; do by simp(+nodefs, +nobound, copy.turned_def, do_after, do_pure, do_twice, do_look, dup.do, dup.pair, copy_assoc)
-# do(after(look(x), look(y)), pair(z, w)) = do(look(after(look(x), y)), pair(z, w))
-rewrite look_after : look * look * pair ; after * id ; do
-  = look * id * pair ; after * id ; look * id ; do by simp(+nodefs, +nobound, do_after, do_look, copy_assoc)
+  = del * id * del by simp(+nodefs, +nobound, state_after_def, copy_del_r, do_look, half_one, drop.value, drop.couple)
+# reply(look(x), y, z) = value(x, couple(y, z))
+rewrite look_answer : look * id * id ; reply
+  = id * couple ; value by simp(+nodefs, +nobound, reply_def, copy_del_l, do_look, half_other)
+# value(beside(look(x)), couple(y, couple(z, w))) = couple(y, couple(value(x, couple(y, z)), w))
+rewrite beside_look : look * id * couple ; beside * couple ; value
+  = id * copy * id * id ; sw * id * id * id ; id * id * couple * id ; id * value * id ; id * couple ; couple by simp(+nodefs, +nobound, copy_del_l, do_beside, do_look, half_one, half_other, drop.value, drop.couple, dup.look, copy_assoc)
+# value(aside(look(x)), couple(y, couple(z, w))) = couple(y, couple(z, value(x, couple(y, w))))
+rewrite aside_look : look * id * couple ; aside * couple ; value
+  = id * copy * id * id ; sw * sw * id ; id * id * id * couple ; id * sw * id ; id * id * value ; id * couple ; couple by simp(+nodefs, +nobound, copy_del_l, do_aside, do_look, half_one, half_other, drop.value, drop.couple, dup.look, copy_assoc)
+# value(composed(beside(look(x)), aside(look(y))), couple(z, couple(w, v))) = value(composed(aside(look(y)), beside(look(x))), couple(z, couple(w, v)))
+rewrite look_turn : look * look * id * couple ; beside * aside * couple ; composed * id ; value
+  = id * id * copy * id * id ; id * sw * id * id * id ; id * id * id * copy.turned * id * id ; sw * id * sw[1, 2, 0] * id ; id * id * id * couple * couple ; id * id * sw * id ; id * value * value ; id * couple ; couple by simp(+nodefs, +nobound, copy.turned_is, value_composed, beside_look, aside_look, copy_assoc)
+  = sw * id * id * id ; look * look * id * couple ; aside * beside * couple ; composed * id ; value by simp(+nodefs, +nobound, copy.turned_def, value_composed, beside_look, aside_look, copy_assoc)
+# value(composed(look(x), pure(forget)), couple(y, z)) = value(pure(forget), couple(y, z))
+rewrite look_gone : look * forget * couple ; id * pure * id ; composed * id ; value
+  = forget * del * couple ; pure * id ; value by simp(+nodefs, +nobound, copy_del_r, value_composed, do_look, do_pure, do_forget, drop.value, drop.couple)
+# value(composed(pure(doubled), composed(beside(look(x)), aside(look(x)))), couple(y, z)) = value(composed(look(x), pure(doubled)), couple(y, z))
+rewrite look_once : doubled * copy * couple ; pure * look * look * id ; id * beside * aside * id ; id * composed * id ; composed * id ; value
+  = copy * copy * copy ; id * sw * id * id * id ; id * id * id * copy.turned * id * id ; sw * id * sw[1, 2, 0] * id ; id * id * id * couple * couple ; id * id * sw * id ; id * value * value ; id * couple ; couple by simp(+nodefs, +nobound, copy_del_l, copy.turned_is, value_composed, do_pure, do_twice, do_beside, do_look, half_one, half_other, do_aside, drop.value, drop.couple, dup.value, dup.one.half, dup.look, dup.couple, copy_assoc)
+  = look * doubled * couple ; id * pure * id ; composed * id ; value by simp(+nodefs, +nobound, copy.turned_def, value_composed, do_pure, do_twice, do_look, dup.value, dup.couple, copy_assoc)
+# value(composed(look(x), look(y)), couple(z, w)) = value(look(composed(look(x), y)), couple(z, w))
+rewrite look_after : look * look * couple ; composed * id ; value
+  = look * id * couple ; composed * id ; look * id ; value by simp(+nodefs, +nobound, value_composed, do_look, copy_assoc)

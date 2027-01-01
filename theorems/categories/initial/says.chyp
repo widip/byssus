@@ -1,0 +1,131 @@
+import categories.initial.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.over : over ; copy = copy ; over * over
+rule drop.over : over ; del = del
+rule dup.lifted : lifted ; copy = copy * copy ; sw[0, 2, 1, 3] ; lifted * lifted
+rule drop.lifted : lifted ; del = del * del
+rule dup.go : go ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; go * go
+rule drop.go : go ; del = del * del * del
+rule dup.starts : starts ; copy = copy * copy ; sw[0, 2, 1, 3] ; starts * starts
+rule drop.starts : starts ; del = del * del
+rule dup.ends : ends ; copy = copy * copy ; sw[0, 2, 1, 3] ; ends * ends
+rule drop.ends : ends ; del = del * del
+rule dup.across : across ; copy = copy * copy ; sw[0, 2, 1, 3] ; across * across
+rule drop.across : across ; del = del * del
+rule dup.unbuild : unbuild ; copy = copy ; unbuild * unbuild
+rule drop.unbuild : unbuild ; del = del
+rule dup.back : back ; copy = copy ; back * back
+rule drop.back : back ; del = del
+
+# category(over(f)) = over(f)
+rule over_is : over ; category
+  = over
+
+# ends(f, ends(f, x)) = ends(f, x)
+rule ends_twice : copy * id ; id * ends ; ends
+  = ends
+
+# starts(f, ends(f, x)) = ends(f, x)
+rule starts_ends : copy * id ; id * ends ; starts
+  = ends
+
+# ends(f, starts(f, x)) = starts(f, x)
+rule ends_starts : copy * id ; id * starts ; ends
+  = starts
+
+# go(f, x, ends(f, x)) = x
+rule go_ends : copy * copy ; id * sw * id ; id * id * ends ; go
+  = del * id
+
+# go(f, starts(f, x), x) = x
+rule starts_go : copy * copy ; id * starts * id ; go
+  = del * id
+
+# go(f, go(f, x, y), z) = go(f, x, go(f, y, z))
+rule go_group : copy * id * id * id ; id * go * id ; go
+  = copy * id * id * id ; id * sw * id * id ; id * id * go ; go
+
+# lifted(f, starts(f, x)) = starts(f, lifted(f, x))
+rule lifted_starts : copy * id ; id * starts ; lifted
+  = copy * id ; id * lifted ; starts
+
+# lifted(f, ends(f, x)) = ends(f, lifted(f, x))
+rule lifted_ends : copy * id ; id * ends ; lifted
+  = copy * id ; id * lifted ; ends
+
+# when(ends(f, x), starts(f, y), lifted(f, go(f, x, y)), z) = when(ends(f, x), starts(f, y), go(f, lifted(f, x), lifted(f, y)), z)
+rule lifted_go : copy * copy * copy * id ; id * sw * sw * id * id ; ends * copy * id * id * id * id ; id * id * sw * id * id * id ; id * starts * copy * id * id * id ; id * id * id * go * id ; id * id * lifted * id ; when
+  = copy * copy * copy * id ; id * sw * sw * id * id ; ends * copy * id * id * id * id ; id * sw * id * id * id * id ; id * copy * starts * id * id * id ; id * id * sw * id * id * id ; id * id * id * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * lifted * lifted * id ; id * sw * id * id * id ; id * id * go * id ; when
+
+# algebra(f, lifted(f, build(f))) = lifted(f, build(f))
+rule lifted_build_algebra : copy ; id * copy ; id * id * build ; id * lifted ; algebra
+  = copy ; id * build ; lifted
+
+# go(f, lifted(f, ends(f, build(f))), build(f)) = build(f)
+rule self_fits : copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * build * build ; id * id * ends * id ; id * lifted * id ; go
+  = build
+
+# fold.of(f, build(f)) = ends(f, build(f))
+rule fold_self : copy ; id * build ; fold.of
+  = copy ; id * build ; ends
+
+# starts(f, across(f, m)) = ends(f, build(f))
+rule through_starts : copy * id ; id * across ; starts
+  = copy * del ; id * build ; ends
+
+# lifted(f, across(f, m)) = go(f, lifted(f, fold.of(f, comes.from(f, m))), lifted(f, between.algebras(f, m)))
+rule through_lifted : copy * id ; id * across ; lifted
+  = copy * copy ; id * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * comes.from * copy * id ; id * id * fold.of * id * between.algebras ; id * lifted * lifted ; go
+
+# go(f, build(f), fold.of(f, comes.from(f, m))) = go(f, lifted(f, fold.of(f, comes.from(f, m))), comes.from(f, m))
+rule through_from : copy * id ; id * copy * id ; id * build * copy * id ; id * id * id * comes.from ; id * id * fold.of ; go
+  = copy * copy ; id * copy * id * id ; id * id * copy * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * comes.from * comes.from ; id * id * fold.of * id ; id * lifted * id ; go
+
+# go(f, build(f), across(f, m)) = go(f, lifted(f, across(f, m)), goes.to(f, m))
+rule through_square : copy * id ; id * copy * id ; id * build * across ; go
+  = copy * copy ; id * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * across * goes.to ; id * lifted * id ; go
+
+# across(f, m) = fold.of(f, goes.to(f, m))
+rule across_is : across
+  = copy * id ; id * goes.to ; fold.of
+
+# go(f, fold.of(f, comes.from(f, m)), between.algebras(f, m)) = fold.of(f, goes.to(f, m))
+rule fold_fuse : copy * copy ; id * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * comes.from * between.algebras ; id * fold.of * id ; go
+  = copy * id ; id * goes.to ; fold.of
+
+# starts(f, unbuild(f)) = ends(f, build(f))
+rule un_starts : copy ; id * unbuild ; starts
+  = copy ; id * build ; ends
+
+# ends(f, unbuild(f)) = starts(f, build(f))
+rule un_ends : copy ; id * unbuild ; ends
+  = copy ; id * build ; starts
+
+# go(f, build(f), unbuild(f)) = go(f, lifted(f, unbuild(f)), lifted(f, build(f)))
+rule un_square : copy ; id * copy ; id * build * unbuild ; go
+  = copy ; id * copy ; id * id * copy ; id * id * unbuild * copy ; id * lifted * id * build ; id * id * lifted ; go
+
+# starts(f, back(f)) = ends(f, build(f))
+rule un_build_starts : copy ; id * back ; starts
+  = copy ; id * build ; ends
+
+# lifted(f, back(f)) = go(f, build(f), unbuild(f))
+rule un_build_lifted : copy ; id * back ; lifted
+  = copy ; id * copy ; id * build * unbuild ; go
+
+# go(f, build(f), back(f)) = go(f, lifted(f, back(f)), build(f))
+rule un_build_square : copy ; id * copy ; id * build * back ; go
+  = copy ; id * copy ; id * id * copy ; id * id * back * build ; id * lifted * id ; go
+
+# back(f) = ends(f, build(f))
+rule back_is : back
+  = copy ; id * build ; ends
+
+# go(f, unbuild(f), build(f)) = ends(f, build(f))
+rule un_build : copy ; id * copy ; id * unbuild * build ; go
+  = copy ; id * build ; ends
+
+# go(f, build(f), unbuild(f)) = starts(f, build(f))
+rule build_un : copy ; id * copy ; id * build * unbuild ; go
+  = copy ; id * build ; starts

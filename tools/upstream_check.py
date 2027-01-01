@@ -19,6 +19,7 @@ import argparse
 import functools
 import multiprocessing
 import os
+import re
 import subprocess
 import sys
 import time
@@ -33,6 +34,7 @@ from chyp.parts import ApplyTacticPart, Part, ProofStepPart, RewritePart, Theore
 from chyp.state import module_filename
 
 sys.setrecursionlimit(100_000)
+RULE_NAME = re.compile(r'-?\s*([a-zA-Z_][\.a-zA-Z0-9_]*)')                 # in an input of a tactic, as Chyp reads it: what comes after the name doesn't count
 trees, results = {}, {}
 chyp_parse = parser.parse
 
@@ -189,7 +191,7 @@ def judge(job):
         used = {}
         for p in steps:
             if isinstance(p, (RewritePart, ApplyTacticPart)):
-                names = [a.lstrip('-') for a in p.tactic_args if not a.startswith('+')]
+                names = [m[1] for a in p.tactic_args if (m := RULE_NAME.match(a))]
                 if p.tactic == 'simp' and '+nodefs' not in p.tactic_args:
                     names += [r for r in state.rules if r.endswith('_def')]
                 used.setdefault(p.sequence, set()).update(names)

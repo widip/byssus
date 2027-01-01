@@ -1,0 +1,42 @@
+# Maps between polynomial functors, and machines (N. Niu and D. Spivak, Polynomial Functors, https://arxiv.org/abs/2312.00990, chapters 3 and 4).
+#
+# A map M takes a shape X forward to onward(M, X), and for each place D of that shape it says which place of X it comes from: backward(M, X, D).
+# In the book the places D that are allowed depend on the shape. A wire can't say that, so here backward gives something for every D, and what fits is left to who uses it.
+#
+# A machine is a map from its own states: onward(M, X) is what it shows in the state X, and backward(M, X, D) the next state after the input D.
+# ran(M, Z, L) is the state after all inputs of the list L, from Z. The first input is the last item of L.
+# then.map(M, N) is M behind N: the machine M, seen and used through N. near(M, N) is two machines side by side, where states, inputs and what is shown are couples.
+#
+# A lens (lenses/laws) is such a map, and none of its laws is needed for that. imitate: if H takes the states of M to those of N so that each step agrees, then all runs agree.
+# It is asked at one list of inputs, where it fails if it fails anywhere on the way: imitates(M, Z, H, N, W) asks for the last input of W, in the state that the others led to.
+import polynomials.lists.given
+import lenses.inside.given
+
+# onward(m, x) = value(one.half(m), x)
+def onward = one.half * id ; value
+# backward(m, x, d) = value(other.half(m), couple(x, d))
+def backward = other.half * couple ; value
+# back.then(f, b, c) = composed(pairing(ones, composed(pairing(composed(ones, f), others), c)), b)
+def back.then = ones * ones * id * others * id * id ; id * id * id * id * sw ; id * composed * id * id * id ; id * pairing * id * id ; id * composed * id ; pairing * id ; composed
+# then.map(m, n) = couple(composed(one.half(m), one.half(n)), back.then(one.half(m), other.half(m), other.half(n)))
+def then.map = copy * copy ; id * sw * id ; one.half * one.half * copy * other.half ; composed * one.half * other.half * id ; id * back.then ; couple
+# same.map = couple(as.is, others)
+def same.map = as.is * others ; couple
+# each.half(h, b) = composed(pairing(composed(ones, h), composed(others, h)), b)
+def each.half = ones * others * copy * id ; id * sw * id * id ; composed * composed * id ; pairing * id ; composed
+# near(m, n) = couple(pairing(composed(ones, one.half(m)), composed(others, one.half(n))), pairing(each.half(ones, other.half(m)), each.half(others, other.half(n))))
+def near = ones * others * ones * copy * others * copy ; id * id * sw * sw[2, 1, 0] * id ; id * id * one.half * id * one.half * id * other.half * other.half ; id * sw * sw * sw * id ; composed * composed * each.half * each.half ; pairing * pairing ; couple
+# stepping(m) = composed(composed(ones, pairing(others, ones)), other.half(m))
+def stepping = ones * others * ones * other.half ; id * pairing * id ; composed * id ; composed
+# seen.by(m, x) = composed(pairing(gives(x), as.is), other.half(m))
+def seen.by = sw ; gives * as.is * other.half ; pairing * id ; composed
+# ran(m, z, l) = value(listed(z, stepping(m)), l)
+def ran = sw * id ; id * stepping * id ; listed * id ; value
+# imitates(m, z, h, n, w) = alike(backward(n, value(h, value(listed(z, stepping(m)), rest.in(w))), first.in(w)), value(h, backward(m, value(listed(z, stepping(m)), rest.in(w)), first.in(w))))
+def imitates = copy * copy * copy * id * copy ; sw[1, 4, 0, 2, 6, 3, 5] * id * id ; copy * id * stepping * id * id * id * id * rest.in * copy ; id * sw[1, 4, 3, 2, 0] * id * sw * id * id ; id * id * id * listed * stepping * id * id * id * first.in * copy ; sw[2, 1, 0] * id * sw[2, 1, 0] * id * id * id * id ; id * id * id * value * listed * id * id * rest.in * first.in ; id * id * sw * sw[2, 1, 0] * id * id ; id * value * id * id * id * value * id ; id * id * sw[1, 2, 0] * id * id ; backward * id * backward ; id * value ; alike
+
+# ------------------------------------------------------------ values can be copied and erased
+
+# ------------------------------------------------------------ definitions
+# a.lens(l) = lensing(l)
+def a.lens = lensing
