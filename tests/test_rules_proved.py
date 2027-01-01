@@ -1,0 +1,40 @@
+"""Rules that `compile` and `optimize` read, which a file in `derived/` proves: each says the same there, and what is assumed there is about fixed numbers and copies only."""
+import os
+import re
+
+import pytest
+
+from byssus.check import check_file
+from byssus.kernel.matcher import find_iso
+from byssus.loader import load
+from byssus.specialize import PRELUDE
+
+OVERLAP = ('places_away.1', 'places_away.2', 'places3_away.1', 'places3_away.2', 'places3_away.3', 'places_separate', 'separate_turn', 'places3_separate.1.2',
+           'places3_separate.1.3', 'places3_separate.2.3', 'apart_places', 'apart_same', 'apart_turn')
+CASES = {('x86/memory/overlap', 'x86/memory/derived/overlap'): OVERLAP,
+         ('x86/memory/laws', 'x86/memory/derived/overlap'): ('pointer_apart',),
+         ('x86/flags/choices', 'x86/flags/derived/choices'): ('less_turn', 'below_turn')}
+
+
+def path(name):
+    return os.path.join(PRELUDE, name + '.chyp')
+
+
+@pytest.mark.parametrize('rules, proofs', CASES)
+def test_the_rules_say_the_same(rules, proofs):
+    given, proved = load(path(rules)).state.rules, load(path(proofs)).state.rules
+    with open(path(rules)) as f, open(path(proofs)) as g:
+        here, there = (set(re.findall(rf'(?m)^{word} (\S+)', file.read())) for word, file in (('rule', f), ('rewrite', g)))
+    for name in CASES[rules, proofs]:
+        assert name in here and name in there, name
+        a, b = given[name], proved[name]
+        assert find_iso(a.lhs, b.lhs) and find_iso(a.rhs, b.rhs), name
+
+
+@pytest.mark.parametrize('name', ['machine/derived/numbers/places', *dict.fromkeys(proofs for _, proofs in CASES)])
+def test_the_proofs(name):
+    r = check_file(path(name))
+    assert r.ok and not r.assumed, (r.errors, r.assumed)
+    with open(path(name)) as f:
+        assumed = re.findall(r'(?m)^rule (\S+)', f.read())
+    assert all(n.startswith(('fact.', 'dup_n.', 'drop_n.', 'run_quote.', 'copy_quote.', 'del_quote.')) for n in assumed), assumed

@@ -76,15 +76,15 @@ with proofs for the steps that changed it.
 
 **What is proved, and what is trusted**
 
-The library has 10,795 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 1,122 laws. 106 of these, in `x86/flags`, `x86/arithmetic` and `x86/shift`, do have a proof in
-Chyp, in the folders `derived` there: they stay on trust in their own files so that `optimize` doesn't read the proofs each time. More than half of the proved laws are steps on the way to those 106.
+The library has 11,677 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 1,148 laws. 129 of these, in `x86/flags`, `x86/arithmetic`, `x86/memory` and `x86/shift`, do have a proof in
+Chyp, in the folders `derived` there: they stay on trust in their own files so that `optimize` doesn't read the proofs each time. More than half of the proved laws are steps on the way to those 129.
 
 | Laws | | |
 |---|---|---|
-| Proved in Chyp | 9,673 | 90% |
+| Proved in Chyp | 10,529 | 90% |
 | Follow from other laws, and the proofs are not written in Chyp yet | 11 | 0% |
-| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 434 | 4% |
-| True if every program is a function: its result can be copied and erased | 456 | 4% |
+| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 449 | 4% |
+| True if every program is a function: its result can be copied and erased | 467 | 4% |
 | Only tested | 221 | 2% |
 
 The code of byssus is about 24,000 lines of Python, without empty lines and comments:
