@@ -130,6 +130,28 @@ BOXES = {'when': lambda x, y, z, w: z if x == y else w, 'functions': real(lambda
          'curried': real(curried), 'nat.zero': lambda: point(N, 0), 'nat.next': lambda: Map(N, N, lambda n: n + 1), 'sequence': real(sequence), 'apart.in': apart, 'back.of': real(back),
          'some.of': real(lambda f: point(f.a, 0) if f.a != 0 else None), 'to.empty': real(lambda f: still(0) if f.a == 0 else None), 'left.part': part(0), 'right.part': part(1),
          'this.one': lambda: point(3, 0), 'that.one': lambda: point(3, 2)}
+
+
+def matched(f, g, way):
+    """the map that Cantor and Bernstein's theorem gives, or the map back. Go back from x along g, then f, and so on: if that ends in the set where f starts, take f, and if not, back along g"""
+    if N in (f.a, f.b, g.a, g.b) or not all(isinstance(s, int) for s in (f.a, f.b, g.a, g.b)): raise OutOfReach
+    if (f.a, f.b) != (g.b, g.a): return f           # the theorem says nothing about it
+    there, back = pairs(f.f, g.f, range(f.a), range(f.b), None); return Map(f.a, f.b, there.get) if way else Map(f.b, f.a, back.get)
+
+
+def pairs(f, g, a, b, top):
+    from_f, from_g, there = {f(x): x for x in a}, {g(y): y for y in b}, {}
+    for x in a if top is None else range(top):
+        at, seen = x, set()
+        while at in from_g and at not in seen:
+            seen.add(at); y = from_g[at]
+            if y not in from_f: there[x] = from_g[x]; break
+            at = from_f[y]
+        else: there[x] = f(x)
+    return there, {y: x for x, y in there.items()}
+
+
+BOXES['matching'], BOXES['matching.back'] = real(lambda f, g: matched(f, g, 1)), real(lambda f, g: matched(f, g, 0))
 # a category is a value too
 KIND = {'sets': lambda: SETS, 'limits': lambda k: k, 'category': lambda k: k, 'backwards': lambda k: SUMS if k is SETS else SETS}
 OF_A_KIND = set(SETS) | {'nothing', 'product.set', 'own.value', 'row.of', 'bent'}
@@ -197,14 +219,14 @@ def tried(theory, rule, box=BOXES, times=400):
     return real or True
 
 
-THEORIES = ['core/limits', 'core/fixed_points', 'etcs/axioms', 'etcs/sets', 'etcs/truth', 'etcs/cantor', 'etcs/numbers', 'etcs/induction', 'etcs/adding', 'etcs/subsets', 'etcs/power', 'etcs/commuting', 'etcs/names', 'etcs/images']
+THEORIES = ['core/limits', 'core/fixed_points', 'etcs/axioms', 'etcs/sets', 'etcs/truth', 'etcs/cantor', 'etcs/numbers', 'etcs/induction', 'etcs/adding', 'etcs/subsets', 'etcs/power', 'etcs/commuting', 'etcs/names', 'etcs/images', 'etcs/one_to_one', 'etcs/same_size']
 
 
 @pytest.mark.parametrize('theory', THEORIES)
 def test_all_that_is_assumed_and_said(theory):
     random.seed(theory)
     # granted/function_of_choice speaks of the boxes of other theories too
-    others = {'less', 'factor', 'sigma', 'core', 'mers', 'whole', 'on', 'add', 'mod', 'rise', 'fall', 'product', 'plus', 'power', 'gcd', 'over', 'square'}
+    others = {'less', 'factor', 'sigma', 'core', 'mers', 'whole', 'on', 'add', 'mod', 'rise', 'fall', 'cofactor', 'most', 'minus', 'product', 'plus', 'power', 'gcd', 'over', 'square'}
     rules = [r for r, (a, b) in CASES[theory].equations.items() if r not in CASES[theory].boxes and not r.startswith(('dup.', 'drop.')) and not boxes(a) & others]
     assert len(rules) >= 6
     for r in rules: assert tried(theory, r) is not False, r
@@ -244,3 +266,29 @@ def test_image_of_every_small_map():
                 f = Map(a, b, lambda x: k // b ** x % b); said = value(('image', ('v', 0)), [f], BOXES, known)
                 reached = [f.f(x) for x in range(a)]; yes, no = (value((w,), [], BOXES, known).f(0) for w in ('says.yes', 'says.no'))
                 assert yes != no and said == Map(b, 2, lambda y: yes if y in reached else no)
+
+
+def test_cantor_and_bernstein():
+    """the granted theorem, on every two maps between sets of up to 3 elements, and on one-to-one maps from the numbers to the numbers that miss some, where neither map is the answer"""
+    known = definitions('etcs/one_to_one', set()); laws = CASES['etcs/same_size'].equations; seen = 0
+    maps = [Map(a, b, lambda x, k=k, b=b: k // b ** x % b) for a in range(4) for b in range(4) if b or not a for k in range(b ** a)]
+    for f in maps:
+        for g in maps:
+            if (f.a, f.b) != (g.b, g.a): continue
+            for law in ('match_there', 'match_back'):
+                left, right = (value(side, [f, g], BOXES, known) for side in laws[law]); assert left == right; seen += left is not None
+    assert seen > 500
+    wrong = {**BOXES, 'matching.back': lambda f, g: f}; swap, three = Map(3, 3, lambda x: (x + 1) % 3), still(3)
+    assert value(laws['match_there'][0], [swap, three], wrong, known) != value(laws['match_there'][1], [swap, three], wrong, known)
+    for f, g in ((lambda n: n + 1, lambda n: n + 1), (lambda n: 2 * n, lambda n: 2 * n + 1), (lambda n: 3 * n + 2, lambda n: n + 4)):
+        there, back = pairs(f, g, range(2000), range(2000), 200)
+        assert len(back) == 200 and set(range(40)) <= set(back)         # one to one, and it misses none of the first 40
+
+
+def test_one_to_one_is_right():
+    """met.left(f) = met.right(f) exactly for the maps f that are one to one"""
+    known = definitions('etcs/one_to_one', set()); half = lambda w, f: value((w, ('v', 0)), [f], BOXES, known)
+    for a in range(4):
+        for b in range(1, 4):
+            for k in range(b ** a):
+                f = Map(a, b, lambda x: k // b ** x % b); assert (half('met.left', f) == half('met.right', f)) == (len({f.f(x) for x in range(a)}) == a)

@@ -1,7 +1,7 @@
 """The theories of this library as equations between terms, read from their files: or(X, Y) for the diagram `or`, and the variables X, Y, Z ... in
 the order of the wires. A wire that is copied is a variable that stands twice, and one that is erased does not stand on that side.
 
-CASES['logic/boolean'] has the theories below it that it names (`on`), its axioms (with the known theorems of granted/ that it names), its definitions and its theorems (`goals`), one a line. That values can be copied and
+CASES['relations/basics'] has the theories below it that it names (`on`), its axioms (with the known theorems of granted/ that it names), its definitions and its theorems (`goals`), one a line. That values can be copied and
 erased is left out: the terms have it already. So is what has no terms, such as two outputs."""
 import os
 import re
@@ -30,6 +30,18 @@ def known(text, seen):
                 inside = f.read()
             out += [x for x in known(inside, seen) if x[0] != 'def'] + re.findall(STATED, inside)
     return out
+
+
+def below(text, seen):
+    """the theories whose given.chyp this text imports, itself or through the known theorems that it imports"""
+    out = []
+    for m in re.findall(r'(?m)^import (\S+)', text):
+        if m.endswith('.given'): out.append(m[:-6].replace('.', '/'))
+        elif m.startswith('granted.') and m not in seen:
+            seen.add(m)
+            with open(os.path.join(ROOT, *m.split('.')) + '.chyp') as f:
+                out += below(f.read(), seen)
+    return list(dict.fromkeys(out))
 
 
 class NoTerm(Exception):
@@ -81,13 +93,15 @@ class Theory(dict):
         path = lambda f: os.path.join(ROOT, name, f + '.chyp')
         mine = {}
         for f in 'given', 'says':
-            with open(path(f)) as x:
-                text = x.read()
+            text = ''
+            if os.path.exists(path(f)):                                             # a theory of definitions only has no says.chyp
+                with open(path(f)) as x:
+                    text = x.read()
             mine[f] = known(text, set()) + re.findall(STATED, text)
             if f == 'given':
-                on = [m.replace('.', '/') for m in re.findall(r'(?m)^import (\S+)\.given', text)]
+                on = below(text, set())
                 about = re.findall(r'(?m)\A(?:#.*\n)*', text)[0]
-        state = chyp.parser.parse(f'import {name.replace("/", ".")}.says\n', os.path.join(ROOT, 'all.chyp'))
+        state = chyp.parser.parse(f'import {name.replace("/", ".")}.{"says" if os.path.exists(path("says")) else "given"}\n', os.path.join(ROOT, 'all.chyp'))
         wrong = [e for e in state.errors if 'already defined' not in str(e)]        # two theories may both say what `copy` does
         if wrong:
             raise ValueError(f'{name}: {wrong[0]}')
@@ -132,8 +146,8 @@ class Theories(dict):
         def add(name):
             if name in found and name not in out:
                 with open(os.path.join(ROOT, name, 'given.chyp')) as f:
-                    for m in re.findall(r'(?m)^import (\S+)\.given', f.read()):
-                        add(m.replace('.', '/'))
+                    for m in below(f.read(), set()):
+                        add(m)
                 out[name] = None
         for name in found:
             add(name)

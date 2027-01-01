@@ -1,0 +1,24 @@
+# The kinds of numbers n - j that Chen's count looks at, for a prime j.
+#
+# a is n - j. The pair is listed if j is a prime that doesn't divide n and a has no prime factor below n^(1/8). It is rare if the two smallest prime factors of a are the same, or j is at most n^(1/3). a = 1 is not listed,
+# as factor(1) is 2. What is listed and not rare is a prime or a product of two primes (g), or its two smallest prime factors are at most n^(1/3) (m), or only the smallest is, and then a has three (t).
+# by_kind has a place o for anything else, and kind_all proves that nothing else exists: if a has three prime factors or more, the cube of the smallest is at most a; if four or more, so is that of the second.
+# In middle, listed_pair and rare_pair, one is yes and two is no.
+import primes.smallest_factor.given
+import granted.subtraction
+# middle(n, q) = when(most(cube(q), n), n, one, two)
+def middle = sw ; cube * one * copy * two ; id * sw * id * id ; most * id * id * id ; id * sw * id ; when
+# eight = product(two, product(two, two))
+def eight = two * two * two ; id * product ; product
+# no_small_factor(n, a) = when(most(n, power(factor(a), eight)), power(factor(a), eight), one, two)
+def no_small_factor = eight * id * one * eight * copy * two ; id * id * sw[2, 0, 1] * id * id ; id * id * factor * id * id * factor * id ; sw[1, 2, 0] * id * sw * id ; id * power * id * power * id ; most * id * id * id ; id * sw * id ; when
+# listed_pair(n, j, a) = when(plus(j, a), n, when(factor(j), j, when(gcd(j, n), one, no_small_factor(n, a), two), two), two)
+def listed_pair = one * two * copy * two * two * copy * copy ; id * sw * sw[3, 5, 1, 2, 0, 4] * id ; id * id * id * plus * id * id * copy * copy * id ; id * id * sw * sw[4, 2, 0, 1, 5, 3] * id ; id * id * id * id * factor * id * id * id * copy * no_small_factor ; sw[2, 1, 0] * sw[1, 6, 2, 0, 3, 7, 4, 5] ; id * id * id * id * gcd * id * id * id * id * id ; id * id * sw[1, 2, 0] * sw[2, 0, 1] * sw ; id * id * id * when * id * id * id ; id * id * id * sw[2, 0, 1] * id ; id * id * when * id ; when
+# rare_pair(n, j, a) = when(factor(a), factor(cofactor(a)), one, middle(n, j))
+def rare_pair = one * middle * copy ; id * sw * id ; id * factor * id * cofactor ; sw * sw ; id * id * factor * id ; id * sw * id ; when
+# by_large(n, b, m, t, o) = when(middle(n, factor(b)), one, m, when(cofactor(cofactor(b)), one, t, o))
+def by_large = one * id * one * copy * id * id * id ; id * id * sw * sw * id * id ; id * id * factor * id * id * cofactor * id * id ; id * id * id * sw * id * id * id ; id * middle * id * id * cofactor * id * id ; sw * id * sw * id * id ; id * id * id * when ; when
+# by_kind(n, a, g, m, t, o) = when(cofactor(a), one, g, when(cofactor(cofactor(a)), one, g, when(middle(n, factor(a)), one, by_large(n, cofactor(a), m, t, o), o)))
+def by_kind = one * one * one * copy * copy * copy * id * id * copy ; id * id * id * id * sw * id * id * id * id * id * id * id ; id * id * id * id * cofactor * id * copy * id * id * id * id * id * id ; id * id * id * sw * sw * sw * id * id * id * id * id ; id * id * id * id * id * cofactor * id * id * copy * id * id * id * id * id ; id * id * sw * sw * sw[1, 2, 0] * sw * id * id * id * id ; id * id * id * id * cofactor * id * id * factor * id * id * cofactor * id * id * id * id ; id * sw * sw[3, 1, 0, 2] * id * sw * id * id * id * id * id ; id * id * id * id * id * id * middle * id * by_large * id ; id * id * sw * id * sw[2, 1, 0] * id * id ; id * id * id * id * id * id * when ; sw * id * sw * id * id ; id * id * id * when ; when
+# by_sort(n, j, a, r, g, m, t, o) = when(rare_pair(n, j, a), one, r, by_kind(n, a, g, m, t, o))
+def by_sort = sw * id * id * id * id * id * id ; id * copy * one * copy * id * id * id * id * id ; sw * sw[2, 1, 4, 0, 3] * id * id * id * id ; rare_pair * id * id * by_kind ; when

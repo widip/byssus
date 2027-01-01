@@ -619,3 +619,28 @@ def test_truth_values_of_byssus():
     assert (flip(1), flip(0)) == (0, 1)
     for x in (0, 1, 2, 'a', (1, 0)):
         assert truth(flip(x)) == flip(x) and equal(x, x) == 1 and equal(flip(truth(x)), truth(x)) == 0
+
+
+# ------------------------------------------------------------ examples: tools/collapse_relations.py asks if a false one follows from the laws
+EXAMPLES = {n: r for n, r in load('import tests.examples.clauses\nimport computer.clauses.given\nimport computer.calls.says\n').items() if n.startswith(('always.', 'never.'))
+            and not n.startswith('never.own_')}          # a thing is larger than its parts. This Prolog, like others, makes one that isn't
+
+
+@pytest.mark.parametrize('name', EXAMPLES)
+def test_the_examples_on_real_clauses(name, monkeypatch):
+    known = load('import tests.examples.clauses\nimport computer.clauses.given\nimport computer.calls.says\n')
+    monkeypatch.setitem(globals(), 'RULES', {**RULES, **known})
+    rule = EXAMPLES[name]
+    if name.startswith('always.'):
+        for i in TABLE:
+            for one, other in ((rule.lhs, rule.rhs), (rule.rhs, rule.lhs)):
+                goals, ends = goals_of(one, {})
+                start = [('=', a, i) for a in ends[:len(rule.lhs.inputs())]]
+                at = next(solve(start + goals), None)
+                assert at is not None, name
+                here = [full(e, at, lambda: 'nil') for e in ends]
+                goals, ends = goals_of(other, {})
+                assert next(solve([('=', a, b) for a, b in zip(ends, here)] + goals), None) is not None, (name, here)
+    else:
+        goals, _ = goals_of(rule.lhs, {})
+        assert next(solve(goals), None) is None, name

@@ -1,0 +1,127 @@
+# Examples for the laws about clauses. What begins with always. is true, and what begins with never. is false: each says "there is ...", and there is none.
+# tools/collapse_relations.py takes the true ones as known, and asks if a false one follows. tests/test_computer.py looks for each with the real evaluator.
+import computer.calls.given
+
+# nothing is in the empty list, has a place there, or follows from it
+rule never.in_nil : any * nil ; in = id0
+rule never.at_nil : nil * any ; at ; stop = id0
+rule never.from_nil : nil * any ; prove = id0
+# a thing that is its own first or second part, and the empty list as a pair
+rule never.own_first : any * any ; split * id ; id * pair ; join ; stop = id0
+rule never.own_second : any * any ; id * split ; pair * id ; join ; stop = id0
+rule never.nil_pair : nil ; apart ; stop * stop = id0
+# go in the list (nil), the second of the list (go, nil ...) is go, and the first is nil
+rule never.not_in : go * (nil * nil ; pair) ; in = id0
+rule never.second_first : ((go * (nil * any ; pair) ; pair) * (next * zero ; pair) ; at) * go ; join ; stop = id0
+rule never.first_second : ((go * (nil * any ; pair) ; pair) * zero ; at) * nil ; join ; stop = id0
+# the text of go says nil, the text of (go . go) says (go . nil), the text of a pair says go
+rule never.text_go : (any * (go ; text.thing) ; inst) * nil ; join ; stop = id0
+rule never.text_two : (any * ((go ; text.thing) * (go ; text.thing) ; text.pair) ; inst) * (go * nil ; pair) ; join ; stop = id0
+rule never.text_one : (any * ((go ; text.thing) * (go ; text.thing) ; text.pair) ; inst) * go ; join ; stop = id0
+# the clause go(nil), in front of others, gives go(go)
+rule never.front_other : ((nil ; text.thing) * (nil ; text.thing) * any ; fronted) * (go * go ; pair) ; prove = id0
+rule never.go_nil : go * nil ; join ; stop = id0
+
+# ------------------------------------------------------------ two programs, in front of any others
+# the clause go(nil . nil), which gives nil for nil
+def front = ((nil ; text.thing) * (nil ; text.thing) ; text.pair) * (nil ; text.thing) * id ; fronted
+rule always.front : front * (go * (nil * nil ; pair) ; pair) ; prove = stop
+# the clause go(X . Y), which gives anything for anything, so two things for nil
+def echo = (text.0 * text.1 ; text.pair) * (nil ; text.thing) * id ; fronted
+rule always.echo_nil : echo * (go * (nil * nil ; pair) ; pair) ; prove = stop
+rule always.echo_go : echo * (go * (nil * go ; pair) ; pair) ; prove = stop
+# the clause go(nil . nil) if go(go . go), which gives nothing
+def stuck = ((nil ; text.thing) * (nil ; text.thing) ; text.pair) * ((((go ; text.thing) * ((go ; text.thing) * (go ; text.thing) ; text.pair) ; text.pair) * (nil ; text.thing) ; text.pair)) * id ; fronted
+rule never.stuck : any ; stuck * (go * (nil * nil ; pair) ; pair) ; prove = id0
+
+# ------------------------------------------------------------ one example or more for each relation
+rule always.in_first : go * (go * nil ; pair) ; in = id0
+rule always.in_second : nil * (go * (nil * nil ; pair) ; pair) ; in = id0
+rule never.in_second : zero * (go * (nil * nil ; pair) ; pair) ; in = id0
+def things = go * (nil * zero ; pair) ; pair
+rule always.at_zero : things * zero ; at = go
+rule always.at_next : things * (next * zero ; pair) ; at = nil
+rule always.text_go : things * (go ; text.thing) ; inst = go
+rule always.text_first : things * text.0 ; inst = go
+rule always.text_second : things * text.1 ; inst = nil
+rule always.text_two : things * (text.0 * text.1 ; text.pair) ; inst = go * nil ; pair
+rule always.text_turned : things * (text.1 * (zero ; text.thing) ; text.pair) ; inst = nil * zero ; pair
+rule always.all_none : nil * nil ; all = id0
+rule always.all_one : front * ((go * (nil * nil ; pair) ; pair) * nil ; pair) ; all = stop
+rule never.all_one : nil * ((go * (nil * nil ; pair) ; pair) * nil ; pair) ; all = id0
+rule never.all_two : any ; front * ((go * (nil * nil ; pair) ; pair) * ((go * (go * go ; pair) ; pair) * nil ; pair) ; pair) ; all = id0
+# a clause by itself in a list: go(nil), and go(nil) if go(go)
+def alone = ((go ; text.thing) * (nil ; text.thing) ; text.pair) * (nil ; text.thing) ; text.pair
+rule always.alone : (alone * nil ; pair) * (go * nil ; pair) ; prove = id0
+rule never.alone : (alone * nil ; pair) * (go * go ; pair) ; prove = id0
+rule never.alone_name : (alone * nil ; pair) * (nil * nil ; pair) ; prove = id0
+rule always.second_clause : (nil * (alone * nil ; pair) ; pair) * (go * nil ; pair) ; prove = id0
+def asks = ((go ; text.thing) * (nil ; text.thing) ; text.pair) * (((go ; text.thing) * (go ; text.thing) ; text.pair) * (nil ; text.thing) ; text.pair) ; text.pair
+rule never.asks : (asks * nil ; pair) * (go * nil ; pair) ; prove = id0
+rule always.asks : (asks * ((((go ; text.thing) * (go ; text.thing) ; text.pair) * (nil ; text.thing) ; text.pair) * nil ; pair) ; pair) * (go * nil ; pair) ; prove = id0
+# a pair that is a constant
+rule always.apart : go * nil ; pair ; apart = go * nil
+rule never.apart : (go * nil ; pair ; apart) * (nil * go) ; id * sw * id ; (join ; stop) * (join ; stop) = id0
+
+# ------------------------------------------------------------ what is no number has no place in a list, what is no text says nothing, and what is no list has no goals
+rule never.at_nil_place : any * nil ; at ; stop = id0
+rule never.at_nil_pair : any * (nil * any ; pair) ; at ; stop = id0
+rule never.text_is_nil : any * nil ; inst ; stop = id0
+rule never.text_nil_pair : any * (nil * any ; pair) ; inst ; stop = id0
+rule never.in_nil_too : any * nil ; in = id0
+rule never.at_go : any * go ; at ; stop = id0
+rule never.at_go_pair : any * (go * any ; pair) ; at ; stop = id0
+rule never.text_is_go : any * go ; inst ; stop = id0
+rule never.text_go_pair : any * (go * any ; pair) ; inst ; stop = id0
+rule never.all_go : any * go ; all = id0
+rule never.in_go : any * go ; in = id0
+rule never.at_variable : any * is.variable ; at ; stop = id0
+rule never.at_variable_pair : any * (is.variable * any ; pair) ; at ; stop = id0
+rule never.text_is_variable : any * is.variable ; inst ; stop = id0
+rule never.all_variable : any * is.variable ; all = id0
+rule never.in_variable : any * is.variable ; in = id0
+rule never.at_thing : any * is.thing ; at ; stop = id0
+rule never.at_thing_pair : any * (is.thing * any ; pair) ; at ; stop = id0
+rule never.text_is_thing : any * is.thing ; inst ; stop = id0
+rule never.all_thing : any * is.thing ; all = id0
+rule never.in_thing : any * is.thing ; in = id0
+rule never.at_pair : any * is.pair ; at ; stop = id0
+rule never.at_pair_pair : any * (is.pair * any ; pair) ; at ; stop = id0
+rule never.text_is_pair : any * is.pair ; inst ; stop = id0
+rule never.all_pair : any * is.pair ; all = id0
+rule never.in_pair : any * is.pair ; in = id0
+rule never.at_next : any * next ; at ; stop = id0
+rule never.text_is_next : any * next ; inst ; stop = id0
+rule never.text_next_pair : any * (next * any ; pair) ; inst ; stop = id0
+rule never.all_next : any * next ; all = id0
+rule never.in_next : any * next ; in = id0
+rule never.at_zero_pair : any * (zero * any ; pair) ; at ; stop = id0
+rule never.text_is_zero : any * zero ; inst ; stop = id0
+rule never.text_zero_pair : any * (zero * any ; pair) ; inst ; stop = id0
+rule never.all_zero : any * zero ; all = id0
+rule never.in_zero : any * zero ; in = id0
+# the third of three, a pair of pairs, and the parts of a clause from its instance
+rule always.at_third : go * (nil * (zero * nil ; pair) ; pair) ; pair ; id * (next * (next * zero ; pair) ; pair) ; at = zero
+rule always.text_deep : things * (text.0 * (text.1 * text.0 ; text.pair) ; text.pair) ; inst = go * (nil * go ; pair) ; pair
+
+# ------------------------------------------------------------ these constants are different
+rule never.nil_or_zero : nil * zero ; join ; stop = id0
+rule never.nil_or_next : nil * next ; join ; stop = id0
+rule never.nil_or_is.variable : nil * is.variable ; join ; stop = id0
+rule never.nil_or_is.thing : nil * is.thing ; join ; stop = id0
+rule never.nil_or_is.pair : nil * is.pair ; join ; stop = id0
+rule never.go_or_zero : go * zero ; join ; stop = id0
+rule never.go_or_next : go * next ; join ; stop = id0
+rule never.go_or_is.variable : go * is.variable ; join ; stop = id0
+rule never.go_or_is.thing : go * is.thing ; join ; stop = id0
+rule never.go_or_is.pair : go * is.pair ; join ; stop = id0
+rule never.zero_or_next : zero * next ; join ; stop = id0
+rule never.zero_or_is.variable : zero * is.variable ; join ; stop = id0
+rule never.zero_or_is.thing : zero * is.thing ; join ; stop = id0
+rule never.zero_or_is.pair : zero * is.pair ; join ; stop = id0
+rule never.next_or_is.variable : next * is.variable ; join ; stop = id0
+rule never.next_or_is.thing : next * is.thing ; join ; stop = id0
+rule never.next_or_is.pair : next * is.pair ; join ; stop = id0
+rule never.is.variable_or_is.thing : is.variable * is.thing ; join ; stop = id0
+rule never.is.variable_or_is.pair : is.variable * is.pair ; join ; stop = id0
+rule never.is.thing_or_is.pair : is.thing * is.pair ; join ; stop = id0

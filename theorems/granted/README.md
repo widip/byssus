@@ -41,10 +41,10 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`bertrand`](bertrand.chyp) | Bertrand's postulate | 2 | proved | none | yes |
 | [`bezout`](bezout.chyp) | Bezout's identity | 1 | proved | yes: `numbers/bezout` in `known/` of the proofs download | yes |
 | [`by_cases`](by_cases.chyp) | proof by cases, with Hilbert's epsilon | 15 | proved | none | yes |
+| [`cantor_bernstein`](cantor_bernstein.chyp) | two sets with a one-to-one map each way have the same size (Cantor and Bernstein) | 2 | proved | none | yes |
 | [`chen_lower`](chen_lower.chyp) | a lower bound for Chen's first count, from the linear sieve (Jurkat and Richert; Bombieri and Vinogradov) | 3 | proved | none | none named |
 | [`chen_middle`](chen_middle.chyp) | an upper bound for Chen's second count, from the linear sieve | 1 | proved | none | none named |
 | [`chen_switch`](chen_switch.chyp) | an upper bound for Chen's third count: Chen's switching principle, and the linear sieve | 1 | proved | none | none named |
-| [`chen_weights`](chen_weights.chyp) | Chen's weighted count (Chen, 1973; Nathanson's theorem 10.2) | 1 | proved | none | none named |
 | [`composition`](composition.chyp) | composition of substitutions | 1 | proved | yes: `unification/substitutions`, about 300 steps, in `known/` of the proofs download | yes |
 | [`confluence`](confluence.chyp) | orthogonal higher-order rewrite systems are confluent (Nipkow, 1993; for combinatory reduction systems Klop, 1980) | 1 | proved | none | none named |
 | [`cook_levin`](cook_levin.chyp) | SAT is NP-complete (Cook and Levin) | 2 | proved | none | yes |
@@ -72,14 +72,15 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`truth_tables`](truth_tables.chyp) | completeness of propositional logic (truth tables) | 77 | proved | yes, of all of them, in `known/` of the proofs download, by asking one condition after another | none named |
 | [`wilson`](wilson.chyp) | Wilson's theorem, in both directions | 4 | proved | none | yes |
 
-## No original source is named: it follows from another theorem (18)
+## No original source is named: it follows from another theorem (22)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
 | [`basic_programs`](basic_programs.chyp) | some functions are computable | 4 | proved | none | yes |
 | [`common_divisor`](common_divisor.chyp) | the step of Euclid's algorithm | 2 | proved | none | yes |
 | [`even_or_odd`](even_or_odd.chyp) | every number is even or odd | 1 | proved | none | yes |
-| [`function_of_choice`](function_of_choice.chyp) | a function of a choice is a choice of its values | 35 | proved | none | yes |
+| [`function_of_choice`](function_of_choice.chyp) | a function of a choice is a choice of its values | 38 | proved | none | yes |
+| [`greatest`](greatest.chyp) | the greater of two numbers | 8 | proved | none | yes |
 | [`induction`](induction.chyp) | induction over the numbers 1, 2, 3 ... | 2 | proved | none | yes |
 | [`least_number`](least_number.chyp) | every set of numbers 0, 1, 2 ... that has a member has a least one | 4 | proved | none | yes |
 | [`limited_difference`](limited_difference.chyp) | laws of the difference that stops at 0 | 5 | proved | none | yes |
@@ -90,9 +91,12 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`prime_power`](prime_power.chyp) | a divisor of p^(k + 1) that doesn't divide p^k is p^(k + 1) | 1 | proved | none | yes |
 | [`primorial`](primorial.chyp) | the product of the primes up to n is less than 4^n | 3 | proved | none | yes |
 | [`program_control`](program_control.chyp) | programs with a choice and programs that repeat can be made by a program | 6 | proved | none | yes |
+| [`real_numbers`](real_numbers.chyp) | there are the real numbers, and exp and log on them | 12 | proved | none | yes |
+| [`smallest_factor`](smallest_factor.chyp) | the smallest prime factor | 3 | proved | none | yes |
 | [`square_part`](square_part.chyp) | every number is a square times a number without square factors, in only one way | 3 | proved | none | yes |
+| [`subtraction`](subtraction.chyp) | a difference | 1 | proved | none | yes |
 | [`sums`](sums.chyp) | laws of sums and products | 6 | proved | none | yes |
 | [`totient_bound`](totient_bound.chyp) | totient(n) is less than n, and it is n - 1 only for a prime | 2 | proved | none | yes |
 | [`whole_numbers`](whole_numbers.chyp) | the whole numbers are a ring | 6 | proved | none | yes |
 
-71 files with 416 rules. 13 have a proof of ours, at least in part.
+75 files with 444 rules. 13 have a proof of ours, at least in part.

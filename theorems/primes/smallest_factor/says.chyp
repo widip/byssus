@@ -1,0 +1,109 @@
+import primes.smallest_factor.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.cube : cube ; copy = copy ; cube * cube
+rule drop.cube : cube ; del = del
+
+# cofactor(one) = one
+rule cofactor_one : one ; cofactor
+  = one
+
+# when(x, y, z, most(t, when(x, y, u, w))) = when(x, y, z, most(t, w))
+rule most_under : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; id * id * id * id * when ; id * id * id * most ; when
+  = id * id * sw[2, 0, 1] * id ; id * id * del * id * most ; when
+
+# when(x, y, z, factor(when(x, y, u, w))) = when(x, y, z, factor(w))
+rule factor_under : copy * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * id * when ; id * id * id * factor ; when
+  = id * sw[2, 0, 1] * id ; id * del * id * id * factor ; when
+
+# most(product(x, x), product(most(x, y), most(x, y))) = product(most(x, y), most(x, y))
+rule square_grows : copy * copy ; id * copy * id * id ; product * copy * id * id ; id * id * sw * id ; id * most * most ; id * product ; most
+  = copy * copy ; id * sw * id ; most * most ; product
+
+# most(product(x, x), most(product(most(x, y), most(x, y)), z)) = most(product(most(x, y), most(x, y)), z)
+rule square_passes : copy * copy * id ; id * copy * id * id * id ; product * copy * id * id * id ; id * id * sw * id * id ; id * most * most * id ; id * product * id ; id * most ; most
+  = copy * copy * id ; id * sw * id * id ; most * most * id ; product * id ; most
+
+# when(x, y, z, most(product(when(x, y, u, w), when(x, y, u, w)), v)) = when(x, y, z, most(product(w, w), v))
+rule square_under : copy * copy * id * copy * copy * id ; id * sw[1, 3, 0, 2] * id * sw * id * id ; id * id * id * copy * copy * id * id * id * id * id ; id * id * id * id * sw[1, 3, 4, 0, 2] * id * id * id ; id * id * id * when * when * id ; id * id * id * product * id ; id * id * id * most ; when
+  = id * id * sw * id * id ; id * id * del * id * copy * id ; id * id * id * product * id ; id * id * id * most ; when
+
+# most(cube(x), product(x, y)) = product(x, most(product(x, x), y))
+rule cube_out : copy * id ; cube * product ; most
+  = copy * id ; id * copy * id ; id * product * id ; id * most ; product
+
+# when(x, one, one, x) = x
+rule one_back : one * copy * one ; sw * sw ; when
+  = id
+
+# cofactor(x) = when(x, one, one, cofactor(x))
+rule cofactor_open : cofactor
+  = one * one * copy ; id * sw * id ; id * id * id * cofactor ; sw * id * id ; when
+
+# when(cofactor(x), one, z, w) = when(x, one, z, when(cofactor(x), one, z, w))
+rule cofactor_ask : cofactor * one * id * id ; when
+  = one * copy * one * copy * id ; id * id * sw[2, 1, 0] * id * id ; id * id * id * id * cofactor * id * id ; sw * id * sw * id * id ; id * id * id * when ; when
+
+# when(x, one, x, product(factor(x), cofactor(x))) = x
+rule split_choice : one * copy ; sw * id ; id * id * copy ; id * id * id * copy ; id * id * id * factor * cofactor ; id * id * id * product ; when
+  = id
+
+# when(cofactor(x), one, z, product(factor(x), cofactor(x))) = when(cofactor(x), one, z, x)
+rule split_off : one * copy * id ; sw * id * id ; cofactor * id * copy * id ; id * id * id * sw ; id * id * factor * id * cofactor ; id * id * sw * id ; id * id * id * product ; when
+  = one * copy * id ; sw * sw ; cofactor * id * id * id ; when
+
+# when(cofactor(x), one, z, most(factor(product(factor(x), cofactor(x))), factor(cofactor(x)))) = when(cofactor(x), one, z, factor(cofactor(x)))
+rule least_whole : one * copy * id ; sw * id * id ; cofactor * id * copy * id ; id * id * factor * copy * id ; id * id * id * id * sw ; id * id * id * cofactor * id * cofactor ; id * id * product * id * factor ; id * id * factor * id * id ; id * id * sw * id ; id * id * id * most ; when
+  = one * copy * id ; sw * sw ; cofactor * id * id * cofactor ; id * id * id * factor ; when
+
+# when(cofactor(x), one, z, most(factor(x), factor(cofactor(x)))) = when(cofactor(x), one, z, factor(cofactor(x)))
+rule least_own : one * copy * id ; sw * id * id ; cofactor * id * copy * id ; id * id * id * sw ; id * id * factor * id * cofactor ; id * id * id * id * factor ; id * id * sw * id ; id * id * id * most ; when
+  = one * copy * id ; sw * sw ; cofactor * id * id * cofactor ; id * id * id * factor ; when
+
+# when(a, b, u, when(c, d, v, w)) = when(c, d, when(a, b, u, v), when(a, b, u, w))
+rule swap_ask : id * id * id * when ; when
+  = sw[3, 4, 0, 1, 2] * id * id ; id * id * copy * copy * copy * id * id ; id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * when * when ; when
+
+# when(x, y, z, product(t, when(x, y, u, w))) = when(x, y, z, product(t, w))
+rule product_under : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; id * id * id * id * when ; id * id * id * product ; when
+  = id * id * sw[2, 0, 1] * id ; id * id * del * id * product ; when
+
+# when(cofactor(x), one, u, most(product(factor(x), factor(x)), most(product(factor(cofactor(x)), factor(cofactor(x))), y))) = when(cofactor(x), one, u, most(product(factor(cofactor(x)), factor(cofactor(x))), y))
+rule square_first : one * copy * id * id ; sw * id * id * id ; cofactor * id * copy * id * id ; id * id * factor * copy * id * id ; id * id * id * factor * copy * id * id ; id * id * id * id * id * sw * id ; id * id * product * cofactor * id * cofactor * id ; id * id * id * factor * id * factor * id ; id * id * id * sw * id * id ; id * id * id * id * product * id ; id * id * sw * id * id ; id * id * id * id * most ; id * id * id * most ; when
+  = one * copy * id * id ; sw * id * id * id ; cofactor * id * copy * id * id ; id * id * id * sw * id ; id * id * cofactor * id * cofactor * id ; id * id * factor * id * factor * id ; id * id * sw * id * id ; id * id * id * product * id ; id * id * id * most ; when
+
+# when(cofactor(cofactor(x)), one, v, most(y, most(product(factor(cofactor(x)), factor(cofactor(x))), cofactor(x)))) = when(cofactor(cofactor(x)), one, v, most(y, cofactor(x)))
+rule square_second : one * copy * id * id ; sw * id * id * id ; cofactor * id * copy * id * id ; cofactor * id * cofactor * copy * id * id ; id * id * id * id * sw * id ; id * id * factor * cofactor * id * cofactor * id ; id * id * id * factor * id * id * id ; id * id * product * id * id * id ; id * id * sw * id * id ; id * id * id * most * id ; id * id * id * sw ; id * id * id * most ; when
+  = one * copy * id * id ; sw * sw * id ; cofactor * id * id * cofactor * id ; id * id * id * sw ; cofactor * id * id * most ; when
+
+# when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, most(product(factor(x), factor(x)), cofactor(x)))) = when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, most(product(factor(x), factor(x)), most(product(factor(cofactor(x)), factor(cofactor(x))), cofactor(x)))))
+rule low_first : one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * cofactor * copy * id * id ; id * id * id * cofactor * factor * copy * id * id ; id * id * id * id * id * id * sw * id ; id * id * id * id * id * factor * id * cofactor * id ; sw * sw * id * id * id * id * id ; id * id * id * id * product * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * most * id ; id * id * sw[2, 0, 1] * sw ; id * id * id * when ; when
+  = one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * cofactor * copy * id * id ; id * id * id * cofactor * factor * copy * id * id ; id * id * id * id * id * factor * copy * id * id ; id * id * id * id * product * cofactor * copy * id * id ; id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * factor * cofactor * id * cofactor * id ; id * id * id * id * id * id * factor * id * id * id ; sw * sw * id * id * id * id * id * id ; id * id * id * id * id * product * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * id * id * id * most * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * most * id ; id * id * sw[2, 0, 1] * sw ; id * id * id * when ; when
+
+# when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, most(product(factor(x), factor(x)), most(product(factor(cofactor(x)), factor(cofactor(x))), cofactor(x))))) = when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, most(product(factor(cofactor(x)), factor(cofactor(x))), cofactor(x))))
+rule low_second : one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * cofactor * copy * id * id ; id * id * id * cofactor * factor * copy * id * id ; id * id * id * id * id * factor * copy * id * id ; id * id * id * id * product * cofactor * copy * id * id ; id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * factor * cofactor * id * cofactor * id ; id * id * id * id * id * id * factor * id * id * id ; sw * sw * id * id * id * id * id * id ; id * id * id * id * id * product * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * id * id * id * most * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * most * id ; id * id * sw[2, 0, 1] * sw ; id * id * id * when ; when
+  = one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * cofactor * copy * id * id ; id * id * id * cofactor * cofactor * copy * id * id ; id * id * id * id * id * id * sw * id ; id * id * id * id * factor * cofactor * id * cofactor * id ; id * id * id * id * id * factor * id * id * id ; sw * sw * id * id * id * id * id ; id * id * id * id * product * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * most * id ; id * id * sw[2, 0, 1] * sw ; id * id * id * when ; when
+
+# when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, most(product(factor(x), factor(x)), cofactor(x)))) = when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, cofactor(x)))
+rule square_low : one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * cofactor * copy * id * id ; id * id * id * cofactor * factor * copy * id * id ; id * id * id * id * id * id * sw * id ; id * id * id * id * id * factor * id * cofactor * id ; sw * sw * id * id * id * id * id ; id * id * id * id * product * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * most * id ; id * id * sw[2, 0, 1] * sw ; id * id * id * when ; when
+  = one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * cofactor * id * cofactor * id ; id * id * id * cofactor * id * id * id ; sw * sw[2, 1, 0] * sw ; id * id * id * when ; when
+
+# when(cofactor(x), one, u, when(c, d, v, x)) = when(cofactor(x), one, u, when(c, d, v, product(factor(x), cofactor(x))))
+rule whole_later : sw * id * id * id ; one * id * copy * id * id * id ; sw[2, 0, 1] * sw[1, 2, 3, 0] ; cofactor * id * id * when ; when
+  = one * copy * id * id * id * id ; sw * sw[1, 2, 0] * id * id ; cofactor * id * id * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * factor * id * cofactor * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * product * id ; id * id * id * id * id * sw ; id * id * id * when ; when
+
+# when(a, b, u, when(c, d, v, product(t, when(a, b, u, when(c, d, v, w))))) = when(a, b, u, when(c, d, v, product(t, w)))
+rule product_low : id * id * id * id * id * id * sw ; copy * copy * copy * copy * copy * copy * id * id ; id * sw[1, 3, 5, 0, 7, 2, 9, 4, 6, 8] * id * id * id ; id * id * id * id * id * id * id * id * id * when * id ; id * id * id * id * sw[1, 3, 0, 2] * id * id * id ; id * id * id * id * id * id * when * id ; id * id * id * id * id * id * sw ; id * id * id * id * id * id * product ; id * id * id * when ; when
+  = id * id * id * id * id * id * product ; id * id * id * when ; when
+
+# when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, product(factor(x), most(product(factor(x), factor(x)), cofactor(x))))) = when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, product(factor(x), cofactor(x))))
+rule cube_part : one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * cofactor * copy * id * id ; id * id * id * cofactor * factor * copy * id * id ; id * id * id * id * id * factor * copy * id * id ; id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * factor * id * cofactor * id ; sw * sw * id * id * id * id * id * id ; id * id * id * id * id * product * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * id * id * id * most * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * product * id ; id * id * sw[2, 0, 1] * sw ; id * id * id * when ; when
+  = one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * cofactor * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * cofactor * factor * id * cofactor * id ; sw * sw * sw * id * id ; id * id * id * id * id * product * id ; id * id * sw[2, 0, 1] * sw ; id * id * id * when ; when
+
+# when(cofactor(x), one, u, when(c, d, v, most(t, x))) = when(cofactor(x), one, u, when(c, d, v, most(t, product(factor(x), cofactor(x)))))
+rule most_split : sw * id * id * id * id ; one * id * copy * id * id * id * id ; sw[2, 0, 1] * sw[1, 2, 3, 4, 0] ; cofactor * id * id * id * id * id * most ; id * id * id * when ; when
+  = one * copy * id * id * id * id * id ; sw * sw[1, 2, 0] * id * id * id ; cofactor * id * id * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * id * factor * id * cofactor * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * id * id * product * id * id ; id * id * id * id * id * sw[1, 2, 0] ; id * id * id * id * id * id * most ; id * id * id * when ; when
+
+# when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, most(cube(factor(x)), x))) = when(cofactor(x), one, u, when(cofactor(cofactor(x)), one, v, x))
+rule cube_low : one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * cofactor * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * cofactor * factor * id * id * id ; id * id * id * id * cube * id * id * id ; sw * sw * sw * id * id ; id * id * id * id * id * most * id ; id * id * sw[2, 0, 1] * sw ; id * id * id * when ; when
+  = one * one * copy * id * id ; id * sw * id * id * id ; id * cofactor * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * cofactor * id * id * id ; id * id * id * cofactor * id * id * id ; sw * sw[2, 1, 0] * sw ; id * id * id * when ; when

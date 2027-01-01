@@ -1,0 +1,65 @@
+# Chen's weighted count, proved: twice the first count is the sum of the three others and twice the number of good pairs (weighted).
+#
+# The counts go over j = 2 ... i, for the pairs that primes/chen_kinds lists, and each one starts at 1. count_free counts them all. count_middle counts 1 for each of the two smallest prime factors that is at most n^(1/3),
+# count_triple counts the products of three primes of which only the smallest is, count_rare adds 2 for a rare pair, count_good counts primes and products of two primes. Each pair adds 2 on both sides, so it is an equation.
+# The proof is by induction over i: at(both_sides(n), i) is 1 if it holds up to i. Chen's lemma (Nathanson's theorem 10.2) is an inequality, as he counts more in the second and third place.
+import primes.chen_kinds.given
+# gain_middle(n, j, a, c) = when(listed_pair(n, j, a), one, by_sort(n, j, a, c, c, plus(c, two), plus(c, one), c), c)
+def gain_middle = one * copy * two * copy * one * copy * copy ; id * id * sw[2, 5, 0, 1, 3, 4] * id * id * id ; id * listed_pair * id * id * id * id * id * id * copy ; id * id * id * sw * sw * id * sw ; id * id * id * id * id * id * id * id * copy * id ; id * id * id * id * sw[1, 4, 0, 3, 2] * sw ; id * id * id * id * id * plus * id * id * id * copy ; id * id * id * id * id * sw * sw[1, 2, 0] * id ; id * id * id * id * id * id * id * id * plus * copy ; sw * id * id * id * id * sw * id * id * id ; id * id * by_sort * id ; when
+# gain_triple(n, j, a, c) = when(listed_pair(n, j, a), one, by_sort(n, j, a, c, c, c, plus(c, one), c), c)
+def gain_triple = one * copy * one * copy * copy * copy ; id * id * sw[2, 4, 0, 1, 3] * id * id * id ; id * listed_pair * id * id * id * id * id * copy ; id * id * id * sw * id * id * id * id ; id * id * id * id * id * id * id * id * copy ; id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * sw[1, 3, 0, 2] * id ; id * id * id * id * id * id * id * plus * id * copy ; sw * id * id * id * id * id * sw * id * id ; id * id * by_sort * id ; when
+# gain_rare(n, j, a, c) = when(listed_pair(n, j, a), one, by_sort(n, j, a, plus(c, two), c, c, c, c), c)
+def gain_rare = one * copy * copy * two * copy * copy ; id * id * sw[1, 4, 0, 2, 6, 3, 5] * id ; id * listed_pair * id * id * plus * id * copy ; id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * id * id * id * copy ; sw * id * id * sw * id * id * id * id * id ; id * id * by_sort * id ; when
+# gain_good(n, j, a, c) = when(listed_pair(n, j, a), one, by_sort(n, j, a, c, plus(c, one), c, c, c), c)
+def gain_good = one * copy * copy * one * copy * copy ; id * id * sw[1, 4, 0, 2, 3] * id * sw ; id * listed_pair * id * id * id * id * copy * id ; id * id * id * id * sw[2, 0, 1] * sw ; id * id * id * id * plus * id * id * copy ; id * id * id * id * id * id * id * id * copy ; id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * id * id * id * id * copy ; sw * id * id * id * sw * id * id * id * id ; id * id * by_sort * id ; when
+gen count_free : 2 -> 1
+gen count_middle : 2 -> 1
+gen count_triple : 2 -> 1
+gen count_rare : 2 -> 1
+gen count_good : 2 -> 1
+gen both_sides : 1 -> 1
+gen good_up : 1 -> 1
+# count_free(n, one) = one
+rule count_free_one : id * one ; count_free = one * del
+# count_free(n, plus(i, one)) = when(listed_pair(n, plus(i, one), minus(n, plus(i, one))), one, plus(count_free(n, i), one), count_free(n, i))
+rule count_free_next : id * id * one ; id * plus ; count_free = one * one * one * copy * one * copy ; sw[6, 0, 1, 3, 2, 5, 4] * id ; plus * id * id * id * id * copy * copy ; id * id * id * sw[2, 4, 0, 1, 3] * id ; id * id * id * id * plus * id * copy * copy ; id * sw * id * id * id * id * sw * id ; id * id * id * minus * id * count_free * count_free ; sw * sw * sw * id ; listed_pair * id * plus * id ; when
+# count_middle(n, one) = one
+rule count_middle_one : id * one ; count_middle = one * del
+# count_middle(n, plus(i, one)) = gain_middle(n, plus(i, one), minus(n, plus(i, one)), count_middle(n, i))
+rule count_middle_next : id * id * one ; id * plus ; count_middle = one * copy * one * copy ; sw[1, 4, 0, 3, 2] * id ; id * plus * id * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * id * id * plus * count_middle ; id * id * minus * id ; gain_middle
+# count_triple(n, one) = one
+rule count_triple_one : id * one ; count_triple = one * del
+# count_triple(n, plus(i, one)) = gain_triple(n, plus(i, one), minus(n, plus(i, one)), count_triple(n, i))
+rule count_triple_next : id * id * one ; id * plus ; count_triple = one * copy * one * copy ; sw[1, 4, 0, 3, 2] * id ; id * plus * id * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * id * id * plus * count_triple ; id * id * minus * id ; gain_triple
+# count_rare(n, one) = one
+rule count_rare_one : id * one ; count_rare = one * del
+# count_rare(n, plus(i, one)) = gain_rare(n, plus(i, one), minus(n, plus(i, one)), count_rare(n, i))
+rule count_rare_next : id * id * one ; id * plus ; count_rare = one * copy * one * copy ; sw[1, 4, 0, 3, 2] * id ; id * plus * id * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * id * id * plus * count_rare ; id * id * minus * id ; gain_rare
+# count_good(n, one) = one
+rule count_good_one : id * one ; count_good = one * del
+# count_good(n, plus(i, one)) = gain_good(n, plus(i, one), minus(n, plus(i, one)), count_good(n, i))
+rule count_good_next : id * id * one ; id * plus ; count_good = one * copy * one * copy ; sw[1, 4, 0, 3, 2] * id ; id * plus * id * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * id * id * plus * count_good ; id * id * minus * id ; gain_good
+# at(good_up(n), i) = count_good(n, i)
+rule good_up_is : good_up * id ; at = count_good
+# free_side(n, i) = plus(plus(count_free(n, i), count_free(n, i)), plus(two, one))
+def free_side = copy * copy * two * one ; id * sw * id * id * id ; count_free * count_free * plus ; plus * id ; plus
+# kind_side(n, i) = plus(plus(plus(count_middle(n, i), count_triple(n, i)), count_rare(n, i)), plus(count_good(n, i), count_good(n, i)))
+def kind_side = copy * copy ; id * sw * id ; count_middle * copy * copy ; id * id * sw * id ; id * count_triple * copy * copy ; id * id * id * sw * id ; plus * count_rare * copy * copy ; id * id * id * sw * id ; plus * count_good * count_good ; id * plus ; plus
+# at(both_sides(n), i) = when(free_side(n, i), kind_side(n, i), one, two)
+rule balance_is : both_sides * id ; at = copy * one * copy * two ; id * sw[2, 1, 0] * id * id ; free_side * id * kind_side * id ; id * sw * id ; when
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.count_free : count_free ; copy = copy * copy ; sw[0, 2, 1, 3] ; count_free * count_free
+rule drop.count_free : count_free ; del = del * del
+rule dup.count_middle : count_middle ; copy = copy * copy ; sw[0, 2, 1, 3] ; count_middle * count_middle
+rule drop.count_middle : count_middle ; del = del * del
+rule dup.count_triple : count_triple ; copy = copy * copy ; sw[0, 2, 1, 3] ; count_triple * count_triple
+rule drop.count_triple : count_triple ; del = del * del
+rule dup.count_rare : count_rare ; copy = copy * copy ; sw[0, 2, 1, 3] ; count_rare * count_rare
+rule drop.count_rare : count_rare ; del = del * del
+rule dup.count_good : count_good ; copy = copy * copy ; sw[0, 2, 1, 3] ; count_good * count_good
+rule drop.count_good : count_good ; del = del * del
+rule dup.both_sides : both_sides ; copy = copy ; both_sides * both_sides
+rule drop.both_sides : both_sides ; del = del
+rule dup.good_up : good_up ; copy = copy ; good_up * good_up
+rule drop.good_up : good_up ; del = del

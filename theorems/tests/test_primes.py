@@ -317,10 +317,10 @@ GOLDBACH = {**NUMBERS, 'factor': functools.cache(factor), 'beyond_first': lambda
             'checked_second': lambda n: pair(n)[1], 'checked_end': lambda: 2 * 10 ** 18,
             'thirteen': lambda: 13, 'chen_unit': lambda x: x, 'no_small': lambda x: 39 * x + 2, 'no_small_more': lambda x: 2,
             'one_middle': lambda x: 64 * x - 3, 'one_middle_room': lambda x: 3, 'three_large': lambda x: 13 * x - 5, 'three_large_room': lambda x: 5, 'chen_rest': lambda x: x - 1, 'chen_rest_room': lambda x: 1,
-            'chen_from': lambda: 1, 'chen_prime': lambda n: almost(n)[0], 'chen_first': lambda n: almost(n)[1], 'chen_second': lambda n: max(almost(n)[2], 2), 'chen_one': lambda n: almost(n)[2]}
+            'chen_from': lambda: 1, 'found': lambda m: almost(m // 2 - 1)[0], 'minus': lambda x, y: max(x - y, 1), 'cofactor': lambda x: x // factor(x) if x > 1 else 1}
 
 
-@pytest.mark.parametrize('module', ['granted.goldbach_checked', 'granted.chen_weights', 'granted.chen_lower', 'granted.chen_middle', 'granted.chen_switch', 'primes.chen.says'])
+@pytest.mark.parametrize('module', ['granted.goldbach_checked', 'granted.chen_lower', 'granted.chen_middle', 'granted.chen_switch', 'primes.chen.says'])
 def test_goldbach(module):
     """for the first numbers; that the conjecture holds for all is not known. n + k is the end of the computation in half of the cases with a k"""
     known = rules(module)
@@ -347,7 +347,7 @@ def ladder(n):
 
 
 def chen_counts(n):
-    """Chen's numbers for an even n, as granted/chen_weights has them: pi_2, S(A, P(z)), the sum of S(A_q, P(z)), S(B, P(y))"""
+    """Chen's numbers for an even n, as in Nathanson's theorem 10.2: pi_2, S(A, P(z)), the sum of S(A_q, P(z)), S(B, P(y))"""
     least = list(range(n + 1))
     for p in range(2, math.isqrt(n) + 1):
         if least[p] == p:
@@ -372,6 +372,67 @@ def test_chens_weighted_count(n):
     ways, lone, one, three = chen_counts(n)
     assert ways > lone - one / 2 - three / 2 - 2 * n ** (7 / 8) - n ** (1 / 3)
     assert ways > lone - one / 2 - three / 2 > 0 and three > 0
+
+
+@functools.cache
+def leasts(n):
+    least = list(range(n + 1))
+    for p in range(2, math.isqrt(n) + 1):
+        if least[p] == p:
+            for m in range(p * p, n + 1, p): least[m] = min(least[m], p)
+    return least
+
+
+@functools.cache
+def up_to(n):
+    """for i = 1 ... n, the five counts of primes/chen_count as its words have them: no small factor, one middle prime, three large, rare, good"""
+    least, out = leasts(n), [(1, 1, 1, 1, 1)]
+    for p in range(2, n + 1):
+        free, middle, triple, rare, good = out[-1]
+        f, m = [], n - p
+        while m > 1: f.append(least[m]); m //= least[m]
+        if least[p] == p and p < n and math.gcd(p, n) == 1 and (f or [2])[0] ** 8 >= n:
+            free += 1
+            if not f or f[0] == (f + [2])[1] or p ** 3 <= n: rare += 2
+            elif len(f) < 3: good += 1
+            else: middle += sum(q ** 3 <= n for q in f[:2]); triple += f[1] ** 3 > n
+        out.append((free, middle, triple, rare, good))
+    return out
+
+
+def counted(k): return lambda n, i: up_to(n)[min(i, n) - 1][k]
+
+
+def chen_at(f, i): return counted(4)(f[1], i) if f[0] == 'good' else 1
+
+
+CHEN = {**NUMBERS, 'factor': functools.cache(factor), 'most': max, 'minus': GOLDBACH['minus'], 'cofactor': GOLDBACH['cofactor'], 'at': chen_at, 'both_sides': lambda n: ('sides', n), 'good_up': lambda n: ('good', n),
+        'last': lambda f, v: next((w for w in range(1, f[1]) if chen_at(f, w) == v != chen_at(f, w + 1)), 1), **{'count_' + k: counted(i) for i, k in enumerate(['free', 'middle', 'triple', 'rare', 'good'])}}
+
+
+@pytest.mark.parametrize('module', ['granted.greatest', 'granted.smallest_factor', 'granted.subtraction', 'primes.smallest_factor.says', 'primes.chen_kinds.says', 'primes.chen_count.given', 'primes.chen_count.says',
+                                    'primes.chen_found.says', 'primes.chen_weights.says'])
+def test_chens_count(module):
+    """on real numbers, with n - j and primes j among them"""
+    known, r = rules(module), random.Random(module)
+    for name in tried(module):
+        free = len(known[name].lhs.inputs())
+        for _ in range(60):
+            n = r.choice((r.randrange(2, 12), r.randrange(4, 300)))
+            j = r.choice([p for p in range(2, n + 1) if factor(p) == p])
+            given = r.choice(([n, j, max(n - j, 1)], [j, n], [r.randrange(1, 9) for _ in range(9)], [r.choice((1, 2, n)) for _ in range(9)], [max(n - j, 1), j, n]))
+            given += [r.choice((1, 2, 3, n)) for _ in range(13)]
+            assert holds(known[name], given[:free], CHEN, known), (name, given[:free])
+
+
+@pytest.mark.parametrize('n', [5000, 30030, 65536, 65538, 99998, 200000])
+def test_our_counts_against_chens(n):
+    """what granted/chen_lower, chen_middle and chen_switch say of our counts follows from the sieve's: the first is not smaller, but for N - p = 1, and the two others are not larger"""
+    free, middle, triple, rare, good = up_to(n)[-1]
+    ways, lone, one, three = chen_counts(n)
+    assert free - 1 in (lone, lone - 1) and middle - 1 <= one and triple - 1 <= three and good - 1 <= ways
+    assert rare - 1 <= 4 * n ** (7 / 8) + 2 * n ** (1 / 3) and 2 * free + 3 == middle + triple + rare + 2 * good
+    assert middle > 1 and triple > 1 and good > 1
 
 
 def test_platt():
@@ -587,7 +648,7 @@ def test_a_function_of_a_choice():
     arrows = ('curried_', 'start_', 'end_', 'to_one_', 'pairing_', 'first_of_', 'second_of_', 'equal_part_', 'through_part_')
     module = 'granted.function_of_choice'
     known, r, (box, table) = rules(module), random.Random(module), tables(2)
-    box = {**box, **{k: v for k, v in NUMBERS.items() if k not in box}, 'whole': WHOLE['whole'], 'sigma': sigma, 'with': lambda k, x, y: k(x, y), 'add': lambda x, y: x + y, 'mod': lambda x, y: x % y if y else x, 'rise': lambda k, c, x: k(c, x), 'fall': lambda k, c, x: k(x, c)}
+    box = {**box, **{k: v for k, v in NUMBERS.items() if k not in box}, 'whole': WHOLE['whole'], 'sigma': sigma, 'with': lambda k, x, y: k(x, y), 'add': lambda x, y: x + y, 'mod': lambda x, y: x % y if y else x, 'rise': lambda k, c, x: k(c, x), 'fall': lambda k, c, x: k(x, c), **{k: CHEN[k] for k in ('most', 'minus', 'cofactor')}}
     operations = [lambda x, y: x + y, lambda x, y: x * y, lambda x, y: 2 * x + 3 * y, max]
     for name in tried(module):
         if name.startswith(arrows): continue

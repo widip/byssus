@@ -48,6 +48,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `logic/when` | "if x = y, then", for values, as one box with a question, from the known axioms of "if then else" with a test for equality | 62 |
 | `order/choice` | the larger and the smaller of two values, for any order where every two can be compared. The smaller is the larger one read from above | 189 |
 | `core/functions` | functions as values: constant, one after another, the one that changes nothing, and that a function is known by its values | 59 |
+| `core/fields` | any field, where 1/0 is 0 as in mathlib, and any field with an order | 220 |
 | `core/recursion` | the natural numbers: a program done N times, and induction as one equation. Folds, sums of two numbers and loops are cases of it | 6 |
 | `core/programs` | programs as values: running one, pairs of values, and the texts that both `unification/` and `computability/truths` use, defined once | 10 |
 | `core/pairs` | pairs and their halves | 11 |
@@ -55,7 +56,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `core/orders` | any partial order, and any adjunction between two (Galois connection), which gives another one read from above. In a lattice, the join is the least thing above both | 80 |
 | `core/limits` | any category with a last thing, products and equalizers. Read backwards it has a first thing, sums and coequalizers | 119 |
 | `core/fixed_points` | Lawvere's fixed point theorem: if a table has its diagonal, changed by T, as a row, then T leaves a value as it is | 115 |
-| `etcs/axioms`, `etcs/sets`, `etcs/truth`, `etcs/cantor`, `etcs/numbers`, `etcs/induction`, `etcs/adding`, `etcs/subsets`, `etcs/power`, `etcs/commuting`, `etcs/names`, `etcs/images` | see Sets as maps below | 2,369 |
+| `etcs/axioms`, `etcs/sets`, `etcs/truth`, `etcs/cantor`, `etcs/numbers`, `etcs/induction`, `etcs/adding`, `etcs/subsets`, `etcs/power`, `etcs/commuting`, `etcs/names`, `etcs/images`, `etcs/one_to_one`, `etcs/same_size` | see Sets as maps below | 2,836 |
 | `order/absorption` | in a lattice, X and X is X, from the two absorption laws alone | 8 |
 | `algebra/groups`, `algebra/squares`, `algebra/bands`, `algebra/eckmann_hilton` | groups from fewer axioms, and three classic theorems about one or two operations | 84 |
 | `relations/basics` | relations, from Tarski's axioms | 106 |
@@ -147,7 +148,13 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `primes/goldbach` | Goldbach's conjecture as far as it goes without assuming it: if three primes add up to an even number, two of them add up to 2 less (Euler, 1742); and for two primes with sum 2 (m + 1), the totients add up to 2 m | 236 |
 | `primes/ternary` | the ternary Goldbach theorem, every odd number above 5 is the sum of three primes, from the parts of its proof: large numbers (Helfgott, given Platt's check), Platt's check of zeros, a ladder of primes, and two primes up to 4 * 10^18. The conjecture about two primes is not used | 60 |
 | `primes/sums_of_primes` | from it: every even number from 10 on is the sum of four primes, and every even number from 4 on is the sum of the totients of three primes; and what the computation up to 4 * 10^18 and Chen's theorem give | 70 |
-| `primes/chen` | Chen's theorem, every large enough even number is a prime and a product of at most two primes, from its parts: his weighted count, and three bounds from the linear sieve | 169 |
+| `primes/smallest_factor` | the smallest prime factor: if three primes or more make up x, the cube of the smallest is at most x | 165 |
+| `primes/chen_kinds` | for a prime j, the kinds of numbers n - j in Chen's count, and that there are no others | 332 |
+| `primes/chen_count` | Chen's weighted count as an equation, by induction: twice the numbers without small prime factors are those with a middle prime, three large ones, and the rare ones, and twice the good ones | 133 |
+| `primes/chen_found` | if the first count is large enough, a prime and a product of at most two primes with sum n, by name | 370 |
+| `primes/chen_weights` | the same for 2 x, in the form that Chen's theorem needs | 16 |
+| `primes/logarithms` | the logarithm of the product of the primes up to n, and that it is at most n log 4 (Chebyshev) | 7 |
+| `primes/chen` | Chen's theorem, every large enough even number is a prime and a product of at most two primes: his weighted count, which is proved here, and three bounds from the linear sieve | 169 |
 | `primes/goldbach_follows` | Goldbach's conjecture from the computation up to 4 * 10^18 and from the part above it, which is **only believed**; and what follows: each number above 5 is the sum of three primes, and each even number is the sum of two totients of primes | 54 |
 | `primes/goldbach_back` | the other direction (Euler, 1742): from three primes with an even sum, two primes with 2 less. So Goldbach's conjecture says the same as: every even number above 4 is the sum of three primes | 17 |
 | `primes/three_primes` | every number above 5 is the sum of three primes. The odd half is the ternary theorem; the even half rests on Goldbach's conjecture, **only believed** above 4 * 10^18 | 52 |
@@ -162,6 +169,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `lenses/pairs` | the two halves of a pair are lenses, and they are apart | 37 |
 | `numbers/sizes` | numbers cut to N bits, for any N, with a sign and without. Two's complement is a definition here, and its laws are theorems about remainders | 127 |
 | `numbers/division` | three laws about remainders, from known theorems about whole numbers | 23 |
+| `numbers/reals` | the real numbers, with fractions, exp and log. That they exist is granted, and their laws as a field come from `core/fields` | 180 |
 | `numbers/digits` | the rule from school: a number and the sum of its digits leave the same rest divided by 3 or 9. For any number of digits, in any base b, and any d that divides b - 1 | 119 |
 | `numbers/cuts` | 175 rules of byssus about numbers cut to 8, 16, 32 and 64 bits, from `numbers/sizes` and four laws about "and" of bits, from which "or" and "exclusive or" are defined | 531 |
 | `lenses/processor` | memory, registers and arrays of byssus are lenses: 50 of its rules follow | 173 |
@@ -211,11 +219,11 @@ Four theories say themselves what they assume, because they are about axioms: `l
 - Cantor's theorem (`etcs/cantor`): no table of yes and no with a row for each element of A has every row. It is `core/fixed_points` with "exchange yes and no", which leaves neither as it is.
 - Peano's axioms (`etcs/numbers`, `etcs/induction`), and for sums (`etcs/adding`, `etcs/commuting`) a + b = b + a and (a + b) + c = a + (b + c).
 - A subset for each map to {yes, no}, and extensionality for them (`etcs/subsets`). Every map has a name in the set of maps, the name tells the map (`etcs/power`), and every element of that set is a name (`etcs/names`).
-
 - Every one-to-one map is a subset (`etcs/images`): for a map f from a set with an element, `image(f)` is a map to {yes, no} that says yes for the elements that f reaches, and for no others.
-  If f is one to one, each of them comes from one element only. This needs the axiom of choice.
+  This needs the axiom of choice. What "one to one" means is an equation between two parts of f (`etcs/one_to_one`), and if it holds, f and then back changes nothing, so each element of the image comes from one element.
+- Two sets with a one-to-one map each way have the same size (`etcs/same_size`): Cantor and Bernstein's theorem is granted (`granted/cantor_bernstein`), not proved here.
 
-Not proved: the Cantor-Bernstein theorem. For the empty set the image isn't stated. An equation can't say that two values differ, so "yes is not no" is
+For a map from the empty set the image isn't stated. An equation can't say that two values differ, so "yes is not no" is
 "if they were, all values would be one", and a world with one value satisfies the axioms. `tests/test_etcs.py` tries every law on finite sets and on sequences, and finds 8 wrong boxes and a law that was false at first.
 
 ## Unification
@@ -519,7 +527,7 @@ definition with the program that byssus runs, on random terms.
 | `granted/limited_difference`: laws of the difference that stops at 0 | what is left of a bound (`computer/traces`) |
 | `granted/by_cases`: the excluded middle, with Hilbert's epsilon | a law about traces holds for what is no trace too (`computer/traces`) |
 | `granted/inductive_semirings` (Ésik and Kuich, 2004) | sums over all ways, for tables of weights (`weights/flows`), so Erdos problem 1196 too |
-| `granted/function_of_choice`: f of "if P then x else y" is "if P then f(x) else f(y)" | 17 laws, one for each box, that `numbers/`, `primes/` and `weights/flows` assumed, 16 about arrows for `core/limits` and `etcs/`, 2 for `add` and `mod`, and 2 for `order/choice` |
+| `granted/function_of_choice`: f of "if P then x else y" is "if P then f(x) else f(y)" | 17 laws, one for each box, that `numbers/`, `primes/` and `weights/flows` assumed, 16 about arrows for `core/limits` and `etcs/`, 2 for `add` and `mod`, 2 for `order/choice`, and 3 for Chen's count |
 | `granted/mangoldt_sum`, `granted/invariant_weight`, `granted/weight_size` (Alexeev and others, 2026) | Erdos problem 1196 (`primes/primitive_sets`) |
 
 The others are there to make proofs shorter:
@@ -564,7 +572,10 @@ doesn't say that a program of ours is right: that link still has to be proved.
 
 Write `given.chyp` and `says.chyp`, find the proof in any way, and run `check.py`. `tools/from_twee.py` asks the prover Twee for the proof of
 one theorem of `says.chyp` and prints it, with `python tools/from_twee.py TWEE sets/pairs every_first`. It is told the rules that you name behind that, or all. `tools/collapse.py` asks Twee whether all
-values are equal by what a theory assumes: run it on every new theory. It can find a contradiction, and can't show that there is none. The tests and this tool read the laws from the Chyp files, as terms (`tools/theories.py`),
+values are equal by what a theory assumes: run it on every new theory. It can find a contradiction, and can't show that there is none.
+`tools/collapse_relations.py` asks the same with the laws about relations too, as first-order logic, and also whether two constants are equal, or a relation holds of everything. And it asks whether an example follows that
+is false in the world that we mean (`tests/examples/`): most wrong laws contradict nothing, but they give a wrong example. So write examples for a new theory, true and false ones. `tools/small_worlds.py` looks for a world with a few
+things of each kind where all laws of a theory are true. That does show that there is no contradiction. `tools/endless.py` says for which theories this can't be, as each world has endlessly many things. The tests and `collapse.py` read the laws from the Chyp files, as terms (`tools/theories.py`),
 so what the tests try on real numbers, sets and programs is what Chyp was given. `tools/split.py` makes a theory out of one file with everything in it,
 `tools/shorten.py` shortens a proof of which most steps only copy and reorder,
 and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two sides differ in the order of the copies of some wires, it goes through a diagram with marked copies:
@@ -572,7 +583,7 @@ and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two side
 
 ## What is missing
 
-- **Size.** 193 theories and 4,547 theorems, with 18,399 steps and 71 granted theorems. mathlib's page says 301,380 theorems.
+- **Size.** 203 theories and 4,962 theorems, with 20,289 steps and 75 granted theorems. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.
