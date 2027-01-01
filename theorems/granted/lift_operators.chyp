@@ -1,0 +1,89 @@
+# Theorem: comparison operators between the lifts at two twists (in Theorem C of the proof of the Riemann hypothesis)
+# Says: for each single lift and each twist there is an operator on the forms that takes lifts to forms orthogonal to the false lifts. It keeps integral forms integral at every prime that is prime to the twist. Without a twist it stretches sizes by at most exp c, c the far cost.
+#   Between the lift and its adjoint it is one positive operator, the same for all twists, times a ratio of Hecke values. At a regular family of twists there is an operator that makes the projection to the lifts of such a form integral.
+#   An operator that keeps a lattice has whole eigenvalues, and a projected operator has eigenvalues no larger than what it stretches.
+# Here: compared(D, T, J) is the operator for the lift J followed by the projection to the lifts, and clearing(D, T, J) the one that clears denominators. keeps.apart(D, T, J, A) says that A is the projection of an operator that takes integral lifts to integral forms, and lifts to
+#   forms orthogonal to the false lifts. clears.projection(D, T, J, A) says that A after the projection takes integral forms of this kind to integral lifts, and keeps.whole(A) that A takes integral lifts to integral lifts. stretches(D, T, J, A, C) says that A is the projection of an operator
+#   that takes lifts to forms of this kind and multiplies all sizes by at most exp C. lift.gram(D, T, J) is the Gram determinant of the lift, pulled(D, T, J) the operator between the lift and its adjoint, middle(D, J) the positive one and twist.values(D, T, J) the ratio of Hecke values.
+# Source: L. Alpoge with Claude, 20 November 2026, https://alpo.ge/remark.pdf, as condensed in lsernau/grh-lean
+# Formal: Lean 4, github.com/leanprover-community/riemann-hypothesis (main, 21 December 2026): the fields of New.Data.IsComparisonOperator and New.Data.isComparisonOperator_comparisonOp, normDet_sq_mul_det_compression, normSqAt_starProjection_range_goodLift_le and New.DescentPair.exists_smul_mem_integralForms_maximal, OneLift/LiftVolumeHeight.lean; New.Data.ClearsProjection, Determinant/Twist/FitTwists.lean
+# Original: not read
+# Checked: each rule was written as a theorem in Lean and proved there, in BridgeOperators.lean, which is not in this repository, with only the usual axioms of Lean, and without the three lemmas that Chyp now proves from it. We read the wording across by eye: Lean does not see the Chyp file. The Lean proof came as the project's published build, not rebuilt from source, and no referee's report on it is known to us.
+# Kind: proved
+import granted.comparison_operators
+import granted.cleared_families
+import granted.operators
+
+gen compared : 3 -> 1
+gen clearing : 3 -> 1
+gen keeps.apart : 4 -> 1
+gen clears.projection : 4 -> 1
+gen keeps.whole : 1 -> 1
+gen stretches : 5 -> 1
+gen lift.gram : 3 -> 1
+gen pulled : 3 -> 1
+gen middle : 2 -> 1
+gen twist.values : 3 -> 1
+
+# ------------------------------------------------------------ what the names of granted/comparison_operators mean
+# twisted.det(D, T, J) = operator.det(compared(D, T, J))
+rule twisted_means : twisted.det = compared ; operator.det
+# plain.det(D, J) = operator.det(compared(D, plain(D), J))
+rule plain_means : plain.det = copy * id ; id * plain * id ; compared ; operator.det
+# clear.det(D, T, J) = operator.det(clearing(D, T, J))
+rule clear_means : clear.det = clearing ; operator.det
+# lift.ratio(D, T, J) = each.times(lift.gram(D, plain(D), J), each.inverse(lift.gram(D, T, J)))
+rule ratio_means : lift.ratio = copy * id * copy ; id * id * sw * id ; id * copy * id * id * id ; id * id * sw * id * id ; id * plain * id * lift.gram ; lift.gram * each.inverse ; each.times
+# value.ratio(D, T, J) = each.inverse(twist.values(D, T, J))
+rule value_means : value.ratio = twist.values ; each.inverse
+# ------------------------------------------------------------ integral at the primes
+# or(allowed(D, T), keeps.apart(D, T, J, compared(D, T, J))) = keeps.apart(D, T, J, compared(D, T, J))
+rule compared_keeps : copy * copy * copy ; id * sw * id * id * id ; allowed * copy * copy * id * id ; id * id * sw[1, 3, 0, 2] * id ; id * id * id * id * compared ; id * keeps.apart ; or = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * id * id * compared ; keeps.apart
+# or(regular(D, T), clears.projection(D, T, J, clearing(D, T, J))) = clears.projection(D, T, J, clearing(D, T, J))
+rule clearing_works : copy * copy * copy ; id * sw * id * id * id ; regular * copy * copy * id * id ; id * id * sw[1, 3, 0, 2] * id ; id * id * id * id * clearing ; id * clears.projection ; or = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * id * id * clearing ; clears.projection
+# or(and(clears.projection(D, T, J, A), keeps.apart(D, T, J, B)), keeps.whole(follow(A, B))) = keeps.whole(follow(A, B))
+rule follow_keeps : copy * copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * sw * id ; clears.projection * keeps.apart * follow ; and * keeps.whole ; or = del * del * del * follow ; keeps.whole
+# or(keeps.whole(A), eigen.whole(A)) = eigen.whole(A)
+rule keeps_eigen : copy ; keeps.whole * eigen.whole ; or = eigen.whole
+# ------------------------------------------------------------ sizes without a twist
+# stretches(D, plain(D), J, compared(D, plain(D), J), far.cost(D)) = all
+rule compared_stretches : copy * copy ; id * copy * id * id ; id * plain * copy * id * id ; id * id * id * sw * id ; id * id * id * id * copy * id ; id * id * id * id * plain * far.cost * id ; id * id * sw * id * sw ; id * id * id * compared * id ; stretches = all * del * del
+# or(stretches(D, T, J, A, C), eigen.within(A, C)) = eigen.within(A, C)
+rule stretches_eigen : id * id * id * copy * copy ; id * id * id * id * sw * id ; stretches * eigen.within ; or = del * del * del * eigen.within
+# or(eigen.within(compared(D, plain(D), J), C), multiplier.within(operator.det(compared(D, plain(D), J)), real.times(how.many(basis(D)), C))) = multiplier.within(operator.det(compared(D, plain(D), J)), real.times(how.many(basis(D)), C))
+rule eigen_multiplier : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw * id * id * id ; id * plain * id * copy * id * id * id ; id * id * id * id * sw * id * id ; compared * id * id * copy * id * id ; id * sw * id * sw * id ; eigen.within * id * plain * id * basis * id ; id * compared * how.many * id ; id * operator.det * real.times ; id * multiplier.within ; or = copy * id * id ; id * copy * id * id ; id * id * sw * id ; id * plain * id * basis * id ; compared * how.many * id ; operator.det * real.times ; multiplier.within
+# ------------------------------------------------------------ the ratio
+# each.times(lift.gram(D, T, J), operator.det(compared(D, T, J))) = operator.det(pulled(D, T, J))
+rule gram_compared : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; lift.gram * compared ; id * operator.det ; each.times = pulled ; operator.det
+# pulled(D, T, J) = scaled(twist.values(D, T, J), middle(D, J))
+rule pulled_scaled : pulled = copy * id * copy ; id * sw[1, 2, 0] * id ; twist.values * middle ; scaled
+# operator.det(scaled(F, middle(D, J))) = each.times(each.power(F, how.many(basis(D))), operator.det(middle(D, J)))
+rule det_scaled : id * middle ; scaled ; operator.det = id * copy * id ; id * basis * middle ; id * how.many * operator.det ; each.power * id ; each.times
+# twist.values(D, plain(D), J) = each.one
+rule values_plain : copy * id ; id * plain * id ; twist.values = each.one * del * del
+# each.times(operator.det(compared(D, T, J)), each.inverse(operator.det(compared(D, T, J)))) = each.one
+rule compared_unit : copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; compared * compared ; operator.det * operator.det ; id * each.inverse ; each.times = each.one * del * del * del
+# each.times(operator.det(middle(D, J)), each.inverse(operator.det(middle(D, J)))) = each.one
+rule middle_unit : copy * copy ; id * sw * id ; middle * middle ; operator.det * operator.det ; id * each.inverse ; each.times = each.one * del * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.compared : compared ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; compared * compared
+rule drop.compared : compared ; del = del * del * del
+rule dup.clearing : clearing ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; clearing * clearing
+rule drop.clearing : clearing ; del = del * del * del
+rule dup.keeps.apart : keeps.apart ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; keeps.apart * keeps.apart
+rule drop.keeps.apart : keeps.apart ; del = del * del * del * del
+rule dup.clears.projection : clears.projection ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; clears.projection * clears.projection
+rule drop.clears.projection : clears.projection ; del = del * del * del * del
+rule dup.keeps.whole : keeps.whole ; copy = copy ; keeps.whole * keeps.whole
+rule drop.keeps.whole : keeps.whole ; del = del
+rule dup.stretches : stretches ; copy = copy * copy * copy * copy * copy ; sw[0, 2, 4, 6, 8, 1, 3, 5, 7, 9] ; stretches * stretches
+rule drop.stretches : stretches ; del = del * del * del * del * del
+rule dup.lift.gram : lift.gram ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; lift.gram * lift.gram
+rule drop.lift.gram : lift.gram ; del = del * del * del
+rule dup.pulled : pulled ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; pulled * pulled
+rule drop.pulled : pulled ; del = del * del * del
+rule dup.middle : middle ; copy = copy * copy ; sw[0, 2, 1, 3] ; middle * middle
+rule drop.middle : middle ; del = del * del
+rule dup.twist.values : twist.values ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; twist.values * twist.values
+rule drop.twist.values : twist.values ; del = del * del * del

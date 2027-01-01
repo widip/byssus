@@ -22,7 +22,9 @@ import collapse_relations
 import small_worlds
 
 HERE = os.path.join(collapse_relations.ROOT, 'lean')
-NOT_YET = {'primes/primitive_sets'}     # tables of weights
+NOT_YET = {'primes/primitive_sets',     # tables of weights
+           'numbers/greater', 'numbers/compared',       # these assume no law of their own, only the real numbers, which are checked in numbers/reals
+           'numbers/estimates', 'numbers/heights'}      # for zeros/, where truth values and families of numbers are wires too: boxes that have no meaning in lean/boxes.txt
 BELIEVED = {'Goldbach': "Goldbach's conjecture", 'GoldbachChecked': 'the check of Goldbach up to 4 * 10^18', 'Ladder': 'the check of the gaps between primes up to 10^27',
             'TernaryLarge': 'the theorem on three primes above 10^27', 'Chen': "Chen's three sieves"}
 OPTIONS = ''.join(f'set_option linter.{x} false\n' for x in ('unusedVariables', 'style.nameCheck', 'all')) + 'set_option maxRecDepth 100000\n'

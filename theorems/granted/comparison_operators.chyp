@@ -1,0 +1,59 @@
+# Theorem: what clears the denominators of the lifts (in Theorem C of the proof of the Riemann hypothesis)
+# Says: for each single lift, at a regular family of twists there are numbers, not 0 anywhere, that clear denominators at the primes, and their inverses have sizes that add up to at most d times the near cost. H bounds the heights for all lifts if it bounds that of the worst one. A basis has d members.
+# Here: lift.ratio(D, T, J) is the ratio of the Gram determinants of the lift J at the trivial twist and at T, twisted.det(D, T, J) and plain.det(D, J) are determinants of comparison operators, value.ratio(D, T, J) is the inverse ratio of Hecke values, and clear.det(D, T, J) and defect(D, T, J) are the numbers that clear denominators and
+#   their sizes. What these are is said in granted/lift_operators. lift.within(D, T, H) says that H bounds the heights for all lifts: worst.lift(D, T, H) is a lift that costs more than h, if there is one. far.cost(D) is 3 f m b log^2 b, near.cost(D) is r times the budget for denominators, and basis(D) has d members.
+# Source: L. Alpoge with Claude, 20 November 2026, https://alpo.ge/remark.pdf, as condensed in lsernau/grh-lean
+# Formal: Lean 4, github.com/leanprover-community/riemann-hypothesis (main, 21 December 2026): New.Data.HasDenominatorsLe and IsRegularFamily.exists_denominator_bound, Determinant/Twist/FitTwists.lean
+# Original: not read
+# Checked: each rule was written as a theorem in Lean and proved there, in BridgeLift.lean, which is not in this repository, with only the usual axioms of Lean, and without the comparison lemma. We read the wording across by eye: Lean does not see the Chyp file. The Lean proof came as the project's published build, not rebuilt from source, and no referee's report on it is known to us.
+# Kind: proved
+import granted.admissible_data
+import granted.twist_gluing
+import granted.number_sizes
+
+gen lift.within : 3 -> 1
+gen worst.lift : 3 -> 1
+gen lift.ratio : 3 -> 1
+gen twisted.det : 3 -> 1
+gen plain.det : 2 -> 1
+gen value.ratio : 3 -> 1
+gen clear.det : 3 -> 1
+gen defect : 3 -> 1
+gen far.cost : 1 -> 1
+gen near.cost : 1 -> 1
+gen basis : 1 -> 1
+
+# or(height.within(lift.ratio(D, T, worst.lift(D, T, H)), H), lift.within(D, T, H)) = lift.within(D, T, H)
+rule lift_from_each : copy * copy * copy ; id * sw * sw * id ; id * id * copy * id * copy * copy ; id * id * id * sw[2, 1, 4, 0, 3] * id ; id * id * worst.lift * id * lift.within ; lift.ratio * id * id ; height.within * id ; or = lift.within
+# or(regular(D, T), sum.within(defect(D, T, J), near.cost(D))) = sum.within(defect(D, T, J), near.cost(D))
+rule defect_sum : copy * copy * id ; id * sw * id * id ; regular * copy * id * id ; id * id * sw[1, 2, 0] ; id * defect * near.cost ; id * sum.within ; or = copy * id * id ; id * sw[1, 2, 0] ; defect * near.cost ; sum.within
+# or(regular(D, T), nowhere.zero(clear.det(D, T, J))) = nowhere.zero(clear.det(D, T, J))
+rule clear_nowhere_zero : copy * copy * id ; id * sw * id * id ; regular * clear.det ; id * nowhere.zero ; or = clear.det ; nowhere.zero
+# or(regular(D, T), local.within(each.inverse(clear.det(D, T, J)), prime.multiple(how.many(basis(D)), defect(D, T, J)))) = local.within(each.inverse(clear.det(D, T, J)), prime.multiple(how.many(basis(D)), defect(D, T, J)))
+rule clear_cost : copy * copy * copy ; id * sw * id * id * id ; regular * copy * copy * id * id ; id * id * sw[1, 3, 0, 2] * id ; id * clear.det * copy * id * id ; id * each.inverse * basis * defect ; id * id * how.many * id ; id * id * prime.multiple ; id * local.within ; or = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; clear.det * copy * id * id ; each.inverse * basis * defect ; id * how.many * id ; id * prime.multiple ; local.within
+# how.many(basis(D)) = dim(D)
+rule basis_count : basis ; how.many = dim
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.lift.within : lift.within ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; lift.within * lift.within
+rule drop.lift.within : lift.within ; del = del * del * del
+rule dup.worst.lift : worst.lift ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; worst.lift * worst.lift
+rule drop.worst.lift : worst.lift ; del = del * del * del
+rule dup.lift.ratio : lift.ratio ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; lift.ratio * lift.ratio
+rule drop.lift.ratio : lift.ratio ; del = del * del * del
+rule dup.twisted.det : twisted.det ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; twisted.det * twisted.det
+rule drop.twisted.det : twisted.det ; del = del * del * del
+rule dup.plain.det : plain.det ; copy = copy * copy ; sw[0, 2, 1, 3] ; plain.det * plain.det
+rule drop.plain.det : plain.det ; del = del * del
+rule dup.value.ratio : value.ratio ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; value.ratio * value.ratio
+rule drop.value.ratio : value.ratio ; del = del * del * del
+rule dup.clear.det : clear.det ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; clear.det * clear.det
+rule drop.clear.det : clear.det ; del = del * del * del
+rule dup.defect : defect ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; defect * defect
+rule drop.defect : defect ; del = del * del * del
+rule dup.far.cost : far.cost ; copy = copy ; far.cost * far.cost
+rule drop.far.cost : far.cost ; del = del
+rule dup.near.cost : near.cost ; copy = copy ; near.cost * near.cost
+rule drop.near.cost : near.cost ; del = del
+rule dup.basis : basis ; copy = copy ; basis * basis
+rule drop.basis : basis ; del = del

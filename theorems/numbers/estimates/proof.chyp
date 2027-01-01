@@ -1,0 +1,98 @@
+import numbers.estimates.given
+import numbers.compared.says
+import logic.boolean.says
+
+rewrite dup.double : double ; copy
+  = copy ; real.add ; copy by double_def
+  = copy ; copy * copy ; id * sw * id ; real.add * real.add by dup.real.add
+  = copy ; id * copy ; id * id * copy ; id * sw * id ; real.add * real.add by simp(+nodefs, copy_assoc)
+  = copy ; id * copy ; real.add * copy ; id * real.add by copy_swap
+  = copy ; copy * copy ; real.add * real.add by simp(+nodefs, copy_assoc)
+  = copy ; id * copy ; double * real.add by -double_def
+  = copy ; double * double by -double_def
+rewrite drop.double : double ; del
+  = del by simp(+nodefs, +nobound, double_def, drop.real.add, copy_assoc, copy_del_l, copy_del_r)
+
+# upto(x, x) = all
+rewrite upto_self : copy ; upto
+  = copy ; upto ; copy ; or by -or_same
+  = copy ; id * copy ; id * id * copy ; id * sw * id ; upto * upto ; or by simp(+nodefs, dup.upto, copy_assoc)
+  = copy ; id * copy ; upto * copy ; id * upto ; or by copy_swap
+  = copy ; id * copy ; upto * copy ; id * sw ; id * upto ; or by copy_comm
+  = copy ; id * copy ; id * sw ; id * copy * id ; upto * upto ; or by copy_swap
+  = copy ; copy * copy ; id * sw[1, 2, 0] ; upto * upto ; or by simp(+nodefs, copy_assoc)
+  = all * copy ; id * del * del by upto_any
+  = all * del by simp(+nodefs, copy_del_l)
+
+# upto(x, double(x)) = upto(real.zero, x)
+rewrite upto_grow.1 : copy ; id * double ; upto
+  = copy ; id * copy ; id * real.add ; upto by double_def
+  = real.zero * copy ; sw * id ; real.add * copy ; id * real.add ; upto by -real.add_none
+  = real.zero * copy ; real.add * copy ; id * real.add ; upto by real.add_turn
+  = real.zero * copy ; real.add * copy ; id * sw ; id * real.add ; upto by copy_comm
+  = real.zero * copy ; id * copy * id ; id * id * sw ; real.add * real.add ; upto by simp(+nodefs, copy_assoc)
+  = real.zero * copy ; id * sw ; upto * del by upto_add
+  = real.zero * id ; upto by simp(+nodefs, copy_del_l)
+
+# or(upto(real.zero, x), upto(x, double(x))) = upto(x, double(x))
+rewrite upto_grow : real.zero * copy ; upto * copy ; id * id * double ; id * upto ; or
+  = real.zero * real.zero * copy ; id * sw * id ; upto * upto ; or by upto_grow.1
+  = real.zero * id ; upto ; copy ; or by simp(+nodefs, dup.upto, dup.real.zero)
+  = real.zero * id ; upto by or_same
+  = copy ; id * double ; upto by -upto_grow.1
+
+# or(and(upto(x, y), upto(z, w)), upto(real.add(x, z), real.add(y, w))) = upto(real.add(x, z), real.add(y, w))
+rewrite upto_both : copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 4, 2] * id ; upto * upto * real.add * real.add ; and * upto ; or
+  = copy * copy * copy * copy ; id * sw[1, 2, 3, 5, 0, 4] * id ; upto * copy * upto * real.add * id ; sw * sw[1, 2, 0] * id ; del * and * id * real.add ; id * upto ; or by simp(+nodefs, copy_del_l)
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 4, 2] * id * id ; upto * id * real.add * copy * id * id ; id * id * sw * sw * id ; id * id * copy * id * id * real.add ; id * id * id * sw[2, 0, 1] * id ; id * real.add * real.add * upto ; id * upto * id ; and * id ; or by -upto_add
+  = copy * copy * copy * copy ; id * sw * sw[2, 1, 0] * id * id ; upto * real.add * id * copy * id * id ; id * id * id * id * sw * id ; id * id * real.add * id * copy * id ; id * sw * id * id * id * id ; id * id * id * real.add * real.add ; id * id * sw * id ; id * upto * upto ; and * id ; or by simp(+nodefs, copy_assoc)
+  = copy * copy * copy * copy ; id * sw * sw[2, 1, 0] * id * id ; upto * real.add * id * copy * id * id ; id * id * real.add * copy * id * id ; id * sw * id * sw * id ; id * id * id * real.add * real.add ; id * id * sw * id ; id * upto * upto ; and * id ; or by real.add_turn
+  = copy * copy * copy * copy ; id * sw * sw[2, 0, 1] * id * id ; upto * real.add * copy * id * id * id ; id * id * id * sw * id * id ; id * id * real.add * copy * id * id ; id * sw * id * sw * id ; id * id * id * real.add * real.add ; id * id * sw * id ; id * upto * upto ; and * id ; or by -real.add_turn
+  = copy * copy * copy * copy ; id * sw[1, 3, 2, 0] * id * id * id ; upto * del * copy * id * copy * id * id ; id * id * sw[2, 0, 1] * id * id * id ; id * real.add * copy * real.add * id * id ; id * id * id * sw[2, 1, 0] * id ; id * id * real.add * id * real.add ; id * upto * upto ; and * id ; or by simp(+nodefs, copy_del_l)
+  = copy * copy * copy * copy ; id * sw[1, 3, 2, 0] * id * id * id ; id * id * copy * copy * id * copy * id * id ; id * sw * id * id * sw[2, 0, 1] * id * id * id ; real.add * real.add * real.add * copy * real.add * id * id ; id * id * id * id * sw[2, 1, 0] * id ; upto * id * real.add * id * real.add ; id * upto * upto ; and * id ; or by -upto_add
+  = copy * copy * copy * copy ; id * sw[3, 1, 0, 2] * id * id * id ; real.add * id * id * copy * copy * id * id ; id * id * sw[3, 1, 0, 2] * id * id * id ; id * real.add * id * id * copy * copy * id * id ; id * id * id * sw[3, 1, 5, 0, 4, 2] * id ; upto * real.add * real.add * real.add * real.add ; id * upto * upto ; and * id ; or by simp(+nodefs, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[3, 1, 0, 2] * id * id * id ; real.add * id * id * copy * copy * id * id ; id * id * sw[3, 1, 0, 2] * id * id * id ; id * real.add * id * id * copy * copy * id * id ; id * id * id * sw[4, 1, 5, 0, 3, 2] * id ; upto * real.add * real.add * real.add * real.add ; id * upto * upto ; and * id ; or by copy_comm
+  = copy * copy * copy * copy ; id * sw[3, 1, 0, 2] * id * id * id ; real.add * id * id * copy * copy * id * id ; id * id * sw[1, 4, 0, 3, 2] * id * id ; id * id * id * copy * real.add * copy * id * id ; id * id * sw * id * id * id * sw * id ; id * real.add * real.add * id * real.add * real.add ; id * id * id * sw * id ; upto * upto * upto ; and * id ; or by copy_swap
+  = id * sw * id ; id * copy * copy * id ; id * id * sw * id * id ; real.add * real.add * real.add ; copy * copy * copy ; id * sw[1, 2, 3, 0] * id ; upto * upto * upto ; and * id ; or by simp(+nodefs, dup.real.add, copy_assoc)
+  = id * copy * copy * id ; id * sw[2, 1, 4, 0, 3] ; real.add * real.add * real.add ; upto * del by upto_through
+  = id * sw * id ; real.add * real.add ; upto by simp(+nodefs, drop.real.add, copy_del_l, copy_del_r)
+
+# real.times(x, double(y)) = double(real.times(x, y))
+rewrite times_double : id * double ; real.times
+  = id * copy ; id * real.add ; real.times by double_def
+  = copy * copy ; id * sw * id ; real.times * real.times ; real.add by real.times_add
+  = real.times ; copy ; real.add by simp(+nodefs, dup.real.times)
+  = real.times ; double by -double_def
+
+# or(upto(x, y), upto(double(x), double(y))) = upto(double(x), double(y))
+rewrite upto_double : copy * copy ; id * sw * id ; upto * double * double ; id * upto ; or
+  = copy * copy ; id * sw * id ; upto * double * copy ; id * id * real.add ; id * upto ; or by double_def
+  = copy * copy ; id * sw * id ; upto * copy * copy ; id * real.add * real.add ; id * upto ; or by double_def
+  = copy * copy ; id * sw * id ; upto * copy * copy ; copy * real.add * real.add ; and * upto ; or by -and_same
+  = copy * copy ; id * sw * id ; upto * copy * copy ; id * id * sw * id ; id * upto * copy * copy ; and * real.add * real.add ; id * upto ; or by simp(+nodefs, dup.upto, copy_assoc)
+  = copy * copy ; sw * id * id ; copy * upto * copy ; id * sw * sw ; id * id * copy * copy * id ; sw * sw[2, 0, 1] * sw ; id * upto * real.add * real.add ; and * upto ; or by copy_swap
+  = copy * copy ; id * sw * id ; upto * copy * copy ; id * id * id * sw ; id * id * copy * copy * id ; id * sw[1, 3, 0, 2] * sw ; id * upto * real.add * real.add ; and * upto ; or by copy_swap
+  = copy * copy ; copy * copy * copy * copy ; id * sw[3, 1, 5, 0, 2, 4] * id ; upto * upto * real.add * real.add ; and * upto ; or by simp(+nodefs, copy_assoc)
+  = copy * copy ; real.add * real.add ; upto by upto_both
+  = double * copy ; id * real.add ; upto by -double_def
+  = double * double ; upto by -double_def
+
+# or(upto(x, real.zero), upto(double(x), real.zero)) = upto(double(x), real.zero)
+rewrite double_low : real.zero * copy * real.zero ; sw * id * id ; upto * double * id ; id * upto ; or
+  = real.zero * copy * real.zero ; sw * id * id ; upto * double * id ; copy * upto ; and * id ; or by -and_same
+  = real.zero * real.zero * copy * real.zero ; sw[2, 0, 1] * sw ; upto * id * id * copy ; id * sw[2, 0, 1] * id ; id * upto * id * double ; id * id * sw ; and * upto ; or by simp(+nodefs, dup.upto, dup.real.zero, copy_assoc)
+  = real.zero * copy * real.zero * real.zero ; sw * id * id * id ; upto * copy * id * id ; id * del * copy * id * id ; id * id * sw * id ; id * upto * double * id ; and * upto ; or by simp(+nodefs, copy_del_l)
+  = real.zero * real.zero * copy * real.zero ; id * sw * id * id ; id * id * id * copy * id ; sw * sw * id * id ; id * id * copy * id * copy * id ; id * sw * id * sw[1, 3, 0, 2] ; real.add * real.add * upto * id * double ; id * id * id * sw ; upto * id * upto ; and * id ; or by -upto_add
+  = real.zero * real.zero * copy * real.zero ; id * sw * id * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * real.add * id * copy * id ; sw * sw * id * id ; id * real.add * id * copy * id ; id * id * sw[1, 3, 0, 2] ; upto * upto * id * double ; id * id * sw ; and * upto ; or by simp(+nodefs, copy_assoc)
+  = real.zero * copy * real.zero * real.zero ; sw * sw * id ; copy * id * id * copy * id ; id * id * id * sw * sw ; real.add * real.add * id * id * copy ; id * id * sw[2, 1, 0] * id ; upto * upto * id * double ; id * id * sw ; and * upto ; or by simp(+nodefs, copy_assoc)
+  = real.zero * copy * real.zero * real.zero ; sw * sw * id ; double * id * id * copy * id ; id * id * sw * id * id ; id * real.add * id * copy * id ; id * id * sw[1, 3, 0, 2] ; upto * upto * id * double ; id * id * sw ; and * upto ; or by -double_def
+  = real.zero * copy * real.zero * real.zero ; sw * sw * id ; double * id * id * copy * id ; id * sw[2, 0, 1] * id * id ; id * real.add * id * copy * id ; id * id * sw[1, 3, 0, 2] ; upto * upto * id * double ; id * id * sw ; and * upto ; or by real.add_turn
+  = real.zero * real.zero * copy * real.zero * real.zero ; id * sw * sw * id ; id * double * id * id * copy * id ; sw * sw[2, 0, 1] * id * id ; real.add * real.add * id * copy * id ; id * id * sw * id * id ; upto * upto * double * id ; and * upto ; or by -real.add_none
+  = real.zero * copy * real.zero * real.zero ; sw * id * id * id ; double * copy * copy * id * id ; id * id * sw * id * sw ; real.add * real.add * copy * id * id ; id * id * id * sw * id ; upto * upto * double * id ; and * upto ; or by simp(+nodefs, dup.real.zero)
+  = real.zero * real.zero * copy * real.zero ; id * sw * id * id ; del * double * id * copy * id ; id * sw * id * id ; upto * id * copy * id ; id * sw[1, 3, 0, 2] ; id * upto * id * double ; id * id * sw ; and * upto ; or by upto_add
+  = real.zero * copy * real.zero ; sw * id * id ; double * id * copy * id ; id * sw * id * id ; upto * id * copy * id ; id * sw[1, 3, 0, 2] ; id * upto * id * double ; id * id * sw ; and * upto ; or by simp(+nodefs, drop.real.zero)
+  = copy * real.zero * real.zero ; double * copy * id * id ; upto * copy * id * id ; id * sw[1, 2, 0] * id ; id * upto * double * id ; and * upto ; or by copy_comm
+  = copy * real.zero * real.zero ; double * copy * id * id ; id * sw * id * id ; id * copy * double * id * id ; id * id * id * sw * id ; upto * upto * upto ; and * id ; or by copy_swap
+  = copy * real.zero ; double * copy * copy ; copy * id * upto * id ; id * sw[1, 2, 0] * id ; upto * id * upto ; and * id ; or by simp(+nodefs, dup.double, dup.real.zero, copy_assoc)
+  = copy * real.zero ; double * del * id ; upto by upto_through
+  = double * real.zero ; upto by simp(+nodefs, copy_del_r)

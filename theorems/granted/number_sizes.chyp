@@ -1,0 +1,108 @@
+# Theorem: sizes of numbers at all places, and the height of a family
+# Says: sizes multiply, at the far places (the conjugates) and at each prime. They do so for powers too, the sizes of 1 are 1, and g / g can be left out of a product if g is not 0 anywhere. A family has height at most c
+#   if and only if one number m, not 0, times the family has sizes at the primes that add up, with the far size of m, to at most c.
+# Here: F is a family of complex numbers, one for each place: a prime l with an isomorphism of the complex numbers and the algebraic closure of the l-adic numbers. local.within(F, E) says that F has size at most
+#   exp E(l) at l. multiplier.within(M, A) says that M is the same number at all places, not 0, and that all its conjugates have size at most exp A. height.within(F, C) is the bound for the logarithmic height.
+#   clear(F, C), far.size(F, C) and near.sizes(F, C) are the multiplier, its far size and the sizes at the primes that exist by definition. how.many(Z) is the number of members of Z, and each.power(F, N) the N-th power.
+# Source: every book on algebraic number theory has it; the height is that of E. Bombieri and W. Gubler, Heights in Diophantine Geometry, 1.4 and 1.5, for families
+# Formal: Lean 4, github.com/leanprover-community/riemann-hypothesis (main, 21 December 2026): mathlib, and TauCeti.PrimePadicIso.heightLe_iff and HeightLe.of_mul_le, TauCeti/NumberTheory/Height/FamilyOverPairs/Basic.lean
+# Original: not read
+# Checked: each rule was written as a theorem in Lean and proved there, in BridgeHeights.lean, which is not in this repository, with only the usual axioms of Lean, and without the comparison lemma. We read the wording across by eye: Lean does not see the Chyp file. It does not rest on the proof of 2026: only mathlib and the library Tau Ceti are used.
+# Kind: proved
+import numbers.compared.given
+import granted.prime_sums
+
+gen each.times : 2 -> 1
+gen each.one : 0 -> 1
+gen each.inverse : 1 -> 1
+gen each.power : 2 -> 1
+gen how.many : 1 -> 1
+gen nowhere.zero : 1 -> 1
+gen multiplier.within : 2 -> 1
+gen local.within : 2 -> 1
+gen prime.none : 0 -> 1
+gen prime.multiple : 2 -> 1
+gen height.within : 2 -> 1
+gen clear : 2 -> 1
+gen far.size : 2 -> 1
+gen near.sizes : 2 -> 1
+
+# ------------------------------------------------------------ products
+# each.times(F, G) = each.times(G, F)
+rule each_turn : each.times = sw ; each.times
+# each.times(each.times(F, G), H) = each.times(F, each.times(G, H))
+rule each_group : each.times * id ; each.times = id * each.times ; each.times
+# each.times(each.one, each.times(F, G)) = each.times(F, G)
+rule each_one : each.one * each.times ; each.times = each.times
+# local.within(each.times(F, each.one), E) = local.within(F, E)
+rule each.times_one : id * each.one * id ; each.times * id ; local.within = local.within
+# local.within(each.times(each.one, F), E) = local.within(F, E)
+rule one_times : each.one * id * id ; each.times * id ; local.within = local.within
+# each.power(each.inverse(F), N) = each.inverse(each.power(F, N))
+rule power_inverse : each.inverse * id ; each.power = each.power ; each.inverse
+# ------------------------------------------------------------ sizes
+# or(and(multiplier.within(M, A), multiplier.within(N, B)), multiplier.within(each.times(M, N), real.add(A, B))) = multiplier.within(each.times(M, N), real.add(A, B))
+rule multiplier_times : copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 4, 2] * id ; multiplier.within * multiplier.within * each.times * real.add ; and * multiplier.within ; or = id * sw * id ; each.times * real.add ; multiplier.within
+# or(and(local.within(F, E), local.within(G, H)), local.within(each.times(F, G), prime.add(E, H))) = local.within(each.times(F, G), prime.add(E, H))
+rule local_times : copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 4, 2] * id ; local.within * local.within * each.times * prime.add ; and * local.within ; or = id * sw * id ; each.times * prime.add ; local.within
+# or(multiplier.within(M, A), multiplier.within(each.power(M, how.many(Z)), real.times(how.many(Z), A))) = multiplier.within(each.power(M, how.many(Z)), real.times(how.many(Z), A))
+rule multiplier_power : copy * copy * copy ; id * sw * sw[1, 2, 0] ; multiplier.within * id * how.many * how.many * id ; id * each.power * real.times ; id * multiplier.within ; or = id * id * copy ; id * sw * id ; id * how.many * id * how.many ; id * id * sw ; each.power * real.times ; multiplier.within
+# or(local.within(F, E), local.within(each.power(F, how.many(Z)), prime.multiple(how.many(Z), E))) = local.within(each.power(F, how.many(Z)), prime.multiple(how.many(Z), E))
+rule local_power : copy * copy * copy ; id * sw * sw[1, 2, 0] ; local.within * id * how.many * how.many * id ; id * each.power * prime.multiple ; id * local.within ; or = id * id * copy ; id * sw * id ; id * how.many * id * how.many ; id * id * sw ; each.power * prime.multiple ; local.within
+# each.power(each.times(F, G), N) = each.times(each.power(F, N), each.power(G, N))
+rule power_times : each.times * id ; each.power = id * id * copy ; id * sw * id ; each.power * each.power ; each.times
+# or(sum.within(E, A), sum.within(prime.multiple(how.many(Z), E), real.times(how.many(Z), A))) = sum.within(prime.multiple(how.many(Z), E), real.times(how.many(Z), A))
+rule sum_power : copy * copy * copy ; id * sw * sw[1, 2, 0] ; sum.within * id * how.many * how.many * id ; id * sw * id * id ; id * prime.multiple * real.times ; id * sum.within ; or = id * id * copy ; id * sw * id ; id * how.many * id * how.many ; sw * sw ; prime.multiple * real.times ; sum.within
+# multiplier.within(each.one, real.zero) = all
+rule multiplier_one : each.one * real.zero ; multiplier.within = all
+# local.within(each.one, prime.none) = all
+rule local_one : each.one * prime.none ; local.within = all
+# upto(real.zero, how.many(Z)) = all
+rule count_low : real.zero * how.many ; upto = all * del
+# sum.within(prime.none, real.zero) = all
+rule sum_none : prime.none * real.zero ; sum.within = all
+# or(multiplier.within(M, A), nowhere.zero(M)) = nowhere.zero(M)
+rule multiplier_nowhere_zero : copy * id ; id * sw ; multiplier.within * nowhere.zero ; or = nowhere.zero * del
+# or(nowhere.zero(F), nowhere.zero(each.power(F, how.many(Z)))) = nowhere.zero(each.power(F, how.many(Z)))
+rule power_nowhere_zero : copy * how.many ; nowhere.zero * each.power ; id * nowhere.zero ; or = id * how.many ; each.power ; nowhere.zero
+# and(nowhere.zero(G), local.within(each.times(F, each.times(G, each.inverse(G))), E)) = and(nowhere.zero(G), local.within(F, E))
+rule local_cancel : copy * id * id ; nowhere.zero * copy * id * id ; id * id * sw * id ; id * id * id * each.inverse * id ; id * sw * id * id ; id * id * each.times * id ; id * each.times * id ; id * local.within ; and = nowhere.zero * local.within ; and
+# ------------------------------------------------------------ the height
+# or(and(and(multiplier.within(M, A), local.within(each.times(M, F), E)), and(sum.within(E, B), upto(real.add(A, B), C))), height.within(F, C)) = height.within(F, C)
+rule height_from : id * id * sw * id * id ; copy * copy * copy * copy * copy * copy ; id * sw * sw[3, 1, 2, 5, 0, 6, 7, 4] * id ; multiplier.within * each.times * id * sum.within * real.add * id * height.within ; id * local.within * id * upto * id ; and * and * id ; and * id ; or = id * id * sw * sw ; del * del * del * height.within * del
+# or(height.within(F, C), multiplier.within(clear(F, C), far.size(F, C))) = multiplier.within(clear(F, C), far.size(F, C))
+rule height_multiplier : copy * copy ; id * sw * id ; height.within * copy * copy ; id * id * sw * id ; id * clear * far.size ; id * multiplier.within ; or = copy * copy ; id * sw * id ; clear * far.size ; multiplier.within
+# or(height.within(F, C), local.within(each.times(clear(F, C), F), near.sizes(F, C))) = local.within(each.times(clear(F, C), F), near.sizes(F, C))
+rule height_local : copy * copy ; id * sw * id ; height.within * copy * copy ; id * id * sw * id ; id * clear * copy * id ; id * each.times * near.sizes ; id * local.within ; or = copy * copy ; id * sw * id ; clear * copy * id ; each.times * near.sizes ; local.within
+# or(height.within(F, C), sum.within(near.sizes(F, C), real.sub(C, far.size(F, C)))) = sum.within(near.sizes(F, C), real.sub(C, far.size(F, C)))
+rule height_sum : copy * copy ; id * sw * id ; height.within * copy * copy ; id * id * sw * id ; id * near.sizes * id * copy ; id * id * sw * id ; id * id * id * far.size ; id * id * real.sub ; id * sum.within ; or = copy * copy ; id * sw * id ; near.sizes * id * copy ; id * sw * id ; id * id * far.size ; id * real.sub ; sum.within
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.each.times : each.times ; copy = copy * copy ; sw[0, 2, 1, 3] ; each.times * each.times
+rule drop.each.times : each.times ; del = del * del
+rule dup.each.one : each.one ; copy = each.one * each.one
+rule drop.each.one : each.one ; del = id0
+rule dup.each.inverse : each.inverse ; copy = copy ; each.inverse * each.inverse
+rule drop.each.inverse : each.inverse ; del = del
+rule dup.each.power : each.power ; copy = copy * copy ; sw[0, 2, 1, 3] ; each.power * each.power
+rule drop.each.power : each.power ; del = del * del
+rule dup.how.many : how.many ; copy = copy ; how.many * how.many
+rule drop.how.many : how.many ; del = del
+rule dup.nowhere.zero : nowhere.zero ; copy = copy ; nowhere.zero * nowhere.zero
+rule drop.nowhere.zero : nowhere.zero ; del = del
+rule dup.multiplier.within : multiplier.within ; copy = copy * copy ; sw[0, 2, 1, 3] ; multiplier.within * multiplier.within
+rule drop.multiplier.within : multiplier.within ; del = del * del
+rule dup.local.within : local.within ; copy = copy * copy ; sw[0, 2, 1, 3] ; local.within * local.within
+rule drop.local.within : local.within ; del = del * del
+rule dup.prime.none : prime.none ; copy = prime.none * prime.none
+rule drop.prime.none : prime.none ; del = id0
+rule dup.prime.multiple : prime.multiple ; copy = copy * copy ; sw[0, 2, 1, 3] ; prime.multiple * prime.multiple
+rule drop.prime.multiple : prime.multiple ; del = del * del
+rule dup.height.within : height.within ; copy = copy * copy ; sw[0, 2, 1, 3] ; height.within * height.within
+rule drop.height.within : height.within ; del = del * del
+rule dup.clear : clear ; copy = copy * copy ; sw[0, 2, 1, 3] ; clear * clear
+rule drop.clear : clear ; del = del * del
+rule dup.far.size : far.size ; copy = copy * copy ; sw[0, 2, 1, 3] ; far.size * far.size
+rule drop.far.size : far.size ; del = del * del
+rule dup.near.sizes : near.sizes ; copy = copy * copy ; sw[0, 2, 1, 3] ; near.sizes * near.sizes
+rule drop.near.sizes : near.sizes ; del = del * del

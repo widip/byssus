@@ -1,0 +1,41 @@
+# Theorem: sizes used for Theorem C of the proof of the Riemann hypothesis
+# Says: let m be the number of lifts. The main amount is m times the gain of one lift, and f a log^4 b is m times its loss. b is at most f a log^4 b. The dimension d is not negative.
+#   With s = 2 x1^2 b^2, s + b >= 0 and (s + b) d <= (s + b) (1 - 4/b^2) d + d b: the forms that are missing cost at most b per dimension.
+# Here: lifts(D) is m, lift.gain(D) is k times the direction amount, lift.loss(D) is k log b times the budget for denominators, weight(D) is b and short(D) is s. The last rule has what is taken off on the other side.
+# Source: L. Alpoge with Claude, 20 November 2026, https://alpo.ge/remark.pdf, as condensed in lsernau/grh-lean
+# Formal: Lean 4, github.com/leanprover-community/riemann-hypothesis (main, 21 December 2026): the definitions New.Data.mainAmount and New.Data.denominatorBudget, and the steps mul_completion_cost_le and h_b_le_error, Determinant/Twist/LongForms.lean
+# Original: not read
+# Checked: each rule was written as a theorem in Lean and proved there, in BridgeLong.lean, which is not in this repository, with only the usual axioms of Lean, and without Theorem C. We read the wording across by eye: Lean does not see the Chyp file. The Lean proof came as the project's published build, not rebuilt from source, and no referee's report on it is known to us.
+# Kind: proved
+import granted.admissible_data
+
+gen lifts : 1 -> 1
+gen lift.gain : 1 -> 1
+gen lift.loss : 1 -> 1
+gen weight : 1 -> 1
+gen short : 1 -> 1
+
+# real.times(lifts(D), lift.gain(D)) = main(D)
+rule main_parts : copy ; lifts * lift.gain ; real.times = main
+# real.times(lifts(D), lift.loss(D)) = real.times(error(D), scale(D))
+rule error_parts : copy ; lifts * lift.loss ; real.times = copy ; error * scale ; real.times
+# upto(real.zero, dim(D)) = all
+rule dim_nonneg : real.zero * dim ; upto = all * del
+# upto(weight(D), real.times(error(D), scale(D))) = all
+rule weight_low : copy ; weight * copy ; id * error * scale ; id * real.times ; upto = all * del
+# upto(real.zero, real.add(short(D), weight(D))) = all
+rule fill_above : real.zero * copy ; id * short * weight ; id * real.add ; upto = all * del
+# upto(real.times(real.add(short(D), weight(D)), dim(D)), real.add(real.times(real.add(short(D), weight(D)), most.dim(D)), real.times(dim(D), weight(D)))) = all
+rule fill_low : copy ; short * copy ; id * weight * copy ; real.add * dim * copy ; real.times * short * copy ; id * id * weight * copy ; id * real.add * most.dim * copy ; id * real.times * dim * weight ; id * id * real.times ; id * real.add ; upto = all * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.lifts : lifts ; copy = copy ; lifts * lifts
+rule drop.lifts : lifts ; del = del
+rule dup.lift.gain : lift.gain ; copy = copy ; lift.gain * lift.gain
+rule drop.lift.gain : lift.gain ; del = del
+rule dup.lift.loss : lift.loss ; copy = copy ; lift.loss * lift.loss
+rule drop.lift.loss : lift.loss ; del = del
+rule dup.weight : weight ; copy = copy ; weight * weight
+rule drop.weight : weight ; del = del
+rule dup.short : short ; copy = copy ; short * short
+rule drop.short : short ; del = del

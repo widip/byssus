@@ -144,6 +144,27 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `primes/perfect` | the even perfect numbers are exactly 2^k (2^(k + 1) - 1) with the second factor prime (Euclid and Euler) | 239 |
 | `primes/proth` | Proth's test for n = 2^e k + 1 with k < 2^e, from Pocklington's criterion, which is granted; and that 2 is prime | 323 |
 | `primes/proth_test` | the same as a program runs it, for whole numbers: if k < 2^e and a^((n - 1) / 2) mod n is n - 1, then `is_prime(n)` is 1 | 97 |
+| `numbers/greater` | the greater of two real numbers is one of the two, from the laws of an ordered field and a choice by equality | 1,160 |
+| `numbers/compared` | "at most" between real numbers as a truth value, and the 15 laws of it that `zeros/` uses | 662 |
+| `numbers/estimates` | what "at most" keeps, for real numbers: sums, doubles | 71 |
+| `zeros/plane` | the line where the real part is 1/2, and the mirror image in it | 163 |
+| `zeros/galois` | two lemmas for zeros/good_twists, on main summands and on denominators, from known facts that are granted: eigenforms and Hecke characters have Galois representations, local classes lose little, and there are auxiliary primes | 42 |
+| `zeros/good_twists` | that good twists exist, a lemma under Theorem C of that proof, from zeros/galois, zeros/twisting and three known facts that are granted: small losses at the primes, sums over primes, and twists at all places make a family | 524 |
+| `numbers/heights` | heights of families of numbers add up under products and powers, one number has an inverse of bounded height, and the height of 1 is not negative | 1,219 |
+| `zeros/values` | the values of the measures, two lemmas for zeros/systems: a measure is not 0 at the trivial character, and at a twist it gives the ratio of L-values, because it is a constant times an L-value | 825 |
+| `zeros/systems` | systems of L-values, two lemmas for zeros/selmer: all ratios of L-values come from measures, and the bound of a system is at most its valuation at the trivial twist and 4 w | 473 |
+| `zeros/selmer` | lattices with local conditions and systems of L-values, three lemmas for zeros/twisting: the costs add up to at most (4f + 3) r v | 3,066 |
+| `zeros/twisting` | the twisting theorem, that one twist makes all Selmer groups at a place short, from lattices, tied primes, polynomials and roots of unity | 406 |
+| `zeros/operators` | the determinants of comparison operators on a single lift: three lemmas for zeros/lift_costs, from facts about eigenvalues and about integral forms | 200 |
+| `zeros/lift_costs` | three lemmas under Theorem C: what one lift, the chain of lifts and the scalars of cheap forms cost | 1,020 |
+| `zeros/index_places` | the size of a Gram determinant at each prime, at a regular family of twists: a lemma for zeros/covolumes, from facts about determinants | 1,202 |
+| `zeros/covolumes` | the comparison lemma under Theorem C: a full family of target forms at the trivial twist and at good twists, by the product formula | 1,136 |
+| `zeros/long_forms` | Theorem C of that proof, that integral forms are long, from zeros/good_twists, zeros/lift_costs, zeros/covolumes and one lemma that is granted: cheap forms fill a basis | 726 |
+| `zeros/composite` | the composite lift, three lemmas for zeros/short_forms: it is divisible enough at every prime, in four cases, and by the seesaw identity the images of short forms have bounded lifts and small index | 933 |
+| `zeros/short_forms` | Theorem A of that proof, that there are short integral forms, from short source forms and the size and divisibility of a composite lift, which are granted | 721 |
+| `zeros/enough_forms` | Theorem B of that proof, that few translates are enough, from granted facts: the unfolding of Poincare series, rare bad types, the size of the target, and the choice of the best translate at each step | 45 |
+| `zeros/comparison` | the main inequality in the proof of the Riemann hypothesis by Alpoge with Claude (2026), from its Theorems A, B and C: one family of forms is short, almost fills its space, and can't be short | 1,447 |
+| `zeros/riemann` | the Riemann hypothesis, and the generalized one, from that inequality and from granted theorems. | 168 |
 | `primes/wilson` | Wilson's test as one equation: `is_prime(n)` is 1 exactly if (n - 1)! + 1 leaves the rest 0 | 35 |
 | `primes/rsa` | RSA: for two different primes p and q, and e d = 1 modulo totient(p q), (x^e)^d is x modulo p q, for every x | 97 |
 | `primes/goldbach` | Goldbach's conjecture as far as it goes without assuming it: if three primes add up to an even number, two of them add up to 2 less (Euler, 1742); and for two primes with sum 2 (m + 1), the totients add up to 2 m | 236 |
@@ -606,7 +627,7 @@ values are equal by what a theory assumes: run it on every new theory. It can fi
 is false in the world that we mean (`tests/examples/`): most wrong laws contradict nothing, but they give a wrong example. So write examples for a new theory, true and false ones. `tools/small_worlds.py` looks for a world with a few
 things of each kind where all laws of a theory are true. That does show that there is no contradiction. `tools/endless.py` says for which theories this can't be, as each world has endlessly many things.
 For the laws about numbers there is a second judge: `tools/in_lean.py` writes each assumed law and granted theorem of `numbers/`, `primes/` and `mersenne/` in Lean, where they are proved with mathlib, real numbers and limits too, apart
-from five results that mathlib doesn't have. So nothing false follows from them, unless Lean has a contradiction itself ([lean/](lean/README.md)). Our library doesn't need Lean. The tests and `collapse.py` read the laws from the Chyp files, as terms (`tools/theories.py`),
+from five results that mathlib doesn't have. So nothing false follows from them, unless Lean has a contradiction itself ([lean/](lean/README.md)). `tools/zeros_in_lean.py` does it for the laws nearest the end of `zeros/`. Our library doesn't need Lean. The tests and `collapse.py` read the laws from the Chyp files, as terms (`tools/theories.py`),
 so what the tests try on real numbers, sets and programs is what Chyp was given. `tools/split.py` makes a theory out of one file with everything in it,
 `tools/shorten.py` shortens a proof of which most steps only copy and reorder,
 and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two sides differ in the order of the copies of some wires, it goes through a diagram with marked copies:
@@ -614,7 +635,7 @@ and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two side
 
 ## What is missing
 
-- **Size.** 217 theories and 5,440 theorems, with 22,602 steps and 80 granted theorems. mathlib's page says 301,380 theorems.
+- **Size.** 238 theories and 5,656 theorems, with 38,811 steps and 136 granted theorems. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.

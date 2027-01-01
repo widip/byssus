@@ -1,0 +1,57 @@
+# Theorem: determinants of whole matrices, of blocks and of inner products of combinations
+# Says: the determinant of a matrix with entries of size at most 1 at a prime has size at most 1 there. A scalar on the diagonal below a block M gives the determinant of M times a power of the scalar.
+#   The inner products of combinations of a family have as determinant conj(det M) det N times the Gram determinant. Conjugation keeps products, powers, inverses and sizes.
+# Here: M and N are square matrices of complex numbers, one for each place, and determinant(M) is the family of their determinants. conjugate(F) is at each place the complex conjugate of F at the conjugate place,
+#   the one that has the same size at its prime by definition. entries.whole(M) says that every entry has size at most 1 at the prime of its place.
+#   with.scalars(D, Z, T, M) is at each place the matrix M and below it, on the diagonal, the scalar of Z, once for each member of Z. products(D, T, X, M, N) has at each place the inner products of the combinations of the lifts of X
+#   that M has at the conjugate place, with those that N has at the place itself.
+# Source: every book on linear algebra has it
+# Formal: Lean 4, github.com/leanprover-community/riemann-hypothesis (main, 21 December 2026): mathlib, and Matrix.det_of_inner_sum_smul_same, TauCeti/Analysis/InnerProductSpace/Gram/ChangeOfFamily.lean; TauCeti.PrimePadicIso.bar, TauCeti/NumberTheory/Height
+# Original: not read
+# Checked: each rule was written as a theorem in Lean and proved there, in BridgePlaces.lean, which is not in this repository, with only the usual axioms of Lean, and without the bound that Chyp now proves from it. We read the wording across by eye: Lean does not see the Chyp file. It does not rest on the proof of 2026: only mathlib and the library Tau Ceti are used.
+# Kind: proved
+import granted.number_sizes
+import granted.gram_determinants
+
+gen conjugate : 1 -> 1
+gen determinant : 1 -> 1
+gen entries.whole : 1 -> 1
+gen scalar : 3 -> 1
+gen with.scalars : 4 -> 1
+gen products : 5 -> 1
+
+# ------------------------------------------------------------ determinants
+# or(entries.whole(M), local.within(determinant(M), prime.none)) = local.within(determinant(M), prime.none)
+rule det_whole : prime.none * copy ; sw * id ; entries.whole * id * determinant ; id * sw ; id * local.within ; or = determinant * prime.none ; local.within
+# determinant(with.scalars(D, Z, T, M)) = each.times(determinant(M), each.power(scalar(D, Z, T), how.many(Z)))
+rule det_with_scalars : with.scalars ; determinant = id * sw[2, 0, 1] ; id * determinant * copy * id ; sw * id * sw ; id * scalar * how.many ; id * each.power ; each.times
+# determinant(products(D, T, X, M, N)) = each.times(conjugate(determinant(M)), each.times(determinant(N), gram(D, T, X)))
+rule det_products : products ; determinant = sw[3, 4, 0, 1, 2] ; determinant * determinant * gram ; conjugate * each.times ; each.times
+# ------------------------------------------------------------ conjugation
+# conjugate(each.times(F, G)) = each.times(conjugate(F), conjugate(G))
+rule conj_times : each.times ; conjugate = conjugate * conjugate ; each.times
+# conjugate(each.power(F, N)) = each.power(conjugate(F), N)
+rule conj_power : each.power ; conjugate = conjugate * id ; each.power
+# conjugate(each.inverse(F)) = each.inverse(conjugate(F))
+rule conj_inverse : each.inverse ; conjugate = conjugate ; each.inverse
+# or(local.within(F, E), local.within(conjugate(F), E)) = local.within(conjugate(F), E)
+rule conj_local : copy * copy ; id * sw * id ; local.within * conjugate * id ; id * local.within ; or = conjugate * id ; local.within
+# or(nowhere.zero(F), nowhere.zero(conjugate(F))) = nowhere.zero(conjugate(F))
+rule conj_nowhere_zero : copy ; nowhere.zero * conjugate ; id * nowhere.zero ; or = conjugate ; nowhere.zero
+# ------------------------------------------------------------ sizes
+# local.within(F, prime.add(prime.none, E)) = local.within(F, E)
+rule none_add : id * prime.none * id ; id * prime.add ; local.within = local.within
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.conjugate : conjugate ; copy = copy ; conjugate * conjugate
+rule drop.conjugate : conjugate ; del = del
+rule dup.determinant : determinant ; copy = copy ; determinant * determinant
+rule drop.determinant : determinant ; del = del
+rule dup.entries.whole : entries.whole ; copy = copy ; entries.whole * entries.whole
+rule drop.entries.whole : entries.whole ; del = del
+rule dup.scalar : scalar ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; scalar * scalar
+rule drop.scalar : scalar ; del = del * del * del
+rule dup.with.scalars : with.scalars ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; with.scalars * with.scalars
+rule drop.with.scalars : with.scalars ; del = del * del * del * del
+rule dup.products : products ; copy = copy * copy * copy * copy * copy ; sw[0, 2, 4, 6, 8, 1, 3, 5, 7, 9] ; products * products
+rule drop.products : products ; del = del * del * del * del * del

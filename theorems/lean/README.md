@@ -1,6 +1,6 @@
 # The laws about numbers, in Lean
 
-Chyp proves our theorems from laws that we assume and theorems that we grant. This folder asks a second judge, Lean with its library mathlib, whether those laws are true for the real numbers 1, 2, 3, ... It covers `numbers/`, `primes/` and `mersenne/`, with real numbers, logarithms and limits, apart from `primes/primitive_sets` (tables of weights).
+Chyp proves our theorems from laws that we assume and theorems that we grant. This folder asks a second judge, Lean with its library mathlib, whether those laws are true for the real numbers 1, 2, 3, ... It covers `numbers/`, `primes/` and `mersenne/`, with real numbers, logarithms and limits, apart from `primes/primitive_sets` (tables of weights), `numbers/estimates` and `numbers/heights` (for `zeros/`), and `numbers/greater` and `numbers/compared`, which assume nothing of their own. The laws nearest the end of `zeros/` have their own folder, [`zeros/`](zeros/README.md).
 
 - `boxes.txt`: what each box means, for example `gcd`, `factor` (the smallest prime that divides x, and 2 for 1) or `last`. Read this one to know what is proved.
 - `base.txt`: facts on those boxes, and the five results that mathlib doesn't have.
