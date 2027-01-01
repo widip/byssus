@@ -1,0 +1,303 @@
+import core.modules.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.act.on : act.on ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; act.on * act.on
+rule drop.act.on : act.on ; del = del * del * del
+rule dup.v.add : v.add ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; v.add * v.add
+rule drop.v.add : v.add ; del = del * del * del
+rule dup.v.neg : v.neg ; copy = copy * copy ; sw[0, 2, 1, 3] ; v.neg * v.neg
+rule drop.v.neg : v.neg ; del = del * del
+rule dup.v.0 : v.0 ; copy = copy ; v.0 * v.0
+rule drop.v.0 : v.0 ; del = del
+rule dup.s.add : s.add ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; s.add * s.add
+rule drop.s.add : s.add ; del = del * del * del
+rule dup.s.neg : s.neg ; copy = copy * copy ; sw[0, 2, 1, 3] ; s.neg * s.neg
+rule drop.s.neg : s.neg ; del = del * del
+rule dup.s.0 : s.0 ; copy = copy ; s.0 * s.0
+rule drop.s.0 : s.0 ; del = del
+rule dup.s.mul : s.mul ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; s.mul * s.mul
+rule drop.s.mul : s.mul ; del = del * del * del
+rule dup.s.1 : s.1 ; copy = copy ; s.1 * s.1
+rule drop.s.1 : s.1 ; del = del
+rule dup.lin : lin ; copy = copy * copy ; sw[0, 2, 1, 3] ; lin * lin
+rule drop.lin : lin ; del = del * del
+rule dup.part.has : part.has ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; part.has * part.has
+rule drop.part.has : part.has ; del = del * del * del
+rule dup.combine : combine ; copy = copy * copy * copy * copy * copy ; sw[0, 2, 4, 6, 8, 1, 3, 5, 7, 9] ; combine * combine
+rule drop.combine : combine ; del = del * del * del * del * del
+
+# v.add(m, v.add(m, x, y), z) = v.add(m, x, v.add(m, y, z))
+rule v.group : copy * id * id * id ; id * v.add * id ; v.add
+  = copy * id * id * id ; id * sw * id * id ; id * id * v.add ; v.add
+
+# v.add(m, v.0(m), x) = x
+rule v.zero_left : copy * id ; id * v.0 * id ; v.add
+  = del * id
+
+# v.add(m, x, v.0(m)) = x
+rule v.zero_right : copy * id ; id * sw ; id * id * v.0 ; v.add
+  = del * id
+
+# v.add(m, v.neg(m, x), x) = v.0(m)
+rule v.neg_left : copy * copy ; id * v.neg * id ; v.add
+  = v.0 * del
+
+# v.add(m, x, v.neg(m, x)) = v.0(m)
+rule v.neg_right : copy * copy ; id * sw * id ; id * id * v.neg ; v.add
+  = v.0 * del
+
+# v.neg(m, v.neg(m, x)) = x
+rule v.neg_twice : copy * id ; id * v.neg ; v.neg
+  = del * id
+
+# v.add(m, v.neg(m, x), v.add(m, x, y)) = y
+rule v.back : copy * copy * id ; id * copy * id * id * id ; id * id * sw * id * id ; id * v.neg * v.add ; v.add
+  = del * del * id
+
+# v.add(m, x, v.add(m, v.neg(m, x), y)) = y
+rule v.on : copy * copy * id ; id * sw * id * id ; id * id * copy * id * id ; id * id * id * v.neg * id ; id * id * v.add ; v.add
+  = del * del * id
+
+# act.on(m, r, v.add(m, x, y)) = v.add(m, act.on(m, r, x), act.on(m, r, y))
+rule act_add : copy * id * id * id ; id * sw * id * id ; id * id * v.add ; act.on
+  = copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * act.on * act.on ; v.add
+
+# act.on(m, s.add(m, r, s), x) = v.add(m, act.on(m, r, x), act.on(m, s, x))
+rule add_act : copy * id * id * id ; id * s.add * id ; act.on
+  = copy * id * id * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * act.on * act.on ; v.add
+
+# v.add(m, v.neg(m, x), v.add(m, x, x)) = x
+rule twice_zero : copy * copy ; id * copy * id * copy ; id * id * sw * id * id ; id * v.neg * v.add ; v.add
+  = del * id
+
+# s.add(m, s.0(m), r) = r
+rule s.zero : copy * id ; id * s.0 * id ; s.add
+  = del * id
+
+# s.add(m, s.neg(m, r), r) = s.0(m)
+rule s.neg_left : copy * copy ; id * s.neg * id ; s.add
+  = s.0 * del
+
+# act.on(m, r, v.0(m)) = v.0(m)
+rule act_zero : copy * id ; id * sw ; id * id * v.0 ; act.on
+  = v.0 * del
+
+# act.on(m, s.0(m), x) = v.0(m)
+rule zero_act : copy * id ; id * s.0 * id ; act.on
+  = v.0 * del
+
+# v.add(m, act.on(m, r, v.neg(m, x)), act.on(m, r, x)) = v.0(m)
+rule act_neg.1 : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw * id * id * id ; id * id * id * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * v.neg * act.on ; id * act.on * id ; v.add
+  = v.0 * del * del
+
+# v.add(m, v.add(m, x, y), v.neg(m, y)) = x
+rule only_neg : copy * id * copy ; id * copy * id * id * id ; id * id * sw[1, 2, 0] * id ; id * v.add * v.neg ; v.add
+  = del * id * del
+
+# act.on(m, r, v.neg(m, x)) = v.neg(m, act.on(m, r, x))
+rule act_neg : copy * id * id ; id * sw * id ; id * id * v.neg ; act.on
+  = copy * id * id ; id * act.on ; v.neg
+
+# v.add(m, act.on(m, s.neg(m, r), x), act.on(m, r, x)) = v.0(m)
+rule neg_act.1 : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * s.neg * id * act.on ; id * act.on * id ; v.add
+  = v.0 * del * del
+
+# act.on(m, s.neg(m, r), x) = v.neg(m, act.on(m, r, x))
+rule neg_act : copy * id * id ; id * s.neg * id ; act.on
+  = copy * id * id ; id * act.on ; v.neg
+
+# act.on(m, s.neg(m, s.1(m)), x) = v.neg(m, x)
+rule minus_one : copy * id ; id * copy * id ; id * id * s.1 * id ; id * s.neg * id ; act.on
+  = v.neg
+
+# v.neg(m, v.add(m, x, y)) = v.add(m, v.neg(m, x), v.neg(m, y))
+rule v.neg_add : copy * id * id ; id * v.add ; v.neg
+  = copy * id * id ; id * copy * id * id ; id * id * sw * id ; id * v.neg * v.neg ; v.add
+
+# v.neg(m, v.add(m, x, y)) = v.add(m, v.neg(m, y), v.neg(m, x))
+rule v.neg_add_turned : copy * id * id ; id * v.add ; v.neg
+  = id * sw ; copy * id * id ; id * copy * id * id ; id * id * sw * id ; id * v.neg * v.neg ; v.add
+
+# v.add(m, x, y) = v.add(m, y, x)
+rule v.turn : v.add
+  = id * sw ; v.add
+
+# in.part(m, p, v.add(m, act.on(m, r, in.part(m, p, x)), act.on(m, s, in.part(m, p, y)))) = v.add(m, act.on(m, r, in.part(m, p, x)), act.on(m, s, in.part(m, p, y)))
+rule part_more : copy * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * copy * id * id * copy * id * id * id ; id * id * copy * id * id * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * sw * id * id ; id * id * id * id * id * copy * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * sw * id ; id * id * id * id * id * in.part * copy * id * id * id ; id * id * sw * id * id * id * sw * id * id ; id * id * id * act.on * id * id * in.part ; id * sw * id * id * id * id ; id * id * id * id * act.on ; id * id * v.add ; in.part
+  = id * sw * id * id * id ; copy * id * copy * id * id * id ; id * copy * id * id * id * id * id * id ; id * id * sw * id * sw * id * id ; id * id * id * copy * id * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * sw * id ; id * id * id * in.part * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * act.on * id * id * in.part ; id * id * act.on ; v.add
+
+# in.part(m, p, v.add(m, in.part(m, p, x), in.part(m, p, y))) = v.add(m, in.part(m, p, x), in.part(m, p, y))
+rule part_add : copy * copy * id * id ; id * copy * id * copy * id * id ; id * id * sw * id * sw * id ; id * id * id * copy * id * id * id * id ; id * sw * id * sw[1, 2, 0] * id * id ; id * id * id * in.part * in.part ; id * id * v.add ; in.part
+  = copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * in.part * in.part ; v.add
+
+# in.part(m, p, act.on(m, r, in.part(m, p, x))) = act.on(m, r, in.part(m, p, x))
+rule part_act : copy * copy * id * id ; id * sw * sw * id ; id * id * copy * id * id * id ; id * id * id * sw * id * id ; id * id * id * id * in.part ; id * id * act.on ; in.part
+  = id * sw * id ; copy * id * id * id ; id * sw * id * id ; id * id * in.part ; act.on
+
+# in.part(m, p, in.part(m, p, x)) = in.part(m, p, x)
+rule part_twice : copy * copy * id ; id * sw * id * id ; id * id * in.part ; in.part
+  = in.part
+
+# in.part(m, p, v.0(m)) = v.0(m)
+rule part_zero : copy * id ; id * sw ; id * id * v.0 ; in.part
+  = v.0 * del
+
+# in.part(m, p, v.neg(m, in.part(m, p, x))) = v.neg(m, in.part(m, p, x))
+rule part_neg : copy * copy * id ; id * sw * id * id ; id * id * copy * id * id ; id * id * id * in.part ; id * id * v.neg ; in.part
+  = copy * id * id ; id * in.part ; v.neg
+
+# part.has(m, p, in.part(m, p, x)) = holds
+rule has_part : copy * copy * id ; id * sw * id * id ; id * id * in.part ; part.has
+  = holds * del * del * del
+
+# part.has(m, p, v.0(m)) = holds
+rule has_zero : copy * id ; id * sw ; id * id * v.0 ; part.has
+  = holds * del * del
+
+# lin(f, v.add(from.module(f), x, y)) = v.add(to.module(f), lin(f, x), lin(f, y))
+rule lin_add : copy * id * id ; id * from.module * id * id ; id * v.add ; lin
+  = copy * id * id ; to.module * copy * id * id ; id * id * sw * id ; id * lin * lin ; v.add
+
+# lin(f, v.0(from.module(f))) = v.0(to.module(f))
+rule lin_zero : copy ; id * from.module ; id * v.0 ; lin
+  = to.module ; v.0
+
+# v.add(to.module(f), lin(f, v.neg(from.module(f), x)), lin(f, x)) = v.0(to.module(f))
+rule lin_neg.1 : copy * copy ; to.module * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * from.module * id * lin ; id * id * v.neg * id ; id * lin * id ; v.add
+  = to.module * del ; v.0
+
+# lin(f, v.neg(from.module(f), x)) = v.neg(to.module(f), lin(f, x))
+rule lin_neg : copy * id ; id * from.module * id ; id * v.neg ; lin
+  = copy * id ; to.module * lin ; v.neg
+
+# v.add(over.itself(k), x, y) = s.add(over.itself(k), x, y)
+rule itself_add : over.itself * id * id ; v.add
+  = over.itself * id * id ; s.add
+
+# in.part(over.itself(k), p, s.mul(over.itself(k), r, in.part(over.itself(k), p, x))) = s.mul(over.itself(k), r, in.part(over.itself(k), p, x))
+rule ideal : copy * copy * id * id ; id * id * id * sw * id ; over.itself * copy * id * id * id * id ; id * id * sw * id * id * id ; id * over.itself * id * over.itself * id * id * id ; id * sw * sw * id * id ; id * id * id * id * in.part ; id * id * s.mul ; in.part
+  = id * sw * id ; copy * id * id * id ; over.itself * over.itself * id * id * id ; id * sw * id * id ; id * id * in.part ; s.mul
+
+# act.on(m, r, when(a, b, x, y)) = when(a, b, act.on(m, r, x), act.on(m, r, y))
+rule act_when : id * id * when ; act.on
+  = sw[2, 3, 0, 1] * id * id ; id * id * copy * copy * id * id ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * act.on * act.on ; when
+
+# lin(f, when(a, b, x, y)) = when(a, b, lin(f, x), lin(f, y))
+rule lin_when : id * when ; lin
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * lin * lin ; when
+
+# when(x, y, x, y) = y
+rule when_self : copy * copy ; id * sw * id ; when
+  = del * id
+
+# when(a, b, when(a, b, x, y), z) = when(a, b, x, z)
+rule put_first : copy * copy * id * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = id * id * id * sw ; when * del
+
+# when(a, b, x, when(a, b, y, z)) = when(a, b, x, z)
+rule put_second : copy * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * id * when ; when
+  = id * id * id * sw ; when * del
+
+# when(in.part(m, p, x), x, act.on(m, r, in.part(m, p, x)), act.on(m, r, x)) = act.on(m, r, x)
+rule act_known : copy * copy * copy * copy ; sw * id * sw * id * id * id ; copy * in.part * id * copy * id * id ; id * sw[1, 3, 0, 2] * sw * id ; id * id * id * copy * id * id * copy * id ; sw * id * id * sw[1, 3, 2, 0] * sw ; id * id * id * in.part * id * act.on ; id * sw * sw * id ; id * id * act.on * id ; when
+  = sw * sw ; del * act.on
+
+# when(in.part(m, p, x), x, act.on(m, r, in.part(m, p, x)), in.part(m, p, act.on(m, r, x))) = in.part(m, p, act.on(m, r, x))
+rule part_act_known : copy * copy * copy * copy ; sw * id * sw * sw * id ; copy * in.part * copy * id * copy * id ; id * sw * id * sw[1, 2, 0] * id * id ; id * id * copy * id * id * id * id * copy * id ; id * id * id * sw[1, 5, 2, 0, 3, 4] * sw ; id * id * in.part * id * copy * id * id * id * id ; sw * sw * id * sw[1, 2, 0] * id * id ; id * act.on * id * id * id * act.on ; id * id * sw * id * id ; id * id * id * in.part ; id * sw * id ; when
+  = id * id * sw ; copy * id * id * id ; id * sw * id * id ; id * id * act.on ; in.part
+
+# when(in.part(m, p, x), x, in.part(m, p, act.on(m, r, x)), act.on(m, r, x)) = act.on(m, r, x)
+rule in_act : copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * id * id * id ; in.part * copy * id * copy * id * id ; sw * sw[2, 1, 0] * sw * id ; id * id * id * id * copy * id * copy * id ; sw * id * id * id * sw[1, 2, 0] * sw ; id * id * id * id * act.on * act.on ; id * sw * id * id * id ; id * id * in.part * id ; when
+  = sw * sw ; del * act.on
+
+# when(in.part(m, p, y), y, v.add(m, x, in.part(m, p, y)), v.add(m, x, y)) = v.add(m, x, y)
+rule add_known : copy * copy * copy * copy ; sw * id * sw * id * id * id ; copy * in.part * id * copy * id * id ; id * sw[1, 3, 0, 2] * sw * id ; id * id * id * copy * id * id * copy * id ; sw * id * id * sw[1, 3, 2, 0] * sw ; id * id * id * in.part * id * v.add ; id * sw * sw * id ; id * id * v.add * id ; when
+  = sw * sw ; del * v.add
+
+# when(in.part(m, p, y), y, in.part(m, p, v.add(m, x, in.part(m, p, y))), in.part(m, p, v.add(m, x, y))) = in.part(m, p, v.add(m, x, y))
+rule part_add_known : copy * copy * copy * copy ; sw * id * sw * id * id * id ; copy * in.part * copy * copy * id * id ; id * copy * id * id * copy * id * copy * id * id ; id * id * sw[1, 2, 0] * id * sw[2, 1, 0] * sw * id ; id * id * id * id * copy * id * id * id * id * id * id * id ; id * sw * id * id * sw[1, 2, 0] * sw[2, 0, 1] * sw ; id * id * id * id * in.part * copy * id * id * id * id * id ; id * id * sw * sw[3, 0, 1, 4, 5, 2] * id * id ; id * id * id * v.add * id * id * id * v.add ; sw * id * id * sw * id * id ; id * in.part * id * in.part ; id * sw * id ; when
+  = id * id * sw ; copy * id * id * id ; id * sw * id * id ; id * id * v.add ; in.part
+
+# when(in.part(m, p, y), y, in.part(m, p, v.add(m, in.part(m, p, x), y)), v.add(m, in.part(m, p, x), y)) = v.add(m, in.part(m, p, x), y)
+rule in_add.9 : copy * copy * copy * copy ; sw * id * sw * id * id * id ; copy * in.part * copy * copy * id * id ; id * sw * id * sw * id * id * id ; id * id * copy * id * id * copy * copy * id * id ; id * id * id * sw * id * id * id * id * sw * id ; id * id * id * id * copy * id * id * id * id * id * id * id ; id * id * sw * sw[2, 1, 0] * id * sw[2, 1, 0] * sw ; id * id * id * id * id * copy * in.part * id * id * id * id ; sw * sw[2, 0, 3, 1] * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * v.add * in.part * id ; id * sw * id * sw * id * id ; id * id * in.part * v.add ; when
+  = id * id * sw ; copy * id * id * id ; id * in.part * id ; v.add
+
+# when(in.part(m, p, x), x, v.add(m, in.part(m, p, x), y), v.add(m, x, y)) = v.add(m, x, y)
+rule add_known_first : copy * copy * copy * copy ; sw * id * sw * id * id * id ; copy * in.part * id * copy * id * id ; id * sw[1, 3, 0, 2] * id * id * id ; id * id * id * copy * id * copy * id * id ; sw * id * id * sw[1, 2, 4, 0, 3] * id ; id * id * id * in.part * id * v.add ; id * sw * id * id * id ; id * id * v.add * id ; when
+  = sw * id * id ; del * v.add
+
+# when(in.part(m, p, x), x, in.part(m, p, v.add(m, in.part(m, p, x), y)), in.part(m, p, v.add(m, x, y))) = in.part(m, p, v.add(m, x, y))
+rule part_add_first : copy * copy * copy * copy ; sw * id * sw * id * id * id ; copy * in.part * copy * copy * id * id ; id * copy * id * id * copy * id * copy * id * id ; id * id * sw[1, 2, 0] * id * sw[2, 1, 0] * sw * id ; id * id * id * id * copy * id * id * id * id * id * id * id ; id * sw * id * id * sw[1, 2, 0] * sw[2, 0, 1] * id * id ; id * id * id * id * in.part * copy * id * id * id * id * id ; id * id * sw * id * sw[2, 0, 3, 4, 1] * id * id ; id * id * id * v.add * id * id * id * v.add ; sw * id * id * sw * id * id ; id * in.part * id * in.part ; id * sw * id ; when
+  = copy * id * id * id ; id * sw * id * id ; id * id * v.add ; in.part
+
+# when(a, b, when(c, d, when(a, b, x, y), when(a, b, z, w)), u) = when(a, b, when(c, d, x, z), u)
+rule into_when : id * sw * id * id * id * id * id * id ; copy * id * copy * id * id * id * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id * id * id * id ; id * id * id * id * copy * copy * id * id * id * id * id ; id * id * id * id * id * sw[1, 3, 4, 0, 2] * id * id * id ; id * id * id * id * when * when * id ; id * id * when * id ; when
+  = id * sw[4, 0, 6, 1, 2, 3, 5] * id ; id * del * id * del * when * id ; when
+
+# when(in.part(m, p, x), x, when(in.part(m, p, y), y, in.part(m, p, v.add(m, x, y)), v.add(m, x, y)), v.add(m, x, y)) = v.add(m, x, y)
+rule in_add : copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * sw * id ; in.part * copy * copy * id * copy * copy ; id * sw * id * sw[1, 2, 0] * id * id * id ; id * copy * in.part * id * id * copy * id * copy ; sw * sw[1, 2, 3, 0] * id * sw[2, 1, 0] * id ; id * id * id * id * id * copy * id * id * id * copy * copy ; sw * sw * id * id * sw[1, 2, 0] * id * id * sw * id ; id * id * id * id * id * v.add * copy * id * id * id * id * id ; id * sw[1, 2, 0] * id * id * sw[2, 0, 3, 4, 1] * id * id ; id * id * id * in.part * id * v.add * v.add ; id * id * id * sw * id * id ; id * id * when * id ; when
+  = sw * id * id ; del * v.add
+
+# when(v.0(from.module(f)), x, v.0(to.module(f)), lin(f, x)) = lin(f, x)
+rule none_lin : copy * copy ; id * sw * id ; from.module * id * copy * id ; v.0 * id * to.module * lin ; id * id * v.0 * id ; when
+  = lin
+
+# when(v.0(from.module(f)), x, v.0(to.module(f)), in.part(to.module(f), p, lin(f, x))) = in.part(to.module(f), p, lin(f, x))
+rule none_first : copy * copy * id ; id * id * id * sw ; from.module * copy * id * id * id ; id * id * sw * id * id ; v.0 * to.module * id * copy * id * id ; id * id * id * id * sw * id ; id * v.0 * id * to.module * id * lin ; id * sw * id * id * id ; id * id * id * in.part ; when
+  = id * sw ; copy * id * id ; id * sw * id ; to.module * id * lin ; in.part
+
+# when(a, b, when(c, d, x, y), z) = when(a, b, when(when(a, b, c, d), d, x, y), z)
+rule when_inside : id * id * when * id ; when
+  = copy * copy * id * copy * id * id * id ; id * sw * id * id * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+
+# when(v.0(from.module(f)), x, in.part(to.module(f), p, lin(f, x)), lin(f, x)) = lin(f, x)
+rule none_known : copy * copy * id ; from.module * copy * id * copy * id ; id * id * sw * id * sw ; v.0 * to.module * id * copy * id * id * id ; id * id * id * id * sw[1, 2, 0] * id ; id * id * id * lin * id * lin ; id * sw * sw * id ; id * id * in.part * id ; when
+  = lin * del
+
+# when(v.0(from.module(f)), x, when(in.part(to.module(f), p, lin(f, x)), lin(f, x), y, z), w) = when(v.0(from.module(f)), x, y, w)
+rule none_in : copy * copy * id * id * id * id ; from.module * copy * id * copy * id * id * id * id ; id * id * sw * id * sw * id * id * id ; v.0 * to.module * id * copy * id * id * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * id * lin * id * lin * id * id * id ; id * sw * sw * id * id * id * id ; id * id * in.part * id * id * id * id ; id * id * when * id ; when
+  = id * sw * sw * id ; from.module * del * id * del * id * id ; v.0 * id * id * id ; when
+
+# when(in.part(to.module(f), p, lin(f, x)), lin(f, x), y, when(v.0(from.module(f)), x, y, z)) = when(in.part(to.module(f), p, lin(f, x)), lin(f, x), y, z)
+rule none_other : copy * id * copy * copy * id ; id * sw * id * id * id * id * id ; to.module * id * copy * id * copy * id * id * id ; id * id * id * sw * id * sw * id * id ; id * id * lin * copy * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; in.part * lin * from.module * id * id * id * id ; id * id * v.0 * id * id * id * id ; id * id * sw * id * id * id ; id * id * id * when ; when
+  = copy * id * copy * id * id ; id * sw * id * id * id * id ; to.module * id * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * lin * lin * id * id ; in.part * id * id * id ; when
+
+# when(when(a, b, x, c), x, y, z) = when(a, b, y, when(c, x, y, z))
+rule asked_part : id * id * copy * id * id * id ; id * id * id * sw * id * id ; when * id * id * id ; when
+  = id * id * sw * id * id ; id * id * id * id * copy * id ; id * id * sw[2, 0, 1] * id * id ; id * id * id * when ; when
+
+# when(in.part(from.module(f), pulled(f, p), x), x, y, z) = when(in.part(to.module(f), p, lin(f, x)), lin(f, x), y, z)
+rule pulled_in : copy * id * copy * id * id ; from.module * pulled * id * id * id * id ; in.part * id * id * id ; when
+  = copy * id * copy * id * id ; id * sw * id * id * id * id ; to.module * id * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * lin * lin * id * id ; in.part * id * id * id ; when
+
+# when(in.part(from.module(f), pulled(f, zero.part), x), x, y, z) = when(v.0(to.module(f)), lin(f, x), y, z)
+rule kernel : copy * zero.part * copy * id * id ; from.module * pulled * id * id * id * id ; in.part * id * id * id ; when
+  = copy * id * id * id ; to.module * lin * id * id ; v.0 * id * id * id ; when
+
+# choice(part.has(m, p, x), in.part(m, p, act.on(m, r, x)), act.on(m, r, x)) = act.on(m, r, x)
+rule in_act_choice : copy * copy * copy * copy ; sw * id * sw * id * id * id ; copy * part.has * id * copy * id * id ; id * sw[1, 2, 0] * id * sw * id ; id * id * id * copy * id * id * id * id ; sw * id * id * sw[2, 1, 0] * sw ; id * id * id * act.on * act.on ; id * in.part * id ; choice
+  = sw * sw ; del * act.on
+
+# choice(part.has(m, p, x), part.has(m, p, act.on(m, r, x)), holds) = holds
+rule has_act : copy * holds * copy * copy * id ; id * sw[2, 4, 1, 0, 3] * sw ; part.has * id * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * id * id * act.on ; id * id * id * sw ; id * part.has * id ; choice
+  = holds * del * del * del * del
+
+# choice(part.has(m, p, x), choice(part.has(m, p, y), in.part(m, p, v.add(m, x, y)), v.add(m, x, y)), v.add(m, x, y)) = v.add(m, x, y)
+rule in_add_choice : copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * sw * id ; part.has * copy * copy * id * copy * copy ; id * sw * id * sw * id * sw * id ; id * copy * part.has * id * id * id * copy * copy ; sw * sw[1, 2, 0] * id * id * id * id * id * id ; id * id * id * id * copy * id * id * id * id * id * id ; sw * id * id * id * sw[1, 2, 0] * id * sw * id ; id * id * id * id * v.add * copy * id * id * id * id ; id * sw * id * id * id * sw[1, 2, 0] * id * id ; id * id * in.part * v.add * v.add ; id * choice * id ; choice
+  = sw * id * id ; del * v.add
+
+# choice(a, alike(x, y), holds) = alike(choice(a, x, y), y)
+rule choice_alike : id * alike * holds ; choice
+  = id * id * copy ; choice * id ; alike
+
+# part.has(m, p, v.add(m, x, y)) = alike(in.part(m, p, v.add(m, x, y)), v.add(m, x, y))
+rule has_sum : copy * id * id * id ; id * sw * id * id ; id * id * v.add ; part.has
+  = copy * id * copy * copy ; id * sw * id * sw * id ; id * id * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * v.add * v.add ; in.part * id ; alike
+
+# choice(part.has(m, p, x), choice(part.has(m, p, y), part.has(m, p, v.add(m, x, y)), holds), holds) = holds
+rule has_add : holds * copy * holds * copy * copy * copy ; id * id * sw[2, 4, 1, 0, 3] * sw * id ; id * part.has * id * copy * copy * id * id * id ; id * id * sw[1, 3, 5, 0, 2, 4] * id * id ; id * id * part.has * id * copy * id * id * id ; sw * id * sw[1, 3, 0, 2] * id * id ; id * id * id * id * id * id * v.add ; id * sw * id * id * sw ; id * id * id * part.has * id ; id * id * sw * id ; id * choice * id ; choice
+  = holds * del * del * del * del
+
+# choice(part.has(from.module(f), pulled(f, p), x), y, z) = choice(part.has(to.module(f), p, lin(f, x)), y, z)
+rule has_pulled : copy * id * id * id * id ; from.module * pulled * id * id * id ; part.has * id * id ; choice
+  = copy * id * id * id * id ; id * sw * id * id * id ; to.module * id * lin * id * id ; part.has * id * id ; choice

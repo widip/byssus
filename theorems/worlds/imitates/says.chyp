@@ -1,34 +1,48 @@
 import worlds.imitates.given
 
-# do(after(neat(large(x)), on_state(seen(x))), pair(y, z)) = do(after(on_state(seen(x)), small(x)), pair(y, z))
-rule same_step : copy * pair ; large * seen * id ; neat * on_state * id ; after * id ; do
-  = copy * pair ; seen * small * id ; on_state * id * id ; after * id ; do
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.on_state : on_state ; copy = copy ; on_state * on_state
+rule drop.on_state : on_state ; del = del
+rule dup.reads : reads ; copy = copy ; reads * reads
+rule drop.reads : reads ; del = del
 
-# answer(small(x), do(seen(x), y), z) = answer(large(x), y, z)
-rule same_answer : copy * id * id ; small * seen * id * id ; id * do * id ; answer
-  = large * id * id ; answer
+# value(on_state(x), y) = couple(value(x, one.half(y)), other.half(y))
+rule do_on_state : on_state * id ; value
+  = id * copy ; id * one.half * other.half ; value * id ; couple
 
-# do(after(pure(x), small(y)), do(on_state(seen(y)), pair(z, w))) = do(on_state(seen(y)), do(after(pure(x), neat(large(y))), pair(z, w)))
-rule same_pure : pure * copy * pair ; id * small * seen * id ; after * on_state * id ; id * do ; do
-  = pure * copy * pair ; sw * id * id ; seen * id * large * id ; on_state * id * neat * id ; id * after * id ; id * do ; do
+# value(reads(x), y) = get(x, y)
+rule do_reads : reads * id ; value
+  = get
 
-# do(after(on_state(seen(x)), after(small(x), after(pure(y), small(x)))), pair(z, w)) = do(after(after(neat(large(x)), after(pure(y), neat(large(x)))), on_state(seen(x))), pair(z, w))
-rule same_two : copy * pure * pair ; seen * copy * id * id ; id * id * sw * id ; on_state * small * id * small * id ; id * id * after * id ; id * after * id ; after * id ; do
-  = copy * pure * pair ; large * copy * id * id ; id * id * sw * id ; neat * large * id * seen * id ; id * neat * id * on_state * id ; id * sw * id * id ; id * after * id * id ; after * id * id ; after * id ; do
+# value(composed(neat(large(x)), on_state(seen(x))), couple(y, z)) = value(composed(on_state(seen(x)), small(x)), couple(y, z))
+rule same_step : copy * couple ; large * seen * id ; neat * on_state * id ; composed * id ; value
+  = copy * couple ; seen * small * id ; on_state * id * id ; composed * id ; value
 
-# do(after(beside(large(x)), on_state(seen(x))), pair(y, pair(z, w))) = do(after(on_state(seen(x)), beside(small(x))), pair(y, pair(z, w)))
-rule same_beside : copy * id * pair ; large * seen * pair ; beside * on_state * id ; after * id ; do
-  = copy * id * pair ; seen * small * pair ; on_state * beside * id ; after * id ; do
+# reply(small(x), value(seen(x), y), z) = reply(large(x), y, z)
+rule same_answer : copy * id * id ; small * seen * id * id ; id * value * id ; reply
+  = large * id * id ; reply
 
-# do(on_state(reads(x)), do(through(x, y), pair(z, w))) = pair(fit(x, first(do(y, pair(get(x, z), w)))), second(do(y, pair(get(x, z), w))))
-rule read_through : copy * id * pair ; reads * through * id ; on_state * do ; do
-  = copy * copy * copy * copy ; id * sw * sw * sw * id ; id * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 3, 0] * id * id ; id * id * get * id * id * get * id ; id * id * id * sw * id * id ; id * id * pair * id * pair ; id * do * do ; id * first * second ; fit * id ; pair
+# value(composed(pure(x), small(y)), value(on_state(seen(y)), couple(z, w))) = value(on_state(seen(y)), value(composed(pure(x), neat(large(y))), couple(z, w)))
+rule same_pure : pure * copy * couple ; id * small * seen * id ; composed * on_state * id ; id * value ; value
+  = pure * copy * couple ; sw * id * id ; seen * id * large * id ; on_state * id * neat * id ; id * composed * id ; id * value ; value
 
-# do(kept(x), do(neat(y), do(on_state(reads(x)), pair(z, w)))) = pair(fit(x, first(do(y, pair(get(x, z), w)))), second(do(y, pair(get(x, z), w))))
-rule read_before : copy * neat * pair ; id * sw * id ; kept * id * reads * id ; id * id * on_state * id ; id * id * do ; id * do ; do
-  = copy * copy * copy * copy ; id * sw * sw * sw * id ; id * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 3, 0] * id * id ; id * id * get * id * id * get * id ; id * id * id * sw * id * id ; id * id * pair * id * pair ; id * do * do ; id * first * second ; fit * id ; pair
+# value(composed(on_state(seen(x)), composed(small(x), composed(pure(y), small(x)))), couple(z, w)) = value(composed(composed(neat(large(x)), composed(pure(y), neat(large(x)))), on_state(seen(x))), couple(z, w))
+rule same_two : copy * pure * couple ; seen * copy * id * id ; id * id * sw * id ; on_state * small * id * small * id ; id * id * composed * id ; id * composed * id ; composed * id ; value
+  = copy * pure * couple ; large * copy * id * id ; id * id * sw * id ; neat * large * id * seen * id ; id * neat * id * on_state * id ; id * sw * id * id ; id * composed * id * id ; composed * id * id ; composed * id ; value
 
-# do(after(through(x, y), on_state(reads(x))), pair(z, w)) = do(after(on_state(reads(x)), after(neat(y), kept(x))), pair(z, w))
-rule lens_step : copy * id * pair ; id * sw * id ; through * reads * id ; id * on_state * id ; after * id ; do
-  = copy * neat * pair ; id * sw * id ; reads * id * kept * id ; on_state * after * id ; after * id ; do
+# value(composed(beside(large(x)), on_state(seen(x))), couple(y, couple(z, w))) = value(composed(on_state(seen(x)), beside(small(x))), couple(y, couple(z, w)))
+rule same_beside : copy * id * couple ; large * seen * couple ; beside * on_state * id ; composed * id ; value
+  = copy * id * couple ; seen * small * couple ; on_state * beside * id ; composed * id ; value
+
+# value(on_state(reads(x)), value(through(x, y), couple(z, w))) = couple(fit(x, one.half(value(y, couple(get(x, z), w)))), other.half(value(y, couple(get(x, z), w))))
+rule read_through : copy * id * couple ; reads * through * id ; on_state * value ; value
+  = copy * copy * copy * copy ; id * sw * sw * sw * id ; id * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 3, 0] * id * id ; id * id * get * id * id * get * id ; id * id * id * sw * id * id ; id * id * couple * id * couple ; id * value * value ; id * one.half * other.half ; fit * id ; couple
+
+# value(kept(x), value(neat(y), value(on_state(reads(x)), couple(z, w)))) = couple(fit(x, one.half(value(y, couple(get(x, z), w)))), other.half(value(y, couple(get(x, z), w))))
+rule read_before : copy * neat * couple ; id * sw * id ; kept * id * reads * id ; id * id * on_state * id ; id * id * value ; id * value ; value
+  = copy * copy * copy * copy ; id * sw * sw * sw * id ; id * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 3, 0] * id * id ; id * id * get * id * id * get * id ; id * id * id * sw * id * id ; id * id * couple * id * couple ; id * value * value ; id * one.half * other.half ; fit * id ; couple
+
+# value(composed(through(x, y), on_state(reads(x))), couple(z, w)) = value(composed(on_state(reads(x)), composed(neat(y), kept(x))), couple(z, w))
+rule lens_step : copy * id * couple ; id * sw * id ; through * reads * id ; id * on_state * id ; composed * id ; value
+  = copy * neat * couple ; id * sw * id ; reads * id * kept * id ; on_state * composed * id ; composed * id ; value
 

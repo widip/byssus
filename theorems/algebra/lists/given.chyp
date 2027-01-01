@@ -1,437 +1,65 @@
-# Lists as byssus has them, and the loops that go down a list.
-gen copy : 1 -> 2
-gen del : 1 -> 0
-gen run : 2 -> 1
-gen pev : 2 -> 1
-gen cons : 2 -> 1
-gen fst : 1 -> 1
-gen snd : 1 -> 1
-gen pairp : 1 -> 1
-gen ite : 3 -> 1
-gen eq : 2 -> 1
-gen add : 2 -> 1
-gen n.0 : 0 -> 1
-gen n.1 : 0 -> 1
-gen lt : 2 -> 1
-gen sub : 2 -> 1
-gen n.32 : 0 -> 1
-gen n.64 : 0 -> 1
-gen n.91 : 0 -> 1
-gen n.96 : 0 -> 1
-gen n.123 : 0 -> 1
-let unpair = copy ; fst * snd
-let unpair3 = unpair ; id * unpair
-let pair3 = id * cons ; cons
-let pair4 = id * pair3 ; cons
-let branch = ite * id ; run
-let list1 = id * n.0 ; cons
-gen comp : 2 -> 1
-gen list.end : 1 -> 1
-gen list.back.from : 1 -> 1
-gen list.loop.where : 4 -> 1
-gen string.after.from : 1 -> 1
-gen list.turn.onto : 1 -> 1
-gen list.size.from : 1 -> 1
-gen list.map.from : 1 -> 1
-gen list.keep.from : 1 -> 1
-gen list.fold.from : 1 -> 1
-gen quote.list.after.keep : 0 -> 1
-gen quote.list.after.map : 0 -> 1
-gen quote.list.back.end : 0 -> 1
-gen quote.list.back.from : 0 -> 1
-gen quote.list.back.more : 0 -> 1
-gen quote.list.both : 0 -> 1
-gen quote.list.count : 0 -> 1
-gen quote.list.done : 0 -> 1
-gen quote.list.fold.end : 0 -> 1
-gen quote.list.fold.from : 0 -> 1
-gen quote.list.fold.more : 0 -> 1
-gen quote.list.keep.from : 0 -> 1
-gen quote.list.keep.more : 0 -> 1
-gen quote.list.map.end : 0 -> 1
-gen quote.list.map.from : 0 -> 1
-gen quote.list.map.more : 0 -> 1
-gen quote.list.no : 0 -> 1
-gen quote.list.pair.keep : 0 -> 1
-gen quote.list.pair.map : 0 -> 1
-gen quote.list.put : 0 -> 1
-gen quote.list.put.keep : 0 -> 1
-gen quote.list.put.map : 0 -> 1
-gen quote.list.same : 0 -> 1
-gen quote.list.size.from : 0 -> 1
-gen quote.list.size.more : 0 -> 1
-gen quote.list.stay : 0 -> 1
-gen quote.list.turn.more : 0 -> 1
-gen quote.list.turn.onto : 0 -> 1
-gen quote.list.turned : 0 -> 1
-gen quote.loop.after_loop : 0 -> 1
-gen quote.loop.back_fold : 0 -> 1
-gen quote.loop.count_alike : 0 -> 1
-gen quote.loop.count_more : 0 -> 1
-gen quote.loop.count_number : 0 -> 1
-gen quote.loop.fold_join : 0 -> 1
-gen quote.loop.fold_keep : 0 -> 1
-gen quote.loop.fold_map : 0 -> 1
-gen quote.loop.fold_start : 0 -> 1
-gen quote.loop.keep_fold : 0 -> 1
-gen quote.loop.keep_loop : 0 -> 1
-gen quote.loop.keep_onto : 0 -> 1
-gen quote.loop.keep_onto_b : 0 -> 1
-gen quote.loop.keeps_alike : 0 -> 1
-gen quote.loop.map_fold : 0 -> 1
-gen quote.loop.map_loop : 0 -> 1
-gen quote.loop.map_onto : 0 -> 1
-gen quote.loop.map_onto_b : 0 -> 1
-gen quote.loop.maps_alike : 0 -> 1
-gen quote.loop.maps_keep : 0 -> 1
-gen quote.loop.onto_onto : 0 -> 1
-gen quote.loop.pair_fold : 0 -> 1
-gen quote.loop.stay_fold : 0 -> 1
-gen quote.string.after.done : 0 -> 1
-gen quote.string.after.from : 0 -> 1
-gen quote.string.after.more : 0 -> 1
-gen quote.string.after.same : 0 -> 1
-gen quote.string.lower.one : 0 -> 1
-gen quote.string.no : 0 -> 1
-gen quote.string.upper.one : 0 -> 1
+# Folds from both ends of a list, and what mapping, keeping, turning round, joining and counting do to each other. Texts are lists of characters.
+#
+# Lists are those of polynomials/lists, and a program is a function there: value(F, couple(X, S)) is what F makes of the item X and of what it has so far, S.
+#   right.list(F, S, L)   from the last item to the first, starting with S. Haskell's foldr
+#   left.list(F, S, L)    from the first item to the last: a loop that goes down the list with a state. left_put is its step
+#   onto.list(L, M)       the loop that puts the items of L on M one by one. turn.list(L) is L from its end to its beginning
+#   keep.list(P, L)       the items X of L for which value(P, X) holds
+#   after.list(A, B)      in.left(what comes after A in B) if B starts with A, and if not in.right(absent)
+# One law is assumed: the value with which a recursion starts can come in together with what it goes down (begun_couple).
+# Each theorem ending in _fuses is the whole induction of the one after it: one step, at any list W.
+import polynomials.lists.given
+import polynomials.numbers.given
+gen begun : 2 -> 1
+# value(begun(s, b), couple(z, x)) = value(rec(s, cases(gives(z), b)), x)
+rule begun_couple : begun * couple ; value = id * sw * id ; id * gives * id * id ; id * cases * id ; rec * id ; value
+# just(x) = put.on(x, nil)
+def just = id * nil ; put.on
+# begins = begun(list, puts)
+def begins = list * puts ; begun
+# lasts = composed(ones, composed(pairing(composed(pairing(ones, gives(nil)), putting), others), begins))
+def lasts = ones * ones * nil * putting * others * begins ; id * id * gives * id * id * id ; id * pairing * id * id * id ; id * composed * id * id ; id * pairing * id ; id * composed ; composed
+# to.front(z) = composed(pairing(as.is, gives(z)), begins)
+def to.front = as.is * gives * begins ; pairing * id ; composed
+# turn.list(l) = value(listed(nil, lasts), l)
+def turn.list = nil * lasts * id ; listed * id ; value
+# right.list(f, s, l) = value(listed(s, composed(ones, f)), l)
+def right.list = sw * id ; id * ones * id * id ; id * composed * id ; listed * id ; value
+# left.list(f, s, l) = right.list(f, s, turn.list(l))
+def left.list = id * id * turn.list ; right.list
+# onto.list(l, m) = left.list(putting, m, l)
+def onto.list = sw ; putting * id * id ; left.list
+# keeping.if(p, g) = one.or(composed(composed(ones, ones), p), g, composed(ones, others))
+def keeping.if = ones * ones * id * ones * id * others ; id * id * id * sw * id ; composed * id * id * composed ; composed * id * id ; one.or
+# keep.list(p, l) = value(listed(nil, keeping.if(p, puts)), l)
+def keep.list = nil * id * puts * id ; id * keeping.if * id ; listed * id ; value
+# one.more = composed(to.right, making(number))
+def one.more = to.right * number ; id * making ; composed
+# count.items = composed(ones, composed(others, one.more))
+def count.items = ones * others * one.more ; id * composed ; composed
+# size.list(l) = value(listed(none, count.items), l)
+def size.list = none * count.items * id ; listed * id ; value
+# on.first(f) = pairing(composed(ones, f), others)
+def on.first = ones * id * others ; composed * id ; pairing
+# both.tests(p, q) = one.or(p, q, gives(fails))
+def both.tests = id * fails * id ; id * gives * id ; id * sw ; one.or
+# passing(p, f) = one.or(composed(ones, p), f, others)
+def passing = ones * id * others * id ; id * id * sw ; composed * id * id ; one.or
+# what.is.left = composed(composed(others, parts), opening(list))
+def what.is.left = others * parts * list ; composed * opening ; composed
+# fits = one.or(composed(others, lefts), one.or(composed(what.is.left, lefts), gives(fails), agrees(ones, composed(composed(what.is.left, parts), ones))), gives(fails))
+def fits = others * lefts * what.is.left * lefts * fails * ones * what.is.left * parts * ones * fails ; composed * composed * gives * id * composed * id * gives ; id * id * id * id * composed * id ; id * id * id * agrees * id ; id * one.or * id ; one.or
+# strips = one.or(fits, composed(composed(composed(what.is.left, parts), others), to.left), gives(in.right(absent)))
+def strips = fits * what.is.left * parts * others * to.left * absent ; id * composed * id * id * in.right ; id * composed * id * gives ; id * composed * id ; one.or
+# after.list(a, b) = left.list(strips, in.left(b), a)
+def after.list = sw ; strips * in.left * id ; left.list
+# starts.with(a, b) = is.left(after.list(a, b))
+def starts.with = after.list ; is.left
+# ends.with(a, b) = starts.with(turn.list(a), turn.list(b))
+def ends.with = turn.list * turn.list ; starts.with
+# goes.along(b) = composed(pairing(composed(listed(b, puts), to.left), listed(nil, lasts)), begun(list, composed(ones, strips)))
+def goes.along = id * puts * to.left * nil * lasts * list * ones * strips ; listed * id * listed * id * composed ; composed * id * begun ; pairing * id ; composed
 
-# ------------------------------------------------------------ the boxes, as in byssus's list.chyp
-def list.done = snd
-def list.turn.more = unpair ; unpair * id ; sw * id ; pair3 ; list.turn.onto
-def list.turn.onto = copy ; (fst ; pairp) * quote.list.turn.more * quote.list.done * id ; branch
-def list.turn = list1 ; list.turn.onto
-def list.join = list.turn * id ; cons ; list.turn.onto
-def list.size.more = unpair ; snd * (id * n.1 ; add) ; cons ; list.size.from
-def list.size.from = copy ; (fst ; pairp) * quote.list.size.more * quote.list.done * id ; branch
-def list.size = list1 ; list.size.from
-let list.next = unpair3 ; unpair * copy * id
-def list.map.end = snd ; snd ; list.turn
-def list.map.more = list.next ; sw[2, 0, 1, 3, 4] ; run * id * id * id ; sw[1, 2, 0, 3] ; pair4 ; list.map.from
-def list.map.from = copy ; (fst ; pairp) * quote.list.map.more * quote.list.map.end * id ; branch
-def list.map = sw ; id * id * n.0 ; pair3 ; list.map.from
-def list.keep.more = list.next ; copy * id * id * id * copy ; sw[2, 3, 4, 0, 1, 5, 6] ; id * id * run * cons * id ; id * id * ite ; pair3 ; list.keep.from
-def list.keep.from = copy ; (fst ; pairp) * quote.list.keep.more * quote.list.map.end * id ; branch
-def list.keep = sw ; id * id * n.0 ; pair3 ; list.keep.from
-def list.fold.end = snd ; snd
-def list.fold.more = list.next ; sw[1, 2, 3, 4, 0] ; id * id * (id * cons ; run) ; pair3 ; list.fold.from
-def list.fold.from = copy ; (fst ; pairp) * quote.list.fold.more * quote.list.fold.end * id ; branch
-def list.fold = sw[2, 0, 1] ; pair3 ; list.fold.from
-
-# ------------------------------------------------------------ texts are lists of characters. From string.chyp
-def string.no = del ; n.0
-def string.after.done = fst ; n.1 * id ; cons
-def string.after.same = unpair ; snd * snd ; cons ; string.after.from
-def string.after.more = copy ; (copy ; (fst ; pairp) * (unpair ; fst * fst ; eq) * n.0 ; ite) * quote.string.after.same * quote.string.no * id ; branch
-def string.after.from = copy ; (snd ; pairp) * quote.string.after.more * quote.string.after.done * id ; branch
-def string.after = cons ; string.after.from
-def string.starts = string.after ; pairp
-def string.ends = list.turn * list.turn ; string.starts
-def string.upper.one = copy ; ((copy ; (n.96 * id ; lt) * (id * n.123 ; lt) * n.0 ; ite) * n.32 * n.0 ; ite) * id ; sw ; sub
-def string.lower.one = copy ; ((copy ; (n.64 * id ; lt) * (id * n.91 ; lt) * n.0 ; ite) * n.32 * n.0 ; ite) * id ; add
-def string.upper = quote.string.upper.one * id ; list.map
-def string.lower = quote.string.lower.one * id ; list.map
-
-# ------------------------------------------------------------ from the last item to the first: Haskell's foldr. The program gets (item . what the items after it gave)
-def list.back.end = snd ; snd
-def list.back.more = copy ; snd * copy ; fst * fst * copy ; id * fst * fst * snd ; id * id * snd * id ; id * id * cons ; id * id * list.back.from ; id * cons ; run
-def list.back.from = copy ; (fst ; pairp) * quote.list.back.more * quote.list.back.end * id ; branch
-def list.back = sw[2, 0, 1] ; pair3 ; list.back.from                         # program, start, list -> what program(item . so far) gives at the end
-
-# ------------------------------------------------------------ the one induction
-# A loop is a program h that takes (list . state). It follows the step n if h((x . rest) . s) = h(rest . n(s . x)).
-# h, n, x, rest, s -> 1 if h follows n there. And the same for m = ((x . rest) . s)
-def list.loop.at = copy * id * copy * copy * copy ; id * id * sw[1, 3, 5, 0, 4, 6, 2] ; id * id * cons * id * id * id * cons ; id * id * id * id * sw * id ; id * id * cons * id * run ; id * sw * id * id ; run * id * cons ; id * run ; eq
-def list.loop.holds = id * id * copy ; id * id * fst * copy ; id * id * fst * fst * snd ; id * id * id * snd * id ; list.loop.at
-# h, n, list, s: list.loop.where is a place on the way down the list where h does not follow n, if there is one. So if h follows n there, h is a fold.
-rule list_loop : id * del * cons ; run
-  = copy * copy * copy * copy ; id * sw * sw * sw * id ; id * id * copy * id * copy * id * copy * copy ; id * id * id * sw[2, 1, 4, 0, 5, 3] * sw * id ; id * id * list.loop.where * copy * list.end * id * id * copy * id ; id * id * id * id * sw * id * id * id * id * id ; list.loop.holds * id * id * id * list.fold * cons ; id * id * id * sw * id ; id * id * cons * run ; id * run * id ; ite
-
-# ------------------------------------------------------------ programs that the theorems speak about
-# (so far . x) -> (x . so far)
-def list.put = copy ; snd * fst ; cons
-# (so far . x) -> one more
-def list.count = fst * n.1 ; add
-# x -> x
-def list.same = id
-# (so far . x) -> so far
-def list.stay = fst
-# x -> 0
-def list.no = n.0 * del
-# (p . (so far . x)) -> what p gives for (x . so far)
-def list.turned = copy ; fst * copy ; id * snd * snd ; id * snd * fst ; id * cons ; run
-# (f . (so far . x)) -> (f(x) . so far)
-def list.put.map = copy ; fst * copy ; id * snd * snd ; id * snd * fst ; run * id ; cons
-# (f . (x . rest)) -> (f(x) . rest)
-def list.pair.map = copy ; fst * copy ; id * snd * snd ; id * fst * snd ; run * id ; cons
-# (p . (so far . x)) -> (x . so far) if p(x) is not 0
-def list.put.keep = copy ; fst * copy ; id * snd * copy ; id * snd * snd * copy ; run * snd * snd * snd ; id * id * fst * fst ; id * cons * id ; ite
-# (p . (x . rest)) -> (x . rest) if p(x) is not 0
-def list.pair.keep = copy ; fst * copy ; id * snd * copy ; id * fst * snd * copy ; run * fst * snd * snd ; id * id * snd * snd ; id * cons * id ; ite
-# ((p . f) . (so far . x)) -> p(so far . f(x))
-def list.after.map = copy ; fst * copy ; fst * snd * copy ; id * fst * fst * snd ; id * id * snd * snd ; id * id * run ; id * cons ; run
-# ((p . q) . (so far . x)) -> p(so far . x) if q(x) is not 0
-def list.after.keep = copy * quote.list.stay ; fst * copy * id ; snd * snd * copy * id ; id * id * id * sw ; id * snd * fst * id * snd ; run * fst * id * id ; ite * id ; run
-# ((p . q) . x) -> q(x) if p(x) is not 0
-def list.both = copy * quote.list.no ; fst * copy * id ; fst * snd * copy * id ; id * id * id * sw ; run * fst * id * snd ; id * snd * id * id ; ite * id ; run
-# ------------------------------------------------------------ the loops of the proofs: h(list . state), or h(what it needs . (list . state))
-def loop.back_fold = quote.list.turned * copy ; id * fst * copy ; id * fst * fst * copy ; pev * fst * fst * copy ; id * id * snd * snd * snd ; id * id * id * fst * snd ; id * list.back * id ; list.fold
-def loop.pair_fold = quote.list.put * copy ; id * snd * fst ; list.fold
-def loop.fold_join = copy ; fst * copy ; fst * snd * copy ; id * snd * snd * fst ; id * id * fst * snd ; id * id * list.join ; list.fold
-def loop.onto_onto = copy ; snd * copy ; snd * snd * fst ; id * fst * id ; id * list.join ; cons ; list.turn.onto
-def loop.map_loop = quote.list.pair.map * copy * n.0 ; sw * id * id ; snd * id * copy * id ; id * id * id * sw ; snd * id * fst * id * snd ; id * pev * id * fst ; id * list.back ; cons ; list.turn.onto
-def loop.map_fold = copy ; snd * copy ; fst * fst * snd ; id * id * snd ; id * cons ; cons ; list.map.from
-def loop.keep_loop = quote.list.pair.keep * copy * n.0 ; sw * id * id ; snd * id * copy * id ; id * id * id * sw ; snd * id * fst * id * snd ; id * pev * id * fst ; id * list.back ; cons ; list.turn.onto
-def loop.keep_fold = copy ; snd * copy ; fst * fst * snd ; id * id * snd ; id * cons ; cons ; list.keep.from
-def loop.fold_map = copy ; fst * copy ; fst * snd * copy ; id * snd * fst * snd ; id * id * snd * fst ; id * id * list.map ; list.fold
-def loop.fold_keep = copy ; fst * copy ; fst * snd * copy ; id * snd * fst * snd ; id * id * snd * fst ; id * id * list.keep ; list.fold
-def loop.map_onto = copy ; snd * copy ; snd * fst * copy ; id * fst * snd * fst ; id * id * fst * snd ; id * id * list.join ; id * list.map ; cons ; list.turn.onto
-def loop.map_onto_b = copy ; snd * copy ; snd * fst * copy ; id * fst * snd * fst ; id * id * fst * snd ; id * list.map * id ; id * list.join ; cons ; list.turn.onto
-def loop.keep_onto = copy ; snd * copy ; snd * fst * copy ; id * fst * snd * fst ; id * id * fst * snd ; id * id * list.join ; id * list.keep ; cons ; list.turn.onto
-def loop.keep_onto_b = copy ; snd * copy ; snd * fst * copy ; id * fst * snd * fst ; id * id * fst * snd ; id * list.keep * id ; id * list.join ; cons ; list.turn.onto
-def loop.maps_alike = quote.list.put.map * copy ; id * fst * copy ; id * fst * fst * copy ; id * id * snd * snd * snd ; id * comp * snd * fst ; pev * id * id ; list.fold
-def loop.keeps_alike = quote.list.put.keep * quote.list.both * copy ; id * id * fst * copy ; id * id * fst * fst * copy ; id * id * id * snd * snd * snd ; id * id * cons * snd * fst ; id * pev * id * id ; pev * id * id ; list.fold
-def loop.maps_keep = quote.list.after.keep * quote.list.put.map * copy ; id * id * fst * copy ; id * id * snd * fst * copy ; id * pev * snd * fst * copy ; id * id * id * fst * snd * snd ; id * id * comp * snd * fst ; id * cons * id * id ; pev * id * id ; list.fold
-def loop.count_alike = quote.list.count * copy ; id * snd * snd ; id * snd * fst ; list.fold
-def loop.count_number = quote.list.count * n.0 * copy ; id * sw * id ; id * snd * id * fst ; id * add * id ; list.fold
-def loop.count_more = quote.list.count * copy ; id * fst * copy ; id * id * snd * snd ; id * id * snd * fst ; id * add * id ; list.fold
-def loop.fold_start = copy ; fst * copy ; fst * fst * copy ; id * fst * fst * copy ; id * id * snd * snd * snd ; id * id * id * snd * fst ; id * id * cons * id ; id * run * id ; list.fold
-def loop.stay_fold = snd
-def loop.after_loop = copy ; fst * copy ; id * snd * fst ; list.join * id ; string.after
-# p, k, m -> 1 if p(p(k . s) . x) = p(k . p(s . x)) at the place m = ((x . rest) . s)
-def list.group.at = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * snd * id * copy ; id * id * copy * cons * id * fst * copy ; id * sw * sw[1, 3, 2, 0] * id * id ; id * id * run * fst * id * id * snd * fst ; id * id * cons * id * id * id * fst ; id * sw * id * id * id * id ; run * id * id * id * cons ; id * id * id * run ; id * id * cons ; id * run ; eq
-
-# ------------------------------------------------------------ assumed: running a program that has a name is what it does
-rule run_list.after.keep : quote.list.after.keep * id ; run = list.after.keep
-rule run_list.after.map : quote.list.after.map * id ; run = list.after.map
-rule run_list.back.end : quote.list.back.end * id ; run = list.back.end
-rule run_list.back.from : quote.list.back.from * id ; run = list.back.from
-rule run_list.back.more : quote.list.back.more * id ; run = list.back.more
-rule run_list.both : quote.list.both * id ; run = list.both
-rule run_list.count : quote.list.count * id ; run = list.count
-rule run_list.done : quote.list.done * id ; run = list.done
-rule run_list.fold.end : quote.list.fold.end * id ; run = list.fold.end
-rule run_list.fold.from : quote.list.fold.from * id ; run = list.fold.from
-rule run_list.fold.more : quote.list.fold.more * id ; run = list.fold.more
-rule run_list.keep.from : quote.list.keep.from * id ; run = list.keep.from
-rule run_list.keep.more : quote.list.keep.more * id ; run = list.keep.more
-rule run_list.map.end : quote.list.map.end * id ; run = list.map.end
-rule run_list.map.from : quote.list.map.from * id ; run = list.map.from
-rule run_list.map.more : quote.list.map.more * id ; run = list.map.more
-rule run_list.no : quote.list.no * id ; run = list.no
-rule run_list.pair.keep : quote.list.pair.keep * id ; run = list.pair.keep
-rule run_list.pair.map : quote.list.pair.map * id ; run = list.pair.map
-rule run_list.put : quote.list.put * id ; run = list.put
-rule run_list.put.keep : quote.list.put.keep * id ; run = list.put.keep
-rule run_list.put.map : quote.list.put.map * id ; run = list.put.map
-rule run_list.same : quote.list.same * id ; run = list.same
-rule run_list.size.from : quote.list.size.from * id ; run = list.size.from
-rule run_list.size.more : quote.list.size.more * id ; run = list.size.more
-rule run_list.stay : quote.list.stay * id ; run = list.stay
-rule run_list.turn.more : quote.list.turn.more * id ; run = list.turn.more
-rule run_list.turn.onto : quote.list.turn.onto * id ; run = list.turn.onto
-rule run_list.turned : quote.list.turned * id ; run = list.turned
-rule run_loop.after_loop : quote.loop.after_loop * id ; run = loop.after_loop
-rule run_loop.back_fold : quote.loop.back_fold * id ; run = loop.back_fold
-rule run_loop.count_alike : quote.loop.count_alike * id ; run = loop.count_alike
-rule run_loop.count_more : quote.loop.count_more * id ; run = loop.count_more
-rule run_loop.count_number : quote.loop.count_number * id ; run = loop.count_number
-rule run_loop.fold_join : quote.loop.fold_join * id ; run = loop.fold_join
-rule run_loop.fold_keep : quote.loop.fold_keep * id ; run = loop.fold_keep
-rule run_loop.fold_map : quote.loop.fold_map * id ; run = loop.fold_map
-rule run_loop.fold_start : quote.loop.fold_start * id ; run = loop.fold_start
-rule run_loop.keep_fold : quote.loop.keep_fold * id ; run = loop.keep_fold
-rule run_loop.keep_loop : quote.loop.keep_loop * id ; run = loop.keep_loop
-rule run_loop.keep_onto : quote.loop.keep_onto * id ; run = loop.keep_onto
-rule run_loop.keep_onto_b : quote.loop.keep_onto_b * id ; run = loop.keep_onto_b
-rule run_loop.keeps_alike : quote.loop.keeps_alike * id ; run = loop.keeps_alike
-rule run_loop.map_fold : quote.loop.map_fold * id ; run = loop.map_fold
-rule run_loop.map_loop : quote.loop.map_loop * id ; run = loop.map_loop
-rule run_loop.map_onto : quote.loop.map_onto * id ; run = loop.map_onto
-rule run_loop.map_onto_b : quote.loop.map_onto_b * id ; run = loop.map_onto_b
-rule run_loop.maps_alike : quote.loop.maps_alike * id ; run = loop.maps_alike
-rule run_loop.maps_keep : quote.loop.maps_keep * id ; run = loop.maps_keep
-rule run_loop.onto_onto : quote.loop.onto_onto * id ; run = loop.onto_onto
-rule run_loop.pair_fold : quote.loop.pair_fold * id ; run = loop.pair_fold
-rule run_loop.stay_fold : quote.loop.stay_fold * id ; run = loop.stay_fold
-rule run_string.after.done : quote.string.after.done * id ; run = string.after.done
-rule run_string.after.from : quote.string.after.from * id ; run = string.after.from
-rule run_string.after.more : quote.string.after.more * id ; run = string.after.more
-rule run_string.after.same : quote.string.after.same * id ; run = string.after.same
-rule run_string.lower.one : quote.string.lower.one * id ; run = string.lower.one
-rule run_string.no : quote.string.no * id ; run = string.no
-rule run_string.upper.one : quote.string.upper.one * id ; run = string.upper.one
-
-# ------------------------------------------------------------ assumed about the boxes below
-rule copy_assoc : copy ; copy * id = copy ; id * copy
-rule copy_comm : copy ; sw = copy
-rule copy_del_l : copy ; del * id = id
-rule copy_del_r : copy ; id * del = id
-rule fst_cons : cons ; fst = id * del
-rule snd_cons : cons ; snd = del * id
-rule pairp_cons : cons ; pairp = del * del ; n.1
-rule end_pairp : list.end ; pairp = del ; n.0
-rule pairp_0 : n.0 ; pairp = n.0
-rule run_pev : pev * id ; run = id * cons ; run
-rule ite_0 : n.0 * id * id ; ite = del * id
-rule ite_1 : n.1 * id * id ; ite = id * del
-rule ite_same : id * copy ; ite = del * id
-rule run_ite : ite * id ; run = id * id * id * copy ; id * id * sw * id ; id * run * run ; ite
-rule run_comp : comp * id ; run = sw * id ; id * run ; run
-# a program on a choice, or a pair with one, is a choice between the two results. In byssus these follow from run_ite
-rule pick_input : id * ite ; run = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * run * run ; ite
-rule pick_first : ite * id ; cons = id * id * id * copy ; id * id * sw * id ; id * cons * cons ; ite
-rule pick_second : id * ite ; cons = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * cons * cons ; ite
-rule ite_ite : ite * id * id ; ite = id * id * id * copy * copy ; id * id * sw[1, 3, 0, 2] * id ; id * ite * ite ; ite
-rule ite_eq : ite * id ; eq = id * id * id * copy ; id * id * sw * id ; id * eq * eq ; ite
-rule ite_equal : copy * id * id ; id * sw * id ; eq * id * id ; ite = id * copy * id ; eq * id * id ; ite
-rule eq_same : copy ; eq = del ; n.1
-rule regroup_add : id * add ; add = add * id ; add
-rule turn_add : add = sw ; add
-rule add_0_0 : n.0 * n.0 ; add = n.0
-rule dup.run : run ; copy = copy * copy ; sw[0, 2, 1, 3] ; run * run
-rule drop.run : run ; del = del * del
-rule dup.pev : pev ; copy = copy * copy ; sw[0, 2, 1, 3] ; pev * pev
-rule drop.pev : pev ; del = del * del
-rule dup.comp : comp ; copy = copy * copy ; sw[0, 2, 1, 3] ; comp * comp
-rule drop.comp : comp ; del = del * del
-rule dup.cons : cons ; copy = copy * copy ; sw[0, 2, 1, 3] ; cons * cons
-rule drop.cons : cons ; del = del * del
-rule dup.fst : fst ; copy = copy ; fst * fst
-rule drop.fst : fst ; del = del
-rule dup.snd : snd ; copy = copy ; snd * snd
-rule drop.snd : snd ; del = del
-rule dup.pairp : pairp ; copy = copy ; pairp * pairp
-rule drop.pairp : pairp ; del = del
-rule dup.ite : ite ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; ite * ite
-rule drop.ite : ite ; del = del * del * del
-rule dup.eq : eq ; copy = copy * copy ; sw[0, 2, 1, 3] ; eq * eq
-rule drop.eq : eq ; del = del * del
-rule dup.add : add ; copy = copy * copy ; sw[0, 2, 1, 3] ; add * add
-rule drop.add : add ; del = del * del
-rule dup.n.0 : n.0 ; copy = n.0 * n.0
-rule drop.n.0 : n.0 ; del = id0
-rule dup.n.1 : n.1 ; copy = n.1 * n.1
-rule drop.n.1 : n.1 ; del = id0
-rule dup.list.end : list.end ; copy = copy ; list.end * list.end
-rule drop.list.end : list.end ; del = del
-rule dup.list.loop.where : list.loop.where ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; list.loop.where * list.loop.where
-rule drop.list.loop.where : list.loop.where ; del = del * del * del * del
-rule dup.quote.list.after.keep : quote.list.after.keep ; copy = quote.list.after.keep * quote.list.after.keep
-rule drop.quote.list.after.keep : quote.list.after.keep ; del = id0
-rule dup.quote.list.after.map : quote.list.after.map ; copy = quote.list.after.map * quote.list.after.map
-rule drop.quote.list.after.map : quote.list.after.map ; del = id0
-rule dup.quote.list.back.end : quote.list.back.end ; copy = quote.list.back.end * quote.list.back.end
-rule drop.quote.list.back.end : quote.list.back.end ; del = id0
-rule dup.quote.list.back.from : quote.list.back.from ; copy = quote.list.back.from * quote.list.back.from
-rule drop.quote.list.back.from : quote.list.back.from ; del = id0
-rule dup.quote.list.back.more : quote.list.back.more ; copy = quote.list.back.more * quote.list.back.more
-rule drop.quote.list.back.more : quote.list.back.more ; del = id0
-rule dup.quote.list.both : quote.list.both ; copy = quote.list.both * quote.list.both
-rule drop.quote.list.both : quote.list.both ; del = id0
-rule dup.quote.list.count : quote.list.count ; copy = quote.list.count * quote.list.count
-rule drop.quote.list.count : quote.list.count ; del = id0
-rule dup.quote.list.done : quote.list.done ; copy = quote.list.done * quote.list.done
-rule drop.quote.list.done : quote.list.done ; del = id0
-rule dup.quote.list.fold.end : quote.list.fold.end ; copy = quote.list.fold.end * quote.list.fold.end
-rule drop.quote.list.fold.end : quote.list.fold.end ; del = id0
-rule dup.quote.list.fold.from : quote.list.fold.from ; copy = quote.list.fold.from * quote.list.fold.from
-rule drop.quote.list.fold.from : quote.list.fold.from ; del = id0
-rule dup.quote.list.fold.more : quote.list.fold.more ; copy = quote.list.fold.more * quote.list.fold.more
-rule drop.quote.list.fold.more : quote.list.fold.more ; del = id0
-rule dup.quote.list.keep.from : quote.list.keep.from ; copy = quote.list.keep.from * quote.list.keep.from
-rule drop.quote.list.keep.from : quote.list.keep.from ; del = id0
-rule dup.quote.list.keep.more : quote.list.keep.more ; copy = quote.list.keep.more * quote.list.keep.more
-rule drop.quote.list.keep.more : quote.list.keep.more ; del = id0
-rule dup.quote.list.map.end : quote.list.map.end ; copy = quote.list.map.end * quote.list.map.end
-rule drop.quote.list.map.end : quote.list.map.end ; del = id0
-rule dup.quote.list.map.from : quote.list.map.from ; copy = quote.list.map.from * quote.list.map.from
-rule drop.quote.list.map.from : quote.list.map.from ; del = id0
-rule dup.quote.list.map.more : quote.list.map.more ; copy = quote.list.map.more * quote.list.map.more
-rule drop.quote.list.map.more : quote.list.map.more ; del = id0
-rule dup.quote.list.no : quote.list.no ; copy = quote.list.no * quote.list.no
-rule drop.quote.list.no : quote.list.no ; del = id0
-rule dup.quote.list.pair.keep : quote.list.pair.keep ; copy = quote.list.pair.keep * quote.list.pair.keep
-rule drop.quote.list.pair.keep : quote.list.pair.keep ; del = id0
-rule dup.quote.list.pair.map : quote.list.pair.map ; copy = quote.list.pair.map * quote.list.pair.map
-rule drop.quote.list.pair.map : quote.list.pair.map ; del = id0
-rule dup.quote.list.put : quote.list.put ; copy = quote.list.put * quote.list.put
-rule drop.quote.list.put : quote.list.put ; del = id0
-rule dup.quote.list.put.keep : quote.list.put.keep ; copy = quote.list.put.keep * quote.list.put.keep
-rule drop.quote.list.put.keep : quote.list.put.keep ; del = id0
-rule dup.quote.list.put.map : quote.list.put.map ; copy = quote.list.put.map * quote.list.put.map
-rule drop.quote.list.put.map : quote.list.put.map ; del = id0
-rule dup.quote.list.same : quote.list.same ; copy = quote.list.same * quote.list.same
-rule drop.quote.list.same : quote.list.same ; del = id0
-rule dup.quote.list.size.from : quote.list.size.from ; copy = quote.list.size.from * quote.list.size.from
-rule drop.quote.list.size.from : quote.list.size.from ; del = id0
-rule dup.quote.list.size.more : quote.list.size.more ; copy = quote.list.size.more * quote.list.size.more
-rule drop.quote.list.size.more : quote.list.size.more ; del = id0
-rule dup.quote.list.stay : quote.list.stay ; copy = quote.list.stay * quote.list.stay
-rule drop.quote.list.stay : quote.list.stay ; del = id0
-rule dup.quote.list.turn.more : quote.list.turn.more ; copy = quote.list.turn.more * quote.list.turn.more
-rule drop.quote.list.turn.more : quote.list.turn.more ; del = id0
-rule dup.quote.list.turn.onto : quote.list.turn.onto ; copy = quote.list.turn.onto * quote.list.turn.onto
-rule drop.quote.list.turn.onto : quote.list.turn.onto ; del = id0
-rule dup.quote.list.turned : quote.list.turned ; copy = quote.list.turned * quote.list.turned
-rule drop.quote.list.turned : quote.list.turned ; del = id0
-rule dup.quote.loop.after_loop : quote.loop.after_loop ; copy = quote.loop.after_loop * quote.loop.after_loop
-rule drop.quote.loop.after_loop : quote.loop.after_loop ; del = id0
-rule dup.quote.loop.back_fold : quote.loop.back_fold ; copy = quote.loop.back_fold * quote.loop.back_fold
-rule drop.quote.loop.back_fold : quote.loop.back_fold ; del = id0
-rule dup.quote.loop.count_alike : quote.loop.count_alike ; copy = quote.loop.count_alike * quote.loop.count_alike
-rule drop.quote.loop.count_alike : quote.loop.count_alike ; del = id0
-rule dup.quote.loop.count_more : quote.loop.count_more ; copy = quote.loop.count_more * quote.loop.count_more
-rule drop.quote.loop.count_more : quote.loop.count_more ; del = id0
-rule dup.quote.loop.count_number : quote.loop.count_number ; copy = quote.loop.count_number * quote.loop.count_number
-rule drop.quote.loop.count_number : quote.loop.count_number ; del = id0
-rule dup.quote.loop.fold_join : quote.loop.fold_join ; copy = quote.loop.fold_join * quote.loop.fold_join
-rule drop.quote.loop.fold_join : quote.loop.fold_join ; del = id0
-rule dup.quote.loop.fold_keep : quote.loop.fold_keep ; copy = quote.loop.fold_keep * quote.loop.fold_keep
-rule drop.quote.loop.fold_keep : quote.loop.fold_keep ; del = id0
-rule dup.quote.loop.fold_map : quote.loop.fold_map ; copy = quote.loop.fold_map * quote.loop.fold_map
-rule drop.quote.loop.fold_map : quote.loop.fold_map ; del = id0
-rule dup.quote.loop.fold_start : quote.loop.fold_start ; copy = quote.loop.fold_start * quote.loop.fold_start
-rule drop.quote.loop.fold_start : quote.loop.fold_start ; del = id0
-rule dup.quote.loop.keep_fold : quote.loop.keep_fold ; copy = quote.loop.keep_fold * quote.loop.keep_fold
-rule drop.quote.loop.keep_fold : quote.loop.keep_fold ; del = id0
-rule dup.quote.loop.keep_loop : quote.loop.keep_loop ; copy = quote.loop.keep_loop * quote.loop.keep_loop
-rule drop.quote.loop.keep_loop : quote.loop.keep_loop ; del = id0
-rule dup.quote.loop.keep_onto : quote.loop.keep_onto ; copy = quote.loop.keep_onto * quote.loop.keep_onto
-rule drop.quote.loop.keep_onto : quote.loop.keep_onto ; del = id0
-rule dup.quote.loop.keep_onto_b : quote.loop.keep_onto_b ; copy = quote.loop.keep_onto_b * quote.loop.keep_onto_b
-rule drop.quote.loop.keep_onto_b : quote.loop.keep_onto_b ; del = id0
-rule dup.quote.loop.keeps_alike : quote.loop.keeps_alike ; copy = quote.loop.keeps_alike * quote.loop.keeps_alike
-rule drop.quote.loop.keeps_alike : quote.loop.keeps_alike ; del = id0
-rule dup.quote.loop.map_fold : quote.loop.map_fold ; copy = quote.loop.map_fold * quote.loop.map_fold
-rule drop.quote.loop.map_fold : quote.loop.map_fold ; del = id0
-rule dup.quote.loop.map_loop : quote.loop.map_loop ; copy = quote.loop.map_loop * quote.loop.map_loop
-rule drop.quote.loop.map_loop : quote.loop.map_loop ; del = id0
-rule dup.quote.loop.map_onto : quote.loop.map_onto ; copy = quote.loop.map_onto * quote.loop.map_onto
-rule drop.quote.loop.map_onto : quote.loop.map_onto ; del = id0
-rule dup.quote.loop.map_onto_b : quote.loop.map_onto_b ; copy = quote.loop.map_onto_b * quote.loop.map_onto_b
-rule drop.quote.loop.map_onto_b : quote.loop.map_onto_b ; del = id0
-rule dup.quote.loop.maps_alike : quote.loop.maps_alike ; copy = quote.loop.maps_alike * quote.loop.maps_alike
-rule drop.quote.loop.maps_alike : quote.loop.maps_alike ; del = id0
-rule dup.quote.loop.maps_keep : quote.loop.maps_keep ; copy = quote.loop.maps_keep * quote.loop.maps_keep
-rule drop.quote.loop.maps_keep : quote.loop.maps_keep ; del = id0
-rule dup.quote.loop.onto_onto : quote.loop.onto_onto ; copy = quote.loop.onto_onto * quote.loop.onto_onto
-rule drop.quote.loop.onto_onto : quote.loop.onto_onto ; del = id0
-rule dup.quote.loop.pair_fold : quote.loop.pair_fold ; copy = quote.loop.pair_fold * quote.loop.pair_fold
-rule drop.quote.loop.pair_fold : quote.loop.pair_fold ; del = id0
-rule dup.quote.loop.stay_fold : quote.loop.stay_fold ; copy = quote.loop.stay_fold * quote.loop.stay_fold
-rule drop.quote.loop.stay_fold : quote.loop.stay_fold ; del = id0
-rule dup.quote.string.after.done : quote.string.after.done ; copy = quote.string.after.done * quote.string.after.done
-rule drop.quote.string.after.done : quote.string.after.done ; del = id0
-rule dup.quote.string.after.from : quote.string.after.from ; copy = quote.string.after.from * quote.string.after.from
-rule drop.quote.string.after.from : quote.string.after.from ; del = id0
-rule dup.quote.string.after.more : quote.string.after.more ; copy = quote.string.after.more * quote.string.after.more
-rule drop.quote.string.after.more : quote.string.after.more ; del = id0
-rule dup.quote.string.after.same : quote.string.after.same ; copy = quote.string.after.same * quote.string.after.same
-rule drop.quote.string.after.same : quote.string.after.same ; del = id0
-rule dup.quote.string.lower.one : quote.string.lower.one ; copy = quote.string.lower.one * quote.string.lower.one
-rule drop.quote.string.lower.one : quote.string.lower.one ; del = id0
-rule dup.quote.string.no : quote.string.no ; copy = quote.string.no * quote.string.no
-rule drop.quote.string.no : quote.string.no ; del = id0
-rule dup.quote.string.upper.one : quote.string.upper.one ; copy = quote.string.upper.one * quote.string.upper.one
-rule drop.quote.string.upper.one : quote.string.upper.one ; del = id0
-
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.begun : begun ; copy = copy * copy ; sw[0, 2, 1, 3] ; begun * begun
+rule drop.begun : begun ; del = del * del

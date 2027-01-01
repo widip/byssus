@@ -1,0 +1,151 @@
+import algebra.list_laws.given
+
+rule list.join_next : cons * id ; list.join
+  = id * list.join ; cons
+
+rule list.join_0 : n.0 * id ; list.join
+  = id
+
+rule list.join_end : list.end * id ; list.join
+  = del * id
+
+rule list.onto_next : cons * id ; cons ; list.turn.onto
+  = sw * id ; id * cons ; cons ; list.turn.onto
+
+rule list.onto_0 : n.0 * id ; cons ; list.turn.onto
+  = id
+
+rule list.map_next : id * cons ; list.map
+  = copy * id * id ; id * sw * id ; run * list.map ; cons
+
+rule list.map_0 : id * n.0 ; list.map
+  = n.0 * del
+
+rule list.map_end : id * list.end ; list.map
+  = n.0 * del * del
+
+rule list.keep_next : id * cons ; list.keep
+  = copy * copy * copy ; id * sw[1, 2, 0] * id * id ; run * id * copy * id * id ; id * id * id * sw * id ; id * id * list.keep * list.keep ; id * cons * id ; ite
+
+rule list.keep_0 : id * n.0 ; list.keep
+  = n.0 * del
+
+rule list.keep_end : id * list.end ; list.keep
+  = n.0 * del * del
+
+# The first item goes into the start
+rule list.fold_next : id * id * cons ; list.fold
+  = copy * cons * id ; id * run * id ; list.fold
+
+rule list.fold_0 : id * id * n.0 ; list.fold
+  = del * id
+
+rule list.fold_end : id * id * list.end ; list.fold
+  = del * id * del
+
+rule list.back_next : id * id * cons ; list.back
+  = id * sw * id ; copy * id * id * id ; id * sw * id * id ; id * id * list.back ; id * cons ; run
+
+rule list.back_0 : id * id * n.0 ; list.back
+  = del * id
+
+rule list.back_end : id * id * list.end ; list.back
+  = del * id * del
+
+# From the last item to the first is from the first to the last, turned round
+rule list.back_turn : quote.list.turned * id * id * list.turn ; pev * id * id ; list.fold
+  = list.back
+
+rule list.turn_fold : cons ; list.turn.onto
+  = sw ; quote.list.put * id * id ; list.fold
+
+rule list.size_is : list.size
+  = quote.list.count * n.0 * id ; list.fold
+
+rule list.map_is : list.map
+  = quote.list.put.map * id * n.0 * id ; pev * id * id ; list.fold ; list.turn
+
+rule list.keep_is : list.keep
+  = quote.list.put.keep * id * n.0 * id ; pev * id * id ; list.fold ; list.turn
+
+rule list.fold_join : id * sw[2, 1, 0] ; id * id * list.join ; list.fold
+  = id * sw[2, 1, 0] ; copy * id * id * id ; id * list.fold * id ; list.fold
+
+rule list.fold_map : id * sw[2, 0, 1] ; id * id * list.map ; list.fold
+  = id * id * sw ; quote.list.after.map * cons * id * id ; pev * id * id ; list.fold
+
+rule list.fold_keep : id * sw[2, 0, 1] ; id * id * list.keep ; list.fold
+  = id * id * sw ; quote.list.after.keep * cons * id * id ; pev * id * id ; list.fold
+
+# For an associative program the start can be put in front of the whole fold
+rule list.fold_start : id * id * sw ; copy * cons * id ; id * run * id ; list.fold
+  = quote.loop.fold_start * copy * copy * copy * copy ; sw * id * id * id * id * id * id * id ; id * id * copy * id * copy * id * copy * id * copy ; id * id * id * sw[2, 1, 0] * sw * id * sw[1, 2, 0] * id ; id * id * cons * id * copy * id * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * sw[2, 1, 3, 0] * sw ; id * pev * id * id * id * copy * id * id * id * id * cons * id ; id * sw * id * id * sw[3, 0, 2, 1] * id * id * id * id ; id * id * list.loop.where * id * id * copy * id * id * id * id ; id * id * id * id * id * id * sw[2, 1, 0] * id * id ; list.group.at * id * id * list.fold * copy * id * id ; id * id * cons * id * run * id ; id * run * list.fold ; ite
+
+# Joining is associative
+rule list.join_group : list.join * id ; list.join
+  = id * list.join ; list.join
+
+rule list.join_back : list.join
+  = sw ; quote.list.same * id * id ; list.back
+
+# Turning a joined list round joins the two, turned round, the other way
+rule list.turn_join : list.join ; list.turn
+  = sw ; list.turn * list.turn ; list.join
+
+# Turning round twice leaves the list, with 0 at its end
+rule list.turn_twice : list.turn ; list.turn
+  = id * n.0 ; list.join
+
+rule list.turn_thrice : list.turn ; list.turn ; list.turn
+  = list.turn
+
+# Mapping f and then g is mapping "f, then g" once
+rule list.map_map : sw * id ; id * list.map ; list.map
+  = comp * id ; list.map
+
+# Keeping twice is keeping once what passes both
+rule list.keep_keep : sw * id ; id * list.keep ; list.keep
+  = quote.list.both * cons * id ; pev * id ; list.keep
+
+# What f gives can be tested before or after
+rule list.keep_map : id * list.map ; list.keep
+  = sw * id ; copy * id * id ; id * comp * id ; id * list.keep ; list.map
+
+rule list.map_join : id * list.join ; list.map
+  = copy * id * id ; id * sw * id ; list.map * list.map ; list.join
+
+rule list.keep_join : id * list.join ; list.keep
+  = copy * id * id ; id * sw * id ; list.keep * list.keep ; list.join
+
+rule list.size_map : list.map ; list.size
+  = del * list.size
+
+rule list.size_join : list.join ; list.size
+  = list.size * list.size ; add
+
+rule list.size_number : list.size * n.0 ; add
+  = list.size
+
+# What comes after a in a joined to b is b
+rule string.after_join : copy * id ; id * sw ; list.join * id ; string.after
+  = n.1 * del * id ; cons
+
+# A joined text starts with its first part, and ends with its last
+rule string.starts_join : copy * id ; id * sw ; list.join * id ; string.starts
+  = n.1 * del * del
+
+rule string.ends_join : id * copy ; list.join * id ; string.ends
+  = n.1 * del * del
+
+# A text joined and then changed is the parts changed and then joined
+rule string.upper_join : list.join ; string.upper
+  = string.upper * string.upper ; list.join
+
+rule string.lower_join : list.join ; string.lower
+  = string.lower * string.lower ; list.join
+
+rule string.upper_size : string.upper ; list.size
+  = list.size
+
+rule string.lower_size : string.lower ; list.size
+  = list.size

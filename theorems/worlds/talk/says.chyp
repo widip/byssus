@@ -1,18 +1,52 @@
 import worlds.talk.given
 
-# do(round(x, y), pair(z, w)) = do(after(through(mine, x), through(theirs, y)), pair(z, w))
-rule round_steps : round * pair ; do
-  = mine * id * theirs * id * pair ; through * through * id ; after * id ; do
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.mine : mine ; copy = mine * mine
+rule drop.mine : mine ; del = id0
+rule dup.theirs : theirs ; copy = theirs * theirs
+rule drop.theirs : theirs ; del = id0
+rule dup.round : round ; copy = copy * copy ; sw[0, 2, 1, 3] ; round * round
+rule drop.round : round ; del = del * del
+rule dup.on_right : on_right ; copy = copy ; on_right * on_right
+rule drop.on_right : on_right ; del = del
 
-# do(round(x, small(y)), pair(do(on_right(seen(y)), z), w)) = pair(do(on_right(seen(y)), first(do(round(x, large(y)), pair(z, w)))), second(do(round(x, large(y)), pair(z, w))))
-rule round_same : id * copy * id * id ; id * small * seen * id * id ; round * on_right * id * id ; id * do * id ; id * pair ; do
-  = copy * copy * copy * copy ; id * sw * id * id * sw * id ; id * seen * id * copy * pair * pair ; id * id * sw * sw * id ; id * on_right * large * id * id * large * id ; sw * id * sw * id * id ; id * round * id * round * id ; id * do * do ; id * first * second ; do * id ; pair
+# get(mine, x) = one.half(x)
+rule get_mine : mine * id ; get
+  = one.half
 
-# answer(round(x, small(y)), do(on_right(seen(y)), z), w) = answer(round(x, large(y)), z, w)
-rule round_answer : id * copy * id * id ; id * small * seen * id * id ; round * on_right * id * id ; id * do * id ; answer
-  = id * large * id * id ; round * id * id ; answer
+# get(theirs, x) = other.half(x)
+rule get_theirs : theirs * id ; get
+  = other.half
 
-# first(state_after(round(x, small(y)), do(on_right(seen(y)), z), w)) = first(state_after(round(x, large(y)), z, w))
-rule round_program : id * copy * id * id ; id * small * seen * id * id ; round * on_right * id * id ; id * do * id ; state_after ; first
-  = id * large * id * id ; round * id * id ; state_after ; first
+# put(mine, x, y) = couple(x, other.half(y))
+rule put_mine : mine * id * id ; put
+  = id * other.half ; couple
+
+# put(theirs, x, y) = couple(one.half(y), x)
+rule put_theirs : theirs * id * id ; put
+  = sw ; one.half * id ; couple
+
+# value(round(x, y), couple(z, w)) = couple(couple(one.half(value(x, couple(one.half(z), w))), one.half(value(y, couple(other.half(z), other.half(value(x, couple(one.half(z), w))))))), other.half(value(y, couple(other.half(z), other.half(value(x, couple(one.half(z), w)))))))
+rule do_round : round * couple ; value
+  = copy * copy * copy * copy ; id * sw * sw[1, 3, 0, 2] * id ; id * id * copy * one.half * id * id * copy * copy ; id * sw * sw[1, 2, 0] * sw * id * id * id ; id * id * id * couple * id * other.half * id * copy * id * id ; id * sw[2, 1, 0] * id * id * sw * sw * id ; value * id * id * id * id * one.half * id * id * copy * id ; id * id * id * sw * id * sw * id * id * id ; one.half * id * id * id * id * couple * id * other.half * one.half * id ; id * id * sw * sw * id * id * id * id ; id * id * id * value * id * id * id * couple ; id * id * id * id * sw * sw ; id * id * id * other.half * id * value * id ; id * id * couple * id * other.half * id ; id * id * id * id * sw ; id * value * id * couple ; id * one.half * value ; couple * other.half ; couple
+
+# value(on_right(x), y) = couple(one.half(y), value(x, other.half(y)))
+rule do_right : on_right * id ; value
+  = id * copy ; sw * id ; one.half * id * other.half ; id * value ; couple
+
+# value(round(x, y), couple(z, w)) = value(composed(through(mine, x), through(theirs, y)), couple(z, w))
+rule round_steps : round * couple ; value
+  = mine * id * theirs * id * couple ; through * through * id ; composed * id ; value
+
+# value(round(x, small(y)), couple(value(on_right(seen(y)), z), w)) = couple(value(on_right(seen(y)), one.half(value(round(x, large(y)), couple(z, w)))), other.half(value(round(x, large(y)), couple(z, w))))
+rule round_same : id * copy * id * id ; id * small * seen * id * id ; round * on_right * id * id ; id * value * id ; id * couple ; value
+  = copy * copy * copy * copy ; id * sw * id * id * sw * id ; id * seen * id * copy * couple * couple ; id * id * sw * sw * id ; id * on_right * large * id * id * large * id ; sw * id * sw * id * id ; id * round * id * round * id ; id * value * value ; id * one.half * other.half ; value * id ; couple
+
+# reply(round(x, small(y)), value(on_right(seen(y)), z), w) = reply(round(x, large(y)), z, w)
+rule round_answer : id * copy * id * id ; id * small * seen * id * id ; round * on_right * id * id ; id * value * id ; reply
+  = id * large * id * id ; round * id * id ; reply
+
+# one.half(state_after(round(x, small(y)), value(on_right(seen(y)), z), w)) = one.half(state_after(round(x, large(y)), z, w))
+rule round_program : id * copy * id * id ; id * small * seen * id * id ; round * on_right * id * id ; id * value * id ; state_after ; one.half
+  = id * large * id * id ; round * id * id ; state_after ; one.half
 

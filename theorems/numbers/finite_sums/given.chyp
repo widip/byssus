@@ -1,0 +1,60 @@
+# Finite sums of real numbers (mathlib: Finset.sum over Finset.range, in Mathlib/Algebra/BigOperators and Mathlib/Algebra/Order/BigOperators).
+#
+# at(seq.sums(F), n) is F(1) + ... + F(n). This theory has what proofs need to work with such a sum:
+#   sums_add, sums_mul         of numbers/series: the sum of F + G, and a factor that comes out (Finset.sum_add_distrib, Finset.mul_sum)
+#   sums_split                 F(1) + ... + F(m + n) is F(1) + ... + F(m) and the sum of the n terms after them, seq.from(F, m)
+#   sums_same                  if F and G are equal at every n, so are their sums (Finset.sum_congr)
+#   sums_less                  if F is at most G at every n, so are their sums (Finset.sum_le_sum). sums_max is the same without an "if"
+#   sums_abs, sums_dist        the size of a sum is at most the sum of the sizes, and the distance of two sums at most the sum of the distances (Finset.abs_sum_le_sum_abs)
+#   sums_keep, sums_keep_less  terms left out by a condition (Finset.sum_filter_add_sum_filter_not)
+#   sums_of_same               x + ... + x is n x
+# The condition is S(n) = v, for any sequence S and any value v: seq.keep(S, v, F) is F(n) where S(n) = v, and 0 elsewhere. seq.leave is F(n) at the other places. So the sum of F(d) over the d up to D that divide P is
+# at(seq.sums(seq.keep(S, 0, F)), D) where S(d) is the rest of P by d.
+# "At every n" is asked at one place: differs.at(F, G) is a place where F and G differ, if there is one, and any place if not (same_there). "F is at most G at every n" is "the larger of F and G is G at every n".
+import numbers.series.given
+gen seq.max : 2 -> 1
+gen seq.choose : 4 -> 1
+gen differs.at : 2 -> 1
+gen seq.real : 0 -> 1
+# seq.keep(s, v, f) = seq.choose(s, v, f, seq.same(r.0))
+def seq.keep = id * id * r.0 * id ; id * id * seq.same * id ; id * id * sw ; seq.choose
+# seq.leave(s, v, f) = seq.choose(s, v, seq.same(r.0), f)
+def seq.leave = id * r.0 * id * id ; id * seq.same * id * id ; id * sw * id ; seq.choose
+# seq.abs(f) = seq.max(f, seq.mul(seq.same(r.neg(r.1)), f))
+def seq.abs = r.1 * copy ; sw * id ; id * r.neg * id ; id * seq.same * id ; id * seq.mul ; seq.max
+# like(f, g) = when(at(f, differs.at(f, g)), at(g, differs.at(f, g)), f, g)
+def like = copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * differs.at * id * copy * copy ; id * id * id * id * sw * id ; at * id * differs.at * id * id ; id * at * id * id ; when
+# like.gap(f, g) = seq.minus(seq.sums(like(f, g)), seq.sums(g))
+def like.gap = id * copy ; like * seq.sums ; seq.sums * id ; seq.minus
+# max.gap(f, g) = seq.minus(seq.max(seq.sums(f), seq.sums(seq.max(f, g))), seq.sums(seq.max(f, g)))
+def max.gap = copy * copy ; seq.sums * copy * id * id ; id * id * sw * id ; id * seq.max * seq.max ; id * seq.sums * seq.sums ; seq.max * id ; seq.minus
+# max.gap.too(f, g) = seq.minus(seq.max(seq.sums(g), seq.sums(seq.max(f, g))), seq.sums(seq.max(f, g)))
+def max.gap.too = copy * copy ; id * sw * id ; id * seq.sums * id * copy ; sw * sw * id ; id * seq.max * seq.max ; id * seq.sums * seq.sums ; seq.max * id ; seq.minus
+# zero.gap(f) = seq.minus(seq.max(seq.same(r.0), seq.sums(seq.max(seq.same(r.0), f))), seq.sums(seq.max(seq.same(r.0), f)))
+def zero.gap = r.0 * r.0 * r.0 * copy ; id * id * sw * id ; seq.same * seq.same * id * seq.same * id ; id * seq.max * seq.max ; id * seq.sums * seq.sums ; seq.max * id ; seq.minus
+# split.gap(f, m) = seq.minus(seq.from(seq.sums(f), m), seq.add(seq.same(at(seq.sums(f), m)), seq.sums(seq.from(f, m))))
+def split.gap = copy * copy ; id * sw * id ; seq.sums * id * copy * copy ; id * id * id * sw * id ; seq.from * seq.sums * id * seq.from ; id * at * seq.sums ; id * seq.same * id ; id * seq.add ; seq.minus
+# keep.gap(s, v, f) = seq.minus(seq.add(seq.sums(seq.keep(s, v, f)), seq.sums(seq.leave(s, v, f))), seq.sums(f))
+def keep.gap = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; seq.keep * id * id * copy ; seq.sums * seq.leave * seq.sums ; id * seq.sums * id ; seq.add * id ; seq.minus
+# keep.less(s, v, f) = seq.minus(seq.max(seq.sums(seq.keep(s, v, seq.max(seq.same(r.0), f))), seq.sums(seq.max(seq.same(r.0), f))), seq.sums(seq.max(seq.same(r.0), f)))
+def keep.less = id * r.0 * r.0 * id * r.0 * copy ; id * id * sw * sw * id ; id * seq.same * id * seq.same * id * seq.same * copy ; id * sw * sw * sw * id ; id * id * seq.max * seq.max * seq.max ; seq.keep * seq.sums * seq.sums ; seq.sums * id * id ; seq.max * id ; seq.minus
+# same.gap(x) = seq.minus(seq.sums(seq.same(x)), seq.mul(seq.same(x), seq.real))
+def same.gap = seq.real * copy ; sw * id ; seq.same * id * seq.same ; id * sw ; seq.sums * seq.mul ; seq.minus
+# at(seq.max(f, g), n) = r.max(at(f, n), at(g, n))
+rule at_max : seq.max * id ; at = id * id * copy ; id * sw * id ; at * at ; r.max
+# at(seq.choose(s, v, f, g), n) = when(at(s, n), v, at(f, n), at(g, n))
+rule at_choose : seq.choose * id ; at = id * id * id * sw ; id * id * id * copy * id ; id * sw[2, 0, 1] * sw ; at * id * id * id * copy ; id * id * id * sw * id ; id * id * at * at ; when
+# when(at(f, differs.at(f, g)), at(g, differs.at(f, g)), at(f, n), at(g, n)) = at(g, n)
+rule same_there : copy * copy * copy ; id * copy * id * copy * id * id ; id * id * sw[1, 2, 0] * id * id * id ; id * differs.at * id * copy * copy * id * id ; id * id * id * id * sw * sw * id ; at * id * differs.at * at * at ; id * at * id * id ; when = del * at
+# at(seq.real, n) = real(n)
+rule at_real : seq.real * id ; at = real
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.seq.max : seq.max ; copy = copy * copy ; sw[0, 2, 1, 3] ; seq.max * seq.max
+rule drop.seq.max : seq.max ; del = del * del
+rule dup.seq.choose : seq.choose ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; seq.choose * seq.choose
+rule drop.seq.choose : seq.choose ; del = del * del * del * del
+rule dup.differs.at : differs.at ; copy = copy * copy ; sw[0, 2, 1, 3] ; differs.at * differs.at
+rule drop.differs.at : differs.at ; del = del * del
+rule dup.seq.real : seq.real ; copy = seq.real * seq.real
+rule drop.seq.real : seq.real ; del = id0

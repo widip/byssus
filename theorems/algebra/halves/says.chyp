@@ -1,0 +1,177 @@
+import algebra.halves.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.share : share ; copy = share * share
+rule drop.share : share ; del = id0
+rule dup.halves : halves ; copy = copy ; halves * halves
+rule drop.halves : halves ; del = del
+rule dup.low : low ; copy = copy ; low * low
+rule drop.low : low ; del = del
+rule dup.high : high ; copy = copy ; high * high
+rule drop.high : high ; del = del
+rule dup.plus.on : plus.on ; copy = copy ; plus.on * plus.on
+rule drop.plus.on : plus.on ; del = del
+rule dup.both.sums : both.sums ; copy = both.sums * both.sums
+rule drop.both.sums : both.sums ; del = id0
+rule dup.both.more : both.more ; copy = both.more * both.more
+rule drop.both.more : both.more ; del = id0
+rule dup.less.same : less.same ; copy = copy ; less.same * less.same
+rule drop.less.same : less.same ; del = del
+rule dup.none.or : none.or ; copy = copy ; none.or * none.or
+rule drop.none.or : none.or ; del = del
+
+# value(one.more, n) = next(n)
+rule value_more : one.more * id ; value
+  = next
+
+# value(begun(number, nexts), couple(n, m)) = plus(n, m)
+rule plus_from : number * nexts * couple ; begun * id ; value
+  = plus
+
+# value(begun(number, moves(f)), couple(z, n)) = again(f, z, n)
+rule again_from : number * moves * couple ; begun * id ; value
+  = again
+
+# value(share, couple(a, b)) = couple(b, next(a))
+rule value_share : share * couple ; value
+  = sw ; id * next ; couple
+
+# value(share, z) = couple(other.half(z), next(one.half(z)))
+rule halves_open : share * id ; value
+  = copy ; other.half * one.half ; id * next ; couple
+
+# halves(next(next(n))) = couple(next(low(n)), next(high(n)))
+rule halves_next : next ; next ; halves
+  = copy ; low * high ; next * next ; couple
+
+# low(next(next(n))) = next(low(n))
+rule low_next : next ; next ; low
+  = low ; next
+
+# high(next(next(n))) = next(high(n))
+rule high_next : next ; next ; high
+  = high ; next
+
+# plus(x, plus(none, m)) = plus(x, m)
+rule plus_tidy : id * none * id ; id * plus ; plus
+  = plus
+
+# value(plus.on(n), m) = plus(m, n)
+rule value_plus.on : plus.on * id ; value
+  = sw ; plus
+
+# fuses(number, cases(gives(none), nexts), plus.on(n), cases(gives(plus(none, n)), nexts), w) = holds
+rule turn_fuses : number * none * nexts * none * copy * nexts * id ; id * id * id * sw * id * id * id ; id * gives * id * plus.on * plus * id * id ; id * cases * id * gives * id * id ; id * id * id * cases * id ; fuses
+  = holds * del * del
+
+# plus(plus(none, m), n) = plus(plus(none, n), m)
+rule plus_turn : none * id * id ; plus * id ; plus
+  = sw ; none * id * id ; plus * id ; plus
+
+# value(both.sums, z) = couple(plus(one.half(z), other.half(z)), plus(other.half(z), one.half(z)))
+rule value_sums : both.sums * id ; value
+  = copy ; one.half * copy ; id * other.half * copy ; plus * other.half * one.half ; id * plus ; couple
+
+# value(both.more, couple(a, b)) = couple(next(b), next(a))
+rule value_both.more : both.more * couple ; value
+  = sw ; next * next ; couple
+
+# value(both.sums, value(share, z)) = value(both.more, value(both.sums, z))
+rule sums_share : both.sums * share * id ; id * value ; value
+  = both.more * both.sums * id ; id * value ; value
+
+# fuses(number, cases(gives(couple(none, none)), moves(share)), both.sums, cases(gives(couple(none, none)), moves(both.more)), w) = holds
+rule sums_fuses : number * none * none * share * both.sums * none * none * both.more * id ; id * couple * moves * id * couple * moves * id ; id * gives * id * id * gives * id * id ; id * cases * id * cases * id ; fuses
+  = holds * del
+
+# value(both.sums, halves(n)) = again(both.more, couple(none, none), n)
+rule sums_run : both.sums * halves ; value
+  = both.more * none * none * id ; id * couple * id ; again
+
+# value(pairing(as.is, as.is), next(n)) = value(both.more, value(pairing(as.is, as.is), n))
+rule twice_more : as.is * as.is * next ; pairing * id ; value
+  = both.more * as.is * as.is * id ; id * pairing * id ; id * value ; value
+
+# fuses(number, cases(gives(none), nexts), pairing(as.is, as.is), cases(gives(couple(none, none)), moves(both.more)), w) = holds
+rule twice_fuses : number * none * nexts * as.is * as.is * none * none * both.more * id ; id * gives * id * pairing * couple * moves * id ; id * cases * id * gives * id * id ; id * id * id * cases * id ; fuses
+  = holds * del
+
+# couple(plus(none, n), plus(none, n)) = again(both.more, couple(none, none), n)
+rule twice_run : none * none * copy ; id * sw * id ; plus * plus ; couple
+  = both.more * none * none * id ; id * couple * id ; again
+
+# couple(plus(low(n), high(n)), plus(high(n), low(n))) = couple(plus(none, n), plus(none, n))
+rule halves_sums : copy ; low * copy ; id * high * copy ; plus * high * low ; id * plus ; couple
+  = none * none * copy ; id * sw * id ; plus * plus ; couple
+
+# plus(low(n), high(n)) = plus(none, n)
+rule low_high : copy ; low * high ; plus
+  = none * id ; plus
+
+# plus(high(n), low(n)) = plus(none, n)
+rule high_low : copy ; high * low ; plus
+  = none * id ; plus
+
+# value(less.same(x), m) = again(lowering, plus(x, m), m)
+rule value_less : less.same * id ; value
+  = lowering * id * copy ; id * plus * id ; again
+
+# again(lowering, plus(x, next(m)), next(m)) = again(lowering, plus(x, m), m)
+rule less_next : lowering * id * copy ; id * id * next * next ; id * plus * id ; again
+  = lowering * id * copy ; id * plus * id ; again
+
+# fuses(number, cases(gives(none), nexts), less.same(x), cases(gives(x), moves(as.is)), w) = holds
+rule less_fuses : number * none * nexts * as.is * copy * id ; id * id * id * sw * id * id ; id * gives * id * less.same * moves * gives * id ; id * id * id * id * sw * id ; id * cases * id * cases * id ; fuses
+  = holds * del * del
+
+# again(lowering, plus(x, m), m) = x
+rule less_back : lowering * id * copy ; id * plus * id ; again
+  = id * del
+
+# value(lowering, none.or(y)) = none.or(y)
+rule none_or_lower : lowering * none.or ; value
+  = none.or
+
+# fuses(number, cases(gives(none.or(y)), moves(as.is)), as.is, cases(gives(none.or(y)), moves(lowering)), w) = holds
+rule none_or_fuses : number * as.is * as.is * lowering * copy * id ; id * id * id * sw * id * id ; id * moves * id * none.or * moves * none.or * id ; id * id * sw * id * id * id ; id * id * gives * id * id * gives * id ; id * sw * id * sw * id ; id * cases * id * cases * id ; fuses
+  = holds * del * del
+
+# again(f, choice(c, x, y), n) = choice(c, again(f, x, n), again(f, y, n))
+rule again_choice : id * choice * id ; again
+  = sw * id * id * id ; id * copy * id * id * copy ; id * id * sw[1, 3, 0, 2] * id ; id * again * again ; choice
+
+# again(lowering, none.or(y), n) = none.or(y)
+rule none_or_stays : lowering * none.or * id ; again
+  = none.or * del
+
+# choice(is.none(y), is.none(again(lowering, y, m)), z) = choice(is.none(y), is.none(y), z)
+rule none_kept : lowering * copy * id * id ; sw * id * id * id ; is.none * again * id ; id * is.none * id ; choice
+  = copy * del * id ; is.none * is.none * id ; choice
+
+# choice(is.none(y), choice(is.none(again(lowering, y, m)), u, v), u) = u
+rule none_lower : lowering * copy * id * copy * id ; sw * id * id * id * sw ; is.none * again * id * id * id ; id * is.none * id * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# again(f, again(f, z, n), m) = again(f, again(f, z, m), n)
+rule again_swap : copy * id * id * id ; id * again * id ; again
+  = id * id * sw ; copy * id * id * id ; id * again * id ; again
+
+# choice(is.none(again(lowering, plus(x, m), n)), choice(is.none(again(lowering, x, n)), u, v), u) = u
+rule less_sum : lowering * copy * id * lowering * copy * copy * id ; id * id * sw[1, 3, 2, 0] * id * id * sw ; id * plus * id * again * id * id * id ; again * is.none * id * id * id ; is.none * choice * id ; choice
+  = del * del * del * id * del
+
+# again(lowering, next(next(n)), next(m)) = again(lowering, next(n), m)
+rule size_next : lowering * next * next ; id * next * id ; again
+  = lowering * next * id ; again
+
+# next(next(plus(none, n))) = plus(next(low(n)), next(high(n)))
+rule sum_high : none * id ; plus ; next ; next
+  = copy ; low * high ; next * next ; plus
+
+# choice(is.none(again(lowering, next(next(plus(none, n))), next(m))), choice(is.none(again(lowering, next(low(n)), m)), u, v), u) = u
+rule low_fits : lowering * none * lowering * copy * copy * copy * id ; id * id * sw * sw * id * id * sw ; id * plus * id * next * low * id * id * id * id ; id * next * id * id * next * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * next * id * again * id * id * id ; again * is.none * id * id * id ; is.none * choice * id ; choice
+  = del * del * id * del
+
+# choice(is.none(again(lowering, next(next(plus(none, n))), next(m))), choice(is.none(again(lowering, next(high(n)), m)), u, v), u) = u
+rule high_fits : lowering * none * lowering * copy * copy * copy * id ; id * id * sw * sw * id * id * sw ; id * plus * id * next * high * id * id * id * id ; id * next * id * id * next * id * id * id * id ; id * id * sw * id * id * id * id * id ; id * next * id * again * id * id * id ; again * is.none * id * id * id ; is.none * choice * id ; choice
+  = del * del * id * del

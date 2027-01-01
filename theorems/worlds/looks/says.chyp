@@ -1,34 +1,54 @@
 import worlds.looks.given
 
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.look : look ; copy = copy ; look * look
+rule drop.look : look ; del = del
+rule dup.forget : forget ; copy = forget * forget
+rule drop.forget : forget ; del = id0
+rule dup.doubled : doubled ; copy = doubled * doubled
+rule drop.doubled : doubled ; del = id0
+
+# value(look(x), couple(y, z)) = couple(y, value(x, couple(y, z)))
+rule do_look : look * couple ; value
+  = id * copy * id ; sw * id * id ; id * id * couple ; id * value ; couple
+
+# value(forget, x) = absent
+rule do_forget : forget * id ; value
+  = absent * del
+
+# value(doubled, x) = couple(x, x)
+rule do_twice : doubled * id ; value
+  = copy ; couple
+
 # state_after(look(x), y, z) = y
 rule look_keeps : look * id * id ; state_after
   = del * id * del
 
-# answer(look(x), y, z) = do(x, pair(y, z))
-rule look_answer : look * id * id ; answer
-  = id * pair ; do
+# reply(look(x), y, z) = value(x, couple(y, z))
+rule look_answer : look * id * id ; reply
+  = id * couple ; value
 
-# do(beside(look(x)), pair(y, pair(z, w))) = pair(y, pair(do(x, pair(y, z)), w))
-rule beside_look : look * id * pair ; beside * pair ; do
-  = id * copy * id * id ; sw * id * id * id ; id * id * pair * id ; id * do * id ; id * pair ; pair
+# value(beside(look(x)), couple(y, couple(z, w))) = couple(y, couple(value(x, couple(y, z)), w))
+rule beside_look : look * id * couple ; beside * couple ; value
+  = id * copy * id * id ; sw * id * id * id ; id * id * couple * id ; id * value * id ; id * couple ; couple
 
-# do(aside(look(x)), pair(y, pair(z, w))) = pair(y, pair(z, do(x, pair(y, w))))
-rule aside_look : look * id * pair ; aside * pair ; do
-  = id * copy * id * id ; sw * sw * id ; id * id * id * pair ; id * sw * id ; id * id * do ; id * pair ; pair
+# value(aside(look(x)), couple(y, couple(z, w))) = couple(y, couple(z, value(x, couple(y, w))))
+rule aside_look : look * id * couple ; aside * couple ; value
+  = id * copy * id * id ; sw * sw * id ; id * id * id * couple ; id * sw * id ; id * id * value ; id * couple ; couple
 
-# do(after(beside(look(x)), aside(look(y))), pair(z, pair(w, v))) = do(after(aside(look(y)), beside(look(x))), pair(z, pair(w, v)))
-rule look_turn : look * look * id * pair ; beside * aside * pair ; after * id ; do
-  = sw * id * id * id ; look * look * id * pair ; aside * beside * pair ; after * id ; do
+# value(composed(beside(look(x)), aside(look(y))), couple(z, couple(w, v))) = value(composed(aside(look(y)), beside(look(x))), couple(z, couple(w, v)))
+rule look_turn : look * look * id * couple ; beside * aside * couple ; composed * id ; value
+  = sw * id * id * id ; look * look * id * couple ; aside * beside * couple ; composed * id ; value
 
-# do(after(look(x), pure(forget)), pair(y, z)) = do(pure(forget), pair(y, z))
-rule look_gone : look * forget * pair ; id * pure * id ; after * id ; do
-  = forget * del * pair ; pure * id ; do
+# value(composed(look(x), pure(forget)), couple(y, z)) = value(pure(forget), couple(y, z))
+rule look_gone : look * forget * couple ; id * pure * id ; composed * id ; value
+  = forget * del * couple ; pure * id ; value
 
-# do(after(pure(twice), after(beside(look(x)), aside(look(x)))), pair(y, z)) = do(after(look(x), pure(twice)), pair(y, z))
-rule look_once : twice * copy * pair ; pure * look * look * id ; id * beside * aside * id ; id * after * id ; after * id ; do
-  = look * twice * pair ; id * pure * id ; after * id ; do
+# value(composed(pure(doubled), composed(beside(look(x)), aside(look(x)))), couple(y, z)) = value(composed(look(x), pure(doubled)), couple(y, z))
+rule look_once : doubled * copy * couple ; pure * look * look * id ; id * beside * aside * id ; id * composed * id ; composed * id ; value
+  = look * doubled * couple ; id * pure * id ; composed * id ; value
 
-# do(after(look(x), look(y)), pair(z, w)) = do(look(after(look(x), y)), pair(z, w))
-rule look_after : look * look * pair ; after * id ; do
-  = look * id * pair ; after * id ; look * id ; do
+# value(composed(look(x), look(y)), couple(z, w)) = value(look(composed(look(x), y)), couple(z, w))
+rule look_after : look * look * couple ; composed * id ; value
+  = look * id * couple ; composed * id ; look * id ; value
 

@@ -262,7 +262,7 @@ def cmd_optimize(a: argparse.Namespace) -> int:
             raise Problem('say what the arguments of the program are: a number, or id for one that is not known yet')
         compile_program(main_file(a.file) if os.path.isdir(a.file) else a.file, a.out, known=a.known)
         return 0
-    optimize(a.file, a.function, a.known, a.out, a.pointer, a.void, a.march)
+    optimize(a.file, a.function, a.known, a.out, a.pointer, a.void, a.march, a.away)
     return 0
 
 
@@ -528,6 +528,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument('--march', choices=VERSIONS, default='x86-64',
                    help='the processor it is for, as for gcc: popcnt from x86-64-v2 on, and blsr, blsi and andn from x86-64-v3 on')
     p.add_argument('--void', action='store_true', help='the function returns nothing, it only stores')
+    p.add_argument('--away', action='store_true', help="a condition that you give: no pointer that the function is given leads to its own stack, however far a loop goes. It is asked for when it is needed")
     p.set_defaults(fn=cmd_optimize)
     p = sub.add_parser('equal', help='prove that two assembly functions give the same answers')
     p.add_argument('file1')

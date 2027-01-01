@@ -1,0 +1,113 @@
+import polynomials.wired.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.answers : answers ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; answers * answers
+rule drop.answers : answers ; del = del * del * del
+rule dup.feeds : feeds ; copy = feeds * feeds
+rule drop.feeds : feeds ; del = id0
+rule dup.series : series ; copy = copy * copy ; sw[0, 2, 1, 3] ; series * series
+rule drop.series : series ; del = del * del
+rule dup.fed.back : fed.back ; copy = copy * copy ; sw[0, 2, 1, 3] ; fed.back * fed.back
+rule drop.fed.back : fed.back ; del = del * del
+rule dup.keep.shown : keep.shown ; copy = copy ; keep.shown * keep.shown
+rule drop.keep.shown : keep.shown ; del = del
+rule dup.tracing : tracing ; copy = copy * copy ; sw[0, 2, 1, 3] ; tracing * tracing
+rule drop.tracing : tracing ; del = del * del
+rule dup.traced : traced ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; traced * traced
+rule drop.traced : traced ; del = del * del * del
+
+# value(putting, couple(x, l)) = put.on(x, l)
+rule value_onto : putting * couple ; value
+  = put.on
+
+# onward(feeds, couple(x, y)) = y
+rule onward_feeds : feeds * couple ; onward
+  = del * id
+
+# backward(feeds, couple(x, y), d) = couple(d, x)
+rule backward_feeds : feeds * couple * id ; backward
+  = sw[2, 0, 1] ; couple * del
+
+# onward(series(m, n), x) = onward(n, other.half(x))
+rule onward_series : series * id ; onward
+  = del * id * other.half ; onward
+
+# backward(series(m, n), x, d) = couple(backward(m, one.half(x), d), backward(n, other.half(x), onward(m, one.half(x))))
+rule backward_series : series * id * id ; backward
+  = copy * id * copy * id ; id * sw[2, 1, 0] * sw ; id * one.half * id * id * id * copy ; id * id * sw[2, 0, 1] * id * id ; backward * id * id * other.half * one.half ; id * id * sw * id ; id * id * id * onward ; id * backward ; couple
+
+# onward(fed.back(m, c), x) = onward(m, x)
+rule onward_back : fed.back * id ; onward
+  = id * sw ; onward * del
+
+# backward(fed.back(m, c), x, d) = backward(m, x, value(c, couple(onward(m, x), d)))
+rule backward_back : fed.back * id * id ; backward
+  = copy * id * copy * id ; id * sw[2, 1, 0] * id * id ; id * id * id * onward * id ; id * id * id * couple ; id * id * value ; backward
+
+# value(tracing(m, y), nil) = couple(y, nil)
+rule tracing_nil : tracing * nil ; value
+  = del * id * nil ; couple
+
+# value(tracing(m, y), put.on(d, l)) = answer(keep.shown(m), couple(d, value(tracing(m, y), l)), put.on(d, l))
+rule tracing_put : tracing * put.on ; value
+  = copy * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; keep.shown * id * tracing * id * put.on ; id * id * value * id ; id * couple * id ; answer
+
+# answer(keep.shown(m), couple(d, s), w) = couple(backward(m, one.half(s), d), put.on(onward(m, one.half(s)), other.half(s)))
+rule answer_kept_shown : keep.shown * couple * id ; answer
+  = id * sw[2, 0, 1] ; copy * del * id * copy ; id * sw[2, 1, 0] * id ; id * one.half * id * id * copy ; backward * id * one.half * other.half ; id * onward * id ; id * put.on ; couple
+
+# fuses(list, cases(gives(couple(y, nil)), keep.shown(m)), ones, cases(gives(y), stepping(m)), w) = holds
+rule trace_state_fuses : list * nil * ones * copy * copy * id ; id * sw[2, 0, 1] * sw * id * id ; id * couple * id * keep.shown * gives * stepping * id ; id * id * sw * id * id * id ; id * gives * id * id * cases * id ; id * cases * id * id * id ; fuses
+  = holds * del * del * del
+
+# one.half(value(tracing(m, y), l)) = ran(m, y, l)
+rule trace_state : tracing * id ; value ; one.half
+  = ran
+
+# traced(m, y, nil) = nil
+rule traced_nil : id * id * nil ; traced
+  = nil * del * del
+
+# traced(m, y, put.on(d, l)) = put.on(answers(m, y, l), traced(m, y, l))
+rule traced_put : id * id * put.on ; traced
+  = id * sw * id ; copy * del * copy * copy ; id * sw[1, 3, 0, 2] * id ; answers * traced ; put.on
+
+# fuses(list, cases(gives(couple(y, z)), stepping(series(m, n))), ones, cases(gives(y), stepping(m)), w) = holds
+rule series_first_fuses : list * copy * id * ones * copy * id * id ; id * id * sw[1, 2, 0] * id * sw * id ; id * couple * id * gives * series * stepping * id ; id * id * id * sw * id * id ; id * gives * id * stepping * cases * id ; id * id * sw * id * id ; id * cases * id * id * id ; fuses
+  = holds * del * del * del * del * del
+
+# one.half(ran(series(m, n), couple(y, z), l)) = ran(m, y, l)
+rule series_first : series * couple * id ; ran ; one.half
+  = sw * id * sw ; del * ran * del
+
+# value(pairing(ones, composed(others, listed(z, stepping(n)))), s) = couple(one.half(s), ran(n, z, other.half(s)))
+rule value_second_on : ones * others * id * stepping * id ; id * id * listed * id ; id * composed * id ; pairing * id ; value
+  = sw * id ; id * id * copy ; sw[2, 0, 1] * id ; one.half * id * id * other.half ; id * ran ; couple
+
+# fuses(list, cases(gives(couple(y, nil)), keep.shown(m)), pairing(ones, composed(others, listed(z, stepping(n)))), cases(gives(couple(y, z)), stepping(series(m, n))), w) = holds
+rule series_fuses : list * nil * ones * others * copy * copy * copy * copy * id ; id * sw[3, 0, 1, 2] * sw[1, 3, 0, 4, 5, 2] * id * id ; id * couple * id * id * keep.shown * id * couple * stepping * series * id ; id * id * id * sw * id * sw * id * id ; id * gives * id * id * id * listed * gives * stepping * id ; id * id * sw * id * id * id * id * id ; id * cases * id * composed * cases * id ; id * id * pairing * id * id ; fuses
+  = holds * del * del * del * del * del
+
+# ran(series(m, n), couple(y, z), l) = couple(ran(m, y, l), ran(n, z, traced(m, y, l)))
+rule series_run : series * couple * id ; ran
+  = copy * id * copy * id * copy ; id * sw[2, 5, 1, 4, 0, 3] * id ; ran * id * id * traced ; id * ran ; couple
+
+# answers(series(m, n), couple(y, z), l) = answers(n, z, traced(m, y, l))
+rule series_answers : series * couple * id ; answers
+  = sw[1, 3, 0, 2] * id ; id * id * traced ; answers
+
+# answers(m, backward(m, x, d), l) = answers(m, x, append(l, put.on(d, nil)))
+rule answers_first : copy * id * id * id ; id * backward * id ; answers
+  = id * id * nil * id * id ; id * id * sw * id ; id * id * put.on * id ; id * id * sw ; id * id * append ; answers
+
+# onward(n, choice(c, x, y)) = choice(c, onward(n, x), onward(n, y))
+rule onward_choice : id * choice ; onward
+  = sw * id * id ; id * copy * id * id ; id * id * sw * id ; id * onward * onward ; choice
+
+# choice(e, choice(alike(onward(n, a), c), onward(n, choice(e, a, b)), c), c) = c
+rule same_shown : copy * copy * copy * copy * id ; id * sw[1, 3, 2, 5, 0, 4] * sw ; id * onward * id * id * choice * copy ; id * id * sw * id * id * id ; id * alike * onward * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(imitates(m, z, h, n, meeting(list, cases(gives(z), stepping(m)), h, cases(gives(value(h, z)), stepping(n)))), choice(alike(onward(n, value(h, ran(m, z, l))), answers(m, z, l)), answers(n, value(h, z), l), answers(m, z, l)), answers(m, z, l)) = answers(m, z, l)
+rule same_answers : list * copy * copy * copy * copy * copy ; sw * id * id * id * id * id * id * id * id * id ; id * id * copy * id * copy * id * copy * id * copy * id * copy ; id * id * id * sw[2, 1, 4, 0, 5, 3] * id * sw * sw * id * id ; id * id * stepping * gives * id * id * copy * id * copy * copy * stepping * id * id * copy * id * copy ; id * id * sw * id * id * sw[1, 2, 5, 3, 0, 4] * sw[1, 2, 3, 0] * id * sw * id * id ; id * id * cases * id * id * copy * id * value * id * copy * id * id * id * copy * id * id * id * id * copy ; id * id * id * id * id * id * sw[1, 2, 6, 0, 5, 3, 4] * sw[1, 2, 0] * sw[2, 1, 0] * id * id * id * id ; id * id * id * id * id * id * id * gives * id * copy * copy * ran * id * id * id * id * id * id * id * id * id ; id * id * sw * id * sw[1, 2, 3, 0] * sw[2, 7, 0, 6, 5, 4, 8, 1, 3] * id * id * id * id * id ; id * id * id * id * id * id * cases * answers * id * id * value * id * id * copy * id * id * id * id * id ; id * sw[1, 3, 0, 2] * id * id * sw[2, 0, 4, 3, 1] * sw[3, 1, 4, 0, 2] * id * id * id ; id * id * id * meeting * id * id * onward * id * value * id * id * copy * id * id * id ; id * id * id * sw * sw * sw[2, 1, 6, 0, 4, 7, 3, 5] * id ; imitates * alike * answers * answers * answers ; id * choice * id ; choice
+  = id * id * sw[2, 0, 1] ; answers * del * del

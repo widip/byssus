@@ -11,12 +11,16 @@ from byssus.specialize import PRELUDE
 
 OVERLAP = ('places_away.1', 'places_away.2', 'places3_away.1', 'places3_away.2', 'places3_away.3', 'places_separate', 'separate_turn', 'places3_separate.1.2',
            'places3_separate.1.3', 'places3_separate.2.3', 'apart_places', 'apart_same', 'apart_turn')
-CASES = {('x86/memory/overlap', 'x86/memory/derived/overlap'): OVERLAP,
+CASES = {('category/numbers/counted_laws', 'category/numbers/derived/counted'): ('counted_next', 'counted_count', 'counted_of'),
+         ('category/numbers/counting_laws', 'category/numbers/derived/loops'): ('loop_join', 'loop_flat', 'loop_below', 'loop_split', 'loop_fuse'),
+         ('machine/results', 'machine/derived/within'): ('and_bounds', 'and_kept'),
+         ('x86/memory/overlap', 'x86/memory/derived/overlap'): OVERLAP,
          ('x86/memory/laws', 'x86/memory/derived/overlap'): ('pointer_apart',),
          ('x86/flags/pick_checked', 'x86/flags/derived/pick_checked'): ('pick_same', 'pick_no_e', 'pick_no_l', 'pick_no_ne', 'pick_no_ge', 'turn_ne', 'turn_ge'),
          ('x86/flags/choices', 'x86/flags/derived/choices'): ('less_turn', 'below_turn'),
          ('x86/transfer/optimize', 'x86/transfer/derived/optimize'): ('swap_bytes',),
-         ('x86/transfer/pick', 'x86/transfer/derived/pick'): ('pick_bswap32',)}
+         ('x86/transfer/pick', 'x86/transfer/derived/pick'): ('pick_bswap32',),
+         ('x86/logical/equal', 'x86/logical/derived/equal'): ('or_as_sum',)}
 
 
 def path(name):
@@ -40,4 +44,11 @@ def test_the_proofs(name):
     assert r.ok and not r.assumed, (r.errors, r.assumed)
     with open(path(name)) as f:
         assumed = re.findall(r'(?m)^rule (\S+)', f.read())
-    assert all(n.startswith(('fact.', 'dup_n.', 'drop_n.', 'run_quote.', 'copy_quote.', 'del_quote.')) for n in assumed), assumed
+    known = ('fact.', 'dup_n.', 'drop_n.', 'run_quote.', 'copy_quote.', 'del_quote.')
+    if name.endswith('derived/loops'):  # how the programs of the loops are copied, erased and run, and that the search for a first difference ends
+        known += ('dup_quote.count.', 'drop_quote.count.', 'run_count.', 'copy_count.', 'del_count.')
+        assumed = [n for n in assumed if not n.endswith('_where_ends')]
+    if name.endswith('derived/counted'):  # the same, and that `counted` with such a step ends, which `byssus check` sees by itself
+        known += ('dup_quote.count', 'drop_quote.count', 'run_count', 'copy_count', 'del_count.')
+        assumed = [n for n in assumed if not n.endswith('_where_ends') and n != 'counted_ends']
+    assert all(n.startswith(known) for n in assumed), assumed

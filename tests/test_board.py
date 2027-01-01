@@ -52,6 +52,14 @@ def test_steps_go_to_the_file_and_back(path, ask):
     assert 'has no steps' in json.loads(ask('act', {'undo': 1}))['problem']
 
 
+def test_the_page_says_what_kind_of_law_is_missing(path, ask):
+    now = json.loads(ask())
+    assert now['left'].startswith('Another drawing') and not any(m['same'] for m in now['moves'])
+    made = everything(path, 'double_add', GOAL)
+    last = next(d for d in made['diagrams'] if any(m['done'] for m in d['moves']))
+    assert last['left'].startswith('The same drawing') and any(m['same'] for m in last['moves'])
+
+
 def test_other_pages_can_not_write(path, ask):
     for wrong in ({'key': 'x'}, {'key': ''}, {'host': 'evil.example'}):
         with pytest.raises(urllib.error.HTTPError, match='403'):

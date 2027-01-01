@@ -1,0 +1,343 @@
+import primes.in_classes.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.away : away ; copy = copy * copy ; sw[0, 2, 1, 3] ; away * away
+rule drop.away : away ; del = del * del
+rule dup.in_class : in_class ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; in_class * in_class
+rule drop.in_class : in_class ; del = del * del * del
+rule dup.even_part : even_part ; copy = copy * copy ; sw[0, 2, 1, 3] ; even_part * even_part
+rule drop.even_part : even_part ; del = del * del
+rule dup.off_share : off_share ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; off_share * off_share
+rule drop.off_share : off_share ; del = del * del * del
+rule dup.off_weight : off_weight ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; off_weight * off_weight
+rule drop.off_weight : off_weight ; del = del * del * del
+rule dup.grown : grown ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; grown * grown
+rule drop.grown : grown ; del = del * del * del * del
+
+# most(x, most(x, y)) = most(x, y)
+rule low_again : copy * id ; id * most ; most
+  = most
+
+# most(remainder(x, y), when(remainder(x, y), y, y, plus(remainder(x, y), short(x, y)))) = when(remainder(x, y), y, most(remainder(x, y), y), plus(remainder(x, y), short(x, y)))
+rule remainder_cases : copy * copy ; id * sw * id ; remainder * copy * copy ; id * id * sw * id ; id * remainder * copy * copy ; id * id * id * sw * id ; id * id * id * id * id * copy ; id * id * sw * sw * id ; id * id * id * id * id * id * copy ; id * id * id * sw * sw * id ; id * id * id * id * remainder * short ; id * id * id * id * plus ; id * when ; most
+  = copy * copy ; id * sw * id ; remainder * copy * copy ; id * id * copy * id * copy ; id * id * sw[3, 0, 2, 1] * id ; id * remainder * id * id * id * copy ; id * id * sw[3, 0, 1, 2] * id ; id * most * id * id * id * copy ; id * id * sw * sw * id ; id * id * id * remainder * short ; id * id * id * plus ; id * sw * id ; when
+
+# when(remainder(x, y), y, most(remainder(x, y), y), z) = when(remainder(x, y), y, y, z)
+rule remainder_end : copy * copy * id ; id * sw * id * id ; remainder * id * copy * id ; id * sw * id * id ; id * id * id * copy * id ; id * id * remainder * id * id ; id * id * most * id ; when
+  = id * copy * id ; remainder * copy * id ; when
+
+# most(remainder(x, y), y) = y
+rule remainder_most : id * copy ; remainder * id ; most
+  = del * id
+
+# when(most(x, plus(k, one)), plus(k, one), y, z) = when(most(x, k), k, y, when(x, plus(k, one), y, z))
+rule below_class : id * one * copy * one * id * id ; id * sw * id * id * id * id ; id * plus * plus * id * id ; most * id * id * id ; when
+  = copy * copy * one * copy * id ; id * sw * id * id * id * id * id ; most * id * copy * id * id * id * id ; id * sw * sw[2, 0, 1] * id * id ; id * id * id * id * plus * id * id ; id * id * sw * id * id * id ; id * id * id * when ; when
+
+# when(most(x, k), k, when(x, plus(k, one), y, z), w) = when(most(x, k), k, z, w)
+rule not_below : copy * one * copy * id * id * id ; id * sw[2, 0, 1] * id * id * id * id ; most * id * id * copy * id * id * id ; id * sw[2, 0, 3, 1] * id * id * id ; id * id * id * plus * id * id * id ; id * id * when * id ; when
+  = id * sw * id * id ; id * del * copy * id * id ; most * id * id * id ; when
+
+# plus(plus(x, one), y) = plus(plus(x, y), one)
+rule add_mid : id * one * id ; plus * id ; plus
+  = plus * one ; plus
+
+# plus(x, plus(y, one)) = plus(plus(x, y), one)
+rule add_end : id * id * one ; id * plus ; plus
+  = plus * one ; plus
+
+# when(most(x, one), one, y, z) = when(x, one, y, z)
+rule first_class : id * one * one * id * id ; most * id * id * id ; when
+  = id * one * id * id ; when
+
+# plus(classes_to(q, plus(k, one), plus(n, one)), one) = grown(q, k, n, plus(classes_to(q, plus(k, one), n), one))
+rule grown_all : id * one * id * one * id * one ; id * sw * sw * id ; id * plus * plus * id ; classes_to * id ; plus
+  = one * copy * copy * one * copy ; sw * sw * id * id * sw ; id * id * id * id * plus * id * id ; id * sw * id * id * id * id ; id * id * id * classes_to * id ; id * id * sw * id ; id * id * plus * id ; id * id * sw ; grown
+
+# plus(when(x, y, plus(u, one), u), when(z, w, plus(v, one), v)) = when(x, y, when(z, w, plus(plus(plus(u, v), one), one), plus(plus(u, v), one)), when(z, w, plus(plus(u, v), one), plus(u, v)))
+rule choices_grow : id * id * one * copy * one * id * id * copy ; id * id * sw * id * sw[1, 3, 0, 2] * id ; id * id * plus * id * id * plus * id * id ; id * id * id * id * id * sw * id ; when * when ; plus
+  = id * id * id * id * sw ; one * id * one * one * id * one * copy * copy * copy * copy ; id * id * id * sw * sw[1, 5, 0, 3, 2, 7, 4, 6] * id ; id * id * id * id * id * plus * id * id * copy * id * id * copy * id ; sw * sw[1, 3, 0, 2] * sw * id * sw[3, 1, 2, 0] * sw ; id * id * id * plus * id * id * id * plus * id * id * copy * id * copy ; id * sw[1, 2, 0] * sw[1, 3, 0, 4, 2] * id * id * sw[2, 1, 0] * id ; id * id * plus * id * plus * id * id * id * plus * id * plus ; id * id * sw[1, 3, 0, 2] * sw[1, 2, 0] * id * id ; id * id * when * id * plus * id * id ; id * id * id * id * sw * id ; id * id * id * when ; when
+
+# plus(when(most(x, k), k, plus(u, one), u), when(x, plus(k, one), plus(v, one), v)) = when(most(x, k), k, plus(plus(u, v), one), when(x, plus(k, one), plus(plus(u, v), one), plus(u, v)))
+rule below_or_next : copy * one * copy * copy * one * one * copy ; id * sw[2, 4, 1, 3, 0] * id * id * sw * id ; most * plus * copy * id * id * id * plus * id ; id * sw * sw[2, 1, 0] * id * id * id ; when * id * plus * id * id ; id * when ; plus
+  = one * copy * copy * one * one * copy * copy ; id * id * sw[1, 5, 7, 0, 3, 2, 4, 6] * id ; id * most * plus * id * id * copy * id * copy * copy ; sw[1, 2, 0] * sw[2, 0, 3, 1] * id * id * sw * id ; id * plus * id * id * plus * id * plus * plus ; id * id * id * id * id * sw * id ; id * id * id * id * id * plus * id ; id * id * id * when ; id * sw * id ; when
+
+# plus(when(x, y, z, u), when(x, y, w, v)) = when(x, y, plus(z, w), plus(u, v))
+rule two_choices : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; when * when ; plus
+  = id * id * id * sw * id ; id * id * plus * plus ; when
+
+# plus(classes_to(q, k, plus(n, one)), count_in(q, plus(k, one), plus(n, one))) = grown(q, k, n, plus(classes_to(q, k, n), count_in(q, plus(k, one), n)))
+rule grown_sum : copy * one * copy * one * copy * one ; id * sw[2, 5, 1, 0, 3, 4] * id * id ; id * id * plus * id * plus * plus ; classes_to * count_in ; plus
+  = copy * one * copy * copy ; id * sw[2, 4, 0, 1, 3] * id ; id * id * id * copy * id * copy * copy ; id * id * id * id * sw[2, 4, 0, 3, 1] * id ; id * id * id * classes_to * id * plus * id ; id * id * id * id * count_in ; id * id * id * plus ; grown
+
+# when(z, w, plus(when(x, y, u, v), one), when(x, y, a, b)) = when(z, w, when(x, y, plus(u, one), plus(v, one)), when(x, y, a, b))
+rule plus_one_in : id * id * id * sw * id * id * id ; id * id * one * copy * id * copy * id * id * id ; id * id * id * id * sw[2, 1, 4, 0, 3] * id * id ; id * id * id * when * when ; id * id * sw * id ; id * id * plus * id ; when
+  = id * id * id * sw * id * id * id ; id * id * one * copy * id * one * copy * id * id * id ; id * id * sw[1, 5, 3, 0, 7, 4, 2, 6] * id * id ; id * id * id * id * plus * plus * when ; id * id * when * id ; when
+
+# when(z, w, plus(when(x, y, u, v), one), when(x, y, a, b)) = when(x, y, when(z, w, plus(u, one), a), when(z, w, plus(v, one), b))
+rule one_more_when : id * id * id * sw * id * id * id ; id * id * one * copy * id * copy * id * id * id ; id * id * id * id * sw[2, 1, 4, 0, 3] * id * id ; id * id * id * when * when ; id * id * sw * id ; id * id * plus * id ; when
+  = sw[2, 0, 3, 1] * id * sw * id ; id * copy * id * one * copy * id * one * id * id * id ; id * id * sw[1, 3, 5, 2, 0, 4] * sw[1, 2, 0] * id ; id * id * id * id * plus * id * id * id * plus * id ; id * sw * id * id * sw[2, 0, 1] * id * id ; id * id * when * when ; when
+
+# when(x, y, when(z, w, plus(y, one), y), when(z, w, plus(x, one), x)) = when(z, w, plus(x, one), x)
+rule one_more_known : one * copy * copy * one * copy * copy ; sw * sw[1, 2, 4, 3, 6, 0, 5] * id ; id * id * id * copy * id * id * id * copy * id * id ; id * sw[1, 2, 0] * sw[1, 3, 0, 4, 2] * sw * id ; id * id * plus * id * id * id * plus * id * id * id ; id * id * sw[1, 2, 0] * id * sw[1, 3, 0, 2] ; id * id * when * when ; when
+  = sw[1, 2, 0] * id ; del * id * one * copy * id ; id * sw * sw ; id * plus * id * id ; id * sw * id ; when
+
+# when(c, d, plus(when(x, y, u, v), one), when(x, y, u, v)) = when(x, y, when(c, d, plus(u, one), u), when(c, d, plus(v, one), v))
+rule grown_pull1 : id * id * one * copy * copy * copy * copy ; id * id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * id * when * when ; id * id * sw * id ; id * id * plus * id ; when
+  = sw[2, 0, 3, 1] * id * id ; id * copy * id * one * copy * copy * one * copy ; id * id * sw[1, 3, 5, 2, 0, 6, 4] * sw * id ; id * id * id * id * plus * id * id * id * plus * id ; id * sw * id * id * sw * id * id * id ; id * id * when * when ; when
+
+# when(a, b, plus(when(x, y, u, v), one), when(c, d, plus(when(x, y, u, v), one), when(x, y, u, v))) = when(a, b, when(x, y, plus(u, one), plus(v, one)), when(x, y, when(c, d, plus(u, one), u), when(c, d, plus(v, one), v)))
+rule grown_put2 : id * id * one * one * copy * copy * copy * copy * id * id ; id * id * id * id * id * sw[1, 3, 5, 0, 2, 4] * sw * id ; id * id * id * id * when * copy * copy * copy * id * copy * id ; id * id * sw[2, 0, 1] * id * sw[1, 3, 6, 5, 0, 2, 4] * id * id ; id * id * plus * id * when * id * when * id ; id * id * id * sw[2, 1, 0] * sw ; id * id * id * id * plus * id * id ; id * id * id * id * sw * id ; id * id * id * when ; when
+  = id * id * one * one * copy * one * copy * one * copy * copy * copy * copy ; id * id * sw[2, 8, 0, 5, 10, 1, 3, 4, 6, 7, 9] * sw[1, 3, 0, 2] * id ; id * id * id * plus * id * plus * id * id * id * id * copy * id * id * copy * id * id ; id * id * id * sw * id * id * sw[1, 3, 0, 5, 6, 4, 7, 2] * sw[1, 2, 0] ; id * id * when * id * id * plus * id * id * id * plus * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * sw[1, 2, 0] * id ; id * id * id * id * id * when * when ; id * id * id * when ; when
+
+# when(a, b, plus(when(x, y, u, v), one), when(c, d, plus(when(x, y, u, v), one), when(x, y, u, v))) = when(x, y, when(a, b, plus(u, one), when(c, d, plus(u, one), u)), when(a, b, plus(v, one), when(c, d, plus(v, one), v)))
+rule grown_pull2 : id * id * one * one * copy * copy * copy * copy * id * id ; id * id * id * id * id * sw[1, 3, 5, 0, 2, 4] * sw * id ; id * id * id * id * when * copy * copy * copy * id * copy * id ; id * id * sw[2, 0, 1] * id * sw[1, 3, 6, 5, 0, 2, 4] * id * id ; id * id * plus * id * when * id * when * id ; id * id * id * sw[2, 1, 0] * sw ; id * id * id * id * plus * id * id ; id * id * id * id * sw * id ; id * id * id * when ; when
+  = id * sw * id * id * id * id * id ; copy * one * id * one * copy * one * id * copy * one * copy * copy * copy ; id * sw[4, 2, 8, 1, 3, 0, 7, 5, 11, 6, 9, 13, 10, 15, 12, 14] * id ; id * id * id * plus * id * id * id * id * plus * copy * id * id * id * copy * id * id ; id * sw * id * sw[2, 1, 5, 0, 7, 3, 4, 6] * sw[1, 2, 0] * sw[1, 2, 0] ; id * id * id * id * id * id * plus * id * id * id * id * id * plus * id * id * id ; id * id * sw[2, 0, 1] * id * sw[1, 5, 0, 4, 2, 3] * sw[1, 2, 0] * id ; id * id * id * id * id * id * when * id * id * when ; sw[1, 2, 0] * id * id * sw * id * id * id ; id * id * when * when ; when
+
+# when(e, f, when(a, b, plus(when(x, y, u, v), one), when(c, d, plus(when(x, y, u, v), one), when(x, y, u, v))), when(x, y, u, v)) = when(e, f, when(x, y, when(a, b, plus(u, one), when(c, d, plus(u, one), u)), when(a, b, plus(v, one), when(c, d, plus(v, one), v))), when(x, y, u, v))
+rule grown_put3 : id * id * one * one * id * id * copy * copy * copy * copy * id * id ; id * id * id * sw * id * id * sw[1, 3, 5, 0, 2, 4] * sw * id ; id * id * id * id * id * id * when * copy * copy * copy * id * copy * id ; id * id * sw[1, 4, 0, 3, 2] * id * sw[1, 3, 6, 0, 5, 8, 2, 4, 7] ; id * id * id * plus * id * id * when * copy * id * id * copy * copy * copy ; id * id * id * id * id * sw * sw[2, 3, 0, 4, 6, 8, 1, 5, 7] * id ; id * id * id * id * id * plus * id * id * when * when ; id * id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * when * id ; id * id * id * sw * id * id ; id * id * when * id ; when
+  = id * id * id * id * sw[2, 0, 1] * id * id * id ; id * id * one * one * copy * copy * one * one * copy * copy * copy * copy * copy * copy ; id * id * sw[2, 8, 0, 4, 1, 3, 10, 5, 14, 6, 7, 12, 16, 9, 18, 11, 13, 15, 17] * id ; id * id * id * plus * id * id * id * id * id * plus * id * id * id * copy * id * id * id * copy * id * id ; id * id * id * id * id * sw[2, 1, 8, 0, 7, 3, 4, 6, 10, 13, 5, 9, 15, 11, 12, 16, 14] ; id * id * id * id * id * id * id * plus * id * id * id * id * id * plus * copy * id * id * id * id * copy ; id * id * id * sw[2, 1, 0] * id * sw[1, 5, 0, 7, 4, 2, 3, 9, 12, 6, 13, 10, 11, 8] * id ; id * id * id * id * id * id * id * when * id * id * id * when * when ; id * id * sw * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * id * when * id * when * id ; id * id * id * sw * id * id ; id * id * when * id ; when
+
+# when(e, f, when(a, b, plus(when(x, y, u, v), one), when(c, d, plus(when(x, y, u, v), one), when(x, y, u, v))), when(x, y, u, v)) = when(x, y, when(e, f, when(a, b, plus(u, one), when(c, d, plus(u, one), u)), u), when(e, f, when(a, b, plus(v, one), when(c, d, plus(v, one), v)), v))
+rule grown_pull3 : id * id * one * one * id * id * copy * copy * copy * copy * id * id ; id * id * id * sw * id * id * sw[1, 3, 5, 0, 2, 4] * sw * id ; id * id * id * id * id * id * when * copy * copy * copy * id * copy * id ; id * id * sw[1, 4, 0, 3, 2] * id * sw[1, 3, 6, 0, 5, 8, 2, 4, 7] ; id * id * id * plus * id * id * when * copy * id * id * copy * copy * copy ; id * id * id * id * id * sw * sw[2, 3, 0, 4, 6, 8, 1, 5, 7] * id ; id * id * id * id * id * plus * id * id * when * when ; id * id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * when * id ; id * id * id * sw * id * id ; id * id * when * id ; when
+  = id * id * id * sw[1, 3, 2, 0] * id * id * id ; copy * one * copy * one * copy * id * one * one * copy * id * copy * copy * copy * copy ; id * sw[2, 5, 10, 1, 0, 3, 4, 7, 13, 12, 6, 15, 8, 11, 9, 17, 14, 19, 16, 18] * id ; id * id * id * plus * id * id * id * id * id * id * id * plus * copy * id * id * id * id * copy * id * id ; id * id * id * id * id * sw[2, 0, 4, 3, 7, 1, 5, 10, 6, 12, 8, 11, 13, 9] * sw[1, 2, 0] ; id * id * id * id * id * id * id * id * id * plus * id * id * id * id * copy * id * plus * id * id * copy ; id * id * sw[3, 0, 1, 5, 2, 6, 4] * sw[2, 4, 0, 5, 1, 6, 3] * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * id * id * id * id * when * id * id * id * id * when * id ; id * sw * sw[2, 0, 4, 1, 6, 3, 5] * sw * sw * id * id ; id * id * id * id * when * id * id * id * when * id ; sw[1, 3, 0, 2] * id * sw[2, 0, 1] * id * id ; id * id * when * when ; when
+
+# grown(q, k, n, when(x, y, u, v)) = when(x, y, grown(q, k, n, u), grown(q, k, n, v))
+rule grown_when : id * id * id * when ; grown
+  = sw[3, 4, 0, 1, 2] * id * id ; id * id * copy * copy * copy * id * id ; id * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * grown * grown ; when
+
+# when(x, y, grown(q, k, n, y), grown(q, k, n, x)) = grown(q, k, n, x)
+rule grown_known : sw * id * id * id ; copy * copy * copy * copy * copy ; sw[2, 0, 4, 6, 8, 1, 5, 7, 9, 3] ; id * id * grown * grown ; when
+  = sw[1, 2, 3, 4, 0] ; del * grown
+
+# when(x, y, when(when(x, y, u, v), u, z, w), t) = when(x, y, z, t)
+rule same_later : copy * copy * copy * id * id * id * id ; id * sw * id * id * sw * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = sw[2, 0, 1] * sw[1, 3, 0, 2] ; del * when * del * del
+
+# when(x, y, when(grown(q, k, n, x), grown(q, k, n, y), z, w), v) = when(x, y, z, v)
+rule grown_same : id * sw * id * id * id * id * id ; copy * copy * copy * copy * copy * id * id * id ; id * sw[3, 1, 5, 7, 0, 2, 6, 8, 4] * id * id * id ; id * id * grown * grown * id * id * id ; id * id * when * id ; when
+  = sw[2, 3, 0, 1] * sw[1, 3, 0, 2] ; del * del * when * del * del
+
+# when(at(next_class(q, k), n), one, x, w) = when(plus(classes_to(q, plus(k, one), n), one), plus(classes_to(q, k, n), count_in(q, plus(k, one), n)), x, w)
+rule next_class_asked : next_class * one * id * id * id ; id * sw * id * id ; at * id * id * id ; when
+  = one * one * copy * copy * one * copy * id * id ; id * sw[1, 3, 0, 6, 2, 4, 5] * id * id * id ; id * id * plus * id * copy * copy * id * copy * id * id ; id * id * id * id * id * sw[1, 4, 0, 2, 3] * id * id * id ; id * classes_to * classes_to * id * plus * id * id * id ; sw * id * id * id * id * id * id ; plus * id * count_in * id * id ; id * plus * id * id ; when
+
+# at(next_class(q, k), one) = one
+rule next_class_first : next_class * one ; at
+  = one * del * del
+
+# when(at(next_class(q, k), n), one, at(next_class(q, k), plus(n, one)), w) = when(at(next_class(q, k), n), one, one, w)
+rule next_class_step : one * copy * copy * copy * one * id ; sw[1, 3, 0, 5, 2, 4] * id * id * id ; next_class * id * id * next_class * plus * id ; id * sw * id * id * id ; at * id * at * id ; when
+  = one * next_class * one * id * id ; id * id * sw * id ; id * at * id * id ; sw * id * id ; when
+
+# at(next_class(q, k), last(next_class(q, k), one)) = one
+rule next_class_last : copy * copy * one ; id * sw * id * id ; next_class * next_class * id ; id * last ; at
+  = one * del * del
+
+# at(next_class(q, k), plus(last(next_class(q, k), one), one)) = one
+rule next_class_next : copy * one * copy * one ; id * sw[2, 1, 0] * id * id ; next_class * id * next_class * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = one * del * del
+
+# at(next_class(q, k), n) = one
+rule next_class_all : next_class * id ; at
+  = one * del * del * del
+
+# when(plus(classes_to(q, plus(k, one), n), one), plus(classes_to(q, k, n), count_in(q, plus(k, one), n)), x, w) = x
+rule next_class_known : one * one * copy * copy * one * copy * id * id ; id * sw[1, 3, 0, 6, 2, 4, 5] * id * id * id ; id * id * plus * id * copy * copy * id * copy * id * id ; id * id * id * id * id * sw[1, 4, 0, 2, 3] * id * id * id ; id * classes_to * classes_to * id * plus * id * id * id ; sw * id * id * id * id * id * id ; plus * id * count_in * id * id ; id * plus * id * id ; when
+  = del * del * del * id * del
+
+# when(x, y, x, y) = y
+rule known_equal : copy * copy ; id * sw * id ; when
+  = del * id
+
+# plus(classes_to(q, plus(k, one), n), one) = plus(classes_to(q, k, n), count_in(q, plus(k, one), n))
+rule classes_next : id * id * one * one * id ; id * plus * id * id ; id * id * sw ; classes_to * id ; plus
+  = copy * copy * one * copy ; id * sw[1, 4, 0, 2, 3] * id ; classes_to * id * plus * id ; id * count_in ; plus
+
+# classes_to(q, q, plus(n, one)) = when(factor(plus(n, one)), plus(n, one), plus(classes_to(q, q, n), one), classes_to(q, q, n))
+rule no_rest_step_all : copy * one * id ; id * id * sw ; id * id * plus ; classes_to
+  = one * one * one * copy * copy ; sw[5, 0, 1, 2, 3, 4] * id ; plus * id * id * id * copy * copy ; id * id * sw[4, 0, 1, 2, 3] * id ; factor * id * plus * id * id * copy * copy ; id * sw * id * id * sw[2, 0, 1] * id ; id * id * id * classes_to * classes_to ; id * id * sw * id ; id * id * plus * id ; when
+
+# when(at(no_rest(q), n), one, x, w) = when(classes_to(q, q, n), counted(n), x, w)
+rule no_rest_asked : no_rest * id * one * id * id ; at * id * id * id ; when
+  = copy * copy * id * id ; classes_to * counted * id * id ; when
+
+# at(no_rest(q), one) = one
+rule no_rest_first : no_rest * one ; at
+  = one * del
+
+# when(x, y, when(when(z, w, plus(x, one), x), when(z, w, plus(y, one), y), u, v), t) = when(x, y, u, t)
+rule both_more : one * copy * one * copy * copy * copy * id * id * id ; sw * sw[2, 0, 4, 1, 6, 3, 5] * id * id * id * id ; id * id * id * copy * id * id * id * copy * id * id * id * id * id ; id * sw[1, 2, 0] * sw * sw[1, 2, 0] * sw[1, 2, 0] * id * id * id ; id * id * plus * id * id * id * plus * id * id * id * id * id * id ; id * id * sw[1, 3, 0, 2] * sw[1, 2, 0] * id * id * id * id ; id * id * when * when * id * id * id ; id * id * when * id ; when
+  = sw[2, 0, 1] * sw[1, 3, 0, 2] ; del * when * del * del
+
+# when(at(no_rest(q), n), one, at(no_rest(q), plus(n, one)), w) = when(at(no_rest(q), n), one, one, w)
+rule no_rest_step : one * copy * copy * one * id ; sw * sw * id * id * id ; no_rest * id * id * no_rest * plus * id ; id * sw * id * id * id ; at * id * at * id ; when
+  = no_rest * id * one * one * id ; at * id * id * id ; when
+
+# at(no_rest(q), last(no_rest(q), one)) = one
+rule no_rest_last : one * copy ; sw * id ; no_rest * id * no_rest ; id * sw ; id * last ; at
+  = one * del
+
+# at(no_rest(q), plus(last(no_rest(q), one), one)) = one
+rule no_rest_next : one * copy * one ; sw * id * id ; no_rest * id * no_rest * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = one * del
+
+# at(no_rest(q), n) = one
+rule no_rest_all : no_rest * id ; at
+  = one * del * del
+
+# when(classes_to(q, q, n), counted(n), x, w) = x
+rule no_rest_known : copy * copy * id * id ; classes_to * counted * id * id ; when
+  = del * del * id * del
+
+# classes_to(q, q, n) = counted(n)
+rule classes_all : copy * id ; classes_to
+  = del * counted
+
+# when(at(first_only(q), n), one, x, w) = when(classes_to(q, one, n), count_in(q, one, n), x, w)
+rule first_asked : first_only * id * one * id * id ; at * id * id * id ; when
+  = one * copy * one * copy * id * id ; sw * sw[2, 0, 1] * id * id * id ; classes_to * count_in * id * id ; when
+
+# at(first_only(q), one) = one
+rule first_first : first_only * one ; at
+  = one * del
+
+# classes_to(q, one, plus(n, one)) = when(factor(plus(n, one)), plus(n, one), when(remainder(plus(n, one), q), one, plus(classes_to(q, one, n), one), classes_to(q, one, n)), classes_to(q, one, n))
+rule first_grows : id * one * one * id ; id * id * sw ; id * id * plus ; classes_to
+  = sw ; one * one * one * one * one * one * one * copy * copy * one ; id * id * sw[5, 0, 1, 2, 3, 4] * sw * sw ; id * id * plus * id * id * id * id * id * copy * id * copy ; id * sw * sw[5, 0, 1, 2, 4, 3] * sw[2, 1, 0] * id ; id * factor * id * plus * id * id * id * id * id * id * copy * copy ; id * id * sw[1, 8, 0, 3, 2, 4, 6, 5, 7] * sw * id ; id * id * id * plus * id * id * id * id * id * id * id * copy * id ; sw * id * id * sw[2, 0, 3, 1] * sw[3, 0, 2, 1] * sw ; id * id * id * remainder * id * classes_to * id * id * id * id * copy ; id * sw * id * sw * sw * sw[2, 1, 0] * id ; id * id * id * id * plus * classes_to * classes_to ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# when(z, w, when(a, b, plus(when(x, y, u, v), one), when(x, y, u, v)), when(x, y, u, v)) = when(z, w, when(x, y, when(a, b, plus(u, one), u), when(a, b, plus(v, one), v)), when(x, y, u, v))
+rule two_more_put : id * id * one * id * id * copy * copy * copy * copy ; id * id * sw * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * id * id * id * when * copy * copy * copy * copy ; id * id * id * sw[1, 2, 0] * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * id * id * plus * when * when ; id * id * when * id ; when
+  = id * id * one * copy * copy * one * copy * copy * copy * copy ; id * id * sw[1, 6, 3, 8, 10, 0, 2, 4, 12, 5, 7, 11, 9] * id ; id * id * id * id * id * id * plus * id * id * plus * id * copy * id * copy ; id * id * sw[1, 3, 0, 2] * id * sw[4, 0, 1, 2, 7, 3, 6, 5] * id ; id * id * id * id * when * when * when ; id * id * when * id ; when
+
+# when(z, w, when(a, b, plus(when(x, y, u, v), one), when(x, y, u, v)), when(x, y, u, v)) = when(x, y, when(z, w, when(a, b, plus(u, one), u), u), when(z, w, when(a, b, plus(v, one), v), v))
+rule two_more_when : id * id * one * id * id * copy * copy * copy * copy ; id * id * sw * id * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * id * id * id * when * copy * copy * copy * copy ; id * id * id * sw[1, 2, 0] * id * sw[1, 3, 5, 0, 2, 4] * id ; id * id * id * id * plus * when * when ; id * id * when * id ; when
+  = id * id * sw[2, 0, 3, 1] * id * id ; copy * one * copy * id * copy * id * copy * one * copy * copy ; id * sw[2, 4, 5, 7, 11, 1, 8, 0, 3, 6, 12, 9, 13, 10] * id ; id * id * id * id * id * plus * id * id * id * id * copy * id * plus * copy ; id * sw * sw * sw * sw[3, 0, 1, 4, 2] * id * id * id * id ; id * id * id * id * when * id * id * id * when * id ; sw[1, 3, 0, 2] * id * sw[2, 0, 1] * id * id ; id * id * when * when ; when
+
+# when(x, y, when(z, w, when(a, b, plus(y, one), y), y), when(z, w, when(a, b, plus(x, one), x), x)) = when(z, w, when(a, b, plus(x, one), x), x)
+rule two_more_same : sw * id * id * id * id ; one * copy * copy * one * copy * copy * copy * copy ; sw[3, 1, 0, 6, 2, 8, 5, 10, 4, 7, 12, 11, 9] * id ; id * id * id * id * copy * id * id * id * copy * id * id * id * id * id ; id * id * sw[1, 2, 0] * sw[1, 3, 0, 7, 6, 4, 2, 5] * id * sw ; id * id * id * plus * id * id * copy * id * id * plus * copy * id * id * id ; id * id * id * sw[1, 2, 5, 0, 3, 4] * id * sw[2, 3, 4, 0, 1] * id ; id * id * id * id * when * id * id * id * when * id ; id * id * id * id * id * id * id * sw[2, 1, 0] ; id * id * when * when ; when
+  = sw[1, 2, 3, 0] * id * id ; del * id * id * one * copy * id * id ; id * id * sw * sw[1, 2, 0] ; id * id * plus * id * id * copy ; id * id * sw[1, 2, 0] * id * id ; id * id * when * id ; when
+
+# when(x, y, when(when(z, w, when(a, b, plus(x, one), x), x), when(z, w, when(a, b, plus(y, one), y), y), u, v), t) = when(x, y, u, t)
+rule both_more_twice : copy * one * one * copy * copy * copy * copy * copy * id * id * id ; id * sw[3, 1, 0, 5, 7, 2, 9, 6, 11, 4, 8, 10] * id * id * id * id ; id * id * id * copy * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * sw[3, 2, 1, 0] * id * sw[1, 3, 2, 4, 0] * sw[1, 2, 0] * id * id * id * id ; id * id * id * copy * plus * id * id * id * id * plus * id * id * copy * id * id * id * id ; id * id * id * sw[1, 3, 4, 5, 2, 0] * id * sw[1, 2, 5, 0, 3, 4] * id * id * id ; id * id * id * id * id * when * id * id * when * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * id * id * id * id * id ; id * id * when * when * id * id * id ; id * id * when * id ; when
+  = sw[2, 3, 0, 1] * sw[2, 4, 0, 1, 3] ; del * del * when * del * del * del
+
+# when(at(first_only(q), n), one, at(first_only(q), plus(n, one)), w) = when(at(first_only(q), n), one, one, w)
+rule first_step : one * copy * copy * one * id ; sw * sw * id * id * id ; first_only * id * id * first_only * plus * id ; id * sw * id * id * id ; at * id * at * id ; when
+  = first_only * id * one * one * id ; at * id * id * id ; when
+
+# at(first_only(q), last(first_only(q), one)) = one
+rule one_last : one * copy ; sw * id ; first_only * id * first_only ; id * sw ; id * last ; at
+  = one * del
+
+# at(first_only(q), plus(last(first_only(q), one), one)) = one
+rule one_next : one * copy * one ; sw * id * id ; first_only * id * first_only * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = one * del
+
+# at(first_only(q), n) = one
+rule one_all : first_only * id ; at
+  = one * del * del
+
+# when(classes_to(q, one, n), count_in(q, one, n), x, w) = x
+rule one_known : one * copy * one * copy * id * id ; sw * sw[2, 0, 1] * id * id * id ; classes_to * count_in * id * id ; when
+  = del * del * id * del
+
+# classes_to(q, one, n) = count_in(q, one, n)
+rule classes_first : id * one * id ; classes_to
+  = id * one * id ; count_in
+
+# count_in(one, one, n) = counted(n)
+rule one_class : one * one * id ; count_in
+  = counted
+
+# gcd(remainder(x, y), y) = gcd(x, y)
+rule gcd_remainder : id * copy ; remainder * id ; gcd
+  = gcd
+
+# when(remainder(x, q), a, gcd(x, q), w) = when(remainder(x, q), a, gcd(a, q), w)
+rule class_known : copy * copy * id * id ; id * sw[1, 3, 0, 2] * id ; remainder * id * gcd * id ; when
+  = id * copy * copy * id ; id * id * sw[1, 2, 0] * id ; remainder * id * gcd * id ; when
+
+# when(remainder(x, q), a, when(gcd(x, q), one, y, z), w) = when(remainder(x, q), a, when(gcd(a, q), one, y, z), w)
+rule class_of_prime : id * sw * id * id * id ; copy * one * id * copy * id * id * id ; id * sw[3, 2, 1, 0] * id * id * id * id ; remainder * id * id * gcd * id * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = id * one * copy * copy * id * id * id ; id * sw[1, 3, 0, 4, 2] * id * id * id ; remainder * id * id * gcd * id * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+
+# when(remainder(factor(x), q), a, gcd(factor(x), q), factor(x)) = when(remainder(factor(x), q), a, when(gcd(a, q), one, one, factor(x)), factor(x))
+rule class_via : copy * copy * id ; id * sw * id * id ; factor * id * copy * id * id ; id * id * id * sw * id ; remainder * factor * id * factor * id ; id * id * id * sw ; id * gcd * id * id ; id * sw * id ; when
+  = one * copy * one * copy * copy ; sw * sw[2, 1, 0] * sw[2, 0, 1] ; factor * id * id * id * copy * gcd * id ; id * sw * id * sw[2, 0, 1] * id ; remainder * id * id * id * factor * factor * id ; id * sw[2, 0, 1] * id * sw ; id * when * id * id ; id * sw * id ; when
+
+# when(x, y, v, when(p, q, when(x, y, z, u), u)) = when(x, y, v, u)
+rule else_known : id * sw * id * id * id * id ; copy * id * copy * id * id * id * copy ; id * sw[2, 1, 4, 5, 0, 3] * id * id * id ; id * id * id * id * id * when * id ; id * id * id * when ; when
+  = id * id * id * sw[3, 0, 1, 2] ; when * del * del * del
+
+# when(gcd(a, q), one, z, when(remainder(factor(x), q), a, gcd(factor(x), q), factor(x))) = when(gcd(a, q), one, z, factor(x))
+rule class_shares : one * copy * copy * id * copy ; id * id * sw * sw[1, 2, 0] * id ; id * gcd * id * id * factor * copy * copy ; sw * sw * id * id * id * id * id ; id * id * id * id * remainder * id * factor * factor ; id * id * id * sw * sw * id ; id * id * id * id * id * gcd * id ; id * id * id * when ; when
+  = gcd * one * id * factor ; when
+
+# r.add(y, r.add(x, r.neg(y))) = x
+rule sub_back : copy * id ; id * sw ; id * id * r.neg ; id * r.add ; r.add
+  = del * id
+
+# r.max(x, r.add(y, away(x, y))) = r.add(y, away(x, y))
+rule near_above : copy * copy ; id * sw * id ; id * id * away ; id * r.add ; r.max
+  = id * copy ; sw * id ; id * away ; r.add
+
+# away(x, y) = away(y, x)
+rule away_turn : away
+  = sw ; away
+
+# r.max(x, r.add(y, away(y, x))) = r.add(y, away(y, x))
+rule near_below : copy * copy ; id * sw[1, 2, 0] ; id * id * away ; id * r.add ; r.max
+  = sw ; copy * id ; id * away ; r.add
+
+# away(x, x) = r.0
+rule away_same : copy ; away
+  = r.0 * del
+
+# prime_weight(factor(x)) = r.log(real(factor(x)))
+rule weight_by_prime : factor ; prime_weight
+  = factor ; real ; r.log
+
+# when(x, y, prime_weight(y), w) = when(x, y, prime_weight(x), w)
+rule weight_put : id * copy * id ; id * id * prime_weight * id ; when
+  = copy * id * id ; id * sw * id ; id * id * prime_weight * id ; when
+
+# when(x, y, r.log(real(y)), w) = when(x, y, r.log(real(x)), w)
+rule log_put : id * copy * id ; id * id * real * id ; id * id * r.log * id ; when
+  = copy * id * id ; id * sw * id ; id * id * real * id ; id * id * r.log * id ; when
+
+# when(factor(x), x, prime_weight(x), w) = when(factor(x), x, r.log(real(x)), w)
+rule weight_known : copy * id ; factor * copy * id ; id * id * prime_weight * id ; when
+  = copy * id ; factor * copy * id ; id * id * real * id ; id * id * r.log * id ; when
+
+# r.add(v, when(x, y, z, w)) = when(x, y, r.add(v, z), r.add(v, w))
+rule add_choice_in : id * when ; r.add
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * r.add * r.add ; when
+
+# prime_weight(x) = when(factor(x), x, r.log(real(x)), prime_weight(x))
+rule weight_split : prime_weight
+  = copy ; factor * copy ; id * id * copy ; id * id * real * prime_weight ; id * id * r.log * id ; when
+
+# weight_in(q, a, plus(n, one)) = when(remainder(plus(n, one), q), a, r.add(weight_in(q, a, n), prime_weight(plus(n, one))), weight_in(q, a, n))
+rule weight_cases : id * id * one * id ; id * id * sw ; id * id * plus ; weight_in
+  = id * sw ; one * one * copy * copy * copy ; sw[4, 0, 2, 1, 6, 3, 7, 5] ; plus * id * id * id * copy * copy * copy ; id * id * id * id * id * sw[1, 3, 0, 4, 2] ; remainder * id * id * weight_in * id * copy * id ; id * sw[1, 4, 0, 2, 3] * sw ; id * id * plus * id * weight_in ; id * id * prime_weight * id * id ; id * id * sw * id ; id * id * r.add * id ; when
+
+# when(factor(plus(n, one)), plus(n, one), r.add(v, prime_weight(plus(n, one))), w) = when(factor(plus(n, one)), plus(n, one), r.add(v, when(factor(plus(n, one)), plus(n, one), r.log(real(plus(n, one))), prime_weight(plus(n, one)))), w)
+rule weight_seen : one * copy * one * one * id * id ; sw * sw * sw * id ; plus * id * copy * id * id * id ; id * sw * sw * id * id ; factor * plus * id * plus * id ; id * id * id * prime_weight * id ; id * id * r.add * id ; when
+  = one * one * one * copy * one * one * one * id * id ; sw[3, 0, 1, 2] * sw[1, 2, 0] * id * id * id ; plus * id * id * id * id * copy * id * id * id ; id * sw[4, 0, 1, 2, 3] * id * id * id * id ; factor * plus * id * id * id * copy * id * id * id ; id * id * sw[3, 0, 1, 2] * id * id * id * id ; id * id * plus * id * id * copy * id * id * id ; id * id * id * sw[2, 0, 1] * id * sw * id ; id * id * factor * plus * id * copy * id * id * id ; id * id * id * id * sw * sw * id * id ; id * id * id * id * plus * id * plus * id ; id * id * id * id * sw * id * id ; id * id * id * id * id * real * prime_weight * id ; id * id * id * sw * id * id * id ; id * id * id * id * id * r.log * id * id ; id * id * sw * id * id * id * id ; id * id * id * when * id ; id * id * r.add * id ; when
+
+# when(factor(plus(n, one)), plus(n, one), r.add(v, prime_weight(plus(n, one))), w) = when(factor(plus(n, one)), plus(n, one), r.add(v, r.log(real(plus(n, one)))), w)
+rule weight_in_seen : one * copy * one * one * id * id ; sw * sw * sw * id ; plus * id * copy * id * id * id ; id * sw * sw * id * id ; factor * plus * id * plus * id ; id * id * id * prime_weight * id ; id * id * r.add * id ; when
+  = one * copy * one * one * id * id ; sw * sw * sw * id ; plus * id * copy * id * id * id ; id * sw * sw * id * id ; factor * plus * id * plus * id ; id * id * id * real * id ; id * id * id * r.log * id ; id * id * r.add * id ; when
+
+# when(factor(plus(n, one)), plus(n, one), when(remainder(plus(n, one), q), a, weight_in(q, a, plus(n, one)), v), w) = when(factor(plus(n, one)), plus(n, one), when(remainder(plus(n, one), q), a, r.add(weight_in(q, a, n), prime_weight(plus(n, one))), v), w)
+rule weight_chosen : one * one * copy * one * one * copy * copy * id * id ; sw[2, 0, 1] * sw * sw * sw * id * id * id ; plus * id * id * copy * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw * sw * id * id * id * id ; factor * plus * id * id * copy * id * id * id * id * id * id ; id * id * sw[2, 0, 1] * sw[1, 3, 0, 2] * id * id * id ; id * id * plus * id * id * id * plus * id * id * id ; id * id * id * id * id * id * sw * id * id ; id * id * remainder * id * weight_in * id * id ; id * id * when * id ; when
+  = one * one * copy * one * one * copy * copy * id * id ; sw[2, 0, 1] * sw * sw * sw * id * id * id ; plus * id * id * copy * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw * sw * id * id * id * id ; factor * plus * id * id * copy * id * id * id * id * id * id ; id * id * sw[2, 0, 1] * sw[1, 3, 0, 2] * id * id * id ; id * id * plus * id * id * id * copy * id * id * id * id ; id * id * id * id * id * id * sw[3, 0, 1, 2] * id * id ; id * id * remainder * id * weight_in * plus * id * id ; id * id * id * id * id * prime_weight * id * id ; id * id * id * id * r.add * id * id ; id * id * when * id ; when
+
+# when(x, y, when(z, w, a, b), c) = when(z, w, when(x, y, a, c), when(x, y, b, c))
+rule into_choice : id * id * when * id ; when
+  = sw[2, 3, 0, 1] * id * sw ; id * id * copy * copy * id * copy * id ; id * id * id * sw[1, 3, 4, 0, 2] * sw ; id * id * when * when ; when
+
+# when(factor(plus(n, one)), plus(n, one), when(remainder(plus(n, one), q), a, weight_in(q, a, plus(n, one)), v), w) = when(factor(plus(n, one)), plus(n, one), when(remainder(plus(n, one), q), a, r.add(weight_in(q, a, n), r.log(real(plus(n, one)))), v), w)
+rule weight_of_prime : one * one * copy * one * one * copy * copy * id * id ; sw[2, 0, 1] * sw * sw * sw * id * id * id ; plus * id * id * copy * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw * sw * id * id * id * id ; factor * plus * id * id * copy * id * id * id * id * id * id ; id * id * sw[2, 0, 1] * sw[1, 3, 0, 2] * id * id * id ; id * id * plus * id * id * id * plus * id * id * id ; id * id * id * id * id * id * sw * id * id ; id * id * remainder * id * weight_in * id * id ; id * id * when * id ; when
+  = one * one * copy * one * one * copy * copy * id * id ; sw[2, 0, 1] * sw * sw * sw * id * id * id ; plus * id * id * copy * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw * sw * id * id * id * id ; factor * plus * id * id * copy * id * id * id * id * id * id ; id * id * sw[2, 0, 1] * sw[1, 3, 0, 2] * id * id * id ; id * id * plus * id * id * id * copy * id * id * id * id ; id * id * id * id * id * id * sw[3, 0, 1, 2] * id * id ; id * id * remainder * id * weight_in * plus * id * id ; id * id * id * id * id * real * id * id ; id * id * id * id * id * r.log * id * id ; id * id * id * id * r.add * id * id ; id * id * when * id ; when

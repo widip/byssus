@@ -1,0 +1,65 @@
+# What it is for a list to be in order, and that list.merge of byssus puts two lists that are in order into one that is in order.
+#
+# R is a test of a couple (X, Y): may X stand before Y? ordered(R, L) says that each item of L may stand before the one that comes next.
+# P is the program that list.merge asks: 1 if X has to come before Y. fair(P, R) says that P and R go together: if P says yes to (X, Y), R holds for (X, Y), and if P says no, R holds for (Y, X).
+#   If P says "at most", and of any two items one is at most the other, R can be what P says. If P says "less than", R can be "not greater".
+# That R is transitive is not needed here. If it is, each item of a list in order may stand before every later one (ordered_far).
+# state(R, L) is the first item of L, if there is one, and whether L is in order. kept(R, S, C) is whether C, turned round, and then a list with state S are in order together.
+#   merge_ordered   if fair(P, R), and A and B are in order, what list.merge gives on them is in order
+# Nothing is assumed.
+import algebra.merging.given
+import algebra.every.given
+# follows(r, x, s) = choice(is.left(one.half(s)), holds, value(r, couple(x, part(one.half(s)))))
+def follows = id * sw ; holds * id * copy * id ; sw[2, 0, 1] * sw ; one.half * id * id * id * one.half ; is.left * id * id * id * part ; id * id * id * couple ; id * id * value ; choice
+# follow.test(r) = one.or(composed(composed(others, ones), lefts), gives(holds), composed(pairing(ones, composed(composed(others, ones), parts)), r))
+def follow.test = others * ones * lefts * holds * ones * others * ones * parts * id ; composed * id * gives * id * composed * id * id ; composed * id * id * composed * id ; id * id * pairing * id ; id * id * composed ; one.or
+# minding(r) = pairing(composed(ones, to.right), one.or(follow.test(r), composed(others, others), gives(fails)))
+def minding = ones * to.right * follow.test * others * others * fails ; composed * id * composed * gives ; id * one.or ; pairing
+# start = couple(in.left(absent), holds)
+def start = absent * holds ; in.left * id ; couple
+# state(r, l) = right.list(minding(r), start, l)
+def state = minding * start * id ; right.list
+# ordered(r, l) = other.half(state(r, l))
+def ordered = state ; other.half
+# kept(r, s, c) = other.half(left.list(minding(r), s, c))
+def kept = minding * id * id ; left.list ; other.half
+# and.too(o) = pairing(ones, one.or(others, gives(o), gives(fails)))
+def and.too = ones * others * gives * fails ; id * id * id * gives ; id * one.or ; pairing
+# guided(p, r) = composed(others, one.or(agrees(composed(conses, effect(p)), gives(n.0)), composed(turned.round, r), r))
+def guided = others * conses * effect * n.0 * turned.round * copy ; id * composed * gives * composed * id ; id * agrees * id * id ; id * one.or ; composed
+# fair(p, r) = value(with.against(guided(p, r)), none)
+def fair = guided * none ; with.against * id ; value
+# states(r) = listed(start, composed(ones, minding(r)))
+def states = start * ones * minding ; id * composed ; listed
+# chains(r) = composed(pairing(ones, composed(others, listed(nil, lasts))), composed(begun(list, composed(ones, minding(r))), others))
+def chains = ones * others * nil * lasts * list * ones * minding * others ; id * id * listed * id * composed * id ; id * composed * begun * id ; pairing * composed ; composed
+# both.chained(r) = one.or(composed(pairing(of.a(states(r)), others), chains(r)), composed(pairing(of.b(states(r)), others), chains(r)), gives(fails))
+def both.chained = others * others * fails * copy ; id * id * sw * id ; id * id * states * gives * copy ; id * sw * id * id * id ; id * of.a * id * id * chains * copy ; sw * id * sw * id * id ; pairing * id * id * id * states * chains ; id * sw * sw * id ; composed * id * of.b * id * id ; id * sw * sw ; id * pairing * id * id ; id * composed * id ; one.or
+# takes.fine.a(r, y, u, v) = choice(value(both.chained(r), y), choice(value(both.chained(r), couple(couple(rest.in(one.half(one.half(y))), other.half(one.half(y))), put.on(first.in(one.half(one.half(y))), other.half(y)))), u, v), u)
+def takes.fine.a = copy * copy * copy * id ; id * sw * id * id * sw ; both.chained * id * both.chained * copy * id * id * id ; value * id * one.half * copy * id * id * id ; id * id * one.half * one.half * copy * id * id * id ; id * id * rest.in * other.half * one.half * other.half * id * id * id ; id * id * couple * one.half * id * id * id * id ; id * id * id * first.in * id * id * id * id ; id * id * id * put.on * id * id * id ; id * id * couple * id * id * id ; id * value * id * id * id ; id * choice * id ; choice
+# takes.fine.b(r, y, u, v) = choice(value(both.chained(r), y), choice(value(both.chained(r), couple(couple(one.half(one.half(y)), rest.in(other.half(one.half(y)))), put.on(first.in(other.half(one.half(y))), other.half(y)))), u, v), u)
+def takes.fine.b = copy * copy * copy * id ; id * sw * id * id * sw ; both.chained * id * both.chained * copy * id * id * id ; value * id * one.half * copy * id * id * id ; id * id * one.half * one.half * copy * id * id * id ; id * id * id * other.half * one.half * other.half * id * id * id ; id * id * id * rest.in * other.half * id * id * id * id ; id * id * couple * first.in * id * id * id * id ; id * id * id * put.on * id * id * id ; id * id * couple * id * id * id ; id * value * id * id * id ; id * choice * id ; choice
+# a.before(r, y) = value(r, couple(first.in(one.half(one.half(y))), first.in(other.half(one.half(y)))))
+def a.before = id * copy ; id * one.half * one.half ; id * one.half * other.half ; id * first.in * first.in ; id * couple ; value
+# b.before(r, y) = value(r, couple(first.in(other.half(one.half(y))), first.in(one.half(one.half(y)))))
+def b.before = id * copy ; id * one.half * one.half ; id * other.half * one.half ; id * first.in * first.in ; id * couple ; value
+# passes(r) = composed(others, one.or(composed(pairing(ones, composed(others, ones)), r), one.or(composed(others, r), composed(pairing(ones, composed(others, others)), r), gives(holds)), gives(holds)))
+def passes = others * ones * others * ones * others * ones * others * copy * others * holds * holds ; id * id * id * id * id * sw[2, 0, 1] * sw[1, 2, 0] * id ; id * id * composed * id * id * id * composed * gives * copy * gives ; id * id * id * sw * sw[3, 0, 1, 2] * id * id ; id * pairing * id * composed * pairing * id * id * id ; id * id * id * id * id * sw * id ; id * composed * id * composed * id * id ; id * id * one.or * id ; id * one.or ; composed
+# through(r) = value(with.against(passes(r)), none)
+def through = passes * none ; with.against * id ; value
+# says(p) = one.or(agrees(composed(conses, effect(p)), gives(n.0)), gives(fails), gives(holds))
+def says = conses * effect * n.0 * fails * holds ; composed * gives * gives * gives ; agrees * id * id ; one.or
+# far.off(r, y, n) = one.or(composed(composed(composed(pairing(others, composed(ones, listed(state(r, put.on(y, n)), composed(ones, minding(r))))), minding(r)), as.is), others), composed(pairing(others, gives(y)), r), gives(holds))
+def far.off = others * ones * as.is * ones * others * copy * holds * others * copy * id ; id * id * id * id * id * id * id * id * sw[1, 3, 0, 2] ; id * id * id * id * id * id * copy * gives * put.on * id * gives ; id * id * id * id * sw[2, 0, 1] * sw[2, 1, 0] * id * id ; id * id * id * id * minding * id * state * id * copy * pairing ; id * id * id * id * id * sw * sw * sw ; id * id * id * composed * id * id * minding * id * composed ; id * id * id * sw * id * id * sw ; id * id * id * listed * id * id * id * id ; id * id * sw * id * id * id * id ; id * composed * id * id * id * id * id ; id * id * id * sw * id * id ; pairing * id * id * id * id * id ; id * sw * id * id * id ; composed * id * id * id * id ; composed * id * id * id ; composed * id * id ; one.or
+# tail.ok(r, m) = one.or(composed(listed(state(r, m), composed(ones, minding(r))), others), gives(ordered(r, m)), gives(holds))
+def tail.ok = ones * others * copy * holds * copy ; id * id * id * sw[2, 1, 0] * id ; id * id * state * gives * copy * id ; id * sw * sw * id * id ; id * id * id * minding * id * ordered ; sw * sw * id * id ; id * composed * id * id * gives ; id * id * id * sw ; listed * id * id * id ; composed * id * id ; one.or
+# stays(p, r) = one.or(composed(others, both.chained(r)), composed(composed(turned.round, begun(number, moves(weaves(p)))), both.chained(r)), gives(holds))
+def stays = others * turned.round * number * weaves * holds * copy ; id * id * sw[3, 0, 1, 2] * id ; id * id * both.chained * id * moves * gives * both.chained ; id * sw * id * id * sw ; composed * id * begun * id * id ; id * composed * id * id ; id * composed * id ; one.or
+# ---- one item goes from a list to what is done
+# ---- the test of a couple of lists and what is done
+# ---- one round
+# ---- all the rounds
+# ---- the end
+# ---- more about order
+# R goes through: if R says (X, Y) and (Y, Z), it says (X, Z)
+# the end of a list in order is in order

@@ -1,0 +1,319 @@
+import algebra.every.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.one.up : one.up ; copy = one.up * one.up
+rule drop.one.up : one.up ; del = id0
+rule dup.grows : grows ; copy = copy ; grows * grows
+rule drop.grows : grows ; del = del
+rule dup.grown : grown ; copy = copy ; grown * grown
+rule drop.grown : grown ; del = del
+rule dup.climbs : climbs ; copy = copy ; climbs * climbs
+rule drop.climbs : climbs ; del = del
+rule dup.climbs.heir : climbs.heir ; copy = copy ; climbs.heir * climbs.heir
+rule drop.climbs.heir : climbs.heir ; del = del
+rule dup.turned.twice : turned.twice ; copy = turned.twice * turned.twice
+rule drop.turned.twice : turned.twice ; del = id0
+rule dup.heaped : heaped ; copy = copy * copy ; sw[0, 2, 1, 3] ; heaped * heaped
+rule drop.heaped : heaped ; del = del * del
+rule dup.puts.pair : puts.pair ; copy = puts.pair * puts.pair
+rule drop.puts.pair : puts.pair ; del = id0
+rule dup.handed : handed ; copy = copy ; handed * handed
+rule drop.handed : handed ; del = del
+rule dup.hands : hands ; copy = copy ; hands * hands
+rule drop.hands : hands ; del = del
+
+# value(one.up, n) = next(n)
+rule value_up : one.up * id ; value
+  = next
+
+# value(grows(r), couple(z, n)) = choice(value(with.against(r), n), value(with.against(r), next(n)), holds)
+rule value_grows : grows * couple ; value
+  = sw * id ; del * copy * holds * copy ; id * sw[2, 0, 1] * id ; with.against * id * with.against * id * next ; id * id * id * sw ; value * value * id ; choice
+
+# choice(choice(a, b, holds), x, y) = choice(a, choice(b, x, y), x)
+rule ask : id * id * holds * id * id ; choice * id * id ; choice
+  = id * id * copy * id ; id * id * id * sw ; id * choice * id ; choice
+
+# choice(grown(r), choice(value(grows(r), couple(none, n)), x, y), x) = x
+rule grown_here : copy * none * id * copy * id ; id * id * id * id * id * sw ; grown * grows * couple * id * id * id ; id * value * id * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# choice(grown(r), choice(value(with.against(r), n), choice(value(with.against(r), next(n)), x, y), x), x) = x
+rule grown_use : copy * copy * copy * id ; grown * copy * id * next * id * copy * id ; id * id * sw * id * id * id * sw ; id * with.against * id * with.against * id * id * id * id * id ; id * id * id * id * id * id * sw * id ; id * value * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# choice(value(grows(r), couple(none, value(against(grows(r)), none))), x, y) = choice(grown(r), x, y)
+rule grown_proved : none * copy * none * id * id ; id * grows * grows * id * id * id ; id * id * against * id * id * id ; sw * id * id * id * id ; id * id * value * id * id ; id * couple * id * id ; value * id * id ; choice
+  = grown * id * id ; choice
+
+# value(climbs(r), n) = choice(value(with.against(r), none), choice(grown(r), value(with.against(r), n), holds), holds)
+rule value_climbs : climbs * id ; value
+  = none * holds * copy * holds * id ; id * sw * id * id * id ; id * with.against * id * copy * id * id ; sw * id * id * id * id * id ; value * id * grown * with.against * id * id ; id * sw * id * sw ; id * id * id * value * id ; id * id * sw * id ; id * choice * id ; choice
+
+# choice(value(climbs(r), n), x, y) = choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), n), x, y), x), x)
+rule climbs_ask : climbs * id * id * id ; value * id * id ; choice
+  = none * copy * id * copy * id ; sw * id * id * id * sw ; with.against * id * copy * id * id * id * copy ; value * grown * with.against * id * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(a, choice(b, choice(a, x, y), x), x) = x
+rule far_yes : copy * id * copy * id ; id * sw * id * sw ; id * id * choice * copy ; id * choice * id ; choice
+  = del * del * id * del
+
+# choice(z, choice(g, choice(a, choice(z, choice(g, w, x), x), x), choice(z, choice(g, w, x), x)), choice(z, choice(g, w, x), x)) = choice(z, choice(g, choice(a, w, x), x), x)
+rule climb_in : copy * copy * id * copy * copy ; id * sw * sw * id * sw * id ; id * id * copy * id * copy * id * id * copy * copy ; id * id * sw * id * id * sw[1, 2, 0] * sw[2, 0, 1] * id ; id * id * copy * id * id * choice * copy * id * id * id * copy ; id * id * sw * sw * id * sw[2, 0, 5, 3, 1, 4] * id ; id * id * id * id * id * choice * id * id * id * id * id * copy ; id * id * id * id * id * id * sw * id * sw[2, 0, 1] * id ; id * id * id * id * choice * choice * id * id * copy ; id * id * sw[2, 0, 1] * id * sw[2, 0, 1] * id ; id * id * id * id * choice * id * id * copy ; id * id * id * sw * id * id * id * id ; id * choice * id * choice * id ; id * id * choice ; choice
+  = id * id * id * id * copy ; id * id * choice * copy ; id * choice * id ; choice
+
+# choice(value(climbs(r), none), x, y) = x
+rule first_ok : climbs * none * id * id ; value * id * id ; choice
+  = del * id * del
+
+# choice(value(climbs(r), n), choice(value(climbs(r), next(n)), x, y), x) = choice(value(climbs(r), n), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x), x)
+rule next_half : copy * copy * copy * id ; id * sw * id * id * sw ; climbs * id * climbs * next * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = none * copy * copy * copy * id ; sw * sw * id * id * id * id ; climbs * id * id * copy * next * id * copy * id ; id * sw * id * id * id * id * id * sw ; value * id * with.against * copy * id * id * id * id * copy ; id * sw * id * id * id * id * id * id * id * id ; id * value * grown * with.against * id * id * id * id * id * id ; id * id * id * value * id * id * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(value(climbs(r), n), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x), x) = choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), n), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x), x), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x)), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x))
+rule next_whole : none * copy * copy * copy * id ; sw * sw * id * id * id * id ; climbs * id * id * copy * next * id * copy * id ; id * sw * id * id * id * id * id * sw ; value * id * with.against * copy * id * id * id * id * copy ; id * sw * id * id * id * id * id * id * id * id ; id * value * grown * with.against * id * id * id * id * id * id ; id * id * id * value * id * id * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = none * copy * none * none * none * copy * copy * copy ; sw * id * id * id * sw * id * id * id * id * id ; with.against * id * copy * id * id * id * id * copy * id * copy * id * copy ; value * grown * copy * id * id * id * id * next * copy * id * id * copy * id * id * id ; id * id * sw[1, 2, 0] * id * id * id * id * id * sw * id * id * id * id * id * id ; id * id * copy * id * with.against * id * id * id * id * next * id * next * id * id * copy * id * id * id ; id * id * id * sw * sw * id * sw * id * id * id * id * id * id * id * id * id * id ; id * id * with.against * id * copy * id * value * id * id * id * id * id * id * id * id * copy * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id * sw * id * id * id * sw * id * id ; id * id * value * grown * copy * id * id * id * id * id * id * id * id * id * id * id * id * copy * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * sw * id * sw * id * sw * id * id * id * id ; id * id * id * id * copy * id * with.against * id * id * id * id * id * id * id * id * id * id * id * id * copy * id * id ; id * id * id * sw * id * id * sw * id * sw * sw * id * sw[2, 0, 1] * id * id * id * sw * id ; id * id * id * with.against * id * copy * id * id * value * id * id * id * id * id * id * id * id * id * id * id * id * copy * id ; id * id * sw[3, 0, 1, 5, 2, 6, 4] * id * id * sw[4, 1, 0, 3, 2] * sw * id * id * id * id * id * id * id ; id * id * grown * id * value * id * id * copy * choice * id * id * id * id * id * id * id * id * id * id * id * copy * id ; id * id * id * sw * sw * sw[2, 3, 0, 5, 4, 1] * sw * sw * id * sw * id * id * sw ; id * id * id * id * id * id * choice * with.against * id * id * copy * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * sw * id * sw * id * sw[2, 1, 0] * sw * sw[2, 1, 0] * id * id * id * id * id ; id * id * id * id * id * choice * value * id * copy * with.against * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * sw[2, 4, 1, 3, 5, 0] * sw * id * id * id * id ; id * id * id * id * choice * grown * choice * value * id * with.against * id * id * id * id * id * id ; id * id * sw[2, 1, 0] * sw[1, 3, 0, 2] * sw * id * id * sw * id ; id * id * id * id * choice * id * id * id * value * id * id * id * id ; id * id * id * id * id * sw[2, 0, 1] * id * id * id * id * id ; id * id * id * choice * id * id * choice * id * id ; id * id * id * id * sw * id * id * id ; id * choice * id * choice * id ; id * id * choice ; choice
+
+# choice(value(climbs(r), n), choice(value(climbs(r), next(n)), x, y), x) = choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), n), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x), x), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x)), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x))
+rule next_open : copy * copy * copy * id ; id * sw * id * id * sw ; climbs * id * climbs * next * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = none * copy * none * none * none * copy * copy * copy ; sw * id * id * id * sw * id * id * id * id * id ; with.against * id * copy * id * id * id * id * copy * id * copy * id * copy ; value * grown * copy * id * id * id * id * next * copy * id * id * copy * id * id * id ; id * id * sw[1, 2, 0] * id * id * id * id * id * sw * id * id * id * id * id * id ; id * id * copy * id * with.against * id * id * id * id * next * id * next * id * id * copy * id * id * id ; id * id * id * sw * sw * id * sw * id * id * id * id * id * id * id * id * id * id ; id * id * with.against * id * copy * id * value * id * id * id * id * id * id * id * id * copy * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id * sw * id * id * id * sw * id * id ; id * id * value * grown * copy * id * id * id * id * id * id * id * id * id * id * id * id * copy * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * sw * id * sw * id * sw * id * id * id * id ; id * id * id * id * copy * id * with.against * id * id * id * id * id * id * id * id * id * id * id * id * copy * id * id ; id * id * id * sw * id * id * sw * id * sw * sw * id * sw[2, 0, 1] * id * id * id * sw * id ; id * id * id * with.against * id * copy * id * id * value * id * id * id * id * id * id * id * id * id * id * id * id * copy * id ; id * id * sw[3, 0, 1, 5, 2, 6, 4] * id * id * sw[4, 1, 0, 3, 2] * sw * id * id * id * id * id * id * id ; id * id * grown * id * value * id * id * copy * choice * id * id * id * id * id * id * id * id * id * id * id * copy * id ; id * id * id * sw * sw * sw[2, 3, 0, 5, 4, 1] * sw * sw * id * sw * id * id * sw ; id * id * id * id * id * id * choice * with.against * id * id * copy * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * sw * id * sw * id * sw[2, 1, 0] * sw * sw[2, 1, 0] * id * id * id * id * id ; id * id * id * id * id * choice * value * id * copy * with.against * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * sw[2, 4, 1, 3, 5, 0] * sw * id * id * id * id ; id * id * id * id * choice * grown * choice * value * id * with.against * id * id * id * id * id * id ; id * id * sw[2, 1, 0] * sw[1, 3, 0, 2] * sw * id * id * sw * id ; id * id * id * id * choice * id * id * id * value * id * id * id * id ; id * id * id * id * id * sw[2, 0, 1] * id * id * id * id * id ; id * id * id * choice * id * id * choice * id * id ; id * id * id * id * sw * id * id * id ; id * choice * id * choice * id ; id * id * choice ; choice
+
+# choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), n), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x), x), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x)), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), next(n)), x, y), x), x)) = choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), n), choice(value(with.against(r), next(n)), x, y), x), x), x)
+rule next_shut : none * copy * none * none * none * copy * copy * copy ; sw * id * id * id * sw * id * id * id * id * id ; with.against * id * copy * id * id * id * id * copy * id * copy * id * copy ; value * grown * copy * id * id * id * id * next * copy * id * id * copy * id * id * id ; id * id * sw[1, 2, 0] * id * id * id * id * id * sw * id * id * id * id * id * id ; id * id * copy * id * with.against * id * id * id * id * next * id * next * id * id * copy * id * id * id ; id * id * id * sw * sw * id * sw * id * id * id * id * id * id * id * id * id * id ; id * id * with.against * id * copy * id * value * id * id * id * id * id * id * id * id * copy * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id * sw * id * id * id * sw * id * id ; id * id * value * grown * copy * id * id * id * id * id * id * id * id * id * id * id * id * copy * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * sw * id * sw * id * sw * id * id * id * id ; id * id * id * id * copy * id * with.against * id * id * id * id * id * id * id * id * id * id * id * id * copy * id * id ; id * id * id * sw * id * id * sw * id * sw * sw * id * sw[2, 0, 1] * id * id * id * sw * id ; id * id * id * with.against * id * copy * id * id * value * id * id * id * id * id * id * id * id * id * id * id * id * copy * id ; id * id * sw[3, 0, 1, 5, 2, 6, 4] * id * id * sw[4, 1, 0, 3, 2] * sw * id * id * id * id * id * id * id ; id * id * grown * id * value * id * id * copy * choice * id * id * id * id * id * id * id * id * id * id * id * copy * id ; id * id * id * sw * sw * sw[2, 3, 0, 5, 4, 1] * sw * sw * id * sw * id * id * sw ; id * id * id * id * id * id * choice * with.against * id * id * copy * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * sw * id * sw * id * sw[2, 1, 0] * sw * sw[2, 1, 0] * id * id * id * id * id ; id * id * id * id * id * choice * value * id * copy * with.against * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * sw[2, 4, 1, 3, 5, 0] * sw * id * id * id * id ; id * id * id * id * choice * grown * choice * value * id * with.against * id * id * id * id * id * id ; id * id * sw[2, 1, 0] * sw[1, 3, 0, 2] * sw * id * id * sw * id ; id * id * id * id * choice * id * id * id * value * id * id * id * id ; id * id * id * id * id * sw[2, 0, 1] * id * id * id * id * id ; id * id * id * choice * id * id * choice * id * id ; id * id * id * id * sw * id * id * id ; id * choice * id * choice * id ; id * id * choice ; choice
+  = none * copy * copy * copy * id ; sw * id * id * id * id * id * id ; with.against * id * copy * id * next * id * copy * id ; value * grown * copy * id * id * id * id * copy * id ; id * id * id * sw * id * id * id * id * sw ; id * id * with.against * id * with.against * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id ; id * id * value * value * id * id * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), n), choice(value(with.against(r), next(n)), x, y), x), x), x) = x
+rule next_done : none * copy * copy * copy * id ; sw * id * id * id * id * id * id ; with.against * id * copy * id * next * id * copy * id ; value * grown * copy * id * id * id * id * copy * id ; id * id * id * sw * id * id * id * id * sw ; id * id * with.against * id * with.against * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id ; id * id * value * value * id * id * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# choice(value(climbs(r), n), choice(value(climbs(r), next(n)), x, y), x) = x
+rule next_ok : copy * copy * copy * id ; id * sw * id * id * sw ; climbs * id * climbs * next * id * id * id ; value * value * id * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# value(composed(others, composed(counted(none, nexts), tests(climbs(r)))), couple(a, n)) = choice(value(climbs(r), plus(none, n)), holds, fails)
+rule heir_clean : others * none * nexts * climbs * couple ; id * counted * tests * id ; id * composed * id ; composed * id ; value
+  = climbs * del * none * holds * id * fails ; id * id * sw * id ; id * plus * id * id ; value * id * id ; choice
+
+# value(one.or(composed(ones, as.is), gives(holds), g), couple(a, n)) = choice(a, holds, value(g, couple(a, n)))
+rule heir_open : ones * as.is * holds * id * couple ; composed * gives * id * id ; one.or * id ; value
+  = holds * id * copy * id ; sw[2, 0, 1] * id * id ; id * id * id * couple ; id * id * value ; choice
+
+# answer(climbs.heir(r), a, n) = choice(a, holds, choice(value(climbs(r), plus(none, n)), holds, fails))
+rule value_heir : climbs.heir * id * id ; answer
+  = holds * climbs * none * holds * id * id * fails ; id * id * id * sw[2, 1, 0] * id ; id * id * plus * id * id * id ; id * value * id * id * id ; id * sw * id * id ; id * id * choice ; sw * id ; choice
+
+# choice(value(climbs(r), n), choice(value(climbs(r), next(n)), holds, fails), holds) = holds
+rule heir_one : holds * copy * fails * holds * copy ; sw * sw[3, 0, 1, 2] * id ; climbs * id * id * climbs * id * id * next ; id * sw * id * sw[2, 0, 1] ; value * id * value * id * id ; id * sw * id * id ; id * choice * id ; choice
+  = holds * del * del
+
+# choice(a, choice(a, x, y), x) = x
+rule close_in : copy * copy * id ; id * id * id * sw ; id * choice * id ; choice
+  = del * id * del
+
+# choice(choice(a, holds, fails), x, y) = choice(a, x, y)
+rule true_in : id * holds * fails * id * id ; choice * id * id ; choice
+  = choice
+
+# choice(value(climbs(r), next(n)), holds, fails) = choice(choice(value(climbs(r), n), holds, fails), holds, choice(value(climbs(r), next(n)), holds, fails))
+rule heir_next : climbs * holds * next * fails ; id * sw * id ; value * id * id ; choice
+  = holds * fails * holds * copy * holds * fails * copy ; id * id * sw * sw[3, 1, 0, 2] * id ; id * id * climbs * id * id * id * climbs * id * next ; id * sw[1, 3, 0, 2] * id * id * sw ; id * value * id * id * id * value * id ; sw * id * id * sw * id ; choice * id * choice ; choice
+
+# plus(none, n) = choice(is.none(n), none, next(plus(none, before(n))))
+rule tidy_row : none * id ; plus
+  = none * none * copy ; id * sw * id ; id * is.none * id * before ; sw * id * id ; id * id * plus ; id * id * next ; choice
+
+# value(climbs(r), plus(none, n)) = choice(is.none(n), value(climbs(r), none), value(climbs(r), next(plus(none, before(n)))))
+rule heir_at : climbs * none * id ; id * plus ; value
+  = none * copy * none * copy ; sw * id * sw * id ; climbs * id * climbs * is.none * id * before ; id * id * sw * id * id ; value * id * id * plus ; id * id * id * next ; sw * id * id ; id * id * value ; choice
+
+# choice(value(climbs(r), plus(none, n)), holds, fails) = choice(is.none(n), choice(value(climbs(r), none), holds, fails), choice(value(climbs(r), next(plus(none, before(n)))), holds, fails))
+rule heir_tidy : climbs * none * holds * id * fails ; id * id * sw * id ; id * plus * id * id ; value * id * id ; choice
+  = none * holds * fails * holds * copy * none * fails * copy ; id * id * sw[2, 0, 1] * sw[1, 3, 0, 2] * id ; id * id * climbs * id * id * id * is.none * climbs * id * before ; sw[2, 0, 1] * id * id * sw[1, 2, 0] * sw ; value * id * id * id * id * id * plus * id ; choice * id * id * id * next * id ; id * sw * id * id * id ; id * id * id * value * id ; id * id * sw * id ; id * id * choice ; sw * id ; choice
+
+# choice(b, z, choice(t, w, choice(b, v, x))) = choice(b, z, choice(t, w, x))
+rule not_twice : sw * id * id * id * id ; id * copy * id * id * id * id ; sw * sw[1, 2, 0] * id * id ; id * id * id * id * choice ; id * id * choice ; choice
+  = id * sw[3, 0, 1, 2] * id ; id * del * id * choice ; choice
+
+# choice(is.none(n), z, answer(climbs.heir(r), choice(value(climbs(r), plus(none, before(n))), holds, fails), n)) = choice(is.none(n), z, choice(value(climbs(r), next(plus(none, before(n)))), holds, fails))
+rule heir_second : holds * none * copy * fails * id * copy ; id * id * id * sw[2, 1, 0] * sw ; id * id * is.none * id * id * copy * climbs * climbs.heir ; id * sw * id * sw * sw * id ; id * id * id * id * before * id * id * id * id ; sw * sw * id * id * id * sw ; id * id * id * plus * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * id ; id * id * id * value * id * id * id ; id * sw[1, 2, 0] * id * id * id ; id * id * choice * id * id ; id * id * sw * id ; id * id * answer ; choice
+  = holds * none * copy * fails * id * climbs ; id * sw * id * id * id * id ; id * is.none * id * before * id * id * id ; sw * id * id * sw * id ; id * id * plus * id * id * id ; id * id * sw * sw ; id * id * id * next * id * id ; id * sw * sw * id ; id * id * id * value * id ; id * id * sw * id ; id * id * choice ; choice
+
+# choice(value(climbs(r), none), holds, fails) = holds
+rule heir_first : climbs * none * holds * fails ; value * id * id ; choice
+  = holds * del
+
+# fuses(number, cases(gives(none), nexts), tests(climbs(r)), cases(gives(holds), climbs.heir(r)), w) = holds
+rule heir_fuses : number * none * nexts * holds * copy * id ; id * id * id * sw * id * id ; id * gives * id * climbs * gives * climbs.heir * id ; id * cases * tests * cases * id ; fuses
+  = holds * del * del
+
+# choice(value(climbs(r), plus(none, n)), holds, fails) = value(counted(holds, climbs.heir(r)), n)
+rule heir_run : climbs * none * holds * id * fails ; id * id * sw * id ; id * plus * id * id ; value * id * id ; choice
+  = holds * climbs.heir * id ; counted * id ; value
+
+# answer(climbs.heir(r), holds, n) = holds
+rule heir_holds : climbs.heir * holds * id ; answer
+  = holds * del * del
+
+# fuses(number, cases(gives(holds), moves(as.is)), as.is, cases(gives(holds), climbs.heir(r)), w) = holds
+rule all_fuses : number * holds * as.is * as.is * holds * climbs.heir * id ; id * gives * moves * id * gives * id * id ; id * cases * id * cases * id ; fuses
+  = holds * del * del
+
+# value(counted(holds, climbs.heir(r)), n) = holds
+rule all_run : holds * climbs.heir * id ; counted * id ; value
+  = holds * del * del
+
+# choice(value(climbs(r), plus(none, n)), x, y) = x
+rule climbs_all : climbs * none * id * id * id ; id * plus * id * id ; value * id * id ; choice
+  = del * del * id * del
+
+# choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), plus(none, n)), x, y), x), x) = x
+rule every_number : none * copy * none * id * copy * id ; id * id * id * id * id * id * sw ; id * with.against * copy * plus * id * id * copy ; sw * id * id * id * id * id * id * id ; value * grown * with.against * id * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# choice(z, choice(g, choice(z, choice(g, w, v), v), x), x) = choice(z, choice(g, w, x), x)
+rule both_twice : copy * copy * id * copy * copy ; id * sw * id * id * id * id * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = id * sw[2, 0, 1] * id ; id * del * id * id * copy ; id * choice * id ; choice
+
+# choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), plus(none, n)), choice(value(r, couple(plus(none, n), z)), x, y), x), choice(value(r, couple(plus(none, n), z)), x, y)), choice(value(r, couple(plus(none, n), z)), x, y)), x), x) = choice(value(with.against(r), none), choice(grown(r), choice(value(r, couple(plus(none, n), z)), x, y), x), x)
+rule at_one : copy * none * none * none * none * none * none * copy * copy * copy * copy ; id * sw * id * id * sw[3, 0, 1, 2] * id * id * id * id * id * id * id ; with.against * id * copy * id * plus * id * id * id * copy * id * copy * id * copy * id * copy ; id * id * id * id * id * id * id * sw[2, 0, 4, 1, 3] * id * sw * id * id * id * id * id ; value * grown * copy * id * id * plus * id * id * id * copy * id * id * id * id * copy * id * id * id ; id * id * id * sw * id * id * sw * sw[1, 3, 0, 2] * id * id * id * id * sw * id * id ; id * id * with.against * id * copy * id * couple * plus * id * plus * id * id * id * id * id * copy * id * id ; id * id * id * id * id * id * id * id * id * id * sw * id * id * id * id * id * id * id * id ; id * id * value * grown * copy * id * id * couple * id * couple * id * id * id * id * copy * id * id ; id * id * id * id * id * sw * id * id * id * sw * id * id * id * id * sw * id ; id * id * id * id * with.against * id * copy * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw[1, 3, 2, 0] * sw[3, 0, 2, 1] * id * sw * id * id ; id * id * id * id * value * value * id * id * copy * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw[3, 1, 0, 4, 5, 2] * id * sw * id * sw ; id * id * id * id * id * choice * value * id * id * value * id * id * id * id * id ; id * id * id * id * id * id * sw * id * sw * id * sw * id ; id * id * id * id * choice * choice * choice * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = none * copy * none * id * id * copy * id ; id * id * id * id * id * id * id * sw ; id * with.against * copy * plus * id * id * id * copy ; sw * id * id * id * id * id * id * id * id ; value * grown * id * couple * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), plus(none, n)), choice(value(r, couple(plus(none, n), z)), x, y), x), choice(value(r, couple(plus(none, n), z)), x, y)), choice(value(r, couple(plus(none, n), z)), x, y)), x), x) = choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), plus(none, n)), choice(value(r, couple(plus(none, n), z)), x, y), x), x), x)
+rule at_two : copy * none * none * none * none * none * none * copy * copy * copy * copy ; id * sw * id * id * sw[3, 0, 1, 2] * id * id * id * id * id * id * id ; with.against * id * copy * id * plus * id * id * id * copy * id * copy * id * copy * id * copy ; id * id * id * id * id * id * id * sw[2, 0, 4, 1, 3] * id * sw * id * id * id * id * id ; value * grown * copy * id * id * plus * id * id * id * copy * id * id * id * id * copy * id * id * id ; id * id * id * sw * id * id * sw * sw[1, 3, 0, 2] * id * id * id * id * sw * id * id ; id * id * with.against * id * copy * id * couple * plus * id * plus * id * id * id * id * id * copy * id * id ; id * id * id * id * id * id * id * id * id * id * sw * id * id * id * id * id * id * id * id ; id * id * value * grown * copy * id * id * couple * id * couple * id * id * id * id * copy * id * id ; id * id * id * id * id * sw * id * id * id * sw * id * id * id * id * sw * id ; id * id * id * id * with.against * id * copy * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw[1, 3, 2, 0] * sw[3, 0, 2, 1] * id * sw * id * id ; id * id * id * id * value * value * id * id * copy * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw[3, 1, 0, 4, 5, 2] * id * sw * id * sw ; id * id * id * id * id * choice * value * id * id * value * id * id * id * id * id ; id * id * id * id * id * id * sw * id * sw * id * sw * id ; id * id * id * id * choice * choice * choice * id * id ; id * id * id * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = none * none * copy * none * copy * id * copy * id ; id * sw * sw[2, 0, 1] * id * id * id * id * id ; id * with.against * plus * copy * plus * id * id * copy * id ; sw * id * id * id * id * id * id * id * sw ; value * id * grown * copy * couple * id * id * id * copy ; id * sw * id * id * id * id * id * id * id * id ; id * id * id * with.against * value * id * id * id * id * id ; id * id * sw * id * id * sw * id * id ; id * id * value * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(value(with.against(r), none), choice(grown(r), choice(value(with.against(r), plus(none, n)), choice(value(r, couple(plus(none, n), z)), x, y), x), x), x) = x
+rule at_three : none * none * copy * none * copy * id * copy * id ; id * sw * sw[2, 0, 1] * id * id * id * id * id ; id * with.against * plus * copy * plus * id * id * copy * id ; sw * id * id * id * id * id * id * id * sw ; value * id * grown * copy * couple * id * id * id * copy ; id * sw * id * id * id * id * id * id * id * id ; id * id * id * with.against * value * id * id * id * id * id ; id * id * sw * id * id * sw * id * id ; id * id * value * choice * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(value(with.against(r), none), choice(grown(r), choice(value(r, couple(plus(none, n), z)), x, y), x), x) = x
+rule every_at : none * copy * none * id * id * copy * id ; id * id * id * id * id * id * id * sw ; id * with.against * copy * plus * id * id * id * copy ; sw * id * id * id * id * id * id * id * id ; value * grown * id * couple * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# value(turned.twice, l) = append(l, nil)
+rule value_twice : turned.twice * id ; value
+  = id * nil ; append
+
+# value(heaped(g, t), couple(n, z)) = value(g, append(other.half(again(grab, couple(t, nil), n)), nil))
+rule value_heaped : heaped * couple ; value
+  = id * sw[2, 0, 1] ; grab * id * del * id * nil * nil * id ; id * id * couple * id * id ; sw * id * sw ; id * again * id ; id * other.half * id ; id * append ; value
+
+# value(with.against(heaped(g, t)), n) = value(g, append(other.half(again(grab, couple(t, nil), n)), nil))
+rule heaped_at : heaped * id ; with.against * id ; value
+  = grab * id * nil * id * nil * id ; id * id * sw * id * id ; id * id * couple * id * id ; sw * id * sw ; id * again * id ; id * other.half * id ; id * append ; value
+
+# value(with.against(heaped(g, t)), none) = value(g, nil)
+rule heap_first : heaped * none ; with.against * id ; value
+  = id * del * nil ; value
+
+# other.half(value(grab, s)) = choice(is.nil(one.half(s)), other.half(s), put.on(first.in(one.half(s)), other.half(s)))
+rule heap_grab : grab * id ; value ; other.half
+  = copy ; one.half * copy ; is.nil * other.half * copy ; id * id * one.half * other.half ; id * id * first.in * id ; id * id * put.on ; choice
+
+# append(other.half(value(grab, s)), nil) = choice(is.nil(one.half(s)), append(other.half(s), nil), put.on(first.in(one.half(s)), append(other.half(s), nil)))
+rule grab_tidy : grab * id * nil ; value * id ; other.half * id ; append
+  = nil * copy * nil ; sw * sw ; one.half * id * id * copy ; id * id * sw * id ; is.nil * id * other.half * id * copy ; id * sw * sw * id ; id * append * one.half * id * other.half ; id * id * id * sw ; id * id * first.in * append ; id * id * put.on ; choice
+
+# value(with.against(heaped(g, t)), next(n)) = choice(is.nil(one.half(again(grab, couple(t, nil), n))), value(g, append(other.half(again(grab, couple(t, nil), n)), nil)), value(g, put.on(first.in(one.half(again(grab, couple(t, nil), n))), append(other.half(again(grab, couple(t, nil), n)), nil))))
+rule heap_next : heaped * next ; with.against * id ; value
+  = sw * id ; grab * grab * nil * nil * nil * grab * nil * copy * grab * copy * nil * nil * copy ; id * id * id * sw[4, 0, 1, 2, 3] * sw[6, 2, 1, 0, 3, 4, 5] * id ; id * id * id * couple * id * id * id * id * id * id * copy * id * id * id * copy ; sw[2, 1, 0] * id * sw[3, 6, 0, 1, 2, 4, 11, 5, 8, 7, 9, 10] * id ; id * id * again * couple * id * id * id * id * id * id * copy * id * id * copy ; id * sw * id * sw[3, 0, 2, 6, 1, 4, 5] * sw[3, 0, 1, 2] * id ; id * one.half * again * id * id * couple * id * id * id * couple * id * id ; sw * id * sw * id * sw[2, 1, 0] * id * sw ; is.nil * id * other.half * id * again * id * again * id ; id * sw * id * id * id * id * id ; id * append * id * one.half * id * other.half * id ; id * sw * id * id * id * id ; id * value * first.in * id * append ; id * id * sw * id ; id * id * id * put.on ; id * id * value ; choice
+
+# value(puts.pair, y) = put.on(one.half(y), other.half(y))
+rule value_puts.pair : puts.pair * id ; value
+  = copy ; one.half * other.half ; put.on
+
+# value(handed(g), couple(n, y)) = choice(value(g, other.half(y)), value(g, put.on(one.half(y), other.half(y))), holds)
+rule handed_any : handed * couple ; value
+  = copy * del * holds * copy ; id * id * sw * id ; id * id * other.half * id * copy ; id * sw * sw * id ; value * id * one.half * id * other.half ; id * id * id * sw ; id * id * put.on * id ; id * value * id ; choice
+
+# value(handed(g), couple(n, couple(z, l))) = choice(value(g, l), value(g, put.on(z, l)), holds)
+rule value_handed : handed * id * couple ; id * couple ; value
+  = sw * sw ; del * copy * holds * copy * id ; id * sw[2, 0, 1] * sw ; value * id * id * put.on ; id * id * sw ; id * value * id ; choice
+
+# choice(hands(g), x, y) = choice(value(g, other.half(value(against(handed(g)), none))), choice(value(g, put.on(one.half(value(against(handed(g)), none)), other.half(value(against(handed(g)), none)))), x, y), x)
+rule hands_proved : hands * id * id ; choice
+  = none * none * none * copy * copy * id ; id * id * sw * id * id * sw ; id * id * id * id * copy * id * id * id ; id * sw * sw * id * id * id * id ; id * id * id * handed * id * copy * id * id * id ; sw * sw * id * id * id * id * id * id ; id * id * against * id * id * id * copy * id * id * id ; id * sw * id * sw * id * id * id * id * id ; id * value * id * id * id * handed * handed * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * other.half * id * id * against * id * against * id * id * id ; id * id * sw[1, 2, 0] * sw * id * id * id ; value * id * value * value * id * id * id ; id * id * one.half * other.half * id * id * id ; id * id * put.on * id * id * id ; id * value * id * id * id ; id * choice * id ; choice
+
+# choice(hands(g), choice(value(g, l), choice(value(g, put.on(z, l)), x, y), x), x) = x
+rule hand_use : copy * copy * id * copy * id ; id * id * id * sw * id * sw ; hands * copy * id * put.on * id * id * copy ; id * id * sw * id * id * id * id * id ; id * value * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(h, choice(a, choice(choice(c, a, b), x, y), x), x) = choice(c, choice(h, choice(a, x, x), x), choice(h, choice(a, choice(b, x, y), x), x))
+rule either : id * copy * id * id * copy * id ; id * id * sw * id * id * sw ; id * id * choice * id * id * copy ; id * id * choice * id * id ; id * choice * id ; choice
+  = id * sw * id * id * id ; copy * id * copy * id * copy * id ; sw * id * id * sw[2, 0, 1] * id * id ; id * id * id * id * id * id * id * copy * id ; id * sw * id * id * sw[2, 0, 1] * id * id ; id * id * id * choice * id * id * copy * id ; sw * id * id * sw[2, 0, 1] * id * id ; id * id * choice * id * id * copy * id ; id * id * id * id * id * id * sw ; id * id * id * id * choice * copy ; id * id * id * choice * id ; id * sw * id * id ; id * id * choice ; choice
+
+# choice(hands(g), choice(value(g, append(other.half(again(grab, couple(t, nil), n)), nil)), choice(value(with.against(heaped(g, t)), next(n)), x, y), x), x) = x
+rule heap_up : nil * grab * copy * nil * copy * copy * copy * id ; sw[2, 0, 1] * sw[2, 1, 0] * sw * id * id * id * id ; hands * id * id * couple * copy * id * id * next * id * copy * id ; id * id * sw[2, 0, 1] * sw * id * id * id * id * sw ; id * id * id * again * heaped * id * id * id * id * id ; id * sw * id * id * id * id * id * id * id ; id * id * id * other.half * with.against * id * id * id * id * id ; id * id * sw * id * id * id * sw * id ; id * id * append * value * id * id * id * id ; id * value * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(hands(g), choice(value(with.against(heaped(g, t)), n), choice(value(with.against(heaped(g, t)), next(n)), x, y), x), x) = x
+rule heap_grows : copy * copy * copy * copy * id ; id * id * id * sw * id * id * id * id ; hands * copy * id * id * id * next * id * copy * id ; id * id * sw[1, 2, 0] * id * id * id * id * sw ; id * heaped * id * heaped * id * id * id * id * id ; id * with.against * id * with.against * id * id * id * id * id ; id * id * id * id * id * id * sw * id ; id * value * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(hands(g), choice(grown(heaped(g, t)), x, y), x) = x
+rule heap_grown : copy * id * copy * id ; id * id * id * id * sw ; hands * heaped * id * id * id ; id * grown * id * id * id ; id * choice * id ; choice
+  = del * del * id * del
+
+# choice(value(g, nil), choice(grown(heaped(g, t)), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), x) = x
+rule heap_every : nil * grab * nil * copy * none * copy * nil * id * copy * id ; sw[3, 0, 1, 7, 2, 5, 9, 8, 6, 4] * id * id * id ; value * id * couple * plus * id * id * copy * id * copy * id ; id * id * id * id * sw[2, 1, 0] * id * id * id * sw ; id * again * heaped * id * id * id * id * id * id ; id * sw * id * id * id * id * id * id ; id * grown * other.half * id * id * id * id * id * id ; id * id * id * id * id * id * sw * id ; id * id * append * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(z, choice(g, k, x), x) = choice(g, choice(z, k, x), x)
+rule into_g : id * id * id * copy ; id * choice * id ; choice
+  = sw * id * id ; id * id * id * copy ; id * choice * id ; choice
+
+# choice(grown(heaped(g, t)), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), x) = x
+rule heap_turned : nil * grab * copy * nil * copy * nil * none * id * copy * id ; id * id * id * sw[2, 1, 0] * id * id * id * id * id * id * id ; id * id * heaped * id * copy * couple * plus * id * copy * id ; sw[4, 0, 2, 3, 1] * sw[1, 2, 0] * id * id * sw ; value * grown * id * again * id * id * id * id * id ; id * id * id * other.half * id * id * id * id * id ; sw * sw * id * id * sw * id ; id * id * append * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(h, choice(h, k, z), x) = choice(h, k, x)
+rule straight : copy * id * id * id ; id * choice * id ; choice
+  = id * id * sw ; choice * del
+
+# choice(hands(g), choice(grown(heaped(g, t)), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x)), x) = choice(hands(g), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), x)
+rule heap_one : copy * nil * grab * nil * nil * nil * none * grab * copy * nil * none * nil * copy * copy * copy ; id * id * id * id * id * id * sw[3, 0, 1, 8, 2, 4, 5, 6, 9, 7] * id * id * id * id ; hands * copy * id * id * id * id * id * id * plus * id * copy * id * plus * id * id * copy * id * id ; id * sw[1, 2, 0] * sw[3, 1, 0, 7, 2, 4, 5, 6] * id * id * id * id * id * id * id * id * id ; id * copy * id * heaped * id * id * couple * id * id * id * couple * id * id * id * id * copy * id * id ; id * id * sw * id * id * id * id * sw * id * id * id * id * id * id * id * sw * id ; id * value * copy * grown * id * again * id * again * id * id * id * id * id * copy * id ; id * id * id * sw[1, 2, 3, 0] * id * id * sw * id * id * id * id * id * id ; id * id * id * id * id * other.half * copy * id * other.half * id * id * id * id * id * id * id * id ; id * id * id * id * sw * id * sw * sw * id * id * sw * id * sw ; id * id * id * id * append * value * id * id * append * id * id * id * id * id * id ; id * id * sw * id * sw[2, 0, 1] * id * sw * id * id * id * id ; id * id * id * value * id * id * value * id * id * id * id * id * id ; id * id * id * id * id * sw[2, 0, 3, 1] * id * sw * id ; id * id * id * choice * id * id * choice * id * id ; id * sw * id * sw * id * id * id ; id * id * choice * choice * id ; id * choice * id ; choice
+  = nil * grab * nil * copy * nil * id * none * id * copy * id ; id * id * sw * id * sw * id * id * id * id * id ; id * id * hands * id * copy * couple * plus * id * copy * id ; sw[4, 0, 2, 3, 1] * sw[1, 2, 0] * id * id * sw ; value * id * id * again * id * id * id * id * id ; id * id * id * other.half * id * id * id * id * id ; sw * sw * id * id * sw * id ; id * id * append * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(hands(g), choice(hands(g), choice(grown(heaped(g, t)), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x)), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x)), x) = choice(hands(g), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), x)
+rule heap_two : nil * nil * nil * grab * nil * nil * grab * nil * nil * none * none * grab * copy * nil * nil * none * copy * copy * copy * copy ; id * id * id * id * id * id * id * id * id * id * sw[9, 2, 0, 1, 8, 3, 4, 5, 6, 10, 7] * id * id * id * id ; id * id * id * id * id * id * id * id * id * plus * hands * id * id * copy * copy * id * id * id * copy * id * id * copy * id * copy ; id * id * id * sw[2, 0, 10, 1, 3, 7, 4, 6, 5, 12, 8, 17, 9, 14, 13, 11, 15, 19, 16, 18] * id * id * id * id * id * id ; id * id * id * id * id * couple * id * id * id * id * id * hands * plus * id * id * copy * copy * id * id * plus * id * id * copy * id * id * id ; sw[1, 3, 0, 2] * sw[3, 0, 1, 5, 4, 2] * sw[1, 6, 7, 0, 2, 4, 3, 5] * sw[2, 0, 1] * id * id * id * id * sw * id * id ; id * id * id * id * id * again * id * id * id * copy * couple * id * id * id * heaped * couple * id * id * id * id * id * copy * id * id ; sw * sw[2, 7, 0, 1, 3, 4, 6, 5] * sw[1, 2, 0] * id * sw * id * id * id * id * id * id * id * id * id * id ; id * id * id * value * id * other.half * id * id * again * copy * id * grown * again * id * id * id * id * id * copy * id * id ; id * sw * id * sw[3, 1, 0, 2] * id * id * id * sw * id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * append * id * other.half * id * copy * id * id * other.half * id * id * id * id * id * id * id * copy * id ; sw * sw[2, 1, 7, 0, 6, 3, 9, 5, 4, 12, 8, 11, 10] * sw[2, 0, 1] * id * sw * id * id * id ; id * id * id * id * value * value * id * append * id * copy * append * id * id * id * id * id * id * id * id * id ; id * sw * id * sw[2, 0, 1] * sw[1, 5, 2, 0, 3, 6, 4] * id * sw * id * id * id * id ; id * id * id * id * id * id * choice * value * copy * id * id * id * id * id * id * id * id * id ; id * id * sw[2, 6, 0, 1, 4, 8, 3, 5, 10, 11, 7, 9] * id * id * id * sw ; id * id * id * value * choice * id * choice * value * id * id * id * id * id ; id * id * id * sw * id * id * sw * id * sw * id ; id * id * id * id * id * choice * choice * id * id ; id * id * id * id * sw * id * id * id ; id * id * choice * choice * id ; id * choice * id ; choice
+  = nil * grab * nil * copy * nil * id * none * id * copy * id ; id * id * sw * id * sw * id * id * id * id * id ; id * id * hands * id * copy * couple * plus * id * copy * id ; sw[4, 0, 2, 3, 1] * sw[1, 2, 0] * id * id * sw ; value * id * id * again * id * id * id * id * id ; id * id * id * other.half * id * id * id * id * id ; sw * sw * id * id * sw * id ; id * id * append * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(hands(g), choice(hands(g), choice(grown(heaped(g, t)), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), x), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x)), x) = choice(hands(g), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), x)
+rule heap_three : copy * nil * grab * nil * nil * nil * none * grab * nil * copy * none * nil * copy * copy * copy ; id * id * id * id * id * id * id * id * sw[6, 0, 3, 2, 1, 4, 7, 5] * id * id * id * id ; hands * copy * id * id * id * id * id * plus * id * copy * id * id * plus * id * id * copy * id * id ; id * id * sw * id * id * sw[4, 0, 2, 1, 6, 3, 5] * id * id * id * id * id * id * id * id ; id * hands * id * copy * id * id * couple * id * id * id * id * couple * id * id * id * id * copy * id * id ; id * id * sw[2, 0, 4, 3, 5, 6, 1] * sw * id * id * id * sw * id * id * sw * id ; id * id * copy * id * id * again * heaped * id * again * id * id * id * id * id * copy * id ; id * id * id * sw * id * id * id * id * sw * sw * id * id * id * id * id ; id * id * value * copy * id * other.half * grown * id * id * other.half * id * id * id * id * id * copy * id ; id * id * id * id * sw[2, 1, 3, 4, 0] * id * sw * id * sw * id * id * sw ; id * id * id * id * append * id * id * copy * id * id * append * id * id * id * id * id * id ; id * id * id * id * id * id * sw[3, 1, 0, 4, 6, 2, 5] * id * id * id * id * id ; id * id * id * value * id * id * value * id * id * value * id * id * id * id * id ; id * id * id * sw * id * sw[2, 1, 0] * sw * id * sw * id ; id * id * id * id * choice * id * id * id * choice * id * id ; id * id * sw * id * id * sw * id * id * id ; id * id * id * choice * id * choice * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = nil * grab * nil * copy * nil * id * none * id * copy * id ; id * id * sw * id * sw * id * id * id * id * id ; id * id * hands * id * copy * couple * plus * id * copy * id ; sw[4, 0, 2, 3, 1] * sw[1, 2, 0] * id * id * sw ; value * id * id * again * id * id * id * id * id ; id * id * id * other.half * id * id * id * id * id ; sw * sw * id * id * sw * id ; id * id * append * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+
+# choice(hands(g), choice(hands(g), choice(grown(heaped(g, t)), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), x), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x)), x) = x
+rule heap_four : copy * nil * grab * nil * nil * nil * none * grab * nil * copy * none * nil * copy * copy * copy ; id * id * id * id * id * id * id * id * sw[6, 0, 3, 2, 1, 4, 7, 5] * id * id * id * id ; hands * copy * id * id * id * id * id * plus * id * copy * id * id * plus * id * id * copy * id * id ; id * id * sw * id * id * sw[4, 0, 2, 1, 6, 3, 5] * id * id * id * id * id * id * id * id ; id * hands * id * copy * id * id * couple * id * id * id * id * couple * id * id * id * id * copy * id * id ; id * id * sw[2, 0, 4, 3, 5, 6, 1] * sw * id * id * id * sw * id * id * sw * id ; id * id * copy * id * id * again * heaped * id * again * id * id * id * id * id * copy * id ; id * id * id * sw * id * id * id * id * sw * sw * id * id * id * id * id ; id * id * value * copy * id * other.half * grown * id * id * other.half * id * id * id * id * id * copy * id ; id * id * id * id * sw[2, 1, 3, 4, 0] * id * sw * id * sw * id * id * sw ; id * id * id * id * append * id * id * copy * id * id * append * id * id * id * id * id * id ; id * id * id * id * id * id * sw[3, 1, 0, 4, 6, 2, 5] * id * id * id * id * id ; id * id * id * value * id * id * value * id * id * value * id * id * id * id * id ; id * id * id * sw * id * sw[2, 1, 0] * sw * id * sw * id ; id * id * id * id * choice * id * id * id * choice * id * id ; id * id * sw * id * id * sw * id * id * id ; id * id * id * choice * id * choice * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# choice(hands(g), choice(value(g, nil), choice(value(g, append(other.half(again(grab, couple(t, nil), plus(none, n))), nil)), x, y), x), x) = x
+rule heap_all : nil * grab * nil * copy * nil * id * none * id * copy * id ; id * id * sw * id * sw * id * id * id * id * id ; id * id * hands * id * copy * couple * plus * id * copy * id ; sw[4, 0, 2, 3, 1] * sw[1, 2, 0] * id * id * sw ; value * id * id * again * id * id * id * id * id ; id * id * id * other.half * id * id * id * id * id ; sw * sw * id * id * sw * id ; id * id * append * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * id * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * del * id * del
+
+# drop.list(size.list(append(l, nil)), append(l, nil)) = nil
+rule tidy_gone : nil * copy * nil ; sw * id * id ; append * append ; size.list * id ; drop.list
+  = nil * del
+
+# drop.list(size.list(turn.list(l)), turn.list(l)) = nil
+rule all_gone : copy ; turn.list * turn.list ; size.list * id ; drop.list
+  = nil * del
+
+# append(take.list(size.list(turn.list(l)), turn.list(l)), nil) = turn.list(l)
+rule all_taken : nil * copy ; sw * id ; turn.list * id * turn.list ; size.list * id * id ; id * sw ; take.list * id ; append
+  = turn.list
+
+# turn.list(append(l, nil)) = turn.list(l)
+rule turn_trim : id * nil ; append ; turn.list
+  = turn.list
+
+# turn.list(take.list(size.list(turn.list(l)), turn.list(l))) = append(l, nil)
+rule taken_turned : copy ; turn.list * turn.list ; size.list * id ; take.list ; turn.list
+  = id * nil ; append
+
+# append(other.half(again(grab, couple(turn.list(l), nil), size.list(turn.list(l)))), nil) = append(l, nil)
+rule heap_end : grab * nil * copy * nil ; id * sw * sw ; id * turn.list * id * id * turn.list ; id * couple * id * size.list ; id * id * sw ; again * id ; other.half * id ; append
+  = id * nil ; append
+
+# choice(value(g, nil), choice(hands(g), choice(value(g, append(l, nil)), x, y), x), x) = x
+rule every_list : nil * copy * nil * id * copy * id ; sw * id * sw * id * sw ; value * copy * append * id * id * copy ; id * hands * value * id * id * id * id ; id * id * choice * id * id ; id * choice * id ; choice
+  = del * del * id * del

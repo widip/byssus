@@ -1,20 +1,12 @@
 import lenses.fitted.given
 
 # ------------------------------------------------------------ values can be copied and erased
-rule dup.do : do ; copy = copy * copy ; sw[0, 2, 1, 3] ; do * do
-rule drop.do : do ; del = del * del
-rule dup.after : after ; copy = copy * copy ; sw[0, 2, 1, 3] ; after * after
-rule drop.after : after ; del = del * del
-rule dup.stay : stay ; copy = stay * stay
-rule drop.stay : stay ; del = id0
+rule dup.fit : fit ; copy = copy * copy ; sw[0, 2, 1, 3] ; fit * fit
+rule drop.fit : fit ; del = del * del
 
-# do(after(x, y), z) = do(y, do(x, z))
-rule do_after : after * id ; do
-  = sw * id ; id * do ; do
-
-# do(stay, x) = x
-rule do_stay : stay * id ; do
-  = id
+# value(fitted(x), y) = fit(x, y)
+rule do_fitted : fitted * id ; value
+  = fit
 
 # fit(x, fit(x, y)) = fit(x, y)
 rule fit_fit : copy * id ; id * fit ; fit
@@ -28,17 +20,17 @@ rule fit_get : copy * id ; id * get ; fit
 rule put_fit : copy * id * id ; id * fit * id ; put
   = put
 
-# change(x, stay, y) = clean(x, y)
-rule change_stay : id * stay * id ; change
+# change(x, as.is, y) = clean(x, y)
+rule change_stay : id * as.is * id ; change
   = clean
 
-# get(x, change(x, y, z)) = fit(x, do(y, get(x, z)))
+# get(x, change(x, y, z)) = fit(x, value(y, get(x, z)))
 rule get_change : copy * id * id ; id * change ; get
-  = copy * id * id ; id * sw * id ; id * id * get ; id * do ; fit
+  = copy * id * id ; id * sw * id ; id * id * get ; id * value ; fit
 
-# change(x, y, change(x, z, w)) = change(x, after(after(z, fitted(x)), y), w)
+# change(x, y, change(x, z, w)) = change(x, composed(composed(z, fitted(x)), y), w)
 rule change_twice : copy * id * id * id ; id * sw * id * id ; id * id * change ; change
-  = id * sw * id ; copy * id * id * id ; id * fitted * id * id * id ; id * sw * id * id ; id * after * id * id ; id * after * id ; change
+  = id * sw * id ; copy * id * id * id ; id * fitted * id * id * id ; id * sw * id * id ; id * composed * id * id ; id * composed * id ; change
 
 # ------------------------------------------------------------ values can be copied and erased
 rule dup.change : change ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; change * change

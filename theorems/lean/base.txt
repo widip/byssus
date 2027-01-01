@@ -3,6 +3,7 @@ import Mertens
 import Mathlib.NumberTheory.SumPrimeReciprocals
 import Mathlib.NumberTheory.LucasLehmer
 import Mathlib.NumberTheory.Wilson
+import Mathlib.Topology.Order.MonotoneConvergence
 import Mathlib.NumberTheory.Bertrand
 import Mathlib.NumberTheory.LSeries.PrimesInAP
 import Mathlib.NumberTheory.LegendreSymbol.QuadraticReciprocity
@@ -438,13 +439,13 @@ theorem rv_rc {x : ℝ} (h : InK x) : rv (rc x) = x := by unfold rc rv; rw [dif_
 theorem rv_inj {x y : ℕ+} (h : rv x = rv y) : x = y := re.symm.injective (Subtype.ext h)
 @[simp] theorem rc_rv (x : ℕ+) : rc (rv x) = x := rv_inj (rv_rc (rv_in x))
 theorem rv_iff {x y : ℕ+} : x = y ↔ rv x = rv y := ⟨fun h => h ▸ rfl, rv_inj⟩
-theorem inK_add {x y : ℝ} (hx : InK x) (hy : InK y) : InK (x + y) := by obtain ⟨a, rfl⟩ := hx; obtain ⟨b, rfl⟩ := hy; exact ⟨.add a b, rfl⟩
-theorem inK_mul {x y : ℝ} (hx : InK x) (hy : InK y) : InK (x * y) := by obtain ⟨a, rfl⟩ := hx; obtain ⟨b, rfl⟩ := hy; exact ⟨.mul a b, rfl⟩
-theorem inK_neg {x : ℝ} (hx : InK x) : InK (-x) := by obtain ⟨a, rfl⟩ := hx; exact ⟨.neg a, rfl⟩
-theorem inK_inv {x : ℝ} (hx : InK x) : InK x⁻¹ := by obtain ⟨a, rfl⟩ := hx; exact ⟨.inv a, rfl⟩
-theorem inK_exp {x : ℝ} (hx : InK x) : InK (Real.exp x) := by obtain ⟨a, rfl⟩ := hx; exact ⟨.exp a, rfl⟩
-theorem inK_log {x : ℝ} (hx : InK x) : InK (Real.log x) := by obtain ⟨a, rfl⟩ := hx; exact ⟨.log a, rfl⟩
-theorem inK_max {x y : ℝ} (hx : InK x) (hy : InK y) : InK (max x y) := by rcases max_choice x y with h | h <;> rw [h] <;> assumption
+theorem inK_add {x y : ℝ} (hx : InK x) (hy : InK y) : InK (x + y) := by obtain ⟨a, ha⟩ := hx; obtain ⟨b, hb⟩ := hy; exact ⟨.add a b, by funext k; simp [Written.is, ha, hb]⟩
+theorem inK_mul {x y : ℝ} (hx : InK x) (hy : InK y) : InK (x * y) := by obtain ⟨a, ha⟩ := hx; obtain ⟨b, hb⟩ := hy; exact ⟨.mul a b, by funext k; simp [Written.is, ha, hb]⟩
+theorem inK_neg {x : ℝ} (hx : InK x) : InK (-x) := by obtain ⟨a, ha⟩ := hx; exact ⟨.neg a, by funext k; simp [Written.is, ha]⟩
+theorem inK_inv {x : ℝ} (hx : InK x) : InK x⁻¹ := by obtain ⟨a, ha⟩ := hx; exact ⟨.inv a, by funext k; simp [Written.is, ha]⟩
+theorem inK_exp {x : ℝ} (hx : InK x) : InK (Real.exp x) := by obtain ⟨a, ha⟩ := hx; exact ⟨.exp a, by funext k; simp [Written.is, ha]⟩
+theorem inK_log {x : ℝ} (hx : InK x) : InK (Real.log x) := by obtain ⟨a, ha⟩ := hx; exact ⟨.log a, by funext k; simp [Written.is, ha]⟩
+theorem inK_max {x y : ℝ} (hx : InK x) (hy : InK y) : InK (max x y) := by obtain ⟨a, ha⟩ := hx; obtain ⟨b, hb⟩ := hy; exact ⟨.max a b, by funext k; simp [Written.is, ha, hb]⟩
 theorem inK_min {x y : ℝ} (hx : InK x) (hy : InK y) : InK (min x y) := by rcases min_choice x y with h | h <;> rw [h] <;> assumption
 @[simp] theorem rv_0 : rv (rc 0) = 0 := rv_rc ⟨.zero, rfl⟩
 @[simp] theorem rv_1 : rv (rc 1) = 1 := rv_rc ⟨.one, rfl⟩
@@ -531,5 +532,364 @@ theorem goes_is (f l : ℕ+) : b_limit_fails f l = b_r_0 ↔ Filter.Tendsto (fun
       refine ⟨n, fun k => (miss_is _ _).2 ?_⟩
       have := hn (n + k) (PNat.lt_add_right n k).le
       rw [Real.dist_eq] at this; exact this.le)
+-- ---------------------------------------------------------- primes by their remainder
+/-- Brun and Titchmarsh, with the constant of Montgomery and Vaughan -/
+def BrunTitchmarsh : Prop := ∀ q a n : ℕ, 1 ≤ q → q < n → (inClass q a n : ℝ) * Nat.totient q * Real.log (n / q) ≤ 2 * n
+/-- Bennett, Martin, O'Bryant and Rechnitzer, corollary 1.6: moduli up to 1200 -/
+def FirstModuli : Prop := ∀ q a n : ℕ, 1 ≤ q → q ≤ 1200 → Nat.Coprime a q → 50 * q ^ 2 ≤ n →
+  (n : ℝ) ≤ inClass q a n * Nat.totient q * Real.log n ∧ (inClass q a n : ℝ) * Nat.totient q * Real.log n * Real.log n ≤ n * (Real.log n + 5 / 2)
+def BombieriVinogradov : Prop := ∀ k : ℕ+, ∃ c : ℕ+, evenly k c
+def BombieriVinogradovPrimes : Prop := ∀ k : ℕ+, ∃ b c : ℕ+, evenlyPrimes k b c
+theorem count_in_next' (q a n : ℕ+) : b_count_in q a (n + 1) = if b_factor (n + 1) = n + 1 then if b_remainder (n + 1) q = a then b_count_in q a n + 1 else b_count_in q a n else b_count_in q a n := PNat.recOn_succ _ _ _
+theorem in_class_next (q a n : ℕ) : inClass q a (n + 1) = inClass q a n + if (n + 1).Prime ∧ (n + 1) % q = a % q then 1 else 0 := by
+  unfold inClass; rw [Finset.range_add_one (n := n + 1), Finset.filter_insert]
+  split_ifs
+  · rw [Finset.card_insert_of_notMem (by simp)]
+  · rfl
+theorem in_class_one (q a : ℕ) : inClass q a 1 = 0 := by
+  unfold inClass; rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]; intro p hp h
+  have := h.1.two_le; rw [Finset.mem_range] at hp; omega
+theorem remainder_iff {x q a : ℕ+} (h : a ≤ q) : b_remainder x q = a ↔ (x : ℕ) % q = a % q := by
+  have h' : (a : ℕ) ≤ q := h
+  have a0 := a.pos; have q0 := q.pos
+  unfold b_remainder; split_ifs with d
+  · have z := Nat.mod_eq_zero_of_dvd d
+    rw [z, ← PNat.coe_inj]; constructor
+    · intro e; rw [← e, Nat.mod_self]
+    · intro e; rcases h'.lt_or_eq with l | l
+      · rw [Nat.mod_eq_of_lt l] at e; omega
+      · exact l.symm
+  · have nz : (x : ℕ) % q ≠ 0 := fun e => d (Nat.dvd_of_mod_eq_zero e)
+    rw [← PNat.coe_inj, pos_coe nz]; constructor
+    · intro e; rw [← e, Nat.mod_mod]
+    · intro e; rcases h'.lt_or_eq with l | l
+      · rw [e, Nat.mod_eq_of_lt l]
+      · rw [l, Nat.mod_self] at e; exact absurd e nz
+theorem count_in_is {q a : ℕ+} (h : a ≤ q) (n : ℕ+) : (b_count_in q a n : ℕ) = 1 + inClass q a n := by
+  induction n using PNat.recOn with
+  | one => rw [PNat.one_coe, in_class_one]; rfl
+  | succ n ih =>
+    have f : b_factor (n + 1) = n + 1 ↔ (n + 1 : ℕ).Prime := factor_eq_iff _
+    have r : b_remainder (n + 1) q = a ↔ (n + 1 : ℕ) % q = a % q := remainder_iff h
+    rw [count_in_next', PNat.add_coe, PNat.one_coe, in_class_next]
+    by_cases c : (n + 1 : ℕ).Prime
+    · by_cases d : (n + 1 : ℕ) % q = a % q
+      · rw [if_pos (f.2 c), if_pos (r.2 d), if_pos ⟨c, d⟩, PNat.add_coe, PNat.one_coe, ih]; ring
+      · rw [if_pos (f.2 c), if_neg (fun e => d (r.1 e)), if_neg (fun e => d e.2), ih]; ring
+    · rw [if_neg (fun e => c (f.1 e)), if_neg (fun e => c e.1), ih]; ring
+/-- a class that is no remainder has no primes -/
+theorem count_in_none {q a : ℕ+} (h : q < a) (n : ℕ+) : b_count_in q a n = 1 := by
+  induction n using PNat.recOn with
+  | one => rfl
+  | succ n ih =>
+    have r : b_remainder (n + 1) q ≠ a := fun e => by have := remainder_le (n + 1) q; rw [e] at this; exact absurd h (not_lt.2 this)
+    rw [count_in_next', if_neg r, ih]; split_ifs <;> rfl
+@[simp] theorem in_class_is {q a : ℕ+} (h : a ≤ q) (n : ℕ+) : rv (b_in_class q a n) = inClass q a n := by
+  unfold b_in_class; rw [r_add_is, r_neg_is, r_1_is, real_is, count_in_is h]; push_cast; ring
+theorem remainder_class (x q : ℕ+) : (b_remainder x q : ℕ) % q = x % q := ((remainder_iff (x := x) (remainder_le x q)).1 rfl).symm
+theorem in_class_rest (x q n : ℕ+) : rv (b_in_class q (b_remainder x q) n) = inClass q x n := by
+  rw [in_class_is (remainder_le x q)]; unfold inClass; rw [remainder_class]
+theorem counted_class (n : ℕ+) : (b_counted n : ℕ) = 1 + inClass 1 0 n := by
+  rw [counted_coe]; unfold inClass; simp [Nat.mod_one]
+theorem off_share_is {q a : ℕ+} (h : a ≤ q) (n : ℕ+) : rv (b_off_share q a n) = |(inClass q a n : ℝ) - inClass 1 0 n / Nat.totient q| := by
+  unfold b_off_share b_away b_even_part
+  simp only [r_max_is, r_add_is, r_neg_is, r_mul_is, r_inv_is, r_1_is, real_is]; rw [in_class_is h, counted_class, totient_coe]; push_cast
+  rw [abs_eq_max_neg]; congr 1 <;> ring
+theorem past_start_coe (q m : ℕ+) : (b_past_start q m : ℕ) = 50 * q ^ 2 + m := by
+  unfold b_past_start; rw [PNat.add_coe, PNat.mul_coe, PNat.mul_coe, sq]; rfl
+theorem moduli_le {q : ℕ+} (h : b_most q b_moduli_end = b_moduli_end) : (q : ℕ) ≤ 1200 := by
+  have : q ≤ b_moduli_end := max_eq_right_iff.1 h
+  exact this
+-- ---------------------------------------------------------- von Mangoldt's function
+theorem inK_weight (n : ℕ) : InK (ArithmeticFunction.vonMangoldt n) := by
+  rw [ArithmeticFunction.vonMangoldt_apply]; split_ifs
+  · exact inK_log (inK_nat _)
+  · exact_mod_cast inK_nat 0
+@[simp] theorem weight_is (n : ℕ+) : rv (b_prime_weight n) = ArithmeticFunction.vonMangoldt n := rv_rc (inK_weight _)
+theorem psi_next (q a n : ℕ) : psi q a (n + 1) = psi q a n + if (n + 1) % q = a % q then ArithmeticFunction.vonMangoldt (n + 1) else 0 := by
+  unfold psi; rw [Finset.range_add_one (n := n + 1), Finset.filter_insert]
+  split_ifs
+  · rw [Finset.sum_insert (by simp), add_comm]
+  · rw [add_zero]
+theorem psi_one (q a : ℕ) : psi q a 1 = 0 := by
+  unfold psi; refine Finset.sum_eq_zero fun m h => ?_
+  have h := (Finset.mem_filter.1 h).1; rw [Finset.mem_range] at h
+  have : m = 0 ∨ m = 1 := by omega
+  rcases this with rfl | rfl <;> simp
+theorem weight_in_is {q a : ℕ+} (h : a ≤ q) (n : ℕ+) : rv (b_weight_in q a n) = psi q a n := by
+  induction n using PNat.recOn with
+  | one => rw [PNat.one_coe, psi_one]; exact r_0_is
+  | succ n ih =>
+    have e : b_weight_in q a (n + 1) = b_r_add (b_weight_in q a n) (if b_remainder (n + 1) q = a then b_prime_weight (n + 1) else b_r_0) := PNat.recOn_succ _ _ _
+    have r : b_remainder (n + 1) q = a ↔ (n + 1 : ℕ) % q = a % q := remainder_iff h
+    rw [e, r_add_is, ih, PNat.add_coe, PNat.one_coe, psi_next]; congr 1
+    by_cases c : (n + 1 : ℕ) % q = a % q
+    · rw [if_pos (r.2 c), if_pos c, weight_is]; rfl
+    · rw [if_neg (fun e => c (r.1 e)), if_neg c, r_0_is]
+theorem off_weight_is {q a : ℕ+} (h : a ≤ q) (n : ℕ+) : rv (b_off_weight q a n) = |psi q a n - (n : ℕ) / Nat.totient q| := by
+  unfold b_off_weight b_away; simp only [r_max_is, r_add_is, r_neg_is, r_mul_is, r_inv_is, real_is]; rw [weight_in_is h, totient_coe, abs_eq_max_neg]; congr 1 <;> ring
+-- ---------------------------------------------------------- what the sums of Bombieri and Vinogradov are
+theorem furthest_at {q a : ℕ+} (h : a ≤ q) (n : ℕ+) : ∃ y : ℕ, (2 ≤ (n : ℕ) → 2 ≤ y ∧ y ≤ n) ∧ rv (b_furthest q a n) ≤ |psi q a y - y / Nat.totient q| := by
+  induction n using PNat.recOn with
+  | one => exact ⟨1, fun h => absurd h (by decide), by rw [show b_furthest q a 1 = b_r_0 from rfl, r_0_is]; exact abs_nonneg _⟩
+  | succ n ih =>
+    have e : b_furthest q a (n + 1) = b_r_max (b_furthest q a n) (b_off_weight q a (n + 1)) := PNat.recOn_succ _ _ _
+    have p := n.pos
+    rw [e, r_max_is, off_weight_is h]; obtain ⟨y, l, hy⟩ := ih
+    rcases le_total (rv (b_furthest q a n)) |psi q a (n + 1 : ℕ+) - (n + 1 : ℕ+) / Nat.totient q| with c | c
+    · exact ⟨(n + 1 : ℕ+), fun _ => ⟨by rw [PNat.add_coe, PNat.one_coe]; omega, le_rfl⟩, by rw [max_eq_right c]⟩
+    · by_cases t : 2 ≤ (n : ℕ)
+      · exact ⟨y, fun _ => ⟨(l t).1, by rw [PNat.add_coe]; have := (l t).2; omega⟩, by rw [max_eq_left c]; exact hy⟩
+      · have n1 : n = 1 := PNat.eq (by rw [PNat.one_coe]; omega)
+        refine ⟨(n + 1 : ℕ+), fun _ => ⟨by rw [PNat.add_coe, PNat.one_coe]; omega, le_rfl⟩, ?_⟩
+        rw [max_eq_left c, n1, show b_furthest q a 1 = b_r_0 from rfl, r_0_is]; exact abs_nonneg _
+theorem worst_at (q n k : ℕ+) (h : k ≤ q) : ∃ a y : ℕ, a.Coprime q ∧ (2 ≤ (n : ℕ) → 2 ≤ y ∧ y ≤ n) ∧ rv (b_worst_class q k n) ≤ |psi q a y - y / Nat.totient q| := by
+  induction k using PNat.recOn with
+  | one => obtain ⟨y, l, hy⟩ := furthest_at h n; exact ⟨1, y, Nat.coprime_one_left _, l, hy⟩
+  | succ k ih =>
+    have e : b_worst_class q (k + 1) n = if PNat.gcd (k + 1) q = 1 then b_r_max (b_worst_class q k n) (b_furthest q (k + 1) n) else b_worst_class q k n := PNat.recOn_succ _ _ _
+    have i := ih ((PNat.lt_add_right k 1).le.trans h)
+    rw [e]; split_ifs with g
+    · rw [r_max_is]
+      rcases le_total (rv (b_worst_class q k n)) (rv (b_furthest q (k + 1) n)) with c | c
+      · obtain ⟨y, l, hy⟩ := furthest_at h n
+        exact ⟨(k + 1 : ℕ+), y, (gcd_one_iff _ _).1 g, l, by rw [max_eq_right c]; exact hy⟩
+      · rw [max_eq_left c]; exact i
+    · exact i
+theorem share_at (q n k : ℕ+) (h : k ≤ q) : ∃ a : ℕ, a.Coprime q ∧ rv (b_worst_share q k n) ≤ |(inClass q a n : ℝ) - inClass 1 0 n / Nat.totient q| := by
+  induction k using PNat.recOn with
+  | one => exact ⟨1, Nat.coprime_one_left _, (off_share_is h n).le⟩
+  | succ k ih =>
+    have e : b_worst_share q (k + 1) n = if PNat.gcd (k + 1) q = 1 then b_r_max (b_worst_share q k n) (b_off_share q (k + 1) n) else b_worst_share q k n := PNat.recOn_succ _ _ _
+    have i := ih ((PNat.lt_add_right k 1).le.trans h)
+    rw [e]; split_ifs with g
+    · rw [r_max_is]
+      rcases le_total (rv (b_worst_share q k n)) (rv (b_off_share q (k + 1) n)) with c | c
+      · exact ⟨(k + 1 : ℕ+), (gcd_one_iff _ _).1 g, by rw [max_eq_right c]; exact (off_share_is h n).le⟩
+      · rw [max_eq_left c]; exact i
+    · exact i
+/-- a sum that is taken modulus by modulus -/
+theorem summed {t : ℕ+ → ℕ+} {w : ℕ+ → ℕ+} {u : ℕ → ℝ} (one : t 1 = w 1) (next : ∀ m, t (m + 1) = b_r_add (t m) (w (m + 1))) (le : ∀ q : ℕ+, rv (w q) ≤ u q) (m : ℕ+) :
+    rv (t m) ≤ ∑ q ∈ Finset.Icc 1 (m : ℕ), u q := by
+  induction m using PNat.recOn with
+  | one => rw [PNat.one_coe, Finset.Icc_self, Finset.sum_singleton, one]; exact le 1
+  | succ m ih => rw [next, r_add_is, PNat.add_coe, PNat.one_coe, Finset.sum_Icc_succ_top (by omega)]; exact add_le_add ih (le (m + 1))
+theorem total_at (m n : ℕ+) : ∃ a y : ℕ → ℕ, (∀ q, 1 ≤ q → (a q).Coprime q ∧ (2 ≤ (n : ℕ) → 2 ≤ y q ∧ y q ≤ n)) ∧
+    rv (b_total_off m n) ≤ ∑ q ∈ Finset.Icc 1 (m : ℕ), |psi q (a q) (y q) - y q / Nat.totient q| := by
+  have w : ∀ q : ℕ, ∃ a y : ℕ, 1 ≤ q → a.Coprime q ∧ (2 ≤ (n : ℕ) → 2 ≤ y ∧ y ≤ n) ∧ rv (b_worst_class (pos q) (pos q) n) ≤ |psi q a y - y / Nat.totient q| := by
+    intro q
+    by_cases h : 1 ≤ q
+    · obtain ⟨a, y, c⟩ := worst_at (pos q) n (pos q) le_rfl
+      rw [pos_coe (by omega)] at c; exact ⟨a, y, fun _ => c⟩
+    · exact ⟨0, 0, fun h' => absurd h' h⟩
+  choose a y c using w
+  refine ⟨a, y, fun q h => ⟨(c q h).1, (c q h).2.1⟩, summed (t := fun m => b_total_off m n) (w := fun q => b_worst_class q q n) (PNat.recOn_one _ _) (fun m => PNat.recOn_succ _ _ _) (fun q => ?_) m⟩
+  have := (c q q.pos).2.2; rwa [show pos (q : ℕ) = q from PNat.eq (pos_coe q.ne_zero)] at this
+theorem total_share_at (m n : ℕ+) : ∃ a : ℕ → ℕ, (∀ q, 1 ≤ q → (a q).Coprime q) ∧
+    rv (b_total_share m n) ≤ ∑ q ∈ Finset.Icc 1 (m : ℕ), |(inClass q (a q) n : ℝ) - inClass 1 0 n / Nat.totient q| := by
+  have w : ∀ q : ℕ, ∃ a : ℕ, 1 ≤ q → a.Coprime q ∧ rv (b_worst_share (pos q) (pos q) n) ≤ |(inClass q a n : ℝ) - inClass 1 0 n / Nat.totient q| := by
+    intro q
+    by_cases h : 1 ≤ q
+    · obtain ⟨a, c⟩ := share_at (pos q) n (pos q) le_rfl
+      rw [pos_coe (by omega)] at c; exact ⟨a, fun _ => c⟩
+    · exact ⟨0, fun h' => absurd h' h⟩
+  choose a c using w
+  refine ⟨a, fun q h => (c q h).1, summed (t := fun m => b_total_share m n) (w := fun q => b_worst_share q q n) (PNat.recOn_one _ _) (fun m => PNat.recOn_succ _ _ _) (fun q => ?_) m⟩
+  have := (c q q.pos).2; rwa [show pos (q : ℕ) = q from PNat.eq (pos_coe q.ne_zero)] at this
+theorem spread_ok (h : BombieriVinogradov) (k : ℕ+) : evenly k (b_spread_size k) := by
+  have f : b_spread_size k = (h k).choose := by unfold b_spread_size; exact dif_pos (h k)
+  rw [f]; exact (h k).choose_spec
+theorem share_ok (h : BombieriVinogradovPrimes) (k : ℕ+) : evenlyPrimes k (b_share_power k) (b_share_size k) := by
+  have e : ∃ c : ℕ+, evenlyPrimes k (b_share_power k) c := by
+    have g := h k; have f : b_share_power k = g.choose := by unfold b_share_power; exact dif_pos g
+    rw [f]; exact g.choose_spec
+  have f : b_share_size k = e.choose := by unfold b_share_size; exact dif_pos e
+  rw [f]; exact e.choose_spec
+-- ---------------------------------------------------------- every function is a sequence that can be written, so its limit is a number that can be written
+theorem inS_add {s t : ℕ+ → ℝ} (hs : InS s) (ht : InS t) : InS fun k => s k + t k := by obtain ⟨a, rfl⟩ := hs; obtain ⟨b, rfl⟩ := ht; exact ⟨.add a b, rfl⟩
+theorem inS_mul {s t : ℕ+ → ℝ} (hs : InS s) (ht : InS t) : InS fun k => s k * t k := by obtain ⟨a, rfl⟩ := hs; obtain ⟨b, rfl⟩ := ht; exact ⟨.mul a b, rfl⟩
+theorem inS_max {s t : ℕ+ → ℝ} (hs : InS s) (ht : InS t) : InS fun k => max (s k) (t k) := by obtain ⟨a, rfl⟩ := hs; obtain ⟨b, rfl⟩ := ht; exact ⟨.max a b, rfl⟩
+theorem inS_neg {s : ℕ+ → ℝ} (hs : InS s) : InS fun k => - s k := by obtain ⟨a, rfl⟩ := hs; exact ⟨.neg a, rfl⟩
+theorem inS_inv {s : ℕ+ → ℝ} (hs : InS s) : InS fun k => (s k)⁻¹ := by obtain ⟨a, rfl⟩ := hs; exact ⟨.inv a, rfl⟩
+theorem inS_exp {s : ℕ+ → ℝ} (hs : InS s) : InS fun k => Real.exp (s k) := by obtain ⟨a, rfl⟩ := hs; exact ⟨.exp a, rfl⟩
+theorem inS_next {s : ℕ+ → ℝ} (hs : InS s) : InS fun k => s (k + 1) := by obtain ⟨a, rfl⟩ := hs; exact ⟨.next a, rfl⟩
+theorem inS_sums {s : ℕ+ → ℝ} (hs : InS s) : InS fun k => k.recOn (s 1) fun m r => r + s (m + 1) := by obtain ⟨a, rfl⟩ := hs; exact ⟨.sums a, rfl⟩
+theorem inS_products {s : ℕ+ → ℝ} (hs : InS s) : InS fun k => k.recOn (s 1) fun m r => r * s (m + 1) := by obtain ⟨a, rfl⟩ := hs; exact ⟨.products a, rfl⟩
+theorem inS_from {s : ℕ+ → ℝ} (hs : InS s) (m : ℕ+) : InS fun k => s (k + m) := by
+  induction m using PNat.recOn with
+  | one => exact inS_next hs
+  | succ m ih => have := inS_next ih; refine this.imp fun w h => h.trans ?_; funext k; show s _ = s _; congr 1; rw [add_assoc, add_comm 1 m]
+theorem inS_lim {s : ℕ+ → ℝ} (hs : InS s) {l : ℝ} (h : Filter.Tendsto s Filter.atTop (nhds l)) : InK l := by
+  obtain ⟨a, rfl⟩ := hs
+  have ex : ∃ l, Filter.Tendsto a.is Filter.atTop (nhds l) := ⟨l, h⟩
+  refine ⟨.lim a, ?_⟩; funext k
+  refine (dif_pos ex).trans ?_; exact tendsto_nhds_unique ex.choose_spec h
+theorem inS_pattern (p : Pattern) (a b : ℕ+) : InS fun k => rv (if p.holds k then a else b) := by
+  obtain ⟨w, h⟩ := inS_add (rv_in b) (inS_mul (inS_add (rv_in a) (inS_neg (rv_in b))) ⟨.pattern p, rfl⟩)
+  refine ⟨w, h.trans ?_⟩; funext k; simp only [Written.is]; split_ifs <;> ring
+theorem inS_late (n : ℕ) : ∀ (s : ℕ+ → ℝ) (c : ℝ), (∀ k, InK (s k)) → InK c → (∀ k : ℕ+, n < k → s k = c) → InS s := by
+  induction n with
+  | zero => intro s c _ hc h; have : s = fun _ => c := by funext k; exact h k k.pos
+            rw [this]; exact hc
+  | succ n ih =>
+    intro s c hs hc h
+    obtain ⟨w, hw⟩ := ih (fun k => if (k : ℕ) = n + 1 then c else s k) c (fun k => by split_ifs; exacts [hc, hs k]) hc
+      (fun k hk => by split_ifs with e; exacts [rfl, h k (by omega)])
+    obtain ⟨v, hv⟩ := inS_add ⟨w, hw⟩ (inS_mul (inS_add (hs n.succPNat) (inS_neg hc)) ⟨.spike n.succPNat, rfl⟩)
+    refine ⟨v, hv.trans ?_⟩; funext k; simp only [Written.is]
+    by_cases e : k = n.succPNat
+    · rw [if_pos e, if_pos (by rw [e]; rfl), e]; ring
+    · rw [if_neg e, if_neg (fun e' => e (PNat.eq (by rw [e']; rfl)))]; ring
+/-- a function that stays the same from some place on -/
+def Settles (s : ℕ+ → ℕ+) : Prop := ∃ (n : ℕ) (c : ℕ+), ∀ k : ℕ+, n < k → s k = c
+theorem Settles.inS {s : ℕ+ → ℕ+} (h : Settles s) : InS fun k => rv (s k) := by
+  obtain ⟨n, c, h⟩ := h; exact inS_late n _ (rv c) (fun k => rv_in _) (rv_in c) fun k hk => by rw [h k hk]
+theorem settles_same (c : ℕ+) : Settles fun _ => c := ⟨0, c, fun _ _ => rfl⟩
+theorem settles_two {s t : ℕ+ → ℕ+} (hs : Settles s) (ht : Settles t) (f : ℕ+ → ℕ+ → ℕ+) : Settles fun k => f (s k) (t k) := by
+  obtain ⟨n, c, h⟩ := hs; obtain ⟨m, d, h'⟩ := ht
+  exact ⟨max n m, f c d, fun k hk => by simp only; rw [h k (by omega), h' k (by omega)]⟩
+theorem settles_up {s : ℕ+ → ℕ+} (b : ℕ) (up : ∀ j k, j ≤ k → s j ≤ s k) (le : ∀ k, (s k : ℕ) ≤ b) : Settles s := by
+  have mem := Nat.sSup_mem (s := Set.range fun k => (s k : ℕ)) ⟨_, 1, rfl⟩ ⟨b, by rintro _ ⟨k, rfl⟩; exact le k⟩
+  obtain ⟨n, hn⟩ := mem
+  refine ⟨n, s n, fun k hk => le_antisymm ?_ (up n k (le_of_lt hk))⟩
+  have := le_csSup (s := Set.range fun k => (s k : ℕ)) ⟨b, by rintro _ ⟨k, rfl⟩; exact le k⟩ ⟨k, rfl⟩
+  rw [← hn] at this; exact this
+theorem tested_next (a n : ℕ+) (f : ℕ+ → ℕ+) (k : ℕ+) : testedF a n f (k + 1) = if testedF a n f k = 1 then b_try_one a n (b_factor (f (k + 1))) else 2 := PNat.recOn_succ _ _ _
+theorem allOf_next (f : ℕ+ → ℕ+) (k : ℕ+) : allOf f (k + 1) = allOf f k * b_factor (f (k + 1)) := PNat.recOn_succ _ _ _
+theorem settles_tested (a n : ℕ+) (f : ℕ+ → ℕ+) : Settles (testedF a n f) := by
+  by_cases h : ∀ k, testedF a n f k = 1
+  · exact ⟨0, 1, fun k _ => h k⟩
+  · push Not at h; obtain ⟨m, hm⟩ := h
+    have two : ∀ k, testedF a n f (m + k) = 2 := by
+      intro k; induction k using PNat.recOn with
+      | one => rw [tested_next, if_neg hm]
+      | succ k ih => rw [← add_assoc, tested_next, ih, if_neg (by decide)]
+    exact ⟨m, 2, fun k hk => by have := two (k - m); rwa [PNat.add_sub_of_lt hk] at this⟩
+theorem allOf_up (f : ℕ+ → ℕ+) {j k : ℕ+} (h : j ≤ k) : (allOf f j : ℕ) ∣ allOf f k := by
+  induction k using PNat.recOn with
+  | one => rw [show j = 1 from le_antisymm h (show (1 : ℕ) ≤ j from j.pos)]
+  | succ k ih =>
+    rcases h.lt_or_eq with h | h
+    · rw [allOf_next, PNat.mul_coe]; exact (ih (PNat.lt_add_one_iff.1 h)).mul_right _
+    · rw [h]
+theorem allOf_big (f : ℕ+ → ℕ+) (k : ℕ+) : (k : ℕ) < allOf f k := by
+  have two : ∀ x, 2 ≤ (b_factor x : ℕ) := fun x => (factor_prime x).two_le
+  induction k using PNat.recOn with
+  | one => exact two (f 1)
+  | succ k ih => rw [allOf_next, PNat.mul_coe, PNat.add_coe, PNat.one_coe]; nlinarith [two (f (k + 1))]
+theorem settles_clean (a n : ℕ+) (f : ℕ+ → ℕ+) : Settles fun k => b_clean a n (allOf f k) := by
+  have g : Settles fun k => b_gcd (b_suspect_2 a n) (allOf f k) := by
+    refine settles_up (b_suspect_2 a n) (fun j k h => ?_) (fun k => ?_)
+    · show (PNat.gcd _ _ : ℕ+) ≤ PNat.gcd _ _
+      rw [← PNat.coe_le_coe, PNat.gcd_coe, PNat.gcd_coe]
+      exact Nat.le_of_dvd (Nat.gcd_pos_of_pos_left _ (PNat.pos _)) (Nat.gcd_dvd_gcd_of_dvd_right _ (allOf_up f h))
+    · show ((PNat.gcd _ _ : ℕ+) : ℕ) ≤ _
+      rw [PNat.gcd_coe]; exact Nat.gcd_le_left _ (PNat.pos _)
+  exact settles_two g g fun x _ => b_when (b_unit_at a (b_over n (b_suspect_2 a n)) n) (b_plus n b_one) x b_one
+theorem settles_good (x : ℕ+) : Settles (b_count_good x) := by
+  have st : ∀ k, x ≤ k → b_count_good x (k + 1) = b_count_good x k := by
+    intro k hk
+    have e : b_count_good x (k + 1) = b_gain_good x (k + 1) (b_minus x (k + 1)) (b_count_good x k) := PNat.recOn_succ _ _ _
+    have ne : b_plus (k + 1) (b_minus x (k + 1)) ≠ x := by
+      intro e; have := congrArg PNat.val e; rw [plus_eq] at this
+      have h2 : ((k + 1 + b_minus x (k + 1) : ℕ+) : ℕ) = k + 1 + b_minus x (k + 1) := by rw [PNat.add_coe, PNat.add_coe, PNat.one_coe]
+      have h3 : (x : ℕ) ≤ k := hk
+      have h4 : ((k + 1 + b_minus x (k + 1) : ℕ+) : ℕ) = x := this
+      omega
+    rw [e]; unfold b_gain_good b_listed_pair; rw [when_eq, when_eq, if_neg ne, if_neg (by decide)]
+  refine ⟨x, b_count_good x (x + 1), fun k hk => ?_⟩
+  have all : ∀ j, b_count_good x (x + j) = b_count_good x (x + 1) := by
+    intro j; induction j using PNat.recOn with
+    | one => rfl
+    | succ j ih => rw [← add_assoc, st _ (PNat.lt_add_right x j).le, ih]
+  have := all (k - x); rwa [PNat.add_sub_of_lt hk] at this
+theorem same_if {p : Prop} (i j : Decidable p) (a b : ℕ+) : @ite ℕ+ p i a b = @ite ℕ+ p j a b := by rw [Subsingleton.elim i j]
+theorem over_primes_in : InS fun k => rv (b_over_primes k) := by
+  have e : (fun k => rv (b_over_primes k)) = fun k => ((b_inverses k : ℕ) : ℝ) * ((b_primorial k : ℕ) : ℝ)⁻¹ := by
+    funext k; unfold b_over_primes b_ratio; simp only [r_mul_is, r_inv_is, real_is]
+  rw [e]; exact inS_mul ⟨.inverses, rfl⟩ (inS_inv ⟨.primorials, rfl⟩)
+theorem all_written (f : Fn) : InS fun k => rv (value f k) := by
+  induction f with
+  | list l => exact Settles.inS ⟨l.length, 1, fun k hk => by show l.getD _ _ = _; exact List.getD_eq_default _ _ (by omega)⟩
+  | part x => exact Settles.inS ⟨0, x, fun k _ => (gcd_eq_iff _ _).2 (by rw [PNat.pow_coe]; exact dvd_pow_self _ k.ne_zero)⟩
+  | mers x => exact Settles.inS ⟨0, b_mers x, fun k _ => (gcd_eq_iff _ _).2 (by rw [mers_coe, mers_coe, PNat.mul_coe]; exact Nat.pow_sub_one_dvd_pow_sub_one _ (dvd_mul_right _ _))⟩
+  | apart x y =>
+    refine Settles.inS ⟨0, 1, fun k _ => ?_⟩; show (if _ then _ else _) = _; split_ifs with h
+    · rw [gcd_one_iff] at h ⊢; rw [PNat.pow_coe]; exact h.pow_left _
+    · rfl
+  | upTo x =>
+    refine Settles.inS ⟨0, b_primorial x, fun k _ => (gcd_eq_iff _ _).2 ?_⟩
+    rw [primorial_coe, primorial_coe, PNat.add_coe]
+    exact Finset.prod_dvd_prod_of_subset _ _ _ (Finset.filter_subset_filter _ (Finset.range_subset_range.2 (by omega)))
+  | same m b d => exact inS_pattern (.same m b d) _ _
+  | kept a n f _ =>
+    exact (settles_two (settles_tested a n (value f)) (settles_clean a n (value f)) fun x y => if x = 1 then y else 1).inS
+  | goesOn x f _ =>
+    refine Settles.inS ⟨b_before x, 1, fun k hk => if_neg fun h => ?_⟩
+    have := Nat.le_of_dvd (b_before x).pos ((gcd_eq_iff _ _).1 h)
+    have := allOf_big (value f) k; omega
+  | held x =>
+    have e : (fun k => rv (value (.held x) k)) = fun k => rv (if (Pattern.held x).holds k then b_one else b_plus b_one b_one) := by
+      funext k; show rv (b_claim _ _) = _; unfold b_claim; rw [when_eq]; congr 1
+      by_cases h : (Pattern.held x).holds k
+      · rw [if_pos h]; exact if_pos h
+      · rw [if_neg h]; exact if_neg h
+    rw [e]; exact inS_pattern _ _ _
+  | low => exact inS_pattern .low _ _
+  | belowN => exact inS_pattern .belowN _ _
+  | both x => exact inS_pattern (.both x) _ _
+  | inFactorial => exact inS_pattern .inFactorial _ _
+  | nextClass q c => exact inS_pattern (.nextClass q c) _ _
+  | noRest q => exact inS_pattern (.noRest q) _ _
+  | firstOnly q => exact inS_pattern (.firstOnly q) _ _
+  | goodUp x => exact (settles_good x).inS
+  | seqAdd f g hf hg => simp only [value, r_add_is]; exact inS_add hf hg
+  | seqMul f g hf hg => simp only [value, r_mul_is]; exact inS_mul hf hg
+  | seqMax f g hf hg => simp only [value, r_max_is]; exact inS_max hf hg
+  | seqNeg f hf => simp only [value, r_neg_is]; exact inS_neg hf
+  | seqSame x => exact rv_in x
+  | seqFrom f m hf => exact inS_from hf m
+  | seqReal => simp only [value, real_is]; exact ⟨.place, rfl⟩
+  | seqExp f hf => simp only [value, r_exp_is]; exact inS_exp hf
+  | seqChoose s v f g hs hf hg =>
+    obtain ⟨a, ha⟩ := hs; obtain ⟨b, hb⟩ := hf; obtain ⟨c, hc⟩ := hg; obtain ⟨d, hd⟩ := rv_in v
+    refine ⟨.add (.mul (.equal a d) b) (.mul (.add .one (.neg (.equal a d))) c), ?_⟩; funext k
+    have e : rv (value s k) = rv v ↔ value s k = v := ⟨fun h => rv_inj h, fun h => by rw [h]⟩
+    have A := congrFun ha k; have B := congrFun hb k; have C := congrFun hc k; have D := congrFun hd k; beta_reduce at A B C D
+    simp only [Written.is, A, B, C, D, e, value]; split_ifs <;> ring
+  | seqProducts f hf =>
+    obtain ⟨w, h⟩ := inS_products hf; refine ⟨w, h.trans ?_⟩; funext k
+    induction k using PNat.recOn with
+    | one => rfl
+    | succ k ih =>
+      have a : value (.seqProducts f) (k + 1) = b_r_mul (value (.seqProducts f) k) (value f (k + 1)) := PNat.recOn_succ _ _ _
+      rw [a, r_mul_is, ← ih]; exact PNat.recOn_succ _ _ _
+  | seqSums f hf =>
+    obtain ⟨w, h⟩ := inS_sums hf; refine ⟨w, h.trans ?_⟩; funext k
+    induction k using PNat.recOn with
+    | one => rfl
+    | succ k ih =>
+      have a : value (.seqSums f) (k + 1) = b_r_add (value (.seqSums f) k) (value f (k + 1)) := PNat.recOn_succ _ _ _
+      rw [a, r_add_is, ← ih]; exact PNat.recOn_succ _ _ _
+  | oneOver => simp only [value, r_inv_is, real_is]; exact inS_inv ⟨.place, rfl⟩
+  | overSums => simp only [value, r_inv_is]; exact inS_inv over_primes_in
+  | belowE =>
+    simp only [value, r_max_is, r_exp_is, r_1_is]
+    have w : InS fun k => rv (b_weighed k) := by
+      unfold b_weighed b_spared b_ratio; simp only [r_mul_is, r_inv_is, r_exp_is, real_is]
+      exact inS_mul (inS_mul ⟨.spared, rfl⟩ (inS_inv ⟨.primorials, rfl⟩)) (inS_exp over_primes_in)
+    exact inS_max w (inK_exp ⟨.one, rfl⟩)
+/-- a sequence that rises and has a bound goes to a number of this world -/
+theorem rising {f x : ℕ+} (up : ∀ n, rv (b_at f n) ≤ rv (b_at f (n + 1))) (le : ∀ n, rv (b_at f n) ≤ rv x) : ∃ l, b_limit_fails f l = b_r_0 := by
+  have mono : Monotone fun n : ℕ+ => rv (b_at f n) := by
+    intro j k h; induction k using PNat.recOn with
+    | one => rw [show j = 1 from le_antisymm h (show (1 : ℕ) ≤ j from j.pos)]
+    | succ k ih =>
+      rcases h.lt_or_eq with h | h
+      · exact (ih (PNat.lt_add_one_iff.1 h)).trans (up k)
+      · rw [h]
+  have t := tendsto_atTop_ciSup mono ⟨rv x, by rintro _ ⟨n, rfl⟩; exact le n⟩
+  have i := inS_lim (all_written (fn.symm f)) t
+  exact ⟨rc _, (goes_is _ _).2 (by rw [rv_rc i]; exact t)⟩
 macro "reals" : tactic => `(tactic| (apply rv_inj; simp [plus_eq, product_eq, one_eq]; done))
 end Numbers

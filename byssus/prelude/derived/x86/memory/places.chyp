@@ -1,0 +1,48 @@
+# A place in memory (an address and a number of bytes) is a lens (see category/lens/pair.chyp): `peek` reads it and `poke` writes it. These laws hold for
+# every place, and the rules about loads and stores of 1, 2, 4 and 8 bytes follow from them.
+#
+# Assumed here; `byssus check` runs both sides. This file is not in the list of x86/optimize.chyp, so the optimizer does not look for places to use these.
+import lib.x86.memory.access
+import lib.derived.machine.cuts
+
+let mem.get = cons * id ; peek                                   # address, bytes, memory -> number
+let mem.put = (cons * id ; cons) * id ; poke                     # address, bytes, number, memory -> memory
+gen n.9 : 0 -> 1
+def mem.size = copy ; (n.0 * id ; lt) * (id * n.9 ; lt) ; mul    # n -> 1 if 0 < n < 9
+
+# --- reading what was just written: the last n bytes of it
+rule place_read :                                                                       # a, n, v, m
+  copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; id * id * mem.put ; mem.get
+  = copy * (copy ; id * copy ; id * id * copy) * copy * id ; sw[2, 3, 6, 0, 4, 1, 5, 7, 8]
+  ; mem.size * ((id * n.8 ; mul) * id ; wrap) * (id * id * mem.put ; mem.get) ; ite
+
+# --- of two writes to one place only the last one matters. The place is one wire here
+rule place_last :                                                                       # place, w, v, m
+  copy * id * id * id ; sw[0, 2, 1, 3, 4] ; cons * cons * id ; id * poke ; poke
+  = id * id * del * id ; cons * id ; poke
+
+# --- `x86_memory` makes anything a memory. Reading does not see it, a memory that was written is one already, and so is one where
+# the same number is put back
+rule place_same : id * x86_memory ; peek = peek
+rule place_written :                                                                    # a, n, v, m
+  mem.put ; x86_memory
+  = copy * (copy ; id * copy) * copy * copy ; sw[2, 0, 3, 5, 7, 1, 4, 6, 8] ; mem.size * mem.put * (mem.put ; x86_memory) ; ite
+let place.back = copy * copy * copy ; sw[0, 2, 1, 3, 4, 5] ; id * id * mem.get * id ; mem.put      # a, n, m -> m
+rule place_back :
+  place.back
+  = id * copy * copy ; sw[1, 3, 0, 2, 4] ; mem.size * x86_memory * place.back ; ite
+
+# --- the numbers 1, 2, 4 and 8
+rule mem.size_n.1 : n.1 ; mem.size = n.1
+rule mem.size_n.2 : n.2 ; mem.size = n.1
+rule mem.size_n.4 : n.4 ; mem.size = n.1
+rule mem.size_n.8 : n.8 ; mem.size = n.1
+rewrite mul_n.1_n.8 : n.1 * n.8 ; mul
+  = n.8 * n.1 ; mul by -turn_mul
+  = n.8 by fact.mul_8_1
+rewrite mul_n.2_n.8 : n.2 * n.8 ; mul
+  = n.16 by fact.mul_2_8
+rewrite mul_n.4_n.8 : n.4 * n.8 ; mul
+  = n.32 by fact.mul_4_8
+rewrite mul_n.8_n.8 : n.8 * n.8 ; mul
+  = n.64 by fact.mul_8_8

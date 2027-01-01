@@ -19,7 +19,7 @@ from ..runtime import deeply
 from ..specialize import PRELUDE
 from .decode import Source
 from .draw import Program, assemble
-from .emit import assembly, picks, same_program
+from .emit import assembly, on_stack, picks, same_program
 from .frame import STACK, Frames
 from .given import Given, read_given
 from .optimize import Optimizer, equality, rule_files, way_back
@@ -107,8 +107,11 @@ def optimizer(path: str, function: str, known: list[Any], out: str, use: Use, ap
     return Optimizer(prog, function, known, out, use.pointers if use.reads else None, data, version)
 
 
+AWAY = "no pointer that it is given leads to the function's own stack, however far a loop goes"
+
+
 def optimize(file: str, name: str, inputs: list[Any], out: str, pointers: Optional[list[int]] = None,
-             void: bool = False, march: str = 'x86-64') -> None:
+             void: bool = False, march: str = 'x86-64', away: bool = False) -> None:
     """Write an optimized version of the function `name`, for what the diagrams in `inputs` say about its arguments, and the proof."""
     given = read_given(inputs)
     known = given.known
@@ -150,7 +153,9 @@ def optimize(file: str, name: str, inputs: list[Any], out: str, pointers: Option
         rules = picks(library(folder))
         left = [p - len(known) for p in pointers]
         apart = [Apart(tuple(p - len(known) for p in a.pointers), a.size) for a in given.apart]
-        text = f'{MADE}\n# {name} with known arguments: {said}\n' + assembly(o.parts, rules, reads or writes, left if writes else (), apart)
+        gone = on_stack(o.parts, rules, left if writes else ()) if away and (reads or writes) else 0
+        given_too = f'# given, not proved: {AWAY}\n' if gone else ''
+        text = f'{MADE}\n# {name} with known arguments: {said}\n{given_too}' + assembly(o.parts, rules, reads or writes, left if writes else (), apart, away)
 
         # read the new assembly back: its diagram must rewrite to the same one
         with tempfile.TemporaryDirectory() as tmp:
@@ -171,12 +176,14 @@ def optimize(file: str, name: str, inputs: list[Any], out: str, pointers: Option
             kept = writes and own_stack(frames(back, out))           # it may have put registers there, and numbers
             again = deeply(lambda: rewrite(draw_asm(back, out, out + '_read', tmp, writes, reads, void=void, kept=kept, least=max(0, use.arguments - len(known))), out + '_read', [],
                                            replace(use, pointers=left), apart))
-            if not same_program(o.parts, again.parts, rules, reads or writes, left if writes else ()):
+            if not same_program(o.parts, again.parts, rules, reads or writes, left if writes else (), away):
                 return False, o.chosen or again.chosen
         with open(paths['.s'], 'w') as f:
             f.write(text)
         count = sum(l.startswith('\t') and not l.startswith('\t.') for l in text.splitlines())
         print(f'wrote {paths[".s"]}: {count} instructions, which mean the same when read back')
+        if gone:
+            print(f'given with --away, not proved: {AWAY}. So {gone} stores to that stack are left out')
         return True, o.chosen
 
     done, chosen = attempt(True)

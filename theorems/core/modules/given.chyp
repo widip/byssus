@@ -1,0 +1,112 @@
+# Modules over a ring: vectors that can be added and multiplied by the scalars of a ring (mathlib: Module, in Mathlib/Algebra/Module/Defs.lean; Submodule and LinearMap, in Mathlib/Algebra/Module).
+#
+# M is any module. vectors.of(M) is the group of its vectors, ring.of(M) the ring of its scalars, which has a one and need not be commutative, and act.on(M, R, X) is R X.
+#   v.add, v.neg, v.0                the sum, the negative and the zero of vectors, and s.add, s.neg, s.0, s.mul, s.1 those of scalars
+#   by.scalar(M, R), by.vector(M, X) X to R X, and R to R X, as maps of core/maps. That both are maps of sums is why R X distributes on both sides (act_add, add_act)
+#   in.part(M, P, X)                 X if X is in the submodule P, and 0 if not. So it is any element of P, and part_closed is the whole law: R X + S Y stays in P if X and Y are in it
+#   part.has(M, P, X)                asks if X is in P. "If A then B" is choice(A, B, holds) = holds (has_add, has_act)
+#   linear(F)                        any map from the module from.module(F) to to.module(F) with F(R X) = S F(X), where the scalar S = scalar.to(F, R) may be another one than R, as in mathlib's LinearMap. lin(F, X) is its value
+#   pulled(F, P)                     the submodule of all X with F(X) in P (Submodule.comap). With zero.part, which has only 0, it is the kernel of F (kernel)
+#   over.itself(K)                   any ring with a one as a module over itself, so its submodules are left ideals (ideal)
+# That X + Y = Y + X isn't assumed: it follows from -(X + Y) = (-1)(X + Y) (v.turn). Nor is anything assumed about 0 X, R 0 or (-R) X.
+#
+# Why no law is false for a value that is none of these: M stands for the module with only 0 over one fixed ring, P for all of the module, F for the map to 0, and K for that fixed ring.
+import core.rings.given
+import granted.function_of_choice
+gen vectors.of : 1 -> 1
+gen ring.of : 1 -> 1
+gen by.scalar : 2 -> 1
+gen by.vector : 2 -> 1
+rule dup.in.part : in.part ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; in.part * in.part
+rule drop.in.part : in.part ; del = del * del * del
+gen from.module : 1 -> 1
+gen to.module : 1 -> 1
+gen scalar.to : 2 -> 1
+gen linear : 1 -> 1
+gen pulled : 2 -> 1
+gen over.itself : 1 -> 1
+gen zero.part : 0 -> 1
+# act.on(m, r, x) = send(by.scalar(m, r), x)
+def act.on = by.scalar * id ; send
+# v.add(m, x, y) = with(vectors.of(m), x, y)
+def v.add = vectors.of * id * id ; with
+# v.neg(m, x) = inverse(vectors.of(m), x)
+def v.neg = vectors.of * id ; inverse
+# v.0(m) = unit(vectors.of(m))
+def v.0 = vectors.of ; unit
+# s.add(m, r, s) = with(sum.of(ring.of(m)), r, s)
+def s.add = ring.of * id * id ; sum.of * id * id ; with
+# s.neg(m, r) = inverse(sum.of(ring.of(m)), r)
+def s.neg = ring.of * id ; sum.of * id ; inverse
+# s.0(m) = unit(sum.of(ring.of(m)))
+def s.0 = ring.of ; sum.of ; unit
+# s.mul(m, r, s) = with(product.of(ring.of(m)), r, s)
+def s.mul = ring.of * id * id ; product.of * id * id ; with
+# s.1(m) = unit(product.of(ring.of(m)))
+def s.1 = ring.of ; product.of ; unit
+# lin(f, x) = send(linear(f), x)
+def lin = linear * id ; send
+# part.has(m, p, x) = alike(in.part(m, p, x), x)
+def part.has = id * id * copy ; in.part * id ; alike
+# combine(m, r, x, s, y) = v.add(m, act.on(m, r, x), act.on(m, s, y))
+def combine = copy * id * id * id * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * act.on * act.on ; v.add
+# grouped(vectors.of(m)) = vectors.of(m)
+rule vectors_grouped : vectors.of ; grouped = vectors.of
+# ring(ring.of(m)) = ring.of(m)
+rule scalars_ring : ring.of ; ring = ring.of
+# one.in(ring.of(m)) = ring.of(m)
+rule scalars_one : ring.of ; one.in = ring.of
+# source(by.scalar(m, r)) = vectors.of(m)
+rule scalar_source : by.scalar ; source = vectors.of * del
+# target(by.scalar(m, r)) = vectors.of(m)
+rule scalar_target : by.scalar ; target = vectors.of * del
+# source(by.vector(m, x)) = sum.of(ring.of(m))
+rule vector_source : by.vector ; source = ring.of * del ; sum.of
+# target(by.vector(m, x)) = vectors.of(m)
+rule vector_target : by.vector ; target = vectors.of * del
+# send(by.vector(m, x), r) = act.on(m, r, x)
+rule vector_send : by.vector * id ; send = id * sw ; act.on
+# act.on(m, r, act.on(m, s, x)) = act.on(m, s.mul(m, r, s), x)
+rule act_act : copy * id * id * id ; id * sw * id * id ; id * id * act.on ; act.on = copy * id * id * id ; id * s.mul * id ; act.on
+# act.on(m, s.1(m), x) = x
+rule act_one : copy * id ; id * s.1 * id ; act.on = del * id
+# in.part(m, p, combine(m, r, in.part(m, p, x), s, in.part(m, p, y))) = combine(m, r, in.part(m, p, x), s, in.part(m, p, y))
+rule part_closed : copy * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * copy * id * id * copy * id * id * id ; id * id * sw[1, 2, 0] * id * sw[1, 2, 0] * id ; id * id * id * id * copy * id * id * id * id * id ; id * sw * id * id * sw[1, 2, 3, 0] * id * id ; id * id * id * id * in.part * id * in.part ; id * id * combine ; in.part = id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[1, 2, 0] * sw[1, 2, 0] * id ; id * id * id * copy * id * id * id * id ; id * id * sw * sw[1, 2, 0] * id * id ; id * id * in.part * id * in.part ; combine
+# source(linear(f)) = vectors.of(from.module(f))
+rule linear_source : linear ; source = from.module ; vectors.of
+# target(linear(f)) = vectors.of(to.module(f))
+rule linear_target : linear ; target = to.module ; vectors.of
+# lin(f, act.on(from.module(f), r, x)) = act.on(to.module(f), scalar.to(f, r), lin(f, x))
+rule linear_act : copy * id * id ; id * from.module * id * id ; id * act.on ; lin = copy * id * id ; to.module * copy * id * id ; id * id * sw * id ; id * scalar.to * lin ; act.on
+# in.part(from.module(f), pulled(f, p), x) = when(in.part(to.module(f), p, lin(f, x)), lin(f, x), x, v.0(from.module(f)))
+rule pulled_part : copy * id * id ; from.module * pulled * id ; in.part = copy * id * copy ; id * sw * id * id ; to.module * id * copy * id * copy ; id * id * id * sw * id * id ; id * id * lin * copy * id * id ; id * id * id * id * sw * id ; in.part * lin * from.module * id ; id * id * v.0 * id ; id * id * sw ; when
+# vectors.of(over.itself(k)) = sum.of(ring.of(over.itself(k)))
+rule itself_vectors : over.itself ; vectors.of = over.itself ; ring.of ; sum.of
+# act.on(over.itself(k), x, y) = s.mul(over.itself(k), x, y)
+rule itself_act : over.itself * id * id ; act.on = over.itself * id * id ; s.mul
+# in.part(m, zero.part, x) = v.0(m)
+rule zero_part : id * zero.part * id ; in.part = v.0 * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.vectors.of : vectors.of ; copy = copy ; vectors.of * vectors.of
+rule drop.vectors.of : vectors.of ; del = del
+rule dup.ring.of : ring.of ; copy = copy ; ring.of * ring.of
+rule drop.ring.of : ring.of ; del = del
+rule dup.by.scalar : by.scalar ; copy = copy * copy ; sw[0, 2, 1, 3] ; by.scalar * by.scalar
+rule drop.by.scalar : by.scalar ; del = del * del
+rule dup.by.vector : by.vector ; copy = copy * copy ; sw[0, 2, 1, 3] ; by.vector * by.vector
+rule drop.by.vector : by.vector ; del = del * del
+rule dup.from.module : from.module ; copy = copy ; from.module * from.module
+rule drop.from.module : from.module ; del = del
+rule dup.to.module : to.module ; copy = copy ; to.module * to.module
+rule drop.to.module : to.module ; del = del
+rule dup.scalar.to : scalar.to ; copy = copy * copy ; sw[0, 2, 1, 3] ; scalar.to * scalar.to
+rule drop.scalar.to : scalar.to ; del = del * del
+rule dup.linear : linear ; copy = copy ; linear * linear
+rule drop.linear : linear ; del = del
+rule dup.pulled : pulled ; copy = copy * copy ; sw[0, 2, 1, 3] ; pulled * pulled
+rule drop.pulled : pulled ; del = del * del
+rule dup.over.itself : over.itself ; copy = copy ; over.itself * over.itself
+rule drop.over.itself : over.itself ; del = del
+rule dup.zero.part : zero.part ; copy = zero.part * zero.part
+rule drop.zero.part : zero.part ; del = id0

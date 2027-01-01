@@ -1,38 +1,27 @@
 import lenses.fitted.given
-import core.operations.says
 import logic.when.says
-import core.functions.says
+import logic.choices.says
+import polynomials.shapes.says
 import lenses.laws.says
 import logic.copies.says
 
-rewrite dup.do : do ; copy
-  = copy * copy ; id * sw * id ; do * do by simp(+nodefs, +nobound, do_def, dup.some_changes, dup.value.at)
-rewrite drop.do : do ; del
-  = del * del by simp(+nodefs, +nobound, do_def, drop.some_changes, drop.value.at, copy_assoc, copy_del_l, copy_del_r)
-rewrite dup.after : after ; copy
-  = copy * copy ; id * sw * id ; after * after by simp(+nodefs, +nobound, after_def, dup.chained, dup.some_changes)
-rewrite drop.after : after ; del
-  = del * del by simp(+nodefs, +nobound, after_def, drop.chained, drop.some_changes, copy_assoc, copy_del_l, copy_del_r)
-rewrite dup.stay : stay ; copy
-  = stay * stay by simp(+nodefs, +nobound, stay_def, dup.some_changes, dup.still)
-rewrite drop.stay : stay ; del
-  = id0 by simp(+nodefs, +nobound, stay_def, drop.some_changes, drop.still, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.fit : fit ; copy
+  = fitted * id ; value ; copy by fit_def
+  = copy * copy ; id * sw * id ; fitted * id * fitted * id ; value * value by simp(+nodefs, dup.value, dup.fitted)
+  = copy * copy ; id * sw * id ; fit * fitted * id ; id * value by -fit_def
+  = copy * copy ; id * sw * id ; fit * fit by -fit_def
+rewrite drop.fit : fit ; del
+  = del * del by simp(+nodefs, +nobound, fit_def, drop.fitted, drop.value, copy_assoc, copy_del_l, copy_del_r)
 
-# do(after(x, y), z) = do(y, do(x, z))
-rewrite do_after : after * id ; do
-  = sw * id ; some_changes * id * id * id ; copy * id * id * id ; id * chained * id ; value.at by simp(+nodefs, +nobound, after_def, do_def, dup.some_changes)
-  = sw * id ; id * do ; do by simp(+nodefs, +nobound, do_def, value_chained_is, dup.some_changes)
-
-# do(stay, x) = x
-rewrite do_stay : stay * id ; do
-  = some_changes * id ; copy * id ; id * still * id ; value.at by simp(+nodefs, +nobound, stay_def, do_def, dup.some_changes)
-  = id by simp(+nodefs, +nobound, value_still_is, drop.some_changes)
+# value(fitted(x), y) = fit(x, y)
+rewrite do_fitted : fitted * id ; value
+  = fit by -fit_def
 
 rewrite dup.change : change ; copy
-  = copy * copy * copy ; id * sw * id * id * id ; copy * id * id * id * copy * id ; id * sw * sw[2, 1, 0] * id * id ; id * id * copy.turned * id * id * id * copy.turned * id ; id * id * id * id * id * id * sw[2, 0, 1] * id ; id * id * id * get * id * id * get * id ; id * id * sw * sw * id * id ; id * do * id * id * do * id ; id * id * sw * id * id ; put * put by simp(+nodefs, +nobound, change_def, copy.turned_is, dup.do, dup.get, dup.put, copy_assoc)
+  = copy * copy * copy ; id * sw * id * id * id ; copy * id * id * id * copy * id ; id * sw * sw[2, 1, 0] * id * id ; id * id * copy.turned * id * id * id * copy.turned * id ; id * id * id * id * id * id * sw[2, 0, 1] * id ; id * id * id * get * id * id * get * id ; id * id * sw * sw * id * id ; id * value * id * id * value * id ; id * id * sw * id * id ; put * put by simp(+nodefs, +nobound, change_def, copy.turned_is, dup.value, dup.get, dup.put, copy_assoc)
   = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; change * change by simp(+nodefs, +nobound, change_def, copy.turned_def, copy_assoc)
 rewrite drop.change : change ; del
-  = del * del * del by simp(+nodefs, change_def, copy_del_l, copy_del_r, drop.do, drop.get, drop.put)
+  = del * del * del by simp(+nodefs, change_def, copy_del_l, copy_del_r, drop.value, drop.get, drop.put)
 # cut(x, y, z) = fit(x, y)
 rewrite step.1 : cut
   = fit * del by simp(+nodefs, +nobound, cut_def, get_put)
@@ -49,29 +38,29 @@ rewrite fit_get : copy * id ; id * get ; fit
 rewrite put_fit : copy * id * id ; id * fit * id ; put
   = copy * id * copy ; id * cut * id ; put by simp(+nodefs, +nobound, cut_def, copy_del_l, get_put)
   = put by put_cut
-# change(x, stay, y) = clean(x, y)
-rewrite change_stay : id * stay * id ; change
-  = clean by simp(+nodefs, +nobound, change_def, clean_def, do_stay)
-# get(x, change(x, y, z)) = fit(x, do(y, get(x, z)))
+# change(x, as.is, y) = clean(x, y)
+rewrite change_stay : id * as.is * id ; change
+  = clean by simp(+nodefs, +nobound, change_def, clean_def, value_as.is)
+# get(x, change(x, y, z)) = fit(x, value(y, get(x, z)))
 rewrite get_change : copy * id * id ; id * change ; get
-  = copy * id * copy ; id * sw * id * id ; copy * id * get * id ; id * id * do * id ; id * put ; get by simp(+nodefs, +nobound, change_def, copy_assoc)
-  = copy * id * id ; id * sw * id ; id * id * get ; id * do ; fit by simp(+nodefs, +nobound, copy_del_r, get_put)
+  = copy * id * copy ; id * sw * id * id ; copy * id * get * id ; id * id * value * id ; id * put ; get by simp(+nodefs, +nobound, change_def, copy_assoc)
+  = copy * id * id ; id * sw * id ; id * id * get ; id * value ; fit by simp(+nodefs, +nobound, copy_del_r, get_put)
 # put(x, y, change(x, z, w)) = put(x, y, w)
 rewrite step.2 : copy * id * id * id ; id * sw * id * id ; id * id * change ; put
-  = copy * id * id * copy ; id * sw[1, 2, 0] * id * id ; copy * id * id * get * id ; id * sw * id * id * id ; id * id * id * do * id ; id * id * put ; put by simp(+nodefs, +nobound, change_def, copy_assoc)
-  = id * id * sw ; put * del by simp(+nodefs, +nobound, copy_del_l, copy_del_r, put_last, drop.do, drop.get)
+  = copy * id * id * copy ; id * sw[1, 2, 0] * id * id ; copy * id * id * get * id ; id * sw * id * id * id ; id * id * id * value * id ; id * id * put ; put by simp(+nodefs, +nobound, change_def, copy_assoc)
+  = id * id * sw ; put * del by simp(+nodefs, +nobound, copy_del_l, copy_del_r, put_last, drop.value, drop.get)
 
-# change(x, y, change(x, z, w)) = change(x, after(after(z, fitted(x)), y), w)
+# change(x, y, change(x, z, w)) = change(x, composed(composed(z, fitted(x)), y), w)
 rewrite change_twice : copy * id * id * id ; id * sw * id * id ; id * id * change ; change
-  = copy * id * copy * copy ; id * sw[1, 2, 0] * id * id * id ; copy * id * id * id * id * copy * id ; id * sw * id * sw[2, 0, 1] * id * id ; copy * id * copy.turned * id * id * id * id * copy.turned * id ; id * id * id * sw[2, 0, 1] * id * sw[1, 3, 0, 2] * id ; copy * id * id * id * id * get * id * id * get * id ; id * id * sw * id * sw * sw * id * id ; id * id * id * id * do * id * id * do * id ; id * sw * id * id * sw * id * id ; id * id * id * put * put ; id * id * get * id ; id * do * id ; put by simp(+nodefs, +nobound, change_def, copy.turned_is, dup.do, dup.get, dup.put, copy_assoc)
-  = copy * id * copy * copy ; id * id * id * id * sw * id ; id * copy.crossed * id * id * id * id * copy ; id * id * sw[1, 2, 0] * id * id * id * id ; id * copy * id * id * copy * id * id * id * copy ; id * id * sw[1, 2, 0] * sw[2, 0, 4, 3, 1] * id * id ; id * copy * id * id * get * id * id * id * get * id ; id * id * sw * id * id * id * id * id * id * id ; id * id * id * id * do * id * id * do * id ; id * sw * id * id * sw * id * id ; id * id * id * put * put ; id * id * get * id ; id * do * id ; put by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
-  = sw * id * id ; id * copy * copy * copy ; id * id * id * id * sw * id ; id * copy * copy * id * id * id * id ; sw * sw[1, 2, 3, 4, 0] * id * id ; id * id * id * change * change ; id * id * get * id ; id * do * id ; put by simp(+nodefs, +nobound, change_def, copy.crossed_def, copy_assoc)
-  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; copy * copy * id * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw * id * id ; id * id * fitted * id * id * copy * id * id * id * id ; id * id * id * id * id * id * sw * sw * id ; id * id * after * id * get * fitted * id * id * id ; id * sw[2, 1, 0] * id * sw * id * id ; id * after * id * id * after * id * id ; id * id * sw * id * id * id ; id * do * id * after * id ; id * id * change ; put by simp(+nodefs, +nobound, copy_del_r, step.2, get_change, do_fitted, do_after, drop.after, drop.fitted)
-  = copy * copy * copy * copy ; id * sw[1, 3, 0, 4, 2] * id * id ; copy * id * id * fitted * id * id * id * id ; id * sw * id * sw * sw * id ; id * id * copy.turned * id * after * id * id * id ; id * id * id * sw * sw * id * id ; id * id * copy.turned * id * get * after * id ; id * id * sw[1, 2, 3, 0] * id * id ; id * id * fitted * do * change ; id * id * do * id ; id * do * id ; put by simp(+nodefs, +nobound, copy.turned_is, do_after, copy_assoc)
-  = copy * copy * copy * copy ; id * sw[1, 3, 0, 4, 2] * id * id ; copy * id * id * fitted * id * id * id * id ; id * sw * id * sw * sw * id ; copy * id * id * id * after * id * id * id ; id * id * id * sw * sw * id * id ; copy * copy.turned * id * id * id * id * after * id ; id * id * id * sw[1, 2, 0] * sw * id * id ; id * id * fitted * id * id * get * change ; id * id * sw * id * id * id ; id * id * id * id * do * id ; id * id * id * do * id ; id * id * do * id ; id * fit * id ; put by simp(+nodefs, +nobound, copy.turned_def, put_fit, copy_assoc)
-  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; id * copy * id * id * id * id * id * id ; id * copy * copy * id * id * id * id * id * id ; id * id * id * id * sw[2, 1, 0] * sw * id * id ; id * id * id * fitted * id * id * copy * id * id * id * id ; id * id * id * sw * id * id * id * id * sw * id ; id * id * id * after * id * id * fitted * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * after * id * id * after * id * id ; id * id * id * id * sw * id * id * id ; id * id * change * id * after * id ; id * get * change ; put by simp(+nodefs, +nobound, copy.turned_def, get_change, do_after, copy_assoc)
-  = copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * id * id * id ; copy * id * id * copy.turned * id * id * copy * id ; id * id * sw * id * id * sw[2, 1, 0] * id * id ; copy * fitted * id * id * copy * fitted * id * id * id * copy.turned * id ; id * sw[2, 1, 3, 0] * sw[3, 0, 4, 2, 5, 1] * sw * id ; copy * after * id * get * id * after * id * get * id * id ; id * id * id * id * id * id * id * id * sw * id ; copy * id * after * id * id * after * id * id * id ; id * id * id * id * id * id * sw * id * id ; id * id * id * do * id * id * do * id ; id * id * id * id * sw * id * id ; id * id * put * put ; id * get * id ; put by simp(+nodefs, +nobound, change_def, copy.turned_is, copy_assoc)
-  = copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * sw * id ; copy * id * id * id * id * id * id * copy ; id * sw * id * sw * sw[2, 0, 1] * id ; copy * id * copy.crossed * id * id * get * id * id * copy ; id * id * id * id * id * id * id * sw * id * id * id ; copy * id * id * copy.crossed * id * id * id * id * id * id * id * id ; id * id * id * id * sw[1, 2, 3, 0] * sw * sw * id * id ; id * id * id * id * copy * id * id * get * id * id * id * id * id ; id * id * id * sw * sw[2, 1, 3, 0] * sw * id * id * id ; id * id * id * fitted * id * id * id * id * fitted * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * id * sw * id * id * id * id ; id * id * id * after * id * id * id * after * id * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id ; id * id * id * after * id * id * after * id * id * id ; id * id * id * id * sw * sw * id * id ; id * id * id * do * id * id * do * id ; id * id * id * id * sw * id * id ; id * id * put * put ; id * get * id ; put by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
-  = id * sw * id ; copy * id * id * copy ; copy * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * fitted * id * id * get * id ; id * id * sw * id * id * id ; id * id * after * id * id * id ; id * id * after * id * id ; id * id * do * id ; id * put ; clean by simp(+nodefs, +nobound, copy.crossed_def, clean_def, dup.after, dup.do, dup.fitted, dup.get, dup.put, copy_assoc)
-  = id * sw * id ; copy * id * id * copy ; id * copy.turned * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * fitted * id * id * get * id ; id * sw * id * id * id ; id * after * id * id * id ; id * after * id * id ; id * do * id ; put by simp(+nodefs, +nobound, copy.turned_is, clean_put, copy_assoc)
-  = id * sw * id ; copy * id * id * id ; id * fitted * id * id * id ; id * sw * id * id ; id * after * id * id ; id * after * id ; change by simp(+nodefs, +nobound, change_def, copy.turned_def, copy_assoc)
+  = copy * id * copy * copy ; id * sw[1, 2, 0] * id * id * id ; copy * id * id * id * id * copy * id ; id * sw * id * sw[2, 0, 1] * id * id ; copy * id * copy.turned * id * id * id * id * copy.turned * id ; id * id * id * sw[2, 0, 1] * id * sw[1, 3, 0, 2] * id ; copy * id * id * id * id * get * id * id * get * id ; id * id * sw * id * sw * sw * id * id ; id * id * id * id * value * id * id * value * id ; id * sw * id * id * sw * id * id ; id * id * id * put * put ; id * id * get * id ; id * value * id ; put by simp(+nodefs, +nobound, change_def, copy.turned_is, dup.value, dup.get, dup.put, copy_assoc)
+  = copy * id * copy * copy ; id * id * id * id * sw * id ; id * copy.crossed * id * id * id * id * copy ; id * id * sw[1, 2, 0] * id * id * id * id ; id * copy * id * id * copy * id * id * id * copy ; id * id * sw[1, 2, 0] * sw[2, 0, 4, 3, 1] * id * id ; id * copy * id * id * get * id * id * id * get * id ; id * id * sw * id * id * id * id * id * id * id ; id * id * id * id * value * id * id * value * id ; id * sw * id * id * sw * id * id ; id * id * id * put * put ; id * id * get * id ; id * value * id ; put by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = sw * id * id ; id * copy * copy * copy ; id * id * id * id * sw * id ; id * copy * copy * id * id * id * id ; sw * sw[1, 2, 3, 4, 0] * id * id ; id * id * id * change * change ; id * id * get * id ; id * value * id ; put by simp(+nodefs, +nobound, change_def, copy.crossed_def, copy_assoc)
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; copy * copy * id * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * sw * id * id ; id * id * fitted * id * id * copy * id * id * id * id ; id * id * id * id * id * id * sw * sw * id ; id * id * composed * id * get * fitted * id * id * id ; id * sw[2, 1, 0] * id * sw * id * id ; id * composed * id * id * composed * id * id ; id * id * sw * id * id * id ; id * value * id * composed * id ; id * id * change ; put by simp(+nodefs, +nobound, copy_del_r, step.2, get_change, do_fitted, value_composed, drop.composed, drop.fitted)
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 4, 2] * id * id ; copy * id * id * fitted * id * id * id * id ; id * sw * id * sw * sw * id ; id * id * copy.turned * id * composed * id * id * id ; id * id * id * sw * sw * id * id ; id * id * copy.turned * id * get * composed * id ; id * id * sw[1, 2, 3, 0] * id * id ; id * id * fitted * value * change ; id * id * value * id ; id * value * id ; put by simp(+nodefs, +nobound, copy.turned_is, value_composed, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 4, 2] * id * id ; copy * id * id * fitted * id * id * id * id ; id * sw * id * sw * sw * id ; copy * id * id * id * composed * id * id * id ; id * id * id * sw * sw * id * id ; copy * copy.turned * id * id * id * id * composed * id ; id * id * id * sw[1, 2, 0] * sw * id * id ; id * id * fitted * id * id * get * change ; id * id * sw * id * id * id ; id * id * id * id * value * id ; id * id * id * value * id ; id * id * value * id ; id * fit * id ; put by simp(+nodefs, +nobound, copy.turned_def, put_fit, copy_assoc)
+  = copy * copy * copy * copy ; id * id * id * sw * sw * id ; id * copy * id * id * id * id * id * id ; id * copy * copy * id * id * id * id * id * id ; id * id * id * id * sw[2, 1, 0] * sw * id * id ; id * id * id * fitted * id * id * copy * id * id * id * id ; id * id * id * sw * id * id * id * id * sw * id ; id * id * id * composed * id * id * fitted * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id * id ; id * id * id * composed * id * id * composed * id * id ; id * id * id * id * sw * id * id * id ; id * id * change * id * composed * id ; id * get * change ; put by simp(+nodefs, +nobound, copy.turned_def, get_change, value_composed, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * id * id * id ; copy * id * id * copy.turned * id * id * copy * id ; id * id * sw * id * id * sw[2, 1, 0] * id * id ; copy * fitted * id * id * copy * fitted * id * id * id * copy.turned * id ; id * sw[2, 1, 3, 0] * sw[3, 0, 4, 2, 5, 1] * sw * id ; copy * composed * id * get * id * composed * id * get * id * id ; id * id * id * id * id * id * id * id * sw * id ; copy * id * composed * id * id * composed * id * id * id ; id * id * id * id * id * id * sw * id * id ; id * id * id * value * id * id * value * id ; id * id * id * id * sw * id * id ; id * id * put * put ; id * get * id ; put by simp(+nodefs, +nobound, change_def, copy.turned_is, copy_assoc)
+  = copy * copy * copy * copy ; id * sw[1, 3, 0, 2] * sw * id ; copy * id * id * id * id * id * id * copy ; id * sw * id * sw * sw[2, 0, 1] * id ; copy * id * copy.crossed * id * id * get * id * id * copy ; id * id * id * id * id * id * id * sw * id * id * id ; copy * id * id * copy.crossed * id * id * id * id * id * id * id * id ; id * id * id * id * sw[1, 2, 3, 0] * sw * sw * id * id ; id * id * id * id * copy * id * id * get * id * id * id * id * id ; id * id * id * sw * sw[2, 1, 3, 0] * sw * id * id * id ; id * id * id * fitted * id * id * id * id * fitted * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * id * sw * id * id * id * id ; id * id * id * composed * id * id * id * composed * id * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id ; id * id * id * composed * id * id * composed * id * id * id ; id * id * id * id * sw * sw * id * id ; id * id * id * value * id * id * value * id ; id * id * id * id * sw * id * id ; id * id * put * put ; id * get * id ; put by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = id * sw * id ; copy * id * id * copy ; copy * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * id * fitted * id * id * get * id ; id * id * sw * id * id * id ; id * id * composed * id * id * id ; id * id * composed * id * id ; id * id * value * id ; id * put ; clean by simp(+nodefs, +nobound, copy.crossed_def, clean_def, dup.composed, dup.value, dup.fitted, dup.get, dup.put, copy_assoc)
+  = id * sw * id ; copy * id * id * copy ; id * copy.turned * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * fitted * id * id * get * id ; id * sw * id * id * id ; id * composed * id * id * id ; id * composed * id * id ; id * value * id ; put by simp(+nodefs, +nobound, copy.turned_is, clean_put, copy_assoc)
+  = id * sw * id ; copy * id * id * id ; id * fitted * id * id * id ; id * sw * id * id ; id * composed * id * id ; id * composed * id ; change by simp(+nodefs, +nobound, change_def, copy.turned_def, copy_assoc)
