@@ -173,6 +173,8 @@ with a number beyond 32 bits, and work shared over the cores could give a wrong 
 Erasing a program that never ends is enough to prove 0 = 1, so `byssus check` refuses that unless it can see that the program ends:
 [`examples/unsound`](examples/unsound/zero_is_one.chyp). A way to 0 = 1 that `check` accepts is a bug, and we want to know.
 
+**1.0.0 has such a bug.** Where a program that never ends and another definition mention each other, `check` can take both to end, and then it accepts a proof of 0 = 1. 1.1.0 will have the repair.
+
 **The library's laws need that refusal.** With Chyp alone, x = y follows from them: [`x_is_y.chyp`](examples/unsound/x_is_y.chyp) proves it, through `run_ite`, a law about running one of two programs. Chyp accepts
 that file and `byssus check` refuses it. So a proof from these laws needs both: every step right, and no step that erases a program that may not end.
 
