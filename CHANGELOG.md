@@ -55,6 +55,7 @@ with proofs for the steps that changed it.
 - **74 known theorems and one conjecture are granted there: assumed, not proved by us.** Each has a file in `theorems/granted` with its source, what we have read of it, and a proof in another prover if there is one. The
   74 are proved elsewhere. **The conjecture is Goldbach's, above 4 * 10^18, where no computation has reached. It is only believed: nobody has proved it.** Only `primes/goldbach_follows` and `primes/three_primes` rest on it, and the check says so. Together they are 444 rules. `tools/check.py` in `theorems/` says which theorems rest on which of them, and our tests try them on real values.
   The laws that we assume in our own words, in each `given.chyp`, can be wrong too, and Chyp can't see that. We searched for a proof that any two values are equal, in each theory for 8 to 60 seconds, and the search can't read every law. None was found, which is not a proof that there is none.
+  Three of the granted bounds for Chen's theorem, `chen_lower`, `chen_middle` and `chen_switch`, use 7.8, 12.8 and 2.6. These numbers are our rounded reading of the paper, not its text. Only Chen's theorem rests on them.
   For 13 we have a proof of our own, at least in part. byssus uses none of them: they are only in `theorems/`, which the package doesn't import.
 - What a granted theorem saves: that 2^31 - 1 is prime takes 93,796 steps by trying divisors, and 91 with the test of Lucas and Lehmer granted. Erdos problem 1196 is stated and derived from three granted facts
   of the paper that solved it.
