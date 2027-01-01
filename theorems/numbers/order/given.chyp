@@ -1,0 +1,39 @@
+# The order of the numbers 0, 1, 2 ... (Lean: Nat.not_lt_zero, Nat.lt_succ_iff_lt_or_eq and Nat.lt_irrefl).
+#
+# reached(M, N) asks if M is below N: a loop over the rounds 0, ..., N - 1 asks in each if it is the round M. So the first two laws are what the loop does (reached_none, reached_next), and
+# that no number is below itself is proved (reached_self). On the way:
+#   before_next   before(N + 1) = N for a number N, which is assumed
+#   never         N + 1 is not 0
+#   next_same     N + 1 = M + 1 asks the same as N = M
+#   reached_both  M + 1 is below N + 1 exactly if M is below N
+# Any value can stand for a round, or for a place in a sequence: what counts is its number, as.number(X), which a loop finds: start at 0 and add 1 for each round. So two places are compared as numbers, and
+# a sequence has the same entry at X and at as.number(X) (at_number, assumed). To compare them as values would force each value to be a number. Lean has checked that these laws agree with each other and with
+# those of sums, matrices, arrays and lenses (lean/README.md).
+# Peano has the second and third as axioms. Here they follow from what loops do, since a loop can tell 0 from N + 1. A loop that does nothing (resting) is the one that adds a unit in each round.
+import algebra.folds.given
+import granted.function_of_choice_core
+gen meeting : 1 -> 1
+gen before : 1 -> 1
+gen met.self : 0 -> 1
+# as.number(x) = fold(lengths, none, flat(next(none)), x)
+def as.number = lengths * none * (none ; next ; flat) * id ; fold
+# reached(m, n) = loop(meeting(as.number(m)), fails, n)
+def reached = as.number * fails * id ; meeting * id * id ; loop
+# resting = folding(full(lengths), flat(unit(full(lengths))))
+def resting = lengths * lengths ; full * full ; id * unit ; id * flat ; folding
+# does(meeting(m), x, i) = when(as.number(m), as.number(i), holds, x)
+rule at_meeting : meeting * id * id ; does = as.number * id * as.number ; id * sw ; id * holds * id * id ; id * sw * id ; when
+# before(next(as.number(n))) = as.number(n). A law of its own, and not a loop that keeps its round: that loop makes a sequence with at(S, next(x)) = x for every x, so that any value can be read at a place that is itself
+rule before_next : as.number ; next ; before = as.number
+# at(s, as.number(n)) = at(s, n)
+rule at_number : id * as.number ; at = at
+# at(met.self, n) = reached(n, n)
+rule at_met_self : met.self * id ; at = copy ; reached
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.meeting : meeting ; copy = copy ; meeting * meeting
+rule drop.meeting : meeting ; del = del
+rule dup.before : before ; copy = copy ; before * before
+rule drop.before : before ; del = del
+rule dup.met.self : met.self ; copy = met.self * met.self
+rule drop.met.self : met.self ; del = id0

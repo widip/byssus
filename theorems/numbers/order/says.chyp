@@ -1,0 +1,112 @@
+import numbers.order.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.as.number : as.number ; copy
+  = copy ; as.number * as.number
+rule drop.as.number : as.number ; del
+  = del
+rule dup.reached : reached ; copy
+  = copy * copy ; id * sw * id ; reached * reached
+rule drop.reached : reached ; del
+  = del * del
+rule dup.resting : resting ; copy
+  = resting * resting
+rule drop.resting : resting ; del
+  = id0
+
+# ------------------------------------------------------------ theorems
+# as.number(none) = none
+rule as_number_none : none ; as.number
+  = none
+
+# as.number(next(x)) = next(as.number(x))
+rule as_number_next : next ; as.number
+  = as.number ; next
+
+# as.number(as.number(x)) = as.number(x)
+rule as_number_again : as.number ; as.number
+  = as.number
+
+# reached(x, none) = fails
+rule reached_none : id * none ; reached
+  = fails * del
+
+# reached(x, next(y)) = when(as.number(x), as.number(y), holds, reached(x, y))
+rule reached_next : id * next ; reached
+  = copy * copy ; sw[0, 2, 1, 3] ; as.number * as.number * holds * reached ; when
+
+# reached(as.number(x), y) = reached(x, y)
+rule reached_first : as.number * id ; reached
+  = reached
+
+# reached(x, as.number(y)) = reached(x, y)
+rule reached_last : id * as.number ; reached
+  = reached
+
+# does(resting, x, y) = x
+rule at_resting : resting * id * id ; does
+  = id * del
+
+# reached(x, next(x)) = holds
+rule meets : copy ; id * next ; reached
+  = holds * del
+
+# reached(x, when(y, z, w, v)) = when(y, z, reached(x, w), reached(x, v))
+rule reached_when : id * when ; reached
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * reached * reached ; when
+
+# when(next(x), none, holds, fails) = fails
+rule next_fails : next * none * holds * fails ; when
+  = fails * del
+
+# when(next(x), none, y, z) = z
+rule never : next * none * id * id ; when
+  = del * del * id
+
+# next(when(x, y, z, w)) = when(x, y, next(z), next(w))
+rule next_when : when ; next
+  = id * id * next * next ; when
+
+# when(x, y, next(x), next(y)) = next(y)
+rule next_last : copy * copy ; id * sw * id ; id * id * next * next ; when
+  = del * next
+
+# when(x, y, x, y) = y
+rule when_last : copy * copy ; sw[0, 2, 1, 3] ; when
+  = del * id
+
+# when(x, y, v, when(z, w, v, a)) = when(z, w, v, when(x, y, v, a))
+rule when_swap : id * id * id * id * copy * id ; sw[2, 3, 4, 6, 0, 1, 5] ; when * id * id * id ; sw[1, 2, 3, 0] ; when
+  = id * id * id * id * copy * id ; sw[0, 1, 4, 6, 2, 3, 5] ; when * id * id * id ; sw[1, 2, 3, 0] ; when
+
+# when(next(as.number(x)), next(as.number(y)), z, w) = when(as.number(x), as.number(y), z, w)
+rule next_same : as.number * as.number * id * id ; next * next * id * id ; when
+  = as.number * as.number * id * id ; when
+
+# as.number(next(as.number(x))) = next(as.number(x))
+rule as_number_there : as.number ; next ; as.number
+  = as.number ; next
+
+# later(loops(meeting(as.number(next(x))), fails)) = loops(meeting(as.number(x)), fails)
+rule shift_all : (next ; as.number ; meeting * fails ; loops ; later)
+  = as.number * fails ; meeting * id ; loops
+
+# reached(next(x), next(y)) = reached(x, y)
+rule reached_both : next * next ; reached
+  = reached
+
+# loops(resting, x) = flat(x)
+rule flat_all : resting * id ; loops
+  = flat
+
+# reached(x, x) = fails
+rule reached_self : copy ; reached
+  = fails * del
+
+# as.number(plus(as.number(x), y)) = as.number(plus(x, y))
+rule as_number_plus : as.number * id ; plus ; as.number
+  = plus ; as.number
+
+# as.number(when(x, y, z, w)) = when(x, y, as.number(z), as.number(w))
+rule as_number_when : when ; as.number
+  = sw[2, 3, 0, 1] ; as.number * as.number * id * id ; sw[2, 3, 0, 1] ; when

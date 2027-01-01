@@ -14,7 +14,7 @@ from byssus.specialize import PRELUDE
 
 DERIVED = os.path.join(PRELUDE, 'derived')
 NAMES = sorted(os.path.relpath(f, DERIVED)[:-5] for f in glob.glob(os.path.join(DERIVED, '**', '*.chyp'), recursive=True))
-PROVED = 142                     # laws that those files take on trust, and that are proved here
+PROVED = 148                     # laws that those files take on trust, and that are proved here
 
 HELPERS = 'run_chosen.', 'copy_chosen.'          # about small programs that are only there for proofs, and are written in another way here
 

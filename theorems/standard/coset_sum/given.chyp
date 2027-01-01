@@ -1,0 +1,70 @@
+# Normalised vectors count the cosets.
+#
+# It is used in the Lean proof leanprover-community/riemann-hypothesis, commit cd18123, src/Lib/Adelic/TraceFormula/LineStabiliser.lean, lineRaise_eq_sum and lineLower_eq_sum.
+# Let J be a subgroup of a group G, and y a vector that J fixes. The Hecke operator of J t J sends y to the sum of g y over the cosets g J in J t J. If r(z) for the vectors z with z_i = 1 gives one element of each of these cosets, and two of them
+# share a coset only if the vectors are proportional, then the operator is the sum of r(z) y over those z.
+# The group is acting.group(V) for a linear representation V, and moved(V, G, Y) is g y; the vectors are added with added(V). fixed.by(V, J, Y) is any vector that J fixes. class.of of core/subgroups is one element chosen from each coset. cosets.of(V, J, T) is the
+# set of those chosen from the cosets in J t J, and hecke(V, J, T, Y) the sum over it. normalised(R, I) is the finite set of the vectors z over a finite ring with z_i = 1, scale.by(R, Q, Z) is q z, and coordinate(R, Z, I) is z_i.
+# coset.choice(V, J, U) sends z to the chosen element of the coset of u(z), and moving(V, Y) sends g to g y. apart.fn(F, G) is a value where the functions F and G differ, if there is one.
+# The first condition of coset_sum is asked only for the two vectors that the sum would count twice, if there were such: the second is q times the first, for some q. The second condition says that the cosets of the u(z) are all those of J t J.
+# Why no law is false for a value that is none of these: V stands for the representation where nothing moves, J for the whole group, R for the ring of whole numbers modulo 2, and a vector that J does not fix for 0.
+import core.subgroups.given
+import granted.sum_over_image
+import logic.conditions.given
+gen acting.group : 1 -> 1
+gen added : 1 -> 1
+gen moved : 3 -> 1
+gen fixed.by : 3 -> 1
+gen cosets.of : 3 -> 1
+gen normalised : 2 -> 1
+gen scale.by : 3 -> 1
+gen coordinate : 3 -> 1
+gen coset.choice : 3 -> 1
+gen moving : 2 -> 1
+gen apart.fn : 2 -> 1
+# hecke(v, j, t, y) = sum.over(added(v), cosets.of(v, j, t), moving(v, fixed.by(v, j, y)))
+def hecke = copy * copy * id * id ; id * id * id * sw * id ; added * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * cosets.of * copy * id * id ; id * id * id * fixed.by ; id * id * moving ; sum.over
+# grouped(acting.group(v)) = acting.group(v)
+rule acting_grouped : acting.group ; grouped = acting.group
+# moved(v, with(acting.group(v), g, h), y) = moved(v, g, moved(v, h, y))
+rule moved_with : copy * id * id * id ; id * acting.group * id * id * id ; id * with * id ; moved = copy * id * id * id ; id * sw * id * id ; id * id * moved ; moved
+# moved(v, rest.of(acting.group(v), j, h), fixed.by(v, j, y)) = fixed.by(v, j, y)
+rule moved_fixed : copy * copy * id * id ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * acting.group * id * id * fixed.by ; id * rest.of * id ; moved = id * id * sw ; fixed.by * del
+# of.member(moving(v, y), g) = moved(v, g, y)
+rule moving_at : moving * id ; of.member = id * sw ; moved
+# of.member(coset.choice(v, j, u), z) = class.of(acting.group(v), j, of.member(u, z))
+rule choice_at : coset.choice * id ; of.member = acting.group * id * of.member ; class.of
+# scale.by(r, unit(product.of(one.in(r))), z) = z
+rule scale_one : copy * id ; id * one.in * id ; id * product.of * id ; id * unit * id ; scale.by = del * id
+# coordinate(r, scale.by(r, q, z), i) = with(product.of(one.in(r)), q, coordinate(r, z, i))
+rule scale_coordinate : copy * id * id * id ; id * scale.by * id ; coordinate = copy * id * id * id ; id * sw * id * id ; one.in * id * coordinate ; product.of * id * id ; with
+# coordinate(r, first.clash(normalised(r, i), g), i) = unit(product.of(one.in(r)))
+rule normal_first : copy * copy * id ; id * id * id * sw ; id * normalised * id * id ; id * first.clash * id ; coordinate = one.in * del * del ; product.of ; unit
+# coordinate(r, second.clash(normalised(r, i), g), i) = unit(product.of(one.in(r)))
+rule normal_second : copy * copy * id ; id * id * id * sw ; id * normalised * id * id ; id * second.clash * id ; coordinate = one.in * del * del ; product.of ; unit
+# when(of.member(f, apart.fn(f, g)), of.member(g, apart.fn(f, g)), f, g) = g
+rule functions_apart : copy * copy ; id * copy * id * copy ; id * id * sw[1, 2, 0] * id ; id * apart.fn * id * copy * copy ; id * id * id * id * sw * id ; of.member * id * apart.fn * id * id ; id * of.member * id * id ; when = del * id
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.acting.group : acting.group ; copy = copy ; acting.group * acting.group
+rule drop.acting.group : acting.group ; del = del
+rule dup.added : added ; copy = copy ; added * added
+rule drop.added : added ; del = del
+rule dup.moved : moved ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; moved * moved
+rule drop.moved : moved ; del = del * del * del
+rule dup.fixed.by : fixed.by ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; fixed.by * fixed.by
+rule drop.fixed.by : fixed.by ; del = del * del * del
+rule dup.cosets.of : cosets.of ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; cosets.of * cosets.of
+rule drop.cosets.of : cosets.of ; del = del * del * del
+rule dup.normalised : normalised ; copy = copy * copy ; sw[0, 2, 1, 3] ; normalised * normalised
+rule drop.normalised : normalised ; del = del * del
+rule dup.scale.by : scale.by ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; scale.by * scale.by
+rule drop.scale.by : scale.by ; del = del * del * del
+rule dup.coordinate : coordinate ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; coordinate * coordinate
+rule drop.coordinate : coordinate ; del = del * del * del
+rule dup.coset.choice : coset.choice ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; coset.choice * coset.choice
+rule drop.coset.choice : coset.choice ; del = del * del * del
+rule dup.moving : moving ; copy = copy * copy ; sw[0, 2, 1, 3] ; moving * moving
+rule drop.moving : moving ; del = del * del
+rule dup.apart.fn : apart.fn ; copy = copy * copy ; sw[0, 2, 1, 3] ; apart.fn * apart.fn
+rule drop.apart.fn : apart.fn ; del = del * del

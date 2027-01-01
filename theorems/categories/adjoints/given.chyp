@@ -1,0 +1,79 @@
+# Adjoint functors, by their unit and counit (mathlib: CategoryTheory.Adjunction, in Mathlib/CategoryTheory/Adjunction/Basic.lean; nLab: adjoint functor, triangle identities).
+#
+# left.adjoint(T) and right.adjoint(T) are any two functors that are adjoint: L from the category lower(T) to upper(T), and R back. left.on(T, X) is L on the arrow X, and right.on(T, Y) is
+# R on Y. An X stands also for the thing where it starts:
+#   unit.to(T, X)   the unit, from A to R(L(A)), where X starts at A         counit.to(T, Y)   the counit, from L(R(B)) to B, where Y starts at B
+# turn.down(T, X, F) turns an arrow F from L(A) to B into one from A to R(B), and turn.up(T, G, Y) turns an arrow G from A to R(B) into one from L(A) to B.
+#   up_down, down_up    they undo each other. So the arrows from L(A) to B are the arrows from A to R(B)
+#   move_back           rival(T, S) is any adjunction with the same left functor as T. Then swap.over(T, S, Y), from R(B) to the other R(B), has an inverse: a functor has one right adjoint at most
+#   stack_group         R after L is a monad, with stack(T, X) = R(the counit at L(A)) from R(L(R(L(A)))) to R(L(A))
+# core/orders has the case where both categories are orders.
+#
+# Why no law is false for a T that is no adjunction: there both functors are the one that changes nothing, on the commutative monoid of core/categories, and the unit and the counit are its
+# unit. For an S whose left functor is another one, rival(T, S) is T.
+import categories.fitting.given
+gen left.adjoint : 1 -> 1
+gen right.adjoint : 1 -> 1
+gen unit.to : 2 -> 1
+gen counit.to : 2 -> 1
+gen rival : 2 -> 1
+# lower(t) = carried.from(left.adjoint(t))
+def lower = left.adjoint ; carried.from
+# upper(t) = carried.to(left.adjoint(t))
+def upper = left.adjoint ; carried.to
+# left.on(t, x) = carried(left.adjoint(t), x)
+def left.on = left.adjoint * id ; carried
+# right.on(t, y) = carried(right.adjoint(t), y)
+def right.on = right.adjoint * id ; carried
+# carried.from(right.adjoint(t)) = upper(t)
+rule coming_from : right.adjoint ; carried.from = upper
+# carried.to(right.adjoint(t)) = lower(t)
+rule coming_to : right.adjoint ; carried.to = lower
+# start.of(lower(t), unit.to(t, x)) = start.of(lower(t), x)
+rule enter_start : copy * id ; lower * unit.to ; start.of = lower * id ; start.of
+# end.of(lower(t), unit.to(t, x)) = right.on(t, left.on(t, start.of(lower(t), x)))
+rule enter_end : copy * id ; lower * unit.to ; end.of = copy * id ; id * copy * id ; id * id * lower * id ; id * id * start.of ; id * left.on ; right.on
+# unit.to(t, start.of(lower(t), x)) = unit.to(t, x)
+rule enter_at : copy * id ; id * lower * id ; id * start.of ; unit.to = unit.to
+# with(lower(t), x, unit.to(t, end.of(lower(t), x))) = with(lower(t), unit.to(t, x), right.on(t, left.on(t, x)))
+rule enter_past : copy * copy ; lower * copy * id * id ; id * id * sw * id ; id * id * id * lower * id ; id * sw * id * id ; id * id * id * end.of ; id * id * unit.to ; with = copy * copy ; lower * copy * id * id ; id * id * sw * id ; id * unit.to * copy * id ; id * id * id * left.on ; id * id * right.on ; with
+# start.of(upper(t), counit.to(t, y)) = left.on(t, right.on(t, start.of(upper(t), y)))
+rule leave_start : copy * id ; upper * counit.to ; start.of = copy * id ; id * copy * id ; id * id * upper * id ; id * id * start.of ; id * right.on ; left.on
+# end.of(upper(t), counit.to(t, y)) = start.of(upper(t), y)
+rule leave_end : copy * id ; upper * counit.to ; end.of = upper * id ; start.of
+# counit.to(t, start.of(upper(t), y)) = counit.to(t, y)
+rule leave_at : copy * id ; id * upper * id ; id * start.of ; counit.to = counit.to
+# with(upper(t), left.on(t, right.on(t, y)), counit.to(t, end.of(upper(t), y))) = with(upper(t), counit.to(t, y), y)
+rule leave_past : copy * copy ; upper * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * right.on * copy * id ; id * left.on * id * upper * id ; id * id * id * end.of ; id * id * counit.to ; with = copy * copy ; upper * counit.to * id ; with
+# with(upper(t), left.on(t, unit.to(t, x)), counit.to(t, left.on(t, x))) = left.on(t, start.of(lower(t), x))
+rule lift_triangle : copy * copy ; upper * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * unit.to * copy * id ; id * left.on * id * left.on ; id * id * counit.to ; with = copy * id ; id * lower * id ; id * start.of ; left.on
+# with(lower(t), unit.to(t, right.on(t, y)), right.on(t, counit.to(t, y))) = right.on(t, start.of(upper(t), y))
+rule drop_triangle : copy * copy ; lower * copy * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * right.on * copy * id ; id * unit.to * id * counit.to ; id * id * right.on ; with = copy * id ; id * upper * id ; id * start.of ; right.on
+# left.adjoint(rival(t, s)) = left.adjoint(t)
+rule rival_left : rival ; left.adjoint = left.adjoint * del
+# from.lift(t, x, f) = leaving(upper(t), left.on(t, x), f)
+def from.lift = copy * id * id ; upper * left.on * id ; leaving
+# to.drop(t, y, g) = arriving(lower(t), right.on(t, start.of(upper(t), y)), g)
+def to.drop = copy * id * id ; lower * copy * id * id ; id * id * upper * id * id ; id * id * start.of * id ; id * right.on * id ; arriving
+# turn.down(t, x, f) = with(lower(t), unit.to(t, x), right.on(t, f))
+def turn.down = copy * id * id ; lower * copy * id * id ; id * id * sw * id ; id * unit.to * right.on ; with
+# turn.up(t, g, y) = with(upper(t), left.on(t, g), counit.to(t, y))
+def turn.up = copy * id * id ; upper * copy * id * id ; id * id * sw * id ; id * left.on * counit.to ; with
+# swap.over(t, s, y) = turn.down(rival(t, s), right.on(t, y), counit.to(t, y))
+def swap.over = copy * id * copy ; id * sw * id * id ; rival * copy * id * id ; id * id * sw * id ; id * right.on * counit.to ; turn.down
+# swap.back(t, s, y) = turn.down(t, right.on(rival(t, s), y), counit.to(rival(t, s), y))
+def swap.back = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * rival * id * rival * id ; id * right.on * counit.to ; turn.down
+# stack(t, x) = right.on(t, counit.to(t, left.on(t, x)))
+def stack = copy * id ; id * copy * id ; id * id * left.on ; id * counit.to ; right.on
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.left.adjoint : left.adjoint ; copy = copy ; left.adjoint * left.adjoint
+rule drop.left.adjoint : left.adjoint ; del = del
+rule dup.right.adjoint : right.adjoint ; copy = copy ; right.adjoint * right.adjoint
+rule drop.right.adjoint : right.adjoint ; del = del
+rule dup.unit.to : unit.to ; copy = copy * copy ; sw[0, 2, 1, 3] ; unit.to * unit.to
+rule drop.unit.to : unit.to ; del = del * del
+rule dup.counit.to : counit.to ; copy = copy * copy ; sw[0, 2, 1, 3] ; counit.to * counit.to
+rule drop.counit.to : counit.to ; del = del * del
+rule dup.rival : rival ; copy = copy * copy ; sw[0, 2, 1, 3] ; rival * rival
+rule drop.rival : rival ; del = del * del

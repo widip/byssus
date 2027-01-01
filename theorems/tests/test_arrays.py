@@ -165,7 +165,7 @@ BOXES = {
     'later': lambda f: seq(lambda i: f(i + 1)), 'nesting': lambda: Op(nest, every(1, 0)), 'tail': lambda: tail, 'skip': lambda n: skip(n), 'push': lambda i, p: tidy((i, *p)), 'row': lambda i, a: arr(lambda p: a(tidy((i, *p)))),
 }
 BOXES |= {
-    'loop': loop, 'loops': lambda g, s: seq(lambda n: loop(g, s, n)), 'does': lambda g, x, i: g(x, i), 'folding': lambda k, f: Program(lambda x, i: put_together(k, x, f(i))),
+    'loop': loop, 'loops': lambda g, s: seq(lambda n: loop(g, s, n)), 'does': lambda g, x, i: g(x, i), 'takes': lambda t, x, y: t(x, y), 'folding': lambda k, f: Program(lambda x, i: put_together(k, x, f(i))),
     'joining': lambda k: Program(lambda x, y: put_together(k, x, y)), 'moved_by': moved_by, 'after': lambda t, r: Program(lambda x, i: t(x, r(i))), 'by_rows': by_rows, 'both': lambda x, y: (x, y),
     'row_loops': lambda g, e, w: seq(lambda i: loop(moved_by(g, start(w, i)), e, w(i))), 'side': lambda a, b: seq(lambda i: (a(i), b(i))),
     'shrinking': lambda k, v: Program(lambda f, i: row_folds(k, f, v(i))),
@@ -184,7 +184,7 @@ WHERE = [(kind, [(box, int(i)) for box, i in (x.rsplit('.', 1) for x in at.split
     ('lens', 'axes.0 across.0 along.0 contract.1 get.0 nest.0 nest.1 planes.0 planes.1 put.0 reader.0 slice.0 steady.0 working.0 writer.0'),
     ('ring', 'adding.0 sum.of.0 product.of.0 by.left.0 by.right.0 contract.0 multiply.0 on_left.0 on_right_of.0 sum.0 sum_over.0'),
     ('monoid', 'full.0 row_folds.0 shrunk.0 shrinking.0'),
-    ('joins', 'after.0 by_rows.0'),
+    ('joins', 'after.0 by_rows.0 takes.0'),
     ('program', 'loop.0 loops.0 moved_by.0 row_loops.0 by_rows.1 goes.0 does.0'),
     ('levels', 'deep.0 levels.0 shrunk.2 tables.3 shrinking.1'),
     ('lengths', 'start.0 starts.0 row_folds.2 row_loops.2 by_rows.3'),
@@ -200,7 +200,7 @@ WHERE = [(kind, [(box, int(i)) for box, i in (x.rsplit('.', 1) for x in at.split
     ('planes', 'ever.1'),
     ('array', 'across.1 along.2 cell.0 contract.3 every.1 give.1 move.1 row.1 slice.2 steady.1 sum.2 visit.1'),
     ('sequence', 'at.0 fold.2 folds.2 past.0 picked.0 row_folds.1 shrunk.1 table.0 tables.2 after.1 folding.1 goes.1 side.0 side.1'),
-    ('value', 'filled.0 flat.0 fold.1 folds.1 on_left.1 on_right_of.1 by.left.1 by.right.1 send.1 with.1 with.2 loop.1 loops.1 row_loops.1 by_rows.2 does.1 does.2'))]
+    ('value', 'filled.0 flat.0 fold.1 folds.1 on_left.1 on_right_of.1 by.left.1 by.right.1 send.1 with.1 with.2 loop.1 loops.1 row_loops.1 by_rows.2 does.1 does.2 takes.1 takes.2'))]
 ARRAY = {('ever', 1): 'array'}
 ROWS = {('fold', 2): 'rows'}
 OTHER = {                                                  # the laws where a place holds something else

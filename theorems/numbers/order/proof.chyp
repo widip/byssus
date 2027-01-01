@@ -1,0 +1,313 @@
+import numbers.order.given
+import core.operations.says
+import logic.when.says
+import core.functions.says
+import core.recursion.says
+import core.maps.says
+import algebra.folds.says
+
+# A marked copy: it is copy, and it is copy with its ends swapped. One step to marked copies and one from them put the copies of all wires in another order.
+
+def copy.turned = copy ; sw
+rewrite copy.turned_is : copy.turned
+  = copy ; sw by copy.turned_def
+  = copy by copy_comm
+
+def copy.crossed = copy ; sw
+rewrite copy.crossed_is : copy.crossed
+  = copy ; sw by copy.crossed_def
+  = copy by copy_comm
+
+rewrite dup.as.number : as.number ; copy
+  = copy ; as.number * as.number by simp(+nodefs, +nobound, as.number_def, dup.fold, dup.lengths, dup.none, dup.next, dup.flat)
+
+rewrite drop.as.number : as.number ; del
+  = del by simp(+nodefs, +nobound, as.number_def, drop.fold, drop.lengths, drop.none, drop.next, drop.flat)
+
+# as.number(none) = none
+rewrite as_number_none : none ; as.number
+  = none by simp(+nodefs, +nobound, as.number_def, fold_none, drop.lengths, drop.next, drop.flat, drop.none)
+
+# plus(x, next(none)) = next(x)
+rewrite next_when.1 : id * none ; id * next ; plus
+  = next by simp(+nodefs, +nobound, plus_next, plus_none)
+
+# as.number(next(x)) = next(as.number(x))
+rewrite as_number_next : next ; as.number
+  = lengths * (none ; next) * as.number ; sw[0, 2, 1] ; with by simp(+nodefs, +nobound, as.number_def, copy_del_r, fold_next, at_flat, dup.lengths, dup.flat, dup.next, dup.none)
+  = as.number ; next by simp(+nodefs, +nobound, -plus_def, next_when.1)
+
+# as.number(x) = at(folds(lengths, none, flat(next(none))), x)
+rewrite as_number_at : as.number
+  = (lengths * none * (none ; next ; flat) ; folds) * id ; at by simp(+nodefs, +nobound, as.number_def, -at_folds)
+
+# as.number(as.number(x)) = as.number(x)
+rewrite as_number_again : as.number ; as.number
+  = (lengths * none * (none ; next ; flat) ; folds) * as.number ; at by as_number_at
+  = (lengths * none * (none ; next ; flat) ; folds) * id ; at by simp(+nodefs, +nobound, at_number)
+  = as.number by -as_number_at
+
+# next(fold(lengths, x, flat(next(none)), y)) = fold(lengths, x, flat(next(none)), next(y))
+rewrite at_ones : lengths * (none ; next ; flat) * id * id ; sw[0, 2, 1, 3] ; fold ; next
+  = sw ; lengths * (none ; next ; flat) * next * id ; sw[0, 3, 1, 2] ; fold by simp(+nodefs, +nobound, -plus_def, copy_del_r, fold_next, at_flat, dup.lengths, dup.flat, dup.next, dup.none, next_when.1)
+
+rewrite dup.reached : reached ; copy
+  = copy * copy ; id * sw * id ; reached * reached by simp(+nodefs, +nobound, reached_def, dup.fails, dup.loop, dup.meeting, dup.as.number)
+
+rewrite drop.reached : reached ; del
+  = del * del by simp(+nodefs, +nobound, reached_def, drop.fails, drop.loop, drop.meeting, drop.as.number)
+
+rewrite dup.resting : resting ; copy
+  = resting * resting by simp(+nodefs, +nobound, resting_def, dup.flat, dup.folding, dup.full, dup.lengths, dup.unit)
+
+rewrite drop.resting : resting ; del
+  = id0 by simp(+nodefs, +nobound, resting_def, drop.flat, drop.folding, drop.full, drop.lengths, drop.unit)
+
+# reached(x, none) = fails
+rewrite reached_none : id * none ; reached
+  = fails * del by simp(+nodefs, +nobound, reached_def, loop_none, drop.meeting, drop.as.number)
+
+# reached(x, next(y)) = when(as.number(x), as.number(y), holds, reached(x, y))
+rewrite reached_next : id * next ; reached
+  = holds * fails * copy * copy.turned ; id * sw * id * sw ; id * as.number * id * as.number * as.number * id ; id * id * id * meeting * id * id ; sw * sw[2, 1, 0] * id ; id * id * id * loop ; id * sw * id ; when by simp(+nodefs, +nobound, reached_def, copy.turned_is, loop_next, at_meeting, as_number_again, dup.meeting, dup.as.number, copy_assoc)
+  = copy * copy ; sw[0, 2, 1, 3] ; as.number * as.number * holds * reached ; when by simp(+nodefs, +nobound, copy.turned_def, reached_def, copy_assoc)
+
+# reached(as.number(x), y) = reached(x, y)
+rewrite reached_first : as.number * id ; reached
+  = reached by simp(+nodefs, +nobound, reached_def, as_number_again)
+
+# reached(x, as.number(y)) = reached(x, y)
+rewrite reached_last : id * as.number ; reached
+  = reached by simp(+nodefs, +nobound, reached_def, -at_loops, at_number)
+
+# does(resting, x, y) = x
+rewrite at_resting : resting * id * id ; does
+  = resting * lengths * id * copy ; id * copy * id * id * id ; id * id * sw * id * id ; id * full * id * unit * id * id ; id * id * id * flat * id * id ; id * fold * id ; does by simp(+nodefs, +nobound, copy_del_l, fold_units, drop.lengths)
+  = lengths * id * next ; copy * id * id ; id * sw * id ; full * id * unit * id ; id * id * flat * id ; fold by simp(+nodefs, +nobound, resting_def, unit_full, does_folding, fold_next, dup.flat, dup.full, dup.lengths, dup.unit)
+  = id * del by simp(+nodefs, +nobound, fold_units, drop.next, drop.lengths)
+
+# when(x, y, holds, holds) = holds
+rewrite meets.1 : id * holds * id * holds ; id * sw * id ; when
+  = id * id * holds ; id * id * copy ; when by simp(+nodefs, +nobound, dup.holds)
+  = holds * del * del by when_both
+
+# reached(x, next(x)) = holds
+rewrite meets : copy ; id * next ; reached
+  = copy * holds ; as.number * copy.turned * id ; id * id * copy * id ; id * sw[1, 3, 0, 2] ; id * as.number * id * reached ; when by simp(+nodefs, +nobound, copy.turned_is, reached_next, copy_assoc)
+  = copy.crossed * holds ; id * sw ; copy.crossed * id * id ; id * sw[1, 2, 0] ; copy * id * reached ; as.number * as.number * id * id ; when by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = (copy ; id * (copy ; id * copy)) ; holds * reached * as.number * as.number ; sw[2, 3, 0, 1] ; when by simp(+nodefs, +nobound, copy.crossed_def, copy_assoc)
+  = (copy ; id * copy) ; holds * reached * as.number ; id * id * copy ; sw[2, 3, 0, 1] ; when by simp(+nodefs, +nobound, -dup.as.number)
+  = holds * del by simp(+nodefs, +nobound, copy_del_l, when_same, drop.reached, drop.as.number)
+
+# reached(x, when(y, z, w, v)) = when(y, z, reached(x, w), reached(x, v))
+rewrite reached_when : id * when ; reached
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * reached * reached ; when by simp(+nodefs, +nobound, reached_def, loop_when_3, dup.fails, dup.meeting, dup.as.number)
+
+# reached(x, when(next(x), none, next(x), y)) = when(next(x), none, holds, reached(x, y))
+rewrite apart.1 : none * copy * id ; sw * id * id ; id * id * copy * id ; id * id * next * next * id ; id * sw * id * id ; id * when ; reached
+  = none * copy * id ; id * id * copy.turned * id ; id * id * sw * id ; id * id * copy * reached ; id * sw * id * id ; id * next * id * next * id ; sw * id * id * id ; id * id * reached * id ; when by simp(+nodefs, +nobound, copy.turned_is, reached_when, copy_assoc)
+  = none * copy * id ; id * copy * reached ; id * copy.crossed * next * id ; sw[2, 0, 1] * id * id ; next * id * reached * id ; when by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = none * copy * id ; sw * id * id ; next * id * copy * id ; id * id * copy * reached ; id * id * id * next * id ; id * id * reached * id ; when by simp(+nodefs, +nobound, copy.crossed_def, copy_assoc)
+  = none * copy * holds * id ; sw * sw * id ; next * id * id * reached ; when by simp(+nodefs, +nobound, copy_del_l, meets)
+
+# reached(x, when(next(x), none, none, y)) = when(next(x), none, fails, reached(x, y))
+rewrite apart.2 : none * copy * none * id ; sw * id * id * id ; id * id * next * id * id ; id * sw * id * id ; id * when ; reached
+  = none * fails * copy.turned * id ; id * sw[2, 0, 1] * id ; id * next * id * reached ; sw * id * id ; when by simp(+nodefs, +nobound, copy_del_l, copy.turned_is, reached_when, reached_none, copy_assoc)
+  = none * copy * fails * id ; sw * sw * id ; next * id * id * reached ; when by simp(+nodefs, +nobound, copy.turned_def)
+
+# when(next(x), none, holds, reached(x, y)) = when(next(x), none, fails, reached(x, y))
+rewrite next_apart : none * copy * holds * id ; sw * sw * id ; next * id * id * reached ; when
+  = none * copy * id ; sw * id * id ; id * id * next * id ; id * id * copy * id ; id * sw * id * id ; id * when ; reached by simp(+nodefs, +nobound, apart.1, dup.next)
+  = none * copy * fails * id ; sw * sw * id ; next * id * id * reached ; when by simp(+nodefs, +nobound, when_use, apart.2, dup.none)
+
+# when(next(x), none, holds, fails) = fails
+rewrite next_fails : next * none * holds * fails ; when
+  = none * holds * copy * none ; id * sw * id * id ; id * next * id * reached ; sw * id * id ; when by simp(+nodefs, +nobound, copy_del_r, reached_none)
+  = none * copy * none * none ; sw * id * id * id ; id * id * next * id * id ; id * sw * sw ; id * when ; reached by simp(+nodefs, +nobound, next_apart, apart.2)
+  = none * none * copy * none ; id * sw * id * id ; id * id * id * next * id ; sw * sw * id ; id * when ; reached by when_turn
+  = none * copy * none ; id * id * next * copy ; sw * id * id * id ; id * when ; reached by simp(+nodefs, +nobound, dup.none)
+  = fails * del by simp(+nodefs, +nobound, copy_del_r, reached_none, when_both, drop.next, drop.none)
+
+# pick(fails, x, y) = y
+rewrite never.1 : fails * id * id ; pick
+  = del * id by simp(+nodefs, +nobound, pick_def, choice_fails)
+
+# when(next(x), none, y, z) = z
+rewrite never : next * none * id * id ; when
+  = next * none * yes * fails * copy * copy ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * pick * pick ; when by simp(+nodefs, +nobound, copy_del_l, copy_del_r, never.1, pick_yes)
+  = next * none * holds * fails * id * id ; when * id * id ; pick by simp(+nodefs, +nobound, pick_def, yes_def, choice_when_1)
+  = del * del * id by simp(+nodefs, +nobound, never.1, next_fails)
+
+# next(when(x, y, z, w)) = when(x, y, next(z), next(w))
+rewrite next_when : when ; next
+  = when * none ; id * next ; plus by -next_when.1
+  = id * id * none * none * id * id ; id * id * id * sw * id ; id * id * next * id * next * id ; id * id * sw * sw ; id * id * plus * plus ; when by simp(+nodefs, +nobound, plus_def, with_when_first, dup.next, dup.none, dup.lengths)
+  = id * id * next * next ; when by simp(+nodefs, +nobound, next_when.1)
+
+# when(x, y, next(x), next(y)) = next(y)
+rewrite next_last : copy * copy ; id * sw * id ; id * id * next * next ; when
+  = copy * copy ; id * sw * id ; same * id * id ; pick ; next by simp(+nodefs, +nobound, next_when, pick_same)
+  = del * next by simp(+nodefs, +nobound, same_def, pick_def, alike_use)
+
+# when(next(as.number(x)), next(as.number(y)), as.number(x), as.number(y)) = as.number(y)
+rewrite back.1 : as.number * as.number ; copy * copy ; sw[0, 2, 1, 3] ; next * next * id * id ; when
+  = copy.turned * copy.turned ; id * sw * id ; as.number * as.number * as.number * as.number ; next * next * id * id ; when by simp(+nodefs, +nobound, copy.turned_is, dup.as.number, copy_assoc)
+  = as.number * as.number ; next * next ; copy * copy ; sw[0, 2, 1, 3] ; before * before * id * id ; sw[2, 3, 0, 1] ; when by simp(+nodefs, +nobound, copy.turned_def, before_next, dup.as.number, dup.next, copy_assoc)
+  = as.number * as.number ; copy.turned * copy.turned ; sw * sw ; next * next * next * next ; id * before * id * before ; id * sw * id ; when by simp(+nodefs, +nobound, copy.turned_is, dup.next, copy_assoc)
+  = as.number * as.number ; next * next ; copy * copy ; sw[0, 2, 1, 3] ; when ; before by simp(+nodefs, +nobound, copy.turned_def, before_when, dup.next, copy_assoc)
+  = del * as.number by simp(+nodefs, +nobound, when_def, before_next, alike_use, drop.as.number, drop.next)
+
+# when(x, y, x, y) = y
+rewrite when_last : copy * copy ; sw[0, 2, 1, 3] ; when
+  = del * id by simp(+nodefs, +nobound, when_def, alike_use)
+
+# when(x, y, v, when(z, w, v, a)) = when(z, w, v, when(x, y, v, a))
+rewrite when_swap : id * id * id * id * copy * id ; sw[2, 3, 4, 6, 0, 1, 5] ; when * id * id * id ; sw[1, 2, 3, 0] ; when
+  = id * id * id * id * copy.turned * id ; id * id * sw[3, 0, 1, 2] * id ; id * id * id * when ; when by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = id * id * copy * copy * copy * id ; sw[2, 4, 6, 3, 5, 7, 8, 0, 1] ; ((id * id * copy ; when)) * when * id * id ; sw[2, 3, 0, 1] ; when by simp(+nodefs, +nobound, copy.turned_def, copy_del_l, when_both, copy_assoc)
+  = id * id * id * id * (copy ; id * copy) * id ; ((id * id * id * sw * id * id * id ; id * id * copy * id * copy * id * id * id ; id * id * id * sw[2, 1, 4, 0, 3] * id * id ; id * id * when * when ; when)) by simp(+nodefs, +nobound, copy_assoc)
+  = id * id * id * id * (copy ; id * copy) * id ; ((sw[2, 3, 0, 1] * id * sw * id ; id * id * copy * copy * id * id * id * id ; id * id * id * sw[1, 3, 4, 0, 2] * id * id ; id * id * when * when ; when)) by when_when
+  = id * sw[1, 2, 0] * id * id ; copy * id * id * copy * copy * id ; id * sw[1, 2, 3, 0] * sw * id * id ; id * id * id * id * id * id * id * copy.turned * id ; sw[1, 2, 0] * id * sw[1, 4, 0, 2, 3] * id ; id * id * when * when ; when by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy * id * id * copy * id ; sw[0, 2, 6, 1, 3, 7, 8, 4, 5] ; ((id * id * copy ; when)) * when * id * id ; sw[2, 3, 0, 1] ; when by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = sw[2, 3, 0, 1] * id * id ; id * id * id * id * copy.turned * id ; id * id * sw[2, 0, 1] * id * id ; id * id * id * when ; when by simp(+nodefs, +nobound, copy_del_l, copy.turned_is, when_both, copy_assoc)
+  = id * id * id * id * copy * id ; sw[0, 1, 4, 6, 2, 3, 5] ; when * id * id * id ; sw[1, 2, 3, 0] ; when by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+
+# when(when(x, y, z, w), z, v, a) = when(x, y, v, when(w, z, v, a))
+rewrite asked : id * id * copy * id * id * id ; sw[0, 1, 2, 4, 3, 5, 6] ; when * id * id * id ; when
+  = id * id * (copy ; id * copy) * id * copy * copy ; sw[2, 3, 6, 8, 5, 4, 7, 9, 0, 1] ; when * when * id * id ; sw[2, 3, 0, 1] ; when by simp(+nodefs, +nobound, when_asked_one)
+  = id * id * copy * id * copy * copy ; sw[2, 5, 7, 4, 3, 6, 8, 0, 1] ; ((copy * id * id ; when)) * when * id * id ; sw[2, 3, 0, 1] ; when by simp(+nodefs, +nobound, copy_assoc)
+  = id * id * sw * id * id ; id * id * id * id * copy.turned * id ; id * id * sw[2, 0, 1] * id * id ; id * id * id * when ; when by simp(+nodefs, +nobound, copy_del_l, copy.turned_is, when_same, copy_assoc)
+  = id * id * id * id * copy * id ; sw[3, 2, 4, 6, 0, 1, 5] ; when * id * id * id ; sw[1, 2, 3, 0] ; when by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+
+# when(as.number(y), as.number(x), next(as.number(y)), next(as.number(x))) = next(as.number(x))
+rewrite back.7 : as.number * as.number ; copy * copy ; sw[0, 2, 1, 3] ; next * next * id * id ; sw[3, 2, 1, 0] ; when
+  = as.number * as.number ; copy.turned * copy.turned ; sw[1, 3, 0, 2] ; id * id * next * next ; sw * sw ; when by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = as.number * as.number ; sw ; (copy * copy ; id * sw * id ; id * id * next * next ; when) by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = as.number * as.number ; sw ; del * next by next_last
+  = as.number * del ; next by simp(+nodefs, +nobound, drop.as.number)
+
+# when(as.number(y), as.number(x), z, w) = when(next(as.number(x)), next(as.number(y)), z, when(as.number(y), as.number(x), z, w))
+rewrite next_same.1 : as.number * as.number * id * id ; sw[1, 0, 2, 3] ; when
+  = copy * id * id * id ; sw[0, 2, 1, 3, 4] ; ((as.number * as.number ; copy * copy ; sw[0, 2, 1, 3] ; next * next * id * id ; when)) * as.number * id * id ; when by simp(+nodefs, +nobound, copy_del_l, back.1)
+  = as.number * as.number * id * id ; copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; next * next * id * id * id * id ; ((id * id * copy * id * id * id ; sw[0, 1, 2, 4, 3, 5, 6] ; when * id * id * id ; when)) by simp(+nodefs, +nobound, dup.as.number, copy_assoc)
+  = as.number * as.number * id * id ; copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; next * next * id * id * id * id ; ((id * id * id * id * copy * id ; sw[3, 2, 4, 6, 0, 1, 5] ; when * id * id * id ; sw[1, 2, 3, 0] ; when)) by simp(+nodefs, +nobound, asked)
+  = as.number * as.number * id * id ; copy * copy * copy * id ; sw[0, 2, 3, 1, 4, 6, 5] ; next * next * when * id ; sw[0, 1, 3, 2] ; when by simp(+nodefs, +nobound, dup.as.number)
+
+# when(next(as.number(x)), next(as.number(y)), z, w) = when(as.number(y), as.number(x), z, when(next(as.number(x)), next(as.number(y)), z, w))
+rewrite next_same.2 : as.number * as.number * id * id ; next * next * id * id ; when
+  = id * copy * id * id ; ((as.number * as.number ; copy * copy ; sw[0, 2, 1, 3] ; next * next * id * id ; sw[3, 2, 1, 0] ; when)) * (as.number ; next) * id * id ; when by simp(+nodefs, +nobound, copy_del_l, back.7)
+  = copy * copy * id * id ; sw * id * id * id * id ; as.number * as.number * as.number * copy.turned * id * id ; id * sw[2, 0, 1] * id * id * id ; id * as.number * next * next * as.number * id * id ; sw * sw * id * id * id ; when * next * id * id ; when by simp(+nodefs, +nobound, copy.turned_is, dup.as.number, copy_assoc)
+  = as.number * as.number * id * id ; copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; next * next * id * id * id * id ; sw[3, 2, 1, 0, 4, 5] ; ((id * id * copy * id * id * id ; sw[0, 1, 2, 4, 3, 5, 6] ; when * id * id * id ; when)) by simp(+nodefs, +nobound, copy.turned_def, dup.as.number, dup.next, copy_assoc)
+  = as.number * as.number * id * id ; copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; next * next * id * id * id * id ; sw[3, 2, 1, 0, 4, 5] ; ((id * id * id * id * copy * id ; sw[3, 2, 4, 6, 0, 1, 5] ; when * id * id * id ; sw[1, 2, 3, 0] ; when)) by simp(+nodefs, +nobound, asked)
+  = as.number * as.number * id * id ; copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; next * next * id * id * id * id ; id * id * id * id * copy * id ; sw[0, 1, 4, 6, 2, 3, 5] ; when * id * id * id ; sw[2, 1, 3, 0] ; when by simp(+nodefs, +nobound, dup.as.number)
+
+# when(next(as.number(x)), next(as.number(y)), z, w) = when(as.number(x), as.number(y), z, w)
+rewrite next_same : as.number * as.number * id * id ; next * next * id * id ; when
+  = as.number * as.number * id * id ; copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; next * next * id * id * id * id ; id * id * id * id * copy * id ; sw[0, 1, 4, 6, 2, 3, 5] ; when * id * id * id ; sw[2, 1, 3, 0] ; when by simp(+nodefs, +nobound, next_same.2)
+  = as.number * as.number * id * id ; copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; next * next * id * id * id * id ; sw[0, 1, 3, 2, 4, 5] ; ((id * id * id * id * copy * id ; sw[0, 1, 4, 6, 2, 3, 5] ; when * id * id * id ; sw[1, 2, 3, 0] ; when)) by simp(+nodefs, +nobound, dup.as.number)
+  = as.number * as.number * id * id ; copy * copy * id * id ; sw[0, 2, 1, 3, 4, 5] ; next * next * id * id * id * id ; sw[0, 1, 3, 2, 4, 5] ; ((id * id * id * id * copy * id ; sw[2, 3, 4, 6, 0, 1, 5] ; when * id * id * id ; sw[1, 2, 3, 0] ; when)) by -when_swap
+  = as.number * as.number * id * id ; copy * copy * copy * id ; sw[0, 2, 3, 1, 4, 6, 5] ; next * next * when * id ; sw[0, 1, 3, 2] ; when by simp(+nodefs, +nobound, dup.as.number)
+  = as.number * as.number * id * id ; sw * id * id ; when by simp(+nodefs, +nobound, -next_same.1)
+  = as.number * as.number * id * id ; when by when_turn
+
+# as.number(next(as.number(x))) = next(as.number(x))
+rewrite as_number_there : as.number ; next ; as.number
+  = as.number ; next by simp(+nodefs, +nobound, as_number_next, as_number_again)
+
+# at(later(loops(meeting(as.number(next(x))), fails)), y) = reached(next(x), next(y))
+rewrite shifted : next * fails * id ; as.number * id * id ; meeting * id * id ; loops * id ; later * id ; at
+  = next * next ; reached by simp(+nodefs, +nobound, reached_def, at_later, at_loops)
+
+# reached(next(x), next(none)) = fails
+rewrite shift_start : next * none ; id * next ; reached
+  = copy ; next * next * (none ; as.number) * none * holds ; sw[0, 1, 3, 2, 4] ; as.number * reached * id * id ; sw[0, 2, 3, 1] ; when by simp(+nodefs, +nobound, reached_next, dup.next, dup.none)
+  = (as.number ; next) * none * holds * fails ; when by simp(+nodefs, +nobound, copy_del_r, as_number_none, as_number_next, reached_none, drop.next)
+  = fails * del by simp(+nodefs, +nobound, never, drop.holds, drop.as.number)
+
+# goes(meeting(as.number(x)), later(loops(meeting(as.number(next(x))), fails)), y) = holds
+rewrite shift_goes : copy * id ; ((as.number ; meeting)) * ((next ; as.number ; meeting)) * fails * id ; sw[1, 2, 0, 3] ; (loops ; later) * id * id ; sw[1, 0, 2] ; goes
+  = copy.turned * holds * copy ; id * id * sw * id ; as.number * copy * next * id * copy ; sw * sw[1, 2, 0] * sw ; next * id * next * id * next * as.number * next ; id * sw * id * sw * id ; reached * id * id * id * reached ; id * id * sw * id ; id * when ; alike by simp(+nodefs, +nobound, same_def, copy.turned_is, goes_open, shifted, at_meeting, as_number_again, dup.loops, dup.later, dup.fails, dup.as.number, dup.meeting, dup.next, copy_assoc)
+  = (copy ; id * copy) * (copy ; id * copy) ; sw[0, 3, 1, 4, 2, 5] ; next * (next ; next) * next * next * as.number * as.number * holds ; reached * reached * id * id * id ; sw[2, 3, 4, 1, 0] ; when * id ; sw ; alike by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = copy * holds * holds * holds * holds * copy ; copy * as.number * id * id * id * id * copy * as.number ; id * sw[2, 1, 3, 4, 0] * id * id * id * id ; copy * id * id * id * id * next * id * copy * id * id ; id * sw * id * sw * sw[2, 1, 0] * sw * id ; copy.turned * id * as.number * id * id * id * copy.turned * id * reached * as.number * id ; id * id * id * sw[4, 2, 1, 0, 3] * id * id * id * id * id ; as.number * copy * id * as.number * id * id * next * id * copy * id * id * id * id ; id * id * sw[2, 1, 3, 0] * sw[3, 0, 4, 2, 1] * sw[2, 0, 1] * id ; next * as.number * next * id * id * next * as.number * id * id * id * when * id ; id * id * id * sw * sw * sw * sw[2, 0, 1] ; id * next * id * id * id * id * reached * when ; id * sw[1, 2, 0] * sw * id * id ; id * id * id * when * id ; when * id ; alike by simp(+nodefs, +nobound, copy.turned_is, reached_next, as_number_next, dup.next, copy_assoc)
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * (copy ; id * copy)) ; sw[0, 4, 1, 5, 2, 6, 3, 7] ; next * next * (as.number ; next) * (as.number ; next) * holds * next * next * as.number * as.number * holds ; sw[0, 1, 5, 6, 2, 3, 4, 7, 8, 9] ; reached * reached * id * id * id * id * id * id ; sw[2, 3, 4, 0, 5, 6, 7, 1] ; when * when ; alike by simp(+nodefs, +nobound, copy.turned_def, reached_next, as_number_next, dup.next, copy_assoc)
+  = (copy ; id * (copy ; id * copy)) * (copy ; id * (copy ; id * copy)) ; sw[0, 4, 1, 5, 2, 6, 3, 7] ; next * next * as.number * as.number * holds * next * next * as.number * as.number * holds ; sw[0, 1, 5, 6, 2, 3, 4, 7, 8, 9] ; reached * reached * id * id * id * id * id * id ; sw[2, 3, 4, 0, 5, 6, 7, 1] ; when * when ; alike by simp(+nodefs, +nobound, next_same)
+  = holds * copy * holds * copy ; id * id * id * sw * id ; id * copy * as.number * copy * id * as.number ; id * next * copy.turned * id * next * copy.turned * id * id ; sw[2, 0, 6, 1, 5, 4, 3] * sw[1, 2, 0] ; as.number * id * as.number * reached * id * next * id * id * next ; id * sw * id * id * sw[2, 1, 0] * id ; when * id * id * id * reached ; id * when ; alike by simp(+nodefs, +nobound, copy.turned_is, copy_assoc)
+  = copy * copy ; sw[0, 2, 1, 3] ; next * next * as.number * as.number * holds ; reached * id * id * id ; sw[1, 2, 3, 0] ; (when ; copy ; alike) by simp(+nodefs, +nobound, copy.turned_def, dup.reached, dup.when, dup.holds, dup.next, dup.as.number, copy_assoc)
+  = holds * del * del by simp(+nodefs, +nobound, copy_del_l, alike_same, drop.when, drop.reached, drop.holds, drop.next, drop.as.number)
+
+# later(loops(meeting(as.number(next(x))), fails)) = loops(meeting(as.number(x)), fails)
+rewrite shift_all : (next ; as.number ; meeting * fails ; loops ; later)
+  = copy ; ((as.number ; meeting)) * ((next ; as.number ; meeting * fails ; loops ; later)) ; ((copy * none * copy ; id * sw[2, 0, 1] * id ; id * id * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * breaks * id * id * copy ; id * id * id * id * sw * id ; goes * id * at * id ; id * loops * id ; pick)) by simp(+nodefs, +nobound, copy_del_l, loop_only, drop.meeting, drop.as.number)
+  = none * fails * fails * fails * copy * fails ; id * id * id * id * id * sw ; id * id * id * id * as.number * id * copy.turned ; id * id * id * id * meeting * id * copy * copy.turned ; id * id * id * id * id * sw[2, 0, 1] * id * id ; id * id * id * id * id * next * id * copy.turned * copy.turned * next ; id * id * id * sw * id * sw * id * id * id * id ; id * id * id * id * id * as.number * as.number * id * as.number * next * next * as.number ; id * id * sw * sw[1, 2, 0] * sw[2, 1, 0] * id * id ; id * id * id * id * meeting * meeting * id * as.number * meeting * id * as.number * meeting ; id * sw[1, 3, 0, 4, 2] * sw * sw[2, 0, 3, 1] ; id * id * loops * id * id * meeting * id * meeting * id * loops ; sw[1, 2, 0] * id * sw * sw * id * id ; id * later * id * id * loops * loops * id * later ; id * id * sw[1, 2, 0] * id * id * id ; id * id * id * later * id * later * id * id ; id * id * id * id * sw * id * id ; id * id * breaks * at * id * id ; id * id * id * sw * id ; goes * loops * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.meeting, dup.as.number, dup.next, dup.fails, dup.loops, dup.later, copy_assoc)
+  = copy * fails * none * fails * fails * fails ; copy.crossed * next * id * id * id * id * id ; id * sw * id * id * id * id * id ; copy.crossed * as.number * as.number * id * id * id * id * id ; id * sw[1, 2, 0] * id * id * id * id * id ; copy.crossed * meeting * meeting * as.number * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * id * id * id ; copy.crossed * next * loops * id * meeting * id * id * id * id ; id * sw[1, 2, 0] * id * id * sw * id * id ; copy.crossed * as.number * later * next * id * id * id * id * id * id ; id * sw[2, 1, 4, 3, 5, 0] * id * id * id * id ; as.number * id * meeting * id * as.number * id * next * id * id * id * id ; id * id * sw * sw[3, 1, 0, 2] * sw * id ; meeting * id * id * loops * id * meeting * as.number * id * id * id ; id * id * id * id * id * id * sw * id * id ; id * id * id * later * id * loops * meeting * id * id ; id * id * id * id * id * id * sw * id ; id * id * breaks * id * later * id * loops ; goes * id * at * later ; id * loops * id ; pick by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
+  = (copy ; id * copy) ; ((as.number ; meeting)) * ((next ; as.number ; meeting * fails ; loops ; later)) * none * id ; copy * (copy ; id * copy) * id * id ; sw[0, 2, 3, 5, 1, 4, 6] ; breaks * at * id * id * id ; sw[4, 0, 2, 1, 3] ; ((copy * id ; ((as.number ; meeting)) * ((next ; as.number ; meeting)) * fails * id ; sw[1, 2, 0, 3] ; (loops ; later) * id * id ; sw[1, 0, 2] ; goes)) * loops * id ; pick by simp(+nodefs, +nobound, copy.crossed_def, dup.meeting, dup.as.number, dup.next, dup.fails, dup.loops, dup.later, copy_assoc)
+  = copy ; ((as.number ; meeting)) * ((next * (none ; next) ; reached)) ; loops by simp(+nodefs, +nobound, -yes_def, reached_def, copy_del_l, copy_del_r, shift_goes, pick_yes, at_later, at_loops, drop.meeting, drop.as.number, drop.next, drop.fails, drop.loops, drop.later, drop.breaks, dup.meeting, dup.as.number, dup.next, dup.fails, dup.loops, dup.later, copy_assoc)
+  = as.number * fails ; meeting * id ; loops by simp(+nodefs, +nobound, copy_del_r, shift_start)
+
+# reached(next(x), next(y)) = reached(x, y)
+rewrite reached_both : next * next ; reached
+  = (next ; as.number ; meeting * fails ; loops ; later) * id ; at by simp(+nodefs, +nobound, shifted)
+  = as.number * fails * id ; meeting * id * id ; loops * id ; at by simp(+nodefs, +nobound, shift_all)
+  = reached by simp(+nodefs, +nobound, reached_def, at_loops)
+
+# goes(resting, met.self, x) = holds
+rewrite self_goes : resting * met.self * id ; goes
+  = copy ; copy * id ; id * copy.turned * id ; reached * reached ; alike by simp(+nodefs, +nobound, goes_def, copy_del_r, copy.turned_is, at_met_self, reached_both, at_resting, dup.met.self, dup.next, copy_assoc)
+  = copy ; reached ; copy ; alike by simp(+nodefs, +nobound, copy.turned_def, dup.reached, copy_assoc)
+  = holds * del by simp(+nodefs, +nobound, copy_del_l, alike_same, drop.reached)
+
+# met.self = loops(resting, fails)
+rewrite self_all : met.self
+  = resting * met.self * none ; copy * copy * id ; id * sw * id * id ; id * id * copy * copy * id ; id * id * id * sw * id * id ; id * id * breaks * id * copy * id ; id * id * id * id * id * sw ; goes * id * at * id ; id * loops * id ; pick by simp(+nodefs, +nobound, drop.resting, loop_only)
+  = yes * resting * met.self * none * met.self ; id * id * at * id ; id * loops * id ; pick by simp(+nodefs, +nobound, yes_def, drop.resting, dup.resting, self_goes, drop.breaks, drop.met.self, dup.met.self)
+  = resting * fails ; loops by simp(+nodefs, +nobound, pick_yes, at_met_self, reached_none, drop.met.self, drop.none, dup.none)
+
+# goes(resting, flat(x), y) = holds
+rewrite flat_goes : resting * flat * id ; goes
+  = holds * del * del by simp(+nodefs, +nobound, goes_def, copy_del_l, copy_del_r, at_flat, at_resting, alike_same, drop.next, dup.flat)
+
+# loops(resting, x) = flat(x)
+rewrite flat_all : resting * id ; loops
+  = resting * yes * copy * none ; id * sw * sw ; id * flat * id * id * flat ; id * sw * id * id ; id * id * at * id ; sw * id * id ; id * loops * id ; pick by simp(+nodefs, +nobound, copy_del_r, at_flat, pick_yes, drop.flat, drop.none)
+  = resting * flat * none ; copy * copy * id ; id * sw * id * id ; id * id * copy * copy * id ; id * id * id * sw * id * id ; id * id * breaks * id * copy * id ; id * id * id * id * id * sw ; goes * id * at * id ; id * loops * id ; pick by simp(+nodefs, +nobound, yes_def, copy_del_l, drop.resting, flat_goes, dup.resting, drop.breaks, drop.flat, dup.flat)
+  = flat by simp(+nodefs, +nobound, drop.resting, loop_only)
+
+# reached(x, x) = fails
+rewrite reached_self : copy ; reached
+  = met.self * id ; at by -at_met_self
+  = fails * del by simp(+nodefs, +nobound, self_all, flat_all, at_flat)
+
+# at(past(folds(lengths, none, flat(next(none))), x), y) = as.number(plus(x, y))
+rewrite at_counted : ((lengths * none * (none ; next ; flat) ; folds) * id ; past) * id ; at
+  = plus ; as.number by simp(+nodefs, +nobound, at_past, -as_number_at)
+
+# does(folding(lengths, flat(next(none))), x, y) = next(x)
+rewrite counted_does : (lengths * (none ; next ; flat) ; folding) * id * id ; does
+  = id * del ; (lengths * id * (none ; next) ; with) by simp(+nodefs, +nobound, does_folding, at_flat)
+  = id * del ; next by simp(+nodefs, +nobound, -plus_def, next_when.1)
+
+# goes(folding(lengths, flat(next(none))), past(folds(lengths, none, flat(next(none))), x), y) = holds
+rewrite counted_goes : ((lengths * (none ; next ; flat) ; folding)) * (((lengths * none * (none ; next ; flat) ; folds) * id ; past)) * id ; goes
+  = lengths * none * none * none * lengths * none * copy.turned * none * lengths * copy ; id * id * id * id * id * id * id * sw * id * id * id ; id * id * next * next * id * id * id * next * id * id * next * copy ; sw * id * sw * sw * id * sw * id * id * id ; id * id * flat * id * flat * id * id * flat * id * id * id * id * id ; sw[3, 0, 2, 1] * id * id * sw[2, 0, 1] * sw * id * id ; folds * folding * id * folds * id * id * id * id ; id * sw * sw * id * id * id ; past * id * id * past * id * id ; id * sw * id * id * id ; at * id * at * id ; id * does ; alike by simp(+nodefs, +nobound, same_def, copy.turned_is, goes_open, dup.past, dup.folds, dup.lengths, dup.none, dup.next, dup.flat, copy_assoc)
+  = copy * (copy ; id * copy) ; sw[2, 0, 3, 1, 4] ; next * (((lengths * none * (none ; next ; flat) ; folds) * id ; past) * id ; at) * ((lengths * (none ; next ; flat) ; folding)) * id * id ; sw[3, 0, 2, 1, 4] ; (((lengths * none * (none ; next ; flat) ; folds) * id ; past) * id ; at) * does ; alike by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = copy.turned * copy ; sw[1, 2, 0] * id ; plus * plus ; as.number * as.number ; next * next ; alike by simp(+nodefs, +nobound, copy_del_r, at_counted, copy.turned_is, counted_does, plus_next, as_number_next, copy_assoc)
+  = copy * copy ; sw[0, 2, 1, 3] ; (plus ; as.number ; next) * (plus ; as.number ; next) ; alike by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
+  = (plus ; as.number ; next) ; (copy ; alike) by simp(+nodefs, +nobound, dup.plus, dup.as.number, dup.next)
+  = holds * del * del by simp(+nodefs, +nobound, alike_same, drop.plus, drop.as.number, drop.next)
+
+# past(folds(lengths, none, flat(next(none))), x) = loops(folding(lengths, flat(next(none))), as.number(x))
+rewrite counted_all : ((lengths * none * (none ; next ; flat) ; folds) * id ; past)
+  = ((lengths * (none ; next ; flat) ; folding)) * (((lengths * none * (none ; next ; flat) ; folds) * id ; past)) ; ((copy * none * copy ; id * sw[2, 0, 1] * id ; id * id * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * breaks * id * id * copy ; id * id * id * id * sw * id ; goes * id * at * id ; id * loops * id ; pick)) by simp(+nodefs, +nobound, loop_only, drop.lengths, drop.none, drop.next, drop.flat, drop.folding)
+  = lengths * none * lengths * lengths * none * lengths * lengths * none * none * none * lengths * lengths * none * none * none * none * none * none * copy.turned * none ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * sw * sw ; id * id * id * id * id * id * id * next * id * next * id * id * id * next * next * id * next * id * next * next * copy ; id * sw * sw * id * sw[3, 1, 0, 2] * sw[4, 3, 2, 1, 0] * sw[2, 1, 0] * sw * id * id ; id * id * id * id * id * id * flat * flat * id * id * flat * flat * id * id * id * id * flat * id * flat * flat * copy * id ; sw[1, 6, 0, 3, 7, 2, 5, 10, 4, 9, 11, 15, 8, 12, 16, 20, 13, 18, 14, 17, 19] * id * id ; folding * folds * id * folding * folds * id * folds * id * folding * folds * id * id ; id * id * sw[3, 1, 2, 5, 0, 4] * sw[2, 0, 1] * id ; id * past * id * past * id * past * id * past ; id * id * id * id * sw * id * id ; id * id * breaks * at * id * id ; id * id * id * sw * id ; goes * loops * id ; pick by simp(+nodefs, +nobound, copy.turned_is, dup.past, dup.folds, dup.folding, dup.lengths, dup.none, dup.next, dup.flat, copy_assoc)
+  = copy ; ((lengths * (none ; next ; flat) ; folding)) * (((lengths * none * (none ; next ; flat) ; folds) * id ; past)) * none * id ; copy * (copy ; id * copy) * id * id ; sw[0, 2, 3, 5, 1, 4, 6] ; breaks * at * id * id * id ; sw[4, 0, 2, 1, 3] ; ((((lengths * (none ; next ; flat) ; folding)) * (((lengths * none * (none ; next ; flat) ; folds) * id ; past)) * id ; goes)) * loops * id ; pick by simp(+nodefs, +nobound, copy.turned_def, dup.past, dup.folds, dup.folding, dup.lengths, dup.none, dup.next, dup.flat, copy_assoc)
+  = ((lengths * (none ; next ; flat) ; folding)) * as.number ; loops by simp(+nodefs, +nobound, -yes_def, copy_del_l, copy_del_r, counted_goes, pick_yes, at_past, -as_number_at, plus_none, drop.breaks)
+
+# as.number(plus(as.number(x), y)) = as.number(plus(x, y))
+rewrite as_number_plus : as.number * id ; plus ; as.number
+  = as.number * id ; (((lengths * none * (none ; next ; flat) ; folds) * id ; past)) * id ; at by simp(+nodefs, +nobound, at_past, -as_number_at)
+  = (((lengths * none * (none ; next ; flat) ; folds) * id ; past)) * id ; at by simp(+nodefs, +nobound, counted_all, as_number_again)
+  = plus ; as.number by simp(+nodefs, +nobound, at_past, -as_number_at)
+
+# as.number(when(x, y, z, w)) = when(x, y, as.number(z), as.number(w))
+rewrite as_number_when : when ; as.number
+  = sw[2, 3, 0, 1] ; as.number * as.number * id * id ; sw[2, 3, 0, 1] ; when by simp(+nodefs, +nobound, as.number_def, fold_def, loop_when_3, dup.folding, dup.lengths, dup.none, dup.next, dup.flat)

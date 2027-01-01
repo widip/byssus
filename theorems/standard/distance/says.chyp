@@ -1,0 +1,33 @@
+import standard.distance.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.length.squared : length.squared ; copy = copy * copy ; sw[0, 2, 1, 3] ; length.squared * length.squared
+rule drop.length.squared : length.squared ; del = del * del
+rule dup.minus.of : minus.of ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; minus.of * minus.of
+rule drop.minus.of : minus.of ; del = del * del * del
+rule dup.kernel.drop : kernel.drop ; copy = copy * copy ; sw[0, 2, 1, 3] ; kernel.drop * kernel.drop
+rule drop.kernel.drop : kernel.drop ; del = del * del
+
+# inner.of(v, unit(vectors.of(v)), z) = z.0
+rule inner_zero : copy * id ; id * vectors.of * id ; id * unit * id ; inner.of
+  = z.0 * del * del
+
+# inner.of(v, inverse(vectors.of(v), x), z) = z.neg(inner.of(v, x, z))
+rule inner_minus : copy * id * id ; id * vectors.of * id * id ; id * inverse * id ; inner.of
+  = inner.of ; z.neg
+
+# z.re(inner.of(v, x, y)) = z.re(inner.of(v, y, x))
+rule inner_turned_re : inner.of ; z.re
+  = id * sw ; inner.of ; z.re
+
+# z.re(inner.of(v, minus.of(v, x, y), z)) = r.add(z.re(inner.of(v, x, z)), r.neg(z.re(inner.of(v, y, z))))
+rule inner_part : copy * id * id * id ; id * minus.of * id ; inner.of ; z.re
+  = copy * id * id * copy ; id * sw[1, 3, 0, 2] * id ; inner.of * inner.of ; z.re * z.re ; id * r.neg ; r.add
+
+# inner.of(family.space(f), family.at(f, a), family.at(f, a)) = family.kernel(f, unit(family.group(f)))
+rule family_same : copy * copy ; family.space * copy * id * id ; id * id * sw * id ; id * family.at * family.at ; inner.of
+  = copy * del ; id * family.group ; id * unit ; family.kernel
+
+# length.squared(family.space(f), minus.of(family.space(f), family.at(f, a), family.at(f, b))) = r.add(kernel.drop(f, with(family.group(f), inverse(family.group(f), a), b)), kernel.drop(f, with(family.group(f), inverse(family.group(f), a), b)))
+rule distance : copy * id * id ; family.space * copy * id * id ; id * family.space * copy * id * id ; id * id * id * sw * id ; id * id * family.at * family.at ; id * minus.of ; length.squared
+  = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * family.group * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * family.group * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * inverse * id * id * copy * id * id ; id * id * id * sw * id * id * id * id ; id * with * id * family.group * family.group * id * id ; kernel.drop * id * id * inverse * id ; id * id * with ; id * kernel.drop ; r.add

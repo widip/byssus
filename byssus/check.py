@@ -198,7 +198,7 @@ def ours(path: str) -> bool:
     path = os.path.abspath(path)
     if path.startswith(PRELUDE + os.sep):
         return True
-    _, found, inside = path.rpartition(f'{os.sep}{LIBRARY}{os.sep}')
+    _, found, inside = os.path.abspath(path).rpartition(f'{os.sep}{LIBRARY}{os.sep}')
     shipped = os.path.join(PRELUDE, inside)
     return bool(found) and os.path.isfile(shipped) and filecmp.cmp(path, shipped, shallow=False)
 

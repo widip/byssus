@@ -1,0 +1,186 @@
+# Finite sets, and the sum over a finite set.
+#
+# A finite set is a value that is made from the empty one by putting members in: empty.set, put.in(X, S). Two such values may have the same members and still
+# be written differently; nothing here says that they are equal, but their sums are (sum_put_turn). Every value is read as some finite set.
+#   is.in(X, S)         holds if X is a member of S, and fails if not
+#   sum.over(K, S, F)   the sum of F(X) over all members X of S, with the operation together(K). That is K itself if K is commutative and has a unit,
+#                       and some fixed operation that is so if K is not. With a product for K it is the product.
+#   of.member(F, X)     F(X). F is read as a function of members or of sets; after.fn(F, G) is first G, then F, and all.fn(X) gives X for all.
+#   image.set(S, G)     the set of all G(X) with X in S
+#   every(S, F)         is "holds" if F(X) is "holds" for every X in S. If not, pick(S, F) is a member for which it is not.
+#                       (What pick gives if there is no such member is left open: for the empty set and an F that is never "holds" nothing could be given.)
+#   one.to.one(S, G)    is "holds" if G takes different members of S to different values
+# These are mathlib's Finset.insert, Finset.sum, Finset.image, Set.InjOn (Apache 2.0), stated anew.
+#
+# What is assumed of sets: what the four boxes do at empty.set and put.in, what pick gives, and induction: if a claim holds for empty.set but not for some
+# set, then there are a set last.set for which it holds and a member last.element with which it stops to hold. The names ending in .fn, tells, tells.all,
+# misses and given.that are functions written down; their laws, at_..., only say what they give.
+#
+# The functions are written down with the boxes here, and read only by of.member. None of these boxes reads what it is given (X in of.member(F, X)) as a function
+# again. This must stay so: a function D with of.member(D, X) = of.member(X, X) for every X, followed by one that changes every value, gives two equal values that are not
+# (the diagonal of Cantor; it was found in algebra/sums). So three laws must not be added:
+# - that after.fn is an operation of core/operations, as in core/functions: then an operation place by place could put X after X;
+# - with.fn(K, F, G) or sum.fn(K, F) with K itself in place of together(K), for the same reason;
+# - that a set is the function is.in. If functions with the same values are the same, the set of all numbers would be a value, and "S is finite" a claim
+#   that induction proves for it.
+#
+# Conditions: when(C, holds, X, Y) = Y says "if C holds, then X = Y".
+
+import core.rings.given
+import granted.function_of_choice
+import granted.function_of_choice_sets
+gen of.member : 2 -> 1
+gen after.fn : 2 -> 1
+gen all.fn : 1 -> 1
+gen first.turned : 1 -> 1
+gen second.turned : 1 -> 1
+gen empty.set : 0 -> 1
+gen put.in : 2 -> 1
+gen is.in : 2 -> 1
+gen sum.over : 3 -> 1
+gen sum.fn : 2 -> 1
+gen with.fn : 3 -> 1
+gen same.fn : 2 -> 1
+gen map.fn : 1 -> 1
+gen image.set : 2 -> 1
+gen pick : 2 -> 1
+gen tells : 2 -> 1
+gen tells.all : 2 -> 1
+gen misses : 2 -> 1
+gen given.that : 2 -> 1
+gen image.fn : 1 -> 1
+gen every.fn : 1 -> 1
+gen one.fn : 1 -> 1
+gen has.fn : 1 -> 1
+gen last.set : 2 -> 1
+gen last.element : 2 -> 1
+# together(k) = turning(full(k))
+def together = full ; turning
+# plus.over(k, x, y) = with(together(k), x, y)
+def plus.over = together * id * id ; with
+# every(s, f) = when(is.in(pick(s, f), s), holds, of.member(f, pick(s, f)), holds)
+def every = holds * copy * holds * copy ; sw[1, 4, 0, 3, 2] * id ; pick * id * id * copy * copy ; id * sw[2, 0, 1] * sw * id ; is.in * id * id * id * pick ; id * id * id * of.member ; id * id * sw ; when
+# one.to.one(s, g) = every(s, tells.all(s, g))
+def one.to.one = copy * id ; id * tells.all ; every
+# never = all.fn(fails)
+def never = fails ; all.fn
+# has.claim(x, g) = given.that(has.fn(x), after.fn(has.fn(of.member(g, x)), image.fn(g)))
+def has.claim = copy * copy ; id * sw * id ; has.fn * of.member * image.fn ; id * has.fn * id ; id * after.fn ; given.that
+# miss.claim(g, y) = given.that(every.fn(misses(g, y)), same.fn(after.fn(has.fn(y), image.fn(g)), never))
+def miss.claim = copy * copy * never ; id * sw * id * id ; misses * image.fn * has.fn * id ; id * sw * id ; every.fn * after.fn * id ; id * same.fn ; given.that
+# image.claim(k, f, g) = given.that(one.fn(g), same.fn(after.fn(sum.fn(k, f), image.fn(g)), sum.fn(k, after.fn(f, g))))
+def image.claim = copy * copy * copy ; id * sw * sw * id ; sum.fn * id * one.fn * id * copy ; id * sw * sw * id ; id * id * id * image.fn * after.fn ; sw * sw * id ; id * after.fn * sum.fn ; id * same.fn ; given.that
+# same.claim(k, f, g) = given.that(every.fn(same.fn(f, g)), same.fn(sum.fn(k, f), sum.fn(k, g)))
+def same.claim = sw * id ; copy * copy * copy ; id * sw[3, 1, 0, 2] * id ; same.fn * sum.fn * sum.fn ; every.fn * same.fn ; given.that
+# good.set(f) = last.set(f, holds)
+def good.set = id * holds ; last.set
+# good.element(f) = last.element(f, holds)
+def good.element = id * holds ; last.element
+# add.claim(k, f, g) = same.fn(sum.fn(k, with.fn(k, f, g)), with.fn(k, sum.fn(k, f), sum.fn(k, g)))
+def add.claim = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * with.fn * copy * id * id ; sum.fn * id * copy * id * id ; id * id * id * sw * id ; id * id * sum.fn * sum.fn ; id * with.fn ; same.fn
+# moving.fn(r, c) = map.fn(endo(sum.of(ring(r)), c))
+def moving.fn = ring * id ; sum.of * id ; endo ; map.fn
+# map.claim(r, c, f) = same.fn(sum.fn(sum.of(ring(r)), after.fn(moving.fn(r, c), f)), after.fn(moving.fn(r, c), sum.fn(sum.of(ring(r)), f)))
+def map.claim = copy * copy * copy ; id * id * id * sw * id ; ring * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; sum.of * moving.fn * id * copy * id * id ; id * id * id * id * sw * id ; id * after.fn * moving.fn * ring * id ; sum.fn * id * sum.of * id ; id * id * sum.fn ; id * after.fn ; same.fn
+# full(turning(full(k))) = turning(full(k))
+rule full_turning : full ; turning ; full = full ; turning
+# when(with(k, first.turned(k), second.turned(k)), with(k, second.turned(k), first.turned(k)), turning(k), k) = k
+rule turning_known : copy ; id * copy ; id * first.turned * copy ; id * id * second.turned * copy ; with * id * copy ; id * id * second.turned * copy ; id * id * id * first.turned * copy ; id * with * turning * id ; when = id
+# is.in(y, empty.set) = fails
+rule in_empty : id * empty.set ; is.in = fails * del
+# is.in(y, put.in(x, s)) = when(y, x, holds, is.in(y, s))
+rule in_put : id * put.in ; is.in = holds * copy * id * id ; sw * sw * id ; id * id * id * is.in ; id * sw * id ; when
+# sum.over(k, empty.set, f) = unit(together(k))
+rule sum_empty : id * empty.set * id ; sum.over = together * del ; unit
+# sum.over(k, put.in(x, s), f) = when(is.in(x, s), holds, sum.over(k, s, f), plus.over(k, of.member(f, x), sum.over(k, s, f)))
+rule sum_put : id * put.in * id ; sum.over = holds * copy * copy * copy * copy ; id * id * sw[1, 3, 0, 5, 2, 4] * id ; id * id * is.in * copy * id * id * copy * copy ; id * sw * sw[4, 2, 0, 6, 3, 1, 5] * id ; id * id * sum.over * id * of.member * sum.over ; sw * id * id * id * id ; id * id * id * plus.over ; when
+# of.member(after.fn(f, g), x) = of.member(f, of.member(g, x))
+rule at_after : after.fn * id ; of.member = id * of.member ; of.member
+# of.member(all.fn(x), y) = x
+rule at_all : all.fn * id ; of.member = id * del
+# of.member(sum.fn(k, f), s) = sum.over(k, s, f)
+rule at_summing : sum.fn * id ; of.member = id * sw ; sum.over
+# of.member(with.fn(k, f, g), x) = plus.over(k, of.member(f, x), of.member(g, x))
+rule at_pointwise : with.fn * id ; of.member = id * id * id * copy ; id * id * sw * id ; id * of.member * of.member ; plus.over
+# of.member(same.fn(f, g), x) = alike(of.member(f, x), of.member(g, x))
+rule at_agree : same.fn * id ; of.member = id * id * copy ; id * sw * id ; of.member * of.member ; alike
+# of.member(map.fn(c), x) = send(c, x)
+rule at_function : map.fn * id ; of.member = send
+# image.set(empty.set, g) = empty.set
+rule image_empty : empty.set * id ; image.set = empty.set * del
+# image.set(put.in(x, s), g) = put.in(of.member(g, x), image.set(s, g))
+rule image_put : put.in * id ; image.set = id * id * copy ; sw[2, 0, 1] * id ; of.member * image.set ; put.in
+# when(every(s, f), holds, when(is.in(x, s), holds, of.member(f, x), holds), holds) = holds
+rule pick_all : holds * holds * copy * holds * copy * holds * copy ; id * sw[1, 4, 0, 7, 2, 3, 5, 8, 6] ; id * every * id * is.in * id * of.member * id ; id * id * sw * sw * id ; id * id * when * id ; sw * id * id ; when = holds * del * del * del
+# of.member(tells(g, x), y) = when(of.member(g, x), of.member(g, y), alike(x, y), holds)
+rule at_tells : tells * id ; of.member = copy * holds * copy * copy ; id * sw[2, 0, 4, 1, 3] * id ; of.member * of.member * id * alike ; id * id * sw ; when
+# of.member(tells.all(s, g), x) = every(s, tells(g, x))
+rule at_tells_all : tells.all * id ; of.member = id * tells ; every
+# of.member(misses(g, y), x) = when(y, of.member(g, x), fails, holds)
+rule at_misses : misses * id ; of.member = sw * id ; id * of.member * fails * holds ; when
+# of.member(given.that(f, g), x) = when(of.member(f, x), holds, of.member(g, x), holds)
+rule at_given : given.that * id ; of.member = holds * id * holds * id * copy ; id * id * sw[2, 0, 1] * id ; id * of.member * id * of.member ; sw * sw ; when
+# of.member(image.fn(g), s) = image.set(s, g)
+rule at_image : image.fn * id ; of.member = sw ; image.set
+# of.member(every.fn(f), s) = every(s, f)
+rule at_every : every.fn * id ; of.member = sw ; every
+# of.member(one.fn(g), s) = one.to.one(s, g)
+rule at_one : one.fn * id ; of.member = sw ; one.to.one
+# of.member(has.fn(x), s) = is.in(x, s)
+rule at_has : has.fn * id ; of.member = is.in
+# when(of.member(f, empty.set), v, of.member(f, last.set(f, v)), v) = v
+rule set_good : empty.set * copy * copy ; sw * sw * id ; of.member * id * copy * copy ; id * id * id * last.set * id ; id * id * of.member * id ; when = del * id
+# when(of.member(f, empty.set), v, when(of.member(f, put.in(last.element(f, v), last.set(f, v))), v, of.member(f, s), v), v) = v
+rule by_puts : empty.set * copy * copy * id ; sw * id * id * id * id ; of.member * copy * id * copy * id ; id * id * sw * id * id * id ; id * id * id * copy * id * copy * id ; id * id * id * id * sw * id * id * id ; id * id * id * last.element * copy * id * copy * id ; id * id * id * id * id * sw[1, 2, 0] * sw ; id * id * id * id * last.set * id * of.member * copy ; id * id * id * put.in * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * of.member * id * id * id * id ; id * id * when * id ; when = del * id * del
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.of.member : of.member ; copy = copy * copy ; sw[0, 2, 1, 3] ; of.member * of.member
+rule drop.of.member : of.member ; del = del * del
+rule dup.after.fn : after.fn ; copy = copy * copy ; sw[0, 2, 1, 3] ; after.fn * after.fn
+rule drop.after.fn : after.fn ; del = del * del
+rule dup.all.fn : all.fn ; copy = copy ; all.fn * all.fn
+rule drop.all.fn : all.fn ; del = del
+rule dup.first.turned : first.turned ; copy = copy ; first.turned * first.turned
+rule drop.first.turned : first.turned ; del = del
+rule dup.second.turned : second.turned ; copy = copy ; second.turned * second.turned
+rule drop.second.turned : second.turned ; del = del
+rule dup.empty.set : empty.set ; copy = empty.set * empty.set
+rule drop.empty.set : empty.set ; del = id0
+rule dup.put.in : put.in ; copy = copy * copy ; sw[0, 2, 1, 3] ; put.in * put.in
+rule drop.put.in : put.in ; del = del * del
+rule dup.is.in : is.in ; copy = copy * copy ; sw[0, 2, 1, 3] ; is.in * is.in
+rule drop.is.in : is.in ; del = del * del
+rule dup.sum.over : sum.over ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; sum.over * sum.over
+rule drop.sum.over : sum.over ; del = del * del * del
+rule dup.sum.fn : sum.fn ; copy = copy * copy ; sw[0, 2, 1, 3] ; sum.fn * sum.fn
+rule drop.sum.fn : sum.fn ; del = del * del
+rule dup.with.fn : with.fn ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; with.fn * with.fn
+rule drop.with.fn : with.fn ; del = del * del * del
+rule dup.same.fn : same.fn ; copy = copy * copy ; sw[0, 2, 1, 3] ; same.fn * same.fn
+rule drop.same.fn : same.fn ; del = del * del
+rule dup.map.fn : map.fn ; copy = copy ; map.fn * map.fn
+rule drop.map.fn : map.fn ; del = del
+rule dup.image.set : image.set ; copy = copy * copy ; sw[0, 2, 1, 3] ; image.set * image.set
+rule drop.image.set : image.set ; del = del * del
+rule dup.pick : pick ; copy = copy * copy ; sw[0, 2, 1, 3] ; pick * pick
+rule drop.pick : pick ; del = del * del
+rule dup.tells : tells ; copy = copy * copy ; sw[0, 2, 1, 3] ; tells * tells
+rule drop.tells : tells ; del = del * del
+rule dup.tells.all : tells.all ; copy = copy * copy ; sw[0, 2, 1, 3] ; tells.all * tells.all
+rule drop.tells.all : tells.all ; del = del * del
+rule dup.misses : misses ; copy = copy * copy ; sw[0, 2, 1, 3] ; misses * misses
+rule drop.misses : misses ; del = del * del
+rule dup.given.that : given.that ; copy = copy * copy ; sw[0, 2, 1, 3] ; given.that * given.that
+rule drop.given.that : given.that ; del = del * del
+rule dup.image.fn : image.fn ; copy = copy ; image.fn * image.fn
+rule drop.image.fn : image.fn ; del = del
+rule dup.every.fn : every.fn ; copy = copy ; every.fn * every.fn
+rule drop.every.fn : every.fn ; del = del
+rule dup.one.fn : one.fn ; copy = copy ; one.fn * one.fn
+rule drop.one.fn : one.fn ; del = del
+rule dup.has.fn : has.fn ; copy = copy ; has.fn * has.fn
+rule drop.has.fn : has.fn ; del = del
+rule dup.last.set : last.set ; copy = copy * copy ; sw[0, 2, 1, 3] ; last.set * last.set
+rule drop.last.set : last.set ; del = del * del
+rule dup.last.element : last.element ; copy = copy * copy ; sw[0, 2, 1, 3] ; last.element * last.element
+rule drop.last.element : last.element ; del = del * del

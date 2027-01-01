@@ -3,12 +3,16 @@
 #
 # loop(G, S, N) starts with S and does the program G in N rounds (core/recursion). A fold is the loop of one operation, folding(K, F). Here are more programs.
 #
+# loop(G, S, N) gives G the number of the round. A program that is given a value is read by another box, takes(T, X, V): T takes V in with X. If does were both, a
+# sequence could be read at a value, and that is how sums once proved x = y (core/functions).
+#
 # F is one long row, and W says how long the rows in it are. Round I of by_rows(T, G, E, W) goes on from both(P, X), where row I starts and what there is so far. It
 # does G over that row, from E, gives the result to T with X, and the next row starts where this one ends. rows_once: that is the loop with T over the results of the
 # rows, for any programs T and G, so they are never stored. rows_flat: if both are the same operation, one with a unit, it is one loop over the long row, for any
 # lengths (0 too).
 import arrays.jagged.given
 
+gen takes : 3 -> 1
 gen joining : 1 -> 1
 gen moved_by : 2 -> 1
 gen after : 2 -> 1
@@ -18,20 +22,22 @@ gen side : 2 -> 1
 gen both : 2 -> 1
 
 # ------------------------------------------------------------ axioms
-# does(joining(x), y, z) = with(x, y, z)
-rule does_joining : joining * id * id ; does = with
+# takes(joining(x), y, z) = with(x, y, z)
+rule takes_joining : joining * id * id ; takes = with
 # does(moved_by(x, y), z, w) = does(x, z, plus(y, w))
 rule does_moved_by : moved_by * id * id ; does = id * sw * id ; id * id * plus ; does
-# does(after(x, y), z, w) = does(x, z, at(y, w))
-rule does_after : after * id * id ; does = id * sw * id ; id * id * at ; does
-# does(by_rows(x, y, z, w), both(v, a), b) = both(plus(v, at(w, b)), does(x, a, loop(moved_by(y, v), z, at(w, b))))
-rule does_by_rows : by_rows * both * id ; does = id * id * sw[2, 1, 0] * id * id ; id * id * copy * copy * id * id * copy ; id * sw[1, 3, 7, 0, 2, 6, 5, 4] * id ; id * id * at * moved_by * id * id * at ; id * id * id * sw * id * id ; id * plus * id * loop ; sw * id * id ; id * does ; both
+# does(after(x, y), z, w) = takes(x, z, at(y, w))
+rule does_after : after * id * id ; does = id * sw * id ; id * id * at ; takes
+# does(by_rows(x, y, z, w), both(v, a), b) = both(plus(v, at(w, b)), takes(x, a, loop(moved_by(y, v), z, at(w, b))))
+rule does_by_rows : by_rows * both * id ; does = id * id * sw[2, 1, 0] * id * id ; id * id * copy * copy * id * id * copy ; id * sw[1, 3, 7, 0, 2, 6, 5, 4] * id ; id * id * at * moved_by * id * id * at ; id * id * id * sw * id * id ; id * plus * id * loop ; sw * id * id ; id * takes ; both
 # at(row_loops(x, y, z), w) = loop(moved_by(x, start(z, w)), y, at(z, w))
 rule at_row_loops : row_loops * id ; at = id * id * copy * copy ; id * sw[1, 3, 0, 2] * id ; id * start * id * at ; moved_by * id * id ; loop
 # at(side(x, y), z) = both(at(x, z), at(y, z))
 rule at_side : side * id ; at = id * id * copy ; id * sw * id ; at * at ; both
 
 # ------------------------------------------------------------ values can be copied and erased
+rule dup.takes : takes ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; takes * takes
+rule drop.takes : takes ; del = del * del * del
 rule dup.joining : joining ; copy = copy ; joining * joining
 rule drop.joining : joining ; del = del
 rule dup.moved_by : moved_by ; copy = copy * copy ; sw[0, 2, 1, 3] ; moved_by * moved_by

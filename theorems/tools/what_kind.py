@@ -15,6 +15,7 @@ For a theorem:
 
 If nothing is MIXED and nothing TURNS, each step of each proof is between two diagrams where every wire keeps its kind. So the theorems hold
 where functions are all functions from one set to another, if the laws do. That a law holds there is not said here: tests try that, on random things."""
+import glob
 import os
 import re
 import sys
@@ -27,7 +28,7 @@ import chyp.parser as CP
 # Fn(a,b): a function from a to b (polynomials/shapes). Lens: a couple of two of them. Table(t): reads things of the family t, which is seq or arr. Small letters are any kind. each(...) is an overloaded box: see below
 BOXES = """
 copy: a -> a a              del: a ->                copy.turned: a -> a a      copy.crossed: a -> a a
-alike: a a -> Bool          holds: -> Bool           choice: Bool b b -> b
+alike: a a -> Bool          holds: -> Bool   fails: -> Bool   choice: Bool b b -> b
 with: Op a a -> a           turning: Op -> Op        settled: Op -> Op          full: Op -> Op         unit: Op -> a          grouped: Op -> Op      inverse: Op a -> a
 send: Map(a,b) a -> b       source: Map(a,b) -> Op   target: Map(a,b) -> Op     endo: Op Map(a,b) -> Map(a,b)                 between: Map(a,b) -> Map(a,b)
 sum.of: Ring -> Op          product.of: Ring -> Op   ring: Ring -> Ring         stone: Ring -> Ring    one.in: Ring -> Ring
@@ -37,8 +38,8 @@ entry.at: Table(t) Fam(t,a) D -> a                   entry.all: Table(t) a -> Fa
 pair.of: Pairs D D -> D     left.of: Pairs D -> D    right.of: Pairs D -> D     some_pairs: -> Pairs
 
 none: -> D                  next: D -> D             some_sequences: -> Table(seq)
-loop: Prog(a,D) a D -> a    loops: Prog(a,D) a -> Seq(a)                        does: Prog(a,b) a b -> a                      breaks: Prog(a,D) Seq(a) -> D
-folding: Op Seq(a) -> Prog(a,D)                      stepping: -> Prog(D,b)     later: Seq(a) -> Seq(a)                       past: Seq(a) D -> Seq(a)
+loop: Prog(a,D) a D -> a    loops: Prog(a,D) a -> Seq(a)                        does: Prog(a,D) a D -> a                      breaks: Prog(a,D) Seq(a) -> D
+folding: Op Seq(a) -> Prog(a,D)                                                later: Seq(a) -> Seq(a)                       past: Seq(a) D -> Seq(a)
 back: Seq(a) D -> Seq(a)    backs: Op a Seq(a) -> Seq(a)
 some_numbers: -> Ring       place: D -> Map(Seq(a),a)                           sum_to: D -> Map(Seq(a),a)
 spread: Seq(a) -> Seq(Seq(a))                        product: D Seq(Seq(a)) Seq(Seq(a)) -> Seq(Seq(a))                        blend_by: D Seq(Seq(a)) -> Map(Seq(a),Seq(a))
@@ -52,12 +53,108 @@ axes: Lens -> Lens          some_arrays: -> Table(arr)                          
 along: Lens Doing(a) Arr(a) -> Arr(a)                working: Lens Doing(a) -> Doing(a)                whole: -> Lens         nest: Lens Lens -> Lens
 lengths: -> Op              starts: Seq(D) -> Move   table: Seq(D) -> Move      picked: Seq(a) Move -> Seq(a)                  row_folds: Op Seq(a) Seq(D) -> Seq(a)
 levels: Seq(Seq(D)) -> Seq(Move)                     shrinking: Op Seq(Seq(D)) -> Prog(Seq(a),D)       tables: Op D Seq(D) Seq(Seq(D)) -> Seq(Move)
-joining.loops: Op -> Prog(a,a)   moved_by: Prog(a,D) D -> Prog(a,D)                  after.loops: Prog(a,b) Seq(b) -> Prog(a,D)    both: a b -> Two(a,b)
+takes: Prog(a,b) a b -> a     joining.loops: Op -> Prog(a,a)   moved_by: Prog(a,D) D -> Prog(a,D)                  after.loops: Prog(a,b) Seq(b) -> Prog(a,D)    both: a b -> Two(a,b)
 by_rows: Prog(a,c) Prog(c,D) c Seq(D) -> Prog(Two(D,a),D)                       row_loops: Prog(a,D) a Seq(D) -> Seq(a)       side: Seq(a) Seq(b) -> Seq(Two(a,b))
 nesting: -> Op              tail: -> Lens            push: D D -> D             row: D Arr(a) -> Arr(a)
 spot: Op D -> Map(Arr(a),a) sum_over: Ring Shape -> Map(Arr(a),a)               visit: Shape Arr(a) -> Seq(a)                 nth: Shape D -> D      size: Shape -> D
 ever: Map(a,b) Arr(a) -> Arr(b)                      contract: Ring Lens Shape Arr(a) -> Arr(a)        steady: Lens Arr(a) -> Arr(a)
 planes: Lens Lens D Arr(a) -> Arr(Arr(a))
+"""
+# Boxes that have these kinds only in one file and in what is built on it: granted theorems and our theories use one name for different things. What stands lower wins.
+# Set(a): a finite set. Sub: a subgroup, by its name. Mod(r,v): a module of vectors v with scalars r. Part: a part of a module. Lin(r,v,s,w): a linear map. Pol(a): a polynomial, Mat(a): a matrix.
+# Act(g,v): a group g that moves vectors v. Space(v), Family(g,v), C and R: a space with an inner product, vectors that a group names, complex and real numbers.
+HERE = """
+[granted/function_of_choice_core]
+reached: D D -> Bool
+[granted/positive_numbers]
+product: D D -> D           plus: D D -> D           power: D D -> D            one: -> D
+[granted/factorial]
+factorial: D -> D           fact.over: D D -> D      fact.over.same: D -> D
+[granted/powers_in_monoids]
+pow.of: Op a D -> a
+[granted/prime_induction]
+at: Seq(a) D -> a           last: Seq(a) a -> D      factor: D -> D             lead.of: Seq(a) a -> D                        left.over: Seq(a) a -> D
+[granted/one_sided_inverse]
+starred: Ring -> Ring       matrices.over: Ring -> Ring
+[granted/polynomial_values]
+polys.in: Ring -> Ring      valuing: Ring a -> Map(Pol(a),a)                    the.x: Ring -> Pol(a)    const.in: Ring a -> Pol(a)
+[granted/polynomials_by_degree]
+polys: Ring -> Ring         variables: Ring -> D     part.in: Ring D a -> a    slope: Ring D a -> a     slopes: Ring a -> Seq(a)
+[granted/characteristic_polynomial]
+char.at: Ring D Mat(a) D -> a                        trace.of: Ring D Mat(a) -> a                        det.of: Ring D Mat(a) -> a
+invertible: Ring D Mat(a) -> Mat(a)                  turned.back: Ring D Mat(a) -> Mat(a)                sign.of: Ring D -> a
+[granted/global_functions]
+stalk: Ring P -> Ring       germ: Ring P a -> Germ(a)                           regular: Ring Section(a) -> Section(a)
+sect.at: Ring Section(a) P -> Germ(a)                global.of: Ring Section(a) -> a                     where.germs: Ring a a -> P
+[granted/subgroup_index]
+kernel: Map(a,b) -> Sub     image.of: Map(a,b) -> Sub                           tally: -> Op             fitted.map: Map(a,b) Map(b,c) -> Map(b,c)
+after.map: Map(a,b) Map(b,c) -> Map(a,c)             pulled: Map(a,b) Sub -> Sub                         pushed: Map(a,b) Sub -> Sub
+meet.sub: Op Sub Sub -> Sub join.sub: Op Sub Sub -> Sub                         size.sub: Op Sub -> D    index.sub: Op Sub -> D   rel.index: Op Sub Sub -> D
+[granted/sum_over_image]
+sum.over: Op Set(a) Fn(a,b) -> b                     of.member: Fn(a,b) a -> b                           chained.fn: Fn(b,c) Fn(a,b) -> Fn(a,c)
+image.set: Set(a) Fn(a,b) -> Set(b)                  first.clash: Set(a) Fn(a,b) -> a                    second.clash: Set(a) Fn(a,b) -> a
+
+[core/subgroups]
+class.of: Op Sub a -> a     normal: Op Sub -> Sub    kernel: Map(a,b) -> Sub    image.of: Map(a,b) -> Sub                     back.to: Map(a,b) b -> a                    from.of: Map(a,b) b -> a
+[numbers/order]
+reached: D D -> Bool         meeting: D -> Prog(Bool,D)  before: D -> D           met.self: -> Seq(Bool)
+[core/commutative_rings]
+commuting: Ring -> Ring
+[core/modules]
+vectors.of: Mod(r,v) -> Op  ring.of: Mod(r,v) -> Ring                           by.scalar: Mod(r,v) r -> Map(v,v)            by.vector: Mod(r,v) v -> Map(r,v)
+from.module: Lin(r,v,s,w) -> Mod(r,v)                to.module: Lin(r,v,s,w) -> Mod(s,w)                 scalar.to: Lin(r,v,s,w) r -> s
+linear: Lin(r,v,s,w) -> Map(v,w)                     in.part: Mod(r,v) Part v -> v                       pulled: Lin(r,v,s,w) Part -> Part
+over.itself: Ring -> Mod(a,a)                        zero.part: -> Part
+[core/finite_sets]
+after.fn: Fn(b,c) Fn(a,b) -> Fn(a,c)                 of.member: Fn(a,b) a -> b   all.fn: b -> Fn(a,b)    first.turned: Op -> a    second.turned: Op -> a
+empty.set: -> Set(a)        put.in: a Set(a) -> Set(a)                          is.in: a Set(a) -> Bool  sum.over: Op Set(a) Fn(a,b) -> b                    sum.fn: Op Fn(a,b) -> Fn(Set(a),b)
+with.fn: Op Fn(a,b) Fn(a,b) -> Fn(a,b)               same.fn: Fn(a,b) Fn(a,b) -> Fn(a,Bool)              map.fn: Map(a,b) -> Fn(a,b)
+every: Set(a) Fn(a,Bool) -> Bool
+image.set: Set(a) Fn(a,b) -> Set(b)                  pick: Set(a) Fn(a,Bool) -> a                        tells: Fn(a,b) a -> Fn(a,Bool)
+tells.all: Set(a) Fn(a,b) -> Fn(a,Bool)              misses: Fn(a,b) b -> Fn(a,Bool)                     given.that: Fn(a,Bool) Fn(a,Bool) -> Fn(a,Bool)
+image.fn: Fn(a,b) -> Fn(Set(a),Set(b))               every.fn: Fn(a,Bool) -> Fn(Set(a),Bool)             one.fn: Fn(a,b) -> Fn(Set(a),Bool)
+has.fn: a -> Fn(Set(a),Bool)                         last.set: Fn(Set(a),b) b -> Set(a)                  last.element: Fn(Set(a),b) b -> a
+[core/double_sums]
+at.two: Grid(a,b,c) a b -> c                         row.fn: Grid(a,b,c) a -> Fn(b,c)                    col.fn: Grid(a,b,c) b -> Fn(a,c)
+rows.fn: Op Set(b) Grid(a,b,c) -> Fn(a,c)            cols.fn: Op Set(a) Grid(a,b,c) -> Fn(b,c)           turned.fn: Op Set(b) Grid(a,b,c) -> Fn(Set(a),c)
+[core/module_sums]
+part.fn: Mod(r,v) Part -> Fn(v,v)
+[core/fields]
+field: Ring -> Ring         inverse.in: Ring a -> a  ordered: Ring -> Ring       order.in: Ring -> Op
+[numbers/complex]
+z.make: R R -> C            z.re: C -> R             z.im: C -> R               z.conj: C -> C           z.add: C C -> C          z.mul: C C -> C          z.neg: C -> C
+z.0: -> C                   z.1: -> C                z.real: R -> C             r.0: -> R                r.1: -> R                r.add: R R -> R          r.mul: R R -> R
+r.neg: R -> R               r.max: R R -> R          r.min: R R -> R            r.sub: R R -> R
+
+[standard/cayley]
+star.of: Ring a -> a        real.in: Ring a -> a
+[standard/columns]
+box.sums: Op Seq(D) Seq(D) Seq(a) D D -> Seq(a)      tall.columns: Op Seq(D) Seq(D) Seq(a) D D -> Seq(a)
+[standard/coset_sum]
+acting.group: Act(g,v) -> Op                         added: Act(g,v) -> Op       moved: Act(g,v) g v -> v                     fixed.by: Act(g,v) Sub v -> v
+cosets.of: Act(g,v) Sub g -> Set(g)                  normalised: Ring D -> Set(v)                        scale.by: Ring a v -> v  coordinate: Ring v D -> a
+coset.choice: Act(g,v) Sub Fn(z,g) -> Fn(z,g)        moving: Act(g,v) v -> Fn(g,v)                       apart.fn: Fn(a,b) Fn(a,b) -> a
+[standard/denominators]
+scalars.of: Mod(r,v) -> Op  act.on: Mod(r,v) r v -> v                           within: Mod(r,v) Part v -> Bool               denominator.of: Mod(r,v) Set(r) D -> r
+both.names: Mod(r,v) Set(r) D D -> D                 clearing: Mod(r,v) Set(r) Part v -> D               left.module: Bil(r,v,s,w,t,u) -> Mod(r,v)
+right.module: Bil(r,v,s,w,t,u) -> Mod(s,w)           to.module: Bil(r,v,s,w,t,u) -> Mod(t,u)             left.scalar: Bil(r,v,s,w,t,u) r -> t
+right.scalar: Bil(r,v,s,w,t,u) s -> t                paired.by: Bil(r,v,s,w,t,u) v w -> u
+[standard/distance]
+vectors.of: Space(v) -> Op  inner.of: Space(v) v v -> C                         family.space: Family(g,v) -> Space(v)         family.group: Family(g,v) -> Op
+family.at: Family(g,v) g -> v                        family.kernel: Family(g,v) g -> C
+[standard/euler_by_degree]
+variable: Ring D -> a       slopes.by.degree: Ring D a -> Seq(a)
+[standard/linear_factors]
+linear.factors: Ring Seq(a) -> Seq(Pol(a))           differences: Ring a Seq(a) -> Seq(a)
+[standard/locally_constant]
+base.of: Ring -> Ring       scalar.in: Ring b -> a   unchanging: Ring Local(b) -> Local(b)               at.prime: Local(b) P -> b
+as.section: Ring Local(b) -> Section(a)              point.sum: Ring Local(b) Local(b) -> Local(b)       point.product: Ring Local(b) Local(b) -> Local(b)
+[standard/positive_rationals]
+ratios: -> Op               num: D -> Ratio          from.ratios: Name(a) -> Map(Ratio,a)                values.of: Name(a) -> Seq(a)
+[standard/shifts]
+shift: Ring D Seq(a) -> Seq(Seq(a))                  entry.terms: Ring Seq(Seq(a)) Seq(Seq(a)) D D -> Seq(a)                  cut.weights: Ring D Seq(a) Seq(a) D -> Seq(a)
+[standard/spikes]
+spike: a D a -> Seq(a)      heaped: a D a -> Seq(a)
 """
 # flat(x) is x at each number, and filled(x) is x in each cell. For an operation, a map or a ring it is also the one that works on sequences (arrays) place by place. Which one
 # is meant is told by the kind of what comes out
@@ -139,13 +236,25 @@ def read_boxes(text):
 
 
 SIGNS = read_boxes(BOXES)
+HERE = [(x.split(']')[0], read_boxes(x.split(']')[1])) for x in HERE.split('[')[1:]]
+
+
+def under(name, seen=None):
+    """this file and all that it imports: theories, granted theorems"""
+    seen = {} if seen is None else seen; path = os.path.join(ROOT, name + '.chyp' if name.startswith('granted/') else name + '/given.chyp')
+    if name not in seen:
+        seen[name] = open(path).read() if os.path.exists(path) else ''
+        for x in re.findall(r'^import ([\w.]+?)(?:\.given)?$', seen[name], re.M): under(x.replace('.', '/'), seen)
+    return seen
 
 
 class Theory:
     def __init__(self, name):
         self.name, self.signs, self.ways = name, dict(SIGNS), {}
         if name == 'arrays/loops': self.signs |= {x: self.signs[x + '.loops'] for x in ('after', 'joining')}        # two names that stand for something else elsewhere
-        where = os.path.join(ROOT, name)
+        where, below = os.path.join(ROOT, name), under(name)
+        for file, signs in HERE:
+            if file in below: self.signs |= signs
         proof = open(os.path.join(where, 'proof.chyp')).read() if os.path.exists(os.path.join(where, 'proof.chyp')) else ''
         head = '\n'.join(re.findall(r'^import .*', proof, re.M)) + f'\nimport {name.replace("/", ".")}.given\n'
         says = open(os.path.join(where, 'says.chyp')).read(); given = open(os.path.join(where, 'given.chyp')).read()
@@ -260,7 +369,8 @@ def above(names):
 
 def main(names):
     import collections, multiprocessing
-    names = names or above(['core/functions']) + ['core/maps', 'core/operations', 'core/pairs', 'core/rings', 'algebra/group', 'lenses/laws', 'lenses/pairs']
+    more = [os.path.relpath(x, ROOT) for x in glob.glob(os.path.join(ROOT, 'standard', '*'))] + ['core/subgroups', 'core/commutative_rings', 'core/modules', 'core/finite_sets', 'core/double_sums', 'core/module_sums']
+    names = names or sorted({*above(['core/functions']), *more}) + ['core/maps', 'core/operations', 'core/pairs', 'core/rings', 'algebra/group', 'lenses/laws', 'lenses/pairs']
     total, lines = collections.Counter(), []
     with multiprocessing.Pool(4) as p:
         for name, (out, laws, said, steps) in zip(names, p.imap(look, names)):
