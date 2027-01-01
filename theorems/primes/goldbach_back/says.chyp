@@ -1,0 +1,31 @@
+import primes.goldbach_back.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.two_first : two_first ; copy = copy * copy ; sw[0, 2, 1, 3] ; two_first * two_first
+rule drop.two_first : two_first ; del = del * del
+rule dup.two_second : two_second ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; two_second * two_second
+rule drop.two_second : two_second ; del = del * del * del
+
+# plus(factor(x), factor(when(factor(y), two, z, y))) = when(factor(y), two, plus(factor(x), factor(z)), plus(factor(x), factor(y)))
+rule inner : factor * two * copy * id ; id * sw * sw ; id * factor * id * id * id ; id * when ; id * factor ; plus
+  = two * copy * copy * factor ; id * id * sw * sw ; id * factor * factor * factor * id * factor ; id * sw * sw * id ; id * id * plus * plus ; sw * id * id ; when
+
+# plus(when(p, q, a, b), when(p, q, c, d)) = when(p, q, plus(a, c), plus(b, d))
+rule both_in : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; when * when ; plus
+  = id * id * id * sw * id ; id * id * plus * plus ; when
+
+# plus(factor(two_first(x, y)), factor(two_second(x, y, z))) = when(factor(x), two, plus(factor(y), factor(z)), when(factor(y), two, plus(factor(x), factor(z)), plus(factor(x), factor(y))))
+rule two_sum : copy * copy * id ; id * sw * id * id ; two_first * two_second ; factor * factor ; plus
+  = two * two * copy * copy * copy ; id * sw * sw[1, 3, 0, 2] * id ; id * factor * id * factor * factor * copy * copy * factor ; sw * id * id * id * id * sw * sw ; id * id * id * plus * factor * factor * factor * id * factor ; id * id * sw * sw * sw * id ; id * id * id * id * id * plus * plus ; id * id * id * sw * id * id ; id * id * id * when ; when
+
+# when(factor(z), two, u, u) = u
+rule third : factor * two * copy ; when
+  = del * id
+
+# when(plus(factor(x), plus(factor(y), factor(z))), product(two, plus(m, one)), when(factor(x), two, plus(factor(y), factor(z)), when(factor(y), two, plus(factor(x), factor(z)), plus(factor(x), factor(y)))), product(two, m)) = product(two, m)
+rule three_open : id * id * sw ; two * two * one * two * copy * two * copy * copy * copy ; id * id * sw[7, 0, 1, 2, 3, 5, 9, 4, 8, 6] * id ; id * id * plus * id * factor * copy * factor * factor * product * copy * copy ; id * sw * sw * id * sw[1, 2, 0] * sw[2, 0, 4, 1, 3] ; product * id * id * id * factor * plus * copy * copy * id * factor * factor * factor ; id * id * id * sw[2, 1, 0] * id * sw * sw[2, 0, 1] * id * id ; id * id * plus * id * id * factor * factor * factor * id * factor * id * plus ; id * id * id * id * id * sw * sw * id * sw ; id * id * id * id * id * id * plus * plus * id * id ; id * sw * id * sw * id * id * id * id ; id * id * id * id * when * id * id ; sw * sw * sw * id ; id * id * when * id ; when
+  = two * del * del * del * id ; product
+
+# when(plus(factor(x), plus(factor(y), factor(z))), product(two, plus(m, one)), plus(factor(two_first(x, y)), factor(two_second(x, y, z))), product(two, m)) = product(two, m)
+rule two_from_three : id * id * sw ; two * one * copy * copy * two * copy * copy ; id * sw[1, 6, 0, 3, 8, 2, 4, 5, 7] * id ; id * factor * plus * factor * factor * copy * copy * product * id ; sw * id * id * id * id * sw * id * sw ; id * product * plus * two_first * two_second * id ; id * sw * id * id * id ; plus * id * factor * factor * id ; id * id * plus * id ; when
+  = two * del * del * del * id ; product

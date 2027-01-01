@@ -205,7 +205,7 @@ NUMBERS = {**BOXES, 'le': lambda p, x, y: 15 * (p * x <= p * y), 'down': lambda 
 
 def test_larger_and_smaller_of_whole_numbers():
     """order/choice, with whole numbers in their order (p = 1), and in the same read from above (p = -1)"""
-    random.seed(4); rules = CASES['order/choice'].equations; assert len(rules) >= 25
+    random.seed(4); rules = {n: r for n, r in CASES['order/choice'].equations.items() if '_when' not in n}; assert len(rules) >= 23          # the others are tried in tests/test_primes.py
     def ways(t): return {t[1][1]} if t[0] in ('le', 'down', 'larger', 'smaller', 'rise', 'fall', 'chain.of') and t[1][0] == 'v' else set()
     def all_ways(t): return ways(t) | set().union(*map(all_ways, t[1:])) if t[0] != 'v' else set()
     def names(t): return {t[1]} if t[0] == 'v' else set().union(*map(names, t[1:]))
@@ -259,3 +259,40 @@ def test_functions_and_pairs(theory):
 def test_false_laws_of_functions_and_pairs(theory, law, box, wrong):
     random.seed(2)
     assert not tried(CASES[theory].equations[law], {**VALUES, box: wrong})
+
+
+# core/recursion: a value is a number from 0 to 4, a sequence is its first 40 of them, and a program (a, b, c) makes a X X + b X + c I of X in round I, all modulo 5
+def loop(g, s, n):
+    for i in range(n): s = does(g, s, i)
+    return s
+
+
+does = lambda g, x, i: (g[0] * x * x + g[1] * x + g[2] * i) % 5
+LOOPS = {'none': lambda: 0, 'next': lambda n: n + 1, 'at': lambda f, i: f[i], 'does': does, 'loop': loop, 'loops': lambda g, s: tuple(loop(g, s, i) for i in range(40)),
+         'goes': lambda g, h, i: h[i + 1] == does(g, h[i], i), 'breaks': lambda g, h: next((i for i in range(39) if h[i + 1] != does(g, h[i], i)), 0), 'choice': lambda c, x, y: x if c else y,
+         'some_sequences': lambda: None, 'value.at': lambda v, f, i: f[i], 'alike': lambda x, y: x == y}
+
+
+def rounds(sides, boxes=LOOPS):
+    """what each input is, a program, a sequence, a number of rounds or a value, is read off from where it goes in"""
+    where = {('loop', 0): 'g', ('loops', 0): 'g', ('does', 0): 'g', ('goes', 0): 'g', ('breaks', 0): 'g', ('at', 0): 'f', ('value.at', 1): 'f', ('goes', 1): 'f', ('breaks', 1): 'f'}
+    def look(t, out):
+        for i, x in enumerate(t[1:] if t[0] != 'v' else ()): out.update({x[1]: where[t[0], i]} if x[0] == 'v' and (t[0], i) in where else {}); out.setdefault(x[1], 'x') if x[0] == 'v' else look(x, out)
+        return out
+    what = look(sides[1], look(sides[0], {}))
+    for _ in range(500):
+        g, env = tuple(random.randrange(5) for _ in range(3)), {}
+        for v, k in what.items():
+            row = [*boxes['loops'](g, random.randrange(5))]
+            if random.random() < .5: row[random.randrange(40)] = random.randrange(5)
+            env[v] = {'g': g, 'f': tuple(row), 'x': random.randrange(5)}[k]
+        if value(sides[0], env, boxes) != value(sides[1], env, boxes): return False
+    return True
+
+
+def test_recursion():
+    random.seed(5); rules = CASES['core/recursion'].equations
+    assert {'loop_none', 'loop_next', 'at_loops', 'only_loop'} <= {*rules}
+    for name, sides in rules.items(): assert rounds(sides), name
+    assert not rounds(rules['loop_next'], {**LOOPS, 'does': lambda g, x, i: does(g, x, i + 1)})
+    assert not rounds(rules['only_loop'], {**LOOPS, 'breaks': lambda g, h: 0}) and not rounds(rules['loop_none'], {**LOOPS, 'loop': lambda g, s, n: loop(g, s, n + 1)})

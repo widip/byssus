@@ -22,8 +22,9 @@ from concurrent.futures import ProcessPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import chyp.parser
-from theories import CASES, NoTerm, terms
+from theories import CASES, NoTerm, copies, terms
 
+LONG = 2000
 names = {}
 
 
@@ -39,38 +40,36 @@ def show(t):
     return f'X{t[1]}' if t[0] == 'v' else plain(t[0]) + ('(' + ','.join(map(show, t[1:])) + ')' if len(t) > 1 else '')
 
 
-def alone(name):
-    """the laws of a given.chyp that stands without says.chyp, with those it imports"""
-    out = {}
-    for law, rule in chyp.parser.parse(f'import {name.replace("/", ".")}.given\n', os.path.join(ROOT, 'all.chyp')).rules.items():
-        try:
-            a, b = terms(rule.lhs), terms(rule.rhs)
-        except NoTerm:
-            continue
-        if len(a) == len(b) == 1:
-            out[f'{name}.{law}'] = a[0], b[0]
-    return out
+def size(g):
+    """how long the terms of a diagram are. What is copied is written out each time, so a small diagram can be a very long term"""
+    made, known = {v: e for e in g.edges() for v in g.edge_data(e).t}, {}
+
+    def of(v):
+        if v not in known:
+            known[v] = 1 + sum(map(of, g.edge_data(made[v]).s)) if v in made else 1
+        return known[v]
+    return sum(map(of, g.outputs()))
 
 
 def assumed(theory):
-    """the laws and definitions of a theory and of all below it, and how many couldn't be read"""
-    below, out, left = [], {}, 0
-
-    def add(name):
-        if not os.path.exists(os.path.join(ROOT, name, 'says.chyp')):          # only laws, nothing said
-            out.update(alone(name))
-        elif name not in below:
-            for x in CASES[name]['on']:
-                add(x)
-            below.append(name)
-    add(theory)
-    for name in below:
-        case = CASES[name]
-        for law in {line.split(' : ')[0] for part in ('axioms', 'defs') for line in case[part].split('\n') if line}:
-            out[f'{name}.{law}'] = case.equations[law]
-        with open(os.path.join(ROOT, name, 'given.chyp')) as x:
-            left += len([law for law in re.findall(r'(?m)^rule (\S+)', x.read()) if law not in case.equations and not law.startswith(('dup.', 'drop.'))])
-    return dict(sorted(out.items())), left
+    """the laws and definitions that given.chyp states or imports, and how many aren't equations between terms (nor about copying and erasing)"""
+    state = chyp.parser.parse(f'import {theory.replace("/", ".")}.given\n', os.path.join(ROOT, 'all.chyp'))
+    wrong = [e for e in state.errors if 'already defined' not in str(e)]
+    if wrong:
+        raise ValueError(str(wrong[0]))
+    out, left = {}, 0
+    for law, rule in sorted(state.rules.items()):
+        if copies(rule.lhs):
+            continue
+        try:
+            a, b = (terms(rule.lhs), terms(rule.rhs)) if size(rule.lhs) + size(rule.rhs) < LONG else ((), ())
+        except NoTerm:
+            a = b = ()
+        if len(a) == len(b) == 1:
+            out[law] = a[0], b[0]
+        else:
+            left += 1
+    return out, left
 
 
 def problem(laws):
@@ -80,8 +79,8 @@ def problem(laws):
 def ask(twee, seconds, theory):
     try:
         laws, left = assumed(theory)
-    except FileNotFoundError as e:
-        return f'not read: {e.filename}'
+    except ValueError as e:
+        return f'not read: {e}'
     with tempfile.NamedTemporaryFile('w', suffix='.p') as f:
         f.write(problem(laws))
         f.flush()

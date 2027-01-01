@@ -18,7 +18,7 @@ gen table : 1 -> 1
 gen picked : 2 -> 1
 gen row_folds : 3 -> 1
 gen levels : 1 -> 1
-gen shrunk : 4 -> 1
+gen shrinking : 2 -> 1
 gen tables : 4 -> 1
 
 # ------------------------------------------------------------ definitions
@@ -28,10 +28,14 @@ def composing = some_moves ; chaining
 def moved = sw ; some_moves * id * id ; apart.at
 # start(x, y) = fold(lengths, none, x, y)
 def start = lengths * none * id * id ; fold
+# shrunk(x, y, z, w) = loop(shrinking(x, z), y, w)
+def shrunk = id * sw * id ; shrinking * id * id ; loop
 # deep(x, y) = fold(composing, unmoved, levels(x), y)
 def deep = composing * unmoved * levels * id ; fold
 
 # ------------------------------------------------------------ axioms
+# does(shrinking(x, y), z, w) = row_folds(x, z, at(y, w))
+rule does_shrinking : shrinking * id * id ; does = id * sw * id ; id * id * at ; row_folds
 # with(lengths, x, y) = plus(x, y)
 rule with_lengths : lengths * id * id ; with = plus
 # full(lengths) = lengths
@@ -48,10 +52,6 @@ rule at_picked : picked * id ; at = id * via ; at
 rule at_row_folds : row_folds * id ; at = copy * id * copy * copy ; id * id * id * id * sw * id ; full * unit * id * start * at ; id * id * past * id ; fold
 # at(levels(x), y) = starts(at(x, y))
 rule at_levels : levels * id ; at = at ; starts
-# shrunk(x, y, z, none) = y
-rule shrunk_none : id * id * none * id ; id * id * sw ; shrunk = del * id * del
-# shrunk(x, y, z, next(w)) = row_folds(x, shrunk(x, y, z, w), at(z, w))
-rule shrunk_next : id * id * id * next ; shrunk = copy * id * copy * copy ; id * id * id * id * sw * id ; id * shrunk * at ; row_folds
 # at(tables(x, y, z, w), v) = table(folds(full(x), y, shrunk(x, z, w, v)))
 rule at_tables : tables * id ; at = copy * id * id * id * id ; id * sw * id * id * id ; full * id * shrunk ; folds ; table
 
@@ -68,7 +68,7 @@ rule dup.row_folds : row_folds ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5
 rule drop.row_folds : row_folds ; del = del * del * del
 rule dup.levels : levels ; copy = copy ; levels * levels
 rule drop.levels : levels ; del = del
-rule dup.shrunk : shrunk ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; shrunk * shrunk
-rule drop.shrunk : shrunk ; del = del * del * del * del
 rule dup.tables : tables ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; tables * tables
 rule drop.tables : tables ; del = del * del * del * del
+rule dup.shrinking : shrinking ; copy = copy * copy ; sw[0, 2, 1, 3] ; shrinking * shrinking
+rule drop.shrinking : shrinking ; del = del * del

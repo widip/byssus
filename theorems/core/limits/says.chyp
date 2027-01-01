@@ -1,0 +1,101 @@
+import core.limits.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.product.set : product.set ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; product.set * product.set
+rule drop.product.set : product.set ; del = del * del * del
+
+# end.of(limits(k),nothing(limits(k))) = nothing(limits(k))
+rule end_nothing : copy ; limits * limits ; id * nothing ; end.of
+  = limits ; nothing
+
+# with(limits(k),start.of(limits(k),a),a) = a
+rule start_on : copy * copy ; limits * limits * id * id ; id * start.of * id ; with
+  = del * id
+
+# with(limits(k),a,end.of(limits(k),a)) = a
+rule on_end : copy * copy ; id * sw * id ; limits * id * limits * id ; id * id * end.of ; with
+  = del * id
+
+# start.of(limits(k),start.of(limits(k),a)) = start.of(limits(k),a)
+rule start_start : copy * id ; limits * limits * id ; id * start.of ; start.of
+  = limits * id ; start.of
+
+# end.of(limits(k),start.of(limits(k),a)) = start.of(limits(k),a)
+rule end_of_start : copy * id ; limits * limits * id ; id * start.of ; end.of
+  = limits * id ; start.of
+
+# start.of(limits(k),end.of(limits(k),a)) = end.of(limits(k),a)
+rule start_of_end : copy * id ; limits * limits * id ; id * end.of ; start.of
+  = limits * id ; end.of
+
+# end.of(limits(k),end.of(limits(k),a)) = end.of(limits(k),a)
+rule end_end : copy * id ; limits * limits * id ; id * end.of ; end.of
+  = limits * id ; end.of
+
+# with(limits(k),nothing(limits(k)),a) = nothing(limits(k))
+rule nothing_after : copy * id ; limits * limits * id ; id * nothing * id ; with
+  = limits * del ; nothing
+
+# with(limits(k),a,nothing(limits(k))) = nothing(limits(k))
+rule nothing_before : copy * id ; id * sw ; limits * id * limits ; id * id * nothing ; with
+  = limits * del ; nothing
+
+# end.of(limits(k),one.of(limits(k))) = one.of(limits(k))
+rule one_end : copy ; limits * limits ; id * one.of ; end.of
+  = limits ; one.of
+
+# when(a,one.of(limits(k)),one.of(limits(k)),to.one(limits(k),a)) = to.one(limits(k),a)
+rule one_back : copy * copy ; id * sw * id ; id * limits * id * copy ; id * id * sw * id ; id * one.of * limits * id * limits ; id * id * id * sw ; id * id * one.of * to.one ; when
+  = sw ; limits * id ; to.one
+
+# when(end.of(limits(k),a),one.of(limits(k)),a,to.one(limits(k),start.of(limits(k),a))) = to.one(limits(k),start.of(limits(k),a))
+rule one_only : copy * copy ; id * sw * id ; limits * id * copy * copy ; end.of * limits * copy * id * id ; id * id * id * sw * id ; id * one.of * limits * id * limits * id ; id * id * sw * id * id ; id * id * id * id * start.of ; id * id * id * to.one ; when
+  = copy * id ; limits * limits * id ; id * start.of ; to.one
+
+# when(start.of(limits(k),a),nothing(limits(k)),nothing(limits(k)),a) = a
+rule start_known : copy * copy ; id * sw * id ; limits * id * copy * id ; start.of * limits * limits * id ; id * nothing * nothing * id ; when
+  = del * id
+
+# when(end.of(limits(k),a),nothing(limits(k)),nothing(limits(k)),a) = a
+rule end_known : copy * copy ; id * sw * id ; limits * id * copy * id ; end.of * limits * limits * id ; id * nothing * nothing * id ; when
+  = del * id
+
+# when(end.of(limits(k),pairing(limits(k),a,b)),nothing(limits(k)),nothing(limits(k)),pairing(limits(k),a,b)) = when(start.of(limits(k),a),start.of(limits(k),b),when(product.set(limits(k),end.of(limits(k),a),end.of(limits(k),b)),nothing(limits(k)),nothing(limits(k)),pairing(limits(k),a,b)),nothing(limits(k)))
+rule pair_open : copy * copy * copy ; id * id * id * sw * id ; limits * copy * id * id * id * id ; id * id * sw * id * id * id ; id * limits * id * copy * id * id * id ; id * id * id * sw[2, 0, 1] * id * id ; id * pairing * limits * copy * id * id ; end.of * nothing * limits * limits * id * id ; id * id * nothing * pairing ; when
+  = copy * copy * copy ; id * sw * sw * id ; limits * id * copy * id * copy * copy ; start.of * limits * copy * id * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id * id ; id * start.of * limits * copy * id * id * id * id ; id * id * id * id * sw * sw * id ; id * id * id * limits * id * copy * id * id * id ; id * id * id * end.of * limits * copy * id * id * id ; id * id * id * id * id * sw[2, 0, 1] * id * id ; id * id * id * id * end.of * limits * copy * id * id ; id * id * product.set * nothing * limits * copy * id * id ; id * id * id * id * id * id * sw * id ; id * id * id * id * nothing * limits * id * limits * id ; id * id * id * id * id * id * id * sw ; id * id * id * id * id * pairing * nothing ; id * id * when * id ; when
+
+# when(start.of(limits(k),a),start.of(limits(k),b),pairing(limits(k),a,b),nothing(limits(k))) = pairing(limits(k),a,b)
+rule pair_known : copy * copy * copy ; id * sw * sw * id ; limits * id * copy * id * id * id ; id * id * id * sw * id * id ; start.of * limits * id * copy * id * id ; id * id * id * id * sw * id ; id * start.of * limits * id * limits * id ; id * id * id * id * sw ; id * id * pairing * nothing ; when
+  = limits * id * id ; pairing
+
+# when(end.of(limits(k),pairing(limits(k),a,b)),product.set(limits(k),end.of(limits(k),a),end.of(limits(k),b)),start.of(limits(k),pairing(limits(k),a,b)),nothing(limits(k))) = when(start.of(limits(k),a),start.of(limits(k),b),start.of(limits(k),a),nothing(limits(k)))
+rule pair_met : copy * copy * copy ; id * id * id * sw * id ; limits * copy * id * id * copy * copy ; id * id * sw * id * id * id * id * id ; id * limits * id * copy * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * sw * id ; id * pairing * limits * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; end.of * id * limits * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * end.of * limits * id * copy * id * id ; id * id * id * end.of * limits * copy * id * id ; id * id * id * id * id * id * sw[1, 2, 0] ; id * product.set * id * limits * id * id * limits ; id * id * id * pairing * nothing ; id * id * start.of * id ; when
+  = copy * copy * id ; id * sw * sw ; limits * id * copy * id * id ; id * id * id * sw * id ; start.of * limits * id * copy * id ; id * id * id * id * sw ; id * start.of * limits * id * limits ; id * id * start.of * nothing ; when
+
+# when(end.of(limits(k),pairing(limits(k),a,b)),product.set(limits(k),end.of(limits(k),a),end.of(limits(k),b)),start.of(limits(k),pairing(limits(k),a,b)),nothing(limits(k))) = when(start.of(limits(k),a),start.of(limits(k),b),start.of(limits(k),pairing(limits(k),a,b)),when(nothing(limits(k)),product.set(limits(k),end.of(limits(k),a),end.of(limits(k),b)),start.of(limits(k),pairing(limits(k),a,b)),nothing(limits(k))))
+rule pair_met_too : copy * copy * copy ; id * id * id * sw * id ; limits * copy * id * id * copy * copy ; id * id * sw * id * id * id * id * id ; id * limits * id * copy * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * sw * id ; id * pairing * limits * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; end.of * id * limits * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * end.of * limits * id * copy * id * id ; id * id * id * end.of * limits * copy * id * id ; id * id * id * id * id * id * sw[1, 2, 0] ; id * product.set * id * limits * id * id * limits ; id * id * id * pairing * nothing ; id * id * start.of * id ; when
+  = copy * copy * copy ; id * sw * id * id * id ; limits * id * copy * copy * id * copy ; id * id * sw * id * sw[1, 2, 0] * id ; start.of * copy * limits * id * id * id * copy * copy ; id * id * id * sw * id * id * id * id * id * id ; id * limits * copy * id * start.of * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * limits * copy * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw[1, 2, 0] * sw * sw * id ; id * limits * id * pairing * copy * id * id * id * id * id ; id * nothing * start.of * limits * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * limits * id * copy * id * id * id * id ; id * id * id * id * end.of * limits * copy * id * id * id * id ; id * id * id * id * id * sw * sw[2, 1, 0] * id * id ; id * id * id * id * id * limits * end.of * id * copy * id * id ; id * sw * id * id * sw * id * id * sw * id ; id * id * id * product.set * id * id * limits * id * limits * id ; id * id * id * sw[2, 0, 1] * id * id * sw ; id * id * id * id * id * id * pairing * nothing ; id * id * id * id * id * start.of * id ; id * id * sw * id * id * id ; id * id * id * when ; id * sw * id ; when
+
+# when(start.of(limits(k),a),start.of(limits(k),b),start.of(limits(k),pairing(limits(k),a,b)),nothing(limits(k))) = start.of(limits(k),pairing(limits(k),a,b))
+rule pair_from : copy * copy * copy ; id * sw * sw * id ; limits * id * copy * id * id * id ; start.of * limits * copy * id * id * id ; id * id * sw[2, 0, 1] * id * id ; id * start.of * limits * copy * id * id ; id * id * id * id * sw * id ; id * id * id * limits * id * limits * id ; id * id * id * id * id * sw ; id * id * id * pairing * nothing ; id * id * start.of * id ; when
+  = copy * id * id ; limits * limits * id * id ; id * pairing ; start.of
+
+# start.of(limits(k),pairing(limits(k),a,b)) = when(start.of(limits(k),a),start.of(limits(k),b),start.of(limits(k),a),nothing(limits(k)))
+rule pair_start : copy * id * id ; limits * limits * id * id ; id * pairing ; start.of
+  = copy * copy * id ; id * sw * sw ; limits * id * copy * id * id ; id * id * id * sw * id ; start.of * limits * id * copy * id ; id * id * id * id * sw ; id * start.of * limits * id * limits ; id * id * start.of * nothing ; when
+
+# with(limits(k),pairing(limits(k),a,b),with(limits(k),first.of(limits(k),end.of(limits(k),a),end.of(limits(k),b)),d)) = when(start.of(limits(k),a),start.of(limits(k),b),with(limits(k),a,d),nothing(limits(k)))
+rule pairing_first_on : copy * copy * copy * id ; id * id * id * sw * id * id ; limits * copy * id * id * id * id * id ; id * sw * id * id * id * id * id ; id * copy * limits * id * id * id * id * id ; id * limits * copy * pairing * id * id * id ; id * id * limits * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * limits * id * limits * id * id * id ; id * id * id * sw * sw * id * id ; id * id * id * id * end.of * end.of * id ; id * id * sw * id * id * id ; id * id * id * first.of * id ; id * sw * id * id ; id * id * with ; with
+  = copy * copy * id * id ; id * sw * sw * id ; limits * id * copy * id * id * id ; id * id * id * sw * id * id ; start.of * limits * id * copy * id * id ; id * id * id * id * sw * id ; id * start.of * limits * id * limits * id ; id * id * id * id * sw ; id * id * with * nothing ; when
+
+# with(limits(k),pairing(limits(k),a,b),with(limits(k),second.of(limits(k),end.of(limits(k),a),end.of(limits(k),b)),d)) = when(start.of(limits(k),a),start.of(limits(k),b),with(limits(k),b,d),nothing(limits(k)))
+rule pairing_second_on : copy * copy * copy * id ; id * id * id * sw * id * id ; limits * copy * id * id * id * id * id ; id * sw * id * id * id * id * id ; id * copy * limits * id * id * id * id * id ; id * limits * copy * pairing * id * id * id ; id * id * limits * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * limits * id * limits * id * id * id ; id * id * id * sw * sw * id * id ; id * id * id * id * end.of * end.of * id ; id * id * sw * id * id * id ; id * id * id * second.of * id ; id * sw * id * id ; id * id * with ; with
+  = copy * id * copy * id ; id * sw * id * id * id ; limits * id * copy * id * id * id ; id * id * id * sw * id * id ; start.of * limits * id * copy * id * id ; id * id * id * id * sw * id ; id * start.of * limits * id * limits * id ; id * id * id * id * sw ; id * id * with * nothing ; when
+
+# pairing(limits(k),with(limits(k),d,first.of(limits(k),start.of(limits(k),a),start.of(limits(k),b))),with(limits(k),d,second.of(limits(k),start.of(limits(k),a),start.of(limits(k),b)))) = with(limits(k),d,product.set(limits(k),start.of(limits(k),a),start.of(limits(k),b)))
+rule pair_whole : copy * copy * copy * copy ; id * id * id * sw * sw * id ; limits * copy * id * id * id * id * id * id ; id * limits * copy * id * id * id * id * id * id ; id * id * limits * copy * id * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * limits * copy * id * id * id * id * id * id ; id * id * id * id * sw[2, 0, 1] * id * sw * id * id ; id * id * id * start.of * limits * copy * id * id * id * id * id ; id * id * id * id * sw * sw[2, 1, 0] * id * id * id ; id * id * id * id * limits * start.of * id * copy * id * id * id ; id * id * id * id * sw * id * id * id * id * id * id ; id * id * first.of * id * id * limits * copy * id * id * id ; id * id * sw[2, 0, 1] * id * id * sw * id * id ; id * with * id * id * limits * id * limits * id * id ; id * id * id * id * sw * sw * id ; id * id * id * id * id * start.of * start.of ; id * id * id * sw * id * id ; id * id * id * id * second.of ; id * id * with ; pairing
+  = copy * id * id * id ; limits * copy * id * id * id ; id * limits * copy * id * id * id ; id * id * id * sw * id * id ; id * id * limits * id * limits * id * id ; id * id * sw * sw * id ; id * id * id * start.of * start.of ; id * sw * id * id ; id * id * product.set ; with
+
+# through.part(limits(k),equal.part(limits(k),a,b),a,b) = start.of(limits(k),equal.part(limits(k),a,b))
+rule part_whole : copy * copy * copy ; id * id * id * sw * id ; limits * limits * id * id * id * id ; id * equal.part * id * id ; through.part
+  = copy * id * id ; limits * limits * id * id ; id * equal.part ; start.of

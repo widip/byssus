@@ -1,59 +1,14 @@
 # Truth values, equality, fixpoints and the program that contradicts, for programs as data. Halting and Rice are both about them.
 
 # Chapter 2 of "Programs as Diagrams" (arXiv 2208.03817v4), section 2.5.1 (a): data services.
-# Every wire can be copied and dropped.
-gen copy : 1 -> 2
-gen del  : 1 -> 0
-rule copy_assoc : copy ; copy * id = copy ; id * copy
-rule copy_comm  : copy ; sw = copy
-rule copy_del_l : copy ; del * id = id
-rule copy_del_r : copy ; id * del = id
-gen cons : 2 -> 1
-gen fst  : 1 -> 1
-gen snd  : 1 -> 1
-rule fst_cons  : cons ; fst = id * del
-rule snd_cons  : cons ; snd = del * id
-rule copy_cons : cons ; copy = copy * copy ; id * sw * id ; cons * cons
-rule copy_fst  : fst ; copy = copy ; fst * fst
-rule copy_snd  : snd ; copy = copy ; snd * snd
-rule del_cons  : cons ; del = del * del
-rule del_fst   : fst ; del = del
-rule del_snd   : snd ; del = del
+# Pairs, `run` and the texts of the simplest programs are those of core/programs.
+import core.programs.given
 # --- (a . b) -> a, b
 let unpair = copy ; fst * snd
 # --- the type of pairs: taking apart and pairing again. Doing it twice is doing it once
 def type.pair = unpair ; cons
-gen run : 2 -> 1
-# --- A small language of programs. Each text below is assumed to run as it says, and can be copied and dropped, like any value. All other programs that are
-# spoken of here, also the partial evaluator and the ones that fixpoints need, are made from these nine, and what they do is proved.
-gen text.then : 2 -> 1      # first p, then q
-rule run_text.then : text.then * id ; run = sw * id ; id * run ; run
-rule copy_text.then : text.then ; copy = copy * copy ; id * sw * id ; text.then * text.then
-rule del_text.then : text.then ; del = del * del
-gen text.both : 2 -> 1      # what p gives and what q gives, as a pair
-rule run_text.both : text.both * id ; run = id * id * copy ; id * sw * id ; run * run ; cons
-rule copy_text.both : text.both ; copy = copy * copy ; id * sw * id ; text.both * text.both
-rule del_text.both : text.both ; del = del * del
-gen text.always : 1 -> 1      # this value, whatever comes in
-rule run_text.always : text.always * id ; run = id * del
-rule copy_text.always : text.always ; copy = copy ; text.always * text.always
-rule del_text.always : text.always ; del = del
-gen text.same : 0 -> 1      # what comes in
-rule run_text.same : text.same * id ; run = id
-rule copy_text.same : text.same ; copy = text.same * text.same
-rule del_text.same : text.same ; del = id0
-gen text.fst : 0 -> 1
-rule run_text.fst : text.fst * id ; run = fst
-rule copy_text.fst : text.fst ; copy = text.fst * text.fst
-rule del_text.fst : text.fst ; del = id0
-gen text.snd : 0 -> 1
-rule run_text.snd : text.snd * id ; run = snd
-rule copy_text.snd : text.snd ; copy = text.snd * text.snd
-rule del_text.snd : text.snd ; del = id0
-gen text.run : 0 -> 1      # (p . x) -> p on x
-rule run_text.run : text.run * id ; run = unpair ; run
-rule copy_text.run : text.run ; copy = text.run * text.run
-rule del_text.run : text.run ; del = id0
+# --- All programs that are spoken of here, also the partial evaluator and the ones that fixpoints need, are made from the seven texts of core/programs and the two
+# below, and what they do is proved.
 # --- true and false are the programs that pick the first and the second of two inputs
 def yes = fst
 def no  = snd
@@ -75,9 +30,6 @@ gen text.equal : 0 -> 1
 rule run_text.equal : text.equal * id ; run = unpair ; equal
 rule copy_text.equal : text.equal ; copy = text.equal * text.equal
 rule del_text.equal : text.equal ; del = id0
-def fst.of   = id * text.fst ; text.then            # the text p -> the text of: p, then its first half
-def snd.of   = id * text.snd ; text.then
-def run.of   = text.both * text.run ; text.then
 def equal.of = text.both * text.equal ; text.then
 # --- figure 2.11: the type of truth values
 def type.truth = id * quote.yes ; equal ; id * quote.yes * quote.no ; ifte

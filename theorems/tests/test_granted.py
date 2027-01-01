@@ -114,11 +114,71 @@ def test_star(module):
 def test_only_the_real_star_has_these_laws():
     """a star that relates all, and one that makes one step at most"""
     known, r = rules('granted.star'), random.Random(5)
-    given = [[frozenset(p for p in ALL if r.random() < .2) for _ in range(2)] for _ in range(60)]
+    given = [[frozenset(p for p in ALL if r.random() < .2) for _ in range(3)] for _ in range(60)]
     says = lambda star: {n for n in stated('granted.star') if all(holds(known[n], g, {**RELATIONS, 'star': star}, known) for g in given)}
-    assert says(closed) == {'star_open', 'turn_star', 'denesting'}
+    assert says(closed) == set(stated('granted.star'))
     assert 'star_open' not in says(lambda a: ALL)
-    assert says(lambda a: a | SAME) == {'turn_star'}
+    assert not {'star_open', 'denesting', 'star_more'} & says(lambda a: a | SAME)
+
+
+def expression(g):
+    """what comes out of a diagram, as a regular expression: () is the empty word, a number is a letter, and a sum is a set"""
+    add = lambda a, b: ('or', frozenset().union(*(x[1] if type(x) is tuple and x[:1] == ('or',) else {x} for x in (a, b))))
+    return value(g, list(range(len(g.inputs()))), {'same': lambda: (), 'or': add, 'then': follow, 'star': lambda a: ('star', a)}, {})
+
+
+def follow(a, b): return b if a == () else a if b == () else ('then', a, b)
+
+
+def ends(e):
+    """is the empty word one of its words?"""
+    if type(e) is int: return False
+    return e == () or e[0] == 'star' or (any if e[0] == 'or' else all)(map(ends, e[1] if e[0] == 'or' else e[1:]))
+
+
+def after(e, x):
+    """what can follow the letter x, as a set of expressions (Antimirov's partial derivatives, of which there are finitely many)"""
+    if type(e) is int: return {()} if e == x else set()
+    if e == (): return set()
+    if e[0] == 'or': return set().union(*(after(a, x) for a in e[1]))
+    if e[0] == 'star': return {follow(a, e) for a in after(e[1], x)}
+    return {follow(a, e[2]) for a in after(e[1], x)} | (after(e[2], x) if ends(e[1]) else set())
+
+
+def same_words(rule):
+    """decided, not sampled: goes through all pairs of states that the two sides can reach together"""
+    [a], [b] = expression(rule.lhs), expression(rule.rhs)
+    todo, seen = [(frozenset({a}), frozenset({b}))], set()
+    while todo:
+        p, q = pair = todo.pop()
+        if pair in seen: continue
+        seen.add(pair)
+        if any(map(ends, p)) != any(map(ends, q)): return False
+        todo += [tuple(frozenset().union(*(after(e, x) for e in s)) for s in pair) for x in range(len(rule.lhs.inputs()))]
+    return True
+
+
+def test_regular_expressions():
+    """each equation in granted/star, but the one with the converse, is one of regular expressions with the same words"""
+    known, names = rules('granted.star'), [n for n in stated('granted.star') if n != 'turn_star']
+    assert len(names) >= 10
+    for n in names: assert same_words(known[n]), n
+
+
+def test_a_wrong_regular_expression_is_seen():
+    state = parser.parse('''gen copy : 1 -> 2
+gen same : 0 -> 1
+gen star : 1 -> 1
+gen or : 2 -> 1
+gen then : 2 -> 1
+rule order : then = sw ; then
+rule apart : or ; star = star * star ; or
+rule once : star = copy ; id * star ; then
+rule twice : copy ; then ; star = star
+rule true : star ; star = same * star ; then
+''', os.path.join(HERE, 'x.chyp'))
+    assert not state.errors, state.errors
+    assert [n for n in ('order', 'apart', 'once', 'twice', 'true') if same_words(state.rules[n])] == ['true']
 
 
 # ------------------------------------------------------------ programs. A relation is a function from a thing to a set of things, and EVERY is the set of all things

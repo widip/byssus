@@ -1,0 +1,823 @@
+import etcs.images.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.element : element ; copy = copy * copy ; sw[0, 2, 1, 3] ; element * element
+rule drop.element : element ; del = del * del
+rule dup.self.map : self.map ; copy = copy * copy ; sw[0, 2, 1, 3] ; self.map * self.map
+rule drop.self.map : self.map ; del = del * del
+rule dup.gluing : gluing ; copy = copy * copy ; sw[0, 2, 1, 3] ; gluing * gluing
+rule drop.gluing : gluing ; del = del * del
+rule dup.picked : picked ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; picked * picked
+rule drop.picked : picked ; del = del * del * del
+rule dup.if.left : if.left ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; if.left * if.left
+rule drop.if.left : if.left ; del = del * del * del * del
+rule dup.side.of : side.of ; copy = copy ; side.of * side.of
+rule drop.side.of : side.of ; del = del
+rule dup.stays : stays ; copy = copy * copy ; sw[0, 2, 1, 3] ; stays * stays
+rule drop.stays : stays ; del = del * del
+rule dup.word : word ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; word * word
+rule drop.word : word ; del = del * del * del
+rule dup.there.back : there.back ; copy = copy ; there.back * there.back
+rule drop.there.back : there.back ; del = del
+rule dup.image : image ; copy = copy ; image * image
+rule drop.image : image ; del = del
+
+# from.set(element(z,u)) = when(one.set,from.set(follow(u,from.set(z))),one.set,nowhere)
+rule el_from_cases : element ; from.set
+  = one.set * from.set * id * one.set * nowhere ; id * sw * id * id ; id * follow * id * id ; id * from.set * id * id ; when
+
+# when(one.set,from.set(follow(u,from.set(z))),element(z,u),nowhere) = element(z,u)
+rule el_known_cases : one.set * nowhere * copy * copy ; id * sw * sw[1, 2, 0] ; id * id * id * from.set * element ; id * id * sw * id ; id * follow * id * id ; id * from.set * id * id ; id * id * sw ; when
+  = sw ; element
+
+# when(element(z,u),nowhere,from.set(element(z,u)),one.set) = from.set(element(z,u))
+rule el_from_ask : nowhere * copy * one.set * copy ; id * id * sw[2, 1, 0] * id ; id * element * id * element ; id * id * id * from.set ; sw * sw ; when
+  = element ; from.set
+
+# when(element(z,u),nowhere,from.set(element(z,u)),d) = when(element(z,u),nowhere,nowhere,d)
+rule el_from_real : copy * nowhere * copy * id ; id * sw[2, 1, 0] * id * id ; element * id * element * id ; id * id * from.set * id ; when
+  = element * nowhere * nowhere * id ; when
+
+# from.set(element(z,u)) = when(element(z,u),nowhere,nowhere,one.set)
+rule el_from : element ; from.set
+  = element * nowhere * nowhere * one.set ; when
+
+# follow(element(z,u),from.set(z)) = element(z,u)
+rule el_end : copy * id ; id * sw ; element * from.set ; follow
+  = element
+
+# to.set(element(z,u)) = when(to.set(element(z,u)),from.set(z),from.set(z),nowhere)
+rule el_to_in : element ; to.set
+  = copy * nowhere * id ; id * sw[2, 1, 0] ; element * id * copy ; id * sw * id ; to.set * from.set * id * from.set ; id * id * sw ; when
+
+# when(to.set(element(z,u)),from.set(z),element(z,u),nowhere) = element(z,u)
+rule el_fits : copy * nowhere * copy ; id * sw[2, 1, 0] * id ; element * id * copy * id ; id * sw * id * id ; to.set * from.set * id * element ; id * id * sw ; when
+  = element
+
+# when(element(z,u),nowhere,to.set(element(z,u)),from.set(z)) = to.set(element(z,u))
+rule el_ask : nowhere * copy * copy ; id * id * sw * id ; id * element * copy * id ; sw * id * sw ; id * id * element * from.set ; id * id * to.set * id ; when
+  = element ; to.set
+
+# when(to.set(element(z,u)),nowhere,nowhere,from.set(z)) = to.set(element(z,u))
+rule el_to_real : nowhere * copy * nowhere * id ; id * id * sw[2, 1, 0] ; id * element * id * from.set ; id * to.set * id * id ; sw * id * id ; when
+  = element ; to.set
+
+# to.set(element(z,u)) = when(element(z,u),nowhere,nowhere,from.set(z))
+rule el_to : element ; to.set
+  = nowhere * copy * nowhere * id ; id * id * sw[2, 1, 0] ; id * element * id * from.set ; sw * id * id ; when
+
+# when(element(z,u),nowhere,nowhere,element(z,u)) = element(z,u)
+rule el_real : nowhere * copy * nowhere * copy ; id * id * sw[2, 1, 0] * id ; id * element * id * element ; sw * id * id ; when
+  = element
+
+# follow(one.set,element(z,u)) = element(z,u)
+rule el_one : one.set * element ; follow
+  = element
+
+# from.set(self.map(z,v)) = from.set(z)
+rule self_from : self.map ; from.set
+  = from.set * del
+
+# to.set(self.map(z,v)) = when(from.set(v),from.set(z),when(to.set(v),from.set(z),to.set(v),from.set(z)),from.set(z))
+rule self_to_in : self.map ; to.set
+  = copy * copy ; from.set * copy * from.set * copy ; id * id * sw[1, 2, 0] * id ; id * from.set * id * to.set * copy * to.set ; id * sw * id * id * sw ; id * id * id * id * from.set * id * from.set ; id * id * sw * sw * id ; id * id * when * id ; sw * id * id ; when
+
+# to.set(self.map(z,v)) = from.set(z)
+rule self_to : self.map ; to.set
+  = from.set * del
+
+# from.set(in.left(from.set(z),from.set(z))) = from.set(z)
+rule left_from : copy ; from.set * from.set ; in.left ; from.set
+  = from.set
+
+# from.set(in.right(from.set(z),from.set(z))) = from.set(z)
+rule right_from : copy ; from.set * from.set ; in.right ; from.set
+  = from.set
+
+# to.set(in.left(from.set(z),from.set(z))) = plus.set(from.set(z),from.set(z))
+rule left_to : copy ; from.set * from.set ; in.left ; to.set
+  = copy ; from.set * from.set ; plus.set
+
+# to.set(in.right(from.set(z),from.set(z))) = plus.set(from.set(z),from.set(z))
+rule right_to : copy ; from.set * from.set ; in.right ; to.set
+  = copy ; from.set * from.set ; plus.set
+
+# to.set(where.same(from.set(z),self.map(z,v))) = from.set(z)
+rule same_to : copy * id ; from.set * self.map ; where.same ; to.set
+  = from.set * del
+
+# from.set(follow(where.same(from.set(z),self.map(z,v)),in.left(from.set(z),from.set(z)))) = from.set(where.same(from.set(z),self.map(z,v)))
+rule overlap_start : copy * id ; from.set * copy * id ; id * id * sw ; id * self.map * copy ; where.same * from.set * from.set ; id * in.left ; follow ; from.set
+  = copy * id ; from.set * self.map ; where.same ; from.set
+
+# from.set(follow(where.same(from.set(z),self.map(z,v)),in.right(from.set(z),from.set(z)))) = from.set(where.same(from.set(z),self.map(z,v)))
+rule overlap_start_right : copy * id ; from.set * copy * id ; id * id * sw ; id * self.map * copy ; where.same * from.set * from.set ; id * in.right ; follow ; from.set
+  = copy * id ; from.set * self.map ; where.same ; from.set
+
+# to.set(follow(where.same(from.set(z),self.map(z,v)),in.left(from.set(z),from.set(z)))) = plus.set(from.set(z),from.set(z))
+rule overlap_end : copy * id ; from.set * copy * id ; id * id * sw ; id * self.map * copy ; where.same * from.set * from.set ; id * in.left ; follow ; to.set
+  = copy * del ; from.set * from.set ; plus.set
+
+# to.set(follow(where.same(from.set(z),self.map(z,v)),in.right(from.set(z),from.set(z)))) = plus.set(from.set(z),from.set(z))
+rule overlap_end_right : copy * id ; from.set * copy * id ; id * id * sw ; id * self.map * copy ; where.same * from.set * from.set ; id * in.right ; follow ; to.set
+  = copy * del ; from.set * from.set ; plus.set
+
+# from.set(gluing(z,v)) = plus.set(from.set(z),from.set(z))
+rule glue_from : gluing ; from.set
+  = copy * del ; from.set * from.set ; plus.set
+
+# follow(where.same(from.set(z),self.map(z,v)),follow(in.left(from.set(z),from.set(z)),gluing(z,v))) = follow(where.same(from.set(z),self.map(z,v)),follow(in.right(from.set(z),from.set(z)),gluing(z,v)))
+rule glued : copy * copy ; from.set * copy * id * id ; id * id * sw * id ; id * self.map * copy * id ; where.same * from.set * copy * id ; id * id * from.set * gluing ; id * in.left * id ; id * follow ; follow
+  = copy * copy ; from.set * copy * id * id ; id * id * sw * id ; id * self.map * copy * id ; where.same * from.set * copy * id ; id * id * from.set * gluing ; id * in.right * id ; id * follow ; follow
+
+# follow(in.left(from.set(z),from.set(z)),either(from.set(z),self.map(z,v))) = from.set(z)
+rule left_h : copy * id ; from.set * copy * id ; id * from.set * copy * id ; in.left * from.set * self.map ; id * either ; follow
+  = from.set * del
+
+# follow(in.right(from.set(z),from.set(z)),either(from.set(z),self.map(z,v))) = self.map(z,v)
+rule right_h : copy * id ; from.set * copy * id ; id * from.set * copy * id ; in.right * from.set * self.map ; id * either ; follow
+  = self.map
+
+# follow(in.left(from.set(z),from.set(z)),either(from.set(z),from.set(z))) = from.set(z)
+rule left_fold : copy ; from.set * copy ; id * from.set * copy ; in.left * from.set * from.set ; id * either ; follow
+  = from.set
+
+# follow(in.right(from.set(z),from.set(z)),either(from.set(z),from.set(z))) = from.set(z)
+rule right_fold : copy ; from.set * copy ; id * from.set * copy ; in.right * from.set * from.set ; id * either ; follow
+  = from.set
+
+# from.set(either(from.set(z),self.map(z,v))) = plus.set(from.set(z),from.set(z))
+rule h_from : copy * id ; from.set * self.map ; either ; from.set
+  = copy * del ; from.set * from.set ; plus.set
+
+# from.set(either(from.set(z),from.set(z))) = plus.set(from.set(z),from.set(z))
+rule fold_from : copy ; from.set * from.set ; either ; from.set
+  = copy ; from.set * from.set ; plus.set
+
+# follow(where.same(from.set(z),self.map(z,v)),from.set(z)) = where.same(from.set(z),self.map(z,v))
+rule same_stays : copy * id ; from.set * copy * id ; id * id * sw ; id * self.map * from.set ; where.same * id ; follow
+  = copy * id ; from.set * self.map ; where.same
+
+# follow(where.same(from.set(z),self.map(z,v)),self.map(z,v)) = where.same(from.set(z),self.map(z,v))
+rule same_moves : copy * copy ; from.set * copy * id * id ; id * id * sw * id ; id * self.map * self.map ; where.same * id ; follow
+  = copy * id ; from.set * self.map ; where.same
+
+# follow(follow(where.same(from.set(z),self.map(z,v)),in.left(from.set(z),from.set(z))),either(from.set(z),self.map(z,v))) = where.same(from.set(z),self.map(z,v))
+rule same_h : copy * copy ; from.set * copy * id * id ; id * id * sw * id ; id * self.map * copy * id ; where.same * from.set * copy * id ; id * id * from.set * copy * id ; id * in.left * from.set * self.map ; follow * either ; follow
+  = copy * id ; from.set * self.map ; where.same
+
+# follow(follow(where.same(from.set(z),self.map(z,v)),in.right(from.set(z),from.set(z))),either(from.set(z),self.map(z,v))) = where.same(from.set(z),self.map(z,v))
+rule same_h_right : copy * copy ; from.set * copy * id * id ; id * id * sw * id ; id * self.map * copy * id ; where.same * from.set * copy * id ; id * id * from.set * copy * id ; id * in.right * from.set * self.map ; follow * either ; follow
+  = copy * id ; from.set * self.map ; where.same
+
+# follow(follow(where.same(from.set(z),self.map(z,v)),in.left(from.set(z),from.set(z))),either(from.set(z),from.set(z))) = where.same(from.set(z),self.map(z,v))
+rule same_fold : copy * id ; from.set * copy * id ; id * id * sw ; id * self.map * copy ; where.same * from.set * copy ; id * id * from.set * copy ; id * in.left * from.set * from.set ; follow * either ; follow
+  = copy * id ; from.set * self.map ; where.same
+
+# follow(follow(where.same(from.set(z),self.map(z,v)),in.right(from.set(z),from.set(z))),either(from.set(z),from.set(z))) = where.same(from.set(z),self.map(z,v))
+rule same_fold_right : copy * id ; from.set * copy * id ; id * id * sw ; id * self.map * copy ; where.same * from.set * copy ; id * id * from.set * copy ; id * in.right * from.set * from.set ; follow * either ; follow
+  = copy * id ; from.set * self.map ; where.same
+
+# follow(gluing(z,v),from.glue(either(from.set(z),self.map(z,v)),follow(where.same(from.set(z),self.map(z,v)),in.left(from.set(z),from.set(z))),follow(where.same(from.set(z),self.map(z,v)),in.right(from.set(z),from.set(z))))) = when(where.same(from.set(z),self.map(z,v)),nowhere,nowhere,either(from.set(z),self.map(z,v)))
+rule h_glued : copy * copy ; id * sw * id ; gluing * copy * copy ; id * from.set * copy * id * copy ; id * id * id * sw * id * id ; id * id * self.map * copy * id * id ; id * either * from.set * copy * id * id ; id * id * id * id * sw * id ; id * id * id * self.map * copy * id ; id * id * where.same * from.set * copy * id ; id * id * id * id * from.set * copy * id ; id * id * id * in.left * from.set * copy * id ; id * id * id * id * id * id * sw ; id * id * follow * id * self.map * copy ; id * id * id * where.same * from.set * from.set ; id * id * id * id * in.right ; id * id * id * follow ; id * from.glue ; follow
+  = copy * nowhere * nowhere * copy ; id * id * id * sw * id ; from.set * copy * id * id * id * id ; id * id * sw[2, 1, 0] * id * id ; id * self.map * id * copy * id * id ; id * id * id * id * id * sw ; where.same * id * from.set * self.map * id ; id * id * either * id ; id * id * sw ; when
+
+# follow(gluing(z,v),from.glue(either(from.set(z),from.set(z)),follow(where.same(from.set(z),self.map(z,v)),in.left(from.set(z),from.set(z))),follow(where.same(from.set(z),self.map(z,v)),in.right(from.set(z),from.set(z))))) = when(where.same(from.set(z),self.map(z,v)),nowhere,nowhere,either(from.set(z),from.set(z)))
+rule fold_glued : copy * copy ; id * sw * id ; gluing * copy * copy ; id * from.set * copy * id * id ; id * id * from.set * copy * id * id ; id * either * from.set * copy * id * id ; id * id * id * id * sw * id ; id * id * id * self.map * copy * id ; id * id * where.same * from.set * copy * id ; id * id * id * id * from.set * copy * id ; id * id * id * in.left * from.set * copy * id ; id * id * id * id * id * id * sw ; id * id * follow * id * self.map * copy ; id * id * id * where.same * from.set * from.set ; id * id * id * id * in.right ; id * id * id * follow ; id * from.glue ; follow
+  = copy * nowhere * id * nowhere ; id * id * sw * id ; from.set * copy * id * id * id ; id * id * sw * id * id ; id * self.map * copy * id * id ; id * id * id * sw * id ; where.same * from.set * id * from.set * id ; id * sw * id * id ; id * id * either * id ; id * id * sw ; when
+
+# when(from.set(z),nowhere,nowhere,element(z,u)) = element(z,u)
+rule el_set : nowhere * copy * nowhere * id ; sw * sw * id ; from.set * id * id * element ; when
+  = element
+
+# when(where.same(from.set(z),self.map(z,v)),nowhere,when(from.set(z),nowhere,x,y),y) = when(where.same(from.set(z),self.map(z,v)),nowhere,x,y)
+rule same_real_in : nowhere * nowhere * copy * id * id * copy ; id * sw * id * id * id * id * id ; id * from.set * id * copy * id * id * id * id ; sw * sw[1, 3, 0, 2] * id * id * id ; id * id * self.map * id * from.set * id * id * id ; id * sw * sw * id * id * id ; where.same * id * when * id ; when
+  = nowhere * copy * id * id * id ; sw * id * id * id * id ; from.set * id * self.map * id * id ; id * sw * id * id ; where.same * id * id * id ; when
+
+# when(where.same(from.set(z),self.map(z,v)),nowhere,nowhere,element(z,u)) = element(z,u)
+rule same_real : nowhere * nowhere * copy * id * id ; id * sw * id * id * id ; id * from.set * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * self.map * element ; id * id * sw * id ; id * where.same * id * id ; sw * id * id ; when
+  = id * sw ; element * del
+
+# follow(element(z,u),when(where.same(from.set(z),self.map(z,v)),nowhere,nowhere,x)) = follow(element(z,u),x)
+rule same_front : nowhere * copy * id * nowhere * id * id ; id * id * sw[1, 2, 0] * id * id ; id * element * id * copy * id * id ; sw * sw * id * id * id ; id * id * from.set * id * self.map * id ; id * id * id * sw * id ; id * id * where.same * id * id ; id * sw * id * id ; id * when ; follow
+  = element * del * id ; follow
+
+# follow(element(z,u),when(element(z,u),nowhere,nowhere,x)) = follow(element(z,u),x)
+rule el_front : copy * nowhere * copy * nowhere * id ; id * sw[2, 1, 0] * id * id * id ; element * id * element * id * id ; id * sw * id * id ; id * when ; follow
+  = element * id ; follow
+
+# follow(element(z,u),to.one.set(from.set(z))) = when(element(z,u),nowhere,nowhere,one.set)
+rule el_bang : copy * id ; id * sw ; element * from.set ; id * to.one.set ; follow
+  = element * nowhere * nowhere * one.set ; when
+
+# follow(follow(element(z,u),in.left(from.set(z),from.set(z))),either(from.set(z),self.map(z,v))) = element(z,u)
+rule left_to_h : copy * id * id ; id * sw * id ; element * copy * id ; id * from.set * copy * id ; id * id * from.set * copy * id ; id * in.left * from.set * self.map ; follow * either ; follow
+  = element * del
+
+# follow(follow(element(z,u),in.right(from.set(z),from.set(z))),either(from.set(z),self.map(z,v))) = follow(element(z,u),self.map(z,v))
+rule right_to_h : copy * id * id ; id * sw * id ; element * copy * id ; id * from.set * copy * id ; id * id * from.set * copy * id ; id * in.right * from.set * self.map ; follow * either ; follow
+  = copy * id * id ; id * sw * id ; element * self.map ; follow
+
+# follow(follow(element(z,u),in.left(from.set(z),from.set(z))),either(from.set(z),from.set(z))) = element(z,u)
+rule left_to_fold : copy * id ; id * sw ; element * copy ; id * from.set * copy ; id * id * from.set * copy ; id * in.left * from.set * from.set ; follow * either ; follow
+  = element
+
+# follow(follow(element(z,u),in.right(from.set(z),from.set(z))),either(from.set(z),from.set(z))) = element(z,u)
+rule right_to_fold : copy * id ; id * sw ; element * copy ; id * from.set * copy ; id * id * from.set * copy ; id * in.right * from.set * from.set ; follow * either ; follow
+  = element
+
+# to.set(follow(element(z,u),in.left(from.set(z),from.set(z)))) = when(when(element(z,u),nowhere,nowhere,from.set(z)),from.set(z),plus.set(from.set(z),from.set(z)),nowhere)
+rule at_left : copy * id ; id * sw ; element * copy ; id * from.set * from.set ; id * in.left ; follow ; to.set
+  = nowhere * nowhere * copy * nowhere * id ; id * id * id * sw[2, 1, 0] ; id * id * element * id * copy ; id * id * id * sw * id ; id * id * id * from.set * id * copy ; sw[2, 0, 1] * id * id * id * id ; when * id * from.set * copy ; id * id * id * from.set * from.set ; id * sw * id * id ; id * id * id * plus.set ; id * id * sw ; when
+
+# follow(one.set,follow(element(z,u),in.left(from.set(z),from.set(z)))) = follow(element(z,u),in.left(from.set(z),from.set(z)))
+rule one_left : one.set * copy * id ; id * sw * id ; id * copy * element ; id * id * sw ; id * from.set * id * from.set ; id * sw * id ; id * id * in.left ; id * follow ; follow
+  = copy * id ; id * sw ; element * copy ; id * from.set * from.set ; id * in.left ; follow
+
+# when(a,o,o,when(when(when(a,o,o,t),t,p,o),p,x,w)) = when(a,o,o,x)
+rule choose : copy * copy * copy * copy * id * id ; id * sw * id * id * id * id * id * id * id ; id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * sw * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * id * when * id * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * when * id * id * id ; id * id * id * when ; when
+  = id * sw[1, 2, 4, 0, 3] ; id * del * del * del * copy * id ; when
+
+# when(when(when(element(z,u),nowhere,nowhere,from.set(z)),from.set(z),plus.set(from.set(z),from.set(z)),nowhere),plus.set(from.set(z),from.set(z)),follow(gluing(z,v),follow(back.of(gluing(z,v)),gluing(z,v))),gluing(z,v)) = gluing(z,v)
+rule chosen_in : nowhere * nowhere * copy * nowhere * id * copy ; id * id * id * sw[2, 1, 0] * id * id ; id * id * element * id * copy * id * copy ; id * sw * id * id * id * id * id * id ; id * id * id * id * from.set * copy * id * id * copy ; sw * id * sw * id * id * id * id * id * id ; when * id * from.set * copy * id * id * id * id ; id * sw * id * id * id * id * id * id ; id * id * id * from.set * copy * id * id * id * id ; id * id * id * id * from.set * copy * id * id * id * id ; id * id * id * plus.set * from.set * copy * id * id * id * id ; id * id * sw * id * id * id * id * id * id * id ; when * id * from.set * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * plus.set * gluing * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * gluing * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * back.of * gluing * gluing ; id * id * id * follow * id ; id * id * follow * id ; when
+  = id * sw ; gluing * del
+
+# when(element(z,u),nowhere,nowhere,follow(gluing(z,v),follow(back.of(gluing(z,v)),gluing(z,v)))) = when(element(z,u),nowhere,nowhere,gluing(z,v))
+rule chosen_real : nowhere * nowhere * copy * id * copy ; id * id * id * sw * id * id ; id * id * element * copy * id * copy ; id * sw * id * sw * id * id ; id * id * id * gluing * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * gluing * gluing ; id * id * id * id * back.of * id ; sw * id * id * id * id ; id * id * id * id * follow ; id * id * id * follow ; when
+  = nowhere * copy * nowhere * id * id ; id * id * sw[2, 1, 0] * id ; id * element * id * gluing ; sw * id * id ; when
+
+# follow(element(z,u),follow(c,when(element(z,u),nowhere,nowhere,x))) = follow(element(z,u),follow(c,x))
+rule front_any : nowhere * copy * copy * id * nowhere * id ; sw[1, 3, 0, 5, 2, 4] * id * id ; element * id * id * element * id * id ; id * sw[1, 2, 0] * id * id ; id * id * when ; id * follow ; follow
+  = element * follow ; follow
+
+# follow(element(z,u),follow(c,follow(gluing(z,v),follow(back.of(gluing(z,v)),gluing(z,v))))) = follow(element(z,u),follow(c,gluing(z,v)))
+rule chosen_any : copy * id * id * copy ; id * sw * sw * id ; element * copy * id * id * copy ; id * id * sw * id * id * id ; id * gluing * copy * id * id * id ; id * id * id * sw[2, 1, 0] * id ; id * id * gluing * id * gluing ; id * id * back.of * id * id ; id * id * sw * id ; id * id * id * follow ; id * sw * id ; id * id * follow ; id * follow ; follow
+  = copy * id * id * id ; id * sw[1, 2, 0] * id ; element * id * gluing ; id * follow ; follow
+
+# follow(element(z,u),follow(c,when(where.same(from.set(z),self.map(z,v)),nowhere,nowhere,x))) = follow(element(z,u),follow(c,x))
+rule same_any : sw * id * id * id ; nowhere * id * nowhere * copy * id * id * id ; id * sw[2, 0, 1] * sw * id * id ; id * element * id * id * copy * id * id ; sw * sw[1, 2, 0] * id * id * id ; id * id * id * from.set * id * self.map * id ; id * id * id * id * sw * id ; id * id * id * where.same * id * id ; id * sw[1, 2, 0] * id * id ; id * id * when ; id * follow ; follow
+  = id * id * sw * id ; element * del * follow ; follow
+
+# follow(element(z,u),follow(c,follow(gluing(z,v),follow(back.of(gluing(z,v)),follow(gluing(z,v),x))))) = follow(element(z,u),follow(c,follow(gluing(z,v),x)))
+rule chosen_on : copy * id * id * copy * id ; id * sw[1, 2, 0] * id * id * id ; element * id * copy * id * copy * id ; id * id * id * sw * id * id * id ; id * id * gluing * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * gluing * gluing * id ; id * id * id * back.of * follow ; id * id * id * follow ; id * id * follow ; id * follow ; follow
+  = copy * id * id * id * id ; id * sw[1, 2, 0] * id * id ; element * id * gluing * id ; id * id * follow ; id * follow ; follow
+
+# follow(element(z,u),follow(c,follow(gluing(z,v),follow(back.of(gluing(z,v)),when(where.same(from.set(z),self.map(z,v)),nowhere,nowhere,x))))) = follow(element(z,u),follow(c,follow(gluing(z,v),follow(back.of(gluing(z,v)),x))))
+rule same_deep : nowhere * nowhere * copy * id * id * copy * id ; id * id * id * sw[1, 2, 0] * id * id * id ; id * id * element * id * copy * id * copy * id ; id * sw * id * id * sw * id * id * id ; id * id * id * id * gluing * copy * id * id * id ; id * id * sw[1, 2, 0] * id * sw * id * id ; id * id * id * id * id * gluing * copy * id * id ; sw * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * back.of * from.set * id * self.map * id ; id * sw[1, 2, 3, 0] * id * sw * id ; id * id * id * id * id * where.same * id * id ; id * id * id * id * sw * id * id ; id * id * id * id * when ; id * id * id * follow ; id * id * follow ; id * follow ; follow
+  = copy * id * id * copy * id ; id * sw[1, 2, 0] * id * id * id ; element * id * copy * id * id * id ; id * id * id * sw * id * id ; id * id * gluing * gluing * id ; id * id * id * back.of * id ; id * id * id * follow ; id * id * follow ; id * follow ; follow
+
+# follow(plus.set(from.set(z),from.set(z)),plus.set(from.set(z),from.set(z))) = plus.set(from.set(z),from.set(z))
+rule plus_stays : copy ; from.set * copy ; id * from.set * copy ; plus.set * from.set * from.set ; id * plus.set ; follow
+  = copy ; from.set * from.set ; plus.set
+
+# follow(picked(z,v,follow(element(z,u),c)),x) = follow(element(z,u),follow(c,follow(gluing(z,v),follow(back.of(gluing(z,v)),follow(plus.set(from.set(z),from.set(z)),x)))))
+rule pick_on : copy * id * id * id * id ; id * sw * id * id * id ; id * id * element * id * id ; id * id * follow * id ; picked * id ; follow
+  = id * sw * id * id ; copy * id * copy * id * id ; id * sw * id * id * id * id ; element * copy * id * id * id * id ; id * id * sw * id * id * id ; id * gluing * copy * id * id * id ; id * id * sw * id * id * id ; id * id * copy * gluing * id * id ; id * id * id * sw * id * id ; id * id * from.set * back.of * from.set * id * id ; id * id * sw * id * id * id ; id * id * id * plus.set * id * id ; id * id * id * sw * id ; id * id * id * id * follow ; id * id * sw * id ; id * id * id * follow ; id * sw * id ; id * id * follow ; id * follow ; follow
+
+# follow(element(z,u),follow(c,follow(gluing(z,v),follow(back.of(gluing(z,v)),either(from.set(z),self.map(z,v)))))) = follow(element(z,u),follow(c,either(from.set(z),self.map(z,v))))
+rule pick_h_in : copy * id * id * copy ; id * sw * sw * id ; element * copy * id * id * copy ; id * id * sw[1, 2, 0] * id * id ; id * gluing * id * copy * id * id ; id * id * id * sw * id * id ; id * id * id * copy * gluing * id ; id * id * id * id * sw * id ; id * id * id * from.set * back.of * self.map ; id * id * id * sw * id ; id * id * id * id * either ; id * id * id * follow ; id * sw * id ; id * id * follow ; id * follow ; follow
+  = copy * id * id * id ; id * sw[1, 2, 0] * id ; element * id * copy * id ; id * id * from.set * self.map ; id * id * either ; id * follow ; follow
+
+# follow(element(z,u),follow(c,follow(gluing(z,v),follow(back.of(gluing(z,v)),either(from.set(z),from.set(z)))))) = follow(element(z,u),follow(c,either(from.set(z),from.set(z))))
+rule pick_fold_in : copy * id * id * copy ; id * sw[1, 2, 0] * id * id ; element * id * copy * id * id ; id * id * id * sw * id ; id * id * gluing * copy * id ; id * id * id * sw * id ; id * id * id * copy * gluing ; id * id * id * id * sw ; id * id * id * from.set * back.of * from.set ; id * id * id * sw * id ; id * id * id * id * either ; id * id * id * follow ; id * id * follow ; id * follow ; follow
+  = id * id * sw ; copy * id * del * id ; id * sw * id ; element * copy * id ; id * id * sw ; id * from.set * id * from.set ; id * sw * id ; id * id * either ; id * follow ; follow
+
+# follow(plus.set(from.set(z),from.set(z)),either(from.set(z),self.map(z,v))) = either(from.set(z),self.map(z,v))
+rule h_on : copy * id ; from.set * copy * id ; id * from.set * copy * id ; plus.set * from.set * self.map ; id * either ; follow
+  = copy * id ; from.set * self.map ; either
+
+# follow(picked(z,v,follow(element(z,u),c)),either(from.set(z),self.map(z,v))) = follow(element(z,u),follow(c,follow(gluing(z,v),follow(back.of(gluing(z,v)),either(from.set(z),self.map(z,v))))))
+rule pick_h_on : copy * copy * id * id ; id * sw * sw * id ; id * id * copy * id * id * id ; id * id * sw * id * sw ; id * id * copy * element * id * id ; id * id * id * sw[1, 2, 0] * id ; id * id * from.set * follow * self.map ; id * id * sw * id ; picked * either ; follow
+  = id * sw * id ; copy * id * copy * id ; id * sw * id * id * id ; element * copy * id * copy * id ; id * id * sw * id * sw ; id * gluing * copy * id * id * id ; id * id * id * sw * id * id ; id * id * gluing * copy * id * id ; id * id * id * id * sw * id ; id * id * back.of * from.set * id * self.map ; id * id * sw[2, 0, 1] * id ; id * id * id * id * either ; id * sw * id * id ; id * id * id * follow ; id * id * follow ; id * follow ; follow
+
+# follow(picked(z,v,follow(element(z,u),c)),either(from.set(z),self.map(z,v))) = follow(follow(element(z,u),c),either(from.set(z),self.map(z,v)))
+rule pick_h : copy * copy * id * id ; id * sw * sw * id ; id * id * copy * id * id * id ; id * id * sw * id * sw ; id * id * copy * element * id * id ; id * id * id * sw[1, 2, 0] * id ; id * id * from.set * follow * self.map ; id * id * sw * id ; picked * either ; follow
+  = id * sw * id ; copy * id * id * id ; id * sw * sw ; element * copy * id * id ; id * sw[2, 0, 1] * id ; follow * from.set * self.map ; id * either ; follow
+
+# follow(picked(z,v,follow(element(z,u),c)),either(from.set(z),from.set(z))) = follow(follow(element(z,u),c),either(from.set(z),from.set(z)))
+rule pick_fold : copy * id * id * id ; id * sw * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * element * copy * id ; id * id * sw * sw ; id * id * from.set * follow * from.set ; id * id * sw * id ; picked * either ; follow
+  = sw * id * id ; del * copy * id * id ; id * sw[1, 2, 0] ; element * id * copy ; follow * from.set * from.set ; id * either ; follow
+
+# follow(one.set,follow(picked(z,v,follow(element(z,u),c)),plus.set(from.set(z),from.set(z)))) = picked(z,v,follow(element(z,u),c))
+rule pick_point : one.set * copy * id * id * id ; id * id * sw * id * id ; id * id * id * copy * id * id ; id * id * id * id * sw * id ; id * id * id * element * copy * id ; id * id * id * sw * sw ; id * id * id * from.set * follow * from.set ; id * id * id * sw * id ; id * picked * plus.set ; id * follow ; follow
+  = copy * id * id * id ; id * sw * id * id ; id * id * element * id ; id * id * follow ; picked
+
+# when(p,q,when(p,q,x,y),when(p,q,y,x)) = x
+rule same_twice : copy * copy * copy * copy ; id * sw * sw * sw * id ; id * id * copy * id * copy * id * id * id ; id * id * id * sw[2, 1, 4, 0, 3] * sw ; id * id * when * when ; when
+  = del * del * id * del
+
+# when(p,q,when(t,s,when(t,s,x,b),x),when(p,q,b,x)) = x
+rule last_words : id * sw * id * id * id ; copy * copy * copy * copy * copy * copy ; id * sw[3, 1, 5, 0, 2, 6, 7, 9, 4, 8] * id ; id * id * id * id * id * when * id * copy * id ; id * id * id * id * sw[1, 3, 0, 2] * sw ; id * id * when * when ; when
+  = del * del * del * del * id * del
+
+# when(when(p,q,a,g),g,x,y) = when(p,q,when(a,g,x,y),x)
+rule tell_left : id * id * id * copy * id * id ; when * id * id * id ; when
+  = id * id * id * id * copy * id ; id * id * id * id * id * sw ; id * id * when * id ; when
+
+# when(a,when(p,q,a,g),x,y) = when(p,q,x,when(a,g,x,y))
+rule tell_right : copy * id * id * id * id * id ; id * sw[1, 2, 0] * id * id * id ; id * when * id * id ; when
+  = sw[1, 2, 0] * id * id * id ; id * id * id * id * copy * id ; id * id * sw[2, 0, 1] * id * id ; id * id * id * when ; when
+
+# follow(if.left(z,s,x,y),t) = if.left(z,s,follow(x,t),follow(y,t))
+rule if_on : if.left * id ; follow
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * follow * follow ; if.left
+
+# couple(if.left(z,s,x,y),t) = if.left(z,s,couple(x,t),couple(y,t))
+rule if_pair : if.left * id ; couple
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * couple * couple ; if.left
+
+# couple(t,if.left(z,s,x,y)) = if.left(z,s,couple(t,x),couple(t,y))
+rule if_pair_right : id * if.left ; couple
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * couple * couple ; if.left
+
+# when(if.left(z,s,x,y),g,t,w) = if.left(z,s,when(x,g,t,w),when(y,g,t,w))
+rule if_ask : if.left * id * id * id ; when
+  = id * id * id * sw * id * id ; id * id * id * copy * id * copy * copy ; id * id * id * id * sw[2, 4, 1, 0, 3] * id ; id * id * when * when ; if.left
+
+# if.left(z,s,if.left(z,s,x,y),if.left(z,s,y,x)) = x
+rule if_twice : copy * copy * copy * copy ; id * sw * sw * sw * id ; id * id * copy * id * copy * id * id * id ; id * id * id * sw[2, 1, 4, 0, 3] * sw ; id * id * if.left * if.left ; if.left
+  = del * del * id * del
+
+# if.left(z,s,if.left(z,t,if.left(z,t,x,y),x),if.left(z,s,y,x)) = x
+rule if_last : copy * copy * copy * copy * copy ; id * id * id * sw[1, 2, 0] * id * id * id * id ; id * copy * id * id * id * id * id * copy * id * id ; id * id * sw[1, 2, 0] * id * sw * id * sw * id ; id * id * id * id * copy * id * id * id * id * id * id * id ; id * sw * id * id * sw[1, 2, 5, 4, 0, 3] * sw ; id * id * id * id * if.left * id * if.left ; id * id * if.left * id ; if.left
+  = del * del * del * id * del
+
+# when(if.left(z,s,x,g),g,y,w) = if.left(z,s,when(x,g,y,w),y)
+rule if_tells : id * id * id * copy * id * id ; if.left * id * id * id ; when
+  = id * id * id * id * copy * id ; id * id * id * id * id * sw ; id * id * when * id ; if.left
+
+# when(x,if.left(z,s,x,g),y,w) = if.left(z,s,y,when(x,g,y,w))
+rule if_tells_not : copy * id * id * id * id * id ; id * sw[1, 2, 0] * id * id * id ; id * if.left * id * id ; when
+  = sw[1, 2, 0] * id * id * id ; id * id * id * id * copy * id ; id * id * sw[2, 0, 1] * id * id ; id * id * id * when ; if.left
+
+# follow(follow(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),either(from.set(z),from.set(z))),in.left(from.set(z),from.set(z))) = follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z)))
+rule back_left : one.set * id * copy ; id * id * from.set * copy ; id * id * id * from.set * copy ; id * id * plus.set * id * copy ; id * follow * id * id * copy ; follow * id * id * from.set * copy ; left.part * id * from.set * copy ; id * in.left * from.set * copy ; follow * id * from.set * copy ; id * either * from.set * from.set ; follow * in.left ; follow
+  = one.set * id * copy ; id * id * from.set * copy ; id * id * id * from.set * copy ; id * id * plus.set * id * copy ; id * follow * id * id * copy ; follow * id * id * from.set * from.set ; left.part * in.left ; follow
+
+# follow(follow(follow(right.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.right(from.set(z),from.set(z))),either(from.set(z),from.set(z))),in.right(from.set(z),from.set(z))) = follow(right.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.right(from.set(z),from.set(z)))
+rule back_right : one.set * id * copy ; id * id * from.set * copy ; id * id * id * from.set * copy ; id * id * plus.set * id * copy ; id * follow * id * id * copy ; follow * id * id * from.set * copy ; right.part * id * from.set * copy ; id * in.right * from.set * copy ; follow * id * from.set * copy ; id * either * from.set * from.set ; follow * in.right ; follow
+  = one.set * id * copy ; id * id * from.set * copy ; id * id * id * from.set * copy ; id * id * plus.set * id * copy ; id * follow * id * id * copy ; follow * id * id * from.set * from.set ; right.part * in.right ; follow
+
+# follow(one.set,one.set) = one.set
+rule one_one : one.set * one.set ; follow
+  = one.set
+
+# when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(right.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.right(from.set(z),from.set(z)))) = follow(one.set,follow(s,plus.set(from.set(z),from.set(z))))
+rule on_parts : one.set * copy * one.set * one.set * one.set * copy ; id * sw * id * id * sw * id ; id * copy * id * id * id * from.set * id * copy ; id * id * id * id * id * id * id * sw * id ; id * id * copy * id * id * id * id * from.set * id * copy ; sw[2, 0, 1] * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * id * plus.set * id * id * copy ; id * sw * id * sw * sw * id * sw * id ; id * id * id * id * id * follow * id * id * id * id * copy ; id * id * sw[1, 2, 0] * id * sw * id * sw * id ; id * id * id * id * follow * id * id * id * from.set * id * copy ; id * id * sw * id * id * sw * id * sw * id ; id * id * id * id * left.part * id * id * from.set * id * copy ; id * id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * in.left * from.set * id * copy ; id * id * id * id * id * sw * id * sw * id ; id * id * id * id * follow * id * id * from.set * id * copy ; id * sw * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * plus.set * id * id * from.set * copy ; sw * id * sw[2, 1, 0] * id * sw * id * id ; id * id * follow * id * id * id * id * id * from.set * copy ; id * sw * id * sw * id * sw * id * id ; follow * id * id * id * id * plus.set * id * from.set * copy ; id * sw[1, 2, 0] * sw * id * id * id * id ; id * id * id * follow * id * id * id * from.set * copy ; id * id * follow * id * id * plus.set * id * copy ; id * id * id * sw * id * id * id * id ; id * id * id * id * follow * id * id * copy ; id * id * id * follow * id * id * from.set * from.set ; sw * id * id * id * id * id * id ; id * id * id * right.part * in.right ; id * id * id * follow ; when
+  = one.set * id * copy ; id * id * from.set * from.set ; id * id * plus.set ; id * follow ; follow
+
+# when(p,q,follow(q,t),x) = when(p,q,follow(p,t),x)
+rule use_after : id * copy * id * id ; id * id * follow * id ; when
+  = copy * id * id * id ; id * sw * id * id ; id * id * follow * id ; when
+
+# when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(either(from.set(z),from.set(z)),in.left(from.set(z),from.set(z)))),x) = when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(either(from.set(z),from.set(z)),in.left(from.set(z),from.set(z)))),x)
+rule on_left_in : one.set * copy * one.set * one.set * copy * id ; id * id * id * id * sw * id * id ; id * id * copy * id * from.set * id * copy * id ; id * sw * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * from.set * copy * id ; sw * sw * id * id * sw * id * id * id ; id * id * id * id * id * plus.set * id * id * copy * id ; id * sw * sw * id * sw * id * id * id ; id * id * id * id * follow * id * id * id * copy * id ; id * id * sw * id * id * sw * id * id * id ; id * id * id * follow * id * id * id * from.set * copy * id ; id * sw * id * id * id * sw * id * id * id ; id * id * id * left.part * id * id * from.set * copy * id ; id * id * id * id * sw[3, 0, 2, 1] * id * id ; id * id * id * id * from.set * in.left * id * copy * id ; id * id * id * sw * id * sw * id * id ; id * id * id * id * follow * from.set * id * copy * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * plus.set * id * id * from.set * copy * id ; sw * sw * id * id * id * id * id * id ; id * follow * id * id * id * id * from.set * copy * id ; id * id * sw * id * id * id * id * id * id ; follow * id * id * id * plus.set * from.set * copy * id ; id * id * sw * id * id * id * id * id ; id * id * id * follow * id * from.set * copy * id ; id * id * follow * either * from.set * from.set * id ; sw * id * id * id * id * id ; id * id * id * id * in.left * id ; id * id * id * follow * id ; id * id * follow * id ; when
+  = one.set * copy * one.set * one.set * copy * id ; id * id * id * id * sw * id * id ; id * id * copy * id * from.set * id * copy * id ; id * sw * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * from.set * copy * id ; sw * sw * id * id * sw * id * id * id ; id * id * id * id * id * plus.set * id * id * copy * id ; id * sw * sw * id * sw * id * id * id ; id * id * id * id * follow * id * id * id * copy * id ; id * id * sw * id * id * sw * id * id * id ; id * id * id * follow * id * id * id * from.set * copy * id ; id * sw * id * id * id * sw * id * id * id ; id * id * id * left.part * id * id * from.set * copy * id ; id * id * id * id * sw[3, 0, 2, 1] * id * id ; id * id * id * id * from.set * in.left * id * copy * id ; id * id * id * sw * id * sw * id * id ; id * id * id * id * follow * from.set * id * copy * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * plus.set * id * id * from.set * copy * id ; sw * sw * id * id * id * id * id * id ; id * follow * id * id * id * id * from.set * copy * id ; id * id * sw * id * id * id * id * id * id ; follow * id * id * id * plus.set * id * copy * id ; id * id * sw * id * id * id * id * id ; id * id * id * follow * id * id * copy * id ; id * id * follow * id * id * from.set * copy * id ; sw * id * id * id * id * id * id * id ; id * id * left.part * id * from.set * copy * id ; id * id * id * in.left * from.set * copy * id ; id * id * follow * id * from.set * copy * id ; id * id * id * either * from.set * from.set * id ; id * id * id * id * in.left * id ; id * id * id * follow * id ; id * id * follow * id ; when
+
+# when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(follow(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),either(from.set(z),from.set(z))),in.left(from.set(z),from.set(z))),x) = when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),x)
+rule on_left : one.set * copy * one.set * one.set * copy * id ; id * id * id * id * sw * id * id ; id * id * copy * id * from.set * id * copy * id ; id * sw * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * from.set * copy * id ; sw * sw * id * id * sw * id * id * id ; id * id * id * id * id * plus.set * id * id * copy * id ; id * sw * sw * id * sw * id * id * id ; id * id * id * id * follow * id * id * id * copy * id ; id * id * sw * id * id * sw * id * id * id ; id * id * id * follow * id * id * id * from.set * copy * id ; id * sw * id * id * id * sw * id * id * id ; id * id * id * left.part * id * id * from.set * copy * id ; id * id * id * id * sw[3, 0, 2, 1] * id * id ; id * id * id * id * from.set * in.left * id * copy * id ; id * id * id * sw * id * sw * id * id ; id * id * id * id * follow * from.set * id * copy * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * plus.set * id * id * from.set * copy * id ; sw * sw * id * id * id * id * id * id ; id * follow * id * id * id * id * from.set * copy * id ; id * id * sw * id * id * id * id * id * id ; follow * id * id * id * plus.set * from.set * copy * id ; id * id * sw * id * id * id * id * id ; id * id * id * follow * id * from.set * copy * id ; id * id * follow * either * from.set * from.set * id ; sw * id * id * id * id * id ; id * id * follow * in.left * id ; id * id * follow * id ; when
+  = one.set * one.set * one.set * copy * copy * id ; id * id * id * id * copy * from.set * copy * id ; id * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * id * from.set * copy * id ; id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * plus.set * id * id * copy * id ; id * id * sw * id * id * sw * id * id * id ; id * id * id * id * follow * id * id * id * copy * id ; id * sw * sw * id * sw * id * id * id ; id * id * follow * id * id * id * id * from.set * copy * id ; id * id * id * sw[1, 2, 0] * sw * id * id * id ; id * id * left.part * id * id * id * from.set * copy * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * id * in.left * id * from.set * copy * id ; id * id * id * sw * sw * id * id * id ; id * id * follow * id * id * id * from.set * copy * id ; id * sw * id * id * sw * id * id * id ; id * id * id * id * plus.set * id * from.set * from.set * id ; id * id * id * sw * id * id * id * id ; id * id * follow * id * id * plus.set * id ; sw * id * id * id * id * id ; id * follow * id * follow * id ; id * id * follow * id ; when
+
+# when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),x,follow(follow(when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(right.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.right(from.set(z),from.set(z)))),either(from.set(z),from.set(z))),in.right(from.set(z),from.set(z)))) = when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),x,follow(right.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.right(from.set(z),from.set(z))))
+rule on_right_in : one.set * one.set * one.set * one.set * one.set * one.set * copy * copy * id ; id * id * id * id * id * id * id * copy * from.set * copy * id ; id * sw * id * id * id * sw * id * id * id * id * id ; id * id * id * id * id * id * id * id * copy * id * from.set * copy * id ; id * id * sw * id * id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * id * id * id * id * plus.set * copy * id * copy * id ; id * id * id * sw * id * id * id * sw * id * sw * id * id * id ; id * id * id * id * id * id * id * follow * id * id * id * copy * id * copy * id ; id * id * id * id * sw[1, 2, 0] * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * follow * id * id * id * id * id * id * from.set * copy * id ; id * id * id * id * id * id * sw[2, 1, 0] * id * sw * sw * sw * id ; id * id * id * id * id * id * id * id * left.part * id * id * id * copy * from.set * id ; id * id * id * id * id * id * id * id * id * sw[3, 0, 1, 5, 2, 4] * id ; id * id * id * id * id * id * id * id * id * from.set * id * in.left * id * copy * id ; id * id * id * id * id * id * id * id * sw[1, 5, 0, 3, 2, 4] * id * id ; id * id * id * id * id * id * id * id * id * from.set * follow * id * id * copy * id ; id * id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id * id * id ; id * id * id * id * id * id * id * plus.set * id * id * id * id * from.set * copy * id ; id * id * id * id * id * id * sw * sw * id * sw * id * id * id ; id * id * id * id * id * follow * id * id * id * id * id * id * from.set * copy * id ; id * id * id * sw[2, 0, 1] * id * id * sw * id * sw * id * id * id ; id * id * follow * id * id * id * id * id * id * plus.set * id * id * copy * id ; id * id * id * id * sw * id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * id * id * follow * id * id * id * copy * id ; id * sw * id * id * sw[1, 2, 0] * id * id * sw * id * id * id ; id * id * id * id * id * id * id * follow * id * id * id * from.set * copy * id ; id * id * sw * id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * id * left.part * id * id * from.set * copy * id ; id * id * id * id * id * id * id * id * sw[3, 0, 2, 1] * id * id ; id * id * id * id * id * id * id * id * from.set * in.left * id * copy * id ; id * id * id * id * id * id * id * sw * id * sw * id * id ; id * id * id * id * id * id * id * id * follow * from.set * id * copy * id ; id * id * id * id * id * id * id * id * sw * sw * id * id ; id * id * id * id * id * id * id * plus.set * id * from.set * id * copy * id ; id * id * id * id * id * sw[2, 0, 1] * sw * sw * id * id ; id * id * id * id * follow * id * id * id * id * from.set * id * copy * id ; id * id * id * sw * id * id * id * sw * id * id * id * id ; id * id * follow * id * id * id * plus.set * id * id * from.set * copy * id ; sw * id * sw * id * id * id * id * id * id * id * id ; id * id * id * id * id * follow * id * id * id * from.set * copy * id ; id * sw[2, 1, 0] * sw * id * id * id * id * id * id * id ; id * id * id * follow * id * id * id * plus.set * id * copy * id ; id * id * id * id * id * id * follow * id * id * copy * id ; id * id * id * id * sw * id * id * id * id * id * id ; id * id * id * id * id * follow * id * id * from.set * copy * id ; id * id * id * id * id * right.part * id * from.set * copy * id ; id * id * id * id * id * id * in.right * from.set * copy * id ; id * id * id * sw * id * id * id * id * sw ; id * id * id * id * id * follow * id * from.set * id * copy ; sw * sw * id * id * id * id * id * id * id ; id * id * when * either * id * from.set * from.set ; id * id * follow * id * in.right ; id * id * sw * id ; id * id * id * follow ; when
+  = one.set * one.set * one.set * copy * copy * id ; id * id * id * id * copy * from.set * copy * id ; id * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * id * from.set * copy * id ; id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * plus.set * id * id * copy * id ; id * sw * id * id * id * sw * id * id * id ; id * id * id * id * follow * id * id * id * copy * id ; id * id * sw * id * id * sw * id * id * id ; id * id * id * follow * id * id * id * from.set * copy * id ; id * id * id * id * id * id * sw * id * id * id ; id * id * id * left.part * id * id * from.set * copy * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * id * in.left * id * from.set * copy * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * follow * id * id * from.set * copy * id ; id * id * sw * id * sw * id * id * id ; id * id * id * id * plus.set * id * from.set * copy * id ; id * sw * id * id * id * id * id * id * id ; id * id * id * follow * id * id * from.set * copy * id ; sw * sw * id * id * id * id * id * id ; id * follow * id * id * plus.set * id * copy * id ; id * id * id * id * id * id * id * sw ; id * id * id * follow * id * id * id * copy ; id * id * follow * id * id * id * from.set * from.set ; id * id * right.part * id * in.right ; id * id * sw * id ; id * id * id * follow ; when
+
+# when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),x,follow(follow(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),either(from.set(z),from.set(z))),in.right(from.set(z),from.set(z)))) = when(follow(left.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.left(from.set(z),from.set(z))),follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),x,follow(right.part(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),z,z),in.right(from.set(z),from.set(z))))
+rule on_right : one.set * copy * one.set * one.set * copy * id ; id * id * id * id * sw * id * id ; id * id * copy * id * from.set * id * copy * id ; id * sw * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * from.set * copy * id ; sw * sw * id * id * sw * id * id * id ; id * id * id * id * id * plus.set * id * id * copy * id ; id * sw * sw * id * sw * id * id * id ; id * id * id * id * follow * id * id * id * copy * id ; id * id * sw * id * id * sw * id * id * id ; id * id * id * follow * id * id * id * from.set * copy * id ; id * sw * id * id * id * sw * id * id * id ; id * id * id * left.part * id * id * from.set * copy * id ; id * id * id * id * sw[3, 0, 2, 1] * id * id ; id * id * id * id * from.set * in.left * id * copy * id ; id * id * id * sw * id * sw * id * id ; id * id * id * id * follow * from.set * id * copy * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * plus.set * id * id * from.set * copy * id ; sw * sw * id * id * id * id * id * id ; id * follow * id * id * id * id * from.set * copy * id ; id * id * sw * id * id * id * id * id * id ; follow * id * id * id * plus.set * from.set * copy * id ; id * id * sw * id * id * id * sw ; id * id * id * follow * id * from.set * id * copy ; id * id * follow * either * id * from.set * from.set ; sw * id * id * id * id * id ; id * id * follow * id * in.right ; id * id * sw * id ; id * id * id * follow ; when
+  = one.set * one.set * one.set * copy * copy * id ; id * id * id * id * copy * from.set * copy * id ; id * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * id * from.set * copy * id ; id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * plus.set * id * id * copy * id ; id * sw * id * id * id * sw * id * id * id ; id * id * id * id * follow * id * id * id * copy * id ; id * id * sw * id * id * sw * id * id * id ; id * id * id * follow * id * id * id * from.set * copy * id ; id * id * id * id * id * id * sw * id * id * id ; id * id * id * left.part * id * id * from.set * copy * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * id * in.left * id * from.set * copy * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * follow * id * id * from.set * copy * id ; id * id * sw * id * sw * id * id * id ; id * id * id * id * plus.set * id * from.set * copy * id ; id * sw * id * id * id * id * id * id * id ; id * id * id * follow * id * id * from.set * copy * id ; sw * sw * id * id * id * id * id * id ; id * follow * id * id * plus.set * id * copy * id ; id * id * id * id * id * id * id * sw ; id * id * id * follow * id * id * id * copy ; id * id * follow * id * id * id * from.set * from.set ; id * id * right.part * id * in.right ; id * id * sw * id ; id * id * id * follow ; when
+
+# if.left(z,follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),follow(follow(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),either(from.set(z),from.set(z))),in.left(from.set(z),from.set(z))),follow(follow(follow(one.set,follow(s,plus.set(from.set(z),from.set(z)))),either(from.set(z),from.set(z))),in.right(from.set(z),from.set(z)))) = follow(one.set,follow(s,plus.set(from.set(z),from.set(z))))
+rule on_either : one.set * copy * one.set * one.set * copy ; sw * id * id * sw * id ; id * id * copy * id * id * id * copy ; id * id * from.set * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * from.set * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * plus.set * from.set * id * copy * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id * id * id * id ; id * id * follow * id * from.set * copy * id * id * id * id ; id * id * id * sw[2, 0, 1] * sw * sw * id ; id * follow * from.set * plus.set * id * copy * id * id * id ; id * id * id * sw[2, 1, 4, 0, 3] * id * id ; id * id * id * from.set * id * follow * copy * id * id ; id * id * either * follow * from.set * copy * id * id ; id * id * sw * id * id * id * id * id ; id * id * follow * id * from.set * copy * id * id ; id * id * id * id * id * id * sw * id ; id * id * id * in.left * from.set * id * copy * id ; id * id * id * id * id * id * sw * id ; id * id * follow * id * id * copy * from.set * id ; id * id * id * sw[2, 1, 0] * sw * id ; id * id * id * from.set * id * plus.set * copy * id ; id * id * id * id * sw[2, 0, 4, 1, 3] ; id * id * id * id * from.set * id * follow * copy ; id * id * id * either * follow * from.set * from.set ; id * id * id * sw * id * id ; id * id * id * follow * in.right ; id * id * id * follow ; if.left
+  = one.set * copy * id ; id * id * sw ; id * from.set * id * from.set ; id * sw * id ; id * id * plus.set ; id * follow ; follow
+
+# if.left(z,picked(z,v,follow(element(z,u),c)),follow(follow(follow(element(z,u),c),either(from.set(z),from.set(z))),in.left(from.set(z),from.set(z))),follow(follow(follow(element(z,u),c),either(from.set(z),from.set(z))),in.right(from.set(z),from.set(z)))) = picked(z,v,follow(element(z,u),c))
+rule pick_known : copy * id * copy * copy ; id * copy * id * id * copy * id * copy ; id * id * id * id * sw * sw[2, 1, 0] * id ; id * id * copy * id * id * id * id * id * id * id ; id * sw[2, 0, 4, 3, 1] * id * id * id * id * id ; id * copy * id * id * id * element * id * id * id * id ; id * sw * sw * sw[2, 0, 1] * id * id * id ; id * copy * element * id * id * id * follow * id * id ; id * id * id * id * sw * id * id * id * id ; id * from.set * copy * follow * picked * id * id ; id * id * id * sw * id * id * id ; id * id * from.set * id * copy * id * id * id ; id * either * id * from.set * copy * id * id * id ; id * sw * id * id * id * id * id * id ; id * follow * id * from.set * copy * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id ; id * id * in.left * copy * id * element * id ; id * id * id * id * sw * id * id ; id * follow * from.set * id * copy * follow ; id * id * id * id * id * sw ; id * id * id * id * from.set * id * copy ; id * id * sw * id * id * id * id ; id * id * id * either * id * from.set * from.set ; id * id * id * sw * id * id ; id * id * id * follow * in.right ; id * id * id * follow ; id * sw * id ; if.left
+  = copy * id * id * id ; id * sw * id * id ; id * id * element * id ; id * id * follow ; picked
+
+# if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),follow(element(z,u),in.left(from.set(z),from.set(z))),follow(element(z,u),in.right(from.set(z),from.set(z)))) = picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z))))
+rule left_known : copy * id * copy ; id * id * sw * id ; id * copy * id * id * copy ; id * id * copy * id * id * id * id ; id * id * sw * id * id * id * id ; id * id * copy * element * id * id * id ; id * id * from.set * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * from.set * id * copy * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id ; id * id * in.left * id * copy * id * element * id ; id * id * sw * id * sw * id * id ; id * id * follow * from.set * id * copy * id * id ; id * id * sw[2, 0, 1] * id * sw * id ; id * picked * id * from.set * id * copy * id ; id * id * id * id * id * id * sw ; id * id * in.left * id * element * copy ; id * id * sw * id * id * id ; id * id * follow * id * from.set * from.set ; id * id * id * id * in.right ; id * id * id * follow ; if.left
+  = copy * id * id ; id * sw * id ; id * id * copy * id ; id * id * sw * id ; id * id * copy * element ; id * id * id * sw ; id * id * from.set * id * from.set ; id * id * sw * id ; id * id * id * in.left ; id * id * follow ; picked
+
+# if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),follow(element(z,u),in.left(from.set(z),from.set(z))),follow(element(z,u),in.right(from.set(z),from.set(z)))) = picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))
+rule right_known : copy * id * copy ; id * id * sw * id ; id * copy * id * id * copy ; id * id * copy * id * id * id * id ; id * id * sw * id * id * id * id ; id * id * copy * element * id * id * id ; id * id * from.set * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * from.set * id * copy * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * id * id ; id * id * in.right * id * copy * id * element * id ; id * id * sw * id * sw * id * id ; id * id * follow * from.set * id * copy * id * id ; id * id * sw[2, 0, 1] * id * sw * id ; id * picked * id * from.set * id * copy * id ; id * id * id * id * id * id * sw ; id * id * in.left * id * element * copy ; id * id * sw * id * id * id ; id * id * follow * id * from.set * from.set ; id * id * id * id * in.right ; id * id * id * follow ; if.left
+  = copy * id * id ; id * sw * id ; id * id * copy * id ; id * id * sw * id ; id * id * copy * element ; id * id * id * sw ; id * id * from.set * id * from.set ; id * id * sw * id ; id * id * id * in.right ; id * id * follow ; picked
+
+# if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),element(z,u),follow(element(z,u),self.map(z,v))) = element(z,u)
+rule left_cases : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * copy ; id * id * copy * id * id * id * id * id ; id * id * sw * sw * id * id * id ; id * id * copy * element * id * id * id * id ; id * id * id * id * id * id * sw * id ; id * id * from.set * copy * id * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * from.set * id * id * copy * id * id * id ; id * id * id * id * id * id * id * sw * sw ; id * id * in.left * id * id * element * copy * id * id ; id * id * sw * id * id * id * sw * id ; id * id * follow * id * id * element * self.map ; id * id * sw * id * id * id ; id * picked * id * follow ; if.left
+  = id * sw ; element * del
+
+# if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),element(z,u),follow(element(z,u),self.map(z,v))) = follow(element(z,u),self.map(z,v))
+rule right_cases : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * copy ; id * id * copy * id * id * id * id * id ; id * id * sw * sw * id * id * id ; id * id * copy * element * id * id * id * id ; id * id * id * id * id * id * sw * id ; id * id * from.set * copy * id * id * id * id * id ; id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * from.set * id * id * copy * id * id * id ; id * id * id * id * id * id * id * sw * sw ; id * id * in.right * id * id * element * copy * id * id ; id * id * sw * id * id * id * sw * id ; id * id * follow * id * id * element * self.map ; id * id * sw * id * id * id ; id * picked * id * follow ; if.left
+  = id * sw ; copy * id * id ; id * sw * id ; element * self.map ; follow
+
+# to.set(to.one.set(from.set(z))) = when(from.set(z),nowhere,nowhere,one.set)
+rule bang_into : from.set ; to.one.set ; to.set
+  = from.set * nowhere * nowhere * one.set ; when
+
+# from.set(follow(to.one.set(from.set(z)),x)) = when(when(from.set(z),nowhere,nowhere,one.set),from.set(x),from.set(z),nowhere)
+rule say_from : from.set * id ; to.one.set * id ; follow ; from.set
+  = nowhere * nowhere * one.set * copy * nowhere * from.set ; id * sw[2, 0, 1] * sw[2, 1, 0] ; id * from.set * id * id * id * id * from.set ; sw * id * id * id * sw ; when * id * id * id ; when
+
+# to.set(follow(to.one.set(from.set(z)),x)) = when(when(from.set(z),nowhere,nowhere,one.set),from.set(x),to.set(x),nowhere)
+rule say_to : from.set * id ; to.one.set * id ; follow ; to.set
+  = from.set * nowhere * nowhere * one.set * nowhere * copy ; id * id * id * id * sw[1, 2, 0] ; when * from.set * to.set * id ; when
+
+# when(when(from.set(z),nowhere,nowhere,one.set),one.set,from.set(z),nowhere) = from.set(z)
+rule say_all : nowhere * nowhere * one.set * one.set * copy * nowhere ; id * id * sw[2, 0, 1] * sw ; id * id * from.set * id * id * id * from.set ; sw[2, 0, 1] * id * id * sw ; when * id * id * id ; when
+  = from.set
+
+# from.set(follow(to.one.set(from.set(z)),says.yes)) = from.set(z)
+rule yes_all : from.set * says.yes ; to.one.set * id ; follow ; from.set
+  = from.set
+
+# from.set(follow(to.one.set(from.set(z)),says.no)) = from.set(z)
+rule no_all : from.set * says.no ; to.one.set * id ; follow ; from.set
+  = from.set
+
+# to.set(follow(to.one.set(from.set(z)),says.yes)) = when(when(from.set(z),nowhere,nowhere,one.set),one.set,two.set,nowhere)
+rule yes_all_to : from.set * says.yes ; to.one.set * id ; follow ; to.set
+  = from.set * nowhere * nowhere * one.set * one.set * two.set * nowhere ; when * id * id * id ; when
+
+# to.set(follow(to.one.set(from.set(z)),says.no)) = when(when(from.set(z),nowhere,nowhere,one.set),one.set,two.set,nowhere)
+rule no_all_to : from.set * says.no ; to.one.set * id ; follow ; to.set
+  = from.set * nowhere * nowhere * one.set * one.set * two.set * nowhere ; when * id * id * id ; when
+
+# follow(in.left(from.set(z),from.set(z)),side.of(z)) = follow(to.one.set(from.set(z)),says.yes)
+rule left_says : copy ; from.set * copy ; id * from.set * side.of ; in.left * id ; follow
+  = from.set * says.yes ; to.one.set * id ; follow
+
+# follow(in.right(from.set(z),from.set(z)),side.of(z)) = follow(to.one.set(from.set(z)),says.no)
+rule right_says : copy ; from.set * copy ; id * from.set * side.of ; in.right * id ; follow
+  = from.set * says.no ; to.one.set * id ; follow
+
+# from.set(side.of(z)) = plus.set(from.set(z),from.set(z))
+rule side_from : side.of ; from.set
+  = copy ; from.set * from.set ; plus.set
+
+# follow(follow(element(z,u),in.left(from.set(z),from.set(z))),side.of(z)) = when(element(z,u),nowhere,nowhere,says.yes)
+rule left_side : copy * id ; id * sw ; element * copy ; id * from.set * copy ; id * id * from.set * side.of ; id * in.left * id ; follow * id ; follow
+  = element * nowhere * nowhere * says.yes ; when
+
+# follow(follow(element(z,u),in.right(from.set(z),from.set(z))),side.of(z)) = when(element(z,u),nowhere,nowhere,says.no)
+rule right_side : copy * id ; id * sw ; element * copy ; id * from.set * copy ; id * id * from.set * side.of ; id * in.right * id ; follow * id ; follow
+  = element * nowhere * nowhere * says.no ; when
+
+# follow(picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),side.of(z)) = if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no))
+rule left_word : copy * id * id ; id * copy * id * id ; id * sw[1, 2, 0] * id ; id * copy * id * element ; id * id * sw * id ; id * from.set * id * copy * id ; id * id * id * id * sw ; id * id * id * from.set * id * side.of ; id * sw * id * id * id ; id * id * in.left * id * id ; id * id * sw * id ; id * id * follow * id ; picked * id ; follow
+  = nowhere * nowhere * says.yes * nowhere * nowhere * says.no * copy * id * copy ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * id * id * copy * id * id * copy ; id * id * id * id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * id * id * copy * id * id * id * id ; id * id * id * id * sw * sw * sw[1, 3, 2, 0] * id * id ; id * id * id * id * id * id * id * id * copy * id * id * element * id ; id * id * id * id * id * sw * sw[1, 3, 0, 2] * id * id * id ; id * id * id * id * id * id * id * from.set * id * id * copy * id * id * id ; id * id * id * sw * id * sw[2, 1, 0] * sw[2, 3, 1, 0] * id * id ; id * id * id * id * id * id * id * id * id * copy * id * from.set * id * id * id ; id * sw[2, 0, 1] * sw[5, 2, 1, 0, 7, 3, 8, 10, 4, 9, 6] * id ; id * id * id * id * element * id * id * id * in.left * id * id * id * element ; sw[1, 4, 0, 2, 3] * id * sw[1, 3, 2, 6, 0, 4, 5] ; id * when * id * id * follow * when ; id * id * picked * id ; id * sw * id ; if.left
+
+# follow(picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),side.of(z)) = if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no))
+rule right_word : copy * id * id ; id * copy * id * id ; id * sw[1, 2, 0] * id ; id * copy * id * element ; id * id * sw * id ; id * from.set * id * copy * id ; id * id * id * id * sw ; id * id * id * from.set * id * side.of ; id * sw * id * id * id ; id * id * in.right * id * id ; id * id * sw * id ; id * id * follow * id ; picked * id ; follow
+  = nowhere * nowhere * says.yes * nowhere * nowhere * says.no * copy * id * copy ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * id * id * copy * id * id * copy ; id * id * id * id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * id * id * copy * id * id * id * id ; id * id * id * id * sw * sw * sw[1, 3, 2, 0] * id * id ; id * id * id * id * id * id * id * id * copy * id * id * element * id ; id * id * id * id * id * sw * sw[1, 3, 0, 2] * id * id * id ; id * id * id * id * id * id * id * from.set * id * id * copy * id * id * id ; id * id * id * sw * id * sw[2, 1, 0] * sw[2, 3, 1, 0] * id * id ; id * id * id * id * id * id * id * id * id * copy * id * from.set * id * id * id ; id * sw[2, 0, 1] * sw[5, 2, 1, 0, 7, 3, 8, 10, 4, 9, 6] * id ; id * id * id * id * element * id * id * id * in.right * id * id * id * element ; sw[1, 4, 0, 2, 3] * id * sw[1, 3, 2, 6, 0, 4, 5] ; id * when * id * id * follow * when ; id * id * picked * id ; id * sw * id ; if.left
+
+# from.set(name.of(d)) = when(follow(second.half(one.set,from.set(d)),d),nowhere,nowhere,one.set)
+rule name_from : name.of ; from.set
+  = nowhere * one.set * nowhere * copy * one.set ; id * id * id * from.set * id * id ; id * id * sw * id * id ; id * second.half * id * id * id ; id * id * sw * id ; id * follow * id * id ; sw * id * id ; when
+
+# to.set(name.of(d)) = functions(from.set(d),to.set(d))
+rule name_ends : name.of ; to.set
+  = copy ; from.set * to.set ; functions
+
+# to.set(two.set) = two.set
+rule two_to : two.set ; to.set
+  = two.set
+
+# from.set(other.one) = two.set
+rule other_from : other.one ; from.set
+  = two.set
+
+# to.set(either(a,b)) = when(to.set(a),to.set(b),to.set(a),nowhere)
+rule either_to : either ; to.set
+  = copy * nowhere * to.set ; id * sw[2, 1, 0] ; to.set * id * id * to.set ; id * id * sw ; when
+
+# to.set(other.one) = two.set
+rule other_to : other.one ; to.set
+  = two.set
+
+# when(follow(second.half(one.set,from.set(d)),d),nowhere,g,h) = when(follow(second.half(one.set,from.set(d)),d),nowhere,when(to.set(d),nowhere,g,h),h)
+rule named_real : one.set * copy * nowhere * id * id ; id * from.set * id * id * id * id ; second.half * id * id * id * id ; follow * id * id * id ; when
+  = one.set * nowhere * nowhere * copy * id * copy ; id * id * sw * id * id * id * id ; id * id * from.set * id * copy * id * id * id ; id * sw * sw * id * id * id * id ; second.half * id * id * id * to.set * id * id * id ; id * sw * sw * id * id * id ; follow * id * when * id ; when
+
+# from.set(name.of(two.set)) = one.set
+rule two_name_one : two.set ; name.of ; from.set
+  = one.set
+
+# from.set(name.of(other.one)) = one.set
+rule other_name_one : other.one ; name.of ; from.set
+  = one.set
+
+# to.set(name.of(two.set)) = functions(two.set,two.set)
+rule two_name_to : two.set ; name.of ; to.set
+  = two.set * two.set ; functions
+
+# to.set(name.of(other.one)) = functions(two.set,two.set)
+rule other_name_to : other.one ; name.of ; to.set
+  = two.set * two.set ; functions
+
+# follow(says.yes,either(name.of(two.set),name.of(other.one))) = name.of(two.set)
+rule yes_names : says.yes * two.set * other.one ; id * name.of * name.of ; id * either ; follow
+  = two.set ; name.of
+
+# follow(says.no,either(name.of(two.set),name.of(other.one))) = name.of(other.one)
+rule no_names : says.no * two.set * other.one ; id * name.of * name.of ; id * either ; follow
+  = other.one ; name.of
+
+# follow(says.yes,to.one.set(two.set)) = one.set
+rule yes_bang : says.yes * two.set ; id * to.one.set ; follow
+  = one.set
+
+# follow(says.no,to.one.set(two.set)) = one.set
+rule no_bang : says.no * two.set ; id * to.one.set ; follow
+  = one.set
+
+# couple(nowhere,nowhere) = nowhere
+rule none_couple : nowhere * nowhere ; couple
+  = nowhere
+
+# follow(couple(follow(to.one.set(two.set),name.of(two.set)),two.set),calling(two.set,two.set)) = two.set
+rule tell_two : two.set * two.set * two.set * two.set * two.set ; to.one.set * name.of * id * calling ; follow * id * id ; couple * id ; follow
+  = two.set
+
+# follow(couple(follow(to.one.set(two.set),name.of(other.one)),two.set),calling(two.set,two.set)) = other.one
+rule tell_other : two.set * other.one * two.set * two.set * two.set ; to.one.set * name.of * id * calling ; follow * id * id ; couple * id ; follow
+  = other.one
+
+# follow(follow(says.yes,couple(follow(to.one.set(two.set),name.of(two.set)),two.set)),calling(two.set,two.set)) = says.yes
+rule yes_two_in : says.yes * two.set * two.set * two.set * two.set * two.set ; id * to.one.set * name.of * id * calling ; id * follow * id * id ; id * couple * id ; follow * id ; follow
+  = says.yes
+
+# follow(says.yes,couple(follow(to.one.set(two.set),name.of(two.set)),two.set)) = couple(name.of(two.set),says.yes)
+rule yes_two_on : says.yes * two.set * two.set * two.set ; id * to.one.set * name.of * id ; id * follow * id ; id * couple ; follow
+  = two.set * says.yes ; name.of * id ; couple
+
+# follow(couple(name.of(two.set),says.yes),calling(two.set,two.set)) = says.yes
+rule yes_by_two : two.set * says.yes * two.set * two.set ; name.of * id * calling ; couple * id ; follow
+  = says.yes
+
+# follow(couple(when(element(z,u),nowhere,nowhere,name.of(two.set)),when(element(z,u),nowhere,nowhere,says.yes)),calling(two.set,two.set)) = when(element(z,u),nowhere,nowhere,says.yes)
+rule yes_at_two : nowhere * nowhere * two.set * copy * nowhere * nowhere * copy * says.yes * two.set * two.set ; id * id * sw[1, 5, 0, 3, 4, 2] * id * id * id * id ; id * id * element * name.of * id * id * element * id * calling ; sw[2, 0, 1] * id * sw[2, 0, 1] * id * id ; when * when * id ; couple * id ; follow
+  = element * nowhere * nowhere * says.yes ; when
+
+# follow(follow(says.yes,couple(follow(to.one.set(two.set),name.of(other.one)),two.set)),calling(two.set,two.set)) = says.no
+rule yes_other_in : says.yes * two.set * other.one * two.set * two.set * two.set ; id * to.one.set * name.of * id * calling ; id * follow * id * id ; id * couple * id ; follow * id ; follow
+  = says.no
+
+# follow(says.yes,couple(follow(to.one.set(two.set),name.of(other.one)),two.set)) = couple(name.of(other.one),says.yes)
+rule yes_other_on : says.yes * two.set * other.one * two.set ; id * to.one.set * name.of * id ; id * follow * id ; id * couple ; follow
+  = other.one * says.yes ; name.of * id ; couple
+
+# follow(couple(name.of(other.one),says.yes),calling(two.set,two.set)) = says.no
+rule yes_by_other : other.one * says.yes * two.set * two.set ; name.of * id * calling ; couple * id ; follow
+  = says.no
+
+# follow(couple(when(element(z,u),nowhere,nowhere,name.of(other.one)),when(element(z,u),nowhere,nowhere,says.yes)),calling(two.set,two.set)) = when(element(z,u),nowhere,nowhere,says.no)
+rule yes_at_other : nowhere * nowhere * other.one * copy * nowhere * nowhere * copy * says.yes * two.set * two.set ; id * id * sw[1, 5, 0, 3, 4, 2] * id * id * id * id ; id * id * element * name.of * id * id * element * id * calling ; sw[2, 0, 1] * id * sw[2, 0, 1] * id * id ; when * when * id ; couple * id ; follow
+  = element * nowhere * nowhere * says.no ; when
+
+# follow(follow(says.no,couple(follow(to.one.set(two.set),name.of(two.set)),two.set)),calling(two.set,two.set)) = says.no
+rule no_two_in : says.no * two.set * two.set * two.set * two.set * two.set ; id * to.one.set * name.of * id * calling ; id * follow * id * id ; id * couple * id ; follow * id ; follow
+  = says.no
+
+# follow(says.no,couple(follow(to.one.set(two.set),name.of(two.set)),two.set)) = couple(name.of(two.set),says.no)
+rule no_two_on : says.no * two.set * two.set * two.set ; id * to.one.set * name.of * id ; id * follow * id ; id * couple ; follow
+  = two.set * says.no ; name.of * id ; couple
+
+# follow(couple(name.of(two.set),says.no),calling(two.set,two.set)) = says.no
+rule no_by_two : two.set * says.no * two.set * two.set ; name.of * id * calling ; couple * id ; follow
+  = says.no
+
+# follow(couple(when(element(z,u),nowhere,nowhere,name.of(two.set)),when(element(z,u),nowhere,nowhere,says.no)),calling(two.set,two.set)) = when(element(z,u),nowhere,nowhere,says.no)
+rule no_at_two : nowhere * nowhere * two.set * copy * nowhere * nowhere * copy * says.no * two.set * two.set ; id * id * sw[1, 5, 0, 3, 4, 2] * id * id * id * id ; id * id * element * name.of * id * id * element * id * calling ; sw[2, 0, 1] * id * sw[2, 0, 1] * id * id ; when * when * id ; couple * id ; follow
+  = element * nowhere * nowhere * says.no ; when
+
+# follow(follow(says.no,couple(follow(to.one.set(two.set),name.of(other.one)),two.set)),calling(two.set,two.set)) = says.yes
+rule no_other_in : says.no * two.set * other.one * two.set * two.set * two.set ; id * to.one.set * name.of * id * calling ; id * follow * id * id ; id * couple * id ; follow * id ; follow
+  = says.yes
+
+# follow(says.no,couple(follow(to.one.set(two.set),name.of(other.one)),two.set)) = couple(name.of(other.one),says.no)
+rule no_other_on : says.no * two.set * other.one * two.set ; id * to.one.set * name.of * id ; id * follow * id ; id * couple ; follow
+  = other.one * says.no ; name.of * id ; couple
+
+# follow(couple(name.of(other.one),says.no),calling(two.set,two.set)) = says.yes
+rule no_by_other : other.one * says.no * two.set * two.set ; name.of * id * calling ; couple * id ; follow
+  = says.yes
+
+# follow(couple(when(element(z,u),nowhere,nowhere,name.of(other.one)),when(element(z,u),nowhere,nowhere,says.no)),calling(two.set,two.set)) = when(element(z,u),nowhere,nowhere,says.yes)
+rule no_at_other : nowhere * nowhere * other.one * copy * nowhere * nowhere * copy * says.no * two.set * two.set ; id * id * sw[1, 5, 0, 3, 4, 2] * id * id * id * id ; id * id * element * name.of * id * id * element * id * calling ; sw[2, 0, 1] * id * sw[2, 0, 1] * id * id ; when * when * id ; couple * id ; follow
+  = element * nowhere * nowhere * says.yes ; when
+
+# follow(couple(when(element(z,u),nowhere,nowhere,name.of(two.set)),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no))),calling(two.set,two.set)) = if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no))
+rule two_same : nowhere * nowhere * two.set * nowhere * nowhere * says.yes * nowhere * copy * nowhere * says.no * two.set * two.set * copy * id ; id * id * id * id * sw[3, 9, 0, 1, 2, 5, 6, 7, 8, 4] * id * id ; id * id * name.of * id * element * id * id * id * id * id * calling * copy * copy * id ; sw[4, 0, 1, 2, 3] * id * id * id * id * id * sw * id * sw * id ; when * id * id * id * id * id * id * id * id * copy * copy * id * id ; id * id * id * id * id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * id * id * id * id * id * copy * id * id * id ; id * id * id * id * id * id * sw * sw * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * id * id * id * id * id * id * copy * id * element * id ; id * id * id * id * id * id * id * sw * id * id * id * id * id * sw ; id * id * id * id * id * id * id * id * id * id * id * from.set * copy * id * id * id ; id * id * id * id * id * sw * id * sw[2, 0, 5, 1, 6, 3, 7, 4] * id ; id * id * id * id * id * id * id * id * id * id * copy * id * id * id * id * from.set * id ; id * id * id * id * sw[6, 4, 1, 3, 0, 2, 5] * id * sw[1, 3, 0, 2] * id * id ; id * id * id * id * element * id * id * id * id * id * element * id * id * in.right * id ; id * sw[3, 0, 1, 2] * id * id * sw[4, 3, 0, 1, 2] * sw[2, 1, 0] ; id * when * id * id * id * when * follow * id ; id * sw * id * id * sw * id ; id * id * id * picked * id * id ; id * id * sw * id * id ; id * if.left * id ; couple * id ; follow
+  = nowhere * nowhere * says.yes * nowhere * nowhere * says.no * copy * copy * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * id * id * copy * id * copy * id ; id * id * id * id * sw * sw * id * id * id * sw ; id * id * id * id * id * id * id * id * copy * id * id * id * id ; id * id * id * id * id * sw * sw[1, 3, 0, 2] * id * id * id ; id * id * id * id * id * id * id * element * id * copy * id * id * id ; id * id * id * id * id * id * sw * sw[1, 3, 0, 2] * id * id ; id * id * id * id * id * id * id * id * from.set * id * id * copy * id * id ; id * id * id * sw * id * id * sw[2, 1, 0] * sw[2, 1, 0] * id * id ; id * id * id * id * id * id * id * id * id * id * copy * from.set * id * id * id ; id * sw[2, 0, 1] * sw[6, 3, 1, 2, 0, 4, 8, 10, 5, 9, 7] * id ; id * id * id * id * element * id * id * id * in.right * id * id * id * element ; sw[1, 4, 0, 2, 3] * id * sw[3, 0, 2, 6, 1, 4, 5] ; id * when * id * id * follow * when ; id * id * picked * id ; id * sw * id ; if.left
+
+# follow(couple(when(element(z,u),nowhere,nowhere,name.of(other.one)),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no))),calling(two.set,two.set)) = if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.no),when(element(z,u),nowhere,nowhere,says.yes))
+rule by_other : nowhere * nowhere * other.one * nowhere * nowhere * says.yes * nowhere * copy * nowhere * says.no * two.set * two.set * copy * id ; id * id * id * id * sw[3, 9, 0, 1, 2, 5, 6, 7, 8, 4] * id * id ; id * id * name.of * id * element * id * id * id * id * id * calling * copy * copy * id ; sw[4, 0, 1, 2, 3] * id * id * id * id * id * sw * id * sw * id ; when * id * id * id * id * id * id * id * id * copy * copy * id * id ; id * id * id * id * id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * id * id * id * id * id * copy * id * id * id ; id * id * id * id * id * id * sw * sw * id * sw[1, 2, 0] * id * id ; id * id * id * id * id * id * id * id * id * id * id * copy * id * element * id ; id * id * id * id * id * id * id * sw * id * id * id * id * id * sw ; id * id * id * id * id * id * id * id * id * id * id * from.set * copy * id * id * id ; id * id * id * id * id * sw * id * sw[2, 0, 5, 1, 6, 3, 7, 4] * id ; id * id * id * id * id * id * id * id * id * id * copy * id * id * id * id * from.set * id ; id * id * id * id * sw[6, 4, 1, 3, 0, 2, 5] * id * sw[1, 3, 0, 2] * id * id ; id * id * id * id * element * id * id * id * id * id * element * id * id * in.right * id ; id * sw[3, 0, 1, 2] * id * id * sw[4, 3, 0, 1, 2] * sw[2, 1, 0] ; id * when * id * id * id * when * follow * id ; id * sw * id * id * sw * id ; id * id * id * picked * id * id ; id * id * sw * id * id ; id * if.left * id ; couple * id ; follow
+  = nowhere * nowhere * says.no * nowhere * nowhere * says.yes * copy * copy * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * id * id * copy * id * copy * id ; id * id * id * id * sw * sw * id * id * id * sw ; id * id * id * id * id * id * id * id * copy * id * id * id * id ; id * id * id * id * id * sw * sw[1, 3, 0, 2] * id * id * id ; id * id * id * id * id * id * id * element * id * copy * id * id * id ; id * id * id * id * id * id * sw * sw[1, 3, 0, 2] * id * id ; id * id * id * id * id * id * id * id * from.set * id * id * copy * id * id ; id * id * id * sw * id * id * sw[2, 1, 0] * sw[2, 1, 0] * id * id ; id * id * id * id * id * id * id * id * id * id * copy * from.set * id * id * id ; id * sw[2, 0, 1] * sw[6, 3, 1, 2, 0, 4, 8, 10, 5, 9, 7] * id ; id * id * id * id * element * id * id * id * in.right * id * id * id * element ; sw[1, 4, 0, 2, 3] * id * sw[3, 0, 2, 6, 1, 4, 5] ; id * when * id * id * follow * when ; id * id * picked * id ; id * sw * id ; if.left
+
+# follow(if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no)),either(name.of(two.set),name.of(other.one))) = if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,name.of(two.set)),when(element(z,u),nowhere,nowhere,name.of(other.one)))
+rule name_left : nowhere * nowhere * says.yes * nowhere * nowhere * says.no * two.set * copy * other.one * id * copy ; id * id * id * id * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * id * name.of * name.of * copy * id * id * copy ; id * id * id * id * id * sw * sw[2, 0, 1] * id * sw[2, 0, 1] * id ; id * id * id * id * id * id * id * id * either * copy * id * id * id * id ; id * id * id * id * sw * sw * sw[2, 3, 0, 4, 1] * id * id ; id * id * id * id * id * id * id * id * copy * id * id * id * element * id ; id * id * id * id * id * sw * sw[1, 3, 0, 2] * sw * id * id ; id * id * id * id * id * id * id * from.set * id * id * copy * id * id * id * id ; id * id * id * sw * id * sw[2, 1, 0] * sw[2, 3, 1, 0] * sw * id ; id * id * id * id * id * id * id * id * id * copy * id * from.set * id * id * id * id ; id * sw[2, 0, 1] * sw[5, 2, 1, 0, 7, 3, 8, 10, 4, 9, 6] * sw ; id * id * id * id * element * id * id * id * in.left * id * id * id * element * id ; sw[1, 4, 0, 2, 3] * id * sw[1, 3, 2, 6, 0, 4, 5] * id ; id * when * id * id * follow * when * id ; id * id * picked * id * id ; id * sw * id * id ; if.left * id ; follow
+  = nowhere * nowhere * two.set * nowhere * nowhere * other.one * copy * id * copy ; id * id * id * id * id * sw * id * id * id * id ; id * id * name.of * id * id * id * name.of * copy * id * id * copy ; id * id * id * id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * id * id * copy * id * id * id * id ; id * id * id * id * sw * sw * sw[1, 3, 2, 0] * id * id ; id * id * id * id * id * id * id * id * copy * id * id * element * id ; id * id * id * id * id * sw * sw[1, 3, 0, 2] * id * id * id ; id * id * id * id * id * id * id * from.set * id * id * copy * id * id * id ; id * id * id * sw * id * sw[2, 1, 0] * sw[2, 3, 1, 0] * id * id ; id * id * id * id * id * id * id * id * id * copy * id * from.set * id * id * id ; id * sw[2, 0, 1] * sw[5, 2, 1, 0, 7, 3, 8, 10, 4, 9, 6] * id ; id * id * id * id * element * id * id * id * in.left * id * id * id * element ; sw[1, 4, 0, 2, 3] * id * sw[1, 3, 2, 6, 0, 4, 5] ; id * when * id * id * follow * when ; id * id * picked * id ; id * sw * id ; if.left
+
+# follow(if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no)),either(name.of(two.set),name.of(other.one))) = if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,name.of(two.set)),when(element(z,u),nowhere,nowhere,name.of(other.one)))
+rule name_right : nowhere * nowhere * says.yes * nowhere * nowhere * says.no * two.set * copy * other.one * id * copy ; id * id * id * id * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * id * name.of * name.of * copy * id * id * copy ; id * id * id * id * id * sw * sw[2, 0, 1] * id * sw[2, 0, 1] * id ; id * id * id * id * id * id * id * id * either * copy * id * id * id * id ; id * id * id * id * sw * sw * sw[2, 3, 0, 4, 1] * id * id ; id * id * id * id * id * id * id * id * copy * id * id * id * element * id ; id * id * id * id * id * sw * sw[1, 3, 0, 2] * sw * id * id ; id * id * id * id * id * id * id * from.set * id * id * copy * id * id * id * id ; id * id * id * sw * id * sw[2, 1, 0] * sw[2, 3, 1, 0] * sw * id ; id * id * id * id * id * id * id * id * id * copy * id * from.set * id * id * id * id ; id * sw[2, 0, 1] * sw[5, 2, 1, 0, 7, 3, 8, 10, 4, 9, 6] * sw ; id * id * id * id * element * id * id * id * in.right * id * id * id * element * id ; sw[1, 4, 0, 2, 3] * id * sw[1, 3, 2, 6, 0, 4, 5] * id ; id * when * id * id * follow * when * id ; id * id * picked * id * id ; id * sw * id * id ; if.left * id ; follow
+  = nowhere * nowhere * two.set * nowhere * nowhere * other.one * copy * id * copy ; id * id * id * id * id * sw * id * id * id * id ; id * id * name.of * id * id * id * name.of * copy * id * id * copy ; id * id * id * id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * id * id * copy * id * id * id * id ; id * id * id * id * sw * sw * sw[1, 3, 2, 0] * id * id ; id * id * id * id * id * id * id * id * copy * id * id * element * id ; id * id * id * id * id * sw * sw[1, 3, 0, 2] * id * id * id ; id * id * id * id * id * id * id * from.set * id * id * copy * id * id * id ; id * id * id * sw * id * sw[2, 1, 0] * sw[2, 3, 1, 0] * id * id ; id * id * id * id * id * id * id * id * id * copy * id * from.set * id * id * id ; id * sw[2, 0, 1] * sw[5, 2, 1, 0, 7, 3, 8, 10, 4, 9, 6] * id ; id * id * id * id * element * id * id * id * in.right * id * id * id * element ; sw[1, 4, 0, 2, 3] * id * sw[1, 3, 2, 6, 0, 4, 5] ; id * when * id * id * follow * when ; id * id * picked * id ; id * sw * id ; if.left
+
+# follow(couple(if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,name.of(two.set)),when(element(z,u),nowhere,nowhere,name.of(other.one))),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no))),calling(two.set,two.set)) = if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no)),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.no),when(element(z,u),nowhere,nowhere,says.yes)))
+rule left_words : nowhere * two.set * two.set * says.no * nowhere * nowhere * two.set * copy * nowhere * nowhere * other.one * nowhere * nowhere * says.yes * nowhere * copy * copy ; id * id * id * id * id * id * sw * id * id * id * id * id * id * id * sw[3, 1, 0, 2] * id ; id * calling * id * id * id * id * name.of * copy * id * id * name.of * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * id * id * id * id * id * id * id * sw[2, 0, 1] * id * sw[2, 0, 1] * id ; id * id * id * id * id * id * id * id * copy * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * id * id * sw[1, 2, 3, 0] * sw[2, 0, 1] * id * sw[2, 1, 0] * id * id * id * id ; id * id * id * id * id * id * id * id * copy * id * id * element * id * id * id * id * id * id * id * id * id * copy ; id * id * sw * id * id * id * id * id * id * id * sw * id * sw[2, 0, 3, 1] * id * id * sw * id * id ; id * id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * sw[2, 1, 0] * id * id * id * id * id * id * id * sw[2, 0, 1] * sw * id * sw[2, 0, 1] * id * id * id * id ; id * id * id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; sw * sw * id * sw[1, 2, 0] * sw[2, 6, 0, 1, 5, 4, 3] * id * sw * sw[2, 0, 1] * id * sw * id * id * id ; id * id * id * id * id * id * id * id * element * in.left * id * id * copy * id * id * id * id * id * id * id * id * id * id * id * id ; sw[2, 0, 1] * sw[5, 0, 1, 2, 3, 7, 6, 4] * id * sw[3, 0, 5, 2, 4, 1] * id * id * id * sw[2, 0, 1] * id * id ; id * id * id * when * id * follow * id * id * id * element * id * id * copy * id * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * id * sw[3, 0, 4, 2, 5, 6, 1] * id * id * id * id * sw * sw[2, 0, 1] * id ; id * id * id * id * picked * when * id * id * copy * id * id * id * id * id * id * id * id ; id * sw[3, 0, 4, 1, 2] * sw * id * id * id * sw * id * id * id * id * id ; if.left * id * id * id * id * id * copy * id * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw * sw * sw * id * id * id * id * id * id ; id * id * id * id * id * id * copy * element * id * id * id * id * id * id * id ; id * id * id * sw * sw * id * id * id * id * sw * id * id * id ; id * id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id ; id * id * id * id * sw[1, 3, 0, 5, 2, 6, 4] * sw * sw * id * id ; id * id * id * id * id * from.set * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 4, 6, 3, 8, 0, 7, 2, 9, 5] * sw ; id * id * id * id * in.right * id * element * id * id * id * id * id * id * element * id ; id * id * sw * sw * sw[2, 0, 1] * sw[1, 3, 4, 5, 0, 2] ; id * id * id * id * follow * id * when * when ; id * id * id * sw[2, 1, 0] * id * id ; id * id * picked * id * id * id ; id * id * id * sw[1, 2, 0] ; id * if.left * id ; couple * id ; follow
+  = nowhere * says.no * nowhere * says.yes * copy * nowhere * nowhere * says.yes * nowhere * nowhere * says.no * nowhere * nowhere * copy * copy ; id * id * id * sw * id * id * id * id * id * id * id * id * sw[3, 1, 0, 2] * id ; id * id * id * id * id * copy * id * id * id * id * id * id * id * id * id * id * copy * copy ; id * id * id * id * id * id * sw * id * id * id * id * id * sw * id * id * id * id * id * id ; id * id * id * id * id * id * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * sw[2, 0, 3, 4, 1] * sw[3, 0, 1, 2] * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * copy * id * id * id * element * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * sw * id * id * sw * id * id * id ; id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * sw[2, 0, 1] * id * id * sw * id * id * sw * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * copy * id * from.set * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * sw * id * id * id * id * sw * id * id * sw * id * id * sw * sw * id * id * id * sw ; id * id * id * id * id * id * id * copy * in.left * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw * id * sw[2, 0, 1] * id * sw[2, 0, 1] * id * sw[2, 0, 1] * sw * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * copy * follow * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw[2, 0, 6, 3, 4, 5, 1] * sw[3, 0, 1, 2] * id * sw * sw * id * id * id * id * id ; id * id * id * id * id * id * id * copy * picked * id * id * element * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * sw * sw * id * sw * id * id * id ; id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id * sw * id * id * sw * sw * id * sw * id * id * id * id ; id * id * id * id * id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * sw * id * id * id * id * id * id * id * sw[1, 3, 2, 0] * sw[3, 0, 1, 5, 2, 4] * sw[2, 0, 1] * sw * id * id * id ; id * id * id * id * id * id * id * in.right * id * copy * id * id * element * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[4, 0, 2, 5, 1, 7, 6, 8, 9, 10, 3] * sw[2, 0, 1] * id * id * sw[2, 0, 1] * id * id ; id * id * id * id * id * id * copy * id * id * follow * when * id * element * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * sw * sw[2, 0, 1] * sw[2, 0, 1] * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * copy * picked * id * when * id * id * id * id * id * id ; id * id * sw * sw * sw[2, 1, 0] * sw[1, 2, 3, 0] * id * id * id * sw * id ; id * id * id * id * id * id * id * id * if.left * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * sw * sw * sw * sw ; id * id * id * id * id * id * id * id * id * copy * element * id * id * id * id * id ; id * sw * id * sw[2, 1, 0] * id * id * id * id * id * sw * sw * id ; id * id * id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id ; sw * sw * id * sw[2, 0, 3, 1] * id * id * id * sw * sw * id * id ; id * id * id * id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id ; id * sw[1, 4, 0, 3, 2] * sw * sw[4, 5, 1, 2, 6, 0, 3] * id * sw * id ; id * id * id * id * id * id * id * id * element * in.right * id * id * element * id * id * id ; id * sw * sw[3, 1, 5, 0, 2, 4] * sw * sw[2, 1, 3, 4, 0] ; id * id * id * id * id * when * follow * id * when ; id * id * id * id * id * sw[2, 1, 0] * id ; id * id * id * id * picked * id * id ; id * id * sw * id * sw ; id * id * id * if.left ; if.left
+
+# follow(couple(if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,name.of(two.set)),when(element(z,u),nowhere,nowhere,name.of(other.one))),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no))),calling(two.set,two.set)) = when(element(z,u),nowhere,nowhere,says.yes)
+rule right_words : nowhere * two.set * two.set * says.no * nowhere * nowhere * two.set * copy * nowhere * nowhere * other.one * nowhere * nowhere * says.yes * nowhere * copy * copy ; id * id * id * id * id * id * sw * id * id * id * id * id * id * id * sw[3, 1, 0, 2] * id ; id * calling * id * id * id * id * name.of * copy * id * id * name.of * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * id * id * id * id * id * id * id * sw[2, 0, 1] * id * sw[2, 0, 1] * id ; id * id * id * id * id * id * id * id * copy * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * id * id * sw[1, 2, 3, 0] * sw[2, 0, 1] * id * sw[2, 1, 0] * id * id * id * id ; id * id * id * id * id * id * id * id * copy * id * id * element * id * id * id * id * id * id * id * id * id * copy ; id * id * sw * id * id * id * id * id * id * id * sw * id * sw[2, 0, 3, 1] * id * id * sw * id * id ; id * id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * sw[2, 1, 0] * id * id * id * id * id * id * id * sw[2, 0, 1] * sw * id * sw[2, 0, 1] * id * id * id * id ; id * id * id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; sw * sw * id * sw[1, 2, 0] * sw[2, 6, 0, 1, 5, 4, 3] * id * sw * sw[2, 0, 1] * id * sw * id * id * id ; id * id * id * id * id * id * id * id * element * in.right * id * id * copy * id * id * id * id * id * id * id * id * id * id * id * id ; sw[2, 0, 1] * sw[5, 0, 1, 2, 3, 7, 6, 4] * id * sw[3, 0, 5, 2, 4, 1] * id * id * id * sw[2, 0, 1] * id * id ; id * id * id * when * id * follow * id * id * id * element * id * id * copy * id * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * id * sw[3, 0, 4, 2, 5, 6, 1] * id * id * id * id * sw * sw[2, 0, 1] * id ; id * id * id * id * picked * when * id * id * copy * id * id * id * id * id * id * id * id ; id * sw[3, 0, 4, 1, 2] * sw * id * id * id * sw * id * id * id * id * id ; if.left * id * id * id * id * id * copy * id * id * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw * sw * sw * id * id * id * id * id * id ; id * id * id * id * id * id * copy * element * id * id * id * id * id * id * id ; id * id * id * sw * sw * id * id * id * id * sw * id * id * id ; id * id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id ; id * id * id * id * sw[1, 3, 0, 5, 2, 6, 4] * sw * sw * id * id ; id * id * id * id * id * from.set * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 4, 6, 3, 8, 0, 7, 2, 9, 5] * sw ; id * id * id * id * in.right * id * element * id * id * id * id * id * id * element * id ; id * id * sw * sw * sw[2, 0, 1] * sw[1, 3, 4, 5, 0, 2] ; id * id * id * id * follow * id * when * when ; id * id * id * sw[2, 1, 0] * id * id ; id * id * picked * id * id * id ; id * id * id * sw[1, 2, 0] ; id * if.left * id ; couple * id ; follow
+  = id * sw ; element * del * nowhere * nowhere * says.yes ; when
+
+# word(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))) = if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),nowhere,nowhere,says.no)),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),nowhere,nowhere,says.no),when(element(z,u),nowhere,nowhere,says.yes)))
+rule both_words : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * sw * sw * id * id ; id * id * copy * element * id * id * id ; id * id * from.set * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * from.set * id * copy * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id ; id * id * in.left * id * id * id * id * copy * id ; id * id * sw * sw * id * id * sw ; id * id * follow * id * id * id * element * copy ; id * id * sw * id * id * id * id * id ; id * picked * id * id * id * from.set * from.set ; id * id * id * id * id * in.right ; id * id * id * id * follow ; id * id * picked ; word
+  = nowhere * says.no * nowhere * says.yes * copy * nowhere * nowhere * says.yes * nowhere * nowhere * says.no * nowhere * nowhere * copy * copy ; id * id * id * sw * id * id * id * id * id * id * id * id * sw[3, 1, 0, 2] * id ; id * id * id * id * id * copy * id * id * id * id * id * id * id * id * id * id * copy * copy ; id * id * id * id * id * id * sw * id * id * id * id * id * sw * id * id * id * id * id * id ; id * id * id * id * id * id * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * sw[2, 0, 3, 4, 1] * sw[3, 0, 1, 2] * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * copy * id * id * id * element * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * sw * id * id * sw * id * id * id ; id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * id * sw[2, 0, 1] * id * id * sw * id * id * sw * id * id * sw * sw * id * id * id ; id * id * id * id * id * id * copy * id * from.set * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * id * id * sw * id * id * id * id * sw * id * id * sw * id * id * sw * sw * id * id * id * sw ; id * id * id * id * id * id * id * copy * in.left * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw * id * sw[2, 0, 1] * id * sw[2, 0, 1] * id * sw[2, 0, 1] * sw * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * copy * follow * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw[2, 0, 6, 3, 4, 5, 1] * sw[3, 0, 1, 2] * id * sw * sw * id * id * id * id * id ; id * id * id * id * id * id * id * copy * picked * id * id * element * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * sw * sw * id * sw * id * id * id ; id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id * sw * id * id * sw * sw * id * sw * id * id * id * id ; id * id * id * id * id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * sw * id * id * id * id * id * id * id * sw[1, 3, 2, 0] * sw[3, 0, 1, 5, 2, 4] * sw[2, 0, 1] * sw * id * id * id ; id * id * id * id * id * id * id * in.right * id * copy * id * id * element * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[4, 0, 2, 5, 1, 7, 6, 8, 9, 10, 3] * sw[2, 0, 1] * id * id * sw[2, 0, 1] * id * id ; id * id * id * id * id * id * copy * id * id * follow * when * id * element * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * sw * sw[2, 0, 1] * sw[2, 0, 1] * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * copy * picked * id * when * id * id * id * id * id * id ; id * id * sw * sw * sw[2, 1, 0] * sw[1, 2, 3, 0] * id * id * id * sw * id ; id * id * id * id * id * id * id * id * if.left * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * sw * sw * sw * sw ; id * id * id * id * id * id * id * id * id * copy * element * id * id * id * id * id ; id * sw * id * sw[2, 1, 0] * id * id * id * id * id * sw * sw * id ; id * id * id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id ; sw * sw * id * sw[2, 0, 3, 1] * id * id * id * sw * sw * id * id ; id * id * id * id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id ; id * sw[1, 4, 0, 3, 2] * sw * sw[4, 5, 1, 2, 6, 0, 3] * id * sw * id ; id * id * id * id * id * id * id * id * element * in.right * id * id * element * id * id * id ; id * sw * sw[3, 1, 5, 0, 2, 4] * sw * sw[2, 1, 3, 4, 0] ; id * id * id * id * id * when * follow * id * when ; id * id * id * id * id * sw[2, 1, 0] * id ; id * id * id * id * picked * id * id ; id * id * sw * id * sw ; id * id * id * if.left ; if.left
+
+# word(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))) = when(element(z,u),nowhere,nowhere,says.yes)
+rule same_words : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * sw * sw * id * id ; id * id * copy * element * id * id * id ; id * id * from.set * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * from.set * id * copy * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id ; id * id * in.right * id * id * id * id * copy * id ; id * id * sw * sw * id * id * sw ; id * id * follow * id * id * id * element * copy ; id * id * sw * id * id * id * id * id ; id * picked * id * id * id * from.set * from.set ; id * id * id * id * id * in.right ; id * id * id * id * follow ; id * id * picked ; word
+  = id * sw ; element * del * nowhere * nowhere * says.yes ; when
+
+# follow(plus.set(from.set(z),from.set(z)),side.of(z)) = side.of(z)
+rule side_on : copy ; from.set * copy ; id * from.set * side.of ; plus.set * id ; follow
+  = side.of
+
+# follow(picked(z,v,follow(element(z,u),c)),side.of(z)) = follow(element(z,u),follow(c,follow(gluing(z,v),follow(back.of(gluing(z,v)),side.of(z)))))
+rule pick_side : copy * id * id * id ; id * sw * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * element * side.of * id ; id * id * id * sw ; id * id * follow * id ; picked * id ; follow
+  = id * sw * id ; copy * id * copy * id ; id * sw * id * id * id ; element * copy * id * id * id ; id * id * sw * id * id ; id * gluing * copy * id * id ; id * id * id * sw[1, 2, 0] ; id * id * gluing * id * side.of ; id * id * sw * id ; id * id * id * back.of * id ; id * sw * id * id ; id * id * id * follow ; id * id * follow ; id * follow ; follow
+
+# word(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))) = follow(couple(follow(element(z,u),follow(follow(in.left(from.set(z),from.set(z)),follow(gluing(z,v),follow(back.of(gluing(z,v)),side.of(z)))),either(name.of(two.set),name.of(other.one)))),follow(element(z,u),follow(in.right(from.set(z),from.set(z)),follow(gluing(z,v),follow(back.of(gluing(z,v)),side.of(z)))))),calling(two.set,two.set))
+rule stays_word : copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * sw * sw * id * id ; id * id * copy * element * id * id * id ; id * id * from.set * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * from.set * id * copy * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id ; id * id * in.left * id * id * id * id * copy * id ; id * id * sw * sw * id * id * sw ; id * id * follow * id * id * id * element * copy ; id * id * sw * id * id * id * id * id ; id * picked * id * id * id * from.set * from.set ; id * id * id * id * id * in.right ; id * id * id * id * follow ; id * id * picked ; word
+  = two.set * two.set * copy * two.set * other.one * copy * copy ; sw[3, 0, 1, 4, 6, 5, 2] * sw * id ; copy * calling * name.of * id * name.of * element * copy * id ; id * id * id * sw * id * sw * sw ; from.set * copy * id * id * either * id * id * id * copy ; id * id * id * sw * sw * id * id * sw ; id * from.set * copy * id * id * id * id * id * id * id * id ; id * id * sw * id * sw * id * id * id * id * id ; in.left * copy * gluing * id * id * id * id * id * id * id ; id * sw * sw * id * id * id * id * id * id ; id * copy * gluing * id * id * id * id * id * id * id ; id * id * sw * id * id * id * id * id * id * id ; id * side.of * back.of * copy * id * id * id * id * id * id * id ; id * sw[3, 1, 0, 4, 6, 5, 2] * sw * id * id ; id * copy * follow * id * id * id * element * id * id * id ; sw * sw[2, 1, 0] * id * sw * id * id * id ; from.set * id * follow * copy * id * id * id * id * id * id ; id * sw[2, 0, 1] * sw[1, 2, 4, 3, 0] * id * id ; id * from.set * follow * id * id * id * id * copy * id * id ; id * id * id * id * sw * sw[2, 0, 3, 1] * id ; in.right * follow * id * id * copy * id * id * gluing ; id * sw * id * sw * sw * id ; id * follow * id * side.of * gluing * id * id ; id * id * id * id * back.of * id * id ; sw * id * sw * sw ; id * id * id * follow * id * id ; id * id * id * sw * id ; id * id * id * follow * id ; id * sw * id * id ; id * id * follow * id ; id * follow * id ; couple * id ; follow
+
+# follow(element(z,u),stays(z,v)) = word(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))))
+rule stays_at : copy * id * id ; id * sw * id ; element * stays ; follow
+  = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * element * copy * id * id * id ; id * id * id * from.set * copy * id * id * id ; id * id * id * id * from.set * copy * id * id * id ; id * id * id * id * id * id * sw * id * id ; id * id * id * in.left * id * id * copy * id * id ; id * id * id * id * sw * id * sw * id ; id * id * follow * id * id * element * copy * id ; id * id * sw * id * id * id * sw ; id * picked * id * id * from.set * id * from.set ; id * id * id * id * sw * id ; id * id * id * id * id * in.right ; id * id * id * sw * id ; id * id * id * id * follow ; id * id * picked ; word
+
+# when(element(z,u),follow(element(z,u),self.map(z,v)),x,y) = if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),when(element(z,u),follow(element(z,u),self.map(z,v)),x,y),x)
+rule left_tells : copy * copy * id * id * id ; id * sw * id * id * id * id ; element * copy * id * id * id * id ; id * id * sw * id * id * id ; id * element * self.map * id * id ; id * follow * id * id ; when
+  = copy * copy * copy * copy * id ; id * id * id * id * id * id * id * sw ; id * copy * id * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * copy * id * id * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id * id * id ; id * id * element * copy * id * id * id * id * id * id * id ; id * id * id * from.set * copy * id * id * id * id * id * id * id ; id * id * id * id * from.set * copy * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id * id ; id * id * id * in.left * element * id * copy * id * id * id * id * id ; id * id * id * id * sw * id * sw * id * id * id * id ; id * id * follow * id * id * element * self.map * id * id * id ; id * id * sw * id * id * id * id * id * id ; id * picked * id * follow * id * id * id ; id * id * when * id ; if.left
+
+# when(element(z,u),follow(element(z,u),self.map(z,v)),x,y) = if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),x,when(element(z,u),follow(element(z,u),self.map(z,v)),x,y))
+rule right_tells : copy * copy * id * id * id ; id * sw * id * id * id * id ; element * copy * id * id * id * id ; id * id * sw * id * id * id ; id * element * self.map * id * id ; id * follow * id * id ; when
+  = copy * copy * copy * copy * id ; id * id * id * id * id * sw * id * id ; id * copy * id * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id ; id * id * copy * id * id * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id * id * id ; id * id * element * copy * id * id * id * id * id * id * id ; id * id * id * from.set * copy * id * id * id * id * id * id * id ; id * id * id * id * from.set * copy * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 0] * id * id * id * id * id ; id * id * id * in.right * element * id * copy * id * id * id * id * id ; id * id * id * id * sw * id * sw[1, 2, 0] * id * id * id ; id * id * follow * id * id * element * id * self.map * id * id ; id * id * sw * id * sw * id * id * id ; id * picked * id * id * follow * id * id ; id * id * sw * id * id * id ; id * id * id * when ; if.left
+
+# when(element(z,u),nowhere,when(element(z,u),follow(element(z,u),self.map(z,v)),x,y),x) = x
+rule none_stays : nowhere * copy * copy * id * copy * id ; id * id * sw * id * id * id * sw ; id * element * copy * copy * id * id * id * id ; sw * id * sw * id * id * id * id * id ; id * id * element * copy * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * element * self.map * id * id * id ; id * id * id * follow * id * id * id ; id * id * when * id ; when
+  = del * del * del * id * del
+
+# when(when(element(z,u),nowhere,nowhere,says.no),when(element(z,u),nowhere,nowhere,says.yes),x,y) = when(element(z,u),nowhere,x,y)
+rule words_differ : nowhere * nowhere * says.no * copy * nowhere * copy * nowhere * says.yes * id * id ; id * id * sw[1, 4, 0, 3, 2] * id * id * id * id * id ; id * id * element * id * id * element * id * id * id * id ; sw[2, 0, 1] * id * sw * id * id * id * id ; when * when * id * id ; when
+  = element * nowhere * id * id ; when
+
+# when(when(element(z,u),nowhere,nowhere,says.no),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),follow(element(z,u),self.map(z,v)),x,y),x) = x
+rule no_word : nowhere * nowhere * says.no * copy * nowhere * nowhere * says.yes * copy * id * copy * id ; id * id * sw[1, 6, 0, 3, 4, 5, 2] * id * id * id * sw ; id * id * element * id * id * id * id * copy * copy * id * id * id * id ; sw[2, 0, 1] * id * id * sw[2, 4, 0, 1, 3] * id * id * id * id * id ; when * id * element * id * id * copy * copy * id * id * id * id ; id * sw * id * id * id * sw * id * id * id * id * id ; id * when * element * copy * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * element * self.map * id * id * id ; id * id * id * follow * id * id * id ; id * id * when * id ; when
+  = del * del * del * id * del
+
+# when(word(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),follow(element(z,u),self.map(z,v)),x,y),x) = if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),follow(element(z,u),self.map(z,v)),x,y),x),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),x,when(element(z,u),follow(element(z,u),self.map(z,v)),x,y)))
+rule stays_only_in : nowhere * nowhere * says.yes * copy * copy * copy * copy * id ; id * id * sw * id * id * id * id * id * id * sw ; id * id * id * id * copy * id * copy * id * copy * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id * id * id * id ; id * id * id * id * id * copy * id * id * id * id * id * copy * id * id * id ; id * id * id * id * id * sw[1, 2, 0] * sw * id * id * id * id * id * id * id ; id * id * id * id * id * copy * id * element * id * id * id * id * copy * id * id * id ; id * id * id * id * id * id * sw * id * id * sw * id * id * id * id * id * id ; id * id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id * sw * sw * id * id * id * id * id ; id * id * id * id * id * id * in.left * id * id * copy * id * id * id * id * id * id * id * id * id ; id * sw * id * id * id * sw * id * sw * id * sw * id * id * id * id * id * id ; id * id * id * id * id * id * follow * id * copy * element * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * id * sw * id * id * id * id * id * id * id ; id * id * id * id * picked * id * from.set * copy * id * id * id * id * id * id * id * id * id ; id * id * id * sw * id * id * sw[2, 0, 1] * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id ; sw * sw * id * sw[4, 2, 0, 1, 3] * sw[1, 2, 0] * sw * id * id * id * id ; id * id * id * id * id * element * id * in.right * id * id * copy * id * id * id * id * id * id ; id * sw[1, 4, 0, 2, 3] * id * sw * id * id * sw * sw * id * id * id ; id * id * when * id * follow * id * element * copy * id * id * id * id * id ; id * id * id * id * sw * id * id * sw * id * id * id * id ; id * id * id * picked * id * element * self.map * id * id * id ; id * id * sw * id * id * id * id * id * id ; word * id * id * follow * id * id * id ; id * id * when * id ; when
+  = copy * copy * copy * copy * copy ; id * copy * id * copy * id * copy * id * copy * id * id ; id * id * id * id * id * sw * id * id * id * id * id * id * id ; id * id * copy * id * id * id * copy * id * copy * id * id * copy * id * id ; id * id * sw[1, 2, 0] * sw * id * id * id * id * id * id * id * id * sw * id ; id * id * copy * id * element * id * id * copy * id * id * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * sw * id * id * id * id * id * id * id * id * id ; id * id * from.set * id * copy * id * id * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * sw[3, 1, 0, 2] * sw * id * id * id * id * id * id * id * id * id * sw * id * id * id * id * id ; id * id * id * id * in.left * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id * sw * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * follow * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * sw * id * id * id * sw[1, 2, 0] * sw * id * sw * id * id * id * id * id * id * id * id * id * id ; id * id * picked * id * copy * id * element * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw * id * sw * sw * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * sw * id * sw * id * id * sw * sw * sw * id * id * sw * sw * sw * id * id ; id * id * id * id * id * in.right * id * copy * element * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * sw * sw[1, 2, 0] * sw * id * sw * id * id * id * id * id * id * id * id ; id * id * id * id * id * follow * copy * id * element * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 3, 0] * id * id * sw[2, 0, 1] * sw * id * id * id * id * id ; id * id * id * picked * copy * id * id * self.map * id * id * id * id * id * id * id * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id * id * sw * id * sw * sw[2, 0, 1] * id * id * id ; id * id * id * id * id * copy * id * follow * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * id * id * id * sw[4, 2, 1, 0, 3] * id * id * id * id * id ; id * id * id * id * id * id * copy * when * id * id * id * id * id * id * id * id * id ; id * id * id * id * sw[3, 0, 1, 4, 5, 2] * id * id * id * id * sw * id * id ; id * id * id * id * copy * if.left * element * id * id * id * id * id * id * id ; id * id * id * id * id * sw * id * id * sw * id * id * id * id ; id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw[1, 2, 0] * id * sw * id * id * id ; id * id * id * id * id * id * from.set * id * id * copy * id * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id * sw * id * sw * id * id ; id * id * id * id * id * in.right * id * id * element * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * sw[2, 0, 3, 1] * id * id * id ; id * id * id * id * id * follow * id * id * id * element * self.map * id * id ; id * id * id * sw * sw * sw * id * id * id * id ; id * id * id * id * picked * id * id * follow * id * id ; id * id * sw * id * id * id * id * id * id ; id * id * id * id * id * id * when ; id * id * id * if.left ; if.left
+
+# if.left(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),when(element(z,u),follow(element(z,u),self.map(z,v)),x,y),x),if.left(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),x,when(element(z,u),follow(element(z,u),self.map(z,v)),x,y))) = x
+rule stays_only_all : copy * copy * copy * copy * copy ; id * copy * id * copy * id * copy * id * copy * id * id ; id * id * id * id * id * sw * id * id * id * id * id * id * id ; id * id * copy * id * id * id * copy * id * copy * id * id * copy * id * id ; id * id * sw[1, 2, 0] * sw * id * id * id * id * id * id * id * id * sw * id ; id * id * copy * id * element * id * id * copy * id * id * copy * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * sw * id * id * id * id * id * id * id * id * id ; id * id * from.set * id * copy * id * id * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * sw[3, 1, 0, 2] * sw * id * id * id * id * id * id * id * id * id * sw * id * id * id * id * id ; id * id * id * id * in.left * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id * sw * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * follow * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * sw * id * id * id * sw[1, 2, 0] * sw * id * sw * id * id * id * id * id * id * id * id * id * id ; id * id * picked * id * copy * id * element * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw * id * sw * sw * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * sw * id * sw * id * id * sw * sw * sw * id * id * sw * sw * sw * id * id ; id * id * id * id * id * in.right * id * copy * element * id * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * sw * sw[1, 2, 0] * sw * id * sw * id * id * id * id * id * id * id * id ; id * id * id * id * id * follow * copy * id * element * id * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw[1, 2, 3, 0] * id * id * sw[2, 0, 1] * sw * id * id * id * id * id ; id * id * id * picked * copy * id * id * self.map * id * id * id * id * id * id * id * id * id * id * id ; id * id * sw[2, 0, 1] * id * id * id * id * sw * id * sw * sw[2, 0, 1] * id * id * id ; id * id * id * id * id * copy * id * follow * id * id * id * id * id * id * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * id * id * id * id * sw[4, 2, 1, 0, 3] * id * id * id * id * id ; id * id * id * id * id * id * copy * when * id * id * id * id * id * id * id * id * id ; id * id * id * id * sw[3, 0, 1, 4, 5, 2] * id * id * id * id * sw * id * id ; id * id * id * id * copy * if.left * element * id * id * id * id * id * id * id ; id * id * id * id * id * sw * id * id * sw * id * id * id * id ; id * id * id * id * from.set * id * copy * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * sw[1, 2, 0] * id * sw * id * id * id ; id * id * id * id * id * id * from.set * id * id * copy * id * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id * sw * id * sw * id * id ; id * id * id * id * id * in.right * id * id * element * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * id * sw[2, 0, 3, 1] * id * id * id ; id * id * id * id * id * follow * id * id * id * element * self.map * id * id ; id * id * id * sw * sw * sw * id * id * id * id ; id * id * id * id * picked * id * id * follow * id * id ; id * id * sw * id * id * id * id * id * id ; id * id * id * id * id * id * when ; id * id * id * if.left ; if.left
+  = del * del * del * id * del
+
+# when(follow(element(z,u),stays(z,v)),when(element(z,u),nowhere,nowhere,says.yes),when(element(z,u),follow(element(z,u),self.map(z,v)),x,y),x) = x
+rule stays_only : nowhere * nowhere * says.yes * copy * copy * copy * copy * id ; id * id * id * sw * id * id * id * id * id * sw ; id * id * id * copy * element * copy * id * id * id * id * id ; id * id * id * sw[3, 1, 2, 0] * sw * id * id * id * id ; id * id * id * id * copy * id * stays * copy * id * id * id * id ; id * sw[3, 2, 0, 1] * sw[1, 2, 0] * id * id * id * id * id * id ; id * element * id * id * follow * copy * id * id * id * id * id * id ; sw * id * id * id * id * sw * id * id * id * id * id ; when * id * element * copy * id * id * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * id * id * element * self.map * id * id * id ; id * id * id * follow * id * id * id ; sw * id * id * id * id * id ; id * id * when * id ; when
+  = del * del * del * id * del
+
+# follow(into.same(element(z,u),from.set(z),self.map(z,v)),where.same(from.set(z),self.map(z,v))) = when(element(z,u),follow(element(z,u),self.map(z,v)),element(z,u),nowhere)
+rule through : copy * id * copy ; id * sw * id * id ; element * copy * id * id ; id * from.set * copy * id * id ; id * id * id * sw * id ; id * id * self.map * copy * id ; into.same * from.set * self.map ; id * where.same ; follow
+  = nowhere * copy * copy * id ; id * id * sw * id * id ; id * element * copy * copy * id ; sw * id * sw * sw ; id * id * element * copy * id * id ; id * sw * id * sw * id ; id * id * id * self.map * element ; id * id * sw * id ; id * follow * id * id ; id * id * sw ; when
+
+# when(element(z,u),follow(element(z,u),self.map(z,v)),follow(follow(element(z,u),in.left(from.set(z),from.set(z))),gluing(z,v)),nowhere) = when(element(z,u),follow(element(z,u),self.map(z,v)),follow(follow(element(z,u),in.right(from.set(z),from.set(z))),gluing(z,v)),nowhere)
+rule both_ways : nowhere * copy * copy * copy ; id * id * sw * id * id * id ; id * element * copy * copy * id * id ; sw * id * sw * sw * id ; id * id * element * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * self.map * copy * id * id ; id * id * id * id * sw * id * id ; id * id * follow * copy * element * id ; id * id * id * from.set * copy * id * id ; id * sw * id * id * sw * id ; id * id * id * id * from.set * id * gluing ; id * id * id * in.left * id * id ; id * id * id * sw * id ; id * id * id * follow * id ; id * id * id * follow ; id * id * sw ; when
+  = nowhere * copy * copy * copy ; id * id * sw * id * id * id ; id * element * copy * copy * id * id ; sw * id * sw * sw * id ; id * id * element * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * self.map * copy * id * id ; id * id * id * id * sw * id * id ; id * id * follow * copy * element * id ; id * id * id * from.set * copy * id * id ; id * sw * id * id * sw * id ; id * id * id * id * from.set * id * gluing ; id * id * id * in.right * id * id ; id * id * id * sw * id ; id * id * id * follow * id ; id * id * id * follow ; id * id * sw ; when
+
+# when(element(z,u),follow(element(z,u),self.map(z,v)),picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),nowhere) = when(element(z,u),follow(element(z,u),self.map(z,v)),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),nowhere)
+rule both_back : nowhere * copy * copy * copy ; id * id * sw * id * id * id ; id * element * copy * copy * id * id ; sw * id * sw * sw * id ; id * id * element * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * self.map * copy * id * id ; id * id * follow * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * element * copy * id ; id * id * id * id * id * id * sw ; id * id * id * id * id * from.set * id * from.set ; id * id * id * id * id * sw * id ; id * id * id * id * id * id * in.left ; id * id * id * id * sw * id ; id * id * id * id * id * follow ; id * sw * id * id * id ; id * id * id * picked ; id * id * sw ; when
+  = nowhere * copy * copy * copy ; id * id * sw * id * id * id ; id * element * copy * copy * id * id ; sw * id * sw * sw * id ; id * id * element * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * self.map * copy * id * id ; id * id * follow * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * id * id * element * copy * id ; id * id * id * id * id * id * sw ; id * id * id * id * id * from.set * id * from.set ; id * id * id * id * id * sw * id ; id * id * id * id * id * id * in.right ; id * id * id * id * sw * id ; id * id * id * id * id * follow ; id * sw * id * id * id ; id * id * id * picked ; id * id * sw ; when
+
+# when(element(z,u),follow(element(z,u),self.map(z,v)),picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))) = picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))
+rule stays_back : copy * copy * copy ; id * sw * id * id * id ; element * copy * copy * id * copy ; id * id * sw * sw * id * id ; id * element * copy * id * copy * id * id ; id * id * id * sw * id * id * id * id ; id * id * self.map * copy * id * id * id * id ; id * id * id * id * id * id * sw * id ; id * follow * id * copy * id * id * id * id ; id * id * id * id * sw * id * id * id ; id * id * id * element * copy * id * id * id ; id * id * id * id * from.set * copy * id * id * id ; id * id * id * id * id * from.set * copy * id * id * id ; id * id * id * id * id * id * id * sw * id * id ; id * id * id * id * in.left * id * id * copy * id * id ; id * id * id * id * id * sw * id * sw * id ; id * id * id * follow * id * id * element * copy * id ; id * id * id * sw * id * id * id * sw ; id * id * picked * id * id * from.set * id * from.set ; id * id * id * id * id * sw * id ; id * id * id * id * id * id * in.right ; id * id * id * id * sw * id ; id * id * id * id * id * follow ; id * id * id * picked ; when
+  = copy * id * id ; id * copy * id * id ; id * id * sw * id ; id * element * copy * id ; id * id * id * sw ; id * id * from.set * id * from.set ; id * id * sw * id ; id * id * id * in.right ; id * sw * id ; id * id * follow ; picked
+
+# word(z,when(element(z,u),follow(element(z,u),self.map(z,v)),picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))) = when(element(z,u),follow(element(z,u),self.map(z,v)),word(z,picked(z,v,follow(element(z,u),in.left(from.set(z),from.set(z)))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))),word(z,picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z)))),picked(z,v,follow(element(z,u),in.right(from.set(z),from.set(z))))))
+rule words_move : copy * copy * copy ; id * copy * id * copy * id * copy ; id * id * sw * id * sw * id * id ; id * element * copy * id * id * copy * id * copy ; id * id * id * sw * id * id * id * id * id * id ; id * id * element * copy * id * id * copy * id * id * id ; id * id * id * id * sw * id * id * sw * id * id ; id * id * id * self.map * copy * id * id * id * id * id * id ; id * id * follow * id * copy * id * id * id * id * id * id ; id * id * id * id * id * sw * id * id * id * id * id ; id * id * id * id * element * copy * id * id * id * id * id ; id * id * id * id * id * from.set * copy * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * from.set * copy * id * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * in.left * id * id * copy * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * sw * id ; id * id * id * id * follow * id * id * copy * element * id * id * id ; id * id * id * id * sw[2, 0, 1] * id * id * id * id * id * id ; id * id * id * picked * id * from.set * copy * id * id * id * id ; id * id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * from.set * id * copy * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id * id ; id * id * id * id * id * in.right * id * id * id * copy * id * id ; id * id * id * id * id * sw * id * id * id * sw[1, 2, 0] ; id * id * id * id * id * follow * id * id * element * id * copy ; id * id * id * id * id * sw[2, 0, 1] * sw * id * id ; id * id * id * id * picked * id * id * id * from.set * from.set ; id * when * id * id * id * in.right ; id * id * id * id * follow ; id * id * picked ; word
+  = copy * copy * copy ; id * sw * id * id * id ; element * copy * copy * id * copy ; id * id * sw * id * id * id * id ; id * element * copy * copy * id * id * copy ; id * sw[2, 0, 3, 1] * sw * id * id * id ; id * copy * id * id * self.map * copy * id * id * copy ; id * id * id * sw * id * id * id * id * id * id * id ; id * id * copy * id * follow * id * copy * id * id * id * id ; id * id * id * id * id * id * id * id * sw * id * id * id ; id * id * id * copy * id * id * id * id * id * id * id * id * id ; id * id * id * sw * id * id * id * id * id * id * id * id * id ; id * id * id * copy * element * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * sw * id * id * id * id * id * id ; id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * from.set * copy * id * id * id * id * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * sw * sw[2, 0, 1] * id * id * id * id * id ; id * id * id * id * in.left * id * copy * id * id * id * id * id * id * id * id ; id * id * sw * sw * sw[1, 2, 0] * id * sw * sw * id * id ; id * id * id * id * follow * copy * id * element * id * id * id * id * id * id ; id * id * id * id * sw[3, 0, 1, 2] * id * id * id * id * id * id * id ; id * id * id * picked * from.set * copy * id * id * id * id * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * from.set * copy * id * id * id * id * id * id * id ; id * id * id * id * sw[2, 0, 1] * sw * sw * id * id * id * id ; id * id * id * id * id * in.right * id * copy * id * id * id * id * id * id ; id * id * sw * id * sw * id * sw * id * id * id * id * id ; id * id * id * id * id * follow * id * id * copy * id * id * id * id * id ; id * id * id * sw * sw[2, 0, 1] * sw * id * id * sw * id ; id * id * id * id * picked * id * copy * element * id * id * id * id ; id * id * id * sw * id * id * id * id * id * id * id * id ; id * word * id * id * from.set * copy * id * id * id * id * id ; id * id * id * id * id * id * sw * id * id * id * id ; id * id * id * id * id * from.set * id * copy * id * id * id * id ; id * id * id * id * id * id * id * id * sw[2, 1, 0] * id * id ; id * id * id * id * in.right * id * id * id * id * copy * id * id ; id * id * id * id * sw * id * id * id * id * sw * id ; id * id * id * id * follow * id * id * id * element * copy * id ; id * id * id * id * sw[2, 0, 1] * id * id * id * id * id ; id * id * id * picked * id * id * id * from.set * from.set * id ; id * id * id * id * id * id * id * in.right * id ; id * id * id * id * sw * id * id * id ; id * id * id * id * id * id * follow * id ; id * id * id * sw * id * sw ; id * id * id * id * id * picked ; id * id * sw * id * id ; id * id * id * word ; id * sw * id ; when
+
+# when(element(z,u),follow(element(z,u),self.map(z,v)),follow(element(z,u),stays(z,v)),when(element(z,u),nowhere,nowhere,says.yes)) = when(element(z,u),nowhere,nowhere,says.yes)
+rule stays_yes : nowhere * nowhere * copy * says.yes * copy * copy ; id * id * id * sw[2, 0, 1] * id * id * id ; id * id * element * copy * id * copy * id * id ; id * sw * id * sw[2, 0, 1] * sw * id ; id * id * id * element * copy * id * id * copy * id ; id * id * sw * id * sw[2, 0, 3, 1] * sw ; id * id * id * id * self.map * copy * id * id * id * id ; sw * id * sw[1, 2, 4, 0, 3] * sw * id ; id * id * follow * element * id * copy * id * id * id ; id * sw[1, 2, 0] * sw[1, 3, 0, 2] * sw ; id * id * id * id * stays * id * element * id ; id * id * id * sw[1, 3, 0, 2] * id ; id * id * follow * when ; when
+  = element * nowhere * del * nowhere * says.yes ; when
+
+# when(a,o,o,when(when(a,o,o,t),t,x,w)) = when(a,o,o,x)
+rule choose_short : copy * copy * copy * id * id ; id * sw * id * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * id * id * id * copy * id * id * id * id ; id * id * sw * id * id * id * id * id * id ; id * id * id * when * id * id * id ; id * id * id * when ; when
+  = id * sw[1, 3, 0, 2] ; id * del * del * copy * id ; when
+
+# when(when(element(f,w),nowhere,nowhere,from.set(f)),from.set(f),follow(f,there.back(f)),f) = f
+rule back_in : nowhere * nowhere * copy * id ; id * id * id * sw ; id * id * element * copy ; id * sw * id * id ; id * id * id * from.set * copy ; sw * id * id * id * id ; when * from.set * copy ; id * id * id * copy ; id * id * id * there.back * id ; id * id * follow * id ; when
+  = id * del
+
+# when(element(f,w),nowhere,nowhere,follow(f,there.back(f))) = when(element(f,w),nowhere,nowhere,f)
+rule back_again : nowhere * nowhere * copy * id ; id * id * id * sw ; id * id * element * copy ; id * id * id * id * there.back ; id * sw * id * id ; id * id * id * follow ; sw * id * id ; when
+  = nowhere * copy * nowhere * id ; id * id * sw[2, 1, 0] ; id * element * id * id ; sw * id * id ; when
+
+# follow(follow(element(f,w),f),there.back(f)) = follow(element(f,w),f)
+rule reach_again : copy * id ; id * sw ; element * copy ; follow * there.back ; follow
+  = copy * id ; id * sw ; element * id ; follow
+
+# follow(follow(element(f,w),f),to.set(f)) = follow(element(f,w),f)
+rule reach_end : copy * id ; id * sw ; element * copy ; follow * to.set ; follow
+  = copy * id ; id * sw ; element * id ; follow
+
+# follow(follow(element(f,w),f),self.map(to.set(f),there.back(f))) = follow(element(f,w),f)
+rule reach_self : copy * id ; id * sw ; element * copy ; follow * copy ; id * to.set * there.back ; id * self.map ; follow
+  = copy * id ; id * sw ; element * id ; follow
+
+# element(to.set(f),follow(element(f,w),f)) = follow(element(f,w),f)
+rule reach_point : copy * id ; to.set * copy * id ; id * id * sw ; id * element * id ; id * follow ; element
+  = copy * id ; id * sw ; element * id ; follow
+
+# follow(follow(element(f,w),f),image(f)) = when(follow(element(f,w),f),nowhere,nowhere,says.yes)
+rule image_yes : copy * id ; id * sw ; element * copy ; follow * image ; follow
+  = nowhere * copy * nowhere * id * says.yes ; id * id * sw[2, 1, 0] * id ; id * element * id * id * id ; id * id * sw * id ; id * follow * id * id ; sw * id * id ; when
+
+# when(element(f,w),nowhere,nowhere,x) = when(from.set(f),nowhere,nowhere,when(element(f,w),nowhere,nowhere,x))
+rule set_front : element * nowhere * nowhere * id ; when
+  = nowhere * nowhere * nowhere * copy * nowhere * id * id ; id * id * sw * id * sw * id ; id * id * from.set * id * element * id * id ; id * sw * sw * id * id ; id * id * id * when ; sw * id * id ; when
+
+# when(element(f,w),nowhere,nowhere,when(from.set(f),nowhere,nowhere,x)) = when(element(f,w),nowhere,nowhere,x)
+rule deep_front : nowhere * nowhere * copy * nowhere * id * nowhere * id ; id * id * id * sw[2, 1, 0] * id * id ; id * id * element * id * from.set * id * id ; id * sw * sw * id * id ; id * id * id * when ; sw * id * id ; when
+  = element * nowhere * nowhere * id ; when
+
+# when(element(f,w),nowhere,nowhere,when(from.set(f),nowhere,x,y)) = when(element(f,w),nowhere,nowhere,y)
+rule from_is_real : nowhere * copy * nowhere * id * nowhere * id * id ; id * id * sw[2, 1, 0] * id * id * id ; id * element * id * from.set * id * id * id ; sw * id * id * id * id * id ; id * id * id * when ; when
+  = element * nowhere * del * nowhere * id ; when
+
+# when(element(f,w),nowhere,nowhere,when(to.set(f),from.set(there.back(f)),from.set(f),nowhere)) = when(element(f,w),nowhere,nowhere,from.set(f))
+rule back_from : nowhere * nowhere * nowhere * copy * id ; id * id * id * id * sw ; id * id * id * element * copy ; id * id * sw[2, 1, 0] * id ; id * id * to.set * id * id * copy ; id * id * id * id * sw * id ; id * id * id * id * there.back * id * from.set ; id * id * sw * id * id * id ; id * id * id * id * from.set * id * id ; id * sw * id * id * sw ; id * id * id * when ; sw * id * id ; when
+  = nowhere * copy * nowhere * id ; id * id * sw[2, 1, 0] ; id * element * id * from.set ; sw * id * id ; when
+
+# when(element(f,w),nowhere,nowhere,when(to.set(f),from.set(there.back(f)),to.set(there.back(f)),nowhere)) = when(element(f,w),nowhere,nowhere,to.set(f))
+rule back_to : nowhere * nowhere * nowhere * copy * id ; id * id * id * id * sw ; id * id * id * element * copy ; id * id * sw[2, 1, 0] * id ; id * id * to.set * id * id * copy ; id * id * id * id * sw * id ; id * id * id * id * there.back * id * there.back ; id * id * sw * id * id * id ; id * id * id * id * from.set * id * to.set ; id * sw * id * id * sw ; id * id * id * when ; sw * id * id ; when
+  = nowhere * copy * nowhere * id ; id * id * sw[2, 1, 0] ; id * element * id * to.set ; sw * id * id ; when
+
+# when(a,o,o,when(when(a,o,o,t),n,x,y)) = when(a,o,o,when(t,n,x,y))
+rule ask_deep : copy * copy * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * id * id * id * copy * id * id * id * id ; id * id * sw * id * id * id * id * id * id ; id * id * id * when * id * id * id ; id * id * id * when ; when
+  = id * copy * when ; when
+
+# when(a,o,o,when(p,q,when(a,o,o,k),x)) = when(a,o,o,when(p,q,k,x))
+rule ask_inside : copy * copy * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * id * sw * sw[1, 2, 0] * id * id ; id * id * id * id * id * id * copy * id * id ; id * id * id * sw[1, 2, 0] * id * id * id * id ; id * id * id * id * id * when * id ; id * id * id * when ; when
+  = id * copy * when ; when
+
+# when(element(f,w),nowhere,nowhere,when(when(to.set(f),from.set(there.back(f)),from.set(f),nowhere),nowhere,x,y)) = when(element(f,w),nowhere,nowhere,y)
+rule fits_ask : nowhere * nowhere * nowhere * nowhere * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * id * element * copy * id * id ; id * id * id * sw * id * id * id * id ; id * id * id * id * id * to.set * copy * id * id ; id * id * sw * sw * id * id * id * id ; id * id * id * id * id * id * there.back * from.set * id * id ; id * id * id * sw * sw * id * id * id ; id * id * id * id * id * from.set * id * id * id * id ; id * sw * id * sw[1, 3, 0, 2] * id * id ; id * id * id * when * id * id * id ; sw * id * id * id * id * id ; id * id * id * when ; when
+  = element * nowhere * del * nowhere * id ; when
+
+# when(when(to.set(f),from.set(there.back(f)),from.set(f),nowhere),nowhere,x,y) = when(to.set(f),from.set(there.back(f)),when(from.set(f),nowhere,x,y),x)
+rule fits_split : nowhere * nowhere * copy * id * id ; id * sw * id * id * id ; id * to.set * id * copy * id * id ; sw * sw * id * id * id ; id * id * there.back * id * from.set * id * id ; id * sw * sw * id * id ; id * from.set * id * id * id * id * id ; id * id * sw * id * id * id ; when * id * id * id ; when
+  = nowhere * copy * copy * id ; sw * id * id * sw ; to.set * id * copy * id * id * id ; id * sw * id * id * id * id ; id * there.back * id * from.set * id * id * id ; id * id * sw * id * id * id ; id * from.set * when * id ; when
+
+# when(element(f,w),nowhere,nowhere,when(to.set(f),from.set(there.back(f)),y,x)) = when(element(f,w),nowhere,nowhere,y)
+rule reach_fits : nowhere * nowhere * copy * id * id * id ; id * id * id * sw * id * id ; id * id * element * copy * id * id ; id * sw * id * id * id * id ; id * id * id * to.set * there.back * id * id ; id * id * id * id * from.set * id * id ; sw * id * id * id * id * id ; id * id * id * when ; when
+  = id * id * sw ; element * nowhere * del * nowhere * id ; when
+
+# when(element(f,w),nowhere,nowhere,to.set(there.back(f))) = when(element(f,w),nowhere,nowhere,to.set(f))
+rule reach_to : nowhere * copy * nowhere * id ; id * id * sw[2, 1, 0] ; id * element * id * there.back ; id * id * id * to.set ; sw * id * id ; when
+  = nowhere * copy * nowhere * id ; id * id * sw[2, 1, 0] ; id * element * id * to.set ; sw * id * id ; when
+
+# when(element(f,w),nowhere,nowhere,self.map(to.set(f),there.back(f))) = when(element(f,w),nowhere,nowhere,when(to.set(there.back(f)),to.set(f),there.back(f),to.set(f)))
+rule reach_map_in : nowhere * nowhere * copy * id ; id * id * id * sw ; id * id * element * copy ; id * id * id * to.set * there.back ; id * sw * id * id ; id * id * id * self.map ; sw * id * id ; when
+  = nowhere * nowhere * copy * id ; id * id * sw * id ; id * id * copy * element ; id * id * there.back * copy * id ; id * id * id * id * sw ; id * id * to.set * to.set * id * copy ; id * id * id * sw * id * id ; id * id * id * id * id * there.back * to.set ; id * sw[2, 0, 1] * id * id * id ; id * id * id * when ; sw * id * id ; when
+
+# when(element(f,w),nowhere,nowhere,self.map(to.set(f),there.back(f))) = when(element(f,w),nowhere,nowhere,there.back(f))
+rule reach_map : nowhere * nowhere * copy * id ; id * id * id * sw ; id * id * element * copy ; id * id * id * to.set * there.back ; id * sw * id * id ; id * id * id * self.map ; sw * id * id ; when
+  = nowhere * copy * nowhere * id ; id * id * sw[2, 1, 0] ; id * element * id * there.back ; sw * id * id ; when
+
+# when(element(f,w),nowhere,nowhere,follow(u,self.map(to.set(f),there.back(f)))) = when(element(f,w),nowhere,nowhere,follow(u,there.back(f)))
+rule reach_moves : nowhere * nowhere * copy * id * id ; id * id * id * sw * id ; id * id * element * copy * id ; id * sw * id * sw ; id * id * id * to.set * id * there.back ; sw * id * sw * id ; id * id * id * id * self.map ; id * id * id * follow ; when
+  = nowhere * nowhere * copy * id * id ; id * sw[1, 3, 0, 4, 2] ; id * element * id * id * there.back ; sw * id * id * id ; id * id * id * follow ; when
+
+# when(a,o,o,when(n,when(a,o,o,t),x,y)) = when(a,o,o,when(n,t,x,y))
+rule ask_deep_turn : copy * copy * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * id * copy * id * id * id * id ; id * id * sw * sw * id * id * id ; id * id * id * id * id * copy * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * id * id * id * when * id * id ; id * id * id * when ; when
+  = id * copy * when ; when
+
+# when(a,o,o,when(p,q,when(u,when(a,o,o,k),x,y),x)) = when(a,o,o,when(p,q,when(u,k,x,y),x))
+rule ask_deeper : id * id * id * id * sw * id * id ; copy * copy * id * id * id * id * copy * id ; id * sw * id * id * id * id * id * id * sw ; id * id * id * copy * id * id * id * id * id * id * id ; id * id * sw * sw[1, 2, 0] * id * id * id * id * id ; id * id * id * id * id * id * copy * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * id * id * id * id * id ; id * id * id * id * id * when * id * id * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * id * id * when * id ; id * id * id * when ; when
+  = id * copy * id * id * id * id * copy * id ; id * id * id * id * id * id * id * id * sw ; id * id * id * id * id * when * id ; id * id * id * when ; when
+
+# when(element(f,w),nowhere,nowhere,when(follow(element(to.set(f),u),image(f)),when(element(to.set(f),u),nowhere,nowhere,says.yes),when(element(to.set(f),u),follow(element(to.set(f),u),self.map(to.set(f),there.back(f))),x,y),x)) = when(element(f,w),nowhere,nowhere,x)
+rule image_only_in : nowhere * nowhere * nowhere * nowhere * copy * says.yes * id * copy * copy * id ; id * id * id * id * id * sw[2, 1, 0] * id * id * id * sw ; id * id * id * id * element * id * copy * id * copy * id * id * id ; id * id * id * id * id * sw * sw * id * id * id * id * id ; id * id * id * id * id * to.set * id * id * copy * id * copy * id * id * id ; id * id * id * id * id * id * sw * id * id * id * id * id * id * id * id ; id * id * id * id * id * element * id * image * copy * id * id * id * id * id * id ; id * id * id * sw * id * sw * id * sw * id * id * id * id * id ; id * id * id * id * id * follow * id * to.set * id * copy * id * id * id * id * id ; id * id * sw * sw * sw[1, 2, 0] * id * sw * id * id * id * id ; id * id * id * id * id * id * element * id * to.set * id * copy * id * id * id * id ; id * id * id * sw[1, 3, 0, 2] * id * id * id * id * sw * id * id * id ; id * id * id * id * when * element * to.set * id * copy * id * id * id ; id * sw * id * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * element * to.set * there.back * id * id * id ; id * id * id * id * id * id * id * self.map * id * id * id ; id * id * id * id * id * id * follow * id * id * id ; id * id * id * id * id * when * id ; sw * id * id * id * id * id ; id * id * id * when ; when
+  = id * id * id * sw ; element * del * nowhere * del * nowhere * id ; when
+
+# when(element(f,w),nowhere,nowhere,when(follow(element(to.set(f),u),image(f)),when(element(to.set(f),u),nowhere,nowhere,says.yes),when(element(to.set(f),u),follow(element(to.set(f),u),there.back(f)),x,y),x)) = when(element(f,w),nowhere,nowhere,x)
+rule image_only : nowhere * nowhere * nowhere * nowhere * copy * says.yes * id * copy * copy * id ; id * id * id * id * id * sw[2, 1, 0] * id * id * id * sw ; id * id * id * id * element * id * copy * id * copy * id * id * id ; id * id * id * id * id * sw * sw * id * id * id * id * id ; id * id * id * id * id * to.set * id * id * copy * id * copy * id * id * id ; id * id * id * id * id * id * sw * id * id * id * id * id * id * id * id ; id * id * id * id * id * element * id * image * copy * id * id * id * id * id * id ; id * id * id * sw * id * sw * id * sw * id * id * id * id * id ; id * id * id * id * id * follow * id * to.set * id * copy * id * id * id * id * id ; id * id * sw * sw * sw[1, 2, 0] * id * sw * id * id * id * id ; id * id * id * id * id * id * element * id * to.set * id * copy * id * id * id * id ; id * id * id * sw[1, 3, 0, 2] * id * id * id * id * sw * id * id * id ; id * id * id * id * when * element * to.set * id * there.back * id * id * id ; id * sw * id * id * id * id * id * id * id * id * id ; id * id * id * id * id * id * element * id * id * id * id ; id * id * id * id * id * id * follow * id * id * id ; id * id * id * id * id * when * id ; sw * id * id * id * id * id ; id * id * id * when ; when
+  = id * id * id * sw ; element * del * nowhere * del * nowhere * id ; when
+
+# when(element(f,w),nowhere,nowhere,when(follow(f,there.back(f)),f,x,y)) = when(element(f,w),nowhere,nowhere,x)
+rule once : nowhere * nowhere * copy * id * id * id ; id * id * id * sw * id * id ; id * id * element * copy * id * id ; id * sw * id * id * id * id ; id * id * id * id * copy * id * id ; id * id * id * id * there.back * id * id * id ; sw * id * id * id * id * id * id ; id * id * id * follow * id * id * id ; id * id * id * when ; when
+  = id * id * sw ; element * nowhere * del * nowhere * id ; when
+
+# when(element(f,w),nowhere,nowhere,when(follow(follow(f,back.of(f)),f),f,x,y)) = when(element(f,w),nowhere,nowhere,x)
+rule image_once : nowhere * nowhere * copy * id * id * id ; id * id * id * sw * id * id ; id * id * element * copy * id * id ; id * sw * id * id * id * id ; id * id * id * id * copy * id * id ; id * id * id * id * back.of * copy * id * id ; sw * id * id * id * id * id * id * id ; id * id * id * follow * id * id * id * id ; id * id * id * follow * id * id * id ; id * id * id * when ; when
+  = id * id * sw ; element * nowhere * del * nowhere * id ; when

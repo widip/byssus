@@ -49,18 +49,18 @@ with proofs for the steps that changed it.
   `--page` in the browser with the mouse. Every step goes through `byssus check` like any other.
 - `byssus laws FOLDER` says in one line whether a program keeps the laws that people wrote for it. With `--seal` it refuses laws that were changed, so a coding agent
   can work on the program and the proofs and can't change what they have to show. The laws are about the Chyp program; that the compiled one does the same is tested.
-- `theorems/`: a library of pure mathematics in Chyp, 170 theories and 3,612 theorems, in 15,745 steps. New: sums of any length, (A B) C = A (B C) for matrices of any size over any ring, prime
-  numbers up to quadratic reciprocity, polynomial time and NP, arrays with any number of axes, groups, rings, lattices and categories from one definition each, and the laws of a computer, kept by two languages: byssus's programs and lists of clauses as in Prolog.
+- `theorems/`: a library of pure mathematics in Chyp, 193 theories and 4,547 theorems, in 18,399 steps. New: sums of any length, (A B) C = A (B C) for matrices of any size over any ring, prime
+  numbers up to quadratic reciprocity, polynomial time and NP, arrays with any number of axes, groups, rings, lattices and categories from one definition each, sets from Lawvere's axioms about maps, with Cantor's theorem and the numbers, and the laws of a computer, kept by two languages: byssus's programs and lists of clauses as in Prolog.
   `tools/shorten.py` there shortens proofs that mostly copy and reorder.
-- **62 known theorems and one conjecture are granted there: assumed, not proved by us.** Each has a file in `theorems/granted` with its source, what we have read of it, and a proof in another prover if there is one. The
-  62 are proved elsewhere. **The conjecture is Goldbach's, above 4 * 10^18, where no computation has reached. It is only believed: nobody has proved it.** Only `primes/goldbach_follows` rests on it, and the check says so. Together they are 348 rules. `tools/check.py` in `theorems/` says which theorems rest on which of them, and our tests try them on real values.
-  The laws that we assume in our own words, in each `given.chyp`, can be wrong too, and Chyp can't see that. We searched each theory for a proof that any two values are equal, up to a minute each. None was found, which is not a proof that there is none.
+- **70 known theorems and one conjecture are granted there: assumed, not proved by us.** Each has a file in `theorems/granted` with its source, what we have read of it, and a proof in another prover if there is one. The
+  70 are proved elsewhere. **The conjecture is Goldbach's, above 4 * 10^18, where no computation has reached. It is only believed: nobody has proved it.** Only `primes/goldbach_follows` and `primes/three_primes` rest on it, and the check says so. Together they are 416 rules. `tools/check.py` in `theorems/` says which theorems rest on which of them, and our tests try them on real values.
+  The laws that we assume in our own words, in each `given.chyp`, can be wrong too, and Chyp can't see that. We searched for a proof that any two values are equal, in each theory for 8 to 60 seconds, and the search can't read every law. None was found, which is not a proof that there is none.
   For 13 we have a proof of our own, at least in part. byssus uses none of them: they are only in `theorems/`, which the package doesn't import.
 - What a granted theorem saves: that 2^31 - 1 is prime takes 93,796 steps by trying divisors, and 91 with the test of Lucas and Lehmer granted. Erdos problem 1196 is stated and derived from three granted facts
   of the paper that solved it.
 - `theorems/worlds`: programs that carry a state, such as memory, files or what was printed. A step on a part is a step on the whole, and steps on
   separate parts can change order. That Linux keeps the laws about files is assumed: they are tested on real files, not proved.
-- `theorems/unification` proves that `unify` gives the most general answer, in 2,119 steps, up to eight of the granted theorems, such as Robinson's about the first difference of two terms. That
+- `theorems/unification` proves that `unify` gives the most general answer, in 2,105 steps, up to eight of the granted theorems, such as Robinson's about the first difference of two terms. That
   12 of the programs in it end is taken on trust, one rule for each one that calls itself. A proof without granted theorems, where the text of a program is a box, is in `byssus-proofs`.
   Chyp accepts every theory in `theorems/`, in about 10 minutes on 4 cores.
 - `byssus-proofs`, attached to this release, has the proof about sharing work, and those of eleven library theorems that byssus uses as rules: about unification, 5,218 steps, and about
@@ -76,16 +76,16 @@ with proofs for the steps that changed it.
 
 **What is proved, and what is trusted**
 
-The library has 10,339 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 1,098 laws. 100 of these, in `x86/flags` and `x86/arithmetic`, do have a proof in
-Chyp, in the folders `derived` there: they stay on trust in their own files so that `optimize` doesn't read the proofs each time. More than half of the proved laws are steps on the way to those 100.
+The library has 10,795 laws, and proofs start from them. `byssus check` takes every row below the first on trust, 1,122 laws. 106 of these, in `x86/flags`, `x86/arithmetic` and `x86/shift`, do have a proof in
+Chyp, in the folders `derived` there: they stay on trust in their own files so that `optimize` doesn't read the proofs each time. More than half of the proved laws are steps on the way to those 106.
 
 | Laws | | |
 |---|---|---|
-| Proved in Chyp | 9,241 | 89% |
+| Proved in Chyp | 9,673 | 90% |
 | Follow from other laws, and the proofs are not written in Chyp yet | 11 | 0% |
-| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 422 | 4% |
-| True if every program is a function: its result can be copied and erased | 443 | 4% |
-| Only tested | 222 | 2% |
+| Proved by z3 for all 64-bit numbers, with our model of the boxes in Python | 434 | 4% |
+| True if every program is a function: its result can be copied and erased | 456 | 4% |
+| Only tested | 221 | 2% |
 
 The code of byssus is about 24,000 lines of Python, without empty lines and comments:
 

@@ -1,0 +1,41 @@
+import etcs.adding.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.add.nat : add.nat ; copy = copy * copy ; sw[0, 2, 1, 3] ; add.nat * add.nat
+rule drop.add.nat : add.nat ; del = del * del
+
+# add.nat(a,follow(b,nat.next)) = follow(add.nat(a,b),nat.next)
+rule add_next : id * id * nat.next ; id * follow ; add.nat
+  = add.nat * nat.next ; follow
+
+# add.nat(nat.zero,a) = follow(a,to.set(nat.zero))
+rule nat_zero_add : nat.zero * id ; add.nat
+  = id * nat.zero ; id * to.set ; follow
+
+# add.nat(a,nat.zero) = when(from.set(a),one.set,when(to.set(a),to.set(nat.zero),a,nowhere),nowhere)
+rule nat_add_zero : id * nat.zero ; add.nat
+  = one.set * nat.zero * nowhere * copy * nowhere ; id * id * sw * id * id ; id * to.set * from.set * id * copy * id ; id * sw * sw * id * id ; id * id * id * to.set * id * id * id ; id * id * sw * sw * id ; id * id * when * id ; sw * id * id ; when
+
+# from.set(follow(nat.zero,nat.next)) = one.set
+rule one_start_nat : nat.zero * nat.next ; follow ; from.set
+  = one.set
+
+# to.set(follow(nat.zero,nat.next)) = to.set(nat.zero)
+rule one_end_nat : nat.zero * nat.next ; follow ; to.set
+  = nat.zero ; to.set
+
+# from.set(follow(follow(nat.zero,nat.next),nat.next)) = one.set
+rule two_start_nat : nat.zero * nat.next * nat.next ; follow * id ; follow ; from.set
+  = one.set
+
+# to.set(follow(follow(nat.zero,nat.next),nat.next)) = to.set(nat.zero)
+rule two_end_nat : nat.zero * nat.next * nat.next ; follow * id ; follow ; to.set
+  = nat.zero ; to.set
+
+# add.nat(follow(follow(nat.zero,nat.next),nat.next),nat.zero) = follow(follow(nat.zero,nat.next),nat.next)
+rule two_add_zero : nat.zero * nat.next * nat.next * nat.zero ; follow * id * id ; follow * id ; add.nat
+  = nat.zero * nat.next * nat.next ; follow * id ; follow
+
+# add.nat(follow(follow(nat.zero,nat.next),nat.next),follow(follow(nat.zero,nat.next),nat.next)) = follow(follow(follow(follow(nat.zero,nat.next),nat.next),nat.next),nat.next)
+rule two_and_two : nat.zero * nat.next * nat.next * nat.zero * nat.next * nat.next ; follow * id * follow * id ; follow * follow ; add.nat
+  = nat.zero * nat.next * nat.next * nat.next * nat.next ; follow * id * id * id ; follow * id * id ; follow * id ; follow

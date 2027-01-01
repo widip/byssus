@@ -264,7 +264,7 @@ STARTS = {
     'inst_pair': lambda r: [lst(*(thing(r) for _ in range(3))), some_text(r), some_text(r)],
     'all_none': lambda r: [thing(r)],
     'all_more': lambda r: [TABLE['i.append'][0], ('append', (('nil', 'a'), r.choice('ab'))), r.choice(['nil', lst(('append', (('nil', 'b'), r.choice('ab'))))])],
-    'go_first': lambda r: list(asked(r)), 'name_later': lambda r: list(direct(r)), 'call_run': lambda r: list(open_(r)),
+    'go_first': lambda r: list(in_front(r)), 'name_later': lambda r: list(in_front(r)), 'call_run': lambda r: list(open_(r)),
     'clauses_one': lambda r: [r.choice([*TABLE, 'a'])], 'clauses_some': lambda r: [r.choice([*TABLE])], 'name_one': lambda r: [r.choice([*TABLE, 'a'])],
     'name_some': lambda r: [r.choice([*TABLE])],
     'g_means': lambda r: list(open_(r))[1:], 'h_means': lambda r: ['nil', *list(open_(r, 'i.swap'))[2:]], 'universal': lambda r: list(open_(r))[1:3],
@@ -275,7 +275,7 @@ STARTS = {
     'used_more': lambda r: list(uses(r)), 'c.own_holds': lambda r: [r.choice(small(r))], 'right': lambda r: [r.choice(small(r))], 'every_more': lambda r: ['c.true', small(r)[0], lst(small(r)[1])],
     'true_prove': lambda r: list(follows(r)), 'true_all': lambda r: [TABLE['i.append'][0], lst(follows(r)[1])], 'true_in': lambda r: list(small(r)[0][1]),
     'true_inst': lambda r: [lst(*(thing(r) for _ in range(3))), some_text(r)], 'true_at': lambda r: [lst(*(thing(r) for _ in range(3))), number(r.randrange(3))], 'true_later': lambda r: list(two(r)),
-    'later_clauses': lambda r: [], 'call_some': lambda r: [r.choice([*TABLE]), thing(r)],
+    'later_clauses': lambda r: [], 'call_some': lambda r: [r.choice([*TABLE]), thing(r)], 'clause_some': lambda r: [r.choice([*TABLE]), thing(r)],
 }
 
 
@@ -316,15 +316,13 @@ def joined(x, a):
     return a if x == 'nil' else (x[0], joined(x[1], a))
 
 
-def asked(r):
+def in_front(r):
+    """a clause for go, in front of the clauses of i: the arguments of its head and its goals, as texts. Then i, and the arguments of a goal"""
     i, x, a, b = open_(r)
-    return i, x, (a, b)
-
-
-def direct(r):
-    """i, x that isn't used, and the arguments of the goal"""
-    i, x, a, b = open_(r)
-    return i, thing(r), ((x, a), b)
+    name = TABLE[i][1]
+    front = r.choice([lambda X, A, B: (('go', (X, A), B), [(name, X, A, B)]), lambda X, A, B: (('go', (X, A), B), [(name, X, A, B), (name, X, A, B)]), lambda X, A, B: (('go', (X, A), B), [])])
+    head, goals = text(front)[1]
+    return head[1][1], goals, i, ((x, a), b)
 
 
 def two(r, one=False):
@@ -358,10 +356,11 @@ def check(name, rng, tries, rules=RULES):
 
 
 # the place where a set doesn't obey a clause can't be found by a program: see test_the_place_in_the_least_model
+COUNTED = {'prove.n', 'all.n', 'own.n', 'n_1', 'add', 'mul', 'max', 'reads', 'reading', 'len', 'most', 'pay', 'c.fast'}        # tests/test_time.py has the rules on these
 UNKNOWN = {g.edge_data(e).value for r in RULES.values() for g in (r.lhs, r.rhs) for e in g.edges() if re.match('place|keeps|usable|obeyed', str(g.edge_data(e).value))}
 ASSUMED = [n for n in RULES if not n.endswith('_def') and n not in ('r', 's', 'f')
            and not {RULES[n].lhs.edge_data(e).value for e in RULES[n].lhs.edges()} & {'r', 's', 'f', 'r.back', 's.back', 'f.back'}
-           and not {g.edge_data(e).value for g in (RULES[n].lhs, RULES[n].rhs) for e in g.edges()} & UNKNOWN]
+           and not {g.edge_data(e).value for g in (RULES[n].lhs, RULES[n].rhs) for e in g.edges()} & (UNKNOWN | COUNTED)]
 
 
 @pytest.mark.parametrize('name', ASSUMED)
@@ -376,7 +375,7 @@ def test_the_starts_reach_both_answers():
     for name in ('go_first', 'name_later', 'call_run', 'g_means', 'all_more'):
         assert check(name, rng, 60) > 20, name
     for name in ('finds', 'right', 'used_more', 'every_more', 'prove_clause'):
-        assert check(name, rng, 20 if name == 'prove_clause' else 8) > 3, name
+        assert check(name, rng, 20 if name == 'prove_clause' else 16) > 3, name
 
 
 def test_the_text_in_chyp_is_the_one_that_is_run_here():
@@ -428,8 +427,8 @@ def test_no_law_about_the_clauses_of_a_list_follows_from_the_others(name, monkey
 
 
 @pytest.mark.parametrize('name,wrong', [
-    ('go_first', 'call * id ; id * go * id ; id * pair ; prove = split * split * id ; stop * id * stop * id * id ; stop * stop * stop'),
-    ('name_later', 'split * id * id ; id * sw * id ; call * name * id ; id * pair ; prove = stop * stop * stop'),
+    ('go_first', 'fronted * (go * id ; pair) ; prove = id * id * clauses * id ; id * id * stop * id ; stop * stop * stop'),
+    ('name_later', 'id * id * split * id ; fronted * (name * id ; pair) ; prove = stop * stop * stop * stop'),
     ('inst_constant', 'id * is.thing * id ; id * pair ; inst = id * stop'),
     ('at_next', 'id * next * id ; id * pair ; at = at'),
     ('run_pev', 'pev * id ; run = sw * id ; id * pair ; run'),

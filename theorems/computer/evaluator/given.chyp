@@ -1,5 +1,6 @@
-# The evaluator is made of clauses: the eleven of computer/own_text, asked for the name `later`, do what the evaluator does. Here is only the name for that list; the rest is proved, from the
-# theorem in granted/least_model and from what computer/own_text proves about the eleven clauses.
+# The evaluator is made of clauses: the eleven of computer/own_text, asked for the name `later`, do what the evaluator does. Here is the name for that list, and numbers that
+# are defined by what the list has to do. That it is right, and that it takes no more than these numbers, is proved, from the theorem in granted/least_model and from what computer/own_text proves about the
+# eleven clauses.
 import computer.own_text.given
 
 # ------------------------------------------------------------ a program for the evaluator with its first input filled in: the list, and the name to ask for
@@ -8,3 +9,45 @@ rule later_one : later.i ; split = later.i * later.i
 rule later_some : later.i ; stop = id0
 rule later_clauses : later.i ; clauses = own.text
 rule later_name : later.i ; name = n.later
+
+# ------------------------------------------------------------ what our list takes for each goal, as numbers
+# reads(N): to find thing number N of a list. reading(A): to say what the text A says. One step for each mark in it
+gen reads : 1 -> 1
+rule reads_zero : zero ; reads = n_1
+rule reads_next : next * id ; pair ; reads = ((reads ; tick) * n_1 ; add)
+gen reading : 1 -> 1
+rule reading_variable : is.variable * id ; pair ; reading = ((reads ; tick) * n_1 ; add)
+rule reading_thing : is.thing * id ; pair ; reading = stop ; n_1
+rule reading_pair : is.pair * pair ; pair ; reading = ((reading ; tick) * ((reading ; tick) * n_1 ; add) ; add)
+# len(P): to go through the clauses of P. most(P): to read the longest of them
+gen len : 1 -> 1
+rule len_more : pair ; len = stop * id ; ((len ; tick) * n_1 ; add)
+gen most : 1 -> 1
+rule most_more : pair ; most = (reading * most ; max)
+# pay(P, n) = price(P) n, where price(P) is what each goal costs that P asks for
+def price = split ; (((len ; tick) * ((most ; tick) * (n_1 * (n_1 * (n_1 * n_1 ; add) ; add) ; add) ; add) ; add) ; tick)
+gen pay : 2 -> 1
+rule pay_first : id * n_1 ; pay = price
+rule pay_add : id * add ; pay = split * id * id ; sw[0, 2, 1, 3] ; (pay * pay ; add)
+# to prove one goal: find the clause, read it, and prove its goals
+def one.cost = (split ; id * split) * id ; ((len ; tick) * ((most ; tick) * ((pay ; tick) * n_1 ; add) ; add) ; add)
+rule reads_one : reads ; split = split ; reads * reads
+rule reads_some : reads ; stop = stop
+rule reading_one : reading ; split = split ; reading * reading
+rule reading_some : reading ; stop = stop
+rule len_one : len ; split = split ; len * len
+rule len_some : len ; stop = stop
+rule most_one : most ; split = split ; most * most
+rule most_some : most ; stop = stop
+rule pay_one : pay ; split = split * split ; id * sw * id ; pay * pay
+rule pay_some : pay ; stop = stop * stop
+
+# the set of the goals that our list proves within that. It has a name, as every set that granted/least_model speaks of
+gen c.fast : 0 -> 1
+rule fast_one : c.fast ; split = c.fast * c.fast
+rule fast_some : c.fast ; stop = id0
+rule fast_prove : c.fast * id * id * id ; has.prove = split * id * id ; sw[0, 2, 1, 3] ; ((n.prove * pair ; pair) * one.cost ; own.n)
+rule fast_all : c.fast * id * id * id ; has.all = split * id * id ; sw[0, 2, 1, 3] ; ((n.all * pair ; pair) * pay ; own.n)
+rule fast_in : c.fast * id * id ; has.in = split * (split ; id * (split ; id * split)) ; sw[0, 2, 3, 4, 1, 5] ; ((n.in * pair ; pair) * len ; own.n) * (most * (reading * most ; max) ; unbend)
+rule fast_inst : c.fast * id * id * id ; has.inst = id * split * id ; sw[0, 1, 3, 2] ; ((n.inst * (pair * id ; pair) ; pair) * reading ; own.n)
+rule fast_at : c.fast * id * id * id ; has.at = id * split * id ; sw[0, 1, 3, 2] ; ((n.at * (pair * id ; pair) ; pair) * reads ; own.n)

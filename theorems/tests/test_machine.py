@@ -16,7 +16,7 @@ TIMES = 3000
 TEXT = ''
 for file in ('unification/machine.chyp', 'granted/presburger.chyp'):
     with open(os.path.join(HERE, file)) as f: TEXT += f.read().replace('import unification.machine\n', '')
-RULES = parser.parse(TEXT, 'machine.chyp').rules
+RULES = parser.parse(TEXT, os.path.join(HERE, 'machine.chyp')).rules          # with those of core/programs
 num = runtime._num
 BOX = {'ite': lambda c, x, y: y if type(c) is int and c == 0 else x, 'cons': lambda a, b: (a, b), 'fst': lambda x: x[0] if type(x) is tuple else 0,
        'snd': lambda x: x[1] if type(x) is tuple else 0, 'pairp': lambda x: int(type(x) is tuple), 'eq': runtime._eq, 'lt': lambda a, b: int(num(a) < num(b)),

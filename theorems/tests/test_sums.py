@@ -29,6 +29,8 @@ additive = lambda f: ('map', f)
 
 def equal(x, y):
     if callable(x) and callable(y): return all(x(*s) == y(*s) for s in PLACES)
+    if isinstance(x, Program):
+        f = x.some(); return all(equal(x.step(f, i), y.step(f, i)) for i in range(4))
     if isinstance(x, tuple):
         f = value(); return equal(x[1](f), y[1](f))
     return x == y
@@ -53,12 +55,27 @@ def fold(k, start, f, n):
     return start
 
 
+class Program:
+    """what it makes of x in round i, and an x to try it on"""
+    def __init__(self, step, some=lambda: value()): self.step, self.some = step, some
+
+
+def loop(g, x, n):
+    for i in range(n): x = g.step(x, i)
+    return x
+
+
+def goes(g, h, i): return equal(at(h, i + 1), g.step(at(h, i), i))
+
+
 def follows(k, h, f, i): return equal(at(h, i + 1), using(k, at(h, i), at(f, i)))
 
 
 BOXES = {
     'adding': lambda: (lambda *s: 'add',), 'with': lambda k, f, g: (using(k, f, g),), 'fold': lambda *x: (fold(*x),), 'folds': lambda k, a, f: (lambda n, *s: fold(k, a, f, n)(*s),),
     'follows': lambda *x: (follows(*x),), 'stray': lambda k, h, f: (next((i for i in range(8) if not follows(k, h, f, i)), 0),), 'plus': lambda m, n: (m + n,),
+    'folding': lambda k, f: (Program(lambda x, i: using(k, x, at(f, i))),), 'stepping': lambda: (Program(lambda n, i: n + 1, lambda: 2),), 'does': lambda g, x, i: (g.step(x, i),), 'loop': lambda g, x, n: (loop(g, x, n),),
+    'loops': lambda g, x: (lambda n, *s: loop(g, x, n)(*s),), 'goes': lambda g, h, i: (goes(g, h, i),), 'breaks': lambda g, h: (next((i for i in range(8) if not goes(g, h, i)), 0),),
     'past': lambda f, n: (lambda i, *s: f(i + n, *s),), 'back': lambda f, n: (lambda i, *s: f(n - 1 - i, *s),),
     'backs': lambda k, a, f: (lambda n, *s: fold(k, a, lambda i, *r: f(n - 1 - i, *r), n)(*s),),
     'turning': only(('add', 'low', 'high')), 'settled': only(('low', 'high', 'first')), 'full': only(('add', 'mul')), 'unit': lambda k: (lambda *s: UNITS.get(k(*s), NIL),),
@@ -76,8 +93,9 @@ BOXES = {
     'timed': lambda a: (additive(lambda f: mul(f, a)),), 'place': lambda i: (additive(lambda f: at(f, i)),), 'sum_to': lambda n: (additive(lambda f: total(f, n)),),
     'spread': lambda f: (spread(f),), 'blend': lambda n, u, b: (blend(n, u, b),),
     'product': lambda n, a, b: (lambda i, *s: blend(n, at(a, i), b)(*s),), 'blend_by': lambda n, c: (additive(lambda u: blend(n, u, c)),)}
-INDEX = {('at', 1), ('next', 0), ('total', 1), ('place', 0), ('sum_to', 0), ('blend', 0), ('product', 0), ('blend_by', 0), ('fold', 3), ('follows', 3), ('plus', 0), ('plus', 1), ('past', 1), ('back', 1)}
+INDEX = {('at', 1), ('next', 0), ('total', 1), ('place', 0), ('sum_to', 0), ('blend', 0), ('product', 0), ('blend_by', 0), ('fold', 3), ('follows', 3), ('plus', 0), ('plus', 1), ('past', 1), ('back', 1), ('loop', 2), ('does', 2), ('goes', 2)}
 OPERATION = {(b, 0) for b in ('with', 'fold', 'folds', 'follows', 'stray', 'backs', 'turning', 'settled', 'full', 'unit')}
+PROGRAM = {('loop', 0), ('loops', 0), ('does', 0), ('goes', 0), ('breaks', 0)}
 MAP = {('on', 0), ('each', 0), ('endo', 1)}
 
 
@@ -95,6 +113,11 @@ def a_map():
 def an_operation():
     t = random.choices(list(OPERATIONS), k=27)
     return random.choice((lambda *s: t[0], lambda i, j, k, *s: t[i % 3 * 9 + j % 3 * 3 + k % 3]))
+
+
+def a_program():
+    k, f = an_operation(), value()
+    return Program(lambda x, i: using(k, x, at(f, i)))
 
 
 def between():
@@ -117,7 +140,8 @@ def sort(graphs, k):
                     if w == v and d.value == 'copy': todo += d.t
                     elif w == v and (d.value, i) in INDEX: return 'index'
                     elif w == v and (d.value, i) in MAP: return 'map'
-                    elif w == v and (d.value, i) in OPERATION: return 'operation'
+                    elif w == v and (d.value, i) in OPERATION | {('folding', 0)}: return 'operation'
+                    elif w == v and (d.value, i) in PROGRAM: return 'program'
                     elif w == v and d.value in ('send', 'source', 'target') and i == 0: return 'between'
     return 'value'
 
@@ -137,7 +161,7 @@ def run(g, args, boxes=BOXES):
 
 def rules(name):
     """without those of core/, which tests/test_core.py tries"""
-    st, core = (CP.parse(''.join(f'import {y}\n' for y in x), os.path.join(ROOT, 'x.chyp')) for x in ([name], ['core.rings.given', 'core.functions.given']))
+    st, core = (CP.parse(''.join(f'import {y}\n' for y in x), os.path.join(ROOT, 'x.chyp')) for x in ([name], ['core.rings.given', 'core.functions.given', 'core.recursion.given']))
     assert all(e[2].endswith('already defined.') for e in st.errors)
     return {n: r for n, r in st.rules.items() if n not in core.rules}
 
@@ -146,7 +170,7 @@ def holds(rule, times=60, boxes=BOXES):
     a, b = rule.lhs, rule.rhs
     sorts = [sort((a, b), k) for k in range(len(a.inputs()))]
     for _ in range(times):
-        args = [{'index': lambda: random.randrange(4), 'map': a_map, 'value': value, 'operation': an_operation, 'between': between}[s]() for s in sorts]
+        args = [{'index': lambda: random.randrange(4), 'map': a_map, 'value': value, 'operation': an_operation, 'program': a_program, 'between': between}[s]() for s in sorts]
         if random.random() < .3: args = [args[0] if s == sorts[0] else x for s, x in zip(sorts, args)]          # two that are the same
         elif sorts == ['value', 'value']: args[1] = lambda i, *s, f=args[0], g=args[1]: (g if i % 3 == 2 else f)(i, *s)          # or only in part
         if not all(equal(x, y) for x, y in zip(run(a, args, boxes), run(b, args, boxes), strict=True)): return False

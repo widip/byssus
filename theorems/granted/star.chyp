@@ -1,12 +1,15 @@
-# Theorem: three laws of star, from regular expressions and relations
-# Says: 1 + x x* = x*;  x* (y x*)* = (x + y)*;  the converse of x* is the star of the converse of x.
-# Here: 1 is same, + is or, a product is then, and the converse is turn. star(x) is any number of steps of x, or none. relations/repeat says what it is, with the axioms
-#   of Pratt; there is no program of ours behind it.
-# Source: D. Kozen, A completeness theorem for Kleene algebras and the algebra of regular events, Information and Computation 110 (1994) 366-390, for the first two
-# Formal: Isabelle's Archive of Formal Proofs, star_unfoldl_eq and star_denest_var in Kleene_Algebra/Kleene_Algebra.thy, and star_conv in Relation_Algebra/Relation_Algebra_RTC.thy
+# Theorem: regular expressions with the same language give the same relation
+# Says: an equation between two expressions made of 1, x + y, x y and x* holds for all relations if both sides describe the same words; and the converse of x* is the star of
+#   the converse of x.
+# Here: 1 is same, + is or, a product is then, and the converse is turn. star(x) is any number of steps of x, or none. Each rule but turn_star is one such equation, and
+#   tests/test_granted.py decides whether both sides have the same words. That star is the least such thing is not said here: relations/repeat says it, with star_inside.
+# Source: S. C. Kleene, Representation of events in nerve nets and finite automata, Automata Studies (1956) 3-41, for the expressions; D. Kozen, A completeness theorem for
+#   Kleene algebras and the algebra of regular events, Information and Computation 110 (1994) 366-390: the equations are also exactly those that hold in all Kleene algebras
+# Formal: Isabelle's Archive of Formal Proofs, soundness in Regular-Sets/Relation_Interpretation.thy, its method `regexp` in Regular-Sets/Regexp_Method.thy, and star_conv in
+#   Relation_Algebra/Relation_Algebra_RTC.thy
 # Original: not read
-# Checked: all three in the text of the archive. Kozen's paper was not read.
-# Proof: ours, from the axioms of relations/repeat, 795 steps: `known/` in the proofs download (turn_star, star_open, denesting)
+# Checked: the three in the text of the archive. The papers of Kleene and Kozen were not read.
+# Proof: ours for three, from the axioms of relations/repeat, 795 steps: `known/` in the proofs download (turn_star, star_open, denesting); the archive's for the others
 # Kind: proved
 import relations.inside.given
 
@@ -23,3 +26,35 @@ rule turn_star : turn ; star
 # star(or(x, y)) = then(star(x), star(then(y, star(x))))
 rule denesting : or ; star
   = copy * id ; id * sw ; star * id * star ; id * then ; id * star ; then
+
+# or(same, star(x)) = star(x)
+rule star_start : same * star ; or
+  = star
+
+# or(x, star(x)) = star(x)
+rule star_part : copy ; id * star ; or
+  = star
+
+# or(star(x), star(or(x, y))) = star(or(x, y))
+rule star_grow : copy * id ; star * or ; id * star ; or
+  = or ; star
+
+# or(then(star(x), x), star(x)) = star(x)
+rule star_more : copy ; star * copy ; then * star ; or
+  = star
+
+# or(then(star(y), then(y, x)), then(star(y), x)) = then(star(y), x)
+rule slide_more : copy * copy ; star * copy * id * id ; id * id * sw * id ; id * then * star * id ; then * then ; or
+  = star * id ; then
+
+# or(x, then(star(y), x)) = then(star(y), x)
+rule slide_start : copy * star ; id * sw ; id * then ; or
+  = sw ; star * id ; then
+
+# or(then(x, z), then(then(star(y), x), z)) = then(then(star(y), x), z)
+rule slide_in : copy * copy * star ; id * sw[1, 3, 0, 2] ; then * then * id ; id * then ; or
+  = id * sw ; id * star * id ; sw * id ; then * id ; then
+
+# star(x) = or(same, then(star(x), x))
+rule star_last : star
+  = same * copy ; id * star * id ; id * then ; or

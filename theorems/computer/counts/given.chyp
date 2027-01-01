@@ -1,0 +1,33 @@
+# How long clauses take. A derivation is counted by its inferences, as Prolog systems do: one for each goal that is asked in it. A list of goals that ends counts as one more, which is no more than twice in all.
+#
+#     prove.n(P, G, n)    G follows from the clauses P, and what is asked for that takes n at most
+#     all.n(P, B, n)      the same for all goals of the list B, together, with the asking
+# "At most" and not "exactly": then the clauses below say all of it. Clauses can give one answer in many ways, some quick and some slow. The time of an answer is that of its quickest derivation, as for machines
+# that guess.
+import computer.calls.given
+import granted.sums
+import granted.maximum
+
+# n + 1
+def tick = n_1 * id ; add
+rule add_one : add ; split = split * split ; id * sw * id ; add * add
+rule add_some : add ; stop = stop * stop
+rule n_1_one : n_1 ; split = n_1 * n_1
+rule n_1_some : n_1 ; stop = id0
+gen prove.n : 3 -> 0
+gen all.n : 3 -> 0
+# what follows, follows within some count, and nothing else does
+rule prove_counted : id * id * any ; prove.n = prove
+rule counted_prove : prove.n = split * split * id ; sw[0, 2, 1, 3, 4] ; prove * prove.n
+# at most n is at most the greater of n and m too
+rule prove.n_most : id * id * id * stop ; prove.n = split * split * split * id ; sw[0, 2, 4, 6, 1, 3, 5] ; (id * id * max ; prove.n) * prove.n
+# with one more clause, all that followed still does
+rule prove.n_more : sw[1, 2, 3, 0] ; prove.n * stop = id * split * split * split ; sw[0, 1, 3, 5, 2, 4, 6] ; (pair * id * id ; prove.n) * prove.n
+# the empty list takes 1, so any number will do: they start at 1
+rule all.n_none : id * nil * id ; all.n = stop * stop
+# what holds on the left holds, and then the first line on the right does too: all(P, (G . B)) in 1 + n + m, with one for the call of G
+rule all.n_more : split * id * id * id * id ; sw[0, 2, 4, 1, 3, 5] ; prove.n * all.n
+  = (split ; id * split) * split * split * split * split ; sw[0, 3, 5, 7, 9, 1, 4, 8, 2, 6, 10] ; (id * pair * (tick * id ; add) ; all.n) * prove.n * all.n
+# things S for the variables of a clause C of P give (G . B): if all of B follows within n, so does G. The two sides give B
+rule prove.n_clause : id * split * id * id ; (inst ; apart) * id * id * id ; stop * split * id * split * id ; sw[2, 3, 4, 0, 5, 1] ; in * all.n * id
+  = id * split * id * id ; (inst ; apart) * id * id * id ; id * split * id * (split ; id * split) * split ; sw[4, 0, 7, 3, 5, 6, 1, 8, 2] ; prove.n * in * all.n * id

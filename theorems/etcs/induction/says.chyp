@@ -1,0 +1,251 @@
+import etcs.induction.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.every.yes : every.yes ; copy = every.yes * every.yes
+rule drop.every.yes : every.yes ; del = id0
+rule dup.part.of : part.of ; copy = copy ; part.of * part.of
+rule drop.part.of : part.of ; del = del
+rule dup.onward : onward ; copy = copy ; onward * onward
+rule drop.onward : onward ; del = del
+rule dup.onward.yes : onward.yes ; copy = copy ; onward.yes * onward.yes
+rule drop.onward.yes : onward.yes ; del = del
+rule dup.inductive : inductive ; copy = copy ; inductive * inductive
+rule drop.inductive : inductive ; del = del
+rule dup.first.step : first.step ; copy = copy ; first.step * first.step
+rule drop.first.step : first.step ; del = del
+rule dup.next.step : next.step ; copy = copy ; next.step * next.step
+rule drop.next.step : next.step ; del = del
+rule dup.all.steps : all.steps ; copy = copy ; all.steps * all.steps
+rule drop.all.steps : all.steps ; del = del
+
+# follow(nat.zero,every.yes) = says.yes
+rule zero_every : nat.zero * every.yes ; follow
+  = says.yes
+
+# follow(nat.next,every.yes) = every.yes
+rule next_every : nat.next * every.yes ; follow
+  = every.yes
+
+# from.set(every.yes) = to.set(nat.zero)
+rule every_start : every.yes ; from.set
+  = nat.zero ; to.set
+
+# to.set(every.yes) = two.set
+rule every_end : every.yes ; to.set
+  = two.set
+
+# from.set(to.one.set(to.set(nat.zero))) = to.set(nat.zero)
+rule every_start_in : nat.zero ; to.set ; to.one.set ; from.set
+  = nat.zero ; to.set
+
+# part.of(when(a,b,d,e)) = when(a,b,part.of(d),part.of(e))
+rule part_when : when ; part.of
+  = id * id * part.of * part.of ; when
+
+# follow(when(a,b,d,e),when(a,b,g,h)) = when(a,b,follow(d,g),follow(e,h))
+rule follow_cases : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; when * when ; follow
+  = id * id * id * sw * id ; id * id * follow * follow ; when
+
+# onward(when(a,b,d,e)) = when(a,b,onward(d),onward(e))
+rule onward_when : when ; onward
+  = id * id * onward * onward ; when
+
+# onward.yes(when(a,b,d,e)) = when(a,b,onward.yes(d),onward.yes(e))
+rule onward_yes_when : when ; onward.yes
+  = id * id * onward.yes * onward.yes ; when
+
+# onward(every.yes) = onward.yes(every.yes)
+rule onward_every : every.yes ; onward
+  = every.yes ; onward.yes
+
+# follow(nat.zero,inductive(c)) = when(onward(c),onward.yes(c),when(follow(nat.zero,c),says.yes,follow(nat.zero,c),says.yes),says.yes)
+rule inductive_zero_in : nat.zero * inductive ; follow
+  = nat.zero * says.yes * nat.zero * says.yes * copy * says.yes ; id * id * sw[2, 0, 1] * sw ; id * id * onward * id * id * id * copy ; id * sw * id * sw[3, 0, 1, 2] ; id * id * id * id * copy * id * id * onward.yes ; sw * sw[2, 0, 1] * id * id * sw ; id * follow * id * follow * id * id * id ; id * when * id * id ; id * sw * id ; when
+
+# follow(nat.zero,inductive(c)) = says.yes
+rule inductive_zero : nat.zero * inductive ; follow
+  = says.yes * del
+
+# onward(inductive(c)) = onward.yes(inductive(c))
+rule inductive_next : inductive ; onward
+  = inductive ; onward.yes
+
+# when(to.set(nat.zero),from.set(inductive(c)),one.set,nowhere) = one.set
+rule inductive_fits : nat.zero * inductive * one.set * nowhere ; to.set * from.set * id * id ; when
+  = one.set * del
+
+# when(when(to.set(nat.zero),from.set(inductive(c)),one.set,nowhere),nowhere,from.set(inductive(c)),to.set(nat.zero)) = to.set(nat.zero)
+rule inductive_start_in : nat.zero * one.set * nowhere * nowhere * copy * nat.zero ; id * id * id * sw * sw ; to.set * id * id * inductive * id * to.set * inductive ; id * id * sw * id * id * id ; id * id * from.set * id * id * id * from.set ; id * sw * id * id * sw ; when * id * id * id ; when
+  = nat.zero * del ; to.set
+
+# from.set(inductive(c)) = to.set(nat.zero)
+rule inductive_start : inductive ; from.set
+  = nat.zero * del ; to.set
+
+# to.set(inductive(c)) = two.set
+rule inductive_end : inductive ; to.set
+  = two.set * del
+
+# to.set(part.of(inductive(c))) = to.set(nat.zero)
+rule part_ends : inductive ; part.of ; to.set
+  = nat.zero * del ; to.set
+
+# when(a,b,to.set(a),to.set(b)) = to.set(b)
+rule end_it : copy * copy ; id * sw * id ; id * id * to.set * to.set ; when
+  = del * to.set
+
+# when(a,b,when(when(a,b,to.set(a),to.set(b)),to.set(b),g,h),h) = when(a,b,when(to.set(a),to.set(b),g,h),h)
+rule end_ask : copy * copy * id * copy ; id * copy * id * copy * id * id * id ; id * id * sw * id * id * id * id * id ; id * id * id * to.set * id * copy * id * id * id ; id * id * id * id * id * to.set * to.set * id * id * id ; id * sw * sw * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = copy * copy * id * copy ; id * sw * id * id * id * id ; id * id * to.set * to.set * id * id * id ; id * id * when * id ; when
+
+# when(a,b,when(when(a,b,to.set(a),to.set(b)),to.set(b),g,h),h) = when(a,b,g,h)
+rule end_low : copy * copy * id * copy ; id * copy * id * copy * id * id * id ; id * id * sw * id * id * id * id * id ; id * id * id * to.set * id * copy * id * id * id ; id * id * id * id * id * to.set * to.set * id * id * id ; id * sw * sw * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = when
+
+# when(a,b,when(to.set(a),to.set(b),g,h),h) = when(a,b,g,h)
+rule end_both : copy * copy * id * copy ; id * sw * id * id * id * id ; id * id * to.set * to.set * id * id * id ; id * id * when * id ; when
+  = when
+
+# when(two.set,nowhere,when(when(two.set,nowhere,nowhere,says.yes),nowhere,g,h),h) = when(two.set,nowhere,when(nowhere,nowhere,g,h),h)
+rule two_real_ask : two.set * nowhere * two.set * nowhere * nowhere * says.yes * nowhere * id * copy ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = two.set * nowhere * nowhere * nowhere * id * copy ; id * id * when * id ; when
+
+# when(two.set,nowhere,nowhere,says.yes) = says.yes
+rule two_known : two.set * nowhere * nowhere * says.yes ; when
+  = says.yes
+
+# when(two.set,nowhere,g,h) = h
+rule two_real : two.set * nowhere * id * id ; when
+  = del * id
+
+# to.set(onward.yes(inductive(c))) = two.set
+rule onward_ends : inductive ; onward.yes ; to.set
+  = two.set * del
+
+# when(onward.yes(inductive(c)),nowhere,when(to.set(onward.yes(inductive(c))),to.set(nowhere),g,h),h) = h
+rule onward_real_in : nowhere * nowhere * copy * id * copy ; id * sw * id * id * id * id ; id * inductive * to.set * inductive * id * id * id ; id * onward.yes * id * onward.yes * id * id * id ; id * id * id * to.set * id * id * id ; sw * sw * id * id * id ; id * id * when * id ; when
+  = del * del * id
+
+# when(onward.yes(inductive(c)),nowhere,g,h) = h
+rule onward_real : inductive * nowhere * id * id ; onward.yes * id * id * id ; when
+  = del * del * id
+
+# follow(first.step(c),part.of(inductive(c))) = nat.zero
+rule first_in : copy ; first.step * inductive ; id * part.of ; follow
+  = nat.zero * del
+
+# follow(next.step(c),part.of(inductive(c))) = when(onward(inductive(c)),onward.yes(inductive(c)),when(onward(inductive(c)),nowhere,nowhere,follow(part.of(inductive(c)),nat.next)),nowhere)
+rule next_in_ends : copy ; next.step * inductive ; id * part.of ; follow
+  = nowhere * nowhere * nat.next * nowhere * copy ; id * id * id * sw * id ; id * id * id * inductive * id * copy ; id * id * id * onward * id * inductive * copy ; id * id * sw * sw * id * id ; id * id * id * id * onward.yes * id * inductive * inductive ; id * sw * sw * sw * id ; id * id * id * id * id * onward * id * part.of ; sw * sw * sw[1, 3, 0, 2] ; id * id * id * id * id * follow * id ; id * sw[1, 3, 0, 2] * id * id ; id * id * when * id ; when
+
+# follow(next.step(c),part.of(inductive(c))) = follow(part.of(inductive(c)),nat.next)
+rule next_in : copy ; next.step * inductive ; id * part.of ; follow
+  = inductive * nat.next ; part.of * id ; follow
+
+# when(to.set(first.step(c)),from.set(part.of(inductive(c))),from.set(first.step(c)),nowhere) = one.set
+rule first_fits : copy * nowhere ; first.step * copy * id ; to.set * inductive * first.step * id ; id * part.of * from.set * id ; id * from.set * id * id ; when
+  = one.set * del
+
+# when(a,b,when(when(a,b,follow(d,a),follow(d,b)),follow(d,b),g,h),h) = when(a,b,when(follow(d,a),follow(d,b),g,h),h)
+rule left_ask : copy * copy * copy * id * copy ; id * sw * sw * id * id * id * id ; id * id * copy * id * copy * copy * id * id * id ; id * sw * sw[2, 1, 0] * sw * id * id * id * id ; id * id * id * id * follow * id * copy * id * id * id * id ; id * sw * id * id * id * id * sw * id * id * id ; id * id * id * id * id * follow * follow * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = copy * copy * copy * id * copy ; id * sw[1, 3, 0, 4, 2] * id * id * id ; id * id * follow * follow * id * id * id ; id * id * when * id ; when
+
+# when(a,b,when(when(a,b,follow(d,a),follow(d,b)),follow(d,b),g,h),h) = when(a,b,g,h)
+rule left_low : copy * copy * copy * id * copy ; id * sw * sw * id * id * id * id ; id * id * copy * id * copy * copy * id * id * id ; id * sw * sw[2, 1, 0] * sw * id * id * id * id ; id * id * id * id * follow * id * copy * id * id * id * id ; id * sw * id * id * id * id * sw * id * id * id ; id * id * id * id * id * follow * follow * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = id * id * sw[1, 2, 0] ; when * del
+
+# when(a,b,when(follow(d,a),follow(d,b),g,h),h) = when(a,b,g,h)
+rule left_both : copy * copy * copy * id * copy ; id * sw[1, 3, 0, 4, 2] * id * id * id ; id * id * follow * follow * id * id * id ; id * id * when * id ; when
+  = id * id * sw[1, 2, 0] ; when * del
+
+# when(part.of(inductive(c)),nowhere,when(follow(first.step(c),part.of(inductive(c))),follow(first.step(c),nowhere),g,h),h) = h
+rule part_real_in : nowhere * nowhere * copy * id * copy ; id * sw * id * id * id * id ; id * inductive * id * copy * id * id * id ; id * id * sw * id * id * id * id ; id * part.of * first.step * id * copy * id * id * id ; id * id * id * sw * id * id * id * id ; id * id * id * inductive * id * first.step * id * id * id ; sw * id * id * sw * id * id * id ; id * id * id * part.of * follow * id * id * id ; id * id * follow * id * id * id * id ; id * id * when * id ; when
+  = del * del * id
+
+# when(part.of(inductive(c)),nowhere,g,h) = h
+rule part_real : inductive * nowhere * id * id ; part.of * id * id * id ; when
+  = del * del * id
+
+# when(from.set(part.of(inductive(c))),nowhere,when(when(from.set(part.of(inductive(c))),nowhere,nowhere,part.of(inductive(c))),nowhere,g,h),h) = when(from.set(part.of(inductive(c))),nowhere,when(nowhere,nowhere,g,h),h)
+rule part_start_ask : nowhere * nowhere * nowhere * nowhere * copy * id * copy ; id * id * id * sw * id * id * id * id ; id * id * id * inductive * id * copy * id * id * id ; id * id * id * part.of * id * inductive * inductive * id * id * id ; id * id * sw * sw * id * id * id * id ; id * id * from.set * id * part.of * id * part.of * id * id * id ; id * sw * sw * id * id * id * id * id ; id * id * id * from.set * id * id * id * id * id * id ; id * id * sw * id * sw * id * id * id ; id * id * when * id * id * id * id ; sw * id * id * id * id * id ; id * id * when * id ; when
+  = inductive * nowhere * nowhere * nowhere * id * copy ; part.of * id * when * id ; from.set * id * id * id ; when
+
+# when(from.set(part.of(inductive(c))),nowhere,g,h) = h
+rule part_start_real : inductive * nowhere * id * id ; part.of * id * id * id ; from.set * id * id * id ; when
+  = del * del * id
+
+# when(when(a,b,d,nowhere),nowhere,b,a) = when(a,b,when(d,nowhere,b,a),b)
+rule fit_one : nowhere * copy * nowhere * copy * id ; sw[1, 4, 6, 0, 3, 5, 2] ; when * id * id * id ; when
+  = nowhere * copy * copy * id ; sw[1, 3, 0, 5, 2, 4] ; id * id * id * id * id * copy ; id * id * sw * sw * id ; id * id * when * id ; when
+
+# when(when(to.set(first.step(c)),from.set(part.of(inductive(c))),from.set(first.step(c)),nowhere),nowhere,from.set(part.of(inductive(c))),to.set(first.step(c))) = to.set(first.step(c))
+rule first_ends_in : copy * nowhere * nowhere ; first.step * copy * id * id ; to.set * inductive * copy * id * id ; id * part.of * first.step * copy * id * id ; id * id * id * id * sw[1, 2, 0] ; id * from.set * from.set * inductive * id * id * first.step ; id * id * id * sw * id * id ; when * part.of * id * to.set ; id * from.set * id * id ; id * sw * id ; when
+  = first.step ; to.set
+
+# when(to.set(next.step(c)),from.set(part.of(inductive(c))),from.set(next.step(c)),nowhere) = from.set(part.of(inductive(c)))
+rule next_fits : copy * nowhere ; next.step * copy * id ; to.set * inductive * next.step * id ; id * part.of * from.set * id ; id * from.set * id * id ; when
+  = inductive ; part.of ; from.set
+
+# when(a,b,when(d,nowhere,b,a),when(d,nowhere,b,b)) = when(d,nowhere,b,b)
+rule fit_same : nowhere * copy * nowhere * copy * copy ; sw * sw[2, 4, 1, 0, 3] * id ; id * id * id * id * id * id * copy * id ; id * sw[1, 2, 0] * sw[2, 1, 0] * sw ; id * id * when * id * id * copy ; id * id * id * sw * id * id ; id * id * id * when ; when
+  = id * sw ; del * nowhere * id * copy ; sw * id * id ; when
+
+# when(when(a,b,d,nowhere),nowhere,b,a) = b
+rule fits_so : nowhere * copy * nowhere * copy * id ; sw[1, 4, 6, 0, 3, 5, 2] ; when * id * id * id ; when
+  = del * id * del
+
+# to.set(first.step(c)) = from.set(part.of(inductive(c)))
+rule first_end_is : first.step ; to.set
+  = inductive ; part.of ; from.set
+
+# from.set(first.step(c)) = one.set
+rule first_start_is : first.step ; from.set
+  = one.set * del
+
+# when(when(to.set(next.step(c)),from.set(part.of(inductive(c))),from.set(next.step(c)),nowhere),nowhere,from.set(part.of(inductive(c))),to.set(next.step(c))) = to.set(next.step(c))
+rule next_ends_in : copy * nowhere * nowhere ; next.step * copy * id * id ; to.set * inductive * copy * id * id ; id * part.of * next.step * copy * id * id ; id * id * id * id * sw[1, 2, 0] ; id * from.set * from.set * inductive * id * id * next.step ; id * id * id * sw * id * id ; when * part.of * id * to.set ; id * from.set * id * id ; id * sw * id ; when
+  = next.step ; to.set
+
+# to.set(next.step(c)) = from.set(part.of(inductive(c)))
+rule next_end_is : next.step ; to.set
+  = inductive ; part.of ; from.set
+
+# from.set(next.step(c)) = from.set(part.of(inductive(c)))
+rule next_start_is : next.step ; from.set
+  = inductive ; part.of ; from.set
+
+# follow(nat.zero,all.steps(c)) = first.step(c)
+rule steps_zero : nat.zero * all.steps ; follow
+  = first.step
+
+# follow(nat.next,all.steps(c)) = follow(all.steps(c),next.step(c))
+rule steps_next : nat.next * all.steps ; follow
+  = copy ; all.steps * next.step ; follow
+
+# follow(nat.zero,follow(all.steps(c),part.of(inductive(c)))) = nat.zero
+rule inside_zero : nat.zero * copy ; id * all.steps * inductive ; id * id * part.of ; id * follow ; follow
+  = nat.zero * del
+
+# follow(nat.next,follow(all.steps(c),part.of(inductive(c)))) = follow(follow(all.steps(c),part.of(inductive(c))),nat.next)
+rule inside_next : nat.next * copy ; id * all.steps * inductive ; id * id * part.of ; id * follow ; follow
+  = nat.next * copy ; sw * id ; all.steps * id * inductive ; id * id * part.of ; id * sw ; follow * id ; follow
+
+# when(follow(nat.next,follow(all.steps(c),part.of(inductive(c)))),follow(follow(all.steps(c),part.of(inductive(c))),nat.next),sequence(follow(nat.zero,follow(all.steps(c),part.of(inductive(c)))),nat.next),follow(to.set(nat.zero),follow(all.steps(c),part.of(inductive(c))))) = follow(to.set(nat.zero),follow(all.steps(c),part.of(inductive(c))))
+rule inside_only : nat.next * nat.next * nat.zero * nat.next * copy * nat.zero ; id * id * id * id * id * sw ; id * id * id * id * all.steps * to.set * copy ; id * id * id * sw * sw * id ; id * id * id * id * id * inductive * id * copy ; id * id * sw * sw * id * id * id ; id * id * id * id * part.of * id * id * all.steps * copy ; id * id * id * sw * id * sw * id * id ; id * id * follow * id * id * id * id * inductive * copy ; id * sw * id * sw * sw * id * id ; follow * id * id * id * id * part.of * id * all.steps * copy ; id * id * id * id * sw * id * id * id * id ; id * id * id * follow * id * id * id * inductive * copy ; id * sw[2, 0, 1] * id * sw * id * id * id ; id * follow * id * id * id * id * part.of * all.steps * inductive ; id * id * id * id * id * sw * id * id ; id * id * id * id * follow * id * id * part.of ; id * id * id * sw * id * id * id ; id * id * follow * id * id * follow ; id * id * sequence * follow ; when
+  = nat.zero * copy ; to.set * all.steps * inductive ; id * id * part.of ; id * follow ; follow
+
+# follow(to.set(nat.zero),follow(all.steps(c),part.of(inductive(c)))) = to.set(nat.zero)
+rule inside_all : nat.zero * copy ; to.set * all.steps * inductive ; id * id * part.of ; id * follow ; follow
+  = nat.zero * del ; to.set
+
+# follow(part.of(inductive(c)),inductive(c)) = follow(part.of(inductive(c)),every.yes)
+rule part_same : copy ; inductive * inductive ; part.of * id ; follow
+  = inductive * every.yes ; part.of * id ; follow
+
+# follow(follow(to.set(nat.zero),follow(all.steps(c),part.of(inductive(c)))),inductive(c)) = follow(follow(to.set(nat.zero),follow(all.steps(c),part.of(inductive(c)))),every.yes)
+rule inside_says : nat.zero * copy ; to.set * all.steps * copy ; id * id * inductive * inductive ; id * id * part.of * id ; id * follow * id ; follow * id ; follow
+  = nat.zero * copy * every.yes ; to.set * all.steps * inductive * id ; id * id * part.of * id ; id * follow * id ; follow * id ; follow
+
+# inductive(c) = every.yes
+rule induction : inductive
+  = every.yes * del

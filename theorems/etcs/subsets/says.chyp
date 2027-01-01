@@ -1,0 +1,33 @@
+import etcs.subsets.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.always : always ; copy = copy ; always * always
+rule drop.always : always ; del = del
+rule dup.subset.of : subset.of ; copy = copy ; subset.of * subset.of
+rule drop.subset.of : subset.of ; del = del
+rule dup.goes.in : goes.in ; copy = copy * copy ; sw[0, 2, 1, 3] ; goes.in * goes.in
+rule drop.goes.in : goes.in ; del = del * del
+
+# follow(subset.of(d),d) = follow(subset.of(d),always(d))
+rule subset_yes : copy ; subset.of * id ; follow
+  = copy ; subset.of * always ; follow
+
+# follow(goes.in(a,d),subset.of(d)) = when(follow(a,d),follow(a,always(d)),when(follow(a,d),nowhere,nowhere,a),nowhere)
+rule subset_gets : id * copy ; goes.in * subset.of ; follow
+  = nowhere * nowhere * copy * nowhere * copy ; id * sw[1, 4, 0, 3, 2] * id ; id * follow * id * id * copy * copy ; id * id * sw[2, 0, 4, 1, 3] * id ; id * id * id * id * always * id * copy * id ; sw * id * sw * sw[1, 3, 0, 2] ; id * id * follow * id * follow * id * id ; id * sw[1, 3, 0, 2] * sw ; id * id * when * id ; when
+
+# goes.in(follow(a,subset.of(d)),d) = follow(a,from.set(subset.of(d)))
+rule subset_once : id * copy ; id * subset.of * id ; follow * id ; goes.in
+  = id * subset.of ; id * from.set ; follow
+
+# when(follow(a,subset.of(d)),follow(b,subset.of(d)),goes.in(follow(a,subset.of(d)),d),goes.in(follow(b,subset.of(d)),d)) = goes.in(follow(b,subset.of(d)),d)
+rule same_subset_in : copy * copy * copy ; id * sw * id * id * id ; id * subset.of * id * copy * id * id ; id * id * id * id * sw * id ; follow * id * subset.of * id * copy * id ; id * id * sw * id * id * id ; id * id * follow * subset.of * copy * id ; id * sw * id * id * sw ; id * id * follow * id * id * copy ; id * id * goes.in * id * subset.of * id ; id * id * id * follow * id ; id * id * id * goes.in ; when
+  = del * copy * id ; id * sw ; subset.of * id * id ; sw * id ; follow * id ; goes.in
+
+# when(follow(a,subset.of(d)),follow(b,subset.of(d)),follow(a,from.set(subset.of(d))),follow(b,from.set(subset.of(d)))) = follow(b,from.set(subset.of(d)))
+rule same_subset : copy * copy * copy ; id * sw * id * id * id ; id * subset.of * id * copy * id * id ; id * id * id * id * sw * id ; follow * id * subset.of * id * copy * id ; id * id * sw * id * sw ; id * id * follow * subset.of * id * subset.of ; id * id * id * from.set * id * from.set ; id * sw * id * id * id ; id * id * follow * follow ; when
+  = id * sw ; del * id * subset.of ; id * from.set ; follow
+
+# when(from.set(d),from.set(e),when(to.set(d),to.set(e),when(follow(apart.in(d,e),d),follow(apart.in(d,e),e),d,e),e),e) = e
+rule maps_same_members : copy * copy ; from.set * copy * from.set * copy ; id * id * id * id * sw ; id * to.set * copy * id * copy * to.set ; id * id * id * sw[2, 0, 1] * sw ; id * id * apart.in * copy * id * id * copy ; id * id * id * id * sw * id * id * id ; id * id * follow * id * copy * id * id * copy ; id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * id * apart.in * id * copy ; id * id * sw * sw * id * id * id * id ; id * id * id * id * id * id * follow * id * copy ; id * id * id * sw * sw * id * id * id ; id * id * id * id * when * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = del * id

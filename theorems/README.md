@@ -48,9 +48,14 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `logic/when` | "if x = y, then", for values, as one box with a question, from the known axioms of "if then else" with a test for equality | 62 |
 | `order/choice` | the larger and the smaller of two values, for any order where every two can be compared. The smaller is the larger one read from above | 189 |
 | `core/functions` | functions as values: constant, one after another, the one that changes nothing, and that a function is known by its values | 59 |
+| `core/recursion` | the natural numbers: a program done N times, and induction as one equation. Folds, sums of two numbers and loops are cases of it | 6 |
+| `core/programs` | programs as values: running one, pairs of values, and the texts that both `unification/` and `computability/truths` use, defined once | 10 |
 | `core/pairs` | pairs and their halves | 11 |
 | `core/categories` | categories, functors, and arrows with an inverse. A monoid is a category with one thing | 56 |
 | `core/orders` | any partial order, and any adjunction between two (Galois connection), which gives another one read from above. In a lattice, the join is the least thing above both | 80 |
+| `core/limits` | any category with a last thing, products and equalizers. Read backwards it has a first thing, sums and coequalizers | 119 |
+| `core/fixed_points` | Lawvere's fixed point theorem: if a table has its diagonal, changed by T, as a row, then T leaves a value as it is | 115 |
+| `etcs/axioms`, `etcs/sets`, `etcs/truth`, `etcs/cantor`, `etcs/numbers`, `etcs/induction`, `etcs/adding`, `etcs/subsets`, `etcs/power`, `etcs/commuting`, `etcs/names`, `etcs/images` | see Sets as maps below | 2,369 |
 | `order/absorption` | in a lattice, X and X is X, from the two absorption laws alone | 8 |
 | `algebra/groups`, `algebra/squares`, `algebra/bands`, `algebra/eckmann_hilton` | groups from fewer axioms, and three classic theorems about one or two operations | 84 |
 | `relations/basics` | relations, from Tarski's axioms | 106 |
@@ -58,9 +63,9 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `relations/single` | relations that give one value at most, made from any relation | 82 |
 | `relations/solutions` | where two relations give the same, for any two: solving an equation | 69 |
 | `relations/most_general` | solving part of an equation first, and then what is left, gives the most general solution | 2 |
-| `relations/repeat` | doing R again and again, with induction as an equation (Pratt, 1990) | 35 |
-| `relations/slide` | steps that slide past a relation: if x; s = y; x, then x; star(s) = star(y); x | 58 |
-| `relations/loops` | rounds and a way out: what every round keeps, the loop keeps | 73 |
+| `relations/repeat` | doing R again and again, with induction as an equation (Pratt, 1990). The equations of regular expressions come from one known theorem, in `granted/star` | 31 |
+| `relations/slide` | steps that slide past a relation: if x; s = y; x, then x; star(s) = star(y); x | 41 |
+| `relations/loops` | rounds and a way out: what every round keeps, the loop keeps | 23 |
 | `relations/antichains` | sets of which none is reached from another, for any relation: a walk meets one at most once | 152 |
 | `relations/until` | a loop with rounds that give one value gives one value | 55 |
 | `relations/pairs` | pairs from two projections | 87 |
@@ -74,12 +79,15 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `mirror/wires` | running a relation backwards by bending its wires, for any relation. A wire is a thing here, not a relation | 36 |
 | `mirror/append` | `append`, from its two clauses in Prolog: how it takes a list apart | 13 |
 | `computer/laws` | the laws of a computer (Pavlovic's monoidal computer), without saying how many answers a run gives. One proof each of partial evaluation, composition and Kleene's fixed points, for every language that keeps the laws | 49 |
-| `computer/calls`, `computer/clauses` | lists of clauses, as in Prolog, keep those laws: every relation that clauses define has a program, and the evaluator is made of clauses itself | 57 |
-| `computer/own_text` | the evaluator of clauses as a list of eleven clauses: each of them says what it should, and nothing false | 409 |
-| `computer/evaluator` | so the evaluator, run on its own text, does what it does | 259 |
+| `computer/calls`, `computer/clauses` | lists of clauses, as in Prolog, keep those laws: every relation that clauses define has a program, and the evaluator is made of clauses itself | 66 |
+| `computer/counts` | how long clauses take, as a second meaning of them: a goal follows within n. And what a clause with one, two or three goals takes | 29 |
+| `computer/own_text` | the evaluator of clauses as a list of eleven clauses: each of them says what it should, within a count, and nothing false | 246 |
+| `computer/evaluator` | so the evaluator, run on its own text, does what it does, and it takes at most a fixed factor longer than the clauses that it runs, one for each program | 224 |
+| `computer/composition` | two programs of clauses, one after the other: the answers of the second for the answers of the first, and no others | 39 |
 | `computer/halting`, `computer/rice` | no program tells which programs end, and none that always answers tells what programs do. One proof for programs and for clauses | 35 |
-| `computer/time` | programs that run in polynomial time, one after the other, do so too. One proof for programs and for clauses, where a run may have many answers | 48 |
-| `computer/overhead` | the evaluator of clauses is slower than the clauses that it runs by a fixed factor at most, one for each program. So two programs together cost a polynomial, as `computer/time` asks | 207 |
+| `computer/time` | programs that run in polynomial time, one after the other, do so too. One proof for programs and for clauses, where a run may have many answers | 39 |
+| `computer/overhead` | what two programs of clauses take, one after the other, with the evaluator run by itself: a sum of multiples of the two times, as `computer/time` asks | 89 |
+| `computer/traces` | so the law of `computer/time` about two programs holds for clauses: a trace is an answer, with the time of its quickest derivation | 226 |
 | `complexity/steps` | how many steps a program takes: a count that also charges for the size of all that is read, handed on and given | 6 |
 | `complexity/quick` | programs that run in polynomial time. Two of them, one after the other, do so too | 26 |
 | `complexity/hard` | if SAT turns into a problem with a quick program, so does every problem in NP. That SAT is NP-complete is granted | 2 |
@@ -102,23 +110,23 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `sets/processes` | sets as processes that let things out, with Turchin's equality (1987). For them the axiom of extensionality is a theorem | 328 |
 | `sets/programs` | the axioms of the empty set, pairs and union hold for these programs, with Turchin's equality, and they are regular | 144 |
 | `sets/replacement` | for the same programs, replacement when a program finds y from x (Turchin's limited form), and separation | 239 |
-| `sets/infinity` | a program lets out 0, 1, 2 ..., nothing else, and it is a regular set. So the axiom of infinity | 273 |
+| `sets/infinity` | a program lets out 0, 1, 2 ..., nothing else, and it is a regular set. So the axiom of infinity | 269 |
 | `sets/power` | the set of the parts that a program can find, and no program gives the full power set: that needs an answer from outside | 420 |
 | `sets/pairs` | axiom: all x and y have an ordered pair. First and second give one value | 17 |
 | `algebra/group`, `algebra/halving` | values that can be added, and that have a half | 68 |
-| `algebra/folds` | folds of any length, with any associative operation. The length is a wire and induction is one equation, so one theorem holds for every length | 121 |
+| `algebra/folds` | folds of any length, with any associative operation. The length is a wire and induction is one equation, so one theorem holds for every length | 136 |
 | `algebra/pairings` | any map of two values that is additive in each: from one law, zero, signs and halves go through on both sides | 10 |
 | `bilinear/tensor`, `bilinear/products` | what a list of products computes depends only on its sum in the tensor product, for any product that is linear on both sides | 23 |
 | `algebra/scalars`, `algebra/totals` | numbers that multiply values, and sums of 1 to 16 values as one box | 69 |
 | `algebra/sums` | sums of any length: the folds with addition, so the laws of `algebra/folds` hold for them | 97 |
 | `algebra/additive` | a map that keeps the sum of two values keeps sums of any length. Taking a factor out and turning a double sum around are the same theorem | 32 |
 | `matrices/products`, `matrices/three` | (A B) C = A (B C), for matrices of any size over any ring | 52 |
-| `arrays/cells` | arrays with any number of axes: a value at each place, where a place is one wire. Broadcast, slices and all reshaping are one notion, a change of places | 126 |
-| `arrays/ranks` | rank, as in APL and J: a map done along some axes. It is a functor, and a rank inside a rank is one rank | 125 |
-| `arrays/numbered` | the number of axes as a number: ranks add up, and N + 1 axes are a loop over the first with N axes inside | 66 |
-| `arrays/tensors` | sums over any shape, for any pair of operations like plus and times: the axes of a product of tensors can be added in any order | 270 |
-| `arrays/jagged` | rows of any lengths in one long row, at any depth: D loops one inside the other give what one flat loop gives, for any operation with a unit | 71 |
-| `arrays/loops` | loops with any program in them. A loop in a loop over rows of any lengths is one loop that keeps nothing of the rows, and with one operation that has a unit it is one flat loop | 39 |
+| `arrays/cells` | arrays with any number of axes: a value at each place, where a place is one wire. Broadcast, slices and all reshaping are one notion, a change of places | 87 |
+| `arrays/ranks` | rank, as in APL and J: a map done along some axes. It is a functor, and a rank inside a rank is one rank | 74 |
+| `arrays/numbered` | the number of axes as a number: ranks add up, and N + 1 axes are a loop over the first with N axes inside | 37 |
+| `arrays/tensors` | sums over any shape, for any pair of operations like plus and times: the axes of a product of tensors can be added in any order | 201 |
+| `arrays/jagged` | rows of any lengths in one long row, at any depth: D loops one inside the other give what one flat loop gives, for any operation with a unit | 66 |
+| `arrays/loops` | loops with any program in them. A loop in a loop over rows of any lengths is one loop that keeps nothing of the rows, and with one operation that has a unit it is one flat loop | 28 |
 | `matrices/strassen` | Strassen, 1969: two 2×2 matrices with 7 products, also when the entries are matrices | 114 |
 | `mersenne/trial_P`, `mersenne/lucas_P` | 2^P - 1 is prime: for P = 3, 7 and 13 by trying every divisor, and for the same and 127 with one granted theorem | 677 |
 | `numbers/divisors` | "divides", gcd and lcm for 1, 2, 3 ... Their laws are granted, by the exponents of primes (`granted/exponents`) | 3 |
@@ -137,9 +145,12 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `primes/wilson` | Wilson's test as one equation: `is_prime(n)` is 1 exactly if (n - 1)! + 1 leaves the rest 0 | 35 |
 | `primes/rsa` | RSA: for two different primes p and q, and e d = 1 modulo totient(p q), (x^e)^d is x modulo p q, for every x | 97 |
 | `primes/goldbach` | Goldbach's conjecture as far as it goes without assuming it: if three primes add up to an even number, two of them add up to 2 less (Euler, 1742); and for two primes with sum 2 (m + 1), the totients add up to 2 m | 236 |
-| `primes/ternary` | the ternary Goldbach theorem, every odd number above 5 is the sum of three primes, from the parts of its proof: large numbers (Helfgott), a ladder of primes, and two primes up to 4 * 10^18. The conjecture about two primes is not used | 52 |
+| `primes/ternary` | the ternary Goldbach theorem, every odd number above 5 is the sum of three primes, from the parts of its proof: large numbers (Helfgott, given Platt's check), Platt's check of zeros, a ladder of primes, and two primes up to 4 * 10^18. The conjecture about two primes is not used | 60 |
 | `primes/sums_of_primes` | from it: every even number from 10 on is the sum of four primes, and every even number from 4 on is the sum of the totients of three primes; and what the computation up to 4 * 10^18 and Chen's theorem give | 70 |
+| `primes/chen` | Chen's theorem, every large enough even number is a prime and a product of at most two primes, from its parts: his weighted count, and three bounds from the linear sieve | 169 |
 | `primes/goldbach_follows` | Goldbach's conjecture from the computation up to 4 * 10^18 and from the part above it, which is **only believed**; and what follows: each number above 5 is the sum of three primes, and each even number is the sum of two totients of primes | 54 |
+| `primes/goldbach_back` | the other direction (Euler, 1742): from three primes with an even sum, two primes with 2 less. So Goldbach's conjecture says the same as: every even number above 4 is the sum of three primes | 17 |
+| `primes/three_primes` | every number above 5 is the sum of three primes. The odd half is the ternary theorem; the even half rests on Goldbach's conjecture, **only believed** above 4 * 10^18 | 52 |
 | `primes/minus_one` | if an odd n divides a^(2^j) + 1, the order of a modulo n is 2^(j + 1). So a prime that divides x^2 + 1 is 1 modulo 4, and one that divides 2^(2^j) + 1 is 1 modulo 2^(j + 1). And Pepin's test for 2^e + 1 | 221 |
 | `primes/residues` | squares modulo a prime p: a^((p - 1) / 2) is 1 or -1, and Pepin's test in full: 2^(2 k) + 1 is prime exactly if it divides 3^(2^(2 k - 1)) + 1 | 377 |
 | `primes/lucas_test` | Lucas's primality test: n is prime if a^(n - 1) is 1 modulo n, and a^((n - 1) / p) isn't for any prime p that divides n - 1 | 373 |
@@ -151,6 +162,7 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `lenses/pairs` | the two halves of a pair are lenses, and they are apart | 37 |
 | `numbers/sizes` | numbers cut to N bits, for any N, with a sign and without. Two's complement is a definition here, and its laws are theorems about remainders | 127 |
 | `numbers/division` | three laws about remainders, from known theorems about whole numbers | 23 |
+| `numbers/digits` | the rule from school: a number and the sum of its digits leave the same rest divided by 3 or 9. For any number of digits, in any base b, and any d that divides b - 1 | 119 |
 | `numbers/cuts` | 175 rules of byssus about numbers cut to 8, 16, 32 and 64 bits, from `numbers/sizes` and four laws about "and" of bits, from which "or" and "exclusive or" are defined | 531 |
 | `lenses/processor` | memory, registers and arrays of byssus are lenses: 50 of its rules follow | 173 |
 | `worlds/steps` | a wire that carries a state through a program: one step after another, with something beside it, and programs that don't touch the state | 16 |
@@ -191,6 +203,21 @@ X. Li et al., The Network Structure of Mathlib, arXiv 2604.24797, for mathlib of
 
 Four theories say themselves what they assume, because they are about axioms: `logic/boolean` (Huntington), `algebra/groups`, `algebra/eckmann_hilton` (a unit on one side, or no associative law) and `order/absorption`.
 
+## Sets as maps
+
+`etcs/` is Lawvere's Elementary Theory of the Category of Sets (1964): sets and maps, with composition, and no "is a member of". An element of A is a map from the one-element set to A.
+`etcs/axioms` states his eight axioms. Limits, the first, are `core/limits` for sets, and the same laws again for sets with the arrows turned around, so sums cost nothing new. Proved from them:
+
+- Cantor's theorem (`etcs/cantor`): no table of yes and no with a row for each element of A has every row. It is `core/fixed_points` with "exchange yes and no", which leaves neither as it is.
+- Peano's axioms (`etcs/numbers`, `etcs/induction`), and for sums (`etcs/adding`, `etcs/commuting`) a + b = b + a and (a + b) + c = a + (b + c).
+- A subset for each map to {yes, no}, and extensionality for them (`etcs/subsets`). Every map has a name in the set of maps, the name tells the map (`etcs/power`), and every element of that set is a name (`etcs/names`).
+
+- Every one-to-one map is a subset (`etcs/images`): for a map f from a set with an element, `image(f)` is a map to {yes, no} that says yes for the elements that f reaches, and for no others.
+  If f is one to one, each of them comes from one element only. This needs the axiom of choice.
+
+Not proved: the Cantor-Bernstein theorem. For the empty set the image isn't stated. An equation can't say that two values differ, so "yes is not no" is
+"if they were, all values would be one", and a world with one value satisfies the axioms. `tests/test_etcs.py` tries every law on finite sets and on sequences, and finds 8 wrong boxes and a law that was false at first.
+
 ## Unification
 
 `unification/` proves what a program does, `unify`, the one that byssus comes with. For all terms a, b and all substitutions theta, with m = unify(a, b):
@@ -203,8 +230,8 @@ Four theories say themselves what they assume, because they are about axioms: `l
 | | What it is about | Steps |
 |---|---|---|
 | `unification/basics` | choices and equality: what follows from "a choice can be made before a program runs or after" and "if x = y, one can stand for the other" | 177 |
-| `unification/texts` | a program that is written as text, and running it: the 14 ways to build one | 67 |
-| `unification/running` | the programs that call themselves are made with one text, `text.rec`. They are what the case study says, and running the text of each part does what the part does | 260 |
+| `unification/texts` | a program that is written as text, and running it: the 14 ways to build one | 58 |
+| `unification/running` | the programs that call themselves are made with one text, `text.rec`. They are what the case study says, and running the text of each part does what the part does | 259 |
 | `unification/quotes` | the same for the programs that only the proofs run | 19 |
 | `unification/trees` | one induction for any claim about all terms, `by_halves`, with the claim as the text of a program | 48 |
 | `unification/halves` | the same induction when the rest changes on the way down | 23 |
@@ -396,8 +423,11 @@ No separate condition on the size of answers is needed, because the time include
 `computer/time` proves it for both, from the laws of a computer. A run of clauses may give many answers, one of them quickly and another slowly. So the time belongs to a trace, which is a run written down
 (Kleene's normal form: to run is to find a trace and to read the answer from it), and "polynomial time" says that every trace on x is within K(size(x)). What an evaluator adds when it puts two programs
 together is a polynomial C of the time of the two, so the bound is S + C(S), where S = K_M(n) + K_N(K_M(n)). For byssus's `text.then`, C is 1. For clauses the evaluator is made of clauses too, and `computer/overhead` proves
-C(s) = a + b s (`then_overhead`), where a and b depend on the two programs and not on the input. Time is there one for each use of a clause (an inference) and the size of the answer. It takes as given how many inferences the evaluator needs for each step of
-a derivation, one rule for each of its clauses. The tests find the same count, to the last inference, in real derivations, also with `comp` as in `computer/laws`, where one evaluator runs another.
+C(s) = a + b s (`comp_fast`), where a and b depend on the two programs and not on the input. The time of an answer is there that of its quickest derivation, as for machines that guess: one for each goal that is asked, and one
+for each list of goals that ends. `computer/counts` says what "G follows within n" means, for any clauses. That the evaluator needs at most a + price(P) n for that (`finds_fast`) follows from the eleven clauses and the least model. Nothing about its
+cost is assumed. `computer/traces` goes from there to
+the boxes of `computer/time`: a trace of P on x is (P . (x . y)) for an answer y, and its time is the size of y and the count of its quickest derivation. Then `spent_comp`, `run_trace` and `size_got`, the three laws of `computer/time` about traces,
+are theorems, for every w, trace or not. They stay laws there, as that theory speaks of any computer. Its other laws say what its chosen values are (`late`, `stuck`, `sure`).
 For a count that also charges for the size of every goal, the factor is only measured. That there is an answer at all is said apart (`then_sure`). With it, this is the notion above for byssus's programs.
 Not covered: the time of a search that finds no derivation, or that tries clauses in vain. The time of clauses is here the size of a derivation, not the time that Prolog takes to find it.
 
@@ -450,7 +480,7 @@ A theorem that is proved elsewhere may be used here without its proof, if it say
 ```
 
 `tools/check.py` refuses a file without these lines (only `Formal`, `Proof` and `Original` may be missing). For each theory it says how many theorems rest on which granted theorem, also through the theories below. A conjecture that most
-mathematicians believe has the kind `believed`, and then the line says ONLY BELIEVED. There is one: Goldbach's conjecture above 4 * 10^18, and only `primes/goldbach_follows` rests on it. byssus itself uses no granted theorem, of either kind, to change a program.
+mathematicians believe has the kind `believed`, and then the line says ONLY BELIEVED. There is one: Goldbach's conjecture above 4 * 10^18, and only `primes/goldbach_follows` and `primes/three_primes` rest on it. byssus itself uses no granted theorem, of either kind, to change a program.
 
 A granted theorem speaks of a box of its own, not of ours: that there is a most general unifier doesn't say that our `unify` finds it. That is the theorem to prove.
 The exception is a box that is the textbook's definition, written as a program: filling in, the first difference, the variables of a term. For those `tests/test_granted.py` compares the
@@ -483,10 +513,13 @@ definition with the program that byssus runs, on random terms.
 | `granted/spiders`: relations are a Frobenius algebra (Carboni and Walters, 1987) | the mirror of a relation, and `append` backwards (`mirror/wires`, `mirror/append`), and clauses as programs (`computer/clauses`) |
 | `granted/horn_clauses` (Andreka and Nemeti, 1978) | the evaluator of clauses is a list of clauses itself (`computer/clauses`) |
 | `granted/cook_levin` (Cook, 1971; Levin, 1973) | a problem that SAT turns into quickly is as hard as all of NP (`complexity/hard`) |
-| `granted/least_model` (van Emden and Kowalski, 1976) | the evaluator of clauses is right about its own text (`computer/evaluator`) |
-| `granted/structure`: induction on trees | what the evaluator of clauses costs (`computer/overhead`) |
+| `granted/least_model` (van Emden and Kowalski, 1976) | the evaluator of clauses is right about its own text, and what it costs (`computer/evaluator`) |
+| `granted/maximum`: laws of the greater of two numbers | what the evaluator of clauses costs (`computer/evaluator`) |
+| `granted/least_number`: a set of numbers that isn't empty has a least one | the time of the quickest derivation is a number (`computer/traces`) |
+| `granted/limited_difference`: laws of the difference that stops at 0 | what is left of a bound (`computer/traces`) |
+| `granted/by_cases`: the excluded middle, with Hilbert's epsilon | a law about traces holds for what is no trace too (`computer/traces`) |
 | `granted/inductive_semirings` (Ésik and Kuich, 2004) | sums over all ways, for tables of weights (`weights/flows`), so Erdos problem 1196 too |
-| `granted/function_of_choice`: f of "if P then x else y" is "if P then f(x) else f(y)" | 17 laws, one for each box, that `numbers/`, `primes/` and `weights/flows` assumed |
+| `granted/function_of_choice`: f of "if P then x else y" is "if P then f(x) else f(y)" | 17 laws, one for each box, that `numbers/`, `primes/` and `weights/flows` assumed, 16 about arrows for `core/limits` and `etcs/`, 2 for `add` and `mod`, and 2 for `order/choice` |
 | `granted/mangoldt_sum`, `granted/invariant_weight`, `granted/weight_size` (Alexeev and others, 2026) | Erdos problem 1196 (`primes/primitive_sets`) |
 
 The others are there to make proofs shorter:
@@ -539,7 +572,7 @@ and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two side
 
 ## What is missing
 
-- **Size.** 170 theories and 3,612 theorems, with 15,745 steps and 63 granted theorems. mathlib's page says 301,380 theorems.
+- **Size.** 193 theories and 4,547 theorems, with 18,399 steps and 71 granted theorems. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.

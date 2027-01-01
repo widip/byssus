@@ -3,14 +3,15 @@
 # Here: c is a wire, a name of any set of goals, and holds(c, G) says that G is in the set. Nothing is said about which sets have names. "If the set obeys the clauses" would need an "if ... then" between
 #   equations. So the theorem speaks of one place where the set fails to obey, if there is one, and else of any place where the goals of the clause are in the set. If the head is in the set there too, the
 #   set obeys the clause everywhere. That such a place can be chosen is ours: it is the usual way to write "for every" with a function, as in granted/induction.
-#   (1) The clauses are the ten for prove, all, in, inst and at in computer/calls: place.X is the place for the clause X, asks.X are its goals and gives.X its head. (2) They are any list P on a wire: place(P, c)
+#   (1) The clauses are the ten for prove, all, in, inst and at in computer/calls, where prove and all have one more argument, the count of computer/counts. Their goals are clauses' goals too, as
+#   a count is a thing. place.X is the place for the clause X, asks.X are its goals and gives.X its head. (2) They are any list P on a wire: place(P, c)
 #   has for each clause a list of things for its variables. (2) is not used for (1), nor the other way round.
 # Source: M. H. van Emden and R. A. Kowalski, The semantics of predicate logic as a programming language, Journal of the ACM 23 (1976) 733-742
 # Original: not read
 # Checked: D. S. Warren, The semantics of metaprogramming in Prolog, arXiv 2408.07652, section 2, which was read: for rules without variables, theorems 1 to 3 say that the least set closed under the rules
 #   is what is derived in finitely many steps, and that a clause with variables stands for all its instances. It calls the paper of van Emden and Kowalski the origin of this, and its list of references has the title and pages.
 # Kind: proved
-import computer.calls.given
+import computer.counts.given
 
 gen holds : 2 -> 0
 # a goal is in a set or it isn't: asking twice is asking once
@@ -20,70 +21,76 @@ gen every : 2 -> 0
 rule every_none : id * nil ; every = stop
 rule every_more : id * pair ; every = split * id * id ; id * sw * id ; holds * every
 
-# ------------------------------------------------------------ (1) the relations of computer/calls
-gen place.prove : 1 -> 5
-def asks.prove = (split ; id * split) * split * id * split * id * split ; sw[0, 6, 3, 1, 8, 7, 5, 9, 2, 4, 10] ; (id * (n.in * (id * id ; pair) ; pair) ; holds) * (id * (n.inst * ((id * id ; pair) * (id * id ; pair) ; pair) ; pair) ; holds) * (id * (n.all * (id * id ; pair) ; pair) ; holds)
-def gives.prove = id * id * id * stop * stop * stop ; id * (n.prove * (id * id ; pair) ; pair) ; holds
-def keeps.prove = split ; id * place.prove ; split * split * split * split * split * split ; sw[0, 2, 4, 6, 8, 10, 1, 3, 5, 7, 9, 11] ; asks.prove * gives.prove
+# ------------------------------------------------------------ (1) the relations of computer/calls, with the count of computer/counts
+# has.X(c, ...): the set c has the goal X(...)
+gen has.prove : 4 -> 0
+gen has.all : 4 -> 0
+gen has.in : 3 -> 0
+gen has.inst : 4 -> 0
+gen has.at : 4 -> 0
+gen place.prove : 1 -> 6
+def asks.prove = (split ; id * split) * split * id * split * id * split * id ; sw[0, 6, 3, 1, 8, 7, 5, 9, 2, 4, 10, 11] ; has.in * (id * id * id * pair ; has.inst) * has.all
+def gives.prove = id * id * id * stop * stop * stop * id ; has.prove
+def keeps.prove = split ; id * place.prove ; split * split * split * split * split * split * split ; sw[0, 2, 4, 6, 8, 10, 12, 1, 3, 5, 7, 9, 11, 13] ; asks.prove * gives.prove
 # if the goals are in the set somewhere, they are at the place
-rule there.prove : asks.prove = split * id * id * id * id * id ; (split ; id * place.prove ; asks.prove) * asks.prove
-gen place.all_none : 1 -> 1
-def asks.all_none = stop * stop
-def gives.all_none = id * (n.all * (id * nil ; pair) ; pair) ; holds
-def keeps.all_none = split ; id * place.all_none ; split * split ; sw[0, 2, 1, 3] ; asks.all_none * gives.all_none
+rule there.prove : asks.prove = split * id * id * id * id * id * id ; (split ; id * place.prove ; asks.prove) * asks.prove
+gen place.all_none : 1 -> 2
+def asks.all_none = stop * stop * stop
+def gives.all_none = (id * id * nil * id ; has.all)
+def keeps.all_none = split ; id * place.all_none ; split * split * split ; sw[0, 2, 4, 1, 3, 5] ; asks.all_none * gives.all_none
 # if the goals are in the set somewhere, they are at the place
-rule there.all_none : asks.all_none = split * id ; (split ; id * place.all_none ; asks.all_none) * asks.all_none
-gen place.all_more : 1 -> 3
-def asks.all_more = split * split * id * id ; sw[0, 2, 4, 1, 3, 5] ; (id * (n.prove * (id * id ; pair) ; pair) ; holds) * (id * (n.all * (id * id ; pair) ; pair) ; holds)
-def gives.all_more = id * (n.all * (id * (id * id ; pair) ; pair) ; pair) ; holds
-def keeps.all_more = split ; id * place.all_more ; split * split * split * split ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; asks.all_more * gives.all_more
+rule there.all_none : asks.all_none = split * id * id ; (split ; id * place.all_none ; asks.all_none) * asks.all_none
+gen place.all_more : 1 -> 5
+def asks.all_more = split * split * id * id * id * id ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; has.prove * has.all
+def gives.all_more = (id * id * pair * (tick * id ; add) ; has.all)
+def keeps.all_more = split ; id * place.all_more ; split * split * split * split * split * split ; sw[0, 2, 4, 6, 8, 10, 1, 3, 5, 7, 9, 11] ; asks.all_more * gives.all_more
 # if the goals are in the set somewhere, they are at the place
-rule there.all_more : asks.all_more = split * id * id * id ; (split ; id * place.all_more ; asks.all_more) * asks.all_more
+rule there.all_more : asks.all_more = split * id * id * id * id * id ; (split ; id * place.all_more ; asks.all_more) * asks.all_more
 gen place.in_first : 1 -> 2
 def asks.in_first = stop * stop * stop
-def gives.in_first = id * split * id ; id * (n.in * (id * (id * id ; pair) ; pair) ; pair) ; holds
+def gives.in_first = id * split * id ; (id * id * pair ; has.in)
 def keeps.in_first = split ; id * place.in_first ; split * split * split ; sw[0, 2, 4, 1, 3, 5] ; asks.in_first * gives.in_first
 # if the goals are in the set somewhere, they are at the place
 rule there.in_first : asks.in_first = split * id * id ; (split ; id * place.in_first ; asks.in_first) * asks.in_first
 gen place.in_more : 1 -> 3
-def asks.in_more = id * id * stop * id ; id * (n.in * (id * id ; pair) ; pair) ; holds
-def gives.in_more = id * (n.in * (id * (id * id ; pair) ; pair) ; pair) ; holds
+def asks.in_more = id * id * stop * id ; has.in
+def gives.in_more = (id * id * pair ; has.in)
 def keeps.in_more = split ; id * place.in_more ; split * split * split * split ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; asks.in_more * gives.in_more
 # if the goals are in the set somewhere, they are at the place
 rule there.in_more : asks.in_more = split * id * id * id ; (split ; id * place.in_more ; asks.in_more) * asks.in_more
 gen place.inst_variable : 1 -> 3
-def asks.inst_variable = id * (n.at * ((id * id ; pair) * id ; pair) ; pair) ; holds
-def gives.inst_variable = id * (n.inst * ((id * (is.variable * id ; pair) ; pair) * id ; pair) ; pair) ; holds
+def asks.inst_variable = has.at
+def gives.inst_variable = (id * id * (is.variable * id ; pair) * id ; has.inst)
 def keeps.inst_variable = split ; id * place.inst_variable ; split * split * split * split ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; asks.inst_variable * gives.inst_variable
 # if the goals are in the set somewhere, they are at the place
 rule there.inst_variable : asks.inst_variable = split * id * id * id ; (split ; id * place.inst_variable ; asks.inst_variable) * asks.inst_variable
 gen place.inst_thing : 1 -> 2
 def asks.inst_thing = stop * stop * stop
-def gives.inst_thing = id * id * split ; id * (n.inst * ((id * (is.thing * id ; pair) ; pair) * id ; pair) ; pair) ; holds
+def gives.inst_thing = id * id * split ; (id * id * (is.thing * id ; pair) * id ; has.inst)
 def keeps.inst_thing = split ; id * place.inst_thing ; split * split * split ; sw[0, 2, 4, 1, 3, 5] ; asks.inst_thing * gives.inst_thing
 # if the goals are in the set somewhere, they are at the place
 rule there.inst_thing : asks.inst_thing = split * id * id ; (split ; id * place.inst_thing ; asks.inst_thing) * asks.inst_thing
 gen place.inst_pair : 1 -> 5
-def asks.inst_pair = split * split * id * id * id * id ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; (id * (n.inst * ((id * id ; pair) * id ; pair) ; pair) ; holds) * (id * (n.inst * ((id * id ; pair) * id ; pair) ; pair) ; holds)
-def gives.inst_pair = id * (n.inst * ((id * (is.pair * (id * id ; pair) ; pair) ; pair) * (id * id ; pair) ; pair) ; pair) ; holds
+def asks.inst_pair = split * split * id * id * id * id ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; has.inst * has.inst
+def gives.inst_pair = (id * id * (is.pair * pair ; pair) * pair ; has.inst)
 def keeps.inst_pair = split ; id * place.inst_pair ; split * split * split * split * split * split ; sw[0, 2, 4, 6, 8, 10, 1, 3, 5, 7, 9, 11] ; asks.inst_pair * gives.inst_pair
 # if the goals are in the set somewhere, they are at the place
 rule there.inst_pair : asks.inst_pair = split * id * id * id * id * id ; (split ; id * place.inst_pair ; asks.inst_pair) * asks.inst_pair
 gen place.at_zero : 1 -> 2
 def asks.at_zero = stop * stop * stop
-def gives.at_zero = id * split * id ; sw[0, 1, 3, 2] ; id * (n.at * (((id * id ; pair) * zero ; pair) * id ; pair) ; pair) ; holds
+def gives.at_zero = id * split * id ; sw[0, 1, 3, 2] ; (id * pair * zero * id ; has.at)
 def keeps.at_zero = split ; id * place.at_zero ; split * split * split ; sw[0, 2, 4, 1, 3, 5] ; asks.at_zero * gives.at_zero
 # if the goals are in the set somewhere, they are at the place
 rule there.at_zero : asks.at_zero = split * id * id ; (split ; id * place.at_zero ; asks.at_zero) * asks.at_zero
 gen place.at_next : 1 -> 4
-def asks.at_next = id * stop * id * id * id ; id * (n.at * ((id * id ; pair) * id ; pair) ; pair) ; holds
-def gives.at_next = id * (n.at * (((id * id ; pair) * (next * id ; pair) ; pair) * id ; pair) ; pair) ; holds
+def asks.at_next = id * stop * id * id * id ; has.at
+def gives.at_next = (id * pair * (next * id ; pair) * id ; has.at)
 def keeps.at_next = split ; id * place.at_next ; split * split * split * split * split ; sw[0, 2, 4, 6, 8, 1, 3, 5, 7, 9] ; asks.at_next * gives.at_next
 # if the goals are in the set somewhere, they are at the place
 rule there.at_next : asks.at_next = split * id * id * id * id ; (split ; id * place.at_next ; asks.at_next) * asks.at_next
 # the set has the head at each of the ten places
-def keeps = split ; id * (split ; id * (split ; id * (split ; id * (split ; id * (split ; id * (split ; id * (split ; id * split))))))) ; keeps.prove * keeps.all_none * keeps.all_more * keeps.in_first * keeps.in_more * keeps.inst_variable * keeps.inst_thing * keeps.inst_pair * keeps.at_zero * keeps.at_next
-rule nothing_else : keeps * prove = split * split * split ; sw[0, 2, 4, 1, 3, 5] ; keeps * prove * (id * (n.prove * pair ; pair) ; holds)
+def keeps = split ; id * (split ; id * (split ; id * (split ; id * (split ; id * (split ; id * (split ; id * (split ; id * (split)))))))) ; keeps.prove * keeps.all_none * keeps.all_more * keeps.in_first * keeps.in_more * keeps.inst_variable * keeps.inst_thing * keeps.inst_pair * keeps.at_zero * keeps.at_next
+rule nothing_else : keeps * prove.n = split * split * split * split ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; keeps * prove.n * has.prove
 
 # ------------------------------------------------------------ (2) a list of clauses
 # used(P, Ss, c): S1 for the variables of the first clause of P, S2 for the second ... : all goals that they ask for are in the set. It gives the list of the heads

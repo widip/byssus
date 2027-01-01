@@ -1,0 +1,50 @@
+# Recursion over the natural numbers (Lean's Nat.rec, on which mathlib's sums, powers and iterates are made). none is 0, and next(N) is the number after N.
+#
+# A program G is a value: does(G, X, I) is what G makes of X in round I. loop(G, S, N) starts with S and does G in the rounds 0, ..., N - 1. loops(G, S) is the
+# sequence of all these, for every N. A theory says in one law what its own program does, and what it makes of N rounds is then a definition:
+#   fold(K, S, F, N) = loop(folding(K, F), S, N)     a fold, where does(folding(K, F), X, I) = with(K, X, at(F, I))
+#   plus(M, N) = loop(stepping, M, N)                a sum, where does(stepping, X, I) = next(X)
+#
+# goes(G, H, I) says that the sequence H does at I what the loop does. Induction is an equation: breaks(G, H) is a place where H doesn't, if there is one. So a sequence
+# that does so there is the loop (only_loop). A sequence is read with at, one way of core/functions to read a value as a function.
+import core.functions.given
+
+gen none : 0 -> 1
+gen next : 1 -> 1
+gen some_sequences : 0 -> 1
+gen loop : 3 -> 1
+gen loops : 2 -> 1
+gen does : 3 -> 1
+gen breaks : 2 -> 1
+
+# ------------------------------------------------------------ definitions
+# at(x, y) = value.at(some_sequences, x, y)
+def at = some_sequences * id * id ; value.at
+# goes(x, y, z) = alike(at(y, next(z)), does(x, at(y, z), z))
+def goes = id * copy * copy ; sw * sw * id ; id * id * next * id * copy ; id * sw * id * id * id ; at * id * at * id ; id * does ; alike
+
+# ------------------------------------------------------------ axioms
+# loop(x, y, none) = y
+rule loop_none : id * id * none ; loop = del * id
+# loop(x, y, next(z)) = does(x, loop(x, y, z), z)
+rule loop_next : id * id * next ; loop = copy * id * copy ; id * loop * id ; does
+# at(loops(x, y), z) = loop(x, y, z)
+rule at_loops : loops * id ; at = loop
+# choice(goes(x, y, breaks(x, y)), loops(x, at(y, none)), y) = y
+rule only_loop : copy * none * copy ; id * sw[2, 0, 1] * id ; id * id * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * breaks * id * id * copy ; id * id * id * id * sw * id ; goes * id * at * id ; id * loops * id ; choice = del * id
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.none : none ; copy = none * none
+rule drop.none : none ; del = id0
+rule dup.next : next ; copy = copy ; next * next
+rule drop.next : next ; del = del
+rule dup.some_sequences : some_sequences ; copy = some_sequences * some_sequences
+rule drop.some_sequences : some_sequences ; del = id0
+rule dup.loop : loop ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; loop * loop
+rule drop.loop : loop ; del = del * del * del
+rule dup.loops : loops ; copy = copy * copy ; sw[0, 2, 1, 3] ; loops * loops
+rule drop.loops : loops ; del = del * del
+rule dup.does : does ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; does * does
+rule drop.does : does ; del = del * del * del
+rule dup.breaks : breaks ; copy = copy * copy ; sw[0, 2, 1, 3] ; breaks * breaks
+rule drop.breaks : breaks ; del = del * del

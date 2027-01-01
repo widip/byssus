@@ -1,0 +1,149 @@
+import etcs.truth.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.other.one : other.one ; copy = other.one * other.one
+rule drop.other.one : other.one ; del = id0
+
+# from.set(says.yes) = one.set
+rule yes_start : says.yes ; from.set
+  = one.set
+
+# from.set(says.no) = one.set
+rule no_start : says.no ; from.set
+  = one.set
+
+# to.set(says.yes) = two.set
+rule yes_end : says.yes ; to.set
+  = two.set
+
+# to.set(says.no) = two.set
+rule no_end : says.no ; to.set
+  = two.set
+
+# follow(says.yes, either(this.one, that.one)) = this.one
+rule yes_this : says.yes * this.one * that.one ; id * either ; follow
+  = this.one
+
+# follow(says.no, either(this.one, that.one)) = that.one
+rule no_that : says.no * this.one * that.one ; id * either ; follow
+  = that.one
+
+# follow(says.yes, other.one) = says.no
+rule yes_other : says.yes * other.one ; follow
+  = says.no
+
+# follow(says.no, other.one) = says.yes
+rule no_other : says.no * other.one ; follow
+  = says.yes
+
+# when(a, b, a, b) = b
+rule when_it : copy * copy ; id * sw * id ; when
+  = del * id
+
+# when(a, b, follow(a, d), follow(b, d)) = follow(b, d)
+rule after_it : copy * copy * copy ; id * sw * sw * id ; id * id * follow * follow ; when
+  = del * follow
+
+# when(a, b, when(when(a, b, follow(a, d), follow(b, d)), follow(b, d), g, h), h) = when(a, b, when(follow(a, d), follow(b, d), g, h), h)
+rule ask_after : copy * copy * copy * id * copy ; id * copy * id * copy * id * copy * id * id * id ; id * id * sw[1, 2, 0] * sw * id * id * id * id * id ; id * id * id * id * follow * copy * id * id * id * id * id ; id * sw * id * id * id * sw * id * id * id * id ; id * id * id * id * id * follow * follow * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = copy * copy * copy * id * copy ; id * sw * sw * id * id * id * id ; id * id * follow * follow * id * id * id ; id * id * when * id ; when
+
+# when(a, b, when(when(a, b, follow(a, d), follow(b, d)), follow(b, d), g, h), h) = when(a, b, g, h)
+rule ask_short : copy * copy * copy * id * copy ; id * copy * id * copy * id * copy * id * id * id ; id * id * sw[1, 2, 0] * sw * id * id * id * id * id ; id * id * id * id * follow * copy * id * id * id * id * id ; id * sw * id * id * id * sw * id * id * id * id ; id * id * id * id * id * follow * follow * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = id * id * sw[1, 2, 0] ; when * del
+
+# when(a, b, when(follow(a, d), follow(b, d), g, h), h) = when(a, b, g, h)
+rule when_both_after : copy * copy * copy * id * copy ; id * sw * sw * id * id * id * id ; id * id * follow * follow * id * id * id ; id * id * when * id ; when
+  = id * id * sw[1, 2, 0] ; when * del
+
+# when(says.yes, says.no, when(this.one, that.one, a, b), b) = when(says.yes, says.no, a, b)
+rule yes_or_no_first : says.yes * says.no * this.one * that.one * id * copy ; id * id * when * id ; when
+  = says.yes * says.no * id * id ; when
+
+# when(says.yes, says.no, a, b) = b
+rule yes_or_no : says.yes * says.no * id * id ; when
+  = del * id
+
+# when(says.no, says.yes, a, b) = b
+rule no_or_yes : says.no * says.yes * id * id ; when
+  = del * id
+
+# follow(nowhere, a) = nowhere
+rule none_after : nowhere * id ; follow
+  = nowhere * del
+
+# to.one.set(nowhere) = nowhere
+rule none_to_one : nowhere ; to.one.set
+  = nowhere
+
+# from.set(follow(a, says.yes)) = when(to.set(a), one.set, from.set(a), nowhere)
+rule yes_starts : id * says.yes ; follow ; from.set
+  = one.set * nowhere * copy ; id * sw * id ; id * to.set * id * from.set ; sw * sw ; when
+
+# to.one.set(from.set(follow(a, says.yes))) = when(to.set(a), one.set, to.one.set(from.set(a)), nowhere)
+rule yes_to_one : id * says.yes ; follow ; from.set ; to.one.set
+  = one.set * nowhere * copy ; id * sw * id ; id * to.set * id * from.set ; id * id * id * to.one.set ; sw * sw ; when
+
+# when(to.set(a), one.set, follow(a, says.yes), nowhere) = follow(a, says.yes)
+rule yes_real : one.set * copy * says.yes * nowhere ; id * to.set * follow * id ; sw * id * id ; when
+  = id * says.yes ; follow
+
+# when(to.set(a), one.set, follow(a, says.yes), follow(to.one.set(from.set(a)), says.yes)) = follow(to.one.set(from.set(a)), says.yes)
+rule yes_only : one.set * says.yes * copy * says.yes ; id * sw * sw ; id * to.set * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * id * follow * id * from.set ; id * id * id * id * to.one.set ; id * id * id * sw ; id * id * id * follow ; sw * id * id ; when
+  = from.set * says.yes ; to.one.set * id ; follow
+
+# follow(to.one.set(from.set(follow(a, says.yes))), says.yes) = follow(a, says.yes)
+rule any_yes : id * says.yes * says.yes ; follow * id ; from.set * id ; to.one.set * id ; follow
+  = id * says.yes ; follow
+
+# from.set(follow(a, says.no)) = when(to.set(a), one.set, from.set(a), nowhere)
+rule no_starts : id * says.no ; follow ; from.set
+  = one.set * nowhere * copy ; id * sw * id ; id * to.set * id * from.set ; sw * sw ; when
+
+# to.one.set(from.set(follow(a, says.no))) = when(to.set(a), one.set, to.one.set(from.set(a)), nowhere)
+rule no_to_one : id * says.no ; follow ; from.set ; to.one.set
+  = one.set * nowhere * copy ; id * sw * id ; id * to.set * id * from.set ; id * id * id * to.one.set ; sw * sw ; when
+
+# when(to.set(a), one.set, follow(a, says.no), nowhere) = follow(a, says.no)
+rule no_real : one.set * copy * says.no * nowhere ; id * to.set * follow * id ; sw * id * id ; when
+  = id * says.no ; follow
+
+# when(to.set(a), one.set, follow(a, says.no), follow(to.one.set(from.set(a)), says.no)) = follow(to.one.set(from.set(a)), says.no)
+rule no_only : one.set * says.no * copy * says.no ; id * sw * sw ; id * to.set * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * id * follow * id * from.set ; id * id * id * id * to.one.set ; id * id * id * sw ; id * id * id * follow ; sw * id * id ; when
+  = from.set * says.no ; to.one.set * id ; follow
+
+# follow(to.one.set(from.set(follow(a, says.no))), says.no) = follow(a, says.no)
+rule any_no : id * says.no * says.no ; follow * id ; from.set * id ; to.one.set * id ; follow
+  = id * says.no ; follow
+
+# when(follow(left.part(a, one.set, one.set), says.yes), follow(one.set, follow(a, two.set)), follow(one.set, follow(a, two.set)), follow(right.part(a, one.set, one.set), says.no)) = follow(one.set, follow(a, two.set))
+rule two_split : one.set * one.set * says.yes * one.set * copy * two.set * one.set * two.set * one.set * one.set * says.no ; sw[4, 0, 1, 2, 3] * sw[1, 2, 3, 0] * id * id * id ; left.part * id * id * id * id * id * copy * id * id * id ; id * id * id * sw[3, 0, 1, 2] * id * id * id * id ; follow * id * follow * id * id * copy * id * id * id ; id * id * id * id * sw * id * id * id * id ; id * follow * id * follow * right.part * id ; id * id * follow * follow ; when
+  = one.set * id * two.set ; id * follow ; follow
+
+# follow(when(a, b, when(d, e, says.yes, says.no), nowhere), other.one) = when(a, b, when(d, e, says.no, says.yes), nowhere)
+rule swapped : id * id * says.yes * id * says.no * nowhere * id * other.one ; id * id * sw[1, 4, 0, 2, 3] * id ; id * id * when * id * id ; when * id ; follow
+  = id * id * id * says.no * says.yes * id * nowhere ; id * id * id * sw[2, 0, 1] * id ; id * id * when * id ; when
+
+# when(when(a, b, says.no, says.yes), when(a, b, says.yes, says.no), d, e) = e
+rule swap_differs : says.no * copy * says.yes * copy * says.yes * says.no * id * id ; sw[1, 4, 0, 3, 2] * id * id * id * id * id ; when * when * id * id ; when
+  = del * del * del * id
+
+# when(when(a, b, e, nowhere), nowhere, g, h) = when(a, b, when(e, nowhere, g, h), g)
+rule cut_one : id * id * nowhere * id * nowhere * id * id ; id * id * sw * id * id * id ; when * id * id * id ; when
+  = id * id * nowhere * id * copy * id ; id * id * sw * id * sw ; id * id * when * id ; when
+
+# when(when(a, b, d, nowhere), when(a, b, e, nowhere), v, g) = when(a, b, when(d, e, v, g), v)
+rule cut_two : id * sw * id * id * id ; copy * nowhere * id * copy * nowhere * id * id * id ; id * sw[3, 2, 1, 0] * id * sw * id * id ; when * when * id * id ; when
+  = id * id * id * id * copy * id ; id * id * id * id * id * sw ; id * id * when * id ; when
+
+# when(a, b, when(d, e, when(a, b, v, g), g), when(a, b, v, g)) = when(a, b, when(d, e, v, g), g)
+rule cut_three : id * sw * id * id * id ; copy * id * copy * id * copy * copy ; id * sw[2, 1, 4, 0, 3] * id * sw * id ; id * id * id * id * copy * copy * id * id * id * copy ; id * id * id * id * id * sw[1, 3, 4, 0, 2] * id * sw ; id * id * id * id * when * when * id ; id * id * id * id * id * sw ; id * id * when * id ; when
+  = id * id * id * id * id * copy ; id * id * when * id ; when
+
+# when(when(a, b, d, nowhere), when(a, b, e, nowhere), when(when(a, b, e, nowhere), nowhere, g, h), g) = when(a, b, when(d, e, when(e, nowhere, g, h), g), g)
+rule cut_out : id * sw * id * id * id ; copy * nowhere * nowhere * id * copy * nowhere * nowhere * copy * copy * id ; id * sw[4, 3, 1, 2, 0] * sw[3, 0, 1, 2] * id * id * sw ; when * id * copy * id * copy * id * id * id * id * id * id ; id * sw[1, 4, 3, 0, 2] * id * sw[2, 0, 1] * id * id * id ; id * when * when * id * id * id * id ; id * id * when * id ; when
+  = id * id * id * nowhere * copy * copy * id ; id * id * id * sw[1, 2, 0] * id * sw ; id * id * id * id * when * copy ; id * id * when * id ; when
+
+# when(follow(when(a, b, when(d, e, says.yes, says.no), nowhere), other.one), when(a, b, when(d, e, says.yes, says.no), nowhere), when(when(a, b, when(d, e, says.yes, says.no), nowhere), nowhere, g, h), g) = g
+rule no_fixed_form : id * sw * id * id * id ; other.one * nowhere * says.yes * says.no * copy * nowhere * says.yes * says.no * copy * nowhere * copy * says.yes * copy * says.no * nowhere * copy * id ; id * id * sw[2, 7, 13, 0, 1, 10, 4, 5, 6, 3, 9, 8, 11, 12] * id * id * id * id * sw ; id * id * id * when * id * id * id * id * copy * id * copy * copy * id * copy * id * id * id * id * id ; id * sw[1, 3, 2, 0] * sw[3, 0, 6, 11, 1, 2, 8, 4, 5, 9, 7, 12, 10] * id * id * id * id * id ; id * when * id * id * when * id * id * id * id * when * id * id * id * id ; sw * id * sw[2, 1, 0] * id * sw[1, 2, 0] * id * id * id * id ; follow * when * when * id * id * id * id ; id * id * when * id ; when
+  = del * del * del * del * id * del

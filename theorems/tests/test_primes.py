@@ -315,22 +315,28 @@ def almost(n):
 
 GOLDBACH = {**NUMBERS, 'factor': functools.cache(factor), 'beyond_first': lambda n: pair(n)[0], 'beyond_second': lambda n: pair(n)[1], 'apart': lambda x, y: y - x if x < y else x + 1 - y, 'checked_first': lambda n: pair(n)[0],
             'checked_second': lambda n: pair(n)[1], 'checked_end': lambda: 2 * 10 ** 18,
+            'thirteen': lambda: 13, 'chen_unit': lambda x: x, 'no_small': lambda x: 39 * x + 2, 'no_small_more': lambda x: 2,
+            'one_middle': lambda x: 64 * x - 3, 'one_middle_room': lambda x: 3, 'three_large': lambda x: 13 * x - 5, 'three_large_room': lambda x: 5, 'chen_rest': lambda x: x - 1, 'chen_rest_room': lambda x: 1,
             'chen_from': lambda: 1, 'chen_prime': lambda n: almost(n)[0], 'chen_first': lambda n: almost(n)[1], 'chen_second': lambda n: max(almost(n)[2], 2), 'chen_one': lambda n: almost(n)[2]}
 
 
-@pytest.mark.parametrize('module', ['granted.goldbach_checked', 'granted.chen'])
+@pytest.mark.parametrize('module', ['granted.goldbach_checked', 'granted.chen_weights', 'granted.chen_lower', 'granted.chen_middle', 'granted.chen_switch', 'primes.chen.says'])
 def test_goldbach(module):
     """for the first numbers; that the conjecture holds for all is not known. n + k is the end of the computation in half of the cases with a k"""
     known = rules(module)
     for name in tried(module):
         free = len(known[name].lhs.inputs())
         for n in range(1, 60):
-            for k in (1, 2 * 10 ** 18 - n):
-                assert holds(known[name], [n, k, 3, 5, 7][:free], GOLDBACH, known), (name, n)
-    assert module != 'granted.chen' or {almost(n)[2] > 1 for n in range(1, 60)} == {False, True}
+            for k in (1, 2 * 10 ** 18 - n if module == 'granted.goldbach_checked' else n + 3):
+                assert holds(known[name], [n, k, 3, 5, 7, 11, 4, 6][:free], GOLDBACH, known), (name, n)
+    assert module != 'primes.chen.says' or {almost(n)[2] > 1 for n in range(1, 60)} == {False, True}
 
 
-LADDER = {**GOLDBACH, 'ladder': lambda n: ladder(n)[0], 'step': lambda n: ladder(n)[1], 'rest': lambda n: ladder(n)[2], 'ladder_end': lambda: 5 * 10 ** 26,
+ZEROS = [(1, 14.134725), (1, 21.022040), (3, 8.0397370), (4, 6.0209489), (5, 6.6484533), (400000, 387.4), (400001, 1.0)]     # a modulus and a height. Five true zeros and two made up, the last out of the check's reach
+PLATT = {'conductor': lambda z: ZEROS[z % len(ZEROS)][0], 'scaled_height': lambda z: math.ceil(ZEROS[z % len(ZEROS)][0] * ZEROS[z % len(ZEROS)][1]), 'across': lambda z: z, 'five': lambda: 5, 'ten': lambda: 10,
+         'platt_moduli': lambda: 400000, 'taller': max, 'platt_heights': lambda q: max(10 ** 8, (37500000 if q % 2 else 75000000) + 200 * q), 'suspect': lambda: 7,
+         'moduli_left': lambda: 400000, 'heights_left': lambda: 10 ** 8 + 1 - 15}
+LADDER = {**GOLDBACH, **PLATT, 'ladder': lambda n: ladder(n)[0], 'step': lambda n: ladder(n)[1], 'rest': lambda n: ladder(n)[2], 'ladder_end': lambda: 5 * 10 ** 26,
           'large_first': lambda m: triple(m - 2)[0], 'large_second': lambda m: triple(m - 2)[1], 'large_third': lambda m: triple(m - 2)[2]}
 
 
@@ -340,12 +346,59 @@ def ladder(n):
     return p, (2 * n + 5 - p) // 2 - 1, 2 * 10 ** 18 - (2 * n + 5 - p) // 2 + 1
 
 
+def chen_counts(n):
+    """Chen's numbers for an even n, as granted/chen_weights has them: pi_2, S(A, P(z)), the sum of S(A_q, P(z)), S(B, P(y))"""
+    least = list(range(n + 1))
+    for p in range(2, math.isqrt(n) + 1):
+        if least[p] == p:
+            for m in range(p * p, n + 1, p): least[m] = min(least[m], p)
+    primes = [p for p in range(2, n) if least[p] == p]
+
+    def split(m):
+        out = []
+        while m > 1: out.append(least[m]); m //= least[m]
+        return out
+    small, middle = [lambda p: p ** 8 < n, lambda p: p ** 3 < n]
+    ways = sum(len(split(n - p)) <= 2 for p in primes)
+    left = [set(f) for p in primes if n % p for f in [split(n - p)] if not any(small(q) and n % q for q in f)]
+    b = {n - p1 * p2 * p3 for p1 in primes if middle(p1) and not small(p1) and n % p1 for p2 in primes if not middle(p2) and p1 * p2 * p2 < n and n % p2
+         for p3 in primes[bisect.bisect_left(primes, p2):bisect.bisect_left(primes, (n - 1) // (p1 * p2) + 1)] if n % p3}
+    return ways, len(left), sum(1 for f in left for q in f if middle(q) and not small(q) and n % q), sum(not any(middle(q) and n % q for q in split(m)) for m in b)
+
+
+@pytest.mark.parametrize('n', [5000, 30030, 65536, 65538, 99998, 200000])
+def test_chens_weighted_count(n):
+    """the elementary part of the proof, on real counts. It holds here even without the two powers of n, which are large for such small n"""
+    ways, lone, one, three = chen_counts(n)
+    assert ways > lone - one / 2 - three / 2 - 2 * n ** (7 / 8) - n ** (1 / 3)
+    assert ways > lone - one / 2 - three / 2 > 0 and three > 0
+
+
+def test_platt():
+    """how far the check goes, against the paper's formula, and what the two theorems say of a zero beside the line"""
+    known = rules('granted.platt_check', 'granted.ternary_large')
+    for name in tried('granted.platt_check'):
+        free = len(known[name].lhs.inputs())
+        for n in [*range(1, 60), *range(199990, 200010)]:
+            for k in (1, 2, 386, 10 ** 8, 5 * 10 ** 7):
+                assert holds(known[name], [n, k, 3][:free], LADDER, known), (name, n, k)
+    for q in [1, 2, 3, 124999, 125000, 125002, 312499, 312501, 399999, 400000]:
+        name, k = ('platt_heights_one', []) if q == 1 else ('platt_heights_odd' if q % 2 else 'platt_heights_even', [q // 2])
+        paper = max(fractions.Fraction(10 ** 8, q), fractions.Fraction(75000000 if q % 2 == 0 else 37500000, q) + 200)
+        assert value(known[name].rhs, k, LADDER, known) == [paper * q], q
+    beside = {**LADDER, 'across': lambda z: z + 1}             # no zero is on the line: the check is false, and the theorem about large numbers promises nothing
+    assert not holds(known['platt_check'], [7, 400000, 10 ** 8 + 1 - 15], beside, known)
+    assert holds(known['platt_check'], [6, 1, 1], beside, known), 'the modulus 400,001 was not checked'
+    wrong = {'large_first': lambda m: 2, 'large_second': lambda m: 2, 'large_third': lambda m: 2, 'ladder_end': lambda: 4}
+    assert holds(known['ternary_large'], [9, 6], {**beside, **wrong}, known) and not holds(known['ternary_large'], [9, 6], {**LADDER, **wrong}, known)
+
+
 @pytest.mark.parametrize('end', [4, 10, 5 * 10 ** 26])
 def test_ternary(end):
     """the parts of Helfgott's proof, and what follows. With the end of the ladder at 5 * 10^26, small numbers only see the ladder; so it is put at 4 and at 10 too, and both sides are used"""
-    known = rules('granted.order_total', 'granted.prime_ladder', 'granted.ternary_large', 'primes.ternary.given', 'primes.ternary.says')
+    known = rules('granted.order_total', 'granted.prime_ladder', 'granted.platt_check', 'granted.ternary_large', 'primes.ternary.given', 'primes.ternary.says')
     box, sides = {**LADDER, 'ladder_end': lambda: end}, set()
-    names = [n for m in ('granted.order_total', 'granted.prime_ladder', 'granted.ternary_large', 'primes.ternary.given', 'primes.ternary.says') for n in tried(m) if n != 'ladder_end_is']
+    names = [n for m in ('granted.order_total', 'granted.prime_ladder', 'granted.platt_check', 'granted.ternary_large', 'primes.ternary.given', 'primes.ternary.says') for n in tried(m) if n != 'ladder_end_is']
     for name in names:
         free = len(known[name].lhs.inputs())
         for n in range(3, 30):
@@ -366,9 +419,35 @@ def test_goldbach_from_its_parts(module, end):
         free = len(known[name].lhs.inputs())
         for n in range(1, 40):
             for k in (1, 2, abs(end - n) or 1, abs(n + 1 - end) or 1):
-                assert holds(known[name], [n, k, 3, 5, 7, 11, 4][:free], box, known), (name, n, k)
+                assert holds(known[name], [n, k, 3, 5, 7, 11, 4, 6][:free], box, known), (name, n, k)
     if module == 'primes.goldbach_follows.says':
         assert [value(known['goldbach'].lhs, [n], box, known) for n in range(1, 40)] == [[2 * n + 2] for n in range(1, 40)]
+
+
+@pytest.mark.parametrize('end', [3, 10, 2 * 10 ** 18])
+def test_three_primes_for_every_number(end):
+    known = rules('granted.even_or_odd', 'primes.three_primes.given', 'primes.three_primes.says')
+    box = {**LADDER, 'checked_end': lambda: end, 'ladder_end': lambda: end, 'halved': lambda m: (m + 1) // 2}
+    for name in tried('granted.even_or_odd') + tried('primes.three_primes.says'):
+        for given in itertools.product(range(1, 7), repeat=len(known[name].lhs.inputs())):
+            assert holds(known[name], list(given), box, known), (name, given)
+    assert [value(known['three_primes'].lhs, [m], box, known) for m in range(1, 60)] == [[m + 5] for m in range(1, 60)]
+
+
+def test_two_primes_from_three():
+    """whenever three primes have an even sum above 4, the two that are left are primes with 2 less; for an odd sum the two can be anything"""
+    known = rules('primes.goldbach_back.given', 'primes.goldbach_back.says')
+    for name in tried('primes.goldbach_back.says'):
+        for given in itertools.product(range(1, 6), repeat=len(known[name].lhs.inputs())) if len(known[name].lhs.inputs()) < 6 else itertools.product((1, 2, 3), repeat=len(known[name].lhs.inputs())):
+            assert holds(known[name], list(given), GOLDBACH, known), (name, given)
+    seen = 0
+    for x, y, z in itertools.product(range(1, 20), repeat=3):
+        total = factor(x) + factor(y) + factor(z)
+        if total % 2 == 0:
+            seen += 1
+            assert holds(known['two_from_three'], [x, y, z, total // 2 - 1], GOLDBACH, known)
+            assert value(known['two_sum'].lhs, [x, y, z], GOLDBACH, known) == [total - 2]
+    assert seen > 100
 
 
 def test_goldbach_is_not_for_odd_numbers():
@@ -503,17 +582,20 @@ def test_tables(module):
 
 
 def test_a_function_of_a_choice():
-    """the granted rules for each box on its own values: numbers, whole numbers, tables, and with() as any operation, also one that is not associative"""
+    """the granted rules for each box on its own values: numbers, whole numbers, tables, and with() as any operation, also one that is not associative.
+    The rules about arrows, their products and equalizers are tried in tests/test_etcs.py"""
+    arrows = ('curried_', 'start_', 'end_', 'to_one_', 'pairing_', 'first_of_', 'second_of_', 'equal_part_', 'through_part_')
     module = 'granted.function_of_choice'
     known, r, (box, table) = rules(module), random.Random(module), tables(2)
-    box = {**box, **{k: v for k, v in NUMBERS.items() if k not in box}, 'whole': WHOLE['whole'], 'sigma': sigma, 'with': lambda k, x, y: k(x, y)}
+    box = {**box, **{k: v for k, v in NUMBERS.items() if k not in box}, 'whole': WHOLE['whole'], 'sigma': sigma, 'with': lambda k, x, y: k(x, y), 'add': lambda x, y: x + y, 'mod': lambda x, y: x % y if y else x, 'rise': lambda k, c, x: k(c, x), 'fall': lambda k, c, x: k(x, c)}
     operations = [lambda x, y: x + y, lambda x, y: x * y, lambda x, y: 2 * x + 3 * y, max]
     for name in tried(module):
+        if name.startswith(arrows): continue
         n = len(known[name].lhs.inputs())
         for _ in range(400):
             if name.startswith('on_'): given = [r.randrange(1, 3) for _ in range(2)] + [table(lambda i, j: r.randrange(3)) for _ in range(2)]
             else: given = [r.randrange(1, 6) for _ in range(n)]
-            if name.startswith('with_'): given[0] = r.choice(operations)
+            if name.startswith(('with_', 'rise_', 'fall_')): given[0] = r.choice(operations)
             assert holds(known[name], given, box, known), (name, given)
 
 
@@ -648,3 +730,29 @@ def test_problem_1196_on_sets():
     for k in range(1, 6): assert 0 < sum(nu(n) for n in range(2, top) if count[n] == k) < 1
     for m in (2, 10, 100, 1000): assert 0 < sum(nu(n) for n in range(m, 2 * m)) < 1
     assert sum(nu(n) for n in range(2, top)) > 1          # all numbers together are no such set
+
+
+# ------------------------------------------------------------ digits
+def said(b, l, k):
+    return functools.reduce(lambda n, i: b * n + digit(l, i), range(1, k + 1), 0)
+
+
+def digit(l, k):
+    """digits of all kinds, and some that are too large or below 0, as the rule needs no bound"""
+    return (l * 7919 * k * k + 31 * k) % 13 - 2
+
+
+DIGITS = {**NUMBERS, **WHOLE, 'mod': lambda a, b: a % b if b else a, 'digit': digit, 'number_of': said, 'digit_sum': lambda l, k: sum(digit(l, i) for i in range(1, k + 1)),
+          'same_rest': lambda d, j, l: lambda k: int((said(d * j + 1, l, k) - sum(digit(l, i) for i in range(1, k + 1))) % d == 0)}
+
+
+def test_digits():
+    known, r = rules('numbers.digits.given', 'numbers.digits.says'), random.Random(5)
+    for name in tried('numbers.digits.given') + tried('numbers.digits.says'):
+        n = len(known[name].lhs.inputs())
+        for _ in range(300):
+            assert holds(known[name], [r.randrange(1, 12) for _ in range(n)], DIGITS, known), name
+    for n in range(1, 3000):            # base 10 with 3 and 9, base 16 with 15, and 11 with turns
+        ten, six = [int(c) for c in str(n)], [int(c, 16) for c in f'{n:x}']
+        assert n % 3 == sum(ten) % 3 and n % 9 == sum(ten) % 9 and n % 15 == sum(six) % 15 and n % 11 == sum(ten[::-1][::2]) % 11 - sum(ten[::-1][1::2]) % 11 + 11 * (sum(ten[::-1][::2]) % 11 < sum(ten[::-1][1::2]) % 11)
+    assert 14 % 7 != (1 + 4) % 7        # 10 is not 1 more than a multiple of 7

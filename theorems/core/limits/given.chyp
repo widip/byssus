@@ -1,0 +1,109 @@
+# Categories with products and equalizers, and the laws of a source and a target (mathlib: HasTerminal, HasBinaryProducts, HasEqualizers, in Mathlib/CategoryTheory/Limits/).
+#
+# limits(K) is any such category. As in core/categories the arrows are values, F and then G is with(K, F, G), and a thing is its identity arrow. What core/categories only says in
+# words is a box here: nothing(K) is the arrow that comes out where F doesn't end where G starts. So a law that asks for something says what comes out if it isn't so, and
+# has no "if" outside of it.
+#   one.of(K), to.one(K, F)          the last thing, and the one arrow to it from where F starts
+#   first.of(K, A, B), second.of     the two arrows from the product, product.set(K, A, B), to A and to B       pairing(K, F, G)   F and G side by side, from where both start
+#   equal.part(K, F, G)              the part where F and G are the same       through.part(K, H, F, G)   H as an arrow to that part, if H; F = H; G
+#   backwards(K)                     K with its arrows turned around. If that is a category with limits too, its products are the sums of K, its last thing is the first one of K, and
+#                                    its equalizers are the coequalizers of K. So nothing is written twice
+# A, B are things. In the laws a thing is start.of(K, F), for any F.
+#
+# Why no law is false for a K that is no such category: there limits gives one fixed category, that of the finite sets, with its arrows and "nothing" numbered.
+import core.categories.given
+import granted.function_of_choice
+gen limits : 1 -> 1
+gen backwards : 1 -> 1
+gen nothing : 1 -> 1
+gen one.of : 1 -> 1
+gen to.one : 2 -> 1
+gen first.of : 3 -> 1
+gen second.of : 3 -> 1
+gen pairing : 3 -> 1
+gen equal.part : 3 -> 1
+gen through.part : 4 -> 1
+# product.set(x,y,z) = start.of(x, first.of(x,y,z))
+def product.set = copy * id * id ; id * first.of ; start.of
+
+# ------------------------------------------------------------ axioms
+# category(limits(k)) = limits(k)
+rule limits_category : limits ; category = limits
+# start.of(limits(k),with(limits(k),a,b)) = when(end.of(limits(k),a),start.of(limits(k),b),start.of(limits(k),a),nothing(limits(k)))
+rule start_two : copy * id * id ; limits * limits * id * id ; id * with ; start.of = copy * copy * id ; id * sw * sw ; limits * id * copy * id * id ; id * id * id * sw * id ; end.of * limits * id * copy * id ; id * id * id * id * sw ; id * start.of * limits * id * limits ; id * id * start.of * nothing ; when
+# end.of(limits(k),with(limits(k),a,b)) = when(end.of(limits(k),a),start.of(limits(k),b),end.of(limits(k),b),nothing(limits(k)))
+rule end_two : copy * id * id ; limits * limits * id * id ; id * with ; end.of = copy * id * copy ; id * sw * id * id ; limits * id * copy * id * id ; id * id * id * sw * id ; end.of * limits * id * copy * id ; id * id * id * id * sw ; id * start.of * limits * id * limits ; id * id * end.of * nothing ; when
+# when(end.of(limits(k),a),start.of(limits(k),b),d,with(limits(k),a,b)) = when(end.of(limits(k),a),start.of(limits(k),b),d,nothing(limits(k)))
+rule two_apart : copy * copy * copy * id ; id * sw * sw * sw ; limits * id * copy * id * id * id * id ; id * id * id * sw * sw * id ; end.of * limits * id * limits * id * id * id ; id * id * id * sw * id * id ; id * start.of * id * with ; when = copy * id * id * id ; id * sw * id * id ; limits * id * copy * id * id ; id * id * id * sw * id ; end.of * limits * id * limits * id ; id * id * id * sw ; id * start.of * id * nothing ; when
+# start.of(limits(k),nothing(limits(k))) = nothing(limits(k))
+rule start_nothing : copy ; limits * limits ; id * nothing ; start.of = limits ; nothing
+# when(start.of(limits(k),a),nothing(limits(k)),a,nothing(limits(k))) = nothing(limits(k))
+rule start_real : copy * copy ; id * sw * id ; limits * id * copy * id ; id * id * id * sw ; start.of * limits * id * limits ; id * nothing * id * nothing ; when = limits * del ; nothing
+# when(end.of(limits(k),a),nothing(limits(k)),a,nothing(limits(k))) = nothing(limits(k))
+rule end_real : copy * copy ; id * sw * id ; limits * id * copy * id ; id * id * id * sw ; end.of * limits * id * limits ; id * nothing * id * nothing ; when = limits * del ; nothing
+# start.of(limits(k),one.of(limits(k))) = one.of(limits(k))
+rule one_start : copy ; limits * limits ; id * one.of ; start.of = limits ; one.of
+# when(one.of(limits(k)),nothing(limits(k)),a,b) = b
+rule one_real : copy * id * id ; limits * limits * id * id ; one.of * nothing * id * id ; when = del * del * id
+# with(limits(k),a,to.one(limits(k),end.of(limits(k),a))) = to.one(limits(k),start.of(limits(k),a))
+rule to_one : copy * copy ; limits * copy * id * id ; id * id * sw * id ; id * limits * id * limits * id ; id * sw * id * id ; id * id * id * end.of ; id * id * to.one ; with = copy * id ; limits * limits * id ; id * start.of ; to.one
+# to.one(limits(k),one.of(limits(k))) = one.of(limits(k))
+rule to_one_one : copy ; limits * limits ; id * one.of ; to.one = limits ; one.of
+# start.of(limits(k),to.one(limits(k),start.of(limits(k),a))) = start.of(limits(k),a)
+rule to_one_start : copy * id ; limits * copy * id ; id * limits * limits * id ; id * id * start.of ; id * to.one ; start.of = limits * id ; start.of
+# end.of(limits(k),to.one(limits(k),start.of(limits(k),a))) = when(a,nothing(limits(k)),nothing(limits(k)),one.of(limits(k)))
+rule to_one_end : copy * id ; limits * copy * id ; id * limits * limits * id ; id * id * start.of ; id * to.one ; end.of = copy * id ; limits * copy * id ; id * id * sw ; nothing * limits * id * limits ; id * sw * id ; id * id * nothing * one.of ; sw * id * id ; when
+# with(limits(k),pairing(limits(k),a,b),first.of(limits(k),end.of(limits(k),a),end.of(limits(k),b))) = when(start.of(limits(k),a),start.of(limits(k),b),a,nothing(limits(k)))
+rule pairing_first : copy * copy * copy ; id * id * id * sw * id ; limits * copy * id * id * id * id ; id * sw * id * id * id * id ; id * copy * limits * id * id * id * id ; id * limits * copy * pairing * id * id ; id * id * id * sw * id * id ; id * id * limits * id * limits * id * id ; id * id * sw * sw * id ; id * id * id * end.of * end.of ; id * sw * id * id ; id * id * first.of ; with = copy * copy * id ; id * sw * sw ; limits * id * copy * id * id ; id * id * id * sw[1, 2, 0] ; start.of * limits * id * id * limits ; id * start.of * id * nothing ; when
+# end.of(limits(k),pairing(limits(k),a,b)) = when(start.of(limits(k),a),start.of(limits(k),b),product.set(limits(k),end.of(limits(k),a),end.of(limits(k),b)),nothing(limits(k)))
+rule pair_end : copy * id * id ; limits * limits * id * id ; id * pairing ; end.of = copy * copy * copy ; id * sw * sw * id ; limits * id * copy * id * id * id ; start.of * limits * copy * id * id * id ; id * id * sw[2, 0, 1] * id * id ; id * start.of * limits * copy * id * id ; id * id * id * id * sw * id ; id * id * id * limits * id * copy * id ; id * id * id * id * id * id * sw ; id * id * id * end.of * limits * id * limits ; id * id * id * id * end.of * nothing ; id * id * product.set * id ; when
+# with(limits(k),pairing(limits(k),a,b),second.of(limits(k),end.of(limits(k),a),end.of(limits(k),b))) = when(start.of(limits(k),a),start.of(limits(k),b),b,nothing(limits(k)))
+rule pairing_second : copy * copy * copy ; id * id * id * sw * id ; limits * copy * id * id * id * id ; id * sw * id * id * id * id ; id * copy * limits * id * id * id * id ; id * limits * copy * pairing * id * id ; id * id * id * sw * id * id ; id * id * limits * id * limits * id * id ; id * id * sw * sw * id ; id * id * id * end.of * end.of ; id * sw * id * id ; id * id * second.of ; with = copy * id * copy ; id * sw * id * id ; limits * id * copy * id * id ; id * id * id * sw * id ; start.of * limits * id * limits * id ; id * id * id * sw ; id * start.of * id * nothing ; when
+# with(limits(k),a,pairing(limits(k),b,d)) = pairing(limits(k),with(limits(k),a,b),with(limits(k),a,d))
+rule pair_after : copy * id * id * id ; id * sw * id * id ; limits * id * limits * id * id ; id * id * pairing ; with = copy * copy * id * id ; id * id * id * sw * id ; limits * copy * id * id * id * id ; id * id * sw * id * id * id ; id * limits * id * limits * id * id * id ; id * id * id * sw * id * id ; id * with * with ; pairing
+# pairing(limits(k),first.of(limits(k),start.of(limits(k),a),start.of(limits(k),b)),second.of(limits(k),start.of(limits(k),a),start.of(limits(k),b))) = product.set(limits(k),start.of(limits(k),a),start.of(limits(k),b))
+rule pair_halves : copy * copy * copy ; id * id * id * sw * id ; limits * copy * id * id * id * id ; id * limits * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * limits * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * start.of * limits * id * copy * id * id ; id * id * id * start.of * limits * copy * id * id ; id * id * id * id * id * id * sw * id ; id * first.of * id * limits * id * limits * id ; id * id * id * start.of * start.of ; id * id * second.of ; pairing = copy * id * id ; limits * copy * id * id ; id * id * sw * id ; id * limits * id * limits * id ; id * start.of * start.of ; product.set
+# start.of(limits(k),second.of(limits(k),start.of(limits(k),a),start.of(limits(k),b))) = product.set(limits(k),start.of(limits(k),a),start.of(limits(k),b))
+rule second_start : copy * id * id ; limits * copy * id * id ; id * limits * copy * id * id ; id * id * id * sw * id ; id * id * limits * id * limits * id ; id * id * start.of * start.of ; id * second.of ; start.of = copy * id * id ; limits * copy * id * id ; id * id * sw * id ; id * limits * id * limits * id ; id * start.of * start.of ; product.set
+# end.of(limits(k),first.of(limits(k),start.of(limits(k),a),start.of(limits(k),b))) = when(b,nothing(limits(k)),nothing(limits(k)),start.of(limits(k),a))
+rule first_end : copy * id * id ; limits * copy * id * id ; id * limits * copy * id * id ; id * id * id * sw * id ; id * id * limits * id * limits * id ; id * id * start.of * start.of ; id * first.of ; end.of = id * sw ; copy * id * id ; limits * copy * id * id ; id * id * sw * id ; nothing * limits * id * limits * id ; id * sw * id * id ; id * id * nothing * start.of ; sw * id * id ; when
+# end.of(limits(k),second.of(limits(k),start.of(limits(k),a),start.of(limits(k),b))) = when(a,nothing(limits(k)),nothing(limits(k)),start.of(limits(k),b))
+rule second_end : copy * id * id ; limits * copy * id * id ; id * limits * copy * id * id ; id * id * id * sw * id ; id * id * limits * id * limits * id ; id * id * start.of * start.of ; id * second.of ; end.of = copy * id * id ; limits * copy * id * id ; id * id * sw * id ; nothing * limits * id * limits * id ; id * sw * id * id ; id * id * nothing * start.of ; sw * id * id ; when
+# with(limits(k),equal.part(limits(k),a,b),a) = with(limits(k),equal.part(limits(k),a,b),b)
+rule part_equal : copy * copy * id ; id * id * id * sw ; limits * limits * id * id * id ; id * equal.part * id ; with = copy * id * copy ; limits * limits * id * id * id ; id * equal.part * id ; with
+# end.of(limits(k),equal.part(limits(k),a,b)) = when(start.of(limits(k),a),start.of(limits(k),b),when(end.of(limits(k),a),end.of(limits(k),b),start.of(limits(k),a),nothing(limits(k))),nothing(limits(k)))
+rule part_end : copy * id * id ; limits * limits * id * id ; id * equal.part ; end.of = copy * copy * copy ; id * sw * sw * id ; limits * id * copy * id * copy * id ; start.of * limits * copy * id * id * id * id ; id * id * sw[2, 0, 3, 1] * sw ; id * start.of * limits * id * copy * id * id ; id * id * id * id * id * sw * id ; id * id * end.of * limits * id * copy * id ; id * id * id * id * id * id * sw ; id * id * id * end.of * limits * id * copy ; id * id * id * id * start.of * limits * limits ; id * id * id * id * id * nothing * nothing ; id * id * when * id ; when
+# with(limits(k),through.part(limits(k),d,a,b),equal.part(limits(k),a,b)) = when(with(limits(k),d,a),with(limits(k),d,b),when(with(limits(k),d,a),nothing(limits(k)),nothing(limits(k)),d),nothing(limits(k)))
+rule part_lets : copy * id * copy * copy ; id * id * id * id * sw * id ; limits * copy * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id ; id * limits * id * id * limits * id * id * id ; id * id * id * id * sw * id * id ; id * through.part * equal.part ; with = copy * copy * copy * id ; id * id * id * sw * sw ; limits * copy * id * id * copy * id * id ; sw[2, 0, 3, 4, 1] * id * sw * id ; copy * with * limits * id * id * copy * id ; sw[1, 2, 0] * id * id * id * id * sw ; copy * id * limits * with * id * id * id ; id * sw * sw * id * id * id ; limits * id * copy * id * with * id ; id * id * id * sw * id * id ; nothing * id * limits * id * limits * id * id ; sw * sw * sw * id ; id * id * id * nothing * id * nothing * id ; id * sw[1, 3, 0, 2] * sw ; id * id * when * id ; when
+# through.part(limits(k),with(limits(k),d,equal.part(limits(k),a,b)),a,b) = with(limits(k),d,start.of(limits(k),equal.part(limits(k),a,b)))
+rule part_once : copy * id * copy * copy ; id * id * id * id * sw * id ; limits * copy * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * limits * id * limits * id * id * id * id ; id * id * id * equal.part * id * id ; id * with * id * id ; through.part = copy * id * id * id ; limits * copy * id * id * id ; id * id * sw * id * id ; id * limits * id * limits * id * id ; id * sw * id * id * id ; id * id * id * equal.part ; id * id * start.of ; with
+# with(backwards(k),a,b) = with(k,b,a)
+rule with_backwards : backwards * id * id ; with = id * sw ; with
+# start.of(backwards(k),a) = end.of(k,a)
+rule start_backwards : backwards * id ; start.of = end.of
+# end.of(backwards(k),a) = start.of(k,a)
+rule end_backwards : backwards * id ; end.of = start.of
+# nothing(backwards(k)) = nothing(k)
+rule nothing_backwards : backwards ; nothing = nothing
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.limits : limits ; copy = copy ; limits * limits
+rule drop.limits : limits ; del = del
+rule dup.backwards : backwards ; copy = copy ; backwards * backwards
+rule drop.backwards : backwards ; del = del
+rule dup.nothing : nothing ; copy = copy ; nothing * nothing
+rule drop.nothing : nothing ; del = del
+rule dup.one.of : one.of ; copy = copy ; one.of * one.of
+rule drop.one.of : one.of ; del = del
+rule dup.to.one : to.one ; copy = copy * copy ; sw[0, 2, 1, 3] ; to.one * to.one
+rule drop.to.one : to.one ; del = del * del
+rule dup.first.of : first.of ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; first.of * first.of
+rule drop.first.of : first.of ; del = del * del * del
+rule dup.second.of : second.of ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; second.of * second.of
+rule drop.second.of : second.of ; del = del * del * del
+rule dup.pairing : pairing ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; pairing * pairing
+rule drop.pairing : pairing ; del = del * del * del
+rule dup.equal.part : equal.part ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; equal.part * equal.part
+rule drop.equal.part : equal.part ; del = del * del * del
+rule dup.through.part : through.part ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; through.part * through.part
+rule drop.through.part : through.part ; del = del * del * del * del

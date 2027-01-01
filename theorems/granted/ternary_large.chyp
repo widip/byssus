@@ -1,20 +1,36 @@
-# Theorem: the ternary Goldbach conjecture for large numbers (Vinogradov without a bound, Helfgott from 10^27)
-# Says: every odd number from 10^27 on is the sum of three primes.
-# Here: the odd number is 2 m + 1, and "m is at least 5 * 10^26" is m + 1 = ladder_end + k for a k above 0. large_first(m), large_second(m) and large_third(m) name the primes: factor of each.
-# Source: H. A. Helfgott, The ternary Goldbach problem, arXiv 1501.05438, the end of the last chapter
-# Formal: Lean 4, TernaryGoldbach.ternary_goldbach_large_of_hypotheses, github.com/calr3/ternary-goldbach, from one computation as a hypothesis: PlattGRH, zeros of L-functions (arXiv 1305.3087)
+# Theorem: the ternary Goldbach conjecture for large numbers, given Platt's check (Vinogradov without a bound, Helfgott from 10^27)
+# Says: if the zeros of L-functions that Platt checked are on the line 1/2, every odd number from 10^27 on is the sum of three primes.
+# Here: suspect names one zero among those that granted/platt_check is about: one that is not on the line, if there is any, else any of them. So "suspect is on the line" says that all are, and that is the first condition.
+#   That it is on the line is not said here. The odd number is 2 m + 1, and "m is at least 5 * 10^26" is m + 1 = ladder_end + k for a k above 0. large_first(m), large_second(m) and large_third(m) name the primes: factor of each.
+# Source: H. A. Helfgott, The ternary Goldbach problem, arXiv 1501.05438, the end of the last chapter, and 9.6 for the use of the check
+# Formal: Lean 4, TernaryGoldbach.ternary_goldbach_large_of_hypotheses, github.com/calr3/ternary-goldbach, with the same condition, PlattGRH
 # Original: read
-# Checked: the last section of the book, where the count of ways is shown to be above 0 for odd N >= 10^27, and the Lean statement. The estimates that it puts together were not read, and Lean was not run here.
+# Checked: the last section of the book, where the count of ways is shown to be above 0 for odd N >= 10^27, section 9.6, and the Lean statement. The estimates that it puts together were not read, and Lean was not run
+#   here. Helfgott uses less of the check than there is: q up to 150,000 if odd and 300,000 if even.
 # Kind: proved
 import granted.prime_ladder
+import granted.platt_check
 
+gen suspect : 0 -> 1
+gen moduli_left : 0 -> 1
+gen heights_left : 0 -> 1
 gen large_first : 1 -> 1
 gen large_second : 1 -> 1
 gen large_third : 1 -> 1
-# when(plus(m, one), plus(ladder_end, k), plus(factor(large_first(m)), plus(factor(large_second(m)), factor(large_third(m)))), plus(product(two, m), one)) = plus(product(two, m), one)
-rule ternary_large : one * two * ladder_end * copy * one * id ; sw[3, 0, 1, 2] * sw[2, 1, 0] ; plus * id * plus * id * copy ; id * id * id * id * large_first * copy ; id * sw * sw * id * id ; id * id * id * factor * id * large_second * copy ; id * id * sw * sw[3, 0, 1, 2] ; id * id * id * product * id * factor * large_third ; id * id * id * plus * id * factor ; id * id * id * id * plus ; id * id * id * sw ; id * id * plus * id ; when = sw ; two * del * id * one ; product * id ; plus
+# plus(conductor(suspect), moduli_left) = plus(platt_moduli, one)
+rule suspect_conductor : suspect * moduli_left ; conductor * id ; plus = platt_moduli * one ; plus
+# plus(scaled_height(suspect), heights_left) = plus(platt_heights(conductor(suspect)), one)
+rule suspect_height : suspect * heights_left ; scaled_height * id ; plus = suspect * one ; conductor * id ; platt_heights * id ; plus
+# when(across(suspect), suspect, when(plus(m, one), plus(ladder_end, k), plus(factor(large_first(m)), plus(factor(large_second(m)), factor(large_third(m)))), plus(product(two, m), one)), plus(product(two, m), one)) = plus(product(two, m), one)
+rule ternary_large : suspect * suspect * one * one * two * ladder_end * copy * two * one * id ; id * id * sw[4, 0, 1, 2, 3] * sw[3, 1, 2, 0] ; across * id * plus * id * id * plus * id * id * copy ; id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * id * large_first * id * copy ; id * id * id * id * id * id * id * id * sw * id ; id * id * id * id * id * id * id * factor * large_second * id * copy ; id * id * id * id * id * id * sw * id * sw[1, 2, 0] ; id * id * id * id * id * id * id * id * factor * large_third * copy * id ; id * id * id * sw[2, 0, 1] * sw[4, 0, 2, 3, 1] * id * id ; id * id * id * id * id * product * id * id * factor * product * id ; id * id * id * id * sw * id * id * id * id * id ; id * id * id * id * plus * id * plus * plus ; id * id * id * id * id * plus * id ; id * id * id * id * sw * id ; id * id * when * id ; when = sw ; two * del * id * one ; product * id ; plus
 
 # ------------------------------------------------------------ values can be copied and erased
+rule dup.suspect : suspect ; copy = suspect * suspect
+rule drop.suspect : suspect ; del = id0
+rule dup.moduli_left : moduli_left ; copy = moduli_left * moduli_left
+rule drop.moduli_left : moduli_left ; del = id0
+rule dup.heights_left : heights_left ; copy = heights_left * heights_left
+rule drop.heights_left : heights_left ; del = id0
 rule dup.large_first : large_first ; copy = copy ; large_first * large_first
 rule drop.large_first : large_first ; del = del
 rule dup.large_second : large_second ; copy = copy ; large_second * large_second

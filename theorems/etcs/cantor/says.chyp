@@ -1,0 +1,103 @@
+import etcs.cantor.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.own.at : own.at ; copy = copy * copy ; sw[0, 2, 1, 3] ; own.at * own.at
+rule drop.own.at : own.at ; del = del * del
+rule dup.row.at : row.at ; copy = copy * copy ; sw[0, 2, 1, 3] ; row.at * row.at
+rule drop.row.at : row.at ; del = del * del
+rule dup.bent.by : bent.by ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; bent.by * bent.by
+rule drop.bent.by : bent.by ; del = del * del * del
+rule dup.truth.at : truth.at ; copy = copy ; truth.at * truth.at
+rule drop.truth.at : truth.at ; del = del
+
+# when(row.at(follow(one.set, a), g), bent.by(to.set(follow(one.set, a)), g, h), follow(own.at(follow(one.set, a), g), h), own.at(follow(one.set, a), g)) = own.at(follow(one.set, a), g)
+rule fixed_in_sets : one.set * one.set * one.set * copy * one.set * copy * copy ; id * id * sw * sw[2, 0, 1] * id * id * id ; id * follow * id * id * copy * id * copy * id * id ; id * sw[3, 0, 2, 1] * sw[2, 1, 0] * sw * id ; follow * row.at * id * id * id * copy * id * copy * id ; id * id * sw * sw[1, 3, 4, 0, 2] * sw ; to.set * id * id * follow * id * id * follow * id * id ; sw * id * sw * id * sw * id ; id * bent.by * own.at * id * own.at ; id * id * follow * id ; when
+  = id * sw ; one.set * id * del * id ; follow * id ; own.at
+
+# own.at(a, g) = follow(couple(a, a), g)
+rule own_at_plain : own.at
+  = copy * id ; couple * id ; follow
+
+# follow(one.set, says.yes) = says.yes
+rule one_yes : one.set * says.yes ; follow
+  = says.yes
+
+# follow(one.set, says.no) = says.no
+rule one_no : one.set * says.no ; follow
+  = says.no
+
+# when(follow(left.part(a, one.set, one.set), says.yes), truth.at(a), truth.at(a), follow(right.part(a, one.set, one.set), says.no)) = truth.at(a)
+rule truth_split : one.set * one.set * says.yes * copy * one.set * one.set * says.no ; sw[3, 0, 1, 2] * sw[1, 2, 0] * id ; left.part * id * id * id * copy * id ; id * id * sw[2, 0, 1] * sw ; follow * truth.at * id * id * id * copy ; id * id * sw[4, 0, 1, 2, 3] ; id * id * right.part * id * truth.at ; id * id * follow * id ; id * id * sw ; when
+  = truth.at
+
+# to.one.set(from.set(truth.at(a))) = when(one.set, from.set(follow(a, two.set)), one.set, nowhere)
+rule truth_to_one : truth.at ; from.set ; to.one.set
+  = one.set * id * two.set * one.set * nowhere ; id * follow * id * id ; id * from.set * id * id ; when
+
+# follow(to.one.set(from.set(truth.at(a))), says.yes) = when(one.set, from.set(follow(a, two.set)), says.yes, nowhere)
+rule truth_at_yes : truth.at * says.yes ; from.set * id ; to.one.set * id ; follow
+  = one.set * id * two.set * says.yes * nowhere ; id * follow * id * id ; id * from.set * id * id ; when
+
+# follow(to.one.set(from.set(truth.at(a))), says.no) = when(one.set, from.set(follow(a, two.set)), says.no, nowhere)
+rule truth_at_no : truth.at * says.no ; from.set * id ; to.one.set * id ; follow
+  = one.set * id * two.set * says.no * nowhere ; id * follow * id * id ; id * from.set * id * id ; when
+
+# when(a, b, follow(to.one.set(from.set(a)), says.yes), follow(to.one.set(from.set(b)), says.yes)) = follow(to.one.set(from.set(b)), says.yes)
+rule yes_moves : copy * says.yes * copy * says.yes ; id * from.set * id * id * from.set * id ; id * id * sw * id * id ; id * to.one.set * id * id * to.one.set * id ; id * sw * id * id * id ; id * id * follow * follow ; when
+  = del * from.set * says.yes ; to.one.set * id ; follow
+
+# when(a, b, follow(to.one.set(from.set(a)), says.no), follow(to.one.set(from.set(b)), says.no)) = follow(to.one.set(from.set(b)), says.no)
+rule no_moves : copy * says.no * copy * says.no ; id * from.set * id * id * from.set * id ; id * id * sw * id * id ; id * to.one.set * id * id * to.one.set * id ; id * sw * id * id * id ; id * id * follow * follow ; when
+  = del * from.set * says.no ; to.one.set * id ; follow
+
+# when(follow(a, says.yes), b, when(follow(a, says.yes), b, follow(to.one.set(from.set(follow(a, says.yes))), says.yes), follow(to.one.set(from.set(b)), says.yes)), d) = when(follow(a, says.yes), b, follow(to.one.set(from.set(b)), says.yes), d)
+rule yes_branch_in : says.yes * says.yes * copy * says.yes * says.yes * says.yes * copy * id ; sw[2, 0, 1] * sw * id * id * id * id * id ; follow * id * id * copy * id * id * id * copy * id ; id * sw[2, 0, 3, 1] * id * sw * id * id * id ; id * follow * follow * id * id * id * id * from.set * id ; id * id * id * sw * sw * id * id ; id * id * from.set * id * id * id * id * to.one.set * id ; id * id * sw * id * id * sw * id ; id * id * id * to.one.set * id * id * follow * id ; id * id * id * follow * id * id * id ; id * sw * sw * id * id ; id * id * when * id ; when
+  = id * says.yes * says.yes * copy * id ; id * id * sw * id * id ; follow * id * id * from.set * id ; id * id * id * to.one.set * id ; id * id * sw * id ; id * id * follow * id ; when
+
+# when(follow(a, says.yes), b, when(follow(a, says.yes), b, follow(to.one.set(from.set(follow(a, says.yes))), says.yes), follow(to.one.set(from.set(b)), says.yes)), d) = when(follow(a, says.yes), b, b, d)
+rule yes_branch_out : says.yes * says.yes * copy * says.yes * says.yes * says.yes * copy * id ; sw[2, 0, 1] * sw * id * id * id * id * id ; follow * id * id * copy * id * id * id * copy * id ; id * sw[2, 0, 3, 1] * id * sw * id * id * id ; id * follow * follow * id * id * id * id * from.set * id ; id * id * id * sw * sw * id * id ; id * id * from.set * id * id * id * id * to.one.set * id ; id * id * sw * id * id * sw * id ; id * id * id * to.one.set * id * id * follow * id ; id * id * id * follow * id * id * id ; id * sw * sw * id * id ; id * id * when * id ; when
+  = id * says.yes * copy * id ; follow * id * id * id ; when
+
+# when(follow(a, says.yes), b, b, d) = when(follow(a, says.yes), b, follow(to.one.set(from.set(b)), says.yes), d)
+rule yes_branch : id * says.yes * copy * id ; follow * id * id * id ; when
+  = id * says.yes * says.yes * copy * id ; id * id * sw * id * id ; follow * id * id * from.set * id ; id * id * id * to.one.set * id ; id * id * sw * id ; id * id * follow * id ; when
+
+# when(a, b, d, follow(to.one.set(from.set(when(a, b, b, follow(g, says.no)))), says.no)) = when(a, b, d, follow(g, says.no))
+rule no_branch : id * id * sw ; says.no * copy * copy * says.no * id * id ; sw * sw * id * sw * id ; id * id * id * id * copy * follow * id ; id * id * id * when * id ; id * id * id * from.set * id ; id * sw * id * id ; id * id * id * to.one.set * id ; id * id * sw * id ; id * id * follow * id ; id * id * sw ; when
+  = id * id * id * says.no * id ; id * id * id * sw ; id * id * id * follow ; when
+
+# when(follow(left.part(a, one.set, one.set), says.yes), truth.at(a), when(one.set, from.set(follow(a, two.set)), says.yes, nowhere), when(one.set, from.set(follow(a, two.set)), says.no, nowhere)) = truth.at(a)
+rule truth_cases : one.set * one.set * says.yes * one.set * says.yes * copy * two.set * nowhere * one.set * says.no * two.set * nowhere ; sw[5, 0, 1, 2, 3, 4] * sw[1, 2, 3, 4, 0] * id * id ; left.part * id * id * id * id * id * id * id * copy * id * id ; id * id * id * id * id * id * id * sw[2, 0, 1] * id * id ; follow * id * id * id * id * id * copy * id * truth.at * id * id ; id * id * id * sw[3, 0, 1, 2] * sw[2, 1, 0] * id * id ; id * id * id * follow * id * id * id * id * follow * id ; id * id * id * from.set * id * id * id * id * from.set * id ; id * id * sw * id * sw * sw * id ; id * when * id * when ; id * sw * id ; when
+  = truth.at
+
+# when(one.set, from.set(follow(a, two.set)), when(follow(left.part(a, one.set, one.set), says.yes), truth.at(a), says.yes, says.no), nowhere) = truth.at(a)
+rule truth_form : one.set * two.set * one.set * copy * one.set * says.yes * says.yes * says.no * nowhere ; id * sw[2, 0, 1] * sw[1, 2, 3, 0] * id * id ; id * follow * id * id * id * id * copy * id * id ; id * id * sw[4, 0, 1, 2, 3] * sw * id ; id * from.set * left.part * id * id * id * truth.at * id ; id * id * id * id * id * sw * id ; id * id * follow * id * id * id * id ; id * id * id * sw * id * id ; id * id * when * id ; when
+  = truth.at
+
+# when(follow(truth.at(a), other.one), truth.at(a), when(truth.at(a), nowhere, g, h), g) = g
+rule no_fixed : other.one * nowhere * copy * copy * id ; id * sw * id * id * sw ; id * truth.at * id * copy * id * id * id ; sw * sw * id * id * id * id ; follow * truth.at * id * truth.at * id * id * id ; id * id * sw * id * id * id ; id * id * when * id ; when
+  = del * id * del
+
+# when(a, b, when(when(a, b, v, d), d, e, g), g) = when(a, b, when(v, d, e, g), g)
+rule fixed_then : copy * copy * id * copy * id * copy ; id * sw * id * id * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = id * id * id * id * id * copy ; id * id * when * id ; when
+
+# truth.at(own.at(follow(one.set, a), g)) = own.at(follow(one.set, a), follow(g, two.set))
+rule own_truth : one.set * id * id ; follow * id ; own.at ; truth.at
+  = one.set * id * two.set * id ; id * id * sw ; follow * follow ; own.at
+
+# when(row.at(follow(one.set, a), follow(g, two.set)), bent.by(to.set(follow(one.set, a)), follow(g, two.set), other.one), follow(own.at(follow(one.set, a), follow(g, two.set)), other.one), own.at(follow(one.set, a), follow(g, two.set))) = own.at(follow(one.set, a), follow(g, two.set))
+rule cantor_fixed : one.set * one.set * other.one * two.set * copy * one.set * two.set * two.set * other.one * one.set * copy * two.set ; id * sw[3, 0, 1, 10, 2, 5, 6, 7, 4, 8, 9] * id * id ; follow * id * id * follow * id * id * id * copy * id * id * copy * id ; id * sw[2, 1, 0] * sw[3, 0, 7, 1, 2, 5, 4, 6] * id * id ; row.at * id * follow * id * follow * id * id * copy * id * copy * id ; id * sw * sw * sw[2, 5, 0, 1, 4, 3] * id * id ; id * to.set * id * id * follow * follow * id * follow * follow ; id * id * sw * id * id * id * id * id ; id * bent.by * own.at * id * own.at ; id * id * follow * id ; when
+  = one.set * id * two.set * id ; id * id * sw ; follow * follow ; own.at
+
+# when(follow(own.at(follow(one.set, a), follow(g, two.set)), other.one), own.at(follow(one.set, a), follow(g, two.set)), when(own.at(follow(one.set, a), follow(g, two.set)), nowhere, g, h), g) = g
+rule cantor_no_fixed : other.one * one.set * one.set * two.set * copy * two.set * one.set * two.set * copy * nowhere * id ; id * id * sw[2, 0, 7, 1, 4, 5, 3, 6] * sw * id ; id * follow * id * follow * id * id * copy * id * id * copy * id ; id * id * sw * sw[2, 6, 0, 1, 3, 4, 5] * id * id ; id * own.at * follow * follow * follow * id * id * copy * id ; sw * id * id * id * sw[2, 0, 1] * id * id ; follow * own.at * id * follow * id * copy * id ; id * id * id * id * id * id * sw ; id * id * own.at * id * id * id * id ; id * id * when * id ; when
+  = del * id * del
+
+# when(row.at(follow(one.set, a), follow(g, two.set)), bent.by(to.set(follow(one.set, a)), follow(g, two.set), other.one), when(when(row.at(follow(one.set, a), follow(g, two.set)), bent.by(to.set(follow(one.set, a)), follow(g, two.set), other.one), follow(own.at(follow(one.set, a), follow(g, two.set)), other.one), own.at(follow(one.set, a), follow(g, two.set))), own.at(follow(one.set, a), follow(g, two.set)), when(own.at(follow(one.set, a), follow(g, two.set)), nowhere, g, h), g), g) = g
+rule cantor_then : other.one * one.set * one.set * other.one * two.set * one.set * one.set * two.set * copy * two.set * two.set * one.set * two.set * other.one * one.set * copy * one.set * two.set * two.set * one.set * two.set * nowhere * id ; id * id * id * sw[5, 0, 13, 1, 2, 3, 4, 7, 8, 9, 10, 11, 6, 12] * sw[1, 2, 0] * id * id * id * id * id ; id * id * follow * id * follow * id * id * id * id * id * id * id * id * copy * id * id * id * copy * id * id * id * id * id ; id * sw[1, 3, 2, 0] * sw[8, 1, 0, 13, 2, 3, 4, 5, 6, 7, 10, 9, 11, 12] * id * id * id * id * id * id ; id * row.at * id * follow * id * id * follow * id * id * id * id * id * id * copy * id * id * copy * id * id * id * id * id ; id * id * sw * sw[2, 0, 1] * sw[6, 10, 0, 2, 1, 3, 4, 5, 8, 9, 7] * sw * id * id * id * id ; id * id * to.set * id * id * id * follow * follow * id * id * id * id * id * id * id * copy * id * copy * id * id * id * id ; sw[1, 2, 4, 0, 3] * sw[1, 2, 0] * sw[7, 0, 10, 1, 3, 2, 4, 5, 6, 9, 8] * sw * id * id * id ; id * bent.by * id * row.at * follow * id * follow * id * id * id * id * id * id * copy * id * copy * id * id * id ; id * id * sw * id * sw[1, 2, 0] * sw[5, 1, 8, 0, 2, 3, 4, 7, 6] * sw * id * id ; id * id * id * id * to.set * id * id * follow * id * follow * id * id * id * id * copy * id * copy * id * id ; id * id * id * sw[1, 2, 0] * id * id * sw * sw[4, 0, 7, 1, 2, 3, 5, 6] * id * id * id ; id * id * id * bent.by * id * own.at * follow * id * follow * id * id * copy * id * copy * id * id ; id * id * id * id * sw * id * sw * sw[2, 5, 0, 1, 3, 4] * sw * id ; id * id * id * id * follow * own.at * follow * follow * follow * id * id * copy * id ; id * id * id * id * id * id * id * id * id * sw[2, 0, 1] * id * id ; id * id * when * own.at * id * follow * id * copy * id ; id * id * id * id * id * id * id * id * sw ; id * id * id * id * own.at * id * id * id * copy ; id * id * id * id * when * id * id ; id * id * when * id ; when
+  = del * id * del
+
+# when(row.at(follow(one.set, a), follow(g, two.set)), bent.by(to.set(follow(one.set, a)), follow(g, two.set), other.one), when(own.at(follow(one.set, a), follow(g, two.set)), nowhere, g, h), g) = g
+rule cantor : one.set * one.set * two.set * copy * other.one * two.set * one.set * two.set * copy * nowhere * id ; id * sw[2, 0, 8, 1, 4, 5, 6, 3, 7] * sw * id ; follow * id * follow * id * id * id * copy * id * id * copy * id ; id * sw * sw[3, 0, 7, 1, 2, 4, 5, 6] * id * id ; row.at * follow * id * follow * follow * id * id * copy * id ; id * id * id * id * id * sw[2, 0, 1] * id * id ; id * to.set * id * id * id * follow * id * copy * id ; id * id * sw * id * id * id * id * sw ; id * bent.by * own.at * id * id * id * id ; id * id * when * id ; when
+  = del * id * del

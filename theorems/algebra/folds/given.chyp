@@ -8,24 +8,17 @@
 #
 # follows(K, H, F, I) says that the sequence H does at I what a fold does: its next value is with(K, at(H, I), at(F, I)). Induction is an equation here (only_fold):
 # stray(K, H, F) is a place where H does not follow, if there is one. So a sequence that follows there is the fold. No operation needs an inverse, as the induction for sums in algebra/sums does.
-import core.functions.given
+import core.recursion.given
 import core.maps.given
 
-gen fold : 4 -> 1
-gen none : 0 -> 1
-gen next : 1 -> 1
-gen stray : 3 -> 1
-gen folds : 3 -> 1
+gen folding : 2 -> 1
+gen stepping : 0 -> 1
 gen later : 1 -> 1
-gen plus : 2 -> 1
 gen past : 2 -> 1
 gen back : 2 -> 1
 gen backs : 3 -> 1
-gen some_sequences : 0 -> 1
 
 # ------------------------------------------------------------ definitions
-# at(x, y) = value.at(some_sequences, x, y)
-def at = some_sequences * id * id ; value.at
 # flat(x) = constant(some_sequences, x)
 def flat = some_sequences * id ; constant
 # yes = holds
@@ -34,26 +27,26 @@ def yes = holds
 def same = alike
 # pick(x, y, z) = choice(x, y, z)
 def pick = choice
-# follows(x, y, z, w) = same(at(y, next(w)), with(x, at(y, w), at(z, w)))
-def follows = id * copy * id * copy ; sw * sw[2, 0, 1] * id ; id * id * next * id * id * copy ; id * sw * id * sw * id ; at * id * at * at ; id * with ; same
+# fold(x, y, z, w) = loop(folding(x, z), y, w)
+def fold = id * sw * id ; folding * id * id ; loop
+# folds(x, y, z) = loops(folding(x, z), y)
+def folds = id * sw ; folding * id ; loops
+# follows(x, y, z, w) = goes(folding(x, z), y, w)
+def follows = id * sw * id ; folding * id * id ; goes
+# stray(x, y, z) = breaks(folding(x, z), y)
+def stray = id * sw ; folding * id ; breaks
+# plus(x, y) = loop(stepping, x, y)
+def plus = stepping * id * id ; loop
 
 # ------------------------------------------------------------ axioms
-# fold(x, y, z, none) = y
-rule fold_none : id * id * none * id ; id * id * sw ; fold = del * id * del
-# fold(x, y, z, next(w)) = with(x, fold(x, y, z, w), at(z, w))
-rule fold_next : id * id * id * next ; fold = copy * id * copy * copy ; id * id * id * id * sw * id ; id * fold * at ; with
-# pick(follows(x, y, z, stray(x, y, z)), folds(x, at(y, none), z), y) = y
-rule only_fold : copy * none * copy * copy ; id * sw[2, 4, 0, 1, 3] * id ; id * id * id * copy * id * copy * copy ; id * id * id * id * sw[2, 4, 0, 1, 3] * id ; id * id * id * stray * id * id * copy * id ; id * id * id * id * id * sw * sw ; follows * id * at * id * id ; id * folds * id ; pick = del * id * del
-# at(folds(x, y, z), w) = fold(x, y, z, w)
-rule at_folds : folds * id ; at = fold
+# does(folding(x, y), z, w) = with(x, z, at(y, w))
+rule does_folding : folding * id * id ; does = id * sw * id ; id * id * at ; with
+# does(stepping, x, y) = next(x)
+rule does_stepping : stepping * id * id ; does = next * del
 # at(later(x), y) = at(x, next(y))
 rule at_later : later * id ; at = id * next ; at
 # at(with(flat(x), y, z), w) = with(x, at(y, w), at(z, w)). Not for any operation x: to do one sequence after another is one too, and there it is false.
 rule at_with : flat * id * id * id ; with * id ; at = id * id * id * copy ; id * id * sw * id ; id * at * at ; with
-# plus(x, none) = x
-rule plus_none : id * none ; plus = id
-# plus(x, next(y)) = next(plus(x, y))
-rule plus_next : id * next ; plus = plus ; next
 # at(past(x, y), z) = at(x, plus(y, z))
 rule at_past : past * id ; at = id * plus ; at
 # at(send(flat(x), y), z) = send(x, at(y, z)). Not for any map x: to take the value at a place is a map too, and there it is false.
@@ -66,25 +59,15 @@ rule back_later : id * next ; back ; later = back
 rule at_backs : backs * id ; at = id * id * id * copy ; id * id * back * id ; fold
 
 # ------------------------------------------------------------ values can be copied and erased
-rule dup.fold : fold ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; fold * fold
-rule drop.fold : fold ; del = del * del * del * del
-rule dup.none : none ; copy = none * none
-rule drop.none : none ; del = id0
-rule dup.next : next ; copy = copy ; next * next
-rule drop.next : next ; del = del
-rule dup.stray : stray ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; stray * stray
-rule drop.stray : stray ; del = del * del * del
-rule dup.folds : folds ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; folds * folds
-rule drop.folds : folds ; del = del * del * del
 rule dup.later : later ; copy = copy ; later * later
 rule drop.later : later ; del = del
-rule dup.plus : plus ; copy = copy * copy ; sw[0, 2, 1, 3] ; plus * plus
-rule drop.plus : plus ; del = del * del
 rule dup.past : past ; copy = copy * copy ; sw[0, 2, 1, 3] ; past * past
 rule drop.past : past ; del = del * del
 rule dup.back : back ; copy = copy * copy ; sw[0, 2, 1, 3] ; back * back
 rule drop.back : back ; del = del * del
 rule dup.backs : backs ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; backs * backs
 rule drop.backs : backs ; del = del * del * del
-rule dup.some_sequences : some_sequences ; copy = some_sequences * some_sequences
-rule drop.some_sequences : some_sequences ; del = id0
+rule dup.folding : folding ; copy = copy * copy ; sw[0, 2, 1, 3] ; folding * folding
+rule drop.folding : folding ; del = del * del
+rule dup.stepping : stepping ; copy = stepping * stepping
+rule drop.stepping : stepping ; del = id0

@@ -25,7 +25,7 @@ def rules(*modules):
 
 def stated(module):
     with open(os.path.join(HERE, *module.split('.')) + '.chyp') as f:
-        return [n for n in re.findall(r'^rule ([\w.]+)', f.read(), re.M) if not n.startswith(('dup.', 'drop.'))]
+        return [n for n in re.findall(r'^rule ([\w.]+)', f.read(), re.M) if not n.startswith(('dup.', 'drop.', 'copy_', 'del_'))]
 
 
 def value(g, given, box, known):
@@ -145,11 +145,13 @@ BOX = {'work': work, 'run': lambda p, x: work(p, x)[0], 'size': size, 'add': lam
 
 # ------------------------------------------------------------ the count, and what quick means
 PACKS = [(p, k) for p in PROGRAMS for k in BOUNDS]
-MODULES = ['complexity.steps.given', 'complexity.steps.says', 'complexity.polynomials.given', 'complexity.quick.given']
+MODULES = ['core.programs.given', 'core.programs.says', 'complexity.steps.given', 'complexity.steps.says', 'complexity.polynomials.given', 'complexity.quick.given']
 KINDS = {'p': lambda r: r.choice(PROGRAMS), 'x': lambda r: r.choice(WORLD), 'k': lambda r: r.choice(BOUNDS), 'n': lambda r: r.randrange(40), 'm': lambda r: r.choice(PACKS), 'v': lambda r: r.choice(PROGRAMS + WORLD)}
 ASKED = {'work_run': 'px', 'size_cons': 'xx', 'run_text.add': 'x', 'run_text.mul': 'x', 'work_then': 'ppx', 'work_both': 'ppx', 'work_always': 'vx', 'work_same': 'x', 'work_fst': 'x', 'work_snd': 'x', 'work_equal': 'x',
          'work_add': 'x', 'work_mul': 'x', 'work_of_run': 'v', 'timed_run': 'px', 'timed_del': 'px', 'time_then': 'ppx', 'time_mul': 'x', 'at_one': 'n', 'at_sum': 'kkn', 'at_after': 'kkn', 'at_add': 'knn',
-         'within_add': 'nn', 'in_time_is': 'pxn', 'quick_ends': 'mx', 'quick_in_time': 'mx', 'quick_pack': 'pk'}
+         'within_add': 'nn', 'in_time_is': 'pxn', 'quick_ends': 'mx', 'quick_in_time': 'mx', 'quick_pack': 'pk',
+         'fst_cons': 'xx', 'snd_cons': 'xx', 'run_text.then': 'ppx', 'run_text.both': 'ppx', 'run_text.always': 'vx', 'run_text.same': 'x', 'run_text.fst': 'x', 'run_text.snd': 'x', 'run_text.run': 'v',
+         'run_fst.of': 'px', 'run_snd.of': 'px', 'run_run.of': 'ppx', 'run_text.with': 'xpx'}
 PAIRS_ONLY = {'work_add', 'work_mul', 'run_text.add', 'run_text.mul', 'time_mul'}          # the pure boxes add and mul are for numbers
 
 
@@ -167,7 +169,7 @@ def tried(name, rule, known, box=BOX, times=400):
 
 @pytest.mark.parametrize('module', MODULES)
 def test_rules_about_steps(module):
-    known = rules('complexity.quick.given', 'complexity.steps.says')
+    known = rules('complexity.quick.given', 'complexity.steps.says', 'core.programs.says')
     names = stated(module)
     assert names and set(names) <= set(ASKED)
     assert [n for n in names if not tried(n, known[n], known)] == []

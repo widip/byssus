@@ -1,0 +1,73 @@
+import numbers.digits.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.base : base ; copy = copy * copy ; sw[0, 2, 1, 3] ; base * base
+rule drop.base : base ; del = del * del
+
+# when(when(p, q, n_1, n_0), n_1, x, y) = when(p, q, x, y)
+rule truth : id * id * n_1 * n_0 * n_1 * id * id ; when * id * id * id ; when
+  = when
+
+# mod(add(mul(base(d, j), x), y), d) = mod(add(x, y), d)
+rule digit_sum_step : copy * id * id * id ; id * sw[1, 2, 0] * id ; base * id * id * id ; id * id * sw ; mul * id * id ; add * id ; mod
+  = sw[1, 2, 3, 0] ; del * add * id ; mod
+
+# mod(add(mul(sub(mul(d, j), n_1), x), y), d) = mod(sub(y, x), d)
+rule turns_step : sw * id * id ; id * n_1 * copy * id * id ; sw[2, 0, 1] * sw * id ; mul * id * id * id * id ; id * id * id * sw ; sub * id * id * id ; mul * id * id ; add * id ; mod
+  = sw[1, 3, 2, 0] ; del * sub * id ; mod
+
+# mod(add(x, y), d) = mod(add(mod(x, d), y), d)
+rule rest_add : add * id ; mod
+  = id * id * copy ; id * sw * id ; mod * id * id ; add * id ; mod
+
+# at(same_rest(d, j, l), one) = n_1
+rule same_first : same_rest * one ; at
+  = n_1 * del * del * del
+
+# mod(number_of(base(d, j), l, plus(k, one)), d) = mod(add(mod(number_of(base(d, j), l, k), d), digit(l, plus(k, one))), d)
+rule number_rest : sw * id * id ; id * copy * id * one * id ; sw * sw[1, 3, 2, 0] ; base * id * plus * id ; number_of * id ; mod
+  = copy * id * copy * one * copy ; id * sw[1, 2, 5, 0, 3, 6, 4] ; base * id * id * copy * id * plus ; id * id * id * id * sw[1, 2, 0] ; number_of * id * digit * id ; mod * id * id ; add * id ; mod
+
+# mod(digit_sum(l, plus(k, one)), d) = mod(add(mod(digit_sum(l, k), d), digit(l, plus(k, one))), d)
+rule sum_rest : id * id * one * id ; id * plus * id ; digit_sum * id ; mod
+  = copy * copy * one * copy ; id * sw * sw[2, 0, 1] * id ; digit_sum * id * id * plus * id ; id * sw * id * id ; mod * digit * id ; add * id ; mod
+
+# when(p, q, mod(add(p, y), d), v) = when(p, q, mod(add(q, y), d), v)
+rule rest_use : copy * id * id * id * id ; id * sw * id * id * id ; id * id * add * id * id ; id * id * mod * id ; when
+  = id * copy * id * id * id ; id * id * add * id * id ; id * id * mod * id ; when
+
+# when(p, q, when(mod(add(p, y), d), t, z, w), v) = when(p, q, when(mod(add(q, y), d), t, z, w), v)
+rule carried_ask : copy * id * id * id * id * id * id * id ; id * sw * id * id * id * id * id * id ; id * id * add * id * id * id * id * id ; id * id * mod * id * id * id * id ; id * id * when * id ; when
+  = id * copy * id * id * id * id * id * id ; id * id * add * id * id * id * id * id ; id * id * mod * id * id * id * id ; id * id * when * id ; when
+
+# when(p, q, when(mod(add(p, y), d), mod(add(q, y), d), z, w), z) = z
+rule carried : copy * copy * copy * copy * copy * id ; id * sw * sw[1, 3, 0, 2] * id * id * sw ; id * id * add * id * add * id * id * id * id ; id * id * mod * mod * id * id * id ; id * id * when * id ; when
+  = del * del * del * del * id * del
+
+# at(same_rest(d, j, l), plus(k, one)) = when(mod(add(mod(number_of(base(d, j), l, k), d), digit(l, plus(k, one))), d), mod(add(mod(digit_sum(l, k), d), digit(l, plus(k, one))), d), n_1, n_0)
+rule same_open : same_rest * one * id ; id * sw ; id * plus ; at
+  = sw * id * id ; n_1 * id * n_0 * copy * one * one * copy * copy ; id * sw[2, 0, 6, 1, 4, 8, 3, 5, 7] * id ; id * base * id * id * id * id * copy * id * copy * copy ; id * id * id * sw[2, 3, 0, 8, 1, 6, 4, 5, 7] * id ; id * number_of * id * id * plus * id * copy * id * copy * copy ; sw[1, 2, 0] * sw[2, 1, 0] * id * sw[2, 4, 0, 5, 1, 3] ; mod * id * digit * id * id * digit_sum * copy * plus * id ; id * sw * sw * id * id * sw[2, 1, 0] ; add * id * id * id * mod * digit * id ; id * sw * sw[1, 2, 0] * id ; mod * id * add * id * id ; id * id * id * sw ; id * id * mod * id ; id * sw * id ; when
+
+# when(at(same_rest(d, j, l), k), n_1, at(same_rest(d, j, l), plus(k, one)), n_1) = n_1
+rule same_next : n_1 * copy * copy * copy * one * n_1 * copy ; id * id * sw[1, 3, 7, 0, 2, 4, 8, 5, 6] ; id * same_rest * id * same_rest * plus * id ; id * at * at * id ; sw * id * id ; when
+  = n_1 * del * del * del * del
+
+# at(same_rest(d, j, l), last(same_rest(d, j, l), n_1)) = n_1
+rule same_last : copy * copy * copy * n_1 ; id * sw[1, 3, 0, 2] * id * id ; same_rest * same_rest * id ; id * last ; at
+  = n_1 * del * del * del
+
+# at(same_rest(d, j, l), plus(last(same_rest(d, j, l), n_1), one)) = n_1
+rule same_after : copy * n_1 * copy * copy * one ; id * sw[2, 4, 1, 0, 3] * id * id ; same_rest * id * same_rest * id ; id * sw * id ; id * last * id ; id * plus ; at
+  = n_1 * del * del * del
+
+# at(same_rest(d, j, l), k) = n_1
+rule same_all : same_rest * id ; at
+  = n_1 * del * del * del * del
+
+# when(when(p, q, n_1, n_0), n_1, q, p) = p
+rule equal_if : n_1 * n_0 * copy * n_1 * copy ; sw[2, 5, 0, 1, 4, 6, 3] ; when * id * id * id ; when
+  = id * del
+
+# mod(number_of(base(d, j), l, k), d) = mod(digit_sum(l, k), d)
+rule digit_sum_rule : copy * id * id * id ; id * sw[1, 2, 0] * id ; base * id * id * id ; id * id * sw ; number_of * id ; mod
+  = sw[1, 2, 3, 0] ; del * digit_sum * id ; mod

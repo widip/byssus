@@ -1,0 +1,112 @@
+# The law on which the polynomial time of computer/time rests, for programs that are lists of clauses: a trace of "P and then Q" takes at most s + C(s), where s is the time of its two parts together, and C is a
+# polynomial, one for each P and Q.
+#
+# A trace of P on x is an answer: the thing (P . (x . y)), where y is an answer of P for x. Its time is the size of y and the count of the quickest derivation of it (computer/counts). So nobody can take a slow way
+# and call it the time. What is proved holds for every w, trace or not: if w is no trace, its time is 1, as computer/time says.
+#
+# The boxes here are functions of mathematics. Nobody has to have a program for them.
+import computer.composition.given
+import granted.least_number
+import granted.limited_difference
+import granted.by_cases
+
+# ------------------------------------------------------------ the two parts of a pair, and any value if it isn't one
+gen left : 1 -> 1
+rule left_pair : pair ; left = id * stop
+rule left_one : left ; split = split ; left * left
+rule left_some : left ; stop = stop
+gen right : 1 -> 1
+rule right_pair : pair ; right = stop * id
+rule right_one : right ; split = split ; right * right
+rule right_some : right ; stop = stop
+# if(b, x, y) is x if b is yes, and y if b is no
+gen if : 3 -> 1
+rule if_yes : yes * id * id ; if = id * stop
+rule if_no : no * id * id ; if = stop * id
+rule if_one : if ; split = split * split * split ; sw[0, 2, 4, 1, 3, 5] ; if * if
+rule if_some : if ; stop = stop * stop * stop
+
+# ------------------------------------------------------------ the time of an answer
+# counts(P, G) is the name of the set of the n with "G follows from P within n"
+gen counts : 2 -> 1
+rule counts_are : counts * id ; counted = prove.n
+rule counts_one : counts ; split = split * split ; id * sw * id ; counts * counts
+rule counts_some : counts ; stop = stop * stop
+# the count of the quickest derivation
+def time = counts ; least
+# a size is a number, and no size is less than 1. size.more is by how much it is more
+gen size.more : 1 -> 1
+rule size.more_one : size.more ; split = split ; size.more * size.more
+rule size.more_some : size.more ; stop = stop
+def size = size.more ; tick
+rule size_nil : nil ; size = n_1
+# the number 0
+gen no.time : 0 -> 1
+rule no.time_none : n_1 * no.time ; add = n_1
+rule no.time_one : no.time ; split = no.time * no.time
+rule no.time_some : no.time ; stop = id0
+
+# ------------------------------------------------------------ traces
+# trace(P, x) gives all traces of P on x: (P . (x . y)) for any answer y
+def trace = id * id * any ; split * split * split ; sw[0, 2, 4, 1, 3, 5] ; (id * (go * pair ; pair) ; prove) * (id * pair ; pair)
+# is.trace(P, x, w): w is one of them
+def is.trace = trace * id ; unbend
+gen r.trace : 0 -> 1
+rule r.trace_one : r.trace ; split = r.trace * r.trace
+rule r.trace_some : r.trace ; stop = id0
+rule trace_is : r.trace * id ; in.set = (split ; id * split) ; (left * (right ; left) * (right ; right) ; is.trace)
+# traced(P, x, w) is yes if w is a trace of P on x, and no if not
+def traced = (r.trace * (id * pair ; pair) ; test)
+
+# ------------------------------------------------------------ what computer/time asks of a trace
+# the answer, and nil if w isn't a trace
+def got = id * id * split ; (traced * (right ; right) * nil ; if)
+# the count of its quickest derivation, and 0 if w isn't a trace
+def rest = split * split * split ; sw[0, 2, 4, 1, 3, 5] ; (traced * (id * (go * (id * (right ; right) ; pair) ; pair) ; time) * no.time ; if)
+# the size of the answer and that count, which is 1 if w isn't a trace. In spent.if, the first input says if it is
+def spent.if = split * id * id * split ; sw[0, 4, 1, 2, 3, 5] ; (((id * (right ; right) * nil ; if) ; size) * (id * (id * (go * (id * (right ; right) ; pair) ; pair) ; time) * no.time ; if) ; add)
+def spent = split * split * split ; sw[0, 2, 4, 1, 3, 5] ; (traced * id * id * id ; spent.if)
+
+# ------------------------------------------------------------ one after the other
+# if P gives something for x for which Q gives z, mid(P, Q, x, z) is one such thing
+gen mid : 4 -> 1
+rule mid_is : id * id * id * any * id ; id * id * id * split * id ; sw[0, 2, 3, 1, 4, 5] ; (id * (go * pair ; pair) ; prove) * (id * (go * pair ; pair) ; prove)
+  = (split ; id * split) * (split ; id * split) * (split ; id * split) * (split ; id * split) ; sw[0, 6, 1, 3, 7, 9, 4, 2, 5, 8, 10, 11] ; (id * (go * (id * mid ; pair) ; pair) ; prove) * (id * (go * (mid * id ; pair) ; pair) ; prove)
+rule mid_one : mid ; split = split * split * split * split ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; mid * mid
+rule mid_some : mid ; stop = stop * stop * stop * stop
+# A trace of comp(P, Q) has P, Q, x and z in it, so its two parts can be read from it
+gen first.part : 1 -> 1
+rule first_is : ((comp * pair ; pair) ; first.part) = split * id * split * id ; sw[0, 3, 1, 2, 4, 5] ; (id * (id * mid ; pair) ; pair)
+rule first.part_one : first.part ; split = split ; first.part * first.part
+rule first.part_some : first.part ; stop = stop
+gen second.part : 1 -> 1
+rule second_is : ((comp * pair ; pair) ; second.part) = id * split * id * split ; sw[1, 0, 2, 3, 4, 5] ; (id * (mid * id ; pair) ; pair)
+rule second.part_one : second.part ; split = split ; second.part * second.part
+rule second.part_some : second.part ; stop = stop
+# cost(P, Q) is a polynomial, with the value comp.cost(P, Q, s, s) at s. That is a + b s for two numbers that P and Q give: see one.cost in computer/evaluator
+gen cost : 2 -> 1
+rule cost_one : cost ; split = split * split ; id * sw * id ; cost * cost
+rule cost_some : cost ; stop = stop * stop
+gen poly.at : 2 -> 1
+rule poly.at_one : poly.at ; split = split * split ; id * sw * id ; poly.at * poly.at
+rule poly.at_some : poly.at ; stop = stop * stop
+rule cost_at : cost * id ; poly.at = id * id * split ; comp.cost
+# the time of the two parts together
+def whole = split * id * split * (split ; id * split) ; sw[0, 3, 5, 2, 1, 4, 6, 7] ; ((id * id * first.part ; spent) * (id * (id * id * first.part ; got) * second.part ; spent) ; add)
+# s + C(s)
+def allowed = split * split * id * id ; sw[0, 2, 4, 5, 1, 3] ; whole * id * id ; split * id * id ; id * sw[1, 2, 0] ; id * (cost * id ; poly.at) ; add
+# what is left of it
+def slack = split * split * split * split ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; (allowed * (comp * id * id ; spent) ; minus)
+
+# ------------------------------------------------------------ names, for the theorem in granted/by_cases
+# the trace that u = ((P . Q) . (x . w)) speaks of: w, for comp(P, Q) and x
+gen f.join : 0 -> 1
+rule f.join_one : f.join ; split = f.join * f.join
+rule f.join_some : f.join ; stop = id0
+rule join_seen : f.join * id ; seen = (split ; id * split) ; (((left ; left) * (left ; right) ; comp) * right ; pair)
+# the claim: if b says whether w is a trace of comp(P, Q) on x, its time is at most s + C(s)
+gen c.join.time : 0 -> 1
+rule c.join.time_one : c.join.time ; split = c.join.time * c.join.time
+rule c.join.time_some : c.join.time ; stop = id0
+def in.time = id * (split ; id * split) * (split ; id * split) * (split ; id * split) * (split ; id * split) ; sw[0, 1, 4, 7, 10, 2, 5, 8, 11, 3, 6, 9, 12] ; (((id * comp * id * id ; spent.if) * allowed ; max) * allowed ; unbend)
+rule claim_is : c.join.time * id * id ; claim = id * (split ; id * (split ; id * split)) ; (id * (left ; left) * (left ; right) * (right ; left) * (right ; right) ; in.time)

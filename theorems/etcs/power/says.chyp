@@ -1,0 +1,111 @@
+import etcs.power.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.name.of : name.of ; copy = copy ; name.of * name.of
+rule drop.name.of : name.of ; del = del
+rule dup.told.by : told.by ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; told.by * told.by
+rule drop.told.by : told.by ; del = del * del * del
+
+# from.set(follow(second.half(one.set,from.set(d)),d)) = times.set(one.set,from.set(d))
+rule named_from : one.set * copy ; id * from.set * id ; second.half * id ; follow ; from.set
+  = one.set * from.set ; times.set
+
+# to.set(follow(second.half(one.set,from.set(d)),d)) = to.set(d)
+rule named_to : one.set * copy ; id * from.set * id ; second.half * id ; follow ; to.set
+  = to.set
+
+# follow(beside(one.set,name.of(d),from.set(d)),calling(from.set(d),to.set(d))) = follow(second.half(one.set,from.set(d)),d)
+rule named_told : one.set * copy ; id * name.of * copy ; id * id * from.set * copy ; beside * from.set * to.set ; id * calling ; follow
+  = one.set * copy ; id * from.set * id ; second.half * id ; follow
+
+# from.set(to.one.set(from.set(d))) = from.set(d)
+rule unit_start : from.set ; to.one.set ; from.set
+  = from.set
+
+# to.set(to.one.set(from.set(d))) = when(d,nowhere,nowhere,one.set)
+rule unit_end : from.set ; to.one.set ; to.set
+  = id * nowhere * nowhere * one.set ; when
+
+# to.set(to.one.set(from.set(d))) = when(from.set(d),nowhere,nowhere,one.set)
+rule unit_end_set : from.set ; to.one.set ; to.set
+  = from.set * nowhere * nowhere * one.set ; when
+
+# to.set(from.set(d)) = from.set(d)
+rule set_end : from.set ; to.set
+  = from.set
+
+# from.set(from.set(d)) = from.set(d)
+rule set_start : from.set ; from.set
+  = from.set
+
+# from.set(couple(to.one.set(from.set(d)),from.set(d))) = from.set(d)
+rule row_end : copy ; from.set * from.set ; to.one.set * id ; couple ; from.set
+  = from.set
+
+# when(from.set(d),nowhere,nowhere,couple(to.one.set(from.set(d)),from.set(d))) = couple(to.one.set(from.set(d)),from.set(d))
+rule row_known : copy * nowhere * nowhere ; from.set * copy * id * id ; id * id * sw * id ; id * from.set * id * from.set * id ; id * to.one.set * id * id * id ; id * sw * id * id ; id * id * couple * id ; id * id * sw ; when
+  = copy ; from.set * from.set ; to.one.set * id ; couple
+
+# follow(couple(to.one.set(from.set(d)),from.set(d)),first.half(when(from.set(d),nowhere,nowhere,one.set),from.set(d))) = to.one.set(from.set(d))
+rule row_first_in : copy * nowhere * nowhere * one.set ; from.set * copy * id * id * id ; to.one.set * from.set * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id ; couple * from.set * id * id * from.set * id ; id * id * id * id * sw ; id * when * id ; id * first.half ; follow
+  = from.set ; to.one.set
+
+# to.set(first.half(nowhere,from.set(d))) = nowhere
+rule no_first_end : nowhere * from.set ; first.half ; to.set
+  = nowhere * del
+
+# first.half(nowhere,from.set(d)) = nowhere
+rule no_first : nowhere * from.set ; first.half
+  = nowhere * del
+
+# follow(couple(to.one.set(from.set(d)),from.set(d)),first.half(when(from.set(d),nowhere,nowhere,one.set),from.set(d))) = when(from.set(d),nowhere,nowhere,follow(couple(to.one.set(from.set(d)),from.set(d)),first.half(one.set,from.set(d))))
+rule row_first_cases : copy * nowhere * nowhere * one.set ; from.set * copy * id * id * id ; to.one.set * from.set * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id ; couple * from.set * id * id * from.set * id ; id * id * id * id * sw ; id * when * id ; id * first.half ; follow
+  = nowhere * nowhere * copy * one.set ; id * sw * id * id ; id * from.set * id * copy * id ; id * id * id * from.set * copy * id ; id * id * id * id * id * sw ; id * id * id * to.one.set * from.set * id * from.set ; sw * id * id * id * id * id ; id * id * id * couple * first.half ; id * id * id * follow ; when
+
+# when(from.set(d),nowhere,nowhere,follow(couple(to.one.set(from.set(d)),from.set(d)),first.half(one.set,from.set(d)))) = follow(couple(to.one.set(from.set(d)),from.set(d)),first.half(one.set,from.set(d)))
+rule row_first_real : nowhere * nowhere * copy * one.set ; id * sw * id * id ; id * from.set * id * copy * id ; id * id * id * from.set * copy * id ; id * id * id * id * id * sw ; id * id * id * to.one.set * from.set * id * from.set ; sw * id * id * id * id * id ; id * id * id * couple * first.half ; id * id * id * follow ; when
+  = copy * one.set ; from.set * copy * id ; id * id * sw ; to.one.set * from.set * id * from.set ; couple * first.half ; follow
+
+# follow(couple(to.one.set(from.set(d)),from.set(d)),first.half(one.set,from.set(d))) = to.one.set(from.set(d))
+rule row_first : copy * one.set ; from.set * copy * id ; id * id * sw ; to.one.set * from.set * id * from.set ; couple * first.half ; follow
+  = from.set ; to.one.set
+
+# follow(couple(to.one.set(from.set(d)),from.set(d)),second.half(when(from.set(d),nowhere,nowhere,one.set),from.set(d))) = from.set(d)
+rule row_second_in : copy * nowhere * nowhere * one.set ; from.set * copy * id * id * id ; to.one.set * from.set * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id ; couple * from.set * id * id * from.set * id ; id * id * id * id * sw ; id * when * id ; id * second.half ; follow
+  = from.set
+
+# to.set(second.half(nowhere,from.set(d))) = nowhere
+rule no_second_end : nowhere * from.set ; second.half ; to.set
+  = nowhere * del
+
+# second.half(nowhere,from.set(d)) = nowhere
+rule no_second : nowhere * from.set ; second.half
+  = nowhere * del
+
+# follow(couple(to.one.set(from.set(d)),from.set(d)),second.half(when(from.set(d),nowhere,nowhere,one.set),from.set(d))) = when(from.set(d),nowhere,nowhere,follow(couple(to.one.set(from.set(d)),from.set(d)),second.half(one.set,from.set(d))))
+rule row_second_cases : copy * nowhere * nowhere * one.set ; from.set * copy * id * id * id ; to.one.set * from.set * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id ; couple * from.set * id * id * from.set * id ; id * id * id * id * sw ; id * when * id ; id * second.half ; follow
+  = nowhere * nowhere * copy * one.set ; id * sw * id * id ; id * from.set * id * copy * id ; id * id * id * from.set * copy * id ; id * id * id * id * id * sw ; id * id * id * to.one.set * from.set * id * from.set ; sw * id * id * id * id * id ; id * id * id * couple * second.half ; id * id * id * follow ; when
+
+# when(from.set(d),nowhere,nowhere,follow(couple(to.one.set(from.set(d)),from.set(d)),second.half(one.set,from.set(d)))) = follow(couple(to.one.set(from.set(d)),from.set(d)),second.half(one.set,from.set(d)))
+rule row_second_real : nowhere * nowhere * copy * one.set ; id * sw * id * id ; id * from.set * id * copy * id ; id * id * id * from.set * copy * id ; id * id * id * id * id * sw ; id * id * id * to.one.set * from.set * id * from.set ; sw * id * id * id * id * id ; id * id * id * couple * second.half ; id * id * id * follow ; when
+  = copy * one.set ; from.set * copy * id ; id * id * sw ; to.one.set * from.set * id * from.set ; couple * second.half ; follow
+
+# follow(couple(to.one.set(from.set(d)),from.set(d)),second.half(one.set,from.set(d))) = from.set(d)
+rule row_second : copy * one.set ; from.set * copy * id ; id * id * sw ; to.one.set * from.set * id * from.set ; couple * second.half ; follow
+  = from.set
+
+# follow(couple(to.one.set(from.set(d)),from.set(d)),beside(one.set,u,from.set(d))) = couple(follow(to.one.set(from.set(d)),u),from.set(d))
+rule row_beside : copy * one.set * id ; from.set * copy * id * id ; id * id * sw * id ; to.one.set * from.set * id * from.set * id ; id * id * id * sw ; couple * beside ; follow
+  = copy * id ; id * sw ; from.set * id * from.set ; to.one.set * id * id ; follow * id ; couple
+
+# told.by(from.set(d),b,u) = follow(couple(to.one.set(from.set(d)),from.set(d)),follow(beside(one.set,u,from.set(d)),calling(from.set(d),b)))
+rule told_beside : from.set * id * id ; told.by
+  = id * sw ; copy * one.set * id * id ; from.set * copy * id * id * id ; id * id * sw * id * id ; to.one.set * from.set * id * copy * id * id ; id * id * id * id * sw * id ; couple * id * from.set * id * from.set * id ; id * id * sw * id * id ; id * beside * calling ; id * follow ; follow
+
+# told.by(from.set(d),to.set(d),name.of(d)) = d
+rule name_tells : copy ; from.set * copy ; id * to.set * name.of ; told.by
+  = id
+
+# when(name.of(d),name.of(e),told.by(from.set(d),to.set(d),name.of(d)),told.by(from.set(d),to.set(d),name.of(e))) = told.by(from.set(d),to.set(d),name.of(e))
+rule same_name : copy * copy ; name.of * copy * name.of * name.of ; id * from.set * copy * id * id ; id * id * to.set * copy * id * id ; id * id * id * id * sw * id ; id * id * id * name.of * id * copy * id ; id * told.by * id * from.set * to.set * id ; id * sw * id * id * id ; id * id * id * told.by ; when
+  = copy * name.of ; from.set * to.set * id ; told.by

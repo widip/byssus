@@ -1,8 +1,5 @@
 import algebra.folds.given
 
-# ------------------------------------------------------------ values can be copied and erased
-rule dup.at : at ; copy = copy * copy ; sw[0, 2, 1, 3] ; at * at
-rule drop.at : at ; del = del * del
 rule dup.flat : flat ; copy = copy ; flat * flat
 rule drop.flat : flat ; del = del
 rule dup.yes : yes ; copy = yes * yes
@@ -11,6 +8,42 @@ rule dup.same : same ; copy = copy * copy ; sw[0, 2, 1, 3] ; same * same
 rule drop.same : same ; del = del * del
 rule dup.pick : pick ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; pick * pick
 rule drop.pick : pick ; del = del * del * del
+
+# fold(x, y, z, none) = y
+rule fold_none : id * id * none * id ; id * id * sw ; fold
+  = del * id * del
+
+# fold(x, y, z, next(w)) = with(x, fold(x, y, z, w), at(z, w))
+rule fold_next : id * id * id * next ; fold
+  = copy * id * copy * copy ; id * id * id * id * sw * id ; id * fold * at ; with
+
+# at(folds(x, y, z), w) = fold(x, y, z, w)
+rule at_folds : folds * id ; at
+  = fold
+
+# pick(follows(x, y, z, stray(x, y, z)), folds(x, at(y, none), z), y) = y
+rule only_fold : copy * none * copy * copy ; id * sw[2, 4, 0, 1, 3] * id ; id * id * id * copy * id * copy * copy ; id * id * id * id * sw[2, 4, 0, 1, 3] * id ; id * id * id * stray * id * id * copy * id ; id * id * id * id * id * sw * sw ; follows * id * at * id * id ; id * folds * id ; pick
+  = del * id * del
+
+# plus(x, none) = x
+rule plus_none : id * none ; plus
+  = id
+
+# plus(x, next(y)) = next(plus(x, y))
+rule plus_next : id * next ; plus
+  = plus ; next
+
+# follows(x, y, z, w) = same(at(y, next(w)), with(x, at(y, w), at(z, w)))
+rule follows_open : follows
+  = id * copy * id * copy ; sw * sw[2, 0, 1] * id ; id * id * next * id * id * copy ; id * sw * id * sw * id ; at * id * at * at ; id * with ; same
+
+# goes(x, y, z) = same(at(y, next(z)), does(x, at(y, z), z))
+rule goes_open : goes
+  = id * copy * copy ; sw * sw * id ; id * id * next * id * copy ; id * sw * id * id * id ; at * id * at * id ; id * does ; same
+
+# pick(goes(x, y, breaks(x, y)), loops(x, at(y, none)), y) = y
+rule loop_only : copy * none * copy ; id * sw[2, 0, 1] * id ; id * id * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * breaks * id * id * copy ; id * id * id * id * sw * id ; goes * id * at * id ; id * loops * id ; pick
+  = del * id
 
 # at(flat(x), y) = x
 rule at_flat : flat * id ; at
@@ -73,6 +106,14 @@ rule fold_units : copy * id * id ; id * sw * id ; full * id * unit * id ; id * i
   = del * id * del
 
 # ------------------------------------------------------------ values can be copied and erased
-rule copy_swap : copy ; id * copy ; sw * id = copy ; id * copy
+rule dup.fold : fold ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; fold * fold
+rule drop.fold : fold ; del = del * del * del * del
+rule dup.folds : folds ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; folds * folds
+rule drop.folds : folds ; del = del * del * del
 rule dup.follows : follows ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; follows * follows
 rule drop.follows : follows ; del = del * del * del * del
+rule dup.stray : stray ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; stray * stray
+rule drop.stray : stray ; del = del * del * del
+rule dup.plus : plus ; copy = copy * copy ; sw[0, 2, 1, 3] ; plus * plus
+rule drop.plus : plus ; del = del * del
+rule copy_swap : copy ; id * copy ; sw * id = copy ; id * copy

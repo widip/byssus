@@ -1,9 +1,11 @@
-"""computer/time: polynomial time for any computer. Its rules are computed for both cases, byssus's programs and lists of clauses, with traces made here in Python. And computer/overhead: its count of what
-the evaluator of clauses does is compared with real derivations. Tested, not proved.
+"""computer/time: polynomial time for any computer. Its rules are computed for both cases, byssus's programs and lists of clauses, with traces made here in Python. And computer/counts, computer/evaluator and
+computer/overhead: their counts are compared with real derivations. Tested, not proved.
 Needs Chyp in PYTHONPATH."""
 import functools
 import itertools
 import random
+import re
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +14,9 @@ import test_complexity as programs      # noqa: E402
 import test_computer as clauses         # noqa: E402
 from test_complexity import FAILS, HOLDS, NO, SAME, YES, at, after, both, rules, size, stated, summed, then, truth, value      # noqa: E402
 from test_computer import V, full, lst, number, unify      # noqa: E402
+
+
+HERE = Path(__file__).resolve().parent.parent
 
 
 # ------------------------------------------------------------ byssus's programs. A trace is (program, input, answer, effort, the traces of the parts)
@@ -306,132 +311,365 @@ def test_a_wrong_box_is_seen(name, box, known):
     assert not all(same(known[name], g, wrong, known) for g in given)
 
 
-# ------------------------------------------------------------ computer/overhead: inferences. A derivation as in that theory is 'leaf' or (i, k, r)
-def forest(ws): return (ws[0][0] + 1, forest(ws[0][3]), forest(ws[1:])) if ws else 'leaf'
+# ------------------------------------------------------------ computer/counts, computer/evaluator and computer/overhead: how long clauses take
+# The empty list of goals takes 1, and each goal 1 more than what its own goals take together. prove.n(P, G, n) is true if some derivation of G from P takes n at most
+def takes(w): return 1 + sum(1 + takes(v) for v in w[3])
 def inferences(w): return 1 + sum(map(inferences, w[3]))
-def steps(w): return 0 if w == 'leaf' else 1 + steps(w[1]) + steps(w[2])
 
 
-def reading(p):
-    """the goals of inst and at for the text of the first clause"""
-    def count(t):
-        kind, t = t
-        if kind == 'thing': return 1
-        if kind == 'pair': return 1 + count(t[0]) + count(t[1])
-        n = 2
-        while t != 'zero': n, t = n + 1, t[1]
-        return n
-    return count(p[0]) if type(p) is tuple else 0
+@functools.cache
+def quickest(p, goal):
+    """what the quickest derivation takes, or None if there is none"""
+    return min((takes(filled(w, at_)) for at_ in [{}] for w in itertools.islice(derive(list(listing(p)), goal, at_, []), 40)), default=None)
 
 
-def others(p): return p[1] if type(p) is tuple else p
-def from_(p, i): return p if i == 1 else from_(others(p), i - 1)
-def here(p): return int(type(p) is tuple)
-def before(p, i): return sum(here(from_(p, j)) for j in range(1, i))
-def unread(p, i): return sum(reading(from_(p, j)) for j in range(1, i))
-def room(p): return here(p) + reading(p) + room(others(p)) if type(p) is tuple else 0
-def reach(p, i): return before(p, i) + here(from_(p, i)) + reading(from_(p, i))
-def left(p, i): return unread(p, i) + room(others(from_(p, i)))
-def prove_one(p, i, k): return 1 + reach(p, i) + prove_all(p, k)
-def prove_all(p, w): return 1 if w == 'leaf' else 1 + prove_one(p, *w[:2]) + prove_all(p, w[2])
-def extra(p, w): return 0 if w == 'leaf' else left(p, w[0]) + extra(p, w[1]) + extra(p, w[2])
-def chain(n): return (1, 'leaf', chain(n - 1)) if n else 'leaf'
+def proves(p, goal, n): return (q := quickest(p, goal)) is not None and q <= n
+def proves_all(p, goals, n):
+    some = [quickest(p, g) for g in listing(goals)]
+    return None not in some and 1 + sum(1 + q for q in some) <= n
 
 
-# then.text: P and then Q, for the pair (P . Q) and an input. pev(p, x): p with its first input filled in
-JOIN = text(lambda P, Q, X, Y, Z: (('go', ((P, Q), X), Z), [('prove', P, ('go', (X, Y))), ('prove', Q, ('go', (Y, Z)))]), *EVAL)
-def part_done(p, x): return text(lambda A, B: (('go', A, B), [('later', (p, x), A, B)]), *clauses.LATER, *EVAL)
+def reads(n): return 2 + reads(n[1]) if type(n) is tuple else 1
+def reading(t):
+    """what it takes to say what a text says. Of what isn't a text, nothing is asked"""
+    kind, x = t if type(t) is tuple else (t, t)
+    if kind == 'variable': return 2 + reads(x)
+    return 3 + reading(x[0]) + reading(x[1]) if kind == 'pair' and type(x) is tuple else 1
 
 
-def value_at(f, w):
-    kind, p = f
-    if kind == 'part': return before(p, w) + unread(p, w) + room(from_(p, w))
-    return prove_all(p, w) + extra(p, w) - 1 - (3 + room(p)) * steps(w)
+def length(p): return 1 + 2 * len(list(listing(p)))
+def most(p): return max(map(reading, listing(p)), default=1)
+def price(p): return length(p) + most(p) + 7
 
 
-COUNT = {'n_0': lambda: 0, 'n_1': lambda: 1, 'one': lambda: 1, 'add': lambda a, b: a + b, 'plus': lambda a, b: a + b, 'mul': lambda a, b: a * b, 'sub': lambda a, b: a - b, 'leaf': lambda: 'leaf',
-         'fork': lambda i, k, r: (i, k, r), 'steps': steps, 'others': others, 'from': from_, 'here': here, 'reading': reading, 'before': before, 'unread': unread, 'room': room, 'prove.all': prove_all,
-         'extra': extra, 'then.text': lambda: JOIN, 'both.goals': lambda p, q, i, k, j, m: (1, chain(prove_one(p, i, k) - 1), (1, chain(prove_one(q, j, m) - 1), 'leaf')),
-         'part': lambda p: ('part', p), 'gap': lambda p: ('gap', p), 'at': value_at}
+class Nothing(Exception):
+    """this box gives no answer"""
 
 
-def tree(r, deep=3): return 'leaf' if not deep or r.random() < .3 else (r.randrange(1, 6), tree(r, deep - 1), tree(r, deep - 1))
+def apart(x):
+    if type(x) is not tuple: raise Nothing
+    return list(x)
 
 
-def test_the_rules_of_the_count():
-    known, r = rules('computer.overhead.given', 'computer.overhead.says'), random.Random(6)
-    names = [n for n in stated('computer.overhead.given') + stated('computer.overhead.says')]
-    lists, tried = [SPLIT, TURN, ONE, AGAIN, 'nil', JOIN], 0
-    kinds = {'p': lambda: r.choice(lists), 'i': lambda: r.randrange(1, 6), 'w': lambda: tree(r), 'n': lambda: r.randrange(9)}
-    asked = {'steps_leaf': '', 'steps_fork': 'iww', 'at_part': 'pi', 'at_gap': 'pw', 'all_fork': 'piww', 'extra_fork': 'piww', 'steps_both': 'ppiwiw', 'all_paid': 'pw', 'one_paid': 'piw',
-             'then_overhead': 'ppiwiwnn', **{n: 'pi' for n in ('from_next', 'before_next', 'unread_next', 'reach_left')},
-             **{n: 'p' for n in ('from_one', 'before_one', 'unread_one', 'room_is', 'all_leaf', 'extra_leaf')}}
-    assert set(names) == set(asked)
-    for n in names:
-        for _ in range(25):
-            given = [kinds[k]() for k in asked[n]]
-            assert same(known[n], given, COUNT, known), n
-            tried += 1
-            if n == 'then_overhead': assert value(known['unused_def'].rhs, given, COUNT, known)[0] >= 0
-    assert tried == 25 * len(asked)
-    wrong = {**COUNT, 'room': lambda p: room(p) // 2}
-    assert not all(same(known['then_overhead'], [kinds[k]() for k in asked['then_overhead']], wrong, known) for _ in range(25))
+def what_it_says(s, t):
+    try: return said(t, s)
+    except (ValueError, TypeError, IndexError) as e: raise Nothing from e
 
 
-def evaluated(p, w):
-    """the derivation that the evaluator, as clauses, finds for the goal of w, and that is about w"""
-    at_ = {}
-    for v in itertools.islice(derive(list(listing(text(*EVAL))), ('prove', (p, w[2])), at_, []), 6):
-        v = filled(v, at_)
-        if forest([Clauses.inner(v)]) == forest([w]): return v
+def only(b):
+    if not b: raise Nothing
+    return []
 
 
-def test_the_count_is_that_of_real_derivations():
-    seen = set()
+SAID = {**{n: (lambda c=c: [c]) for n, c in clauses.CONSTANT.items()}, 'pair': lambda a, b: [(a, b)], 'apart': apart, 'split': lambda x: [x, x], 'stop': lambda x: [], 'inst': lambda s, t: [what_it_says(s, t)],
+        'in': lambda c, p: only(c in listing(p)), 'prove': lambda p, g: only(quickest(p, g) is not None), 'prove.n': lambda *a: only(proves(*a)), 'all.n': lambda *a: only(proves_all(*a)),
+        'any': lambda: [10 ** 9], 'join': lambda a, b: only(a == b) or [a], 'unbend': lambda a, b: only(a == b), 'n_1': lambda: [1], 'add': lambda a, b: [a + b], 'max': lambda a, b: [max(a, b)], 'reads': lambda n: [reads(n)],
+        'reading': lambda x: [reading(x)], 'len': lambda p: [length(p)], 'most': lambda p: [most(p)], 'pay': lambda p, n: [price(p) * n], 'clauses': lambda i: [clauses.TABLE[i][0]],
+        'name': lambda i: [clauses.TABLE[i][1]], 'later.i': lambda: ['i.later']}
+
+
+def comes_out(g, given, known, box=SAID):
+    """what comes out of a diagram, or None if something in it isn't true"""
+    val, todo = dict(zip(g.inputs(), given, strict=True)), list(g.edges())
+    while todo:
+        e = next(e for e in todo if all(v in val for v in g.edge_data(e).s))
+        todo.remove(e)
+        d = g.edge_data(e)
+        args = [val[v] for v in d.s]
+        try: out = box[d.value](*args) if d.value in box else comes_out(known[d.value + '_def'].rhs, args, known, box)
+        except Nothing: return None
+        if out is None: return None
+        val.update(zip(d.t, out, strict=True))
+    return [val[v] for v in g.outputs()]
+
+
+OWN = clauses.TABLE['i.later'][0]
+NAMES = 'later prove all_none all_more in_first in_more inst_variable inst_thing inst_pair at_zero at_next'.split()
+
+
+@pytest.fixture(scope='module')
+def counted(): return rules('computer.overhead.given', 'computer.overhead.says', 'computer.evaluator.says', 'computer.own_text.says', 'computer.counts.says')
+
+
+@functools.cache
+def uses():
+    """for each of the eleven clauses, derivations that start with it: all that the evaluator does for a few programs and inputs"""
+    found = {n: [] for n in range(len(NAMES))}
+    def walk(w):
+        found[w[0]].append(w)
+        for v in w[3]: walk(v)
+    for p in (SPLIT, GLUE, TURN, AGAIN):
+        for x in Clauses.WORLD:
+            for w in Clauses.traces(p, x)[:2]:
+                at_ = {}
+                walk(filled(next(derive(list(listing(OWN)), ('prove', (p, w[2])), at_, [])), at_))
+                if type(x) is tuple: walk(filled(next(derive(list(listing(OWN)), ('later', (((p, x[0]), x[1]), w[2][1][1])), at_ := {}, [])), at_))
+    return found
+
+
+def near(r, n): return max(1, n + r.choice([0, 0, 0, 1, 5, -1, -n // 2]))
+
+
+def one_clause(r, k=None, n=None):
+    """things for the variables of a clause, the clause, its list, and what its goals take"""
+    w = r.choice(uses()[n] if n is not None else [w for ws in uses().values() for w in ws[:50] if len(w[3]) == k])
+    return w[1], list(listing(OWN))[w[0]], OWN, [near(r, takes(v)) for v in w[3]], r.randrange(1, 4)
+
+
+def goal_of(r):
+    """a program, a goal that mostly follows, and about what it takes"""
+    p, x = r.choice(Clauses.PROGRAMS[:-1]), r.choice(Clauses.WORLD)
+    w = Clauses.traces(p, x)
+    goal = r.choice(w)[2] if w and r.random() < .9 else ('go', (x, r.choice(Clauses.WORLD)))
+    return p, goal, near(r, quickest(p, goal) or 5)
+
+
+def goals_of(r):
+    p, goal, n = goal_of(r)
+    more = [g for g in (goal, ('go', ('a', 'a')), goal) if r.random() < .5]
+    return p, goal, lst(*more), n, near(r, 1 + sum(1 + (quickest(p, g) or 5) for g in more))
+
+
+def in_turn(r, some=Clauses.PROGRAMS):
+    """two programs, x, y and z, where mostly the first gives y for x, and the second z for y"""
+    while True:
+        p, q, x = r.choice(some), r.choice(some), r.choice(Clauses.WORLD)
+        for w in Clauses.traces(p, x)[:2]:
+            for v in Clauses.traces(q, Clauses.answer(w))[:1]: return p, q, x, Clauses.answer(w), Clauses.answer(v), near(r, takes(w)), near(r, takes(v))
+
+
+def number_(r): return r.randrange(1, 30)
+def a_text(r): return clauses.some_text(r)
+def program(r): return r.choice(Clauses.PROGRAMS)
+def first_input(r):
+    """a program and an input that is a pair, in parts"""
+    while True:
+        p, x = r.choice((GLUE, TURN, ONE)), r.choice(Clauses.WORLD)
+        for w in Clauses.traces(p, x)[:1]: return p, *x, Clauses.answer(w), near(r, takes(w))
+
+
+NUMBERS = 'add_one add_some n_1_one n_1_some tick_one tick_some max_one max_some max_turn max_group max_same'.split()
+GIVEN = {'prove_counted': lambda r: goal_of(r)[:2], 'counted_prove': goal_of, 'prove.n_most': lambda r: (*goal_of(r), number_(r)), 'prove.n_more': lambda r: (r.choice([p[0] for p in Clauses.PROGRAMS[:-1]]), *goal_of(r)),
+         'all.n_none': lambda r: (program(r), number_(r)), 'all.n_more': goals_of,
+         'prove.n_clause': lambda r: (lambda s, c, p, ns, n: (s, c, p, n + sum(1 + m for m in ns)))(*one_clause(r, r.randrange(4))),
+         **{f'clause_{k}': lambda r, k=k: (lambda s, c, p, ns, n: (s, c, p, *ns, n))(*one_clause(r, k)) for k in (1, 2, 3)},
+         **{f'own.{n}_in': lambda r, i=i: (lambda s, c, p, ns, n: (*listing(s), *ns, n))(*one_clause(r, n=i)) for i, n in enumerate(NAMES)},
+         'finds_fast': goal_of, 'pev_fast': first_input, 'then_fast': in_turn, 'comp_fast': lambda r: in_turn(r, (TURN, TWICE, AGAIN)),
+         'reads_zero': lambda r: (), 'reads_next': lambda r: (number(r.randrange(4)),), 'reads_one': lambda r: (number(r.randrange(4)),), 'reads_some': lambda r: (number(r.randrange(4)),),
+         'reading_variable': lambda r: (number(r.randrange(4)),), 'reading_pair': lambda r: (a_text(r), a_text(r)), **{n: lambda r: (a_text(r),) for n in ('reading_thing', 'reading_one', 'reading_some')},
+         'len_more': lambda r: (a_text(r), program(r)), 'most_more': lambda r: (a_text(r), program(r)), **{n: lambda r: (program(r),) for n in ('len_one', 'len_some', 'most_one', 'most_some', 'pay_first')},
+         'pay_add': lambda r: (program(r), number_(r), number_(r)), 'pay_one': lambda r: (program(r), number_(r)), 'pay_some': lambda r: (program(r), number_(r))}
+
+
+def test_every_rule_with_a_count_is_tried(counted):
+    """the rules on c.fast only say what that set is, and those of wires are in tests/test_mirror.py"""
+    files = ['computer.counts.given', 'computer.counts.says', 'computer.evaluator.given', 'computer.evaluator.says', 'computer.overhead.given', 'computer.overhead.says', 'granted.maximum']
+    names = {n for f in files for n in stated(f)} | {n for n in stated('computer.own_text.says') if n.startswith('own.') and n.endswith('_in')}
+    assert names - set(GIVEN) - set(NUMBERS) == {n for n in names if n.startswith('fast_')} | {'later_one', 'later_some', 'later_clauses', 'later_name', 'later_means', 'finds', 'right', 'slide', 'slide_right',
+                                                                                              'open_one', 'open_two'}
+
+
+@pytest.mark.parametrize('name', [*GIVEN, *NUMBERS])
+def test_the_rules_with_a_count(name, counted):
+    """on real derivations: both sides are true for the same things, and that is often"""
+    r, rule, true = random.Random(name), counted[name], 0
+    for _ in range(12 if name in ('comp_fast', 'pev_fast', 'then_fast') else 40):
+        given = list(GIVEN[name](r)) if name in GIVEN else [number_(r) for _ in rule.lhs.inputs()]
+        a, b = comes_out(rule.lhs, given, counted), comes_out(rule.rhs, given, counted)
+        assert a == b, given
+        true += a is not None
+    assert true > 3
+
+
+@pytest.mark.parametrize('name, box', [('finds_fast', {'pay': lambda p, n: [1]}), ('all.n_more', {'n_1': lambda: [0]}), ('comp_fast', {'pay': lambda p, n: [n]}),
+                                       ('prove.n_most', {'max': lambda a, b: [min(a, b)]}), ('clause_2', {'n_1': lambda: [0]})])
+def test_a_wrong_count_is_seen(name, box, counted):
+    r, rule = random.Random(1), counted[name]
+    given = [list(GIVEN[name](r)) for _ in range(40)]
+    assert any(comes_out(rule.lhs, g, counted, {**SAID, **box}) != comes_out(rule.rhs, g, counted, {**SAID, **box}) for g in given)
+
+
+def test_what_a_derivation_takes_is_less_than_two_for_each_inference():
     for p in Clauses.PROGRAMS:
         for x in Clauses.WORLD:
-            for w in Clauses.traces(p, x):
-                i, k, _ = forest([w])
-                v = evaluated(p, w)
-                assert steps(forest([w])) == inferences(w) and inferences(v) == prove_one(p, i, k) <= (3 + room(p)) * inferences(w)
-                seen.add(i)
-    assert seen == {1, 2}
+            for w in Clauses.traces(p, x): assert takes(w) == 2 * inferences(w) - 1
 
 
-def test_the_count_for_two_programs_together():
-    """with the `comp` of computer/laws: the evaluator runs then.text, which runs P and Q with the evaluator"""
-    known, count = rules('computer.overhead.given'), 0
-    for p, q, x in ((TURN, ONE, ('a', 'b')), (AGAIN, TURN, ('a', 'b')), (TWICE, GLUE, 'nil')):
-        a = Clauses.traces(p, x)[0]
-        b = Clauses.traces(q, Clauses.answer(a))[0]
-        (i, k, _), (j, m, _) = forest([a]), forest([b])
-        found = Clauses.traces(part_done(JOIN, (p, q)), x)[0]
-        joined = Clauses.traces(JOIN, ((p, q), x))[0]                     # P and Q below one clause: the real both.goals
-        both_goals = forest(joined[3])
-        assert Clauses.answer(found) == Clauses.answer(b) and joined[0] == 0
-        assert steps(both_goals) == prove_one(p, i, k) + prove_one(q, j, m)
-        assert [inferences(found)] == value(known['comp.steps_def'].rhs, [p, q, i, k, j, m], {**COUNT, 'both.goals': lambda *_: both_goals}, known)
-        count += 1
-    assert count == 3
+# ------------------------------------------------------------ computer/traces and computer/composition: a trace of clauses is an answer, and its time that of its quickest derivation
+@pytest.fixture(scope='module')
+def traces(): return rules('computer.traces.given', 'computer.traces.says', 'computer.composition.says')
 
 
-def test_induction_on_trees():
-    """granted/structure, for every function that three states can compute. States stand for trees"""
-    known, r, failed = rules('granted.structure'), random.Random(2), 0
-    for _ in range(400):
-        table = {k: r.randrange(3) for k in itertools.product(range(2), range(3), range(3))}
-        start, says = r.randrange(3), [r.randrange(2) for _ in range(3)]
-        reached = {start: 'leaf'}
-        while more := {table[x, a, b]: (x, reached[a], reached[b]) for x in range(2) for a in reached for b in reached if table[x, a, b] not in reached}: reached.update(more)
-        def state(w): return start if w == 'leaf' else table[w[0], state(w[1]), state(w[2])]
-        def f(w): return says[state(w)]
-        def last(_, v):
-            places = [(x, reached[a], reached[b]) for x in range(2) for a in reached for b in reached if says[a] == v == says[b]]
-            return next((p for p in places if f(p) != v), places[0] if places else (0, 'leaf', 'leaf'))
-        box = {'leaf': lambda: 'leaf', 'fork': lambda *w: w, 'at': lambda _, w: f(w), 'last.fork': last, 'choice': lambda a, x, y: x if a == HOLDS else y, 'alike': lambda a, b: truth(a == b)}
-        for v in (0, 1):
-            for w in reached.values():
-                assert same(known['left_good'], ('f', v), box, known) and same(known['right_good'], ('f', v), box, known) and same(known['by_forks'], ('f', v, w), box, known)
-                assert same(known['dup.last.fork'], ('f', v), box, known)
-                failed += not same(known['by_forks'], ('f', v, w), {**box, 'last.fork': lambda _, v: (0, 'leaf', 'leaf')}, known)
-    assert failed
+def leaves(x): return sum(map(leaves, x)) if type(x) is tuple else 1
+def part_of(k): return lambda x: [x[k] if type(x) is tuple and len(x) == 2 else 'nil']
+SHORT = [TURN, TWICE, AGAIN, ONE]                                                               # noqa: E305
+FROM = {}                                                                                       # comp(P, Q) -> P and Q, which can be read from it
+
+
+def joined(p, q, known):
+    """comp(P, Q), made as computer/overhead makes it"""
+    c, = comes_out(known['comp_def'].rhs, [p, q], known)
+    assert FROM.setdefault(c, (p, q)) == (p, q)
+    return c
+
+
+def traces_of(p, x): return [(p, (x, Clauses.answer(w))) for w in Clauses.traces(p, x)]
+def between(p, q, x, z):
+    """mid: a y that P gives for x and Q takes to z, and any value if there is none"""
+    return next((y for _, (_, y) in traces_of(p, x) if proves(q, ('go', (y, z)), 10 ** 9)), 'nil')
+
+
+def is_it(p, x, w): return type(w) is tuple and w[0] == p and type(w[1]) is tuple and w[1][0] == x and proves(p, ('go', w[1]), 10 ** 9)
+def first_part(w):
+    if type(w) is tuple and w[0] in FROM and type(w[1]) is tuple: return (FROM[w[0]][0], (w[1][0], between(*FROM[w[0]], *w[1])))
+    return 'nil'
+def second_part(w):                                                                             # noqa: E302
+    if type(w) is tuple and w[0] in FROM and type(w[1]) is tuple: return (FROM[w[0]][1], (between(*FROM[w[0]], *w[1]), w[1][1]))
+    return 'nil'
+
+
+def in_r(z):
+    (p,), (rest,) = part_of(0)(z), part_of(1)(z)
+    return is_it(p, part_of(0)(rest)[0], part_of(1)(rest)[0])
+
+
+TRACE = {**SAID, 'left': part_of(0), 'right': part_of(1), 'if': lambda b, x, y: [x if b == 'yes' else y], 'yes': lambda: ['yes'], 'no': lambda: ['no'], 'counts': lambda p, g: [(p, g)],
+         'counted': lambda c, n: only(proves(*c, n)), 'least': lambda c: [quickest(*c) or 7], 'size.more': lambda x: [leaves(x) - 1], 'no.time': lambda: [0], 'minus': lambda a, b: [max(0, a - b)],
+         'is.trace': lambda *a: only(is_it(*a)), 'r.trace': lambda: ['r.trace'], 'in.set': lambda r, z: only(in_r(z)), 'test': lambda r, z: ['yes' if in_r(z) else 'no'], 'mid': lambda *a: [between(*a)],
+         'first.part': lambda w: [first_part(w)], 'second.part': lambda w: [second_part(w)], 'cost': lambda p, q: [(p, q)], 'f.join': lambda: ['f.join'], 'c.join.time': lambda: ['c.join.time'],
+         'prove.i': lambda: ['i.prove']}
+TRACE['clauses'] = lambda i: [OWN if i == 'i.prove' else clauses.TABLE[i][0]]
+TRACE['name'] = lambda i: ['prove' if i == 'i.prove' else clauses.TABLE[i][1]]
+
+
+@pytest.fixture(scope='module')
+def box_(traces):
+    """the boxes, where poly.at, seen and claim are what the file says that they are"""
+    def by(name, *given): return comes_out(traces[name].rhs, list(given), traces, TRACE)
+    return TRACE | {'poly.at': lambda k, s: by('cost_at', *k, s), 'seen': lambda f, u: by('join_seen', u), 'claim': lambda c, b, u: by('claim_is', b, u)}
+
+
+def trace_of(r):
+    """P, x and w: mostly a trace"""
+    p, x = r.choice(SHORT), r.choice(Clauses.WORLD)
+    return p, x, r.choice([*traces_of(p, x), *traces_of(p, x), *traces_of(r.choice(SHORT), x), (p, (x, 'b')), 'nil', ('a', 'b')])
+
+
+def together_(r, known):
+    """P, Q, x and w, where w is mostly a trace of comp(P, Q) on x"""
+    p, q, x, _, z, *_ = in_turn(r, SHORT[:3])
+    c = joined(p, q, known)
+    return p, q, x, (c, (x, z)) if r.random() < .8 else r.choice([(c, (x, 'b')), (c, ('b', z)), 'nil', (p, (x, z)), (c, 'a')])
+
+
+SEEN = {'size_got': lambda r, k: trace_of(r), 'spent_comp': together_, 'size_nil': lambda r, k: (), 'no.time_none': lambda r, k: (), 'trace_is': lambda r, k: ((lambda p, x, w: (p, (x, w)))(*trace_of(r)),),
+        'test_yes': lambda r, k: ('r.trace', (lambda p, x, w: (p, (x, w)))(*trace_of(r))), 'least_in': lambda r, k: (goal_of(r)[:2], number_(r)), 'least_most': lambda r, k: (goal_of(r)[:2], number_(r)),
+        'counts_are': lambda r, k: goal_of(r), 'add_minus': lambda r, k: (number_(r), number_(r)), 'max_add': lambda r, k: (number_(r), r.randrange(20)), 'add_max': lambda r, k: (number_(r), number_(r), number_(r)),
+        'left_pair': lambda r, k: ('a', 'b'), 'right_pair': lambda r, k: ('a', 'b'), 'if_yes': lambda r, k: ('a', 'b'), 'if_no': lambda r, k: ('a', 'b'), 'prove.i_clauses': lambda r, k: (),
+        'prove.i_name': lambda r, k: (), 'first_is': lambda r, k: (lambda p, q, x, y, z, *_: (joined(p, q, k), (p, q, x, z))[1])(*in_turn(r, SHORT[:3])),
+        'second_is': lambda r, k: (lambda p, q, x, y, z, *_: (joined(p, q, k), (p, q, x, z))[1])(*in_turn(r, SHORT[:3]))}
+
+
+@pytest.mark.parametrize('name', SEEN)
+def test_the_rules_about_traces(name, traces, box_):
+    r, true, by_hand = random.Random(name), 0, name == 'prove.i_name'
+    for _ in range(1 if not traces[name].lhs.inputs() else 12 if 'comp' in name or name.endswith('_is') else 60):
+        given = list(SEEN[name](r, traces))
+        a, b = comes_out(traces[name].lhs, given, traces, box_), comes_out(traces[name].rhs, given, traces, box_)
+        assert a == b and not by_hand or a == b == ['prove'], (given, a, b)
+        true += a is not None
+    assert true > 3 or not traces[name].lhs.inputs()
+
+
+def test_every_other_rule_about_traces_is_known_here(traces):
+    """What is left: what can be copied and erased, and the rules below, that speak of chosen places or only say what a name stands for"""
+    names = {n for f in ('computer.traces.given', 'computer.traces.says', 'computer.composition.given', 'granted.least_number', 'granted.limited_difference', 'granted.by_cases') for n in stated(f)}
+    assert {n for n in names - set(SEEN) if not n.endswith(('_one', '_some'))} == {'place_there', 'cases', 'mid_is', 'cost_at', 'join_seen', 'claim_is', 'run_trace'}
+
+
+def test_the_thing_between(traces, box_):
+    """mid_is: there is a y exactly if there is one at mid(P, Q, x, z). And the time of a trace is that of the quickest derivation (run_trace: a run is a trace, and its answer)"""
+    r, seen = random.Random(2), set()
+    for _ in range(60):
+        p, q, x, z = r.choice(SHORT), r.choice(SHORT), r.choice(Clauses.WORLD), r.choice(Clauses.WORLD)
+        some_ = any(proves(q, ('go', (y, z)), 10 ** 9) for _, (_, y) in traces_of(p, x))
+        assert (comes_out(traces['mid_is'].rhs, [p, q, x, z], traces, box_) is not None) == some_
+        seen.add(some_)
+        assert sorted(map(str, (comes_out(traces['got_def'].rhs, [p, x, w], traces, box_)[0] for w in traces_of(p, x)))) == sorted(str(Clauses.answer(w)) for w in Clauses.traces(p, x))
+    assert seen == {True, False}
+
+
+def test_the_cost_is_a_polynomial(traces, box_):
+    """cost_at: comp.cost(P, Q, s, s) is a + b s"""
+    for p in SHORT[:2]:
+        for q in SHORT[:2]:
+            at_ = [box_['poly.at']((p, q), s)[0] for s in range(1, 9)]
+            assert len({b - a for a, b in itertools.pairwise(at_)}) == 1 and at_[0] > 0 and at_[1] > at_[0]
+
+
+def test_the_laws_are_those_of_computer_time():
+    """spent_comp, run_trace and size_got are the laws of computer/time, letter by letter, with split for copy and stop for del"""
+    def read(theory, part):
+        t = re.sub(r'#.*', '', (HERE / theory / f'{part}.chyp').read_text())
+        return {n: ' '.join(re.sub(r'(?<![\w.])copy(?![\w.])', 'split', re.sub(r'(?<![\w.])del(?![\w.])', 'stop', law)).split()) for n, law in re.findall(r'^rule (\S+) :((?:.*\n)(?:  .*\n)*)', t, re.M)}
+    time_, here = read('computer/time', 'given'), read('computer/traces', 'says')
+    for n in ('spent_comp', 'run_trace', 'size_got'): assert time_[n] == here[n]
+    assert time_['spent_comp'] != here['size_got']
+
+
+def test_proof_by_cases():
+    """place_there and cases of granted/by_cases, for all sets of two things, all functions from three things and all claims about them. With any place where f(u) is in the set, `cases` is false"""
+    wrong = 0
+    for r, f in itertools.product([set(), {0}, {1}, {0, 1}], itertools.product((0, 1), repeat=3)):
+        for yes, no in itertools.product(itertools.product((False, True), repeat=3), repeat=2):
+            inside = [u for u in range(3) if f[u] in r]
+            at_ = next((u for u in inside if not yes[u]), (inside or [0])[0])
+            out = next((u for u in range(3) if not no[u]), 0)
+            assert all(f[at_] in r for u in inside)
+            true = all((yes if f[u] in r else no)[u] for u in range(3))
+            assert true or not (yes[at_] and no[out])
+            wrong += yes[(inside or [0])[0]] and no[out] and not true
+    assert wrong
+
+
+@pytest.mark.parametrize('name, box', [('spent_comp', {'cost': lambda p, q: [None], 'poly.at': lambda k, s: [0]}), ('least_most', {'max': lambda a, b: [min(a, b)]}), ('size_got', {'size.more': lambda x: [leaves(x)], 'no.time': lambda: [1]}),
+                                       ('max_add', {'max': lambda a, b: [a]}), ('first_is', {'mid': lambda *a: ['a']})])
+def test_a_wrong_box_about_traces_is_seen(name, box, traces, box_):
+    r = random.Random(1)
+    given = [list(SEEN[name](r, traces)) for _ in range(12)]
+    def both(g): return [comes_out(side, g, traces, {**box_, **box}) for side in (traces[name].lhs, traces[name].rhs)]
+    if name == 'size_got': assert all(a == b for a, b in map(both, given))                      # it holds for any size, as it says what `rest` is
+    else: assert any(a != b for a, b in map(both, given))
+
+
+def reaches(theory, root):
+    """The files that the three files of a theory import, and what those import."""
+    seen, left = set(), [root / theory / f'{part}.chyp' for part in ('given', 'says', 'proof')]
+    while left:
+        file = left.pop()
+        if file in seen or not file.exists():
+            continue
+        seen.add(file)
+        left += [root / (name.replace('.', '/') + '.chyp') for name in re.findall(r'^import (\S+)', file.read_text(), re.M)]
+    return seen
+
+
+# A bound is within(a, b), for numbers from 0 on. With subtraction there are numbers below 0, and the two together prove that every number is at most every other
+def together(theory, root):
+    files = {str(file.relative_to(root)) for file in reaches(theory, root)}
+    return {'complexity/polynomials/given.chyp', 'granted/whole_numbers.chyp'} <= files
+
+
+def test_no_theory_has_bounds_and_subtraction():
+    theories = [str(file.parent.relative_to(HERE)) for file in HERE.glob('*/**/proof.chyp')]
+    assert len(theories) > 150
+    assert [theory for theory in theories if together(theory, HERE)] == []
+
+
+def test_bounds_with_subtraction_are_seen(tmp_path):
+    (tmp_path / 'granted').mkdir()
+    (tmp_path / 'granted/whole_numbers.chyp').write_text('')
+    for name, imports in (('complexity/polynomials', []), ('one', ['complexity.polynomials.given']), ('two', ['one.given', 'granted.whole_numbers'])):
+        (tmp_path / name).mkdir(parents=True)
+        (tmp_path / name / 'given.chyp').write_text(''.join(f'import {i}\n' for i in imports))
+    assert not together('one', tmp_path) and together('two', tmp_path)

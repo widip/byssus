@@ -4,7 +4,7 @@
 A theorem with no proof of ours is open work. The groups say who has read the original source, a paper or a book. Where nobody has, the statement
 comes from a formal proof elsewhere, or from another text: the line `Checked` of the file says which.
 
-## The original source was read (9)
+## The original source was read (10)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
@@ -13,9 +13,10 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`extension`](extension.chyp) | sign extension and zero extension keep the number | 2 | proved | none | yes |
 | [`invariant_weight`](invariant_weight.chyp) | the von Mangoldt weight is not changed by the von Mangoldt chain | 2 | proved | none | none named |
 | [`mangoldt_sum`](mangoldt_sum.chyp) | the von Mangoldt function adds up to the logarithm | 1 | proved | none | yes |
+| [`platt_check`](platt_check.chyp) | Platt's check of the generalized Riemann hypothesis, for characters of small modulus and up to some height. This is a computation | 8 | proved | none | yes |
 | [`prime_ladder`](prime_ladder.chyp) | a ladder of primes up to 10^27. This is a computation | 3 | proved | none | yes |
 | [`remainder`](remainder.chyp) | division with remainder, for the numbers 1, 2, 3 ... | 2 | proved | none | yes |
-| [`ternary_large`](ternary_large.chyp) | the ternary Goldbach conjecture for large numbers (Vinogradov without a bound, Helfgott from 10^27) | 1 | proved | none | yes |
+| [`ternary_large`](ternary_large.chyp) | the ternary Goldbach conjecture for large numbers, given Platt's check (Vinogradov without a bound, Helfgott from 10^27) | 3 | proved | none | yes |
 | [`weight_size`](weight_size.chyp) | the von Mangoldt weight is close to 1/(n log n) | 3 | proved | none | none named |
 
 ## The original source was only read through a summary (10)
@@ -33,13 +34,17 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`solved_form`](solved_form.chyp) | a solution goes through the equations that it solves | 1 | proved | yes: `unification/filling`, about 100 steps, in `known/` of the proofs download | yes |
 | [`unification`](unification.chyp) | the unification theorem | 2 | proved | none | yes |
 
-## Nobody has read the original source for this (29)
+## Nobody has read the original source for this (33)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
 | [`bertrand`](bertrand.chyp) | Bertrand's postulate | 2 | proved | none | yes |
 | [`bezout`](bezout.chyp) | Bezout's identity | 1 | proved | yes: `numbers/bezout` in `known/` of the proofs download | yes |
-| [`chen`](chen.chyp) | Chen's theorem | 1 | proved | none | none named |
+| [`by_cases`](by_cases.chyp) | proof by cases, with Hilbert's epsilon | 15 | proved | none | yes |
+| [`chen_lower`](chen_lower.chyp) | a lower bound for Chen's first count, from the linear sieve (Jurkat and Richert; Bombieri and Vinogradov) | 3 | proved | none | none named |
+| [`chen_middle`](chen_middle.chyp) | an upper bound for Chen's second count, from the linear sieve | 1 | proved | none | none named |
+| [`chen_switch`](chen_switch.chyp) | an upper bound for Chen's third count: Chen's switching principle, and the linear sieve | 1 | proved | none | none named |
+| [`chen_weights`](chen_weights.chyp) | Chen's weighted count (Chen, 1973; Nathanson's theorem 10.2) | 1 | proved | none | none named |
 | [`composition`](composition.chyp) | composition of substitutions | 1 | proved | yes: `unification/substitutions`, about 300 steps, in `known/` of the proofs download | yes |
 | [`confluence`](confluence.chyp) | orthogonal higher-order rewrite systems are confluent (Nipkow, 1993; for combinatory reduction systems Klop, 1980) | 1 | proved | none | none named |
 | [`cook_levin`](cook_levin.chyp) | SAT is NP-complete (Cook and Levin) | 2 | proved | none | yes |
@@ -61,20 +66,24 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`smn`](smn.chyp) | the s-m-n theorem, for one parameter and one input | 3 | proved | none | yes |
 | [`spiders`](spiders.chyp) | relations are a special commutative Frobenius algebra | 9 | proved | none | none named |
 | [`square_of_two`](square_of_two.chyp) | when 2 is a square modulo a prime (the second supplement to quadratic reciprocity) | 1 | proved | none | yes |
-| [`star`](star.chyp) | three laws of star, from regular expressions and relations | 3 | proved | ours, from the axioms of relations/repeat, 795 steps: `known/` in the proofs download (turn_star, star_open, denesting) | yes |
+| [`star`](star.chyp) | regular expressions with the same language give the same relation | 11 | proved | ours for three, from the axioms of relations/repeat, 795 steps: `known/` in the proofs download (turn_star, star_open, denesting); the archive's for the others | yes |
 | [`sum_of_divisors`](sum_of_divisors.chyp) | the sum of the divisors of a number | 5 | proved | none | yes |
 | [`totient`](totient.chyp) | Euler's theorem, and the values of Euler's totient | 4 | proved | none | yes |
 | [`truth_tables`](truth_tables.chyp) | completeness of propositional logic (truth tables) | 77 | proved | yes, of all of them, in `known/` of the proofs download, by asking one condition after another | none named |
 | [`wilson`](wilson.chyp) | Wilson's theorem, in both directions | 4 | proved | none | yes |
 
-## No original source is named: it follows from another theorem (15)
+## No original source is named: it follows from another theorem (18)
 
 | File | Theorem | Rules | Kind | Our own proof | Formal proof elsewhere |
 |---|---|---|---|---|---|
 | [`basic_programs`](basic_programs.chyp) | some functions are computable | 4 | proved | none | yes |
 | [`common_divisor`](common_divisor.chyp) | the step of Euclid's algorithm | 2 | proved | none | yes |
-| [`function_of_choice`](function_of_choice.chyp) | a function of a choice is a choice of its values | 17 | proved | none | yes |
+| [`even_or_odd`](even_or_odd.chyp) | every number is even or odd | 1 | proved | none | yes |
+| [`function_of_choice`](function_of_choice.chyp) | a function of a choice is a choice of its values | 35 | proved | none | yes |
 | [`induction`](induction.chyp) | induction over the numbers 1, 2, 3 ... | 2 | proved | none | yes |
+| [`least_number`](least_number.chyp) | every set of numbers 0, 1, 2 ... that has a member has a least one | 4 | proved | none | yes |
+| [`limited_difference`](limited_difference.chyp) | laws of the difference that stops at 0 | 5 | proved | none | yes |
+| [`maximum`](maximum.chyp) | laws of the greater of two numbers | 5 | proved | none | yes |
 | [`order_total`](order_total.chyp) | the order of the numbers is total | 1 | proved | none | yes |
 | [`positive_numbers`](positive_numbers.chyp) | laws of sums, products and powers of the numbers 1, 2, 3 ... | 11 | proved | none | yes |
 | [`powers_of_two`](powers_of_two.chyp) | 2^(m + n) = 2^m 2^n | 1 | proved | none | yes |
@@ -82,9 +91,8 @@ comes from a formal proof elsewhere, or from another text: the line `Checked` of
 | [`primorial`](primorial.chyp) | the product of the primes up to n is less than 4^n | 3 | proved | none | yes |
 | [`program_control`](program_control.chyp) | programs with a choice and programs that repeat can be made by a program | 6 | proved | none | yes |
 | [`square_part`](square_part.chyp) | every number is a square times a number without square factors, in only one way | 3 | proved | none | yes |
-| [`structure`](structure.chyp) | structural induction, for trees | 3 | proved | none | yes |
 | [`sums`](sums.chyp) | laws of sums and products | 6 | proved | none | yes |
 | [`totient_bound`](totient_bound.chyp) | totient(n) is less than n, and it is n - 1 only for a prime | 2 | proved | none | yes |
 | [`whole_numbers`](whole_numbers.chyp) | the whole numbers are a ring | 6 | proved | none | yes |
 
-63 files with 348 rules. 13 have a proof of ours, at least in part.
+71 files with 416 rules. 13 have a proof of ours, at least in part.

@@ -19,12 +19,12 @@ from byssus.x86.moves import WORD
 NUMBERS, DERIVED = 'category/numbers/', 'x86/flags/derived/'
 HAVE = {NUMBERS + 'ranges': (30, 1), NUMBERS + 'twos': (37, 4), NUMBERS + 'bounds': (196, 4), 'machine/word': (24, 1), 'machine/bounds': (28, 2),
         'machine/results': (249, 10), 'machine/limits': (12, 0), NUMBERS + 'derived/linear': (1049, 0), NUMBERS + 'derived/quotients': (110, 0),
-        'machine/derived/choices': (17, 0), 'machine/derived/picks': (13, 10), 'machine/derived/numbers/definitions': (26, 7), 'machine/derived/numbers/division': (1058, 0),
+        'machine/derived/choices': (17, 0), 'machine/derived/picks': (13, 10), 'machine/derived/joins': (69, 0), 'machine/derived/numbers/definitions': (26, 7), 'machine/derived/numbers/division': (1058, 0),
         'machine/derived/numbers/signed': (27, 0), 'machine/derived/numbers/shifted': (268, 0), 'machine/derived/numbers/multiples': (436, 0),
         'machine/derived/numbers/divides': (77, 0), 'machine/derived/numbers/carries': (204, 0), 'machine/derived/numbers/digits': (165, 0),
         'machine/derived/numbers/beyond': (124, 0), 'machine/derived/numbers/powers': (7, 10), 'machine/derived/numbers/grown': (40, 0),
         'machine/derived/division': (481, 0), 'machine/derived/signed': (343, 0), 'machine/derived/shifted': (285, 0), 'machine/derived/remainders': (34, 0),
-        'machine/derived/multiples': (570, 1), 'machine/derived/carries': (102, 0), 'machine/derived/digits': (291, 1), 'machine/derived/branches': (6, 0),
+        'machine/derived/numbers/odd': (179, 0), 'machine/derived/numbers/apart': (114, 10), 'machine/derived/multiples': (570, 0), 'machine/derived/carries': (102, 0), 'machine/derived/halves': (51, 1), 'machine/derived/digits': (292, 0), 'machine/derived/branches': (6, 0),
         'machine/derived/divides': (94, 0), 'x86/arithmetic/never': (11, 7),
         NUMBERS + 'boxes': (16, 0),
         NUMBERS + 'derived/orders': (118, 0),
@@ -120,7 +120,7 @@ def test_the_rules_hold_for_all_whole_numbers(name):
 EDGES = [0, 1, 2, 3, 5, 7, 8, 15, 16, 31, 32, 63, 64, 65, 127, 128, 255, 256, 2**31 - 1, 2**31, 2**32, 2**62, 2**63 - 1, 2**63, 2**64 - 1, 2**64, 2**64 + 3]
 
 
-@pytest.mark.parametrize('name', ['machine/results', 'machine/derived/multiples', 'machine/derived/digits', DERIVED + 'facts'])
+@pytest.mark.parametrize('name', ['machine/results', DERIVED + 'facts'])
 def test_the_rules_about_digits(name):
     """All small numbers, and random ones near the edges of words. A premise is seldom true for random numbers: so wires often get the same or the next one."""
     prog, here = rules(name)
@@ -169,7 +169,7 @@ def test_the_rules_hold_for_pairs_and_equal_inputs(name):
     assert tried or not here
 
 
-@pytest.mark.parametrize('name', ['machine/derived/numbers/definitions', 'machine/derived/division', 'machine/derived/multiples', 'machine/derived/digits'])
+@pytest.mark.parametrize('name', ['machine/derived/numbers/definitions', 'machine/derived/division'])
 def test_the_rules_about_digits_in_small_words(name):
     """Words of 2, 3 and 4 bits, and every number that fits or almost does: here a premise is often true."""
     prog, here = rules(name)

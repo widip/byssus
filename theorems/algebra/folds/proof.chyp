@@ -1,3 +1,4 @@
+import core.recursion.says
 import algebra.folds.given
 import core.operations.says
 import logic.when.says
@@ -5,10 +6,22 @@ import core.functions.says
 import core.maps.says
 import logic.copies.says
 
-rewrite dup.at : at ; copy
-  = copy * copy ; id * sw * id ; at * at by simp(+nodefs, +nobound, at_def, dup.some_sequences, dup.value.at)
-rewrite drop.at : at ; del
-  = del * del by simp(+nodefs, +nobound, at_def, drop.some_sequences, drop.value.at, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.fold : fold ; copy
+  = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; fold * fold by simp(+nodefs, +nobound, fold_def, dup.folding, dup.loop)
+rewrite drop.fold : fold ; del
+  = del * del * del * del by simp(+nodefs, +nobound, fold_def, drop.folding, drop.loop, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.folds : folds ; copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; folds * folds by simp(+nodefs, +nobound, folds_def, dup.folding, dup.loops)
+rewrite drop.folds : folds ; del
+  = del * del * del by simp(+nodefs, +nobound, folds_def, drop.folding, drop.loops, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.stray : stray ; copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; stray * stray by simp(+nodefs, +nobound, stray_def, dup.folding, dup.breaks)
+rewrite drop.stray : stray ; del
+  = del * del * del by simp(+nodefs, +nobound, stray_def, drop.folding, drop.breaks, copy_assoc, copy_del_l, copy_del_r)
+rewrite dup.plus : plus ; copy
+  = copy * copy ; sw[0, 2, 1, 3] ; plus * plus by simp(+nodefs, +nobound, plus_def, dup.stepping, dup.loop)
+rewrite drop.plus : plus ; del
+  = del * del by simp(+nodefs, +nobound, plus_def, drop.stepping, drop.loop, copy_assoc, copy_del_l, copy_del_r)
 rewrite dup.flat : flat ; copy
   = copy ; flat * flat by simp(+nodefs, +nobound, flat_def, dup.constant, dup.some_sequences)
 rewrite drop.flat : flat ; del
@@ -25,6 +38,49 @@ rewrite dup.pick : pick ; copy
   = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; pick * pick by simp(+nodefs, +nobound, pick_def, dup.choice)
 rewrite drop.pick : pick ; del
   = del * del * del by simp(+nodefs, +nobound, pick_def, drop.choice, copy_assoc, copy_del_l, copy_del_r)
+
+# fold(x, y, z, none) = y
+rewrite fold_none : id * id * none * id ; id * id * sw ; fold
+  = del * id * del by simp(+nodefs, +nobound, fold_def, loop_none, drop.folding)
+
+# fold(x, y, z, next(w)) = with(x, fold(x, y, z, w), at(z, w))
+rewrite fold_next : id * id * id * next ; fold
+  = copy * id * copy.turned * copy ; id * id * sw[2, 0, 3, 1] * id ; id * folding * id * id * at ; id * loop * id ; with by simp(+nodefs, +nobound, fold_def, copy.turned_is, loop_next, does_folding, dup.folding, copy_assoc)
+  = copy * id * copy * copy ; id * id * id * id * sw * id ; id * fold * at ; with by simp(+nodefs, +nobound, copy.turned_def, fold_def, copy_assoc)
+
+# at(folds(x, y, z), w) = fold(x, y, z, w)
+rewrite at_folds : folds * id ; at
+  = fold by simp(+nodefs, +nobound, fold_def, folds_def, at_loops)
+
+# pick(follows(x, y, z, stray(x, y, z)), folds(x, at(y, none), z), y) = y
+rewrite only_fold : copy * none * copy * copy ; id * sw[2, 0, 1] * id * id * id ; id * id * copy * id * copy * id * copy ; id * id * sw * sw[1, 4, 3, 0, 2] * id ; id * id * id * stray * id * id * copy * id ; id * id * sw[2, 1, 0] * sw * sw ; follows * id * at * id * id ; id * folds * id ; pick
+  = id * sw ; folding * none * copy ; id * sw * id ; copy * id * id * copy ; id * sw * sw * id ; id * id * copy * id * id * copy ; id * id * id * sw * sw * id ; id * id * breaks * id * at * id ; goes * loops * id ; choice by simp(+nodefs, +nobound, stray_def, follows_def, folds_def, pick_def, dup.folding)
+  = del * id * del by simp(+nodefs, +nobound, only_loop, drop.folding)
+
+# plus(x, none) = x
+rewrite plus_none : id * none ; plus
+  = id by simp(+nodefs, +nobound, plus_def, loop_none, drop.stepping)
+
+# plus(x, next(y)) = next(plus(x, y))
+rewrite plus_next : id * next ; plus
+  = plus ; next by simp(+nodefs, +nobound, plus_def, copy_del_r, loop_next, does_stepping, dup.stepping)
+
+rewrite dup.follows : follows ; copy
+  = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; follows * follows by simp(+nodefs, +nobound, follows_def, dup.folding, dup.goes)
+rewrite drop.follows : follows ; del
+  = del * del * del * del by simp(+nodefs, +nobound, follows_def, drop.folding, drop.goes, copy_assoc, copy_del_l, copy_del_r)
+
+# follows(x, y, z, w) = same(at(y, next(w)), with(x, at(y, w), at(z, w)))
+rewrite follows_open : follows
+  = id * copy * id * copy ; sw * sw[2, 0, 1] * id ; id * id * next * id * id * copy ; id * sw * id * sw * id ; at * id * at * at ; id * with ; same by simp(+nodefs, +nobound, follows_def, goes_def, same_def, does_folding)
+
+# goes(x, y, z) = same(at(y, next(z)), does(x, at(y, z), z))
+rewrite goes_open : goes
+  = id * copy * copy ; sw * sw * id ; id * id * next * id * copy ; id * sw * id * id * id ; at * id * at * id ; id * does ; same by simp(+nodefs, +nobound, goes_def, same_def)
+
+# pick(goes(x, y, breaks(x, y)), loops(x, at(y, none)), y) = y
+rewrite loop_only : copy * none * copy ; id * sw[2, 0, 1] * id ; id * id * copy * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * breaks * id * id * copy ; id * id * id * id * sw * id ; goes * id * at * id ; id * loops * id ; pick
+  = del * id by simp(+nodefs, +nobound, pick_def, only_loop)
 
 # at(flat(x), y) = x
 rewrite at_flat : flat * id ; at
@@ -85,15 +141,9 @@ rewrite copy_swap : copy ; id * copy ; sw * id
   = copy ; copy * id ; sw * id by -copy_assoc
   = copy ; copy * id by copy_comm
   = copy ; id * copy by copy_assoc
-rewrite dup.follows : follows ; copy
-  = copy * copy * copy * copy ; id * id * id * sw[3, 1, 0, 4, 2] ; id * id * copy * next * id * id * copy.turned * id ; id * id * id * sw * id * id * id * id * id ; id * id * at * copy.turned * id * id * next * copy * id ; id * id * id * sw[1, 5, 0, 4, 2, 3] * sw ; id * id * id * at * at * id * id * id * copy.turned ; id * sw * id * id * id * id * sw * id ; id * id * id * id * id * id * at * id * copy ; sw * sw[1, 2, 0] * id * sw[2, 0, 1] * id ; id * id * id * id * id * at * id * at ; id * id * id * sw[2, 0, 1] * id * id ; id * with * id * with ; same * same by simp(+nodefs, +nobound, follows_def, copy.turned_is, dup.at, dup.next, dup.same, dup.with, copy_assoc)
-  = copy * copy * copy * copy ; id * sw * id * id * sw * id ; id * id * id * copy * id * copy * id * copy.crossed ; id * id * sw * sw[2, 1, 3, 0] * sw[2, 0, 1] ; id * id * id * id * copy * at * copy * next * id * copy.crossed ; sw * sw[2, 0, 3, 1] * id * id * sw * sw[2, 0, 1] ; id * id * next * at * id * id * at * at * at ; id * sw * id * sw[1, 2, 0] * id * id ; at * with * id * with ; same * same by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
-  = copy * copy * copy * copy ; id * sw[1, 3, 5, 0, 2, 4] * id ; follows * follows by simp(+nodefs, +nobound, copy.crossed_def, follows_def, copy_assoc)
-rewrite drop.follows : follows ; del
-  = del * del * del * del by simp(+nodefs, follows_def, drop.same, drop.at, drop.with, drop.next, copy_del_l)
 # follows(x, with(flat(x), flat(y), folds(x, z, w)), w, v) = yes
 rewrite step.fold_out : copy * flat * id * copy * id ; id * copy * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * flat * id * folds * id * id ; id * with * id * id ; follows
-  = (copy.turned;id*(copy;id*(copy.turned;id*(copy;copy*id))))*copy.turned*copy.turned*(copy.turned;copy*copy)*(copy.turned;copy*copy);sw[1,6,3,4,8,10,14,11,15,0,2,7,5,9,12,16,13]*id;((i2*(id*fold*at;with);with)*(id*(i2*fold;with)*at;with);same) by simp(+nodefs, +nobound, follows_def, copy_del_l, copy.turned_is, at_with, at_flat, at_folds, fold_next, drop.next, dup.flat, dup.folds, dup.next, dup.with, copy_assoc)
+  = (copy.turned;id*(copy;id*(copy.turned;id*(copy;copy*id))))*copy.turned*copy.turned*(copy.turned;copy*copy)*(copy.turned;copy*copy);sw[1,6,3,4,8,10,14,11,15,0,2,7,5,9,12,16,13]*id;((i2*(id*fold*at;with);with)*(id*(i2*fold;with)*at;with);same) by simp(+nodefs, +nobound, follows_open, copy_del_l, copy.turned_is, at_with, at_flat, at_folds, fold_next, drop.next, dup.flat, dup.folds, dup.next, dup.with, copy_assoc)
   = (copy.crossed;(copy.crossed;(copy.crossed;(copy;copy*id)*id)*id)*id)*copy*copy*c4*c4;id*sw[6,0,1,8,11,15,12,16,4,3,5,2,7,9,13,10,14];((i2*(id*fold*at;with);with)*(id*(i2*fold;with)*at;with);same) by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
   = (copy;copy*c4)*copy*copy*c4*c4;sw[3,7,4,5,9,12,16,13,17,0,1,6,2,8,10,14,11,15];((i2*(id*fold*at;with);with)*(id*(i2*fold;with)*at;with);same) by simp(+nodefs, +nobound, copy.crossed_def, copy_assoc)
   = (copy.turned;id*(copy;id*(copy.turned;copy*copy)))*copy.turned*copy.turned*(copy;id*(copy.turned;id*copy))*(copy;id*(copy.turned;id*copy));sw[3,7,4,5,9,12,16,13,17,0,6,1,2,8,10,14,11,15];((i2*(id*fold*at;with);with)*(i2*(id*fold*at;with);with);same) by simp(+nodefs, +nobound, copy.turned_is, with_group, copy_assoc)
@@ -109,7 +159,7 @@ rewrite fold_out : copy * id * id * id * id ; id * sw * id * id * id ; id * id *
   = copy*i4;(id*with*i2;fold) by simp(+nodefs, +nobound, copy_del_l, copy_del_r, at_with, at_flat, at_folds, step.fold_out, fold_none, pick_yes, drop.flat, drop.folds, drop.none, drop.stray, drop.with, dup.none)
 # follows(x, past(folds(x, y, z), w), past(z, w), v) = yes
 rewrite step.fold_past : copy * id * copy * copy * id ; id * id * id * id * sw * id * id ; id * folds * id * past * id ; id * past * id * id ; follows
-  = (copy;(copy;copy.turned*id)*id)*copy*(copy;(copy;id*copy.turned)*id)*(copy;(copy;id*copy.turned)*id)*(copy;(copy;id*copy.turned)*id);sw[1,2,4,6,10,14,7,11,15,0,3,5,8,12,16,9,13]*id;((id*(i3*plus;fold)*(id*plus;at);with)*(id*(i3*plus;fold)*(id*plus;at);with);same) by simp(+nodefs, +nobound, follows_def, copy.turned_is, at_past, plus_next, at_folds, fold_next, dup.folds, dup.past, dup.plus, copy_assoc)
+  = (copy;(copy;copy.turned*id)*id)*copy*(copy;(copy;id*copy.turned)*id)*(copy;(copy;id*copy.turned)*id)*(copy;(copy;id*copy.turned)*id);sw[1,2,4,6,10,14,7,11,15,0,3,5,8,12,16,9,13]*id;((id*(i3*plus;fold)*(id*plus;at);with)*(id*(i3*plus;fold)*(id*plus;at);with);same) by simp(+nodefs, +nobound, follows_open, copy.turned_is, at_past, plus_next, at_folds, fold_next, dup.folds, dup.past, dup.plus, copy_assoc)
   = (copy;id*(copy;id*del))*(copy;id*del)*(copy;id*(copy;id*del))*(copy;id*(copy;id*del))*(copy;id*(copy;id*del));i4*sw[1,3,0,2]*id;(id*(i3*plus;fold)*(id*plus;at);with);copy;same by simp(+nodefs, +nobound, copy.turned_def, copy_del_r, dup.at, dup.fold, dup.plus, dup.with, copy_assoc)
   = del*del*del*del*del;yes by simp(+nodefs, +nobound, copy_del_l, copy_del_r, same_self, drop.at, drop.fold, drop.plus, drop.with)
 # fold(x, y, z, plus(w, v)) = fold(x, fold(x, y, z, w), past(z, w), v)
@@ -121,7 +171,7 @@ rewrite fold_past : id * id * id * plus ; fold
   = copy*id*copy*copy*id;i4*sw*i2;(id*fold*past*id;fold) by simp(+nodefs, +nobound, copy_del_l, copy_del_r, at_past, at_folds, step.fold_past, plus_none, pick_yes, drop.folds, drop.past, drop.stray)
 # follows(x, later(folds(x, y, z)), later(z), w) = yes
 rewrite step.fold_first : copy * id * copy * id ; id * folds * later * id ; id * later * id * id ; follows
-  = (copy;(copy;(copy;copy.turned*id)*copy.turned)*id)*copy*(copy;id*(copy.turned;id*(copy.turned;(copy;id*copy.turned)*id)))*(copy;id*(copy.turned;id*(copy.turned;(copy;id*copy.turned)*id)));sw[1,2,3,6,8,14,9,15,10,16,0,4,5,7,11,17,12,18,13]*id;((id*(id*fold*at;with)*(id*next;at);with)*(id*(id*fold*at;with)*(id*next;at);with);same) by simp(+nodefs, +nobound, follows_def, copy.turned_is, at_later, at_folds, fold_next, dup.folds, dup.later, dup.next, copy_assoc)
+  = (copy;(copy;(copy;copy.turned*id)*copy.turned)*id)*copy*(copy;id*(copy.turned;id*(copy.turned;(copy;id*copy.turned)*id)))*(copy;id*(copy.turned;id*(copy.turned;(copy;id*copy.turned)*id)));sw[1,2,3,6,8,14,9,15,10,16,0,4,5,7,11,17,12,18,13]*id;((id*(id*fold*at;with)*(id*next;at);with)*(id*(id*fold*at;with)*(id*next;at);with);same) by simp(+nodefs, +nobound, follows_open, copy.turned_is, at_later, at_folds, fold_next, dup.folds, dup.later, dup.next, copy_assoc)
   = c6*copy*(copy;id*(copy.crossed;(copy.crossed;copy.crossed*id)*copy))*(copy;id*(copy.crossed;(copy.crossed;copy.crossed*id)*copy));id*sw[1,3,5,7,13,12,18,9,15,0,2,4,6,11,17,10,16,8,14];((id*(id*fold*at;with)*(id*next;at);with)*(id*(id*fold*at;with)*(id*next;at);with);same) by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
   = (copy;id*(copy;id*(copy;id*del)))*(copy;id*del)*(copy;id*(copy;id*(copy;id*del)))*(copy;id*(copy;id*(copy;id*del)));i5*sw[2,0,3,1]*id;(id*(id*fold*at;with)*(id*next;at);with);copy;same by simp(+nodefs, +nobound, copy.crossed_def, copy_del_r, dup.at, dup.fold, dup.next, dup.with, copy_assoc)
   = del*del*del*del;yes by simp(+nodefs, +nobound, copy_del_l, copy_del_r, same_self, drop.at, drop.fold, drop.next, drop.with)
@@ -134,7 +184,7 @@ rewrite fold_first : id * id * id * next ; fold
   = copy*id*copy*id;(id*(i2*(id*none;at);with)*later*id;fold) by simp(+nodefs, +nobound, copy_del_l, copy_del_r, at_later, at_folds, step.fold_first, fold_next, fold_none, pick_yes, drop.folds, drop.later, drop.stray, dup.none, copy_assoc)
 # follows(target(x), send(flat(x), folds(source(x), y, z)), send(flat(x), z), w) = yes
 rewrite step.fold_send : copy * id * copy * id ; target * copy * id * id * id * id ; id * flat * copy * id * id * id * id ; id * id * id * sw * id * id * id ; id * id * source * id * flat * id * id * id ; id * id * id * id * sw * id * id ; id * id * folds * send * id ; id * send * id * id ; follows
-  = (copy.turned;id*(copy;id*(copy.turned;id*(copy;copy*copy.turned))))*copy*c4*c4;sw[1,3,4,7,9,13,10,14,0,2,5,8,11,15,6,12]*id;((id*(source*(source*i3;fold)*at;with);send)*(target*(id*(source*i3;fold);send)*(id*at;send);with);same) by simp(+nodefs, +nobound, follows_def, copy_del_l, copy.turned_is, at_send, at_flat, at_folds, fold_next, drop.next, dup.flat, dup.folds, dup.next, dup.send, dup.source, copy_assoc)
+  = (copy.turned;id*(copy;id*(copy.turned;id*(copy;copy*copy.turned))))*copy*c4*c4;sw[1,3,4,7,9,13,10,14,0,2,5,8,11,15,6,12]*id;((id*(source*(source*i3;fold)*at;with);send)*(target*(id*(source*i3;fold);send)*(id*at;send);with);same) by simp(+nodefs, +nobound, follows_open, copy_del_l, copy.turned_is, at_send, at_flat, at_folds, fold_next, drop.next, dup.flat, dup.folds, dup.next, dup.send, dup.source, copy_assoc)
   = (copy;(copy;copy*id)*(copy.crossed;(copy.crossed;copy.crossed*id)*id))*copy*c4*c4;i3*sw[4,6,10,7,11,3,2,1,5,8,12,0,9]*id;((id*(source*(source*i3;fold)*at;with);send)*(target*(id*(source*i3;fold);send)*(id*at;send);with);same) by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
   = (copy;id*(copy.turned;id*(copy.turned;(copy;id*(copy.turned;(copy;id*copy.turned)*id))*id)))*copy*(copy;(copy;id*copy.turned)*id)*(copy;(copy;id*copy.turned)*id);i2*sw[1,6,8,12,0,9,13,2,3,4,7,10,14,5,11]*id;((target*(id*(source*i3;fold);send)*(id*at;send);with)*(target*(id*(source*i3;fold);send)*(id*at;send);with);same) by simp(+nodefs, +nobound, copy.crossed_def, copy.turned_is, send_with, copy_assoc)
   = (copy;id*(copy.crossed;(copy.crossed;(copy.crossed;(copy.crossed;copy.crossed*id)*id)*id)*copy))*copy*c4*c4;id*sw[6,3,7,9,13,1,11,15,5,4,2,8,10,14,0,12]*id;((target*(id*(source*i3;fold);send)*(id*at;send);with)*(target*(id*(source*i3;fold);send)*(id*at;send);with);same) by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
@@ -158,7 +208,7 @@ rewrite step.middle : copy * id * id * id * id ; turning * copy * id * id * id *
   = id * id * sw * id ; copy * id * id * id * id ; turning * copy * id * id * id * id ; id * id * sw * id * id * id ; id * turning * id * turning * id * id * id ; id * id * id * sw * id * id ; id * with * with ; with by simp(+nodefs, dup.turning, copy_assoc)
 # follows(turning(x), with(flat(turning(x)), folds(turning(x), y, z), folds(turning(x), w, v)), with(flat(turning(x)), z, v), a) = yes
 rewrite step.fold_pair : copy * id * copy * id * copy * id ; id * id * id * id * sw * id * id * id ; turning * copy * id * id * id * id * id * id * id ; id * turning * copy * id * id * id * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id * id * id * id ; id * flat * turning * id * id * copy * id * id * id * id * id ; id * id * id * id * id * id * sw * sw * id * id ; id * id * folds * turning * id * turning * id * id * id * id ; id * id * id * id * id * sw * id * id * id ; id * id * id * folds * flat * id * id * id ; id * with * with * id ; follows
-  = copy.turned * copy * copy * copy * copy * copy ; id * sw * sw * id * id * sw[3, 1, 0, 4, 2] ; copy * id * copy.turned * id * id * copy * id * id * id * id * copy * copy ; id * id * sw * sw[1, 2, 0] * id * sw[5, 1, 2, 0, 3, 7, 4, 8, 6] ; turning * copy.turned * copy * id * id * id * copy.turned * at * id * id * copy * id * id * id * copy * copy ; id * id * id * id * sw[1, 2, 3, 0] * sw[1, 2, 4, 3, 0] * id * sw[1, 6, 2, 0, 3, 4, 5] * id ; id * turning * copy * copy.turned * id * id * id * turning * turning * id * id * id * turning * id * id * id * id * id * id * id * id * copy ; id * id * sw * id * sw * id * id * sw[3, 2, 1, 0] * id * sw[2, 3, 1, 0] * id * sw[4, 1, 0, 2, 3] * id ; id * id * turning * turning * turning * id * copy * id * id * id * id * id * fold * id * id * at * id * id * id * id * copy ; id * id * id * id * id * id * sw[2, 4, 1, 0, 5, 7, 3, 8, 6] * sw * sw[4, 0, 2, 1, 3] * id ; id * id * id * id * fold * turning * turning * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * sw[1, 4, 0, 2, 5, 9, 3, 6, 7, 11, 8, 10] * id * id * sw[2, 0, 1] * id ; id * id * with * id * with * fold * id * fold * id * id * copy ; id * id * id * sw * id * sw * id * sw * id ; id * with * with * id * at * at ; sw * id * id * id * id ; id * id * id * with ; id * with ; same by simp(+nodefs, +nobound, follows_def, copy_del_l, copy.turned_is, at_with, at_flat, at_folds, fold_next, drop.next, dup.flat, dup.folds, dup.next, dup.turning, dup.with, copy_assoc)
+  = copy.turned * copy * copy * copy * copy * copy ; id * sw * sw * id * id * sw[3, 1, 0, 4, 2] ; copy * id * copy.turned * id * id * copy * id * id * id * id * copy * copy ; id * id * sw * sw[1, 2, 0] * id * sw[5, 1, 2, 0, 3, 7, 4, 8, 6] ; turning * copy.turned * copy * id * id * id * copy.turned * at * id * id * copy * id * id * id * copy * copy ; id * id * id * id * sw[1, 2, 3, 0] * sw[1, 2, 4, 3, 0] * id * sw[1, 6, 2, 0, 3, 4, 5] * id ; id * turning * copy * copy.turned * id * id * id * turning * turning * id * id * id * turning * id * id * id * id * id * id * id * id * copy ; id * id * sw * id * sw * id * id * sw[3, 2, 1, 0] * id * sw[2, 3, 1, 0] * id * sw[4, 1, 0, 2, 3] * id ; id * id * turning * turning * turning * id * copy * id * id * id * id * id * fold * id * id * at * id * id * id * id * copy ; id * id * id * id * id * id * sw[2, 4, 1, 0, 5, 7, 3, 8, 6] * sw * sw[4, 0, 2, 1, 3] * id ; id * id * id * id * fold * turning * turning * id * id * id * id * id * id * id * id * id * id * id * id * copy ; id * id * id * sw[1, 4, 0, 2, 5, 9, 3, 6, 7, 11, 8, 10] * id * id * sw[2, 0, 1] * id ; id * id * with * id * with * fold * id * fold * id * id * copy ; id * id * id * sw * id * sw * id * sw * id ; id * with * with * id * at * at ; sw * id * id * id * id ; id * id * id * with ; id * with ; same by simp(+nodefs, +nobound, follows_open, copy_del_l, copy.turned_is, at_with, at_flat, at_folds, fold_next, drop.next, dup.flat, dup.folds, dup.next, dup.turning, dup.with, copy_assoc)
   = copy.crossed * copy * copy * copy * copy * copy ; sw * id * sw * sw * sw * id * sw ; turning * copy.crossed * id * id * id * id * copy * id * id * copy * copy * id ; id * sw * id * id * id * id * sw * sw[4, 0, 1, 2, 6, 3, 5] ; id * turning * copy.crossed * id * id * id * id * copy * at * id * id * id * id * copy * copy ; id * id * sw * id * id * id * id * id * sw[1, 2, 0] * id * sw[2, 1, 0] * sw[1, 2, 0] ; id * id * copy * copy.crossed * id * id * id * id * id * id * id * id * id * id * id * id * id * copy * id ; id * id * id * sw[1, 3, 0, 4, 2] * id * id * sw * id * sw * sw * sw[3, 1, 0, 2] * id ; id * id * copy * copy.crossed * id * turning * id * turning * id * id * id * id * id * id * id * id * id * copy * id * at * id ; id * id * id * id * id * sw[1, 3, 2, 0] * sw[3, 2, 0, 1] * id * sw[5, 0, 3, 1, 4, 2] * sw[1, 2, 3, 0] ; id * id * copy * turning * turning * id * id * id * turning * id * id * fold * id * id * id * id * id * id * id * id * copy ; id * sw * sw[3, 1, 4, 2, 0] * sw[2, 0, 3, 6, 5, 4, 1] * id * id * sw[4, 1, 0, 2, 3] * id ; id * copy * id * id * id * id * id * turning * id * id * id * id * id * id * fold * id * id * id * id * copy ; id * sw[1, 2, 3, 5, 0, 4] * sw[2, 5, 0, 1, 4, 6, 9, 3, 7, 8] * sw * sw * id ; id * turning * id * id * id * turning * id * id * id * id * fold * with * id * at * at ; id * sw * id * id * sw[3, 2, 1, 0] * sw[1, 3, 2, 0] * id * id ; id * id * fold * id * id * with * id * with ; id * id * id * id * sw * id * id ; id * with * id * with ; with * id ; same by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
   = copy * copy * copy * copy * copy * copy ; id * id * id * sw * sw * sw[3, 1, 0, 4, 2] ; copy * copy * id * id * id * id * copy * id * id * id * copy * copy ; id * id * id * id * id * id * id * id * sw[2, 0, 5, 3, 1, 4] * sw * id ; turning * copy * turning * copy * id * id * id * id * id * at * id * copy * id * id * copy * copy ; id * sw * sw[2, 0, 3, 4, 7, 1, 8, 6, 5] * id * id * sw[3, 2, 1, 0] * sw * id ; id * turning * turning * copy * fold * turning * id * id * id * id * id * id * id * id * id * id * copy * id ; id * sw[2, 0, 1] * sw[1, 3, 0, 2] * id * sw[1, 3, 0, 2] * id * sw[3, 0, 1, 2] * sw ; id * turning * id * with * copy * fold * id * id * at * id * id * id * id * copy ; sw * sw[2, 1, 0] * sw[1, 4, 0, 2, 3] * id * id * id * sw * id ; id * id * turning * id * with * copy * id * id * id * id * id * id * id * copy ; id * sw * id * id * id * sw * id * id * sw[2, 1, 0] * sw * id ; id * id * with * turning * id * copy * id * id * id * id * id * id * id * copy ; id * id * id * sw[2, 0, 1] * sw[1, 3, 2, 0] * id * sw * sw * id ; id * id * id * turning * fold * id * turning * id * id * at * at ; id * sw * sw * id * sw[1, 2, 0] * id * id ; id * id * id * id * fold * with ; sw * id * id * id * id ; id * id * with * id ; id * with ; same by simp(+nodefs, +nobound, copy.crossed_def, copy_assoc)
   = copy * copy * copy * copy * copy * copy ; id * id * id * sw * sw * sw[1, 3, 0, 4, 2] ; copy * copy * id * id * id * id * copy * id * id * id * copy * copy ; id * id * sw * id * id * id * id * sw[3, 2, 1, 0] * sw * sw * id ; turning * copy * copy * turning * id * id * id * id * id * id * copy * at * id * id * copy * copy ; id * id * sw[2, 0, 1] * id * id * id * sw[2, 1, 0] * id * id * sw[1, 4, 3, 2, 0] * sw * id ; id * turning * copy * turning * turning * fold * id * id * id * id * id * id * id * id * id * id * copy * id ; id * sw * id * sw[2, 0, 1] * id * sw[1, 4, 0, 3, 2] * id * sw[3, 0, 1, 2] * sw ; id * turning * id * copy * id * id * fold * id * id * id * at * id * id * id * id * copy ; sw * sw * sw[1, 3, 0, 2] * sw[1, 3, 0, 2] * id * id * id * sw * id ; id * id * turning * with * copy * with * id * id * id * id * id * id * id * copy ; id * sw * id * sw[2, 0, 1] * id * id * id * sw[2, 1, 0] * sw * id ; id * id * with * turning * copy * id * id * id * id * id * id * id * id * copy ; id * id * id * sw * sw[1, 2, 4, 3, 0] * id * sw * sw * id ; id * id * id * turning * fold * id * turning * id * id * at * at ; id * sw * sw * id * sw[1, 2, 0] * id * id ; id * id * id * id * fold * with ; sw * id * id * id * id ; id * id * with * id ; id * with ; same by step.middle
@@ -176,7 +226,7 @@ rewrite fold_pair : copy * id * id * copy * id * id ; id * id * id * id * id * s
   = c3*i5;i2*sw[1,4,0,2,5,3];(turning*(turning*i2;with)*((turning;flat)*i2;with)*id;fold) by simp(+nodefs, +nobound, copy_del_l, copy_del_r, at_with, at_flat, at_folds, step.fold_pair, fold_none, pick_yes, drop.flat, drop.folds, drop.none, drop.stray, drop.turning, drop.with, dup.none)
 # follows(turning(x), backs(turning(x), y, z), z, w) = yes
 rewrite step.fold_back : copy * id * copy * id ; turning * turning * id * id * id * id ; id * backs * id * id ; follows
-  = copy * copy * copy * copy ; id * sw * id * id * sw * id ; copy.turned * id * turning * id * at * copy * copy ; sw * id * id * sw * id * sw * id ; copy * turning * id * id * id * id * back * copy * copy ; id * id * id * id * id * id * sw * id * sw * id ; turning * turning * id * id * id * id * id * id * id * id * id * copy ; id * id * sw[1, 3, 0, 4, 2] * sw[2, 0, 1] * sw * id ; id * with * id * id * id * id * id * back * id * copy ; id * id * sw[1, 3, 0, 2] * id * id * sw * id ; fold * id * fold * at ; id * with ; same by simp(+nodefs, +nobound, follows_def, copy.turned_is, at_backs, fold_first, back_first, back_later, dup.back, dup.backs, dup.next, dup.turning, copy_assoc)
+  = copy * copy * copy * copy ; id * sw * id * id * sw * id ; copy.turned * id * turning * id * at * copy * copy ; sw * id * id * sw * id * sw * id ; copy * turning * id * id * id * id * back * copy * copy ; id * id * id * id * id * id * sw * id * sw * id ; turning * turning * id * id * id * id * id * id * id * id * id * copy ; id * id * sw[1, 3, 0, 4, 2] * sw[2, 0, 1] * sw * id ; id * with * id * id * id * id * id * back * id * copy ; id * id * sw[1, 3, 0, 2] * id * id * sw * id ; fold * id * fold * at ; id * with ; same by simp(+nodefs, +nobound, follows_open, copy.turned_is, at_backs, fold_first, back_first, back_later, dup.back, dup.backs, dup.next, dup.turning, copy_assoc)
   = copy * copy * copy * copy ; id * id * id * sw[1, 3, 0, 2] * id ; turning * copy * id * at * id * copy * copy ; id * id * id * id * id * sw[1, 3, 0, 2] * id ; id * turning * copy * id * id * back * id * copy * copy ; sw[2, 0, 1] * sw[1, 2, 3, 0] * id * sw[2, 0, 1] * id ; turning * id * with * id * turning * id * id * id * id * copy ; id * id * id * id * sw[2, 0, 1] * id * sw * id ; id * fold * id * id * back * id * copy ; sw * id * id * id * sw * id ; id * id * fold * at ; id * with ; same by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
   = copy * copy * copy * copy ; id * id * id * sw[1, 3, 0, 2] * id ; turning * copy * id * at * id * copy * copy ; id * id * id * id * id * sw[1, 3, 0, 2] * id ; id * turning * copy * id * id * back * id * copy * copy ; sw[2, 0, 1] * sw[2, 1, 3, 0] * id * sw[2, 0, 1] * id ; turning * id * with * id * turning * id * id * id * id * copy ; id * id * id * id * sw[2, 0, 1] * id * sw * id ; id * fold * id * id * back * id * copy ; sw * id * id * id * sw * id ; id * id * fold * at ; id * with ; same by turning_turns
   = copy * copy * copy * copy ; id * id * id * sw[1, 3, 0, 2] * id ; turning * copy * id * at * id * copy * copy ; id * id * sw[2, 1, 0] * sw[1, 3, 0, 2] * id ; copy * turning * id * id * turning * back * id * copy * copy ; id * sw[2, 1, 0] * id * sw[1, 5, 0, 2, 3, 4] * id ; id * id * id * fold * id * id * id * id * copy ; id * id * sw * id * id * id * sw * id ; with * id * id * id * back * id * copy ; id * id * id * id * id * sw * id ; id * id * fold * at ; id * with ; same by simp(+nodefs, +nobound, fold_out, dup.turning, copy_assoc)
@@ -198,7 +248,7 @@ rewrite settled_again : copy * copy * id ; id * sw * id * id ; settled * id * se
   = settled * id * id ; with by simp(+nodefs, +nobound, copy_del_r, settled_same, dup.settled)
 # follows(settled(x), folds(settled(x), y, z), later(folds(settled(x), y, z)), w) = yes
 rewrite step.fold_twice : copy * copy * copy * id ; id * id * id * sw * id * id ; settled * copy * id * id * id * id * id ; id * id * sw * id * id * id * id ; id * settled * id * settled * id * id * id * id ; id * id * id * sw * id * id * id ; id * folds * folds * id ; id * id * later * id ; follows
-  = (copy;id*(copy.turned;copy*(copy;copy.turned*id)))*(copy.turned;id*copy)*(copy.turned;copy*(copy;copy*id))*(copy.turned;copy*(copy;copy*id));sw[1,2,6,9,14,10,15,0,3,7,11,16,4,5,8,12,17,13]*id;((settled*(settled*i3;fold)*at;with)*(settled*(settled*i3;fold)*(settled*(settled*i3;fold)*at;with);with);same) by simp(+nodefs, +nobound, follows_def, copy.turned_is, at_folds, fold_next, at_later, dup.folds, dup.settled, copy_assoc)
+  = (copy;id*(copy.turned;copy*(copy;copy.turned*id)))*(copy.turned;id*copy)*(copy.turned;copy*(copy;copy*id))*(copy.turned;copy*(copy;copy*id));sw[1,2,6,9,14,10,15,0,3,7,11,16,4,5,8,12,17,13]*id;((settled*(settled*i3;fold)*at;with)*(settled*(settled*i3;fold)*(settled*(settled*i3;fold)*at;with);with);same) by simp(+nodefs, +nobound, follows_open, copy.turned_is, at_folds, fold_next, at_later, dup.folds, dup.settled, copy_assoc)
   = (copy;copy*c3)*copy*c4*c4;i3*sw[2,4,8,0,1,3,6,10,7,11,5,9];settled*settled*(settled*i3;fold)*(settled*(settled*i3;fold)*at;with)*at;i2*copy*i2;sw[4,0,2,1,3]*id;(id*(i2*with;with);same) by simp(+nodefs, +nobound, copy.turned_def, dup.fold, dup.settled, copy_assoc)
   = (copy;id*(copy.turned;id*copy))*copy.turned*(copy;id*(copy.turned;id*copy))*(copy;id*(copy.turned;id*copy));sw[2,3,5,8,12,9,13,0,1,4,6,10,7,11];((settled*(settled*i3;fold)*at;with)*(settled*(settled*i3;fold)*at;with);same) by simp(+nodefs, +nobound, copy.turned_is, settled_again)
   = (copy;(copy;copy.crossed*id)*id)*copy*(copy;(copy;copy.crossed*id)*id)*(copy;(copy;copy.crossed*id)*id);sw[1,2,4,7,11,8,12,0,3,5,6,10,9]*id;((settled*(settled*i3;fold)*at;with)*(settled*(settled*i3;fold)*at;with);same) by simp(+nodefs, +nobound, copy.turned_def, copy.crossed_is, copy_assoc)
@@ -222,7 +272,7 @@ rewrite fold_cut : full * id * id * plus ; fold
   = c4*id*copy*copy*id;i2*sw[2,3,5,0,1,4]*i2;(full*(full*i3;fold)*(full*unit*past*id;fold);with) by simp(+nodefs, +nobound, copy.turned_def, copy_assoc)
 # follows(full(x), flat(y), flat(unit(x)), z) = yes
 rewrite step.fold_units : copy * flat * id ; id * sw * id ; full * id * unit * id ; id * id * flat * id ; follows
-  = del*del*del;yes by simp(+nodefs, +nobound, follows_def, copy_del_l, copy_del_r, at_flat, unit_right, same_self, drop.next, dup.flat)
+  = del*del*del;yes by simp(+nodefs, +nobound, follows_open, copy_del_l, copy_del_r, at_flat, unit_right, same_self, drop.next, dup.flat)
 # fold(full(x), y, flat(unit(x)), z) = y
 rewrite fold_units : copy * id * id ; id * sw * id ; full * id * unit * id ; id * id * flat * id ; fold
   = (copy;copy*c4)*c4*id;id*sw[5,0,1,6,2,3,7,4]*i2;(((full*flat*(unit;flat)*(full*flat*(unit;flat);stray);follows)*(full*(flat*none;at)*(unit;flat);folds)*flat;pick)*id;at) by simp(+nodefs, +nobound, copy_del_l, copy_del_r, at_folds, pick_yes, at_flat, step.fold_units, drop.flat, drop.full, drop.none, drop.stray, drop.unit)

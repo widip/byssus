@@ -1,0 +1,249 @@
+import etcs.numbers.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.left.nat : left.nat ; copy = left.nat * left.nat
+rule drop.left.nat : left.nat ; del = id0
+rule dup.right.nat : right.nat ; copy = right.nat * right.nat
+rule drop.right.nat : right.nat ; del = id0
+rule dup.pair.step : pair.step ; copy = pair.step * pair.step
+rule drop.pair.step : pair.step ; del = id0
+rule dup.two.counts : two.counts ; copy = two.counts * two.counts
+rule drop.two.counts : two.counts ; del = id0
+rule dup.previous : previous ; copy = previous * previous
+rule drop.previous : previous ; del = id0
+
+# when(when(a, b, one.set, nowhere), nowhere, b, a) = when(a, b, a, b)
+rule must_fit_in : one.set * nowhere * copy * nowhere * copy ; sw[2, 5, 0, 1, 4, 6, 3] ; when * id * id * id ; when
+  = copy * copy ; id * sw * id ; when
+
+# when(when(a, b, one.set, nowhere), nowhere, b, a) = b
+rule must_fit : one.set * nowhere * copy * nowhere * copy ; sw[2, 5, 0, 1, 4, 6, 3] ; when * id * id * id ; when
+  = del * id
+
+# to.set(to.set(nat.zero)) = to.set(nat.zero)
+rule nat_end : nat.zero ; to.set ; to.set
+  = nat.zero ; to.set
+
+# from.set(to.set(nat.zero)) = to.set(nat.zero)
+rule nat_start : nat.zero ; to.set ; from.set
+  = nat.zero ; to.set
+
+# follow(nat.next, to.set(nat.zero)) = follow(to.set(nat.zero), nat.next)
+rule counting_next : nat.next * nat.zero ; id * to.set ; follow
+  = nat.zero * nat.next ; to.set * id ; follow
+
+# follow(nat.zero, to.set(nat.zero)) = nat.zero
+rule zero_on : nat.zero * nat.zero ; id * to.set ; follow
+  = nat.zero
+
+# when(follow(nat.next, to.set(nat.zero)), follow(to.set(nat.zero), nat.next), sequence(follow(nat.zero, to.set(nat.zero)), nat.next), follow(to.set(nat.zero), to.set(nat.zero))) = follow(to.set(nat.zero), to.set(nat.zero))
+rule count_itself_in : nat.next * nat.zero * nat.zero * nat.next * nat.zero * nat.zero * nat.next * nat.zero * nat.zero ; id * to.set * to.set * id * id * to.set * id * to.set * to.set ; follow * follow * follow * id * follow ; id * id * sequence * id ; when
+  = nat.zero * nat.zero ; to.set * to.set ; follow
+
+# sequence(nat.zero, nat.next) = to.set(nat.zero)
+rule count_itself : nat.zero * nat.next ; sequence
+  = nat.zero ; to.set
+
+# from.set(two.set) = two.set
+rule two_start : two.set ; from.set
+  = two.set
+
+# when(a, b, from.set(a), from.set(b)) = from.set(b)
+rule start_it : copy * copy ; id * sw * id ; id * id * from.set * from.set ; when
+  = del * from.set
+
+# when(a, b, when(when(a, b, from.set(a), from.set(b)), from.set(b), g, h), h) = when(a, b, when(from.set(a), from.set(b), g, h), h)
+rule start_ask : copy * copy * id * copy ; id * copy * id * copy * id * id * id ; id * id * sw * id * id * id * id * id ; id * id * id * from.set * id * copy * id * id * id ; id * id * id * id * id * from.set * from.set * id * id * id ; id * sw * sw * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = copy * copy * id * copy ; id * sw * id * id * id * id ; id * id * from.set * from.set * id * id * id ; id * id * when * id ; when
+
+# when(a, b, when(when(a, b, from.set(a), from.set(b)), from.set(b), g, h), h) = when(a, b, g, h)
+rule start_low : copy * copy * id * copy ; id * copy * id * copy * id * id * id ; id * id * sw * id * id * id * id * id ; id * id * id * from.set * id * copy * id * id * id ; id * id * id * id * id * from.set * from.set * id * id * id ; id * sw * sw * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = when
+
+# when(a, b, when(from.set(a), from.set(b), g, h), h) = when(a, b, g, h)
+rule start_both : copy * copy * id * copy ; id * sw * id * id * id * id ; id * id * from.set * from.set * id * id * id ; id * id * when * id ; when
+  = when
+
+# when(says.yes, nowhere, when(from.set(says.yes), from.set(nowhere), g, h), h) = h
+rule yes_is_real_in : says.yes * nowhere * says.yes * nowhere * id * copy ; id * id * from.set * from.set * id * id * id ; id * id * when * id ; when
+  = del * id
+
+# when(says.yes, nowhere, g, h) = h
+rule yes_is_real : says.yes * nowhere * id * id ; when
+  = del * id
+
+# when(nat.zero, nowhere, when(from.set(nat.zero), from.set(nowhere), g, h), h) = h
+rule zero_real_in : nat.zero * nowhere * nat.zero * nowhere * id * copy ; id * id * from.set * from.set * id * id * id ; id * id * when * id ; when
+  = del * id
+
+# when(nat.zero, nowhere, g, h) = h
+rule zero_real : nat.zero * nowhere * id * id ; when
+  = del * id
+
+# when(to.set(nat.zero), nowhere, when(when(to.set(nat.zero), nowhere, nowhere, nat.zero), nowhere, g, h), h) = when(to.set(nat.zero), nowhere, when(nowhere, nowhere, g, h), h)
+rule nat_real_ask : nat.zero * nowhere * nat.zero * nowhere * nowhere * nat.zero * nowhere * id * copy ; to.set * id * to.set * id * id * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = nat.zero * nowhere * nowhere * nowhere * id * copy ; to.set * id * when * id ; when
+
+# when(to.set(nat.zero), nowhere, when(when(to.set(nat.zero), nowhere, nowhere, nat.zero), nowhere, g, h), h) = h
+rule nat_real_low : nat.zero * nowhere * nat.zero * nowhere * nowhere * nat.zero * nowhere * id * copy ; to.set * id * to.set * id * id * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = del * id
+
+# when(to.set(nat.zero), nowhere, g, h) = h
+rule nat_real : nat.zero * nowhere * id * id ; to.set * id * id * id ; when
+  = del * id
+
+# from.set(follow(to.one.set(two.set), says.no)) = two.set
+rule no_map_start : two.set * says.no ; to.one.set * id ; follow ; from.set
+  = two.set
+
+# to.set(follow(to.one.set(two.set), says.no)) = two.set
+rule no_map_end : two.set * says.no ; to.one.set * id ; follow ; to.set
+  = two.set
+
+# follow(to.one.set(from.set(says.yes)), says.no) = says.no
+rule yes_to_no : says.yes * says.no ; from.set * id ; to.one.set * id ; follow
+  = says.no
+
+# when(a, b, follow(to.one.set(from.set(a)), says.no), follow(to.one.set(from.set(b)), says.no)) = follow(to.one.set(from.set(b)), says.no)
+rule yes_moved : copy * says.no * copy * says.no ; id * from.set * id * id * from.set * id ; id * id * sw * id * id ; id * to.one.set * id * id * to.one.set * id ; id * sw * id * id * id ; id * id * follow * follow ; when
+  = del * from.set * says.no ; to.one.set * id ; follow
+
+# when(follow(a, says.no), says.yes, follow(a, says.no), says.no) = says.no
+rule no_not_yes_in : says.no * copy * says.yes * says.no * says.no ; sw * sw * id * id ; follow * id * follow * id ; when
+  = says.no * del
+
+# when(a, b, when(when(a, b, v, d), d, e, g), g) = when(a, b, when(v, d, e, g), g)
+rule no_not_yes_ask : copy * copy * id * copy * id * copy ; id * sw * id * id * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = id * id * id * id * id * copy ; id * id * when * id ; when
+
+# when(follow(a, says.no), says.yes, when(follow(a, says.no), says.no, b, d), d) = when(follow(a, says.no), says.yes, b, d)
+rule no_not_yes_mid : says.no * copy * says.yes * says.no * says.no * id * copy ; sw * sw * id * id * id * id * id ; follow * id * follow * id * id * id * id ; id * id * when * id ; when
+  = id * says.no * says.yes * id * id ; follow * id * id * id ; when
+
+# when(a, b, when(when(a, b, a, b), c, d, e), g) = when(a, b, when(a, c, d, e), g)
+rule subst_in : copy * copy * id * id * id * id ; id * sw * id * id * id * id * id ; id * id * copy * copy * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * id * when * id * id * id * id ; id * id * when * id ; when
+  = copy * id * id * id * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+
+# when(a, b, when(a, c, d, e), g) = when(a, b, when(b, c, d, e), g)
+rule subst_first : copy * id * id * id * id * id ; id * sw * id * id * id * id ; id * id * when * id ; when
+  = id * copy * id * id * id * id ; id * id * when * id ; when
+
+# when(follow(a, says.no), says.yes, when(follow(a, says.no), says.no, b, d), d) = when(follow(a, says.no), says.yes, when(says.yes, says.no, b, d), d)
+rule no_not_yes_low : says.no * copy * says.yes * says.no * says.no * id * copy ; sw * sw * id * id * id * id * id ; follow * id * follow * id * id * id * id ; id * id * when * id ; when
+  = id * says.no * says.yes * says.yes * says.no * id * copy ; follow * id * when * id ; when
+
+# when(follow(a, says.no), says.yes, b, d) = d
+rule no_is_not_yes : id * says.no * says.yes * id * id ; follow * id * id * id ; when
+  = del * del * id
+
+# follow(nat.zero, sequence(says.yes, follow(to.one.set(two.set), says.no))) = says.yes
+rule signs_zero : nat.zero * says.yes * two.set * says.no ; id * id * to.one.set * id ; id * id * follow ; id * sequence ; follow
+  = says.yes
+
+# follow(h, follow(nat.next, sequence(says.yes, follow(to.one.set(two.set), says.no)))) = follow(follow(h, follow(sequence(says.yes, follow(to.one.set(two.set), says.no)), to.one.set(two.set))), says.no)
+rule signs_next : nat.next * says.yes * two.set * id * says.no ; id * id * to.one.set * id * id ; id * id * sw * id ; id * id * id * follow ; id * sw * id ; id * id * sequence ; sw * id ; id * follow ; follow
+  = says.yes * two.set * says.no * two.set * id * says.no ; id * to.one.set * id * to.one.set * id * id ; id * id * id * sw * id ; id * follow * id * id * id ; sequence * id * id * id ; sw * id * id ; id * follow * id ; follow * id ; follow
+
+# when(follow(h, nat.next), nat.zero, when(follow(follow(h, nat.next), sequence(says.yes, follow(to.one.set(two.set), says.no))), follow(nat.zero, sequence(says.yes, follow(to.one.set(two.set), says.no))), a, b), b) = b
+rule zero_not_next_in : nat.zero * nat.next * says.yes * copy * two.set * says.no * nat.next * nat.zero * says.yes * two.set * says.no * id * copy ; id * sw[2, 0, 1] * sw[1, 2, 0] * id * id * id * id * id * id * id * id ; id * follow * id * to.one.set * id * follow * id * id * to.one.set * id * id * id * id ; id * id * id * follow * id * id * id * follow * id * id * id ; sw * id * id * id * id * id * id * id * id * id ; id * id * sequence * id * id * sequence * id * id * id ; id * id * sw * id * id * id * id * id ; id * id * follow * follow * id * id * id ; id * id * when * id ; when
+  = del * del * id
+
+# when(follow(h, nat.next), nat.zero, a, b) = b
+rule zero_not_next : id * nat.next * nat.zero * id * id ; follow * id * id * id ; when
+  = del * del * id
+
+# from.set(left.nat) = times.set(to.set(nat.zero), to.set(nat.zero))
+rule left_nat_start : left.nat ; from.set
+  = nat.zero * nat.zero ; to.set * to.set ; times.set
+
+# to.set(left.nat) = to.set(nat.zero)
+rule left_nat_end : left.nat ; to.set
+  = nat.zero ; to.set
+
+# from.set(follow(left.nat, nat.next)) = times.set(to.set(nat.zero), to.set(nat.zero))
+rule left_next_start : left.nat * nat.next ; follow ; from.set
+  = nat.zero * nat.zero ; to.set * to.set ; times.set
+
+# to.set(follow(left.nat, nat.next)) = to.set(nat.zero)
+rule left_next_end : left.nat * nat.next ; follow ; to.set
+  = nat.zero ; to.set
+
+# follow(couple(follow(left.nat, nat.next), left.nat), first.half(to.set(follow(left.nat, nat.next)), to.set(left.nat))) = follow(left.nat, nat.next)
+rule step_first_in : left.nat * nat.next * left.nat * left.nat * nat.next * left.nat ; follow * id * follow * to.set ; couple * to.set * id ; id * first.half ; follow
+  = left.nat * nat.next ; follow
+
+# follow(pair.step, left.nat) = follow(left.nat, nat.next)
+rule step_first : pair.step * left.nat ; follow
+  = left.nat * nat.next ; follow
+
+# follow(pair.step, right.nat) = left.nat
+rule step_second : pair.step * right.nat ; follow
+  = left.nat
+
+# from.set(pair.step) = times.set(to.set(nat.zero), to.set(nat.zero))
+rule step_start : pair.step ; from.set
+  = nat.zero * nat.zero ; to.set * to.set ; times.set
+
+# to.set(pair.step) = times.set(to.set(nat.zero), to.set(nat.zero))
+rule step_end : pair.step ; to.set
+  = nat.zero * nat.zero ; to.set * to.set ; times.set
+
+# from.set(couple(nat.zero, nat.zero)) = one.set
+rule zeros_start : nat.zero * nat.zero ; couple ; from.set
+  = one.set
+
+# to.set(couple(nat.zero, nat.zero)) = times.set(to.set(nat.zero), to.set(nat.zero))
+rule zeros_end : nat.zero * nat.zero ; couple ; to.set
+  = nat.zero * nat.zero ; to.set * to.set ; times.set
+
+# follow(nat.zero, two.counts) = couple(nat.zero, nat.zero)
+rule counts_zero : nat.zero * two.counts ; follow
+  = nat.zero * nat.zero ; couple
+
+# follow(nat.next, two.counts) = follow(two.counts, pair.step)
+rule counts_next : nat.next * two.counts ; follow
+  = two.counts * pair.step ; follow
+
+# when(to.set(nat.zero), from.set(two.counts), one.set, nowhere) = one.set
+rule counts_fit : nat.zero * two.counts * one.set * nowhere ; to.set * from.set * id * id ; when
+  = one.set
+
+# when(when(to.set(nat.zero), from.set(two.counts), one.set, nowhere), nowhere, from.set(two.counts), to.set(nat.zero)) = to.set(nat.zero)
+rule counts_start_in : nat.zero * two.counts * one.set * nowhere * nowhere * two.counts * nat.zero ; to.set * from.set * id * id * id * from.set * to.set ; when * id * id * id ; when
+  = nat.zero ; to.set
+
+# from.set(two.counts) = to.set(nat.zero)
+rule counts_start : two.counts ; from.set
+  = nat.zero ; to.set
+
+# follow(nat.zero, follow(two.counts, left.nat)) = nat.zero
+rule first_zero : nat.zero * two.counts * left.nat ; id * follow ; follow
+  = nat.zero
+
+# follow(nat.next, follow(two.counts, left.nat)) = follow(follow(two.counts, left.nat), nat.next)
+rule first_next : nat.next * two.counts * left.nat ; id * follow ; follow
+  = two.counts * left.nat * nat.next ; follow * id ; follow
+
+# follow(to.set(nat.zero), follow(two.counts, left.nat)) = follow(two.counts, left.nat)
+rule first_all : nat.zero * two.counts * left.nat ; to.set * follow ; follow
+  = two.counts * left.nat ; follow
+
+# when(follow(nat.next, follow(two.counts, left.nat)), follow(follow(two.counts, left.nat), nat.next), sequence(follow(nat.zero, follow(two.counts, left.nat)), nat.next), follow(to.set(nat.zero), follow(two.counts, left.nat))) = follow(to.set(nat.zero), follow(two.counts, left.nat))
+rule first_counts_in : nat.next * two.counts * left.nat * two.counts * left.nat * nat.next * nat.zero * two.counts * left.nat * nat.next * nat.zero * two.counts * left.nat ; id * follow * follow * id * id * follow * id * to.set * follow ; follow * follow * follow * id * follow ; id * id * sequence * id ; when
+  = nat.zero * two.counts * left.nat ; to.set * follow ; follow
+
+# follow(two.counts, left.nat) = to.set(nat.zero)
+rule first_counts : two.counts * left.nat ; follow
+  = nat.zero ; to.set
+
+# follow(nat.next, previous) = to.set(nat.zero)
+rule previous_next : nat.next * previous ; follow
+  = nat.zero ; to.set
+
+# when(follow(a, nat.next), follow(b, nat.next), follow(follow(a, nat.next), previous), follow(follow(b, nat.next), previous)) = follow(follow(b, nat.next), previous)
+rule next_once_in : nat.next * copy * nat.next * nat.next * previous * copy * nat.next * previous ; sw * sw[4, 1, 0, 2, 3] * id * id * id ; follow * follow * follow * id * follow * id ; id * id * follow * follow ; when
+  = del * id * nat.next * previous ; follow * id ; follow
+
+# when(follow(a, nat.next), follow(b, nat.next), follow(a, to.set(nat.zero)), follow(b, to.set(nat.zero))) = follow(b, to.set(nat.zero))
+rule next_once : nat.next * copy * nat.next * nat.zero * nat.zero * copy ; sw * sw[4, 1, 2, 0, 3] * id ; follow * follow * to.set * id * to.set * id ; id * id * sw * sw ; id * id * follow * follow ; when
+  = del * id * nat.zero ; id * to.set ; follow

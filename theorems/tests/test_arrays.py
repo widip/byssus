@@ -168,6 +168,7 @@ BOXES |= {
     'loop': loop, 'loops': lambda g, s: seq(lambda n: loop(g, s, n)), 'does': lambda g, x, i: g(x, i), 'folding': lambda k, f: Program(lambda x, i: put_together(k, x, f(i))),
     'joining': lambda k: Program(lambda x, y: put_together(k, x, y)), 'moved_by': moved_by, 'after': lambda t, r: Program(lambda x, i: t(x, r(i))), 'by_rows': by_rows, 'both': lambda x, y: (x, y),
     'row_loops': lambda g, e, w: seq(lambda i: loop(moved_by(g, start(w, i)), e, w(i))), 'side': lambda a, b: seq(lambda i: (a(i), b(i))),
+    'shrinking': lambda k, v: Program(lambda f, i: row_folds(k, f, v(i))),
     'goes': lambda g, h, i: alike(h(i + 1), g(h(i), i), random.Random(i)),
 }
 BOXES |= {                                                 # a value is read as a function in four ways
@@ -182,10 +183,10 @@ WHERE = [(kind, [(box, int(i)) for box, i in (x.rsplit('.', 1) for x in at.split
     ('apart', 'one.0 other.0'),
     ('lens', 'axes.0 across.0 along.0 contract.1 get.0 nest.0 nest.1 planes.0 planes.1 put.0 reader.0 slice.0 steady.0 working.0 writer.0'),
     ('ring', 'adding.0 sum.of.0 product.of.0 by.left.0 by.right.0 contract.0 multiply.0 on_left.0 on_right_of.0 sum.0 sum_over.0'),
-    ('monoid', 'full.0 row_folds.0 shrunk.0'),
+    ('monoid', 'full.0 row_folds.0 shrunk.0 shrinking.0'),
     ('joins', 'after.0 by_rows.0'),
     ('program', 'loop.0 loops.0 moved_by.0 row_loops.0 by_rows.1 goes.0 does.0'),
-    ('levels', 'deep.0 levels.0 shrunk.2 tables.3'),
+    ('levels', 'deep.0 levels.0 shrunk.2 tables.3 shrinking.1'),
     ('lengths', 'start.0 starts.0 row_folds.2 row_loops.2 by_rows.3'),
     ('shape', 'contract.2 nth.0 size.0 sum.1 sum_over.1 visit.0'),
     ('number', 'deep.1 fold.3 next.0 nth.1 past.1 plus.0 plus.1 push.0 row.0 shrunk.3 skip.0 start.1 at.1 loop.2 moved_by.1 goes.2'),
@@ -204,7 +205,7 @@ ARRAY = {('ever', 1): 'array'}
 ROWS = {('fold', 2): 'rows'}
 OTHER = {                                                  # the laws where a place holds something else
     'cell_with': {('filled', 0): 'mul'}, 'move_with': {('filled', 0): 'mul'}, 'across_with': {('filled', 0): 'mul'}, 'slice_with': {('filled', 0): 'mul'}, 'visit_with': {('filled', 0): 'add'},
-    'visit_ever': ARRAY, 'cell_ever': ARRAY, 'ever_left': ARRAY, 'ever_right': ARRAY, 'fold_spot': ROWS, 'fold_sum': ROWS, 'contract_group': {('with', 1): 'array'}, 'steady_contract': {('with', 1): 'array'}, 'deep_none': {('via', 1): 'number'},
+    'visit_ever': ARRAY, 'cell_ever': ARRAY, 'ever_left': ARRAY, 'ever_right': ARRAY, 'fold_spot': ROWS, 'fold_sum': ROWS, 'contract_group': {('with', 1): 'array'}, 'steady_contract': {('with', 1): 'array'}, 'deep_none': {('via', 1): 'number'}, 'does_shrinking': {('does', 1): 'sequence'},
 }
 
 

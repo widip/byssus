@@ -1,0 +1,395 @@
+import etcs.commuting.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.number : number ; copy = copy ; number * number
+rule drop.number : number ; del = del
+rule dup.counting : counting ; copy = copy ; counting * counting
+rule drop.counting : counting ; del = del
+rule dup.one.more : one.more ; copy = one.more * one.more
+rule drop.one.more : one.more ; del = id0
+rule dup.all.rows : all.rows ; copy = all.rows * all.rows
+rule drop.all.rows : all.rows ; del = id0
+rule dup.along : along ; copy = copy ; along * along
+rule drop.along : along ; del = del
+rule dup.column : column ; copy = copy ; column * column
+rule drop.column : column ; del = del
+
+# from.set(number(a)) = one.set
+rule number_start : number ; from.set
+  = one.set * del
+
+# to.set(number(a)) = when(from.set(a),one.set,when(to.set(a),to.set(nat.zero),to.set(a),to.set(nat.zero)),to.set(nat.zero))
+rule number_end_in : number ; to.set
+  = one.set * nat.zero * nat.zero * copy * nat.zero ; id * id * sw * id * id ; id * to.set * from.set * to.set * copy * to.set ; id * sw * sw * id * id ; id * id * id * to.set * id * to.set * id ; id * id * sw * sw * id ; id * id * when * id ; sw * id * id ; when
+
+# to.set(number(a)) = to.set(nat.zero)
+rule number_end : number ; to.set
+  = nat.zero * del ; to.set
+
+# number(number(a)) = number(a)
+rule number_number : number ; number
+  = number
+
+# number(nat.zero) = nat.zero
+rule number_zero : nat.zero ; number
+  = nat.zero
+
+# number(follow(number(a),nat.next)) = follow(number(a),nat.next)
+rule number_next : number * nat.next ; follow ; number
+  = number * nat.next ; follow
+
+# follow(nat.zero,counting(a)) = number(a)
+rule counting_zero : nat.zero * counting ; follow
+  = number
+
+# follow(nat.next,counting(a)) = follow(counting(a),nat.next)
+rule counting_step : nat.next * counting ; follow
+  = counting * nat.next ; follow
+
+# from.set(follow(nat.zero,c)) = when(to.set(nat.zero),from.set(c),one.set,nowhere)
+rule zero_fits : nat.zero * id ; follow ; from.set
+  = nat.zero * from.set * one.set * nowhere ; to.set * id * id * id ; when
+
+# to.set(follow(nat.zero,c)) = when(to.set(nat.zero),from.set(c),to.set(c),nowhere)
+rule zero_ends : nat.zero * id ; follow ; to.set
+  = nat.zero * nowhere * copy ; id * sw * id ; to.set * from.set * id * to.set ; id * id * sw ; when
+
+# when(when(to.set(nat.zero),from.set(counting(a)),one.set,nowhere),nowhere,from.set(counting(a)),to.set(nat.zero)) = to.set(nat.zero)
+rule counting_start_in : nat.zero * one.set * nowhere * nowhere * copy * nat.zero ; id * id * id * sw * sw ; to.set * id * id * counting * id * to.set * counting ; id * id * sw * id * id * id ; id * id * from.set * id * id * id * from.set ; id * sw * id * id * sw ; when * id * id * id ; when
+  = nat.zero * del ; to.set
+
+# from.set(counting(a)) = to.set(nat.zero)
+rule counting_start : counting ; from.set
+  = nat.zero * del ; to.set
+
+# to.set(counting(a)) = to.set(nat.zero)
+rule counting_end : counting ; to.set
+  = nat.zero * del ; to.set
+
+# follow(to.set(nat.zero),counting(a)) = counting(a)
+rule starts_on : nat.zero * counting ; to.set * id ; follow
+  = counting
+
+# follow(nat.zero,follow(counting(a),nat.next)) = follow(number(a),nat.next)
+rule counting_next_zero : nat.zero * counting * nat.next ; id * follow ; follow
+  = number * nat.next ; follow
+
+# follow(nat.next,follow(counting(a),nat.next)) = follow(follow(counting(a),nat.next),nat.next)
+rule counting_next_step : nat.next * counting * nat.next ; id * follow ; follow
+  = counting * nat.next * nat.next ; follow * id ; follow
+
+# when(follow(nat.next,follow(counting(a),nat.next)),follow(follow(counting(a),nat.next),nat.next),sequence(follow(nat.zero,follow(counting(a),nat.next)),nat.next),follow(to.set(nat.zero),follow(counting(a),nat.next))) = follow(to.set(nat.zero),follow(counting(a),nat.next))
+rule counting_after_in : nat.next * nat.next * nat.next * nat.next * nat.zero * nat.next * copy * nat.next * nat.zero * nat.next ; id * id * id * id * sw[2, 0, 1] * sw[1, 2, 0] * id ; id * id * id * id * counting * id * id * id * to.set * copy * id ; id * id * sw[2, 0, 1] * id * sw[3, 0, 1, 2] * sw ; id * id * follow * id * id * counting * id * id * id * id * copy ; id * sw * sw[2, 0, 1] * id * sw[3, 0, 1, 2] * id ; follow * id * follow * id * id * counting * id * id * id * counting ; id * sw * id * sw * id * id * sw ; id * follow * id * follow * id * id * follow ; id * id * follow * id * follow ; id * id * sequence * id ; when
+  = nat.zero * counting * nat.next ; to.set * follow ; follow
+
+# counting(follow(number(a),nat.next)) = follow(counting(a),nat.next)
+rule counting_after : number * nat.next ; follow ; counting
+  = counting * nat.next ; follow
+
+# from.set(functions(to.set(nat.zero),to.set(nat.zero))) = functions(to.set(nat.zero),to.set(nat.zero))
+rule maps_set : nat.zero * nat.zero ; to.set * to.set ; functions ; from.set
+  = nat.zero * nat.zero ; to.set * to.set ; functions
+
+# from.set(calling(to.set(nat.zero),to.set(nat.zero))) = times.set(functions(to.set(nat.zero),to.set(nat.zero)),to.set(nat.zero))
+rule call_from : nat.zero * nat.zero ; to.set * to.set ; calling ; from.set
+  = nat.zero * nat.zero * nat.zero ; to.set * to.set * to.set ; functions * id ; times.set
+
+# to.set(calling(to.set(nat.zero),to.set(nat.zero))) = to.set(nat.zero)
+rule call_to : nat.zero * nat.zero ; to.set * to.set ; calling ; to.set
+  = nat.zero ; to.set
+
+# from.set(follow(calling(to.set(nat.zero),to.set(nat.zero)),nat.next)) = times.set(functions(to.set(nat.zero),to.set(nat.zero)),to.set(nat.zero))
+rule call_next_from : nat.zero * nat.zero * nat.next ; to.set * to.set * id ; calling * id ; follow ; from.set
+  = nat.zero * nat.zero * nat.zero ; to.set * to.set * to.set ; functions * id ; times.set
+
+# to.set(follow(calling(to.set(nat.zero),to.set(nat.zero)),nat.next)) = to.set(nat.zero)
+rule call_next_to : nat.zero * nat.zero * nat.next ; to.set * to.set * id ; calling * id ; follow ; to.set
+  = nat.zero ; to.set
+
+# when(follow(calling(to.set(nat.zero),to.set(nat.zero)),nat.next),nowhere,when(to.set(follow(calling(to.set(nat.zero),to.set(nat.zero)),nat.next)),to.set(nowhere),g,h),h) = h
+rule call_next_real_in : nat.zero * nat.zero * nat.next * nowhere * nat.zero * nat.zero * nat.next * nowhere * id * copy ; to.set * to.set * id * id * to.set * to.set * id * to.set * id * id * id ; calling * id * id * calling * id * id * id * id * id ; follow * id * follow * id * id * id * id ; id * id * to.set * id * id * id * id ; id * id * when * id ; when
+  = del * id
+
+# when(follow(calling(to.set(nat.zero),to.set(nat.zero)),nat.next),nowhere,g,h) = h
+rule call_next_real : nat.zero * nat.zero * nat.next * nowhere * id * id ; to.set * to.set * id * id * id * id ; calling * id * id * id * id ; follow * id * id * id ; when
+  = del * id
+
+# from.set(one.more) = functions(to.set(nat.zero),to.set(nat.zero))
+rule more_start : one.more ; from.set
+  = nat.zero * nat.zero ; to.set * to.set ; functions
+
+# to.set(one.more) = functions(to.set(nat.zero),to.set(nat.zero))
+rule more_end : one.more ; to.set
+  = nat.zero * nat.zero ; to.set * to.set ; functions
+
+# follow(beside(functions(to.set(nat.zero),to.set(nat.zero)),one.more,to.set(nat.zero)),calling(to.set(nat.zero),to.set(nat.zero))) = follow(calling(to.set(nat.zero),to.set(nat.zero)),nat.next)
+rule more_call : nat.zero * nat.zero * one.more * nat.zero * nat.zero * nat.zero ; to.set * to.set * id * to.set * to.set * to.set ; functions * id * id * calling ; beside * id ; follow
+  = nat.zero * nat.zero * nat.next ; to.set * to.set * id ; calling * id ; follow
+
+# from.set(follow(second.half(one.set,to.set(nat.zero)),to.set(nat.zero))) = times.set(one.set,to.set(nat.zero))
+rule name_start_in : one.set * nat.zero * nat.zero ; id * to.set * to.set ; second.half * id ; follow ; from.set
+  = one.set * nat.zero ; id * to.set ; times.set
+
+# to.set(follow(second.half(one.set,to.set(nat.zero)),to.set(nat.zero))) = to.set(nat.zero)
+rule name_to : one.set * nat.zero * nat.zero ; id * to.set * to.set ; second.half * id ; follow ; to.set
+  = nat.zero ; to.set
+
+# when(follow(second.half(one.set,to.set(nat.zero)),to.set(nat.zero)),nowhere,when(to.set(follow(second.half(one.set,to.set(nat.zero)),to.set(nat.zero))),to.set(nowhere),g,h),h) = h
+rule name_real_in : one.set * nat.zero * nat.zero * nowhere * one.set * nat.zero * nat.zero * nowhere * id * copy ; id * to.set * to.set * id * id * to.set * to.set * to.set * id * id * id ; second.half * id * id * second.half * id * id * id * id * id ; follow * id * follow * id * id * id * id ; id * id * to.set * id * id * id * id ; id * id * when * id ; when
+  = del * id
+
+# when(follow(second.half(one.set,to.set(nat.zero)),to.set(nat.zero)),nowhere,g,h) = h
+rule name_real : one.set * nat.zero * nat.zero * nowhere * id * id ; id * to.set * to.set * id * id * id ; second.half * id * id * id * id ; follow * id * id * id ; when
+  = del * id
+
+# from.set(name.of(to.set(nat.zero))) = one.set
+rule name_start : nat.zero ; to.set ; name.of ; from.set
+  = one.set
+
+# to.set(name.of(to.set(nat.zero))) = functions(to.set(nat.zero),to.set(nat.zero))
+rule name_end : nat.zero ; to.set ; name.of ; to.set
+  = nat.zero * nat.zero ; to.set * to.set ; functions
+
+# follow(nat.zero,all.rows) = name.of(to.set(nat.zero))
+rule rows_zero : nat.zero * all.rows ; follow
+  = nat.zero ; to.set ; name.of
+
+# follow(nat.next,all.rows) = follow(all.rows,one.more)
+rule rows_step : nat.next * all.rows ; follow
+  = all.rows * one.more ; follow
+
+# when(when(to.set(nat.zero),from.set(all.rows),one.set,nowhere),nowhere,from.set(all.rows),to.set(nat.zero)) = to.set(nat.zero)
+rule rows_start_in : nat.zero * all.rows * one.set * nowhere * nowhere * all.rows * nat.zero ; to.set * from.set * id * id * id * from.set * to.set ; when * id * id * id ; when
+  = nat.zero ; to.set
+
+# from.set(all.rows) = to.set(nat.zero)
+rule rows_start : all.rows ; from.set
+  = nat.zero ; to.set
+
+# to.set(all.rows) = functions(to.set(nat.zero),to.set(nat.zero))
+rule rows_end : all.rows ; to.set
+  = nat.zero * nat.zero ; to.set * to.set ; functions
+
+# from.set(follow(to.one.set(to.set(nat.zero)),number(c))) = to.set(nat.zero)
+rule same_start : nat.zero * number ; to.set * id ; to.one.set * id ; follow ; from.set
+  = nat.zero * del ; to.set
+
+# to.set(follow(to.one.set(to.set(nat.zero)),number(c))) = to.set(nat.zero)
+rule same_end : nat.zero * number ; to.set * id ; to.one.set * id ; follow ; to.set
+  = nat.zero * del ; to.set
+
+# from.set(along(c)) = to.set(nat.zero)
+rule along_start : along ; from.set
+  = nat.zero * del ; to.set
+
+# follow(couple(all.rows,follow(to.one.set(to.set(nat.zero)),number(c))),first.half(functions(to.set(nat.zero),to.set(nat.zero)),to.set(nat.zero))) = all.rows
+rule along_first : all.rows * nat.zero * number * nat.zero * nat.zero * nat.zero ; id * to.set * id * to.set * to.set * to.set ; id * to.one.set * id * functions * id ; id * follow * first.half ; couple * id ; follow
+  = all.rows * del
+
+# follow(couple(all.rows,follow(to.one.set(to.set(nat.zero)),number(c))),second.half(functions(to.set(nat.zero),to.set(nat.zero)),to.set(nat.zero))) = follow(to.one.set(to.set(nat.zero)),number(c))
+rule along_second : all.rows * nat.zero * number * nat.zero * nat.zero * nat.zero ; id * to.set * id * to.set * to.set * to.set ; id * to.one.set * id * functions * id ; id * follow * second.half ; couple * id ; follow
+  = nat.zero * number ; to.set * id ; to.one.set * id ; follow
+
+# follow(couple(all.rows,follow(to.one.set(to.set(nat.zero)),number(c))),beside(functions(to.set(nat.zero),to.set(nat.zero)),one.more,to.set(nat.zero))) = couple(follow(all.rows,one.more),follow(to.one.set(to.set(nat.zero)),number(c)))
+rule along_beside : all.rows * nat.zero * number * nat.zero * nat.zero * one.more * nat.zero ; id * to.set * id * to.set * to.set * id * to.set ; id * to.one.set * id * functions * id * id ; id * follow * beside ; couple * id ; follow
+  = all.rows * one.more * nat.zero * number ; follow * to.set * id ; id * to.one.set * id ; id * follow ; couple
+
+# follow(couple(all.rows,follow(to.one.set(to.set(nat.zero)),number(c))),follow(calling(to.set(nat.zero),to.set(nat.zero)),nat.next)) = follow(couple(follow(all.rows,one.more),follow(to.one.set(to.set(nat.zero)),number(c))),calling(to.set(nat.zero),to.set(nat.zero)))
+rule along_next : all.rows * nat.zero * number * nat.zero * nat.zero * nat.next ; id * to.set * id * to.set * to.set * id ; id * to.one.set * id * calling * id ; id * follow * follow ; couple * id ; follow
+  = all.rows * one.more * nat.zero * number * nat.zero * nat.zero ; follow * to.set * id * to.set * to.set ; id * to.one.set * id * calling ; id * follow * id ; couple * id ; follow
+
+# follow(nat.next,follow(to.one.set(to.set(nat.zero)),c)) = follow(to.one.set(to.set(nat.zero)),c)
+rule next_unit : nat.next * nat.zero * id ; id * to.set * id ; id * to.one.set * id ; id * follow ; follow
+  = nat.zero * id ; to.set * id ; to.one.set * id ; follow
+
+# follow(nat.next,along(c)) = follow(along(c),nat.next)
+rule along_step : nat.next * along ; follow
+  = along * nat.next ; follow
+
+# follow(nat.zero,follow(to.one.set(to.set(nat.zero)),number(c))) = number(c)
+rule zero_same : nat.zero * nat.zero * number ; id * to.set * id ; id * to.one.set * id ; id * follow ; follow
+  = number
+
+# follow(nat.zero,along(c)) = follow(couple(name.of(to.set(nat.zero)),number(c)),calling(to.set(nat.zero),to.set(nat.zero)))
+rule along_zero_in : nat.zero * along ; follow
+  = nat.zero * number * nat.zero * nat.zero ; to.set * id * to.set * to.set ; name.of * id * calling ; couple * id ; follow
+
+# follow(couple(follow(to.one.set(to.set(nat.zero)),name.of(to.set(nat.zero))),to.set(nat.zero)),calling(to.set(nat.zero),to.set(nat.zero))) = to.set(nat.zero)
+rule name_is : nat.zero * nat.zero * nat.zero * nat.zero * nat.zero ; to.set * to.set * to.set * to.set * to.set ; to.one.set * name.of * id * calling ; follow * id * id ; couple * id ; follow
+  = nat.zero ; to.set
+
+# follow(number(c),follow(to.one.set(to.set(nat.zero)),d)) = follow(one.set,d)
+rule point_same : number * nat.zero * id ; id * to.set * id ; id * to.one.set * id ; id * follow ; follow
+  = one.set * del * id ; follow
+
+# follow(number(c),to.set(nat.zero)) = number(c)
+rule point_on : number * nat.zero ; id * to.set ; follow
+  = number
+
+# follow(one.set,name.of(to.set(nat.zero))) = name.of(to.set(nat.zero))
+rule one_name : one.set * nat.zero ; id * to.set ; id * name.of ; follow
+  = nat.zero ; to.set ; name.of
+
+# follow(couple(name.of(to.set(nat.zero)),number(c)),calling(to.set(nat.zero),to.set(nat.zero))) = number(c)
+rule name_at : nat.zero * number * nat.zero * nat.zero ; to.set * id * to.set * to.set ; name.of * id * calling ; couple * id ; follow
+  = number
+
+# follow(nat.zero,along(c)) = number(c)
+rule along_zero : nat.zero * along ; follow
+  = number
+
+# when(follow(nat.next,along(c)),follow(along(c),nat.next),sequence(follow(nat.zero,along(c)),nat.next),follow(to.set(nat.zero),along(c))) = follow(to.set(nat.zero),along(c))
+rule along_in : nat.next * nat.next * nat.zero * nat.next * copy * nat.zero ; id * id * sw[2, 0, 1] * sw ; id * id * along * id * id * to.set * copy ; id * sw * id * sw[2, 0, 1] * id ; follow * id * id * along * id * id * copy ; id * sw[2, 0, 1] * id * sw * id ; id * follow * id * id * along * id * along ; id * id * id * sw * id * id ; id * id * follow * id * follow ; id * id * sequence * id ; when
+  = nat.zero * along ; to.set * id ; follow
+
+# along(c) = counting(c)
+rule along_counts : along
+  = counting
+
+# follow(one.set,follow(number(b),all.rows)) = follow(number(b),all.rows)
+rule one_row : one.set * number * all.rows ; id * follow ; follow
+  = number * all.rows ; follow
+
+# follow(number(c),column(b)) = follow(couple(follow(number(b),all.rows),number(c)),calling(to.set(nat.zero),to.set(nat.zero)))
+rule column_at_in : number * column ; follow
+  = sw ; all.rows * number * number * nat.zero * nat.zero ; sw * id * id * id ; follow * id * to.set * to.set ; couple * calling ; follow
+
+# follow(number(b),along(c)) = follow(couple(follow(number(b),all.rows),number(c)),calling(to.set(nat.zero),to.set(nat.zero)))
+rule along_at : number * along ; follow
+  = number * all.rows * nat.zero * number * nat.zero ; id * id * sw * id ; follow * id * to.set * to.set ; couple * calling ; follow
+
+# follow(number(c),column(b)) = follow(number(b),counting(c))
+rule column_at : number * column ; follow
+  = sw ; number * counting ; follow
+
+# counting(nat.zero) = to.set(nat.zero)
+rule counting_none : nat.zero ; counting
+  = nat.zero ; to.set
+
+# follow(nat.zero,column(b)) = number(b)
+rule column_zero : nat.zero * column ; follow
+  = number
+
+# follow(number(c),follow(nat.next,column(b))) = follow(number(c),follow(column(b),nat.next))
+rule column_next_at : number * nat.next * column ; id * follow ; follow
+  = number * column * nat.next ; id * follow ; follow
+
+# from.set(follow(number(b),all.rows)) = one.set
+rule row_start : number * all.rows ; follow ; from.set
+  = one.set * del
+
+# to.set(follow(number(b),all.rows)) = functions(to.set(nat.zero),to.set(nat.zero))
+rule row_ends : number * all.rows ; follow ; to.set
+  = nat.zero * del * nat.zero ; to.set * to.set ; functions
+
+# from.set(follow(to.one.set(to.set(nat.zero)),follow(number(b),all.rows))) = to.set(nat.zero)
+rule row_all_start : nat.zero * number * all.rows ; to.set * follow ; to.one.set * id ; follow ; from.set
+  = nat.zero * del ; to.set
+
+# to.set(follow(to.one.set(to.set(nat.zero)),follow(number(b),all.rows))) = functions(to.set(nat.zero),to.set(nat.zero))
+rule row_all_end : nat.zero * number * all.rows ; to.set * follow ; to.one.set * id ; follow ; to.set
+  = nat.zero * del * nat.zero ; to.set * to.set ; functions
+
+# from.set(column(b)) = to.set(nat.zero)
+rule column_start : column ; from.set
+  = nat.zero * del ; to.set
+
+# to.set(column(b)) = to.set(nat.zero)
+rule column_end : column ; to.set
+  = nat.zero * del ; to.set
+
+# from.set(follow(nat.next,column(b))) = to.set(nat.zero)
+rule step_from : nat.next * column ; follow ; from.set
+  = nat.zero * del ; to.set
+
+# to.set(follow(nat.next,column(b))) = to.set(nat.zero)
+rule step_to : nat.next * column ; follow ; to.set
+  = nat.zero * del ; to.set
+
+# from.set(follow(column(b),nat.next)) = to.set(nat.zero)
+rule after_from : column * nat.next ; follow ; from.set
+  = nat.zero * del ; to.set
+
+# to.set(follow(column(b),nat.next)) = to.set(nat.zero)
+rule after_to : column * nat.next ; follow ; to.set
+  = nat.zero * del ; to.set
+
+# when(from.set(a),one.set,when(to.set(a),to.set(nat.zero),follow(a,g),d),d) = when(from.set(a),one.set,when(to.set(a),to.set(nat.zero),follow(number(a),g),d),d)
+rule at_number : one.set * nat.zero * copy * id * copy ; id * sw * id * id * id * id ; id * from.set * to.set * copy * id * id * id ; sw * sw * id * id * id * id ; id * id * to.set * id * follow * id * id ; id * id * when * id ; when
+  = one.set * nat.zero * copy * id * copy ; id * sw * id * id * id * id ; id * from.set * to.set * copy * id * id * id ; id * id * id * to.set * number * id * id * id ; sw * sw * id * id * id * id ; id * id * id * id * follow * id * id ; id * id * when * id ; when
+
+# number(apart.in(x,y)) = when(to.set(apart.in(x,y)),to.set(nat.zero),apart.in(x,y),nat.zero)
+rule at_apart : apart.in ; number
+  = nat.zero * copy * nat.zero * copy ; id * id * sw[2, 1, 0] * id ; to.set * apart.in * id * apart.in ; id * to.set * id * id ; sw * sw ; when
+
+# when(to.set(a),from.set(g),follow(a,g),nowhere) = follow(a,g)
+rule fits_known : copy * nowhere * copy ; id * sw[2, 1, 0] * id ; to.set * from.set * id * follow ; id * id * sw ; when
+  = follow
+
+# follow(number(apart.in(x,y)),g) = when(to.set(apart.in(x,y)),to.set(nat.zero),follow(apart.in(x,y),g),follow(nat.zero,g))
+rule apart_cases : apart.in * id ; number * id ; follow
+  = copy * nat.zero * copy * nat.zero * copy ; id * sw[2, 1, 0] * id * sw * id ; apart.in * to.set * apart.in * id * follow ; to.set * id * follow * id ; when
+
+# when(to.set(apart.in(x,y)),to.set(nat.zero),follow(number(apart.in(x,y)),g),nowhere) = when(to.set(apart.in(x,y)),to.set(nat.zero),follow(apart.in(x,y),g),nowhere)
+rule apart_to : nat.zero * copy * nowhere * copy * id ; id * id * sw[2, 1, 0] * id * id ; to.set * apart.in * id * apart.in * id ; id * to.set * id * number * id ; sw * id * id * id ; id * id * id * follow ; id * id * sw ; when
+  = nat.zero * copy * nowhere * copy * id ; id * id * sw[2, 1, 0] * id * id ; to.set * apart.in * id * apart.in * id ; sw * id * id * id ; to.set * id * id * follow ; id * id * sw ; when
+
+# follow(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next)),follow(nat.next,column(b))) = when(to.set(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next))),to.set(nat.zero),follow(number(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next))),follow(nat.next,column(b))),nowhere)
+rule left_apart : nat.next * copy * nat.next * nat.next ; id * column * copy * id * id ; id * id * id * sw[1, 2, 0] ; follow * column * id * id * column ; id * follow * follow ; apart.in * id ; follow
+  = nat.next * nat.zero * nat.next * nat.next * nat.next * nat.next * copy * nowhere ; id * id * id * id * sw[2, 0, 1] * sw ; id * to.set * id * id * column * id * id * id * copy ; sw * sw[2, 0, 1] * sw[3, 0, 1, 2] * id ; id * follow * id * id * column * id * id * id * copy ; id * id * sw[2, 0, 1] * id * sw[2, 0, 1] * id ; id * id * follow * id * id * column * id * id * copy ; id * id * id * id * sw * sw[2, 0, 1] * id ; id * apart.in * follow * id * column * id * id * column ; sw * id * sw * id * sw ; to.set * id * id * follow * follow * id ; id * id * apart.in * id * id ; id * id * number * id * id ; id * id * follow * id ; when
+
+# follow(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next)),follow(column(b),nat.next)) = when(to.set(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next))),to.set(nat.zero),follow(number(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next))),follow(column(b),nat.next)),nowhere)
+rule right_apart : nat.next * nat.next * copy * nat.next ; id * sw * id * id ; id * column * id * copy * id ; id * id * sw[1, 3, 0, 2] ; follow * column * id * id * column ; id * id * id * sw ; id * follow * follow ; apart.in * id ; follow
+  = nat.next * nat.zero * nat.next * nat.next * nat.next * copy * nat.next * nowhere ; id * id * id * id * sw * sw * id ; id * to.set * id * id * column * id * id * copy * id ; sw * sw[2, 0, 1] * sw[2, 0, 1] * id * id ; id * follow * id * id * column * id * id * copy * id ; id * id * sw[2, 0, 1] * id * sw * id * id ; id * id * follow * id * id * column * id * copy * id ; id * id * id * id * sw * sw * id * id ; id * apart.in * follow * id * column * id * column * id ; sw * id * sw * sw * id ; to.set * id * id * follow * follow * id ; id * id * apart.in * id * id ; id * id * number * id * id ; id * id * follow * id ; when
+
+# follow(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next)),follow(nat.next,column(b))) = follow(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next)),follow(column(b),nat.next))
+rule same_apart : nat.next * copy * nat.next * nat.next ; id * column * copy * id * id ; id * id * id * sw[1, 2, 0] ; follow * column * id * id * column ; id * follow * follow ; apart.in * id ; follow
+  = nat.next * nat.next * copy * nat.next ; id * sw * id * id ; id * column * id * copy * id ; id * id * sw[1, 3, 0, 2] ; follow * column * id * id * column ; id * id * id * sw ; id * follow * follow ; apart.in * id ; follow
+
+# when(from.set(follow(nat.next,column(b))),from.set(follow(column(b),nat.next)),when(to.set(follow(nat.next,column(b))),to.set(follow(column(b),nat.next)),when(follow(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next)),follow(nat.next,column(b))),follow(apart.in(follow(nat.next,column(b)),follow(column(b),nat.next)),follow(column(b),nat.next)),follow(nat.next,column(b)),follow(column(b),nat.next)),follow(column(b),nat.next)),follow(column(b),nat.next)) = follow(column(b),nat.next)
+rule column_step_in : nat.next * nat.next * nat.next * nat.next * nat.next * nat.next * nat.next * nat.next * copy * nat.next * nat.next * nat.next * nat.next * nat.next * nat.next ; id * id * id * id * id * id * sw[2, 0, 1] * sw[1, 2, 0] * id * id * id * id ; id * id * id * id * id * id * column * id * id * id * id * copy * id * id * id * id ; sw * id * sw[3, 0, 2, 1] * id * sw[3, 0, 1, 2] * sw * id * id * id ; id * id * follow * id * id * id * id * column * id * id * id * id * copy * id * id * id ; id * sw * id * id * sw[2, 0, 1] * id * sw[3, 0, 1, 2] * id * id * id * id ; id * from.set * id * id * id * follow * id * id * column * id * id * id * copy * id * id * id ; sw * sw * sw * sw[2, 0, 1] * sw[3, 0, 1, 2] * id * id * id * id ; id * id * id * id * from.set * follow * id * id * column * id * id * id * copy * id * id * id ; id * sw * id * id * id * sw[2, 0, 1] * id * id * sw * id * id * id * id ; id * id * id * id * id * to.set * follow * id * id * id * column * id * copy * id * id * id ; id * id * id * id * id * id * id * id * id * sw * id * id * id * id * id * id ; id * id * id * id * id * id * to.set * id * follow * id * id * column * copy * id * id * id ; id * id * sw[2, 0, 1] * id * id * id * id * id * sw * id * sw * id * id ; id * id * id * id * id * id * id * id * id * id * follow * column * id * copy * id * id ; id * sw * id * id * id * id * id * id * sw * sw * id * sw * id ; id * id * id * id * id * id * id * id * apart.in * id * follow * column * id * copy * id ; id * id * id * id * sw * id * id * id * sw * sw * sw * id ; id * id * id * id * id * id * id * id * follow * id * follow * copy * column * id ; id * id * id * sw * sw * sw * sw[2, 1, 0] * sw[1, 2, 0] ; id * id * id * id * id * id * id * id * id * column * id * id * follow * copy ; id * id * sw * sw * sw[1, 3, 0, 2] * id * sw[1, 2, 0] * id ; id * id * id * id * id * id * id * follow * id * apart.in * column * id * copy ; id * id * id * sw[1, 3, 0, 2] * sw[3, 2, 0, 1] * sw * id ; id * id * id * id * id * id * follow * follow * id * column * id * copy ; id * id * id * id * id * sw[2, 1, 4, 0, 3] * sw * id ; id * id * id * id * id * id * id * follow * id * column * id * column ; id * id * id * id * id * id * id * id * sw * sw ; id * id * id * id * when * follow * follow ; id * id * when * id ; when
+  = column * nat.next ; follow
+
+# follow(nat.next,column(b)) = follow(column(b),nat.next)
+rule column_step : nat.next * column ; follow
+  = column * nat.next ; follow
+
+# when(follow(nat.next,column(b)),follow(column(b),nat.next),sequence(follow(nat.zero,column(b)),nat.next),follow(to.set(nat.zero),column(b))) = follow(to.set(nat.zero),column(b))
+rule column_in : nat.next * nat.next * nat.zero * nat.next * copy * nat.zero ; id * id * sw[2, 0, 1] * sw ; id * id * column * id * id * to.set * copy ; id * sw * id * sw[2, 0, 1] * id ; follow * id * id * column * id * id * copy ; id * sw[2, 0, 1] * id * sw * id ; id * follow * id * id * column * id * column ; id * id * id * sw * id * id ; id * id * follow * id * follow ; id * id * sequence * id ; when
+  = nat.zero * column ; to.set * id ; follow
+
+# column(b) = counting(b)
+rule column_counts : column
+  = counting
+
+# add.nat(number(a),number(b)) = follow(number(b),counting(a))
+rule add_numbers : number * number ; add.nat
+  = sw ; number * counting ; follow
+
+# add.nat(number(a),number(b)) = add.nat(number(b),number(a))
+rule add_turned : number * number ; add.nat
+  = sw ; number * number ; add.nat
+
+# number(add.nat(number(a),number(b))) = add.nat(number(a),number(b))
+rule add_number : number * number ; add.nat ; number
+  = number * number ; add.nat
+
+# follow(nat.zero,follow(counting(b),counting(a))) = number(follow(number(b),counting(a)))
+rule twice_zero : nat.zero * counting * counting ; id * follow ; follow
+  = number * counting ; follow ; number
+
+# follow(nat.next,follow(counting(b),counting(a))) = follow(follow(counting(b),counting(a)),nat.next)
+rule twice_step : nat.next * counting * counting ; id * follow ; follow
+  = counting * counting * nat.next ; follow * id ; follow
+
+# when(follow(nat.next,follow(counting(b),counting(a))),follow(follow(counting(b),counting(a)),nat.next),sequence(follow(nat.zero,follow(counting(b),counting(a))),nat.next),follow(to.set(nat.zero),follow(counting(b),counting(a)))) = follow(to.set(nat.zero),follow(counting(b),counting(a)))
+rule twice_in : nat.next * nat.next * nat.zero * nat.next * copy * nat.zero * copy ; id * id * id * sw * sw[2, 1, 0] * id ; id * id * id * counting * id * counting * to.set * copy * copy ; id * id * id * id * sw[1, 3, 0, 5, 2, 4] * id ; id * id * id * follow * counting * id * counting * id * copy * copy ; id * sw[2, 0, 1] * id * sw * sw * sw * id ; follow * id * id * follow * id * counting * id * counting * counting * counting ; id * sw[2, 0, 1] * id * id * sw * id * id ; id * follow * id * id * follow * id * follow ; id * id * id * sw * id * id ; id * id * follow * id * follow ; id * id * sequence * id ; when
+  = nat.zero * counting * counting ; to.set * follow ; follow
+
+# counting(follow(number(b),counting(a))) = follow(counting(b),counting(a))
+rule twice : number * counting ; follow ; counting
+  = counting * counting ; follow
+
+# add.nat(add.nat(number(a),number(b)),number(c)) = add.nat(number(a),add.nat(number(b),number(c)))
+rule add_group : number * number * number ; add.nat * id ; add.nat
+  = number * number * number ; id * add.nat ; add.nat
