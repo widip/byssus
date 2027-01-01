@@ -271,6 +271,10 @@ A file with `import lib.process` and a `main` can become a Linux program:
 
     byssus compile power.chyp        # then: build/power 5 3
 
+A definition from numbers to a number can also become a function that C calls, without a `main`: `byssus compile FILE NAME` writes `build/NAME.s`, which
+says at the top how to declare it in C, and `build/NAME.o`. `run`, `check`, `draw`, `specialize` and `compile` also take a `.py` file with whole numbers, pairs, `if`,
+loops, `return` and `print`, and refuse the rest with a reason.
+
 `must.equal` (2 -> 1) gives a value if both inputs are the same, and stops the program if not.
 
 `main` takes argc, argv and the world (memory and what was printed) and gives
@@ -278,7 +282,8 @@ A file with `import lib.process` and a `main` can become a Linux program:
 a list) are the last box of `main`: they print and give status 0. To print and go on, use `put.number`, `put.text` and `put.value` of
 `lib/io.chyp`, and end with `exit.zero`. The program stops
 with an error where a number does not fit in 64 bits, where a recursion is too deep for
-its 256 MB stack, or after 33,554,432 pairs at the same time. Lists can
+its 256 MB stack, or after 33,554,432 pairs at the same time. An argument that does not fit has its own message,
+`an argument does not fit in 64 bits`. The exit status is 1 for all of them. Lists can
 hold programs, and `run` runs them, also those that were made while running, but such a program only prints through `lib.interact`, see below.
 Do not edit `build/`.
 

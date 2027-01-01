@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
 from .decode import Ins
-from .registers import ARGUMENTS, MEM, WIDE
+from .convention import ARGUMENTS
+from .registers import MEM, WIDE
 from .syntax import DATA, TEXT, AsmError
 
 if TYPE_CHECKING:

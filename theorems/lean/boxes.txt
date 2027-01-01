@@ -1,0 +1,500 @@
+--- Fn
+/-- the functions that the laws give a name to, with what they depend on -/
+inductive Fn where
+  | list (l : List ℕ+) | part (x : ℕ+) | mers (x : ℕ+) | apart (x y : ℕ+) | upTo (x : ℕ+) | same (m b d : ℕ+) | kept (a n : ℕ+) (f : Fn)
+  | goesOn (x : ℕ+) (f : Fn) | held (x : ℕ+) | low | belowN | both (x : ℕ+) | goodUp (x : ℕ+) | inFactorial | belowE
+  | seqAdd (f g : Fn) | seqMul (f g : Fn) | seqNeg (f : Fn) | seqSame (x : ℕ+) | oneOver | overSums
+  deriving Encodable
+instance : Infinite Fn := Infinite.of_injective Fn.part fun _ _ h => by injection h
+instance : Infinite (List ℤ) := inferInstance
+noncomputable def coded (α : Type) [Encodable α] [Infinite α] : α ≃ ℕ+ := (@Denumerable.eqv α (Classical.choice (nonempty_denumerable α))).trans Equiv.pnatEquivNat.symm
+noncomputable def fn : Fn ≃ ℕ+ := coded Fn
+noncomputable def int : ℤ ≃ ℕ+ := coded ℤ
+noncomputable def digits : List ℤ ≃ ℕ+ := coded (List ℤ)
+/-- a whole number as one of 1, 2, 3 ...; 0 gives 1 -/
+def pos (n : ℕ) : ℕ+ := n.toPNat'
+--- b_one
+def b_one : ℕ+ := 1
+--- b_two
+def b_two : ℕ+ := 2
+--- b_five
+def b_five : ℕ+ := 5
+--- b_seven
+def b_seven : ℕ+ := 7
+--- b_ten
+def b_ten : ℕ+ := 10
+--- b_thirteen
+def b_thirteen : ℕ+ := 13
+--- b_holds
+def b_holds : ℕ+ := 1
+--- b_fails
+def b_fails : ℕ+ := 2
+--- b_choice
+def b_choice (a x y : ℕ+) : ℕ+ := if a = 1 then x else y
+--- b_alike
+def b_alike (x y : ℕ+) : ℕ+ := if x = y then 1 else 2
+--- b_copy_crossed_0
+def b_copy_crossed_0 (x : ℕ+) := x
+--- b_copy_crossed_1
+def b_copy_crossed_1 (x : ℕ+) := x
+--- b_copy_turned_0
+def b_copy_turned_0 (x : ℕ+) := x
+--- b_copy_turned_1
+def b_copy_turned_1 (x : ℕ+) := x
+--- b_plus
+def b_plus (x y : ℕ+) : ℕ+ := x + y
+--- b_product
+def b_product (x y : ℕ+) : ℕ+ := x * y
+--- b_power
+def b_power (x y : ℕ+) : ℕ+ := x ^ (y : ℕ)
+--- b_gcd
+def b_gcd (x y : ℕ+) : ℕ+ := PNat.gcd x y
+--- b_most
+def b_most (x y : ℕ+) : ℕ+ := max x y
+--- b_minus
+def b_minus (x y : ℕ+) : ℕ+ := pos (x - y)
+--- b_less
+def b_less (x : ℕ+) : ℕ+ := pos (x - 1)
+--- b_over
+def b_over (x y : ℕ+) : ℕ+ := pos (x / y)
+--- b_mers
+def b_mers (n : ℕ+) : ℕ+ := pos (2 ^ (n : ℕ) - 1)
+--- b_factor
+/-- the smallest prime that divides x, and 2 for x = 1 -/
+def b_factor (x : ℕ+) : ℕ+ := if x = 1 then 2 else pos (Nat.minFac x)
+--- b_cofactor
+def b_cofactor (x : ℕ+) : ℕ+ := if x = 1 then 1 else pos (x / Nat.minFac x)
+--- b_part
+def b_part (x y : ℕ+) : ℕ+ := pos ((b_factor x : ℕ) ^ (Nat.factorization y (b_factor x)))
+--- b_where
+open Classical in
+noncomputable def b_where (x y : ℕ+) : ℕ+ := if h : ∃ p, b_part p x ≠ b_part p y then h.choose else 1
+--- b_core
+def b_core (x : ℕ+) : ℕ+ := pos (∏ p ∈ (x : ℕ).primeFactors, p ^ (Nat.factorization x p % 2))
+--- b_up
+open Classical in
+noncomputable def b_up (x y : ℕ+) : ℕ+ := if h : ∃ u v : ℕ+, x * u = y * v + PNat.gcd x y then h.choose else 1
+--- b_down
+open Classical in
+noncomputable def b_down (x y : ℕ+) : ℕ+ := if h : ∃ v : ℕ+, x * b_up x y = y * v + PNat.gcd x y then h.choose else 1
+--- b_totient
+def b_totient (n : ℕ+) : ℕ+ := pos (Nat.totient n)
+--- b_sigma
+def b_sigma (n : ℕ+) : ℕ+ := pos (∑ d ∈ (n : ℕ).divisors, d)
+--- b_factorial
+def b_factorial (n : ℕ+) : ℕ+ := pos (Nat.factorial n)
+--- b_primorial
+def b_primorial (n : ℕ+) : ℕ+ := pos (primorial n)
+--- b_counted
+/-- one more than how many primes there are up to n -/
+def b_counted (n : ℕ+) : ℕ+ := pos (1 + ((Finset.range (n + 1)).filter Nat.Prime).card)
+--- b_inverses
+/-- the primes' product up to n, times one more than the sum of their inverses -/
+def b_inverses (n : ℕ+) : ℕ+ := n.recOn 1 fun m r => if b_factor (m + 1) = m + 1 then (m + 1) * r + b_primorial m else r
+--- b_reaching
+open Classical in
+noncomputable def b_reaching (x : ℕ+) : ℕ+ := if h : ∃ n, x * b_primorial n ≤ b_inverses n then h.choose else 1
+--- b_order
+noncomputable def b_order (a n : ℕ+) : ℕ+ := pos (orderOf (a : ZMod n))
+--- b_primitive_root
+open Classical in
+noncomputable def b_primitive_root (x : ℕ+) : ℕ+ := if h : ∃ g : ℕ+, orderOf ((g : ℕ) : ZMod (b_factor x)) = b_factor x - 1 ∧ Nat.Coprime g (b_factor x) then h.choose else 1
+--- b_apart
+def b_apart (x y : ℕ+) : ℕ+ := if x < y then pos (y - x) else pos (x + 1 - y)
+--- b_gap
+def b_gap (x y : ℕ+) : ℕ+ := pos (y - x)
+--- b_remainder
+/-- what is left of x, from 1 to y -/
+def b_remainder (x y : ℕ+) : ℕ+ := if (y : ℕ) ∣ x then y else pos (x % y)
+--- b_times
+def b_times (x y : ℕ+) : ℕ+ := pos ((x + y - b_remainder x y) / y)
+--- b_short
+def b_short (x y : ℕ+) : ℕ+ := pos (y - b_remainder x y)
+--- b_halved
+def b_halved (x : ℕ+) : ℕ+ := pos ((x + 1) / 2)
+--- b_eighth
+def b_eighth (x : ℕ+) : ℕ+ := if 8 ∣ (x : ℕ) then 8 else pos (x % 8)
+--- b_root
+open Classical in
+noncomputable def b_root (a n : ℕ+) : ℕ+ := if h : ∃ x : ℕ+, ((x : ℕ) ^ 2 : ZMod n) = ((a : ℕ) : ZMod n) then h.choose else 1
+--- b_square
+noncomputable def b_square (a n : ℕ+) : ℕ+ := PNat.gcd n (b_root a n * b_root a n + b_less n * a)
+--- b_bad
+open Classical in
+noncomputable def b_bad (a m k : ℕ+) : ℕ+ :=
+  if h : ∃ q : ℕ+, (b_factor q : ℕ) ∣ m ∧ PNat.gcd (m * k + 1) (a ^ ((b_over (m * k) (b_factor q) : ℕ+) : ℕ) + m * k) ≠ 1 then h.choose
+  else if h : ∃ q : ℕ+, (b_factor q : ℕ) ∣ m then h.choose else 1
+--- b_prime_between
+open Classical in
+noncomputable def b_prime_between (n : ℕ+) : ℕ+ := if h : ∃ p : ℕ+, (p : ℕ).Prime ∧ n < p ∧ p ≤ 2 * n then h.choose else 1
+--- b_prime_above
+noncomputable def b_prime_above (n : ℕ+) : ℕ+ := pos (b_prime_between n - n)
+--- b_prime_below
+noncomputable def b_prime_below (n : ℕ+) : ℕ+ := pos (2 * n + 1 - b_prime_between n)
+--- b_prime_steps
+open Classical in
+noncomputable def b_prime_steps (a q n : ℕ+) : ℕ+ := if h : ∃ k : ℕ+, ((a + q * (n + k) : ℕ+) : ℕ).Prime then h.choose else 1
+--- b_progression
+noncomputable def b_progression (a q n : ℕ+) : ℕ+ := a + q * (n + b_prime_steps a q n)
+--- b_spare
+def b_spare (n : ℕ+) : ℕ+ := pos (4 ^ (n : ℕ) - primorial n)
+--- b_prime_count
+def b_prime_count (x : ℕ+) : ℕ+ := pos (Nat.primeFactorsList x).length
+--- b_prime_list
+noncomputable def b_prime_list (x : ℕ+) : ℕ+ := fn (.list ((Nat.primeFactorsList x).map pos))
+--- allOf
+def allOf (f : ℕ+ → ℕ+) (n : ℕ+) : ℕ+ := n.recOn (b_factor (f 1)) fun m r => r * b_factor (f (m + 1))
+--- testedF
+noncomputable def testedF (a n : ℕ+) (f : ℕ+ → ℕ+) (k : ℕ+) : ℕ+ :=
+  k.recOn (b_try_one a n (b_factor (f 1))) fun m r => if r = 1 then b_try_one a n (b_factor (f (m + 1))) else 2
+--- value
+noncomputable def value : Fn → ℕ+ → ℕ+
+  | .list l, k => l.getD (k - 1) 1
+  | .part x, k => PNat.gcd x (x ^ (k : ℕ))
+  | .mers x, k => PNat.gcd (b_mers x) (b_mers (x * k))
+  | .apart x y, k => if PNat.gcd x y = 1 then PNat.gcd (x ^ (k : ℕ)) y else 1
+  | .upTo x, k => PNat.gcd (b_primorial x) (b_primorial (x + k))
+  | .same m b d, k => if b_mod (b_number_of (b_base m b) d k) m = b_mod (b_digit_sum d k) m then b_n_1 else b_n_0
+  | .kept a n f, k => if testedF a n (value f) k = 1 then b_clean a n (allOf (value f) k) else 1
+  | .goesOn x f, k => if PNat.gcd (allOf (value f) k) (b_before x) = allOf (value f) k then testedF (b_primitive_root x) (b_before x) (value f) k else 1
+  | .held x, k => b_claim x (b_reaching x + k)
+  | .low, k => if max (b_factorial (b_counted k)) (b_primorial k) = b_primorial k then 1 else 2
+  | .belowN, k => if max (b_counted k) k = k then 1 else 2
+  | .both x, k => if b_free_side x k = b_kind_side x k then 1 else 2
+  | .goodUp x, k => b_count_good x k
+  | .seqAdd f g, k => b_r_add (value f k) (value g k)
+  | .seqMul f g, k => b_r_mul (value f k) (value g k)
+  | .seqNeg f, k => b_r_neg (value f k)
+  | .seqSame x, _ => x
+  | .oneOver, k => b_r_inv (b_real k)
+  | .overSums, k => b_r_inv (b_over_primes k)
+  | .inFactorial, k => if PNat.gcd (b_primorial k) (b_factorial k) = b_primorial k then 1 else 2
+  | .belowE, k => b_r_max (b_weighed k) (b_r_exp b_r_1)
+--- b_at
+noncomputable def b_at (f k : ℕ+) : ℕ+ := value (fn.symm f) k
+--- b_all_of
+noncomputable def b_all_of (f n : ℕ+) : ℕ+ := allOf (b_at f) n
+--- b_tested
+noncomputable def b_tested (a n f k : ℕ+) : ℕ+ := testedF a n (b_at f) k
+--- b_part_at
+noncomputable def b_part_at (x : ℕ+) := fn (.part x)
+--- b_mers_at
+noncomputable def b_mers_at (x : ℕ+) := fn (.mers x)
+--- b_apart_at
+noncomputable def b_apart_at (x y : ℕ+) := fn (.apart x y)
+--- b_up_to
+noncomputable def b_up_to (x : ℕ+) := fn (.upTo x)
+--- b_same_rest
+noncomputable def b_same_rest (m b d : ℕ+) := fn (.same m b d)
+--- b_kept
+noncomputable def b_kept (a n f : ℕ+) := fn (.kept a n (fn.symm f))
+--- b_goes_on
+noncomputable def b_goes_on (x f : ℕ+) := fn (.goesOn x (fn.symm f))
+--- b_held
+noncomputable def b_held (x : ℕ+) := fn (.held x)
+--- b_low
+noncomputable def b_low := fn .low
+--- b_below_n
+noncomputable def b_below_n := fn .belowN
+--- b_both_sides
+noncomputable def b_both_sides (x : ℕ+) := fn (.both x)
+--- b_good_up
+noncomputable def b_good_up (x : ℕ+) := fn (.goodUp x)
+--- b_last
+open Classical in
+noncomputable def b_last (f v : ℕ+) : ℕ+ := if h : ∃ n, b_at f n = v ∧ b_at f (n + 1) ≠ v then h.choose else 1
+--- b_count_free
+noncomputable def b_count_free (x k : ℕ+) : ℕ+ := k.recOn 1 fun m r => if b_listed_pair x (m + 1) (b_minus x (m + 1)) = 1 then r + 1 else r
+--- b_count_middle
+noncomputable def b_count_middle (x k : ℕ+) : ℕ+ := k.recOn 1 fun m r => b_gain_middle x (m + 1) (b_minus x (m + 1)) r
+--- b_count_triple
+noncomputable def b_count_triple (x k : ℕ+) : ℕ+ := k.recOn 1 fun m r => b_gain_triple x (m + 1) (b_minus x (m + 1)) r
+--- b_count_rare
+noncomputable def b_count_rare (x k : ℕ+) : ℕ+ := k.recOn 1 fun m r => b_gain_rare x (m + 1) (b_minus x (m + 1)) r
+--- b_count_good
+noncomputable def b_count_good (x k : ℕ+) : ℕ+ := k.recOn 1 fun m r => b_gain_good x (m + 1) (b_minus x (m + 1)) r
+--- b_whole
+noncomputable def b_whole (x : ℕ+) : ℕ+ := int (x : ℕ)
+--- b_n_0
+noncomputable def b_n_0 : ℕ+ := int 0
+--- b_n_1
+noncomputable def b_n_1 : ℕ+ := int 1
+--- b_n_2
+noncomputable def b_n_2 : ℕ+ := int 2
+--- b_n_4
+noncomputable def b_n_4 : ℕ+ := int 4
+--- b_n_8
+noncomputable def b_n_8 : ℕ+ := int 8
+--- b_add
+noncomputable def b_add (x y : ℕ+) : ℕ+ := int (int.symm x + int.symm y)
+--- b_sub
+noncomputable def b_sub (x y : ℕ+) : ℕ+ := int (int.symm x - int.symm y)
+--- b_mul
+noncomputable def b_mul (x y : ℕ+) : ℕ+ := int (int.symm x * int.symm y)
+--- b_mod
+noncomputable def b_mod (x y : ℕ+) : ℕ+ := int (int.symm x % int.symm y)
+--- b_quot
+noncomputable def b_quot (x y : ℕ+) : ℕ+ := int (int.symm x / int.symm y)
+--- powZ
+/-- 2^k, and 0 for k below 0: `granted/extension` needs that, see k = 0 in its second rule -/
+def powZ (k : ℤ) : ℤ := if 0 ≤ k then 2 ^ k.toNat else 0
+--- b_pow
+noncomputable def b_pow (x : ℕ+) : ℕ+ := int (powZ (int.symm x))
+--- b_lt
+noncomputable def b_lt (x y : ℕ+) : ℕ+ := int (if int.symm x < int.symm y then 1 else 0)
+--- b_band
+noncomputable def b_band (x y : ℕ+) : ℕ+ := int (Int.land (int.symm x) (int.symm y))
+--- b_ite
+noncomputable def b_ite (c x y : ℕ+) : ℕ+ := if c = int 0 then y else x
+--- b_is_prime
+noncomputable def b_is_prime (x : ℕ+) : ℕ+ := int (if (int.symm x).toNat.Prime then 1 else 0)
+--- b_power_mod
+noncomputable def b_power_mod (x y z : ℕ+) : ℕ+ := int (int.symm x ^ (int.symm y).toNat % int.symm z)
+--- roundsN
+def roundsN (m : ℤ) : ℕ → ℤ → ℤ
+  | 0, s => s
+  | k + 1, s => roundsN m k ((s * s - 2) % m)
+--- b_rounds
+noncomputable def b_rounds (m k s : ℕ+) : ℕ+ := int (roundsN (int.symm m) (int.symm k).toNat (int.symm s))
+--- b_digit
+noncomputable def b_digit (d n : ℕ+) : ℕ+ := int ((digits.symm d).getD (n - 1) 0)
+--- b_number_of
+noncomputable def b_number_of (b d n : ℕ+) : ℕ+ := n.recOn (b_digit d 1) fun m r => b_add (b_mul b r) (b_digit d (m + 1))
+--- b_digit_sum
+noncomputable def b_digit_sum (d n : ℕ+) : ℕ+ := n.recOn (b_digit d 1) fun m r => b_add r (b_digit d (m + 1))
+--- b_checked_end
+def b_checked_end : ℕ+ := 2 * (2 * 5) ^ 18
+--- b_ladder_end
+def b_ladder_end : ℕ+ := 5 * 10 ^ 26
+--- b_checked_first
+open Classical in
+noncomputable def b_checked_first (x : ℕ+) : ℕ+ := if h : ∃ p q : ℕ+, b_factor p + b_factor q = 2 * (x + 1) then h.choose else 1
+--- b_checked_second
+open Classical in
+noncomputable def b_checked_second (x : ℕ+) : ℕ+ := if h : ∃ q : ℕ+, b_factor (b_checked_first x) + b_factor q = 2 * (x + 1) then h.choose else 1
+--- b_beyond_first
+noncomputable def b_beyond_first (x : ℕ+) : ℕ+ := b_checked_first x
+--- b_beyond_second
+noncomputable def b_beyond_second (x : ℕ+) : ℕ+ := b_checked_second x
+--- b_ladder
+open Classical in
+noncomputable def b_ladder (x : ℕ+) : ℕ+ := if h : ∃ p s : ℕ+, b_factor p + 2 * (s + 1) = 2 * (x + 2) + 1 ∧ s < b_checked_end then h.choose else 1
+--- b_step
+open Classical in
+noncomputable def b_step (x : ℕ+) : ℕ+ := if h : ∃ s : ℕ+, b_factor (b_ladder x) + 2 * (s + 1) = 2 * (x + 2) + 1 ∧ s < b_checked_end then h.choose else 1
+--- b_rest
+noncomputable def b_rest (x : ℕ+) : ℕ+ := pos (b_checked_end - b_step x)
+--- b_large_first
+open Classical in
+noncomputable def b_large_first (x : ℕ+) : ℕ+ := if h : ∃ p q r : ℕ+, b_factor p + (b_factor q + b_factor r) = 2 * x + 1 then h.choose else 1
+--- b_large_second
+open Classical in
+noncomputable def b_large_second (x : ℕ+) : ℕ+ := if h : ∃ q r : ℕ+, b_factor (b_large_first x) + (b_factor q + b_factor r) = 2 * x + 1 then h.choose else 1
+--- b_large_third
+open Classical in
+noncomputable def b_large_third (x : ℕ+) : ℕ+ := if h : ∃ r : ℕ+, b_factor (b_large_first x) + (b_factor (b_large_second x) + b_factor r) = 2 * x + 1 then h.choose else 1
+--- b_across
+/-- "all zeros of this function up to the height are on the line": here each name stands for a function of which that is so -/
+def b_across (x : ℕ+) : ℕ+ := x
+--- b_conductor
+def b_conductor (_ : ℕ+) : ℕ+ := 1
+--- b_scaled_height
+def b_scaled_height (_ : ℕ+) : ℕ+ := 1
+--- b_platt_moduli
+def b_platt_moduli : ℕ+ := 4 * 10 ^ 5
+--- b_taller
+def b_taller (x y : ℕ+) : ℕ+ := max x y
+--- b_platt_heights
+def b_platt_heights (q : ℕ+) : ℕ+ := if q = 1 then 10 ^ 8 else if Even (q : ℕ) then max (10 ^ 8) (75 * 10 ^ 6 + 200 * q) else max (10 ^ 8) (375 * 10 ^ 5 + 200 * q)
+--- b_moduli_left
+def b_moduli_left : ℕ+ := b_platt_moduli
+--- b_heights_left
+def b_heights_left : ℕ+ := b_platt_heights 1
+--- ChenAt
+/-- what the three sieves and the bound on rare pairs say of one number, with a unit -/
+def ChenAt (n u : ℕ+) : Prop := 39 * u < b_no_small n ∧ b_chen_rest n < u ∧ b_one_middle n < 64 * u ∧ b_three_large n < 13 * u
+--- b_chen_from
+open Classical in
+noncomputable def b_chen_from : ℕ+ := if h : ∃ k : ℕ+, ∀ x, ∃ u, ChenAt (x + k) u then h.choose else 1
+--- b_chen_unit
+open Classical in
+noncomputable def b_chen_unit (n : ℕ+) : ℕ+ := if h : ∃ u, ChenAt n u then h.choose else 1
+--- b_no_small_more
+noncomputable def b_no_small_more (n : ℕ+) : ℕ+ := pos (b_no_small n - 39 * b_chen_unit n)
+--- b_chen_rest_room
+noncomputable def b_chen_rest_room (n : ℕ+) : ℕ+ := pos (b_chen_unit n - b_chen_rest n)
+--- b_one_middle_room
+noncomputable def b_one_middle_room (n : ℕ+) : ℕ+ := pos (64 * b_chen_unit n - b_one_middle n)
+--- b_three_large_room
+noncomputable def b_three_large_room (n : ℕ+) : ℕ+ := pos (13 * b_chen_unit n - b_three_large n)
+--- b_lucas
+noncomputable def b_lucas (p : ℕ+) : ℕ+ := b_rounds (b_mersenne p) (b_ite (b_lt p b_n_2) b_n_0 (b_sub p b_n_2)) (b_mod b_n_4 (b_mersenne p))
+--- b_suspect
+def b_suspect : ℕ+ := 1
+--- stops
+theorem stops (n d : ℤ) : ∃ k : ℕ, n < (d + k) * (d + k) ∨ ¬ 0 < n % (d + k) :=
+  ⟨(|n| + |d| + 1).toNat, .inl (by rw [Int.toNat_of_nonneg (by positivity)]; nlinarith [le_abs_self n, neg_abs_le d, abs_nonneg n, abs_nonneg d])⟩
+--- triesZ
+open Classical in
+/-- try d, d + 1, ... until the square is greater than n, which gives 1, or n is divided, which gives 0 -/
+noncomputable def triesZ (n d : ℤ) : ℤ := if n < (d + Nat.find (stops n d)) * (d + Nat.find (stops n d)) then 1 else 0
+--- b_tries
+noncomputable def b_tries (x y : ℕ+) : ℕ+ := int (triesZ (int.symm x) (int.symm y))
+--- b_when
+noncomputable def b_when (x0 x1 x2 x3 : ℕ+) : ℕ+ := b_choice (b_alike x0 x1) x2 x3
+--- b_unit_at
+noncomputable def b_unit_at (x0 x1 x2 : ℕ+) : ℕ+ := b_gcd (b_plus x2 b_one) (b_plus (b_power x0 x1) x2)
+--- b_try_one
+noncomputable def b_try_one (x0 x1 x2 : ℕ+) : ℕ+ := b_when (b_unit_at x0 (b_over x1 x2) x1) (b_plus x1 b_one) b_two b_one
+--- b_unshared
+noncomputable def b_unshared (x0 x1 : ℕ+) : ℕ+ := b_over x1 (b_gcd x0 x1)
+--- b_suspect_2
+noncomputable def b_suspect_2 (x0 x1 : ℕ+) : ℕ+ := b_factor (b_unshared (b_order x0 (b_plus x1 b_one)) x1)
+--- b_clean
+noncomputable def b_clean (x0 x1 x2 : ℕ+) : ℕ+ := b_when (b_unit_at x0 (b_over x1 (b_suspect_2 x0 x1)) x1) (b_plus x1 b_one) (b_gcd (b_suspect_2 x0 x1) x2) b_one
+--- b_before
+noncomputable def b_before (x0 : ℕ+) : ℕ+ := b_less (b_factor x0)
+--- b_claim
+noncomputable def b_claim (x0 x1 : ℕ+) : ℕ+ := b_when (b_most (b_product x0 (b_primorial x1)) (b_inverses x1)) (b_inverses x1) b_one (b_plus b_one b_one)
+--- b_in_factorial
+noncomputable def b_in_factorial : ℕ+ := fn .inFactorial
+--- b_below_e
+noncomputable def b_below_e : ℕ+ := fn .belowE
+--- Re
+/-- the real numbers that can be written with 0, 1, +, *, -, 1/x, exp and log. They are a field with an order, closed under exp and log, and there are as many as numbers 1, 2, 3 ..., so all
+things can be one kind of thing -/
+inductive Written where
+  | zero | one | add (x y : Written) | mul (x y : Written) | neg (x : Written) | inv (x : Written) | exp (x : Written) | log (x : Written)
+  deriving Encodable
+noncomputable def Written.is : Written → ℝ
+  | .zero => 0 | .one => 1 | .add x y => x.is + y.is | .mul x y => x.is * y.is | .neg x => - x.is | .inv x => (x.is)⁻¹ | .exp x => Real.exp x.is | .log x => Real.log x.is
+def InK (x : ℝ) : Prop := ∃ w : Written, w.is = x
+theorem inK_nat (n : ℕ) : InK n := by
+  induction n with
+  | zero => exact ⟨.zero, by simp [Written.is]⟩
+  | succ n ih => obtain ⟨w, h⟩ := ih; exact ⟨.add w .one, by simp [Written.is, h]⟩
+instance : Countable {x // InK x} := by
+  apply Function.Surjective.countable (f := fun w : Written => (⟨w.is, w, rfl⟩ : {x // InK x}))
+  rintro ⟨x, w, h⟩; exact ⟨w, Subtype.ext h⟩
+instance : Infinite {x // InK x} := Infinite.of_injective (fun n : ℕ => ⟨n, inK_nat n⟩) fun a b h => by simpa using h
+noncomputable def re : {x // InK x} ≃ ℕ+ := (@Denumerable.eqv _ (Classical.choice (nonempty_denumerable _))).trans Equiv.pnatEquivNat.symm
+/-- the real number that x stands for -/
+noncomputable def rv (x : ℕ+) : ℝ := (re.symm x).1
+open Classical in
+/-- what stands for the real number x -/
+noncomputable def rc (x : ℝ) : ℕ+ := if h : InK x then re ⟨x, h⟩ else 1
+--- Op
+/-- the operations: the greater of two numbers 1, 2, 3 ...; for real numbers +, *, the greater and the smaller; for finite sets, what is in just one of two, and what is in both -/
+inductive Op where | top | add | mul | up | down | just | both
+def opc : Op → ℕ+ | .top => 1 | .add => 2 | .mul => 3 | .up => 4 | .down => 5 | .just => 6 | .both => 7
+def op (x : ℕ+) : Op := if x = 2 then .add else if x = 3 then .mul else if x = 4 then .up else if x = 5 then .down else if x = 6 then .just else if x = 7 then .both else .top
+noncomputable def bits : Finset ℕ ≃ ℕ+ := (@Denumerable.eqv _ (Classical.choice (nonempty_denumerable _))).trans Equiv.pnatEquivNat.symm
+noncomputable def Op.on : Op → ℕ+ → ℕ+ → ℕ+
+  | .top, x, y => max x y | .add, x, y => rc (rv x + rv y) | .mul, x, y => rc (rv x * rv y) | .up, x, y => rc (max (rv x) (rv y)) | .down, x, y => rc (min (rv x) (rv y))
+  | .just, x, y => bits (symmDiff (bits.symm x) (bits.symm y)) | .both, x, y => bits (bits.symm x ∩ bits.symm y)
+/-- one with X and X = X -/
+def Op.settled : Op → Op | .add => .top | .mul => .top | .just => .top | o => o
+/-- one with a unit -/
+def Op.full : Op → Op | .up => .top | .down => .top | .both => .top | o => o
+def Op.grouped : Op → Op | .just => .just | _ => .add
+noncomputable def Op.unit : Op → ℕ+ | .add => rc 0 | .mul => rc 1 | .just => bits ∅ | _ => 1
+--- Ring
+/-- two rings: the real numbers, and finite sets -/
+inductive Ring where | real | sets
+def rgc : Ring → ℕ+ | .real => 1 | .sets => 2
+def rg (x : ℕ+) : Ring := if x = 2 then .sets else .real
+--- Map
+/-- maps: each thing to itself, or "times y" in one of the rings -/
+inductive Map where | same (k : ℕ+) | times (r : Bool) (y : ℕ+) deriving Encodable
+instance : Infinite Map := Infinite.of_injective Map.same fun _ _ h => by injection h
+noncomputable def map : Map ≃ ℕ+ := (@Denumerable.eqv _ (Classical.choice (nonempty_denumerable _))).trans Equiv.pnatEquivNat.symm
+--- b_with
+noncomputable def b_with (k x y : ℕ+) : ℕ+ := (op k).on x y
+--- b_turning
+def b_turning (k : ℕ+) : ℕ+ := opc (op k)
+--- b_settled
+def b_settled (k : ℕ+) : ℕ+ := opc (op k).settled
+--- b_full
+def b_full (k : ℕ+) : ℕ+ := opc (op k).full
+--- b_grouped
+def b_grouped (k : ℕ+) : ℕ+ := opc (op k).grouped
+--- b_unit
+noncomputable def b_unit (k : ℕ+) : ℕ+ := (op k).unit
+--- b_inverse
+noncomputable def b_inverse (k x : ℕ+) : ℕ+ := match op k with | .just => x | _ => rc (-rv x)
+--- b_source
+noncomputable def b_source (c : ℕ+) : ℕ+ := match map.symm c with | .same k => k | .times false _ => opc .add | .times true _ => opc .just
+--- b_target
+noncomputable def b_target (c : ℕ+) : ℕ+ := b_source c
+--- b_send
+noncomputable def b_send (c x : ℕ+) : ℕ+ := match map.symm c with | .same _ => x | .times false y => Op.mul.on y x | .times true y => Op.both.on y x
+--- b_endo
+noncomputable def b_endo (k c : ℕ+) : ℕ+ := if b_source c = k then c else map (.same k)
+--- b_between
+noncomputable def b_between (c : ℕ+) : ℕ+ := if b_grouped (b_source c) = b_source c then c else map (.same (opc .add))
+--- b_sum_of
+def b_sum_of (r : ℕ+) : ℕ+ := match rg r with | .real => opc .add | .sets => opc .just
+--- b_product_of
+def b_product_of (r : ℕ+) : ℕ+ := match rg r with | .real => opc .mul | .sets => opc .both
+--- b_by_left
+noncomputable def b_by_left (r y : ℕ+) : ℕ+ := match rg r with | .real => map (.times false y) | .sets => map (.times true y)
+--- b_by_right
+noncomputable def b_by_right (r y : ℕ+) : ℕ+ := b_by_left r y
+--- b_ring
+def b_ring (r : ℕ+) : ℕ+ := rgc (rg r)
+--- b_stone
+def b_stone (_r : ℕ+) : ℕ+ := rgc .sets
+--- b_one_in
+def b_one_in (_r : ℕ+) : ℕ+ := rgc .real
+--- b_field
+def b_field (_r : ℕ+) : ℕ+ := rgc .real
+--- b_ordered
+def b_ordered (_r : ℕ+) : ℕ+ := rgc .real
+--- b_reals
+def b_reals : ℕ+ := rgc .real
+--- b_inverse_in
+noncomputable def b_inverse_in (_r x : ℕ+) : ℕ+ := rc (rv x)⁻¹
+--- b_order_in
+def b_order_in (_r : ℕ+) : ℕ+ := 1
+--- b_join_of
+/-- two orders of the real numbers: 2 is the one turned around -/
+def b_join_of (o : ℕ+) : ℕ+ := if o = 2 then opc .down else opc .up
+--- b_opposite
+def b_opposite (o : ℕ+) : ℕ+ := if o = 2 then 1 else 2
+--- b_even
+def b_even (o : ℕ+) : ℕ+ := if o = 2 then 2 else 1
+--- b_r_exp
+noncomputable def b_r_exp (x : ℕ+) : ℕ+ := rc (Real.exp (rv x))
+--- b_r_log
+noncomputable def b_r_log (x : ℕ+) : ℕ+ := rc (Real.log (rv x))
+--- b_real
+noncomputable def b_real (n : ℕ+) : ℕ+ := rc ((n : ℕ) : ℝ)
+--- b_seq_add
+noncomputable def b_seq_add (f g : ℕ+) : ℕ+ := fn (.seqAdd (fn.symm f) (fn.symm g))
+--- b_seq_mul
+noncomputable def b_seq_mul (f g : ℕ+) : ℕ+ := fn (.seqMul (fn.symm f) (fn.symm g))
+--- b_seq_neg
+noncomputable def b_seq_neg (f : ℕ+) : ℕ+ := fn (.seqNeg (fn.symm f))
+--- b_seq_same
+noncomputable def b_seq_same (x : ℕ+) : ℕ+ := fn (.seqSame x)
+--- b_one_over
+noncomputable def b_one_over : ℕ+ := fn .oneOver
+--- b_over_sums
+noncomputable def b_over_sums : ℕ+ := fn .overSums
+--- b_close_from
+open Classical in
+noncomputable def b_close_from (f l z : ℕ+) : ℕ+ := if h : ∃ n, ∀ k, b_miss f l z (n + k) = b_r_0 then h.choose else 1
+--- b_far_after
+open Classical in
+noncomputable def b_far_after (f l z n : ℕ+) : ℕ+ := if h : ∃ k, b_miss f l z (n + k) ≠ b_r_0 then h.choose else 1
+--- b_worst_size
+open Classical in
+noncomputable def b_worst_size (f l : ℕ+) : ℕ+ := if h : ∃ z, b_misses_from f l z ≠ b_r_0 then h.choose else 1
+--- b_lim
+open Classical in
+noncomputable def b_lim (f : ℕ+) : ℕ+ := if h : ∃ l, b_limit_fails f l = b_r_0 then h.choose else b_r_0
+--- b_settling
+open Classical in
+noncomputable def b_settling (f : ℕ+) : ℕ+ := if ∃ l, b_limit_fails f l = b_r_0 then f else b_seq_same b_r_0
+--- b_above
+noncomputable def b_above (x : ℕ+) : ℕ+ := pos ⌈rv x⌉₊

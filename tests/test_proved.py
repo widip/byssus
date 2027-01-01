@@ -1,4 +1,4 @@
-"""`optimize` keeps which proofs of the library held, and doesn't check them again. `byssus check` always does."""
+"""`optimize` and `compile` keep which proofs of the library held, and do not check them again. `byssus check` always does."""
 import glob
 import json
 import os
@@ -8,6 +8,7 @@ import pytest
 
 from byssus import check, proved
 from byssus.check import check_file
+from byssus.cli import main
 from byssus.files import add_prelude
 from byssus.loader import load
 from byssus.specialize import PRELUDE
@@ -90,3 +91,23 @@ def test_any_change_forgets(tmp_path, monkeypatch):
             out.write('\n')
         places.append(proved.place())
     assert len(set(places)) == 3
+
+
+@pytest.mark.skipif(os.uname().machine != 'x86_64' or not shutil.which('ld'), reason='needs as and ld on x86-64')
+def test_compile_keeps_them_and_checks_a_changed_library(tmp_path, monkeypatch, capsys):
+    """How `compile` picked an addition rests on a theorem of the library: a wrong proof of it is refused, also after the right one was kept."""
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
+    path = tmp_path / 'twice.chyp'
+    path.write_text('import lib.process\ndef main = one.argument ; (copy ; add) * id ; print\n')
+    assert main(['compile', str(path)]) == 0
+    rests, held = kept(str(path))
+    assert 'pick_add' in rests and held
+    law = tmp_path / 'lib' / 'x86' / 'arithmetic' / 'pick_checked.chyp'
+    text = law.read_text()
+    at = text.index('rewrite pick_add ')
+    law.write_text(text[:at] + text[at:].replace(' by fits_def', ' by truth_def', 1))
+    (tmp_path / 'cache' / 'byssus' / 'checked').unlink(missing_ok=True)
+    check.TRIED.clear()
+    capsys.readouterr()
+    assert main(['compile', str(path)]) != 0
+    assert 'pick_add' in ''.join(capsys.readouterr()) and not (tmp_path / 'build' / 'twice').exists()

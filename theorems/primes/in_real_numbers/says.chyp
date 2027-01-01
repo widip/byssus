@@ -1,0 +1,55 @@
+import primes.in_real_numbers.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.ratio : ratio ; copy = copy * copy ; sw[0, 2, 1, 3] ; ratio * ratio
+rule drop.ratio : ratio ; del = del * del
+rule dup.over_primes : over_primes ; copy = copy ; over_primes * over_primes
+rule drop.over_primes : over_primes ; del = del
+
+# r.mul(when(x, y, z, w), when(x, y, u, v)) = when(x, y, r.mul(z, u), r.mul(w, v))
+rule mul_inside : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; when * when ; r.mul
+  = id * id * id * sw * id ; id * id * r.mul * r.mul ; when
+
+# ratio(when(x, y, z, w), when(x, y, u, v)) = when(x, y, ratio(z, u), ratio(w, v))
+rule ratio_when : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; when * when ; ratio
+  = id * id * id * sw * id ; id * id * ratio * ratio ; when
+
+# primorial(plus(x, one)) = when(factor(plus(x, one)), plus(x, one), product(plus(x, one), primorial(x)), primorial(x))
+rule primorial_when : id * one ; plus ; primorial
+  = one * copy * one * one ; sw * id * id * id ; plus * copy * id * id ; id * id * sw * id ; factor * plus * copy * id ; id * id * id * sw ; id * id * plus * copy ; id * id * sw * id ; id * id * primorial * id * primorial ; id * id * sw * id ; id * id * product * id ; when
+
+# ratio(x, x) = r.1
+rule ratio_same : copy ; ratio
+  = r.1 * del
+
+# over_primes(one) = r.1
+rule over_one : one ; over_primes
+  = r.1
+
+# ratio(plus(product(x, y), z), product(x, z)) = r.add(ratio(y, z), r.inv(real(x)))
+rule ratio_more : copy * id * copy ; id * sw[1, 2, 0] * id ; product * id * product ; plus * id ; ratio
+  = sw[1, 2, 0] ; ratio * real ; id * r.inv ; r.add
+
+# over_primes(plus(x, one)) = when(factor(plus(x, one)), plus(x, one), r.add(over_primes(x), r.inv(real(plus(x, one)))), over_primes(x))
+rule over_next : id * one ; plus ; over_primes
+  = one * copy * one * one ; sw * sw * id ; plus * id * copy * id ; id * sw * id * id ; factor * plus * copy * id ; id * id * over_primes * copy * id ; id * id * id * id * sw ; id * id * id * plus * over_primes ; id * id * id * real * id ; id * id * id * r.inv * id ; id * id * r.add * id ; when
+
+# r.max(r.0, r.inv(real(x))) = r.inv(real(x))
+rule inv_real_positive : r.0 * real ; id * r.inv ; r.max
+  = real ; r.inv
+
+# ratio(most(x, y), z) = r.max(ratio(x, z), ratio(y, z))
+rule ratio_most : most * id ; ratio
+  = id * id * copy ; id * sw * id ; ratio * ratio ; r.max
+
+# ratio(product(x, y), y) = real(x)
+rule ratio_whole : id * copy ; product * id ; ratio
+  = real * del
+
+# r.max(real(x), over_primes(reaching(x))) = over_primes(reaching(x))
+rule no_bound_real : copy ; real * reaching ; id * over_primes ; r.max
+  = reaching ; over_primes
+
+# r.max(r.add(r.log(real(x)), r.mul(real(x), r.log(real(two)))), r.add(r.log(real(plus(x, one))), r.mul(real(counted(x)), r.log(real(x))))) = r.add(r.log(real(plus(x, one))), r.mul(real(counted(x)), r.log(real(x))))
+rule many_primes_log : one * copy * two ; sw * id * id ; real * id * copy * real ; id * sw * sw ; r.log * real * id * r.log * copy ; id * id * sw[1, 2, 0] * id ; id * r.mul * plus * copy ; r.add * real * counted * real ; id * r.log * real * r.log ; id * id * r.mul ; id * r.add ; r.max
+  = one * copy ; sw * id ; plus * copy ; real * counted * real ; r.log * real * r.log ; id * r.mul ; r.add

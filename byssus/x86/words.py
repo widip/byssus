@@ -60,6 +60,35 @@ class Words:
         if 'x86_uhigh64' in have and 'uhigh_low_r' in self.o.rules:
             yield from self.signed(g)
 
+        if LOW in have:
+            yield from self.uncut(g)
+
+    def uncut(self, g: Graph) -> Iterator[Try]:
+        """Before a comparison, a cut of what has 64 bits already is dropped, also where the value is used elsewhere too.
+        The other rules look for the cut."""
+        for e in sorted(g.edges()):
+            if str(g.edge_data(e).value) != LOW or not any(str(g.edge_data(u).value) in FLAGS for u in g.out_edges(g.target(e)[0])):
+                continue
+            if place := self.above(g, g.source(e)[0]):
+                made = self.made(g, place[0])
+                assert made is not None
+                yield self.drop_cut(*made, [int(g.target(c)[1] in g.source(d)) for c, d in zip(place[1:], (*place[2:], e))]), (*place, e)
+                return
+
+    def drop_cut(self, maker: str, known: list[str], drop: list[str], way: list[int]) -> str:
+        """The rule for a cut after this box, where `way` says which output of each copy leads to it."""
+        d = Diagram(known.count(''))
+        wires = iter(d.inputs)
+        v = d.box(maker, [d.box(k, [])[0] if k else next(wires) for k in known])[0]
+        ends = []
+        for side in way:
+            pair = d.box('copy', [v], 2)
+            ends.append(pair[1 - side])
+            v = pair[side]
+        dup = [self.o.dup(maker, len(known))] * len(way) if way else []
+        return self.o.add_lemma('_'.join(['uncut', maker, *filter(None, known), *map(str, way)]), d.graph([*ends, *d.box(LOW, [v])]),
+                                [*dup, *('-' + r for r in drop[1:]), *drop, *('-' + r for r in dup)])
+
     def signed(self, g: Graph) -> Iterator[Try]:
         """A known number of 64 bits is written with its sign, for a product that does not look at the sign too."""
         for e in sorted(g.edges()):
@@ -135,6 +164,8 @@ class Words:
             wire.update(zip(bare.target(e), src * 2 if label == 'copy' else d.box(label, src)))
         rule = self.o.rules[name]
         way = ['-' + r for r in reversed(drop)] + (['low_copy'] if 'copy' in names(rule.lhs) else []) + ([TWICE[name[:-2]]] if name[:-2] in TWICE else []) + [name]
+        if name == 'wide_sign64':                        # only one of the two is cut
+            way = ['-' + self.drop_cut(box, known, drop, [0]), name]
         if LOW in names(rule.rhs):
             way += drop
         return self.o.add_lemma(lemma, d.graph([wire[v] for v in bare.outputs()]), way)

@@ -9,7 +9,6 @@ from byssus.diagram import Diagram, term
 from byssus.kernel.graph import Graph
 from byssus.loader import load
 from byssus.prove import Prover, by_lines, erased
-from byssus.export import Module
 from byssus.runtime import Runtime
 from byssus.specialize import PRELUDE
 
@@ -30,7 +29,7 @@ def prover(tmp_path):
     shutil.copytree(PRELUDE, tmp_path / 'lib')
     (tmp_path / 'some.chyp').write_text(PROGRAM)
     prog = load(str(tmp_path / 'some.chyp'))
-    return Prover(prog, Runtime(prog), Module('out'))
+    return Prover(prog, Runtime(prog))
 
 
 def holds(prover, tmp_path, more=()):

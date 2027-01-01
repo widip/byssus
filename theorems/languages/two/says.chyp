@@ -1,0 +1,58 @@
+import languages.two.given
+
+# pick(same(x, y), x, z) = pick(same(x, y), y, z)
+rule pick_equal : copy * id * id ; id * sw * id ; same * id * id ; pick
+  = id * copy * id ; same * id * id ; pick
+
+# pick(pick(same(x, y), z, no), x, w) = pick(pick(same(x, y), z, no), y, w)
+rule pick_known : sw * id * id ; id * no * copy * id * id ; sw[2, 0, 1] * sw * id ; same * id * id * id * id ; id * sw * id * id ; pick * id * id ; pick
+  = id * no * copy * id * id ; id * sw * sw * id ; same * id * id * id * id ; id * sw * id * id ; pick * id * id ; pick
+
+# pick(pick(x, not(y), no), pick(y, z, w), v) = pick(pick(x, not(y), no), w, v)
+rule pick_other : id * no * copy * id * id * id ; id * sw * id * id * id * id ; id * not * id * pick * id ; pick * id * id ; pick
+  = id * sw * id * id ; id * del * not * no * id * id ; pick * id * id ; pick
+
+# program(x, to(y, x, z)) = to(y, x, z)
+rule to_program : copy * id * id ; id * sw * id ; id * to ; program
+  = sw * id ; to
+
+# came(x, y, into(y, x, z)) = pick(same(into(y, x, program(y, z)), into(y, x, z)), not(came(y, x, program(y, z))), no)
+rule came_once : copy * copy * id ; id * sw[1, 2, 0] * id ; id * id * into ; came
+  = no * copy * copy * copy ; sw * sw * sw * id ; id * id * id * copy * id * copy * copy ; id * sw * sw[3, 2, 0, 1] * id * id * id ; id * id * id * program * id * id * copy * id * id ; sw * sw * sw[2, 0, 4, 1, 3] * id ; into * id * into * id * copy * id ; id * sw * id * id * id * id ; same * id * id * id * program ; id * id * sw * id ; id * id * came ; id * id * not ; id * sw ; pick
+
+# pick(came(x, y, into(y, x, program(y, z))), w, v) = pick(came(y, x, program(y, z)), v, w)
+rule came_into : copy * copy * id * id * id ; id * sw * id * id * id * id ; id * id * id * copy * id * id * id ; id * id * sw * id * id * id * id ; id * id * id * id * program * id * id ; id * id * into * id * id ; came * id * id ; pick
+  = id * id * id * sw ; id * copy * id * id * id ; sw * id * id * id * id ; id * id * program * id * id ; came * id * id ; pick
+
+# pick(came(x, y, z), into(y, x, kept(y, x, z)), w) = pick(came(x, y, z), z, w)
+rule came_with : copy * copy * copy * id ; id * sw[1, 3, 0, 2] * id * id ; came * copy * copy * id * id ; id * id * sw[1, 2, 0] * id * id ; id * id * id * kept * id ; id * sw * id * id ; id * into * id ; pick
+  = id * id * copy * id ; came * id * id ; pick
+
+# pick(came(x, y, z), pick(came(y, x, kept(y, x, z)), w, v), a) = pick(came(x, y, z), v, a)
+rule came_other : copy * copy * copy * id * id * id ; id * sw[1, 3, 0, 2] * id * id * id * id ; came * copy * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id * id ; id * id * id * kept * id * id * id ; id * sw * id * id * id * id ; id * came * id * id * id ; id * pick * id ; pick
+  = came * del * id * id ; pick
+
+# pick(came(x, y, program(x, z)), w, to(y, x, into(x, y, program(x, z)))) = pick(came(x, y, program(x, z)), w, program(x, z))
+rule to_and_back_into : copy * copy * copy * id ; id * sw * sw * sw ; id * id * copy * id * copy * id * id ; id * id * sw * id * id * id * id * id ; id * id * copy * program * id * id * id * id ; sw[2, 0, 1] * sw[1, 2, 0] * sw * id ; id * came * id * copy * id * id * id ; id * id * id * id * sw[1, 2, 0] * id ; id * id * id * id * id * id * program ; sw * id * sw * id * id ; id * id * id * id * into ; id * sw[2, 1, 0] * id ; id * id * to ; pick
+  = copy * id * copy * id ; id * sw * id * sw ; id * id * copy * id * id * id ; id * id * id * sw[1, 2, 0] * id ; id * id * program * id * program ; came * id * id ; pick
+
+# pick(came(x, y, z), to(y, x, kept(y, x, z)), w) = pick(came(x, y, z), z, w)
+rule to_and_back_kept : copy * copy * copy * id ; id * sw[1, 3, 0, 2] * id * id ; came * copy * copy * id * id ; id * id * sw[1, 2, 0] * id * id ; id * id * id * kept * id ; id * sw * id * id ; id * to * id ; pick
+  = id * id * copy * id ; came * id * id ; pick
+
+# to(x, y, to(y, x, program(y, z))) = program(y, z)
+rule to_and_back : copy * copy * id ; id * sw * id * id ; id * id * id * copy * id ; id * id * sw * id * id ; id * id * id * id * program ; id * id * to ; to
+  = del * program
+
+# pick(came(x, y, z), run(y, kept(y, x, z), w), v) = pick(came(x, y, z), run(x, z, w), v)
+rule run_kept : copy * copy * copy * id * id ; id * sw[1, 3, 2, 0] * id * id * id ; came * copy * id * id * id * id ; id * id * kept * id * id ; id * run * id ; pick
+  = copy * id * copy * id * id ; id * sw[1, 2, 0] * id * id * id ; came * run * id ; pick
+
+# run(x, to(y, x, program(y, z)), w) = run(y, program(y, z), w)
+rule run_to : copy * copy * id * id ; id * sw * id * id * id ; id * id * id * program * id ; id * to * id ; run
+  = del * copy * id * id ; id * program * id ; run
+
+# ------------------------------------------------------------ values can be copied and erased
+rule copy_swap : copy ; id * copy ; sw * id = copy ; id * copy
+rule dup.to : to ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; to * to
+rule drop.to : to ; del = del * del * del

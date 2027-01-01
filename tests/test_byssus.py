@@ -1,3 +1,4 @@
+import gc
 import glob
 import os
 import random
@@ -7,6 +8,7 @@ import sys
 
 import pytest
 
+from byssus import loader
 from byssus.check import check_file, quick, samples
 from byssus.cli import main
 from byssus.files import Problem, add_prelude
@@ -439,10 +441,21 @@ def test_a_theorem_is_not_a_rule(work, imported, minus):
     assert not r.ok and any('t is a theorem' in m and 'rewrite t' in m for _, _, m in r.errors)
 
 
+def forget():
+    """What this process remembers of the files that others import: after a few hundred files it is 10 GB."""
+    loader.beginnings.clear()
+    loader.befores.clear()
+    gc.collect()
+
+
 def test_no_shipped_file_uses_a_theorem_as_a_rule():
-    files = [f for top in (PRELUDE, EXAMPLES) for f in glob.glob(f'{top}/**/*.chyp', recursive=True)]
+    """The files of the library have no errors at all, see test_every_file_of_the_library_can_be_opened_alone."""
+    files = glob.glob(f'{EXAMPLES}/**/*.chyp', recursive=True)
     assert len(files) > 100
-    assert [(f, e) for f in files if '/lib/' not in f for e in parse_file(f).errors if 'is a theorem' in e[2]] == []
+    for f in files:
+        if '/lib/' not in f:
+            assert [e for e in parse_file(f).errors if 'is a theorem' in e[2]] == [], f
+            forget()
 
 
 def test_assumptions_of_imports_are_listed(work):
@@ -514,10 +527,22 @@ def fact = copy ; (id * quote.fact.step * quote.fact.zero ; ite) * id ; run
     assert Runtime(load(str(tmp_path / 'f.chyp'))).call('f', [10]) == 3628800
 
 
-def test_chyp_itself_finds_the_imports():
+class OnlyImports:
+    """Chyp's own grammar, for the imports of a text and nothing else: drawing the whole library for each file took 19 minutes."""
+
+    def __init__(self, grammar):
+        self.grammar = grammar
+
+    def parse(self, text):
+        return self.grammar.parse(''.join(piece for piece in loader.STATEMENT.split(text) if piece.startswith('import ')))
+
+
+def test_chyp_itself_finds_the_imports(monkeypatch):
     """Chyp looks for every import from the folder of the file that it checks."""
     from byssus.kernel import parser
-    sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
+    monkeypatch.setattr(parser, 'parse_cache', {})
+    monkeypatch.setattr(parser, 'GRAMMAR', OnlyImports(parser.GRAMMAR))
+    assert any('not found' in m for _, _, m in parser.parse('# a\nimport lib.list\nimport lib.nowhere\n', f'{EXAMPLES}/basics/none.chyp').errors)
     for folder in ('basics', 'assembly', 'linux', 'interpreter'):
         for f in sorted(os.listdir(f'{EXAMPLES}/{folder}')):
             if f.endswith('.chyp') and not f.endswith('_run.chyp') and f != 'fast_proof.chyp':
@@ -525,6 +550,15 @@ def test_chyp_itself_finds_the_imports():
                 with open(path) as file:
                     errors = parser.parse(file.read(), path).errors
                 assert not [m for _, _, m in errors if 'not found' in m], path
+
+
+def test_the_examples_fit_the_library(tmp_path):
+    """Some examples use the instructions themselves, so these change when the wires of the processor do."""
+    for folder in ('assembly', 'linux', 'search'):
+        shutil.copytree(f'{EXAMPLES}/{folder}', tmp_path / folder, ignore=shutil.ignore_patterns('lib', 'build'))
+        os.symlink(os.path.abspath(PRELUDE), tmp_path / folder / 'lib')
+        for f in sorted((tmp_path / folder).glob('*.chyp')):
+            assert load(str(f)).errors == [], f
 
 
 def test_the_examples_have_the_same_prelude():
@@ -544,11 +578,14 @@ def test_specialize_with_a_program_that_stays(tmp_path, capsys):
     assert Runtime(load(str(tmp_path / 'b.chyp'))).call('b', [3]) == 0
 
 
-def test_a_program_with_two_inputs_that_gets_a_pair_is_not_proved(tmp_path, capsys):
+def test_a_program_with_two_inputs_that_gets_a_pair(tmp_path, capsys):
+    """`run` gives it one pair, so the proof has to take that apart."""
     (tmp_path / 'lib').symlink_to(PRELUDE)
     (tmp_path / 'a.chyp').write_text('import lib.laws\ngen quote.minus : 0 -> 1\ndef minus = sub\ndef h = quote.minus * cons ; run ; copy ; add\n')
-    assert main(['specialize', str(tmp_path / 'a.chyp'), 'h', 'n.10', '--as', 'b']) == 2
-    assert 'NOT PROVED: minus_def does not apply' in capsys.readouterr().out
+    assert main(['specialize', str(tmp_path / 'a.chyp'), 'h', 'n.10', '--as', 'b']) == 0
+    assert 'proved: b = n.10 * id ; h' in capsys.readouterr().out
+    assert 'rule run_quote_minus : quote.minus * id ; run = copy ; fst * snd ; minus\n' in (tmp_path / 'b_proof.chyp').read_text()
+    assert Runtime(load(str(tmp_path / 'b.chyp'))).call('b', [3]) == 14
 
 
 def test_the_proofs_in_the_examples_fit_the_library():
@@ -559,11 +596,15 @@ def test_the_proofs_in_the_examples_fit_the_library():
         assert load(f).errors == [], f
 
 
-def test_every_file_of_the_library_can_be_opened_alone():
-    """The files in lib/x86/ import `lib.x86...` too, and none of them defines something twice."""
-    for f in glob.glob('**/*.chyp', root_dir=PRELUDE, recursive=True):
+@pytest.mark.parametrize('part', range(8))
+def test_every_file_of_the_library_can_be_opened_alone(part):
+    """The files in lib/x86/ import `lib.x86...` too, and none of them defines something twice. In parts, for several processors."""
+    files = sorted(glob.glob('**/*.chyp', root_dir=PRELUDE, recursive=True), key=lambda f: -os.path.getsize(f'{PRELUDE}/{f}'))
+    assert len(files) > 200
+    for f in files[part::8]:
         assert load(f'{PRELUDE}/{f}').errors == [], f
         assert home(f'{PRELUDE}/{f}') == PRELUDE
+        forget()
 
 
 def test_a_library_from_before_x86_had_a_folder_is_not_mixed_with_this_one(work):

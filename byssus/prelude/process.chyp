@@ -29,6 +29,7 @@ gen n.m1 : 0 -> 1
 gen n.3 : 0 -> 1
 gen n.6 : 0 -> 1
 gen n.8 : 0 -> 1
+gen n.9 : 0 -> 1
 gen n.10 : 0 -> 1
 gen n.30 : 0 -> 1
 gen n.31 : 0 -> 1
@@ -61,12 +62,15 @@ gen quote.complain.unknown : 0 -> 1
 gen quote.complain.equal : 0 -> 1
 gen quote.complain.same : 0 -> 1
 gen quote.complain.output : 0 -> 1
+gen quote.complain.full : 0 -> 1
+gen quote.complain.argument : 0 -> 1
 gen n.7 : 0 -> 1
 gen s.this_program_takes_another_number_of_arguments : 0 -> 1
 gen s.an_argument_is_not_a_whole_number : 0 -> 1
 gen s.a_number_does_not_fit_in_64_bits : 0 -> 1
 gen s.two_values_that_have_to_be_the_same_are_not : 0 -> 1
 gen s.the_output_cannot_be_written : 0 -> 1
+gen s.an_argument_does_not_fit_in_64_bits : 0 -> 1
 gen s.the_recursion_is_too_deep : 0 -> 1
 gen s.there_is_no_memory_left_for_more_pairs : 0 -> 1
 gen s.a_program_from_memory_uses_an_operation_that_is_not_supported_yet : 0 -> 1
@@ -75,7 +79,7 @@ gen s.a_program_from_memory_uses_an_operation_that_is_not_supported_yet : 0 -> 1
 def start = cons * id ; quote.enter * id * id ; checked ; copy ; fst * quote.complain * quote.leave * id ; branch
 def leave = snd ; unpair ; exit
 
-# The trouble is a number from 1 to 8. A number that does not fit (3), a recursion that is too
+# The trouble is a number from 1 to 9. A number that does not fit (3), a recursion that is too
 # deep (4), no memory left (5), an operation that heap.run does not know (6) and output that can't be written (8) are only found by a
 # native program. `trouble.is` asks for one of them, the lowest first. A program has only the messages that it
 # can need: the compiler knows the answer for a trouble that cannot happen, and for the last one that can.
@@ -94,7 +98,9 @@ def complain.deep   = why ; id * s.the_recursion_is_too_deep * id ; write.text ;
 def complain.room   = why ; id * s.there_is_no_memory_left_for_more_pairs * id ; write.text ; failed
 def complain.kind = copy ; (fst ; id * n.6 ; trouble.is) * quote.complain.unknown * quote.complain.same * id ; branch
 def complain.same = copy ; (fst ; id * n.7 ; trouble.is) * quote.complain.equal * quote.complain.output * id ; branch
-def complain.output = why ; id * s.the_output_cannot_be_written * id ; write.text ; failed
+def complain.output = copy ; (fst ; id * n.8 ; trouble.is) * quote.complain.full * quote.complain.argument * id ; branch
+def complain.argument = why ; id * s.an_argument_does_not_fit_in_64_bits * id ; write.text ; failed
+def complain.full = why ; id * s.the_output_cannot_be_written * id ; write.text ; failed
 def complain.equal  = why ; id * s.two_values_that_have_to_be_the_same_are_not * id ; write.text ; failed
 def complain.unknown = why ; id * s.a_program_from_memory_uses_an_operation_that_is_not_supported_yet * id ; write.text ; failed
 
@@ -177,12 +183,19 @@ def read.number = read.line ; (id * n.0 ; lt) * quote.read.no.number * quote.rea
 # ------------------------------------------------------------ arguments
 
 gen quote.wrong.count : 0 -> 1
+gen quote.number : 0 -> 1
+gen quote.argument.too.large : 0 -> 1
+gen quote.argument.is.wrong : 0 -> 1
 def wrong.count = del ; n.1 ; stop
 
 # argc, how many it has to be, world -> world
 def expect = eq * id ; id * quote.same * quote.wrong.count * id ; branch
+def argument.too.large = del ; n.9 ; stop
+def argument.is.wrong = copy ; (fst ; id * n.3 ; eq) * quote.argument.too.large * quote.not.a.number * id ; branch
 # argv, which one, world -> number, world
-def argument = (id * (id * n.8 ; mul) ; add) * id ; read.word ; cons ; number ; unpair
+# The number is read apart from the program, so that one that does not fit (3) can say that it was an argument (9),
+# and not something that the program worked out. The only other trouble there is a character that is not a digit.
+def argument = (id * (id * n.8 ; mul) ; add) * id ; read.word ; cons ; quote.number * unpair ; checked ; copy ; fst * quote.argument.is.wrong * quote.same * id ; branch ; snd ; unpair
 
 # argc, argv, world -> the numbers, world      (argv starts with the program's own name)
 def no.arguments  = del * del * id                 # -> world, whatever the arguments are, as in C's main(void)

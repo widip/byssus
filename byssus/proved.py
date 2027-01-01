@@ -1,5 +1,5 @@
-"""Proofs of the library that were checked before on this computer, and rules of it that held when they were tried, so that `optimize`
-doesn't do it again each time.
+"""Proofs of the library that were checked before on this computer, and rules of it that held when they were tried, so that `optimize` and
+`compile` don't do it again each time.
 
 What is kept for a theorem is the rules that its steps name, and for a rule a hash of it, all under a hash of byssus itself and of its
 whole library: any change to either forgets them all. `byssus check` never looks here, and forgetting them is safe: `~/.cache/byssus` can be deleted.

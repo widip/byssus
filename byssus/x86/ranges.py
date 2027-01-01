@@ -9,10 +9,12 @@ from __future__ import annotations
 import hashlib
 from typing import TYPE_CHECKING, Any, Iterator, Optional, Union
 
+from ..backed import as_list, items
 from ..diagram import Diagram
+from . import walks
 from ..kernel.graph import Graph
 from .decide import ONLY, TESTS, USES, WIDE, decide, proof
-from .spans import ALWAYS, BOTH, BY, FULL, OPEN, TOP, WHOLE, Span, Value, span
+from .spans import FULL, OPEN, TOP, Span, Value, span
 
 if TYPE_CHECKING:
     from .optimize import Optimizer
@@ -30,30 +32,14 @@ class Ranges:
     # --- what a value is made of
     def expr(self, g: Graph, v: int) -> Expr:
         """The boxes above a wire, as far as they say something about its range."""
-        left = MAX_BOXES
+        return self.labels(g, self.made(g, v))
 
-        def look(v: int) -> Expr:
-            nonlocal left
-            e = next(iter(g.in_edges(v)), None)
-            while e is not None and str(g.edge_data(e).value) == 'copy':
-                e = next(iter(g.in_edges(g.source(e)[0])), None)
-            left -= 1
-            if e is None or left < 0:
-                return OPEN
-            box, inputs = str(g.edge_data(e).value), g.source(e)
-            if self.number(box) is not None:
-                return (box,)
-            if box == 'x86_low64' and isinstance(under := look(inputs[0]), tuple):
-                return (box, under)
-            if box in ALWAYS or box in WHOLE[:2]:
-                return (box, *(OPEN for _ in inputs))
-            if box == 'x86_choose':
-                return (box, OPEN, look(inputs[1]), look(inputs[2]))
-            if box in BOTH or box in BY:
-                return (box, *(look(w) for w in inputs))
-            return OPEN
-        found = look(v)
-        return found if left >= 0 else OPEN
+    def made(self, g: Graph, v: int) -> Any:
+        """The same with the numbers of the boxes, as walks.py has it."""
+        return walks.look(walks.expr, walks.value_of, g, self.o.const_value, v, MAX_BOXES)
+
+    def labels(self, g: Graph, x: Any) -> Expr:
+        return (str(g.edge_data(x[0]).value), *(self.labels(g, y) for y in items(x[1]))) if x else OPEN
 
     def number(self, box: str) -> Optional[int]:
         known, c = self.o.const_value(box)
@@ -117,17 +103,18 @@ class Ranges:
             box = str(g.edge_data(e).value)
             if box not in USES:
                 continue
-            args = [self.expr(g, v) for v in g.source(e)]
+            made = [self.made(g, v) for v in g.source(e)]
+            args = [self.labels(g, x) for x in made]
             found = self.use(box, args)
             if found is None:
                 continue
             rule, numbers, facts = found
             # the lemma is about values that are made for this use alone
-            if shared := self.shared(g, e, args):
-                yield shared
+            if shared := walks.look(walks.again, walks.shared, g, self.o.const_value, e, as_list(made)):
+                yield self.o.step(g, *shared)
             else:
                 name = digest(rule, *args)
-                yield self.lemma(name, self.start(box, args), rule, numbers, facts), tuple(self.inside(g, e, args))
+                yield self.lemma(name, self.start(box, args), rule, numbers, facts), (e, *(f for x in made for f in inside(x)))
             return
 
     def use(self, box: str, args: list[Expr]) -> Optional[tuple[str, list[int], list[str]]]:
@@ -151,25 +138,10 @@ class Ranges:
             return f'{short[:3]}_turn', [*one, *two], self.fact(args[1], *two)
         return f'{short.removesuffix("64")}_{what}', [*one, *two], [*self.fact(args[0], *one), *self.fact(args[1], *two)]
 
-    def inside(self, g: Graph, e: int, args: list[Expr]) -> Iterator[int]:
-        """The boxes that the lemma for box e is about."""
-        yield e
-        for v, x in zip(g.source(e), args):
-            if isinstance(x, tuple):
-                yield from self.inside(g, next(iter(g.in_edges(v))), list(x[1:]))
 
-    def shared(self, g: Graph, e: int, args: list[Expr]) -> Optional[Try]:
-        """Make a value once more, if it is copied before it gets here."""
-        for v, x in zip(g.source(e), args):
-            if isinstance(x, str):
-                continue
-            if up := self.o.copies(g, v):
-                top = up[0][0]
-                f = next(iter(g.in_edges(g.source(top)[0])))
-                return self.o.dup(x[0], len(g.source(f))), (top, f)
-            if found := self.shared(g, next(iter(g.in_edges(v))), list(x[1:])):
-                return found
-        return None
+def inside(x: Any) -> list[int]:
+    """The boxes that the lemma for a value is about."""
+    return [x[0], *(f for y in items(x[1]) for f in inside(y))] if x else []
 
 
 def count(x: Expr) -> int:

@@ -7,12 +7,12 @@ import pytest
 
 from byssus.cli import main
 from byssus.loader import Translator, load
+from byssus.rewriter import names
 from byssus.runtime import Runtime, _poke
 from byssus.specialize import PRELUDE
+from edges import EDGES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOW, HIGH = -2**63, 2**63 - 1
-EDGES = [0, 1, -1, 2, -2, 7, -7, 63, 64, 127, 128, -129, 32768, 2**31 - 1, 2**31, -2**31, -2**31 - 1, 2**32, 2**62, HIGH, LOW]
 
 MEMORY = 0
 for at in range(-8, 24, 8):
@@ -42,7 +42,8 @@ def test_rules_at_the_edges_of_64_bits():
     tr.comp_branch.setdefault('?', -1)
     count = 0
     for name, rule in prog.state.rules.items():
-        if not prog.state.where.get(name, ('', 0))[0].endswith('/pick.chyp'):
+        file = os.path.basename(prog.state.where.get(name, ('', 0))[0])
+        if file != 'pick.chyp' and not (file == 'pick_checked.chyp' and name.startswith('pick_') and all(b.startswith('x86_') for b in names(rule.lhs))):
             continue
         left, right = tr.translate('?', rule.lhs), tr.translate('?', rule.rhs)
         n = len(rule.lhs.inputs())
@@ -58,7 +59,7 @@ def test_rules_at_the_edges_of_64_bits():
 
 
 def test_a_wrong_rule_is_caught_when_the_assembly_is_read_back(work, capsys):
-    rules = work / 'lib' / 'x86/arithmetic/pick.chyp'
+    rules = work / 'lib' / 'x86/arithmetic/pick_checked.chyp'
     rules.write_text(instead(rules.read_text(), 'pick_mul64', 'rule pick_mul64 : x86_mul64 = sw ; x86.addq ; answer\n'))
     assert main(['optimize', str(work / 'in.s'), 'power', '2', '--as', 'fast']) == 1
     assert 'does not mean the same' in capsys.readouterr().out
@@ -75,7 +76,7 @@ def test_a_wrong_rule_for_optimizing_is_caught(work, capsys):
 
 
 def test_without_a_rule_nothing_is_written(work, capsys):
-    rules = work / 'lib' / 'x86/arithmetic/pick.chyp'
+    rules = work / 'lib' / 'x86/arithmetic/pick_checked.chyp'
     rules.write_text(instead(rules.read_text(), 'pick_mul64', ''))
     assert main(['optimize', str(work / 'in.s'), 'power', '2', '--as', 'fast']) != 0
     out = capsys.readouterr()

@@ -15,6 +15,7 @@ from byssus.runtime import Runtime
 from byssus.specialize import PRELUDE
 from byssus.x86 import holding
 from byssus.x86.moves import WORD
+from edges import BEYOND, EDGES
 
 NUMBERS, DERIVED = 'category/numbers/', 'x86/flags/derived/'
 HAVE = {NUMBERS + 'ranges': (30, 1), NUMBERS + 'twos': (37, 4), NUMBERS + 'bounds': (196, 4), 'machine/word': (24, 1), 'machine/bounds': (28, 2),
@@ -22,16 +23,17 @@ HAVE = {NUMBERS + 'ranges': (30, 1), NUMBERS + 'twos': (37, 4), NUMBERS + 'bound
         'machine/derived/choices': (17, 0), 'machine/derived/picks': (13, 10), 'machine/derived/joins': (69, 0), 'machine/derived/numbers/definitions': (26, 7), 'machine/derived/numbers/division': (1058, 0),
         'machine/derived/numbers/signed': (27, 0), 'machine/derived/numbers/shifted': (268, 0), 'machine/derived/numbers/multiples': (436, 0),
         'machine/derived/numbers/divides': (77, 0), 'machine/derived/numbers/carries': (204, 0), 'machine/derived/numbers/digits': (165, 0),
-        'machine/derived/numbers/beyond': (124, 0), 'machine/derived/numbers/powers': (7, 10), 'machine/derived/numbers/grown': (40, 0),
+        'machine/derived/numbers/flags': (813, 3), 'machine/derived/numbers/beyond': (124, 0), 'machine/derived/numbers/powers': (7, 10), 'machine/derived/numbers/grown': (40, 0),
         'machine/derived/division': (481, 0), 'machine/derived/signed': (343, 0), 'machine/derived/shifted': (285, 0), 'machine/derived/remainders': (34, 0),
-        'machine/derived/numbers/odd': (179, 0), 'machine/derived/numbers/apart': (114, 10), 'machine/derived/multiples': (570, 0), 'machine/derived/carries': (102, 0), 'machine/derived/halves': (51, 1), 'machine/derived/digits': (292, 0), 'machine/derived/branches': (6, 0),
+        'machine/derived/numbers/odd': (179, 0), 'machine/derived/numbers/apart': (114, 10), 'machine/derived/multiples': (570, 0), 'machine/derived/carries': (102, 0), 'machine/derived/halves': (51, 1), 'machine/derived/digits': (292, 0), 'machine/derived/branches': (8, 2),
         'machine/derived/divides': (94, 0), 'x86/arithmetic/never': (11, 7),
         NUMBERS + 'boxes': (16, 0),
         NUMBERS + 'derived/orders': (118, 0),
-        NUMBERS + 'derived/boxes': (20, 0)}          # at least so many proofs, and so many laws on trust
+        NUMBERS + 'derived/boxes': (20, 0),
+        'machine/derived/floor': (183, 1), NUMBERS + 'odd': (20, 0), 'machine/derived/parity': (10, 0), 'machine/derived/narrow': (182, 0), 'machine/derived/high': (59, 0)}          # at least so many proofs, and so many laws on trust
 
 
-DIGITS = {'cons', 'wrap', 'band', 'bor', 'shr', 'shl', 'peek', 'x86_rem', 'x86_div'}         # what z3 has no whole numbers for, or takes too long about
+DIGITS = {'cons', 'bxor', 'fst', 'wrap', 'band', 'bor', 'shr', 'shl', 'peek', 'x86_rem', 'x86_div'}         # what z3 has no whole numbers for, or takes too long about
 
 
 def path(name):
@@ -117,10 +119,10 @@ def test_the_rules_hold_for_all_whole_numbers(name):
         assert s.check() == z3.unsat, n
 
 
-EDGES = [0, 1, 2, 3, 5, 7, 8, 15, 16, 31, 32, 63, 64, 65, 127, 128, 255, 256, 2**31 - 1, 2**31, 2**32, 2**62, 2**63 - 1, 2**63, 2**64 - 1, 2**64, 2**64 + 3]
+NEAR = [*EDGES, *BEYOND, 5, 65, 2**64 + 3]
 
 
-@pytest.mark.parametrize('name', ['machine/results', DERIVED + 'facts'])
+@pytest.mark.parametrize('name', ['machine/results', 'machine/derived/floor', 'machine/derived/branches', DERIVED + 'facts'])
 def test_the_rules_about_digits(name):
     """All small numbers, and random ones near the edges of words. A premise is seldom true for random numbers: so wires often get the same or the next one."""
     prog, here = rules(name)
@@ -137,7 +139,7 @@ def test_the_rules_about_digits(name):
         near = [[] for _ in range(1500 if k else 0)]
         for xs in near:
             for _ in range(k):
-                xs.append(xs[-1] + rnd.choice((-1, 0, 0, 1, 2)) if xs and rnd.random() < .5 else rnd.choice(EDGES) * rnd.choice((1, 1, -1)) + rnd.choice((-1, 0, 0, 1)))
+                xs.append(xs[-1] + rnd.choice((-1, 0, 0, 1, 2)) if xs and rnd.random() < .5 else rnd.choice(NEAR) * rnd.choice((1, 1, -1)) + rnd.choice((-1, 0, 0, 1)))
         for xs in itertools.chain(itertools.product(small, repeat=k), near):
             x = xs[-1] if k else ()
             for a in reversed(xs[:-1]):

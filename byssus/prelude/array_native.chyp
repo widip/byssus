@@ -21,7 +21,7 @@
 # about that size takes it from there. And if `a + b` is the last to need a or b, the sums are
 # written over it (heap.array.store.over), and so is one other number (heap.array.put).
 # Python knows the names of the defs heap.array.at, .word, .store, .store.over, .store.parts, .fold.parts, .scan, .scan.over, .scan.fold,
-# .outer, .outer.fold, .matmul, .put, .row, .of, .keep and .drop, and nothing about what they do.
+# .outer, .outer.fold, .rows, .rows.fold, .matmul, .put, .row, .of, .keep and .drop, and nothing about what they do.
 import lib.array
 import lib.process
 
@@ -75,6 +75,11 @@ gen quote.heap.array.matmul.rows.end : 0 -> 1
 gen heap.array.matmul.all : 1 -> 1
 gen quote.heap.array.matmul.all.more : 0 -> 1
 gen quote.heap.array.matmul.all.end : 0 -> 1
+gen checked : 3 -> 1
+gen quote.heap.array.rows.flat : 0 -> 1
+gen quote.heap.array.rows.nested : 0 -> 1
+gen quote.heap.array.rows.itself : 0 -> 1
+gen quote.heap.array.rows.next : 0 -> 1
 gen heap.array.copy : 1 -> 1
 
 
@@ -235,6 +240,22 @@ def heap.array.outer.fold.more = unpair7 ; copy * id * copy * copy * copy * copy
 def heap.array.outer.fold.from = copy3 ; fst * snd * quote.heap.array.outer.fold.more * quote.heap.array.scan.fold.end * id ; id * fst * id * id * id ; lt * id * id * id ; branch
 # rows, program of the fold, start, program of the outer, program for one number of b, c
 def heap.array.outer.fold = sw[0, 1, 3, 4, 5, 2] ; n.0 * id * id * pair4 ; pair4 ; heap.array.outer.fold.from
+
+# ------------------------------------------------------------ rows of any lengths
+# array.fold.rows is a loop in a loop, and each row starts where the last one ended. So b is read from one place to the next.
+# (address . memory), number -> (address of the next place . memory)
+def heap.array.rows.next = unpair * id ; copy * id * id ; sw[0, 1, 3, 2] ; (id * n.8 ; heap.array.plus) * ((id * n.8 ; cons) * id * id ; cons * id ; poke) ; cons
+# how many sizes, (program . (start . size of b)), sizes, b, memory -> (address . memory)
+def heap.array.rows = copy * id * id * id * id ; sw[0, 5, 2, 1, 3, 4] ; (heap.array.reserve ; unpair ; copy * id) * id * id * id * id ; id * (cons ; quote.heap.array.rows.next * id) * id * id * id * id ; id * (array.rows ; snd) ; cons
+
+# array.fold of that, with the same program: one loop over all rows. On the way it may meet a number that does not fit where the sums of
+# the rows all do, as in 2^63 - 1, then the row (1 -1). So if it stops, the rows are done one by one, and what the program gives or
+# where it stops is what the two boxes say.
+# (so far . ((program . (start . size of b)) . (how many rows . (sizes . b))))
+def heap.array.rows.flat = unpair5 ; id * unpair3 * id * id * id ; id * id * del * id * id * id * id ; sw[1, 0, 3, 4, 2, 5] ; array.rows.flat
+def heap.array.rows.nested = fst ; unpair5 ; id * (copy ; fst * id) * id * id * id ; sw * id * id * id * id ; array.rows
+def heap.array.rows.itself = snd
+def heap.array.rows.fold = pair5 ; copy ; (unpair ; quote.heap.array.rows.flat * id * id ; checked ; unpair) * id ; id * sw ; id * quote.heap.array.rows.nested * quote.heap.array.rows.itself * cons ; branch
 
 # ------------------------------------------------------------ one other number
 # array.put gives a new array, and the old one stays. But if nothing else needs the old one, nobody can see the difference

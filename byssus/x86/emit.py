@@ -28,7 +28,7 @@ from .lines import FREE, KEEPS, REGISTER, SLOT, STACK, Line, name as register, s
 from .moves import WORD
 from .places import Bytes, firsts, known_apart
 from .plan import after_each, heights, in_turn
-from .registers import ARGUMENTS
+from .convention import ARGUMENTS
 from .users import how_often
 from .alike import left_over, weigh
 
@@ -67,8 +67,8 @@ class Picks:
             elif name.startswith('pick_') and left[0].startswith('x86.if_') and left[1:] == ['x86_not']:
                 self.unless[left[0][len('x86.if_'):]] = right[0][len('x86.if_'):]
             elif name.startswith('pick_') and all(b.startswith(('x86_', 'n.')) for b in left):
-                # in front of another box, these only say what size the number on the wire has
-                key = tuple(sorted([b for b in left if b not in ('x86_low64', 'x86_low32')] or left))
+                # in front of another box, these only say what size the number on the wire has, or that it is the carry flag
+                key = tuple(sorted([b for b in left if b not in ('x86_low64', 'x86_low32', 'x86_if_b', 'x86_bit')] or left))
                 self.of.setdefault(key, self.choice(rule.rhs, right))
         for c in self.of.values():
             used = {'x86.' + n for n in c.names} | ({'x86.if_' + c.flag} if c.flag else set())
@@ -736,8 +736,10 @@ class Emitter:
             part = {'b': 8, 'w': 16, 'l': 32}[size]
             says(lambda word, r, x: f'{name} {shown(x, part)}, {register(r, 32 if short else WORD)}')
             return 'part', args[:1], keeps(name)
-        if name == 'cqto':
-            says(lambda word, r, x: c.name if word == 'sign' else f'{c.names[1]} {register(x)}')
+        if c.names[-1][:-1] in ('idiv', 'div'):          # rdx is the upper half of what is divided: the sign of rax, or 0
+            last = c.names[-1]
+            before = c.name if len(c.names) > 1 else 'xorl %edx, %edx'
+            says(lambda word, r, x: before if word == 'sign' else f'{last} {register(x, 32 if last[-1] == "l" else WORD)}')
             return 'div', args, REGISTER[('rax', 'rdx')[c.answer]]
         if c.names[-1] == 'set':
             compared = self.compare(box, args[0], args[1])
@@ -891,6 +893,9 @@ LOW_BITS = {'x86_store8': 8, 'x86_store16': 16, 'x86_store32': 32}         # all
 LAST_32 = ('x86_low32', 'x86_zero32', 'x86_sar32', 'x86_shr32', 'x86_store32')          # look at 32 bits of their first input
 BY_BITS = ('x86_mul64', 'x86_and', 'x86_or', 'x86_xor')         # the last 32 bits come from those of the inputs, as in sums. Not x86_not: it is x == 0
 SIGNED_32 = ('x86_low8', 'x86_zero8', 'x86_low16', 'x86_zero16', 'x86_low32', 'x86_sar32', 'x86_shr32', 'x86_load32')       # x86_low32 changes nothing
+DIVISIONS_32 = ('x86_quot32', 'x86_rest32', 'x86_uquot32', 'x86_urest32')
+BOTH_32 = (*DIVISIONS_32, 'x86_equal32', 'x86_less32', 'x86_below32')                 # look at 32 bits of both inputs
+ZEROS_32 = ('x86_zero8', 'x86_zero16', 'x86_zero32', *DIVISIONS_32)       # the upper half is 0
 Sum = dict[str, int]                 # how often each value is in it. '' stands for 1
 
 
@@ -901,6 +906,7 @@ def naming(rules: Picks) -> Callable[[str, list[str]], str]:
     sums: dict[str, Sum] = {}                # what is added up in a value, however it is grouped
     last: dict[str, str] = {}                # a value that has the same last 32 bits, and is made without cutting
     short: set[str] = set()                  # what x86_low32 does not change
+    zeros: set[str] = set()                  # what x86_zero32 does not change
 
     def number(x: str) -> bool:
         return x.lstrip('-').isdigit()
@@ -931,8 +937,12 @@ def naming(rules: Picks) -> Callable[[str, list[str]], str]:
     def digest(box: str, args: list[str]) -> str:
         if box == 'x86_low32' and args[0] in short:
             return args[0]
+        if box == 'x86_zero32' and args[0] in zeros:
+            return args[0]
         if box in LAST_32:
             args = [last_32(args[0]), *args[1:]]
+        if box in BOTH_32:
+            args = [last_32(x) for x in args]
         if box in ('x86_low32', 'x86_zero32') and number(args[0]):
             return args[0] if box == 'x86_low32' else str(int(args[0]) % 2**32)
         small = box == 'x86_and' and any(number(x) and 0 <= int(x) < 2**31 for x in args)
@@ -947,6 +957,8 @@ def naming(rules: Picks) -> Callable[[str, list[str]], str]:
             last[out] = digest(box, cut)
         if box in SIGNED_32:
             short.add(out)
+        if box in ZEROS_32:
+            zeros.add(out)
         return out
 
     def whole(box: str, args: list[str]) -> str:

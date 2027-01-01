@@ -3,7 +3,7 @@ import lib.x86.flags.tests
 gen n.32 : 0 -> 1
 gen n.4294967295 : 0 -> 1
 
-# --- taking a lane out of two that were just joined
+# --- taking a lane out of two that were just joined. Where they are used twice, copy_join in registers/width.chyp makes two of them
 rewrite upper_join : x86_wide32 ; x86_upper32
   = (x86_wide32 ; x86_low64) * n.32 ; shr by x86_upper32_def
   = (((id * n.32 ; shl) * (id * n.4294967296 ; mod) ; add) ; x86_low64) * n.32 ; shr by x86_wide32_def
@@ -103,8 +103,12 @@ rewrite zero_join : x86_wide32 ; x86_zero32
   = del * id ; id * (n.1 * n.32 ; shl) ; mod by plain_of_cut
   = del * id ; id * n.4294967296 ; mod by fact.shl_1_32
   = del * x86_zero32 by -x86_zero32_def
-rewrite copy_join : x86_wide32 ; copy
-  = copy * copy ; id * sw * id ; x86_wide32 * x86_wide32 by dup_x86_wide32
+rewrite join_low64_r : id * x86_low64 ; x86_wide32
+  = id * n.32 * n.4294967296 * x86_low64 ; id * id * sw ; shl * mod ; add by x86_wide32_def
+  = id * n.32 * x86_low64 ; shl * x86_zero32 ; add by -x86_zero32_def
+  = id * n.32 * x86_zero32 ; shl * id ; add by zero32_low64
+  = id * n.32 * n.4294967296 * id ; id * id * sw ; shl * mod ; add by x86_zero32_def
+  = x86_wide32 by -x86_wide32_def
 rewrite join_low_r : id * x86_low32 ; x86_wide32
   = id * n.32 * n.4294967296 * x86_low32 ; id * id * sw ; shl * mod ; add by x86_wide32_def
   = id * n.32 * x86_low32 ; shl * x86_zero32 ; add by -x86_zero32_def

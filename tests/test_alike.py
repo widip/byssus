@@ -65,6 +65,7 @@ def test_rules_that_only_a_program_and_a_list_break(tmp_path, monkeypatch, rule)
     assert try_rule(prog, rt, prog.state.rules['right'])[0] == 'held'
     monkeypatch.setattr(check, 'lists', lambda *_: iter(()))
     monkeypatch.setattr(check, 'sized', lambda *_: iter(()))
+    monkeypatch.setattr(check, 'grown', lambda *_: iter(()))
     assert try_rule(prog, rt, prog.state.rules['wrong'])[0] == 'held'
 
 
@@ -73,4 +74,5 @@ def test_rules_that_only_a_longer_list_or_a_tree_breaks(tmp_path, monkeypatch, r
     prog = loaded(tmp_path, {'wrong': rule}, 'import lib.list\ngen n.6 : 0 -> 1\ngen n.30 : 0 -> 1\n\n')
     assert try_rule(prog, Runtime(prog), prog.state.rules['wrong'])[0] == 'false'
     monkeypatch.setattr(check, 'sized', lambda *_: iter(()))
+    monkeypatch.setattr(check, 'grown', lambda *_: iter(()))
     assert try_rule(prog, Runtime(prog), prog.state.rules['wrong'])[0] == 'held'

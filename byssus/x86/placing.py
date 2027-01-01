@@ -570,7 +570,7 @@ def first_of(l, n):
 
 # a call. What is needed after it is on the stack in the meantime. checked is 1 if it says first whether it stopped
 def calls(i, p, outs, later, s, d):
-    checked = p[1]
+    checked = p[1][1]
     keep = 0
     r = 1
     while r < 16:
@@ -579,7 +579,7 @@ def calls(i, p, outs, later, s, d):
             keep = (v, keep)
             s = line(3, 0 - 1, 'push', r, s)
         r = r + 1
-    s = line(3, 0 - 1, 'ins', (i, 0), moves((5, (4, (3, (2, (6, (7, (8, (9, 0)))))))), is_at(p[0], s), s))
+    s = line(3, 0 - 1, 'ins', (i, 0), moves(p[1][0], is_at(p[0], s), s))
     given = outs[1] if checked else outs
     regs = (1, (2, (4, (5, (6, (7, 0))))))
     busy = (3, first_of(regs, size(given)))
@@ -639,14 +639,13 @@ def handed(i, kind, p, outs, now, later, s, d):
     if kind == 'divides':
         return results(outs, (1, (3, 0)), divides(i, p, now, later, s, d))
     if kind == 'sys':
-        regs = (1, (5, (4, (3, (8, (6, (7, 0)))))))
         n = size(p[0])
-        return results(outs, (1, 0), fixed(i, p, regs, (2, (9, first_of(regs, n if 4 < n else 4))), now, later, s, d))
+        return results(outs, (1, 0), fixed(i, p, p[1], (2, (9, first_of(p[1], n if 4 < n else 4))), now, later, s, d))
     if kind == 'lib':
-        return results(outs, (1, 0), fixed(i, p, (5, (4, (3, (2, (6, (7, 0)))))), (1, (2, (3, (4, (5, (6, (7, (8, (9, 0))))))))), now, later, s, d))
+        return results(outs, (1, 0), fixed(i, p, p[1], (1, (2, (3, (4, (5, (6, (7, (8, (9, 0))))))))), now, later, s, d))
     if kind == 'dev':
         return results(outs, (1, 0), fixed(i, p, p[1], p[1], now, later, s, d))
-    return fixed(i, p, (5, (4, (3, (2, (6, (7, (8, (9, 0)))))))), p[1], now, later, s, d)
+    return fixed(i, p, p[1][0], p[1][1], now, later, s, d)
 
 
 # two numbers that have to be equal: the answer is either of them

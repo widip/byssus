@@ -1,0 +1,415 @@
+# What is proved about the flags of machine/flags.chyp, for words of any size n: what each condition says after each kind of instruction. A layer for one
+# processor puts its sizes in: x86/flags/derived/laws.chyp does for x86-64.
+#
+# The arithmetic under it is in machine/derived/numbers/flags.chyp.
+import lib.category.products.copies
+import lib.machine.flags
+import lib.machine.cuts
+import lib.machine.derived.numbers.flags
+import lib.category.products.pair
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+gen n.2 : 0 -> 1
+gen n.32768 : 0 -> 1
+
+def some.size = id * n.32768 ; mod                                              # a size that a word can have: any number is made one, and those are left as they are
+
+let signed.two = copy * id * id ; id * sw * id ; wrap * wrap                      # n, a, b -> both cut to n bits, with a sign
+let plain.two = copy * id * id ; id * sw * id ; word.unsigned * word.unsigned     # without one
+
+# ------------------------------------------------------------ each condition, of any two exact answers
+# --- the copies of a value in another order
+rewrite after.turn_0_3_1_4_6_2_5_7 :
+  copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * id * id * copy ; id * id * id * id * id * id * copy
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * id * id * copy ; id * id * id * id * sw * id ; id * id * id * id * id * id * copy by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * sw * id ; id * id * id * id * id * copy ; id * id * id * id * id * id * copy ; id * id * id * id * sw * id * id by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * sw * id ; id * id * id * id * id * copy ; id * id * id * id * id * id * copy ; id * id * id * id * sw[2, 0, 1] * id by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * sw * id ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * sw * id ; id * id * id * id * id * copy ; id * id * id * id * id * id * copy ; id * id * id * id * sw[2, 0, 1] * id by -copy_swap
+  = copy ; id * copy ; id * id * copy ; id * id * id * copy ; id * id * id * id * copy ; id * id * id * id * id * copy ; id * id * id * id * id * id * copy ; sw[0, 3, 1, 4, 6, 2, 5, 7] by -copy_swap
+
+rewrite word.cut : word.flags ; id * del
+  = id * id * del ; wrap by simp(+nodefs, word.flags_def, word.flags.apart_def, flag.over_def, flag.carry_def, flag.zero.minus_def, word.unsigned_def, flag.changed_def, del_cons, del_eq, del_lt, del_mod, del_n0, del_n1, drop_shl, drop_wrap, copy_del_l, copy_del_r, copy_assoc)
+rewrite word.zero : word.flags ; del * ask.zero
+  = id * id * del ; wrap ; flag.no by simp(+nodefs, word.flags_def, word.flags.apart_def, flag.over_def, flag.carry_def, flag.zero.minus_def, word.unsigned_def, flag.changed_def, ask.zero_def, fst_cons, snd_cons, del_cons, del_eq, del_lt, del_mod, del_n0, del_n1, drop_shl, drop_wrap, dup_wrap, copy_del_l, copy_del_r, copy_assoc)
+rewrite word.minus : word.flags ; del * ask.minus
+  = id * id * del ; wrap * n.0 ; lt by simp(+nodefs, word.flags_def, word.flags.apart_def, flag.over_def, flag.carry_def, flag.zero.minus_def, word.unsigned_def, flag.changed_def, ask.minus_def, fst_cons, snd_cons, del_cons, del_eq, del_lt, del_mod, del_n0, del_n1, drop_shl, drop_wrap, dup_wrap, copy_del_l, copy_del_r, copy_assoc)
+rewrite word.over : word.flags ; del * ask.over
+  = id * id * del ; id * copy ; wrap * id ; flag.changed by simp(+nodefs, word.flags_def, word.flags.apart_def, flag.over_def, flag.carry_def, flag.zero.minus_def, word.unsigned_def, flag.changed_def, ask.over_def, fst_cons, snd_cons, del_cons, del_eq, del_lt, del_mod, del_n0, del_n1, drop_shl, drop_wrap, dup_wrap, copy_del_l, copy_del_r, copy_assoc)
+rewrite word.less : word.flags ; del * ask.less                                # the sign, changed by an overflow
+  = copy * (copy ; id * copy) * del ; sw[0, 2, 1, 3, 4] ; (wrap * n.0 ; lt) * (wrap * id ; flag.changed) ; flag.changed by simp(+nodefs, +nobound, word.flags_def, word.flags.apart_def, flag.over_def, flag.carry_def, flag.zero.minus_def, word.unsigned_def, flag.changed_def, ask.less_def, ask.minus_def, ask.over_def, fst_cons, snd_cons, copy_cons, del_cons, del_lt, copy_assoc, copy_del_l, copy_del_r, copy_mod, copy_add, copy_sub, copy_eq, copy_n0, copy_n1, copy_n2, copy_n32768, dup_shl, dup_wrap, del_mod, del_add, del_sub, del_eq, del_n0, del_n1, del_n2, del_n32768, drop_shl, drop_wrap)
+rewrite word.carry : word.flags ; del * ask.carry
+  = id * del * id ; id * copy ; word.unsigned * id ; flag.changed by simp(+nodefs, word.flags_def, word.flags.apart_def, flag.over_def, flag.carry_def, flag.zero.minus_def, flag.changed_def, ask.carry_def, fst_cons, snd_cons, del_cons, del_eq, del_lt, del_mod, del_n0, del_n1, drop_shl, drop_wrap, dup_wrap, copy_del_l, copy_del_r, copy_assoc)
+
+# ------------------------------------------------------------ what the flags of a sum and of a difference are, from the laws of numbers
+# --- after a difference the sign is wrong exactly when it overflowed, and there is a carry exactly when it is below 0
+rewrite sub.is_less :
+  some.size * id * id ; sub.flags ; del * ask.less
+  = some.size * id * id ; word.exact.sub ; word.flags ; del * ask.less by simp(+nodefs, sub.flags_def)
+  = n.0 * some.size * id * id ; id * word.exact.sub ; id * sw[2, 0, 1] ; id * del * copy * copy ; id * id * sw * id ; id * wrap * id * copy ; sw * id * id * id ; lt * wrap * id ; id * flag.changed ; flag.changed by word.less
+  = n.32768 * copy * id * id ; sw * id * id * id ; mod * n.32768 * copy * id * id ; id * sw * id * id * id ; id * mod * n.32768 * copy * id * id ; id * id * sw * id * id * id ; id * id * mod * n.32768 * copy * copy * id ; id * id * sw[2, 1, 0] * sw * id * id ; id * id * mod * wrap * n.32768 * copy * copy * id ; id * id * sw * sw[3, 1, 0, 2] * id * id ; id * id * id * wrap * mod * n.32768 * copy * id * id ; id * id * id * id * sw[2, 1, 0] * sw * id ; id * id * id * id * mod * wrap * n.32768 * n.32768 * copy * copy ; id * id * id * id * sw * sw[4, 2, 0, 3, 1] * id ; id * id * id * id * id * wrap * mod * mod * copy ; id * id * sw * sw * id * sw * id ; id * id * id * sub * id * wrap * wrap ; sw * sw * sw * id ; id * n.0 * wrap * sub * sub ; sw[2, 1, 0] * id * id ; lt * wrap * id ; id * n.0 * eq ; id * sw ; id * eq ; n.0 * eq ; sw ; eq by simp(+nodefs, word.unsigned_def, flag.changed_def, some.size_def, word.exact.sub_def, copy_assoc, copy_del_l, copy_del_r, copy_mod, copy_sub, copy_n32768, dup_wrap, del_mod, del_sub, del_n1, del_n32768, drop_shl)
+  = copy * copy * copy ; id * copy * id * copy * id * copy ; id * id * copy * id * id * id * id * id * id ; id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * copy * id * id * id * id * id * id ; id * id * id * id * id * id * copy * id * id * id * id * id * id ; sw[0, 1, 8, 2, 11, 3, 4, 9, 5, 12, 6, 10, 7, 13] ; ((((id * n.32768 ; mod) * (((id * n.32768 ; mod) * id ; wrap) * ((id * n.32768 ; mod) * id ; wrap) ; sub) ; wrap) * n.0 ; lt) * ((((id * n.32768 ; mod) * (((id * n.32768 ; mod) * id ; wrap) * ((id * n.32768 ; mod) * id ; wrap) ; sub) ; wrap) * (((id * n.32768 ; mod) * id ; wrap) * ((id * n.32768 ; mod) * id ; wrap) ; sub) ; eq) * n.0 ; eq) ; eq) * n.0 ; eq by after.turn_0_3_1_4_6_2_5_7
+  = n.32768 * copy * id * n.32768 * id ; sw * sw * id * id ; mod * id * mod * id ; wrap * wrap ; lt by flags.less_word
+  = some.size * id * id ; signed.two ; lt by simp(+nodefs, some.size_def, copy_mod, copy_n32768)
+rewrite sub.is_below :
+  some.size * id * id ; sub.flags ; del * ask.carry
+  = some.size * id * id ; word.exact.sub ; word.flags ; del * ask.carry by simp(+nodefs, sub.flags_def)
+  = some.size * id * id ; word.exact.sub ; id * del * copy ; word.unsigned * id ; flag.changed by word.carry
+  = n.1 * n.1 * n.1 * n.1 * n.32768 * n.32768 * n.1 * n.32768 * copy * n.32768 * n.32768 * n.0 * copy * copy ; id * id * id * id * id * sw[3, 0, 1, 2] * sw[1, 2, 0] * sw * sw * id ; id * id * id * id * id * mod * id * id * id * id * copy * id * id * id * id * id ; sw * id * id * sw * sw[4, 1, 0, 6, 3, 2, 5] * id * id * id * id ; id * id * id * shl * id * mod * id * id * id * id * copy * id * id * id * id ; id * sw[2, 0, 4, 1, 3] * sw * sw[2, 0, 3, 1] * sw[1, 2, 0] * id ; id * id * shl * id * id * id * id * mod * copy * id * id * id * id * id ; sw * sw[3, 0, 6, 2, 1, 5, 4] * sw[2, 3, 0, 1] * id * id ; id * id * mod * mod * shl * id * id * id * mod * id * id ; id * sw * id * sw[2, 3, 0, 1] * id * sw ; id * id * shl * id * mod * shl * id * id ; id * id * sw * id * sw * id ; id * id * mod * id * mod * id ; id * sub * sub * id ; sw * id * id ; mod * id * id ; eq * id ; eq by simp(+nodefs, word.unsigned_def, flag.changed_def, some.size_def, word.exact.sub_def, copy_assoc, copy_del_l, copy_mod, copy_sub, copy_n1, copy_n32768, dup_shl, del_mod, del_sub, del_n32768, drop_wrap)
+  = n.1 * n.1 * n.1 * n.32768 * n.32768 * n.1 * n.1 * n.0 * copy * n.32768 * n.32768 * n.32768 * copy * copy ; id * id * id * id * sw[4, 0, 1, 2, 3] * sw[4, 1, 2, 0, 3] * sw * id ; id * id * id * id * mod * id * id * id * id * id * id * copy * id * id * id * id ; sw * sw[2, 0, 1] * sw[3, 2, 1, 0] * sw[2, 4, 0, 3, 1] * id * id * id ; id * shl * id * id * id * id * id * id * mod * id * copy * id * id * id * id ; id * sw[3, 0, 2, 1] * id * id * sw * sw * id * sw * id * id ; id * mod * id * id * id * shl * id * mod * copy * id * id * id * id ; id * id * sw[6, 0, 2, 3, 1, 5, 8, 4, 10, 7, 9] * id ; id * id * mod * id * id * shl * id * id * id * mod * id ; sw * id * id * sw[2, 0, 4, 1, 3] * id * id ; id * shl * id * id * id * mod * shl * id ; id * sw[2, 0, 1] * id * id * sw ; id * mod * id * id * id * mod ; id * id * sw * id * id ; sub * id * id * sub ; id * id * sw ; mod * id * id ; eq * id ; eq by copy_swap
+  = n.1 * n.1 * n.1 * n.32768 * n.1 * n.32768 * n.1 * copy * n.32768 * n.32768 * n.32768 * n.0 * copy * copy ; id * id * id * id * id * sw[2, 0, 1] * sw[5, 0, 1, 2, 3, 4] * sw * id ; id * id * id * id * id * mod * id * id * copy * id * id * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * sw * sw * sw[2, 1, 0] * sw * id * id ; id * id * shl * id * id * id * id * copy * mod * id * id * id * id * id * id ; id * id * sw[3, 0, 5, 1, 2, 4] * sw[1, 4, 2, 0, 3] * sw * id ; id * id * mod * mod * id * shl * id * id * copy * id * id * id * id ; sw[2, 0, 3, 1] * sw[1, 2, 0] * sw * sw[2, 0, 1] * id * id ; id * shl * id * id * id * id * mod * id * mod * id * id ; id * sw[3, 0, 2, 1] * sw[1, 2, 0] * id * id * id ; id * mod * id * shl * id * shl * id * id ; id * id * id * sw * sw[2, 0, 1] ; sub * id * mod * mod * id ; mod * sub * id ; eq * id ; eq by copy_swap
+  = copy * copy * copy ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * copy * id * id * id * id ; sw[5, 0, 7, 1, 2, 6, 3, 8, 4] ; ((((id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) ; sub) * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * ((id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) ; sub) ; eq) * n.0 ; eq by copy_swap
+  = n.1 * n.32768 * copy * n.1 * id * n.32768 * id ; id * sw * sw[2, 1, 4, 0, 3] ; id * mod * id * id * id * mod ; id * id * id * sw * id ; shl * id * id * shl ; sw * id * id ; mod * mod ; lt by flags.below
+  = some.size * id * id ; plain.two ; lt by simp(+nodefs, word.unsigned_def, some.size_def, copy_mod, copy_n32768)
+# --- after a sum the carry is the bit after the last one
+rewrite add.is_carry :
+  some.size * id * id ; add.flags ; del * ask.carry
+  = some.size * id * id ; word.exact.add ; word.flags ; del * ask.carry by simp(+nodefs, add.flags_def)
+  = some.size * id * id ; word.exact.add ; id * del * copy ; word.unsigned * id ; flag.changed by word.carry
+  = n.1 * n.1 * n.1 * n.1 * n.32768 * n.32768 * n.1 * n.32768 * copy * n.32768 * n.32768 * n.0 * copy * copy ; id * id * id * id * id * sw[3, 0, 1, 2] * sw[1, 2, 0] * sw * sw * id ; id * id * id * id * id * mod * id * id * id * id * copy * id * id * id * id * id ; sw * id * id * sw * sw[4, 1, 0, 6, 3, 2, 5] * id * id * id * id ; id * id * id * shl * id * mod * id * id * id * id * copy * id * id * id * id ; id * sw[2, 0, 4, 1, 3] * sw * sw[2, 0, 3, 1] * sw[1, 2, 0] * id ; id * id * shl * id * id * id * id * mod * copy * id * id * id * id * id ; sw * sw[3, 0, 6, 2, 1, 5, 4] * sw[2, 3, 0, 1] * id * id ; id * id * mod * mod * shl * id * id * id * mod * id * id ; id * sw * id * sw[2, 3, 0, 1] * id * sw ; id * id * shl * id * mod * shl * id * id ; id * id * sw * id * sw * id ; id * id * mod * id * mod * id ; id * add * add * id ; sw * id * id ; mod * id * id ; eq * id ; eq by simp(+nodefs, word.unsigned_def, flag.changed_def, some.size_def, word.exact.add_def, copy_assoc, copy_del_l, copy_mod, copy_add, copy_n1, copy_n32768, dup_shl, del_mod, del_add, del_n32768, drop_wrap)
+  = n.1 * n.1 * n.1 * n.32768 * n.32768 * n.1 * n.1 * n.0 * copy * n.32768 * n.32768 * n.32768 * copy * copy ; id * id * id * id * sw[4, 0, 1, 2, 3] * sw[4, 1, 2, 0, 3] * sw * id ; id * id * id * id * mod * id * id * id * id * id * id * copy * id * id * id * id ; sw * sw[2, 0, 1] * sw[3, 2, 1, 0] * sw[2, 4, 0, 3, 1] * id * id * id ; id * shl * id * id * id * id * id * id * mod * id * copy * id * id * id * id ; id * sw[3, 0, 2, 1] * id * id * sw * sw * id * sw * id * id ; id * mod * id * id * id * shl * id * mod * copy * id * id * id * id ; id * id * sw[6, 0, 2, 3, 1, 5, 8, 4, 10, 7, 9] * id ; id * id * mod * id * id * shl * id * id * id * mod * id ; sw * id * id * sw[2, 0, 4, 1, 3] * id * id ; id * shl * id * id * id * mod * shl * id ; id * sw[2, 0, 1] * id * id * sw ; id * mod * id * id * id * mod ; id * id * sw * id * id ; add * id * id * add ; id * id * sw ; mod * id * id ; eq * id ; eq by copy_swap
+  = n.1 * n.1 * n.1 * n.32768 * n.1 * n.32768 * n.1 * copy * n.32768 * n.32768 * n.32768 * n.0 * copy * copy ; id * id * id * id * id * sw[2, 0, 1] * sw[5, 0, 1, 2, 3, 4] * sw * id ; id * id * id * id * id * mod * id * id * copy * id * id * id * id * id * id * id ; id * id * id * sw[2, 0, 1] * sw * sw * sw[2, 1, 0] * sw * id * id ; id * id * shl * id * id * id * id * copy * mod * id * id * id * id * id * id ; id * id * sw[3, 0, 5, 1, 2, 4] * sw[1, 4, 2, 0, 3] * sw * id ; id * id * mod * mod * id * shl * id * id * copy * id * id * id * id ; sw[2, 0, 3, 1] * sw[1, 2, 0] * sw * sw[2, 0, 1] * id * id ; id * shl * id * id * id * id * mod * id * mod * id * id ; id * sw[3, 0, 2, 1] * sw[1, 2, 0] * id * id * id ; id * mod * id * shl * id * shl * id * id ; id * id * id * sw * sw[2, 0, 1] ; add * id * mod * mod * id ; mod * add * id ; eq * id ; eq by copy_swap
+  = copy * copy * copy ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; id * id * id * copy * id * id * id * id ; sw[5, 0, 7, 1, 2, 6, 3, 8, 4] ; ((((id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) ; add) * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * ((id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) ; add) ; eq) * n.0 ; eq by copy_swap
+  = n.1 * n.32768 * copy * n.1 * n.32768 * id * n.32768 * id ; id * sw * sw * sw * id * id ; id * mod * id * copy * id * id * id * id ; id * id * sw[3, 0, 1, 4, 2] * id * id ; shl * id * id * mod * mod * id ; sw * id * id * sw ; mod * shl * id * id ; id * sw * id ; id * mod * id ; add * id ; shr by flags.over
+  = n.1 * n.1 * n.32768 * copy * n.32768 * id * n.32768 * id ; id * id * sw * sw[2, 1, 3, 0] * id ; id * id * mod * id * id * id * copy * id ; id * sw * id * sw[3, 0, 2, 1] * id ; shl * id * id * mod * mod * id ; sw[2, 0, 1] * id * sw ; mod * shl * id * id ; id * sw * id ; id * mod * id ; add * id ; shr by copy_comm
+  = n.1 * n.1 * n.32768 * copy * id * n.32768 * n.32768 * id ; id * id * sw[2, 0, 3, 1] * id * id * id ; id * id * copy * id * id * mod * id * id ; id * sw[1, 3, 0, 4, 2] * sw * id ; id * mod * id * id * mod * id * id ; id * id * sw * id * sw ; shl * id * shl * id * id ; sw * sw * id ; mod * mod * id ; add * id ; shr by -copy_swap
+  = some.size * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr by simp(+nodefs, word.unsigned_def, some.size_def, copy_mod, copy_n32768)
+rewrite adc.is_carry :
+  some.size * id * id * (id * n.2 ; mod) ; adc.flags ; del * ask.carry
+  = some.size * id * id * (id * n.2 ; mod) ; word.exact.adc ; word.flags ; del * ask.carry by simp(+nodefs, adc.flags_def)
+  = some.size * id * id * n.2 * id ; id * id * id * sw ; id * id * id * mod ; word.exact.adc ; id * del * copy ; word.unsigned * id ; flag.changed by word.carry
+  = n.32768 * copy * id * id * n.2 * n.2 * copy ; sw * id * id * id * sw[2, 0, 3, 1] ; n.1 * mod * n.32768 * copy * id * id * mod * mod ; id * id * sw * id * id * id * id * id ; shl * n.1 * mod * n.32768 * copy * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * shl * n.1 * mod * n.32768 * n.32768 * copy * copy * id * id * id ; id * sw[1, 2, 7, 0, 5, 3, 6, 4] * id * id * id * id ; id * shl * mod * n.1 * mod * n.1 * mod * id * id * id * id ; id * sw[1, 2, 3, 6, 0, 4, 5] * id * id * id ; id * id * shl * mod * shl * copy * id * id ; id * id * sw[1, 3, 0, 4, 2] * id * id ; id * id * id * mod * mod * id * id ; id * id * sw * id * id * id ; id * add * add * id * id ; id * id * sw * id ; id * add * add ; sw * id ; mod * id ; n.0 * eq ; sw ; eq by simp(+nodefs, word.unsigned_def, flag.changed_def, some.size_def, word.exact.adc_def, copy_assoc, copy_del_l, copy_mod, copy_add, copy_n1, copy_n2, copy_n32768, dup_shl, del_mod, del_add, del_n2, del_n32768, drop_wrap)
+  = n.32768 * copy * id * id * n.2 * n.2 * copy ; sw * id * id * id * sw[2, 0, 3, 1] ; n.1 * mod * n.32768 * copy * id * id * mod * mod ; id * id * sw * id * id * id * id * id ; shl * n.1 * mod * n.32768 * copy * copy * id * id * id ; sw[1, 2, 6, 0, 4, 3, 5] * id * id * id * id ; shl * mod * n.1 * mod * n.32768 * n.32768 * copy * id * id * id * id ; id * id * id * id * sw[2, 0, 3, 1] * id * id * id * id ; id * id * shl * n.1 * mod * n.1 * mod * id * id * id * id ; id * id * sw[1, 2, 5, 0, 3, 4] * id * id * id ; id * id * shl * mod * shl * copy * id * id ; id * id * sw[1, 3, 0, 4, 2] * id * id ; id * id * id * mod * mod * id * id ; id * id * sw * id * id * id ; id * add * add * id * id ; id * id * sw * id ; id * add * add ; sw * id ; mod * id ; n.0 * eq ; sw ; eq by copy_swap
+  = n.32768 * copy * id * id * n.2 * n.2 * copy ; sw * id * id * id * sw[2, 0, 3, 1] ; n.1 * mod * n.32768 * copy * id * id * mod * mod ; id * id * sw * id * id * id * id * id ; shl * n.1 * mod * n.32768 * copy * copy * id * id * id ; sw[1, 2, 6, 0, 4, 3, 5] * id * id * id * id ; shl * mod * n.1 * mod * n.32768 * n.32768 * copy * id * id * id * id ; id * id * id * id * sw[3, 0, 2, 1] * id * id * id * id ; id * id * shl * n.1 * mod * n.1 * mod * id * copy * id * id ; id * id * sw[1, 2, 6, 0, 3, 4, 5] * id * id * id ; id * id * shl * mod * shl * id * id * id * id ; id * id * sw[1, 4, 0, 3, 2] * id * id ; id * add * mod * mod * id * id ; id * id * sw[2, 1, 0] * id ; id * add * add * id ; sw * id * id ; mod * add ; n.0 * eq ; sw ; eq by copy_swap
+  = copy * copy * copy * copy ; id * copy * id * id * id * id * id * id ; id * id * copy * id * id * id * id * id * id ; id * id * id * copy * id * id * id * id * id * id ; sw[5, 0, 7, 1, 9, 2, 6, 3, 8, 4, 10] ; (((((id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) ; add) * (id * n.2 ; mod) ; add) * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (((id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) ; add) * (id * n.2 ; mod) ; add) ; eq) * n.0 ; eq by copy_swap
+  = n.1 * n.32768 * copy * n.1 * n.32768 * id * n.32768 * n.2 * id * id ; id * sw * sw * sw * id * sw[1, 2, 0] ; id * mod * id * copy * id * id * id * id * mod ; id * id * sw[3, 0, 1, 4, 2] * id * id * id ; shl * id * id * mod * mod * id * id ; sw * id * id * sw * id ; mod * shl * id * id * id ; id * sw * id * id ; id * mod * id * id ; id * id * sw ; add * id * id ; add * id ; shr by flags.over_c
+  = id * id * sw ; n.1 * n.32768 * n.1 * copy * id * n.2 * n.32768 * n.32768 * id * id ; id * sw[2, 0, 1] * sw[1, 5, 2, 3, 0, 4] * id ; id * mod * id * id * mod * id * copy * id * id ; id * id * sw * id * sw[2, 0, 1] * id * id ; shl * id * id * id * mod * mod * id ; sw * sw * id * sw ; mod * id * shl * id * id ; id * id * sw * id ; id * id * mod * id ; id * sw * id ; add * id * id ; add * id ; shr by copy_comm
+  = id * id * sw ; n.1 * n.1 * n.32768 * copy * id * n.32768 * n.32768 * n.2 * id * id ; id * id * id * sw[1, 2, 0] * id * id * sw * id ; id * id * id * copy * id * mod * id * mod * id ; id * sw[2, 1, 0] * sw * sw * id * id ; id * mod * id * id * mod * id * id * id ; id * id * sw * id * sw[2, 1, 0] ; shl * id * shl * id * id * id ; sw * sw * id * id ; mod * mod * id * id ; add * id * id ; add * id ; shr by -copy_swap
+  = some.size * id * id * (id * n.2 ; mod) ; copy * id * id * id ; id * (plain.two * id ; add * id ; add) ; sw ; shr by simp(+nodefs, word.unsigned_def, some.size_def, copy_mod, copy_n32768)
+rewrite sbb.is_below :
+  some.size * id * id * (id * n.2 ; mod) ; sbb.flags ; del * ask.carry
+  = some.size * id * id * (id * n.2 ; mod) ; word.exact.sbb ; word.flags ; del * ask.carry by simp(+nodefs, sbb.flags_def)
+  = some.size * id * id * n.2 * id ; id * id * id * sw ; id * id * id * mod ; word.exact.sbb ; id * del * copy ; word.unsigned * id ; flag.changed by word.carry
+  = n.32768 * copy * id * id * n.2 * n.2 * copy ; sw * id * id * id * sw[2, 0, 3, 1] ; n.1 * mod * n.32768 * copy * id * id * mod * mod ; id * id * sw * id * id * id * id * id ; shl * n.1 * mod * n.32768 * copy * id * id * id * id ; id * id * id * sw * id * id * id * id * id ; id * shl * n.1 * mod * n.32768 * n.32768 * copy * copy * id * id * id ; id * sw[1, 2, 7, 0, 5, 3, 6, 4] * id * id * id * id ; id * shl * mod * n.1 * mod * n.1 * mod * id * id * id * id ; id * sw[1, 2, 3, 6, 0, 4, 5] * id * id * id ; id * id * shl * mod * shl * copy * id * id ; id * id * sw[1, 3, 0, 4, 2] * id * id ; id * id * id * mod * mod * id * id ; id * id * sw * id * id * id ; id * sub * sub * id * id ; id * id * sw * id ; id * sub * sub ; sw * id ; mod * id ; n.0 * eq ; sw ; eq by simp(+nodefs, word.unsigned_def, flag.changed_def, some.size_def, word.exact.sbb_def, copy_assoc, copy_del_l, copy_mod, copy_sub, copy_n1, copy_n2, copy_n32768, dup_shl, del_mod, del_sub, del_n2, del_n32768, drop_wrap)
+  = n.32768 * copy * id * id * n.2 * n.2 * copy ; sw * id * id * id * sw[2, 0, 3, 1] ; n.1 * mod * n.32768 * copy * id * id * mod * mod ; id * id * sw * id * id * id * id * id ; shl * n.1 * mod * n.32768 * copy * copy * id * id * id ; sw[1, 2, 6, 0, 4, 3, 5] * id * id * id * id ; shl * mod * n.1 * mod * n.32768 * n.32768 * copy * id * id * id * id ; id * id * id * id * sw[2, 0, 3, 1] * id * id * id * id ; id * id * shl * n.1 * mod * n.1 * mod * id * id * id * id ; id * id * sw[1, 2, 5, 0, 3, 4] * id * id * id ; id * id * shl * mod * shl * copy * id * id ; id * id * sw[1, 3, 0, 4, 2] * id * id ; id * id * id * mod * mod * id * id ; id * id * sw * id * id * id ; id * sub * sub * id * id ; id * id * sw * id ; id * sub * sub ; sw * id ; mod * id ; n.0 * eq ; sw ; eq by copy_swap
+  = n.32768 * copy * id * id * n.2 * n.2 * copy ; sw * id * id * id * sw[2, 0, 3, 1] ; n.1 * mod * n.32768 * copy * id * id * mod * mod ; id * id * sw * id * id * id * id * id ; shl * n.1 * mod * n.32768 * copy * copy * id * id * id ; sw[1, 2, 6, 0, 4, 3, 5] * id * id * id * id ; shl * mod * n.1 * mod * n.32768 * n.32768 * copy * id * id * id * id ; id * id * id * id * sw[3, 0, 2, 1] * id * id * id * id ; id * id * shl * n.1 * mod * n.1 * mod * id * copy * id * id ; id * id * sw[1, 2, 6, 0, 3, 4, 5] * id * id * id ; id * id * shl * mod * shl * id * id * id * id ; id * id * sw[1, 4, 0, 3, 2] * id * id ; id * sub * mod * mod * id * id ; id * id * sw[2, 1, 0] * id ; id * sub * sub * id ; sw * id * id ; mod * sub ; n.0 * eq ; sw ; eq by copy_swap
+  = copy * copy * copy * copy ; id * copy * id * id * id * id * id * id ; id * id * copy * id * id * id * id * id * id ; id * id * id * copy * id * id * id * id * id * id ; sw[5, 0, 7, 1, 9, 2, 6, 3, 8, 4, 10] ; (((((id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) ; sub) * (id * n.2 ; mod) ; sub) * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (((id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) ; sub) * (id * n.2 ; mod) ; sub) ; eq) * n.0 ; eq by copy_swap
+  = n.1 * n.32768 * copy * n.1 * id * n.32768 * n.2 * id * id ; id * sw * sw[1, 2, 0] * id * sw[1, 2, 0] ; id * mod * id * id * mod * id * mod ; id * id * sw * id * id * id ; shl * id * shl * id * id ; sw * sw * id ; mod * mod * id ; id * add ; lt by flags.below_c
+  = some.size * id * id * (id * n.2 ; mod) ; plain.two * id ; id * add ; lt by simp(+nodefs, word.unsigned_def, some.size_def, copy_mod, copy_n32768)
+# --- that bit is 0 or 1
+rewrite add.carry_bit :
+  some.size * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr * n.2 ; mod
+  = n.2 * n.1 * n.1 * n.32768 * copy * id * n.32768 * n.32768 * id ; id * id * id * id * sw[1, 2, 0] * id * id * id ; id * id * id * id * copy * id * mod * id * id ; sw * sw[2, 1, 0] * sw * sw * id ; id * id * mod * id * id * mod * id * id ; id * sw[1, 3, 0, 2] * id * sw ; shl * id * id * shl * id * id ; sw * sw[2, 1, 0] * id ; mod * mod * id * id ; id * id * sw ; add * id * id ; shr * id ; mod by simp(+nodefs, word.unsigned_def, some.size_def, copy_mod, copy_n32768)
+  = n.1 * n.1 * n.32768 * n.2 * copy * n.32768 * id * n.32768 * id ; id * id * sw[2, 0, 1] * sw[2, 1, 0] * id * id ; id * id * mod * id * id * id * copy * id * id ; id * sw * sw[1, 4, 2, 0, 6, 3, 5] ; shl * id * id * mod * id * id * mod ; sw[2, 0, 1] * id * sw * id ; mod * shl * id * id * id ; id * sw * sw ; id * mod * id * id ; add * id * id ; shr * id ; mod by copy_swap
+  = copy * id * id ; id * copy * id * id ; sw[3, 0, 4, 1, 2] ; (((id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) * (id * (n.1 * (id * n.32768 ; mod) ; shl) ; mod) ; add) * (id * n.32768 ; mod) ; shr) * n.2 ; mod by copy_comm
+  = n.1 * n.32768 * n.1 * copy * id * n.32768 * n.32768 * id ; id * sw[2, 0, 1] * sw * id * id * id ; id * mod * id * id * copy * id * id * id ; id * id * sw * id * sw * id * id ; shl * id * id * mod * mod * id ; sw * id * id * sw ; mod * shl * id * id ; id * sw * id ; id * mod * id ; add * id ; shr by flags.digit
+  = n.1 * n.1 * n.32768 * copy * n.32768 * id * n.32768 * id ; id * id * sw * sw[2, 1, 3, 0] * id ; id * id * mod * id * id * id * copy * id ; id * sw * id * sw[3, 0, 2, 1] * id ; shl * id * id * mod * mod * id ; sw[2, 0, 1] * id * sw ; mod * shl * id * id ; id * sw * id ; id * mod * id ; add * id ; shr by copy_comm
+  = n.1 * n.1 * n.32768 * copy * id * n.32768 * n.32768 * id ; id * id * sw[2, 0, 3, 1] * id * id * id ; id * id * copy * id * id * mod * id * id ; id * sw[1, 3, 0, 4, 2] * sw * id ; id * mod * id * id * mod * id * id ; id * id * sw * id * sw ; shl * id * shl * id * id ; sw * sw * id ; mod * mod * id ; add * id ; shr by -copy_swap
+  = some.size * id * id ; copy * id * id ; id * (plain.two ; add) ; sw ; shr by simp(+nodefs, word.unsigned_def, some.size_def, copy_mod, copy_n32768)
+# --- numbers of n bits with a sign, looked at without one in n + k bits, are in the same order as in n bits
+rewrite wider.is_below :
+  some.size * some.size * id * id ; copy * id * id * id ; id * add * id * id ; sw[0, 2, 3, 1] ; signed.two * id ; sw[2, 0, 1] ; plain.two ; lt
+  = id * sw * id ; n.1 * n.32768 * n.32768 * n.1 * copy * n.32768 * n.32768 * id * n.32768 * copy * n.32768 * id ; id * sw[3, 0, 1, 2] * sw[3, 1, 5, 2, 0, 4] * id * id * id ; id * mod * id * id * id * id * mod * copy * id * mod * id ; id * id * sw[2, 0, 1] * sw[1, 2, 0] * id * id * sw ; id * wrap * id * id * id * mod * copy * id * id * id ; id * id * sw[4, 0, 1, 2, 3] * sw[2, 0, 1] * id ; id * id * mod * id * id * wrap * mod * id ; id * id * id * sw * id * id * id ; id * id * add * id * id * add ; sw * id * sw * id ; id * shl * id * shl ; mod * mod ; lt by simp(+nodefs, word.unsigned_def, some.size_def, copy_assoc, copy_mod, copy_add, copy_n32768)
+  = copy * copy * id * id ; id * copy * id * id * id * id ; id * id * copy * id * id * id * id ; sw[0, 6, 1, 4, 2, 7, 3, 5] ; (((id * n.32768 ; mod) * id ; wrap) * (n.1 * ((id * n.32768 ; mod) * (id * n.32768 ; mod) ; add) ; shl) ; mod) * (((id * n.32768 ; mod) * id ; wrap) * (n.1 * ((id * n.32768 ; mod) * (id * n.32768 ; mod) ; add) ; shl) ; mod) ; lt by copy_swap
+  = sw[1, 2, 0] * id ; n.1 * del * id * n.32768 * copy * n.1 * n.32768 * id ; sw * sw * sw * id * id ; id * id * mod * id * mod * id ; id * shl * shl * id ; id * id * sw ; mod * mod ; lt by flags.wider
+  = some.size * some.size * id * id ; id * del * id * id ; plain.two ; lt by simp(+nodefs, word.unsigned_def, some.size_def, copy_mod, copy_n32768, del_mod, del_n32768)
+# --- at most is not more
+rewrite upto_is_not_more :
+  (id * n.0 ; add) * (id * n.0 ; add) ; copy * copy ; id * sw * id ; eq * lt ; flag.or
+  = copy * copy ; sw[0, 2, 1, 3] ; ((id * n.0 ; add) * (id * n.0 ; add) ; eq) * n.1 * ((id * n.0 ; add) * (id * n.0 ; add) ; lt) ; ite by simp(+nodefs, +nobound, word.flags_def, word.flags.apart_def, flag.over_def, flag.carry_def, flag.zero.minus_def, word.unsigned_def, flag.changed_def, ask.over_def, fst_cons, snd_cons, del_cons, del_eq, del_lt, del_mod, del_n0, del_n1, drop_shl, drop_wrap, dup_wrap, copy_del_l, copy_del_r, copy_assoc, word.exact.sub_def, word.exact.add_def, word.exact.adc_def, word.exact.sbb_def, some.size_def, ask.minus_def, ask.less_def, copy_eq, copy_mod, copy_add, copy_sub, copy_n0, copy_n1, copy_n32768, copy_n2, dup_shl, del_add, del_sub, del_n32768, del_n2, copy_cons)
+  = sw ; ((id * n.0 ; add) * (id * n.0 ; add) ; lt) * n.0 ; eq by flags.at_most
+  = (id * n.0 ; add) * (id * n.0 ; add) ; sw ; lt ; flag.no by simp(+nodefs, +nobound, word.flags_def, word.flags.apart_def, flag.over_def, flag.carry_def, flag.zero.minus_def, word.unsigned_def, flag.changed_def, ask.over_def, fst_cons, snd_cons, del_cons, del_eq, del_lt, del_mod, del_n0, del_n1, drop_shl, drop_wrap, dup_wrap, copy_del_l, copy_del_r, copy_assoc, word.exact.sub_def, word.exact.add_def, word.exact.adc_def, word.exact.sbb_def, some.size_def, ask.minus_def, ask.less_def, copy_eq, copy_mod, copy_add, copy_sub, copy_n0, copy_n1, copy_n32768, copy_n2, dup_shl, del_add, del_sub, del_n32768, del_n2, copy_cons)
+
+# ------------------------------------------------------------ after each kind of instruction
+# --- the operands are cut before, which makes no difference to an answer that is cut
+rewrite cut_add_r : copy * id * id ; id * sw * id ; id * (id * wrap ; add) ; wrap
+  = copy * id * id ; id * id * sw ; id * (wrap * id ; add) ; wrap by -turn_add
+  = id * sw ; id * add ; wrap by cut_add
+  = id * add ; wrap by -turn_add
+rewrite add.cut :
+  (copy ; copy * id) * id * id ; sw[0, 2, 3, 1, 4] ; id * (wrap * wrap ; add) ; wrap
+  = id * add ; wrap by simp(+nodefs, +nobound, cut_add_r, cut_add, copy_assoc)
+rewrite sub.cut :
+  (copy ; copy * id) * id * id ; sw[0, 2, 3, 1, 4] ; id * (wrap * wrap ; sub) ; wrap
+  = id * sub ; wrap by simp(+nodefs, +nobound, cut_sub, cut_sub_r, copy_assoc)
+rewrite adc.cut : (copy ; copy * id) * id * id * id ; sw[0, 2, 3, 1, 4, 5] ; id * ((wrap * wrap ; add) * id ; add) ; wrap
+  = (copy ; (copy ; copy * id) * id) * id * id * id ; sw[0, 1, 3, 4, 2, 5, 6] ; id * (id * (wrap * wrap ; add) ; wrap) * id ; id * add ; wrap by -cut_add
+  = copy * id * id * id ; id * ((copy ; copy * id) * id * id ; sw[0, 2, 3, 1, 4] ; id * (wrap * wrap ; add) ; wrap) * id ; id * add ; wrap by simp(+nodefs, copy_assoc)
+  = copy * id * id * id ; id * (id * add ; wrap) * id ; id * add ; wrap by add.cut
+rewrite sbb.cut : (copy ; copy * id) * id * id * id ; sw[0, 2, 3, 1, 4, 5] ; id * ((wrap * wrap ; sub) * id ; sub) ; wrap
+  = (copy ; (copy ; copy * id) * id) * id * id * id ; sw[0, 1, 3, 4, 2, 5, 6] ; id * (id * (wrap * wrap ; sub) ; wrap) * id ; id * sub ; wrap by -cut_sub
+  = copy * id * id * id ; id * ((copy ; copy * id) * id * id ; sw[0, 2, 3, 1, 4] ; id * (wrap * wrap ; sub) ; wrap) * id ; id * sub ; wrap by simp(+nodefs, copy_assoc)
+  = copy * id * id * id ; id * (id * sub ; wrap) * id ; id * sub ; wrap by sub.cut
+rewrite add.answer :
+  add.flags ; id * del
+  = (copy ; id * copy.crossed) * id * id ; id * id * sw * id ; id * (wrap * wrap ; add) ; wrap by simp(+nodefs, +nobound, add.flags_def, word.unsigned_def, word.exact.add_def, copy_del_l, copy_del_r, word.cut, copy.crossed_is, del_mod, del_n1, drop_shl, del_add, copy_assoc)
+  = id * add ; wrap by simp(+nodefs, +nobound, add.flags_def, word.unsigned_def, word.exact.add_def, copy.crossed_def, copy_del_l, copy_del_r, word.cut, del_mod, del_n1, -copy_assoc, add.cut, drop_shl, del_add, copy_assoc)
+rewrite add.is_zero :
+  add.flags ; del * ask.zero
+  = (copy ; id * copy.crossed) * id * id ; id * id * sw * id ; (id * (wrap * wrap ; add) ; wrap) * n.0 ; eq by simp(+nodefs, +nobound, add.flags_def, word.unsigned_def, word.exact.add_def, copy_del_l, copy_del_r, word.zero, copy.crossed_is, del_mod, del_n1, drop_shl, del_add, copy_assoc)
+  = id * add ; wrap ; flag.no by simp(+nodefs, +nobound, add.flags_def, word.unsigned_def, word.exact.add_def, copy.crossed_def, copy_del_l, copy_del_r, word.zero, del_mod, del_n1, -copy_assoc, add.cut, drop_shl, del_add, copy_assoc)
+rewrite add.is_minus :
+  add.flags ; del * ask.minus
+  = (copy ; id * copy.crossed) * id * id ; id * id * sw * id ; (id * (wrap * wrap ; add) ; wrap) * n.0 ; lt by simp(+nodefs, +nobound, add.flags_def, word.unsigned_def, word.exact.add_def, copy_del_l, copy_del_r, copy.crossed_is, word.minus, del_mod, del_n1, drop_shl, del_add, copy_assoc)
+  = id * add ; wrap * n.0 ; lt by simp(+nodefs, +nobound, add.flags_def, word.unsigned_def, word.exact.add_def, copy.crossed_def, copy_del_l, copy_del_r, word.minus, del_mod, del_n1, -copy_assoc, drop_shl, add.cut, del_add, copy_assoc)
+rewrite sub.answer :
+  sub.flags ; id * del
+  = (copy ; id * copy.crossed) * id * id ; id * id * sw * id ; id * (wrap * wrap ; sub) ; wrap by simp(+nodefs, +nobound, sub.flags_def, word.unsigned_def, word.exact.sub_def, copy_del_l, copy_del_r, word.cut, copy.crossed_is, del_mod, del_n1, drop_shl, del_sub, copy_assoc)
+  = (copy ; id * copy) * id * id ; sw[0, 2, 3, 1, 4] ; id * (wrap * wrap ; sub) ; wrap by simp(+nodefs, +nobound, sub.flags_def, word.unsigned_def, word.exact.sub_def, copy.crossed_def, copy_del_l, copy_del_r, word.cut, del_mod, del_n1, drop_shl, del_sub, copy_assoc)
+  = id * sub ; wrap by simp(+nodefs, +nobound, -copy_assoc, sub.cut, copy_assoc)
+rewrite sub.is_zero :
+  sub.flags ; del * ask.zero
+  = (copy ; id * copy.crossed) * id * id ; id * id * sw * id ; (id * (wrap * wrap ; sub) ; wrap) * n.0 ; eq by simp(+nodefs, +nobound, sub.flags_def, word.unsigned_def, word.exact.sub_def, copy_del_l, copy_del_r, word.zero, copy.crossed_is, del_mod, del_n1, drop_shl, del_sub, copy_assoc)
+  = (copy ; id * copy) * id * id ; sw[0, 2, 3, 1, 4] ; id * (wrap * wrap ; sub) ; wrap ; flag.no by simp(+nodefs, +nobound, sub.flags_def, word.unsigned_def, word.exact.sub_def, copy.crossed_def, copy_del_l, copy_del_r, word.zero, del_mod, del_n1, drop_shl, del_sub, copy_assoc)
+  = id * sub ; wrap ; flag.no by simp(+nodefs, +nobound, -copy_assoc, sub.cut, copy_assoc)
+rewrite sub.is_minus :
+  sub.flags ; del * ask.minus
+  = (copy ; id * copy.crossed) * id * id ; id * id * sw * id ; (id * (wrap * wrap ; sub) ; wrap) * n.0 ; lt by simp(+nodefs, +nobound, sub.flags_def, word.unsigned_def, word.exact.sub_def, copy_del_l, copy_del_r, copy.crossed_is, del_mod, word.minus, del_n1, drop_shl, del_sub, copy_assoc)
+  = (copy ; id * copy) * id * id ; sw[0, 2, 3, 1, 4] ; id * (wrap * wrap ; sub) ; wrap * n.0 ; lt by simp(+nodefs, +nobound, sub.flags_def, word.unsigned_def, word.exact.sub_def, copy.crossed_def, copy_del_l, copy_del_r, del_mod, word.minus, del_n1, drop_shl, del_sub, copy_assoc)
+  = id * sub ; wrap * n.0 ; lt by simp(+nodefs, +nobound, -copy_assoc, sub.cut, copy_assoc)
+rewrite adc.answer :
+  adc.flags ; id * del
+  = (copy ; id * copy.crossed) * id * id * id ; id * id * sw * id * id ; id * ((wrap * wrap ; add) * id ; add) ; wrap by simp(+nodefs, +nobound, word.exact.adc_def, word.unsigned_def, adc.flags_def, copy_del_l, copy_del_r, word.cut, copy.crossed_is, del_mod, del_n1, drop_shl, del_add, copy_assoc)
+  = copy * id * id * id ; id * (id * add ; wrap) * id ; id * add ; wrap by simp(+nodefs, +nobound, word.exact.adc_def, word.unsigned_def, adc.flags_def, copy.crossed_def, copy_del_l, copy_del_r, word.cut, del_mod, del_n1, -copy_assoc, drop_shl, adc.cut, del_add, copy_assoc)
+rewrite adc.is_zero :
+  adc.flags ; del * ask.zero
+  = (copy ; id * copy.crossed) * id * id * id ; id * id * sw * id * id ; (id * ((wrap * wrap ; add) * id ; add) ; wrap) * n.0 ; eq by simp(+nodefs, +nobound, word.exact.adc_def, word.unsigned_def, adc.flags_def, copy_del_l, copy_del_r, word.zero, copy.crossed_is, del_mod, del_n1, drop_shl, del_add, copy_assoc)
+  = copy * id * id * id ; id * (id * add ; wrap) * id ; id * add ; wrap ; flag.no by simp(+nodefs, +nobound, word.exact.adc_def, word.unsigned_def, adc.flags_def, copy.crossed_def, copy_del_l, copy_del_r, word.zero, del_mod, del_n1, -copy_assoc, drop_shl, adc.cut, del_add, copy_assoc)
+rewrite adc.is_minus :
+  adc.flags ; del * ask.minus
+  = (copy ; id * copy.crossed) * id * id * id ; id * id * sw * id * id ; (id * ((wrap * wrap ; add) * id ; add) ; wrap) * n.0 ; lt by simp(+nodefs, +nobound, word.exact.adc_def, word.unsigned_def, adc.flags_def, copy_del_l, copy_del_r, copy.crossed_is, del_mod, word.minus, del_n1, drop_shl, del_add, copy_assoc)
+  = copy * id * id * id ; id * (id * add ; wrap) * id ; id * add ; wrap * n.0 ; lt by simp(+nodefs, +nobound, word.exact.adc_def, word.unsigned_def, adc.flags_def, copy.crossed_def, copy_del_l, copy_del_r, del_mod, word.minus, del_n1, -copy_assoc, drop_shl, adc.cut, del_add, copy_assoc)
+rewrite sbb.answer :
+  sbb.flags ; id * del
+  = (copy ; id * copy.crossed) * id * id * id ; id * id * sw * id * id ; id * ((wrap * wrap ; sub) * id ; sub) ; wrap by simp(+nodefs, +nobound, word.exact.sbb_def, sbb.flags_def, word.unsigned_def, copy_del_l, copy_del_r, word.cut, copy.crossed_is, del_mod, del_n1, drop_shl, del_sub, copy_assoc)
+  = copy * id * id * id ; id * (id * sub ; wrap) * id ; id * sub ; wrap by simp(+nodefs, +nobound, word.exact.sbb_def, sbb.flags_def, word.unsigned_def, copy.crossed_def, copy_del_l, copy_del_r, word.cut, del_mod, del_n1, -copy_assoc, sbb.cut, drop_shl, del_sub, copy_assoc)
+rewrite sbb.is_zero :
+  sbb.flags ; del * ask.zero
+  = (copy ; id * copy.crossed) * id * id * id ; id * id * sw * id * id ; (id * ((wrap * wrap ; sub) * id ; sub) ; wrap) * n.0 ; eq by simp(+nodefs, +nobound, word.exact.sbb_def, sbb.flags_def, word.unsigned_def, copy_del_l, copy_del_r, word.zero, copy.crossed_is, del_mod, del_n1, drop_shl, del_sub, copy_assoc)
+  = copy * id * id * id ; id * (id * sub ; wrap) * id ; id * sub ; wrap ; flag.no by simp(+nodefs, +nobound, word.exact.sbb_def, sbb.flags_def, word.unsigned_def, copy.crossed_def, copy_del_l, copy_del_r, word.zero, del_mod, del_n1, -copy_assoc, sbb.cut, drop_shl, del_sub, copy_assoc)
+rewrite sbb.is_minus :
+  sbb.flags ; del * ask.minus
+  = (copy ; id * copy.crossed) * id * id * id ; id * id * sw * id * id ; (id * ((wrap * wrap ; sub) * id ; sub) ; wrap) * n.0 ; lt by simp(+nodefs, +nobound, word.exact.sbb_def, sbb.flags_def, word.unsigned_def, copy_del_l, copy_del_r, copy.crossed_is, del_mod, word.minus, del_n1, drop_shl, del_sub, copy_assoc)
+  = copy * id * id * id ; id * (id * sub ; wrap) * id ; id * sub ; wrap * n.0 ; lt by simp(+nodefs, +nobound, word.exact.sbb_def, sbb.flags_def, word.unsigned_def, copy.crossed_def, copy_del_l, copy_del_r, del_mod, word.minus, del_n1, -copy_assoc, sbb.cut, drop_shl, del_sub, copy_assoc)
+# --- an answer that never overflows
+rewrite same.answer :
+  same.flags ; id * del
+  = wrap by simp(+nodefs, +nobound, word.unsigned_def, same.flags_def, word.exact.same_def, copy_del_r, word.cut, del_mod, del_n1, cut_twice, drop_shl, copy_assoc)
+rewrite same.is_zero :
+  same.flags ; del * ask.zero
+  = wrap ; flag.no by simp(+nodefs, +nobound, word.unsigned_def, same.flags_def, word.exact.same_def, copy_del_r, word.zero, del_mod, del_n1, cut_twice, drop_shl, copy_assoc)
+rewrite same.is_minus :
+  same.flags ; del * ask.minus
+  = wrap * n.0 ; lt by simp(+nodefs, +nobound, word.unsigned_def, same.flags_def, word.exact.same_def, copy_del_r, del_mod, word.minus, del_n1, cut_twice, drop_shl, copy_assoc)
+rewrite same.over_ :
+  copy * id ; id * wrap ; id * copy ; wrap * id ; flag.changed
+  = (copy ; id * copy) * copy ; sw[0, 1, 3, 2, 4] ; (id * wrap ; wrap) * wrap ; flag.changed by simp(+nodefs, dup_wrap, copy_assoc)
+  = (copy ; copy * id) * copy ; sw[0, 1, 3, 2, 4] ; (id * wrap ; wrap) * wrap ; flag.changed by -copy_assoc
+  = copy * copy ; id * sw * id ; wrap * wrap ; flag.changed by cut_twice
+  = del * del ; n.0 by simp(+nodefs, +nobound, flag.changed_def, fact.eq_1_0, eq_same, drop_wrap, -dup_wrap, copy_assoc)
+rewrite same.is_over :
+  same.flags ; del * ask.over
+  = del * del ; n.0 by simp(+nodefs, +nobound, word.unsigned_def, same.flags_def, word.exact.same_def, copy_del_r, word.over, del_mod, del_n1, drop_shl, same.over_, copy_assoc)
+rewrite unsigned.twice :
+  copy * id ; id * word.unsigned ; word.unsigned
+  = copy.crossed * id ; sw[2, 1, 0] ; (id * (n.1 * id ; shl) ; mod) * (n.1 * id ; shl) ; mod by simp(+nodefs, +nobound, word.unsigned_def, copy.crossed_is, copy_n1, dup_shl, copy_assoc)
+  = sw ; id * (n.1 * id ; shl) ; id * copy ; mod * id ; mod by simp(+nodefs, +nobound, word.unsigned_def, copy.crossed_def, copy_n1, dup_shl, copy_assoc)
+  = word.unsigned by simp(+nodefs, +nobound, -word.unsigned_def, mod_twice, copy_assoc)
+rewrite copy_word.unsigned :
+  word.unsigned ; copy
+  = copy * copy ; id * sw * id ; word.unsigned * word.unsigned by simp(+nodefs, +nobound, word.unsigned_def, copy_n1, copy_mod, dup_shl, copy_assoc)
+rewrite del_word.unsigned : word.unsigned ; del
+  = del * del by simp(+nodefs, word.unsigned_def, del_mod, drop_shl, del_n1, copy_del_l)
+rewrite same.carry_ :
+  copy * id ; id * word.unsigned ; id * copy ; word.unsigned * id ; flag.changed
+  = copy * copy ; id * sw * id ; word.unsigned * word.unsigned ; flag.changed by simp(+nodefs, +nobound, -copy_assoc, unsigned.twice, copy_word.unsigned, copy_assoc)
+  = del * del ; n.0 by simp(+nodefs, +nobound, flag.changed_def, -copy_word.unsigned, fact.eq_1_0, eq_same, del_word.unsigned, copy_assoc)
+rewrite same.is_carry :
+  same.flags ; del * ask.carry
+  = del * del ; n.0 by simp(+nodefs, +nobound, same.flags_def, word.exact.same_def, copy_del_l, same.carry_, word.carry, drop_wrap, copy_assoc)
+# --- a condition that asks two questions
+# --- flags that are read twice are the same as made twice
+rewrite copy_twice : copy ; copy * copy ; id * sw * id
+  = copy ; id * (copy ; id * copy) ; id * sw * id by simp(+nodefs, copy_assoc)
+  = copy ; id * (copy ; copy * id) ; id * sw * id by -copy_assoc
+  = copy ; id * (copy ; copy * id) by copy_comm
+  = copy ; copy * copy by simp(+nodefs, copy_assoc)
+rewrite copy_thrice : (copy ; id * copy) ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]
+  = copy ; copy * copy ; id * sw * id ; id * copy * id * copy by copy_twice
+  = copy ; (copy ; id * copy) * (copy ; id * copy) by copy_twice
+rewrite copy_changed : flag.changed ; copy
+  = copy * copy ; id * sw * id ; flag.changed * flag.changed by simp(+nodefs, flag.changed_def, copy_eq, copy_n0)
+let only.over = id * copy ; wrap * id ; flag.changed
+let only.carry = id * copy ; word.unsigned * id ; flag.changed
+let only.answer = wrap ; flag.zero.minus
+rewrite copy_only.over : only.over ; copy
+  = copy * (copy ; copy * copy ; id * sw * id) ; sw[0, 2, 3, 1, 4, 5] ; (wrap * id ; flag.changed) * (wrap * id ; flag.changed) by simp(+nodefs, dup_wrap, copy_changed)
+  = copy * (copy ; copy * copy) ; sw[0, 2, 3, 1, 4, 5] ; (wrap * id ; flag.changed) * (wrap * id ; flag.changed) by copy_twice
+rewrite copy_only.carry : only.carry ; copy
+  = copy * (copy ; copy * copy ; id * sw * id) ; sw[0, 2, 3, 1, 4, 5] ; (word.unsigned * id ; flag.changed) * (word.unsigned * id ; flag.changed) by simp(+nodefs, copy_word.unsigned, copy_changed)
+  = copy * (copy ; copy * copy) ; sw[0, 2, 3, 1, 4, 5] ; (word.unsigned * id ; flag.changed) * (word.unsigned * id ; flag.changed) by copy_twice
+rewrite copy_only.answer_ : flag.zero.minus ; copy
+  = (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 3] ; (flag.no * (id * n.0 ; lt) ; cons) * (flag.no * (id * n.0 ; lt) ; cons) by simp(+nodefs, flag.zero.minus_def, copy_eq, copy_lt, copy_n0, copy_cons)
+  = (copy ; copy * copy) ; sw[0, 1, 2, 3] ; (flag.no * (id * n.0 ; lt) ; cons) * (flag.no * (id * n.0 ; lt) ; cons) by copy_twice
+  = copy ; flag.zero.minus * flag.zero.minus by simp(+nodefs, flag.zero.minus_def)
+rewrite copy_only.answer :
+  only.answer ; copy
+  = copy * copy ; id * sw * id ; only.answer * only.answer by simp(+nodefs, +nobound, dup_wrap, copy_only.answer_, copy_assoc)
+let only.flags = (copy ; id * copy) * copy * id ; sw[0, 3, 1, 5, 2, 4] ; only.over * only.carry * only.answer ; id * cons ; cons
+rewrite word.flags_only : word.flags ; del * id
+  = (copy ; id * copy) * (copy ; id * copy) * copy ; sw[1, 4, 5, 2, 6, 7, 0, 3] ; (wrap * id ; flag.changed) * (word.unsigned * id ; flag.changed) * (wrap ; flag.zero.minus) ; id * cons ; cons by simp(+nodefs, word.flags_def, word.flags.apart_def, flag.over_def, flag.carry_def, flag.zero.minus_def, word.unsigned_def, del_eq, del_lt, drop_wrap, del_n0, dup_wrap, copy_del_l, copy_del_r, copy_assoc)
+  = (copy ; id * copy) * (copy ; id * copy) * copy ; sw[0, 4, 5, 1, 6, 7, 2, 3] ; (wrap * id ; flag.changed) * (word.unsigned * id ; flag.changed) * (wrap ; flag.zero.minus) ; id * cons ; cons by -turn_copies_end_2
+  = (copy ; id * copy) * (copy ; id * copy) * copy ; sw[0, 3, 4, 1, 6, 7, 2, 5] ; (wrap * id ; flag.changed) * (word.unsigned * id ; flag.changed) * (wrap ; flag.zero.minus) ; id * cons ; cons by -turn_copies_end_2
+  = only.flags by simp(+nodefs, copy_assoc)
+rewrite copy_only.flags : only.flags ; copy
+  = ((copy ; id * copy) ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]) * (copy ; copy * copy ; id * sw * id) * copy ; sw[0, 1, 2, 6, 7, 10, 3, 4, 5, 8, 9, 11] ; (sw[0, 3, 1, 5, 2, 4] ; only.over * only.carry * only.answer ; id * cons ; cons) * (sw[0, 3, 1, 5, 2, 4] ; only.over * only.carry * only.answer ; id * cons ; cons) by simp(+nodefs, copy_only.over, copy_only.carry, copy_only.answer, copy_cons)
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy ; id * sw * id) * copy ; sw[0, 1, 2, 6, 7, 10, 3, 4, 5, 8, 9, 11] ; (sw[0, 3, 1, 5, 2, 4] ; only.over * only.carry * only.answer ; id * cons ; cons) * (sw[0, 3, 1, 5, 2, 4] ; only.over * only.carry * only.answer ; id * cons ; cons) by copy_thrice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * copy ; sw[0, 1, 2, 6, 7, 10, 3, 4, 5, 8, 9, 11] ; (sw[0, 3, 1, 5, 2, 4] ; only.over * only.carry * only.answer ; id * cons ; cons) * (sw[0, 3, 1, 5, 2, 4] ; only.over * only.carry * only.answer ; id * cons ; cons) by copy_twice
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; only.flags * only.flags by simp(+nodefs, copy_assoc)
+let signed.add = copy * id * id ; sw[0, 2, 1, 3] ; (wrap * wrap ; add)
+rewrite copy_signed.add : signed.add ; copy
+  = (copy ; copy * copy ; id * sw * id) * copy * copy ; sw[0, 1, 4, 6, 2, 3, 5, 7] ; (sw[0, 2, 1, 3] ; (wrap * wrap ; add)) * (sw[0, 2, 1, 3] ; (wrap * wrap ; add)) by simp(+nodefs, dup_wrap, copy_add)
+  = (copy ; copy * copy) * copy * copy ; sw[0, 1, 4, 6, 2, 3, 5, 7] ; (sw[0, 2, 1, 3] ; (wrap * wrap ; add)) * (sw[0, 2, 1, 3] ; (wrap * wrap ; add)) by copy_twice
+let plain.add = copy * id * id ; sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; add)
+rewrite copy_plain.add : plain.add ; copy
+  = (copy ; copy * copy ; id * sw * id) * copy * copy ; sw[0, 1, 4, 6, 2, 3, 5, 7] ; (sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; add)) * (sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; add)) by simp(+nodefs, copy_word.unsigned, copy_add)
+  = (copy ; copy * copy) * copy * copy ; sw[0, 1, 4, 6, 2, 3, 5, 7] ; (sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; add)) * (sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; add)) by copy_twice
+let only.add = (copy ; id * copy) * copy * copy ; sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.add * plain.add
+rewrite copy_only.add : only.add ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]
+  = ((copy ; id * copy) ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 3, 4, 5, 8, 9, 12, 13] ; (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.add * plain.add) * (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.add * plain.add) by simp(+nodefs, copy_signed.add, copy_plain.add)
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 3, 4, 5, 8, 9, 12, 13] ; (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.add * plain.add) * (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.add * plain.add) by copy_thrice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 3, 4, 5, 8, 9, 12, 13] ; (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.add * plain.add) * (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.add * plain.add) by copy_twice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy) ; sw[0, 1, 2, 6, 7, 10, 11, 3, 4, 5, 8, 9, 12, 13] ; (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.add * plain.add) * (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.add * plain.add) by copy_twice
+rewrite only.add_is :
+  add.flags ; del * id
+  = asked.two ; id * add * add ; only.flags by simp(+nodefs, +nobound, word.exact.add_def, add.flags_def, word.flags_only, copy_assoc)
+  = only.add ; only.flags by copy_twice
+rewrite copy_add.flags :
+  add.flags ; del * copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (add.flags ; del * id) * (add.flags ; del * id) by simp(+nodefs, +nobound, -only.add_is, only.add_is, copy_only.flags, copy_only.add, copy_assoc)
+let signed.sub = copy * id * id ; sw[0, 2, 1, 3] ; (wrap * wrap ; sub)
+rewrite copy_signed.sub : signed.sub ; copy
+  = (copy ; copy * copy ; id * sw * id) * copy * copy ; sw[0, 1, 4, 6, 2, 3, 5, 7] ; (sw[0, 2, 1, 3] ; (wrap * wrap ; sub)) * (sw[0, 2, 1, 3] ; (wrap * wrap ; sub)) by simp(+nodefs, dup_wrap, copy_sub)
+  = (copy ; copy * copy) * copy * copy ; sw[0, 1, 4, 6, 2, 3, 5, 7] ; (sw[0, 2, 1, 3] ; (wrap * wrap ; sub)) * (sw[0, 2, 1, 3] ; (wrap * wrap ; sub)) by copy_twice
+let plain.sub = copy * id * id ; sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; sub)
+rewrite copy_plain.sub : plain.sub ; copy
+  = (copy ; copy * copy ; id * sw * id) * copy * copy ; sw[0, 1, 4, 6, 2, 3, 5, 7] ; (sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; sub)) * (sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; sub)) by simp(+nodefs, copy_word.unsigned, copy_sub)
+  = (copy ; copy * copy) * copy * copy ; sw[0, 1, 4, 6, 2, 3, 5, 7] ; (sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; sub)) * (sw[0, 2, 1, 3] ; (word.unsigned * word.unsigned ; sub)) by copy_twice
+let only.sub = (copy ; id * copy) * copy * copy ; sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.sub * plain.sub
+rewrite copy_only.sub : only.sub ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]
+  = ((copy ; id * copy) ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 3, 4, 5, 8, 9, 12, 13] ; (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.sub * plain.sub) * (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.sub * plain.sub) by simp(+nodefs, copy_signed.sub, copy_plain.sub)
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 3, 4, 5, 8, 9, 12, 13] ; (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.sub * plain.sub) * (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.sub * plain.sub) by copy_thrice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 3, 4, 5, 8, 9, 12, 13] ; (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.sub * plain.sub) * (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.sub * plain.sub) by copy_twice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy) ; sw[0, 1, 2, 6, 7, 10, 11, 3, 4, 5, 8, 9, 12, 13] ; (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.sub * plain.sub) * (sw[0, 1, 3, 5, 2, 4, 6] ; id * signed.sub * plain.sub) by copy_twice
+rewrite only.sub_is :
+  sub.flags ; del * id
+  = asked.two ; id * sub * sub ; only.flags by simp(+nodefs, +nobound, word.exact.sub_def, sub.flags_def, word.flags_only, copy_assoc)
+  = only.sub ; only.flags by copy_twice
+rewrite copy_sub.flags :
+  sub.flags ; del * copy
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (only.sub ; only.flags) * (only.sub ; only.flags) by simp(+nodefs, +nobound, only.sub_is, copy_only.flags, copy_only.sub, copy_assoc)
+  = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; (sub.flags ; del * id) * (sub.flags ; del * id) by simp(+nodefs, +nobound, -only.sub_is, copy_assoc)
+let signed.adc = copy * id * id * id ; sw[0, 2, 1, 3, 4] ; (wrap * wrap ; add) * id ; add
+rewrite copy_signed.adc : signed.adc ; copy
+  = (copy ; copy * copy ; id * sw * id) * copy * copy * copy ; sw[0, 1, 4, 6, 8, 2, 3, 5, 7, 9] ; (sw[0, 2, 1, 3, 4] ; (wrap * wrap ; add) * id ; add) * (sw[0, 2, 1, 3, 4] ; (wrap * wrap ; add) * id ; add) by simp(+nodefs, dup_wrap, copy_add)
+  = (copy ; copy * copy) * copy * copy * copy ; sw[0, 1, 4, 6, 8, 2, 3, 5, 7, 9] ; (sw[0, 2, 1, 3, 4] ; (wrap * wrap ; add) * id ; add) * (sw[0, 2, 1, 3, 4] ; (wrap * wrap ; add) * id ; add) by copy_twice
+let plain.adc = copy * id * id * id ; sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; add) * id ; add
+rewrite copy_plain.adc : plain.adc ; copy
+  = (copy ; copy * copy ; id * sw * id) * copy * copy * copy ; sw[0, 1, 4, 6, 8, 2, 3, 5, 7, 9] ; (sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; add) * id ; add) * (sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; add) * id ; add) by simp(+nodefs, copy_word.unsigned, copy_add)
+  = (copy ; copy * copy) * copy * copy * copy ; sw[0, 1, 4, 6, 8, 2, 3, 5, 7, 9] ; (sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; add) * id ; add) * (sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; add) * id ; add) by copy_twice
+let only.adc = (copy ; id * copy) * copy * copy * copy ; sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc
+rewrite copy_only.adc : only.adc ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]
+  = ((copy ; id * copy) ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) by simp(+nodefs, copy_signed.adc, copy_plain.adc)
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) by copy_thrice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) by copy_twice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) by copy_twice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy) * (copy ; copy * copy) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.adc * plain.adc) by copy_twice
+rewrite only.adc_is :
+  adc.flags ; del * id
+  = asked.three ; id * (add * id ; add) * (add * id ; add) ; only.flags by simp(+nodefs, +nobound, word.exact.adc_def, adc.flags_def, word.flags_only, copy_assoc)
+  = only.adc ; only.flags by copy_twice
+rewrite copy_adc.flags :
+  adc.flags ; del * copy
+  = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; (only.adc ; only.flags) * (only.adc ; only.flags) by simp(+nodefs, +nobound, only.adc_is, copy_only.flags, copy_only.adc, copy_assoc)
+  = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; (adc.flags ; del * id) * (adc.flags ; del * id) by simp(+nodefs, +nobound, -only.adc_is, copy_assoc)
+let signed.sbb = copy * id * id * id ; sw[0, 2, 1, 3, 4] ; (wrap * wrap ; sub) * id ; sub
+rewrite copy_signed.sbb : signed.sbb ; copy
+  = (copy ; copy * copy ; id * sw * id) * copy * copy * copy ; sw[0, 1, 4, 6, 8, 2, 3, 5, 7, 9] ; (sw[0, 2, 1, 3, 4] ; (wrap * wrap ; sub) * id ; sub) * (sw[0, 2, 1, 3, 4] ; (wrap * wrap ; sub) * id ; sub) by simp(+nodefs, dup_wrap, copy_sub)
+  = (copy ; copy * copy) * copy * copy * copy ; sw[0, 1, 4, 6, 8, 2, 3, 5, 7, 9] ; (sw[0, 2, 1, 3, 4] ; (wrap * wrap ; sub) * id ; sub) * (sw[0, 2, 1, 3, 4] ; (wrap * wrap ; sub) * id ; sub) by copy_twice
+let plain.sbb = copy * id * id * id ; sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; sub) * id ; sub
+rewrite copy_plain.sbb : plain.sbb ; copy
+  = (copy ; copy * copy ; id * sw * id) * copy * copy * copy ; sw[0, 1, 4, 6, 8, 2, 3, 5, 7, 9] ; (sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; sub) * id ; sub) * (sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; sub) * id ; sub) by simp(+nodefs, copy_word.unsigned, copy_sub)
+  = (copy ; copy * copy) * copy * copy * copy ; sw[0, 1, 4, 6, 8, 2, 3, 5, 7, 9] ; (sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; sub) * id ; sub) * (sw[0, 2, 1, 3, 4] ; (word.unsigned * word.unsigned ; sub) * id ; sub) by copy_twice
+let only.sbb = (copy ; id * copy) * copy * copy * copy ; sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb
+rewrite copy_only.sbb : only.sbb ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]
+  = ((copy ; id * copy) ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) by simp(+nodefs, copy_signed.sbb, copy_plain.sbb)
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) by copy_thrice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy ; id * sw * id) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) by copy_twice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) by copy_twice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) * (copy ; copy * copy) * (copy ; copy * copy) ; sw[0, 1, 2, 6, 7, 10, 11, 14, 15, 3, 4, 5, 8, 9, 12, 13, 16, 17] ; (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) * (sw[0, 1, 3, 5, 7, 2, 4, 6, 8] ; id * signed.sbb * plain.sbb) by copy_twice
+rewrite only.sbb_is :
+  sbb.flags ; del * id
+  = asked.three ; id * (sub * id ; sub) * (sub * id ; sub) ; only.flags by simp(+nodefs, +nobound, word.exact.sbb_def, sbb.flags_def, word.flags_only, copy_assoc)
+  = only.sbb ; only.flags by copy_twice
+rewrite copy_sbb.flags :
+  sbb.flags ; del * copy
+  = only.sbb ; only.flags ; copy by only.sbb_is
+  = only.sbb ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; only.flags * only.flags by copy_only.flags
+  = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; (only.sbb ; only.flags) * (only.sbb ; only.flags) by copy_only.sbb
+  = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; (sbb.flags ; del * id) * (sbb.flags ; del * id) by simp(+nodefs, +nobound, -only.sbb_is, copy_assoc)
+let only.same = (copy ; id * copy) * copy ; sw[0, 1, 3, 2, 4] ; id * wrap * word.unsigned
+rewrite copy_only.same : only.same ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]
+  = ((copy ; id * copy) ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5]) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 3, 4, 5, 8, 9] ; (sw[0, 1, 3, 2, 4] ; id * wrap * word.unsigned) * (sw[0, 1, 3, 2, 4] ; id * wrap * word.unsigned) by simp(+nodefs, dup_wrap, copy_word.unsigned)
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy ; id * sw * id) ; sw[0, 1, 2, 6, 7, 3, 4, 5, 8, 9] ; (sw[0, 1, 3, 2, 4] ; id * wrap * word.unsigned) * (sw[0, 1, 3, 2, 4] ; id * wrap * word.unsigned) by copy_thrice
+  = (copy ; (copy ; id * copy) * (copy ; id * copy)) * (copy ; copy * copy) ; sw[0, 1, 2, 6, 7, 3, 4, 5, 8, 9] ; (sw[0, 1, 3, 2, 4] ; id * wrap * word.unsigned) * (sw[0, 1, 3, 2, 4] ; id * wrap * word.unsigned) by copy_twice
+rewrite only.same_is :
+  same.flags ; del * id
+  = only.same ; only.flags by simp(+nodefs, +nobound, same.flags_def, word.exact.same_def, word.flags_only, copy_assoc)
+rewrite copy_same.flags :
+  same.flags ; del * copy
+  = only.same ; only.flags ; copy by only.same_is
+  = only.same ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; only.flags * only.flags by copy_only.flags
+  = copy * copy ; id * sw * id ; (only.same ; only.flags) * (only.same ; only.flags) by copy_only.same
+  = copy * copy ; id * sw * id ; (same.flags ; del * id) * (same.flags ; del * id) by simp(+nodefs, +nobound, -only.same_is, copy_assoc)
+rewrite unsigned_number :
+  word.unsigned * n.0 ; add
+  = sw ; id * (n.1 * id ; shl) ; mod by simp(+nodefs, +nobound, word.unsigned_def, mod_number, copy_assoc)
+  = word.unsigned by simp(+nodefs, +nobound, -word.unsigned_def, copy_assoc)
+rewrite sub.is_equal :
+  sub.flags ; del * ask.zero
+  = signed.two ; eq by simp(+nodefs, +nobound, sub.is_zero, cut_equal, copy_assoc)
+rewrite sub.is_equal_plain :
+  sub.flags ; del * ask.zero
+  = plain.two ; eq by simp(+nodefs, +nobound, word.unsigned_def, sub.is_equal, eq_cut_plain, copy_assoc)
+rewrite copy_some.size : some.size ; copy
+  = copy ; some.size * some.size by simp(+nodefs, some.size_def, copy_mod, copy_n32768)
+rewrite sub.is_not.greater :
+  some.size * id * id ; sub.flags ; del * ask.not.greater
+  = some.size * id * id ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; id * id * id * (signed.two ; lt) ; (signed.two ; eq) * id ; flag.or by simp(+nodefs, +nobound, ask.not.greater_def, sub.is_less, sub.is_equal, copy_sub.flags, copy_some.size, copy_assoc)
+  = some.size * id * id ; (copy ; copy * copy) * copy * copy ; sw[0, 4, 2, 6, 1, 5, 3, 7] ; wrap * wrap * wrap * wrap ; eq * lt ; flag.or by copy_twice
+  = some.size * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; copy * copy ; id * sw * id ; eq * lt ; flag.or by simp(+nodefs, +nobound, dup_wrap, copy_some.size, copy_assoc)
+  = some.size * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; (id * n.0 ; add) * id ; copy * copy ; id * sw * id ; eq * lt ; flag.or by -wrap_number
+  = some.size * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; (id * n.0 ; add) * (id * n.0 ; add) ; copy * copy ; id * sw * id ; eq * lt ; flag.or by -wrap_number
+  = some.size * id * id ; copy * id * id ; id * sw * id ; wrap * wrap ; sw ; lt ; flag.no by simp(+nodefs, +nobound, upto_is_not_more, wrap_number, copy_assoc)
+rewrite sub.is_not.above :
+  some.size * id * id ; sub.flags ; del * ask.not.above
+  = some.size * id * id ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; id * id * id * (plain.two ; lt) ; (plain.two ; eq) * id ; flag.or by simp(+nodefs, +nobound, ask.not.above_def, sub.is_below, sub.is_equal_plain, copy_sub.flags, copy_some.size, copy_assoc)
+  = some.size * id * id ; (copy ; copy * copy) * copy * copy ; sw[0, 4, 2, 6, 1, 5, 3, 7] ; word.unsigned * word.unsigned * word.unsigned * word.unsigned ; eq * lt ; flag.or by copy_twice
+  = some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; copy * copy ; id * sw * id ; eq * lt ; flag.or by simp(+nodefs, +nobound, copy_word.unsigned, copy_some.size, copy_assoc)
+  = some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; (id * n.0 ; add) * id ; copy * copy ; id * sw * id ; eq * lt ; flag.or by -unsigned_number
+  = some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; (id * n.0 ; add) * (id * n.0 ; add) ; copy * copy ; id * sw * id ; eq * lt ; flag.or by -unsigned_number
+  = some.size * id * id ; copy * id * id ; id * sw * id ; word.unsigned * word.unsigned ; sw ; lt ; flag.no by simp(+nodefs, +nobound, upto_is_not_more, unsigned_number, copy_assoc)
+rewrite lt_changed :
+  lt * n.0 ; flag.changed
+  = lt by simp(+nodefs, +nobound, flag.changed_def, less_twice_not, copy_assoc)
+rewrite same.is_less :
+  same.flags ; del * ask.less
+  = wrap * n.0 ; lt by simp(+nodefs, +nobound, ask.less_def, copy_del_r, same.is_minus, same.is_over, lt_changed, copy_same.flags, copy_assoc)
+rewrite same.is_not.greater :
+  same.flags ; del * ask.not.greater
+  = wrap * (n.0 * n.0 ; add) ; copy * copy ; id * sw * id ; eq * lt ; flag.or by simp(+nodefs, +nobound, ask.not.greater_def, same.is_less, same.is_zero, fact.add_0_0, copy_same.flags, copy_n0, dup_wrap, copy_assoc)
+  = (wrap * n.0 ; add) * (n.0 * n.0 ; add) ; copy * copy ; id * sw * id ; eq * lt ; flag.or by -wrap_number
+  = wrap * n.0 ; sw ; lt ; flag.no by simp(+nodefs, +nobound, upto_is_not_more, fact.add_0_0, wrap_number, copy_assoc)
+rewrite same.is_not.above :
+  same.flags ; del * ask.not.above
+  = wrap * n.0 ; eq by simp(+nodefs, +nobound, ask.not.above_def, copy_del_r, same.is_zero, eq_or_not, same.is_carry, copy_same.flags, copy_assoc)

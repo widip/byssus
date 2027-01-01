@@ -10,10 +10,9 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any, Iterator, Optional, Union
+from typing import Any, Callable, Iterator, Optional, Union
 
 from .diagram import Diagram, box_graph, term
-from .export import Module
 from .kernel.graph import Graph
 from .kernel.matcher import match_rule
 from .kernel.rewrite import dpo
@@ -55,7 +54,7 @@ class Rewriter(Prover):
     imports: tuple[str, ...] = ('lib.laws', 'lib.run')           # what the proof and the new program need
 
     def __init__(self, prog: Loaded, source: str, out: str) -> None:
-        super().__init__(prog, Runtime(prog), Module(out))
+        super().__init__(prog, Runtime(prog))
         self.out, self.source = out, source
         self.order = LAWS                 # the rules to try, in this order
         self.needs: dict[str, Counter[Any]] = {}
@@ -273,20 +272,23 @@ def pieces(g: Graph) -> int:
     return len({top(v) for v in root})
 
 
-def redraw(g: Graph, once: str = '') -> tuple[Diagram, dict[int, int]]:
+def redraw(g: Graph, once: str = '', without: str = '', keep: Callable[[str], bool] = lambda box: False) -> tuple[Diagram, dict[int, int]]:
     """The graph as a Diagram, in which copies are not boxes, and its wires. Of the box `once`,
-    there is only one for each input."""
+    there is only one for each input, and the boxes `without`, which change nothing, are left out.
+    The boxes in `keep` stay also if nobody uses what they give, because they may stop the program or never end."""
     made: dict[int, int] = {}
     d = Diagram(len(g.inputs()))
     wire = dict(zip(g.inputs(), d.inputs))
     for e in topological(g):
         box, src = str(g.edge_data(e).value), [wire[v] for v in g.source(e)]
-        if box == 'copy':
+        if box in ('copy', without):
             wire.update({v: src[0] for v in g.target(e)})
         elif box == once and src[0] in made:
             wire[g.target(e)[0]] = made[src[0]]
         elif box != 'del':
             wire.update(zip(g.target(e), d.box(box, src, len(g.target(e)))))
+            if keep(box):
+                d.stay.update(wire[v] for v in g.target(e))
             if box == once:
                 made[src[0]] = wire[g.target(e)[0]]
     return d, wire

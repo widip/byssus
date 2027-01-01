@@ -1,14 +1,16 @@
 # From Python to Chyp
 
-`translate.py` turns a file in a small part of Python into Chyp definitions, and a Chyp definition into Python.
+The commands of byssus take a file in a small part of Python:
 
-    python examples/from-python/translate.py examples/from-python/examples/table.py > examples/from-python/table.chyp
-    byssus run examples/from-python/table.chyp
+    byssus run examples/from-python/examples/table.py               # a whole program
+    byssus run examples/from-python/examples/gcd.py gcd 12 18       # one function: 6
+    byssus compile FILE.py                                          # a program, or a function that C can call, in build/
+    byssus specialize FILE.py NAME INPUT... --as NEW                # with a proof
+
+`compile` and `specialize` write the Chyp beside the file. `translate.py` only shows it, and does the other way too:
 
     python examples/from-python/translate.py FILE.py            Python -> Chyp
     python examples/from-python/translate.py FILE.chyp NAME     Chyp -> Python, one definition and all that it uses
-
-It needs byssus installed. The Chyp file has to be in a folder with a `lib/`, as every folder here (`byssus new` makes one).
 
 ## What it translates
 
@@ -42,7 +44,9 @@ while it runs; here the file is refused.
 **That a translation does what Python does is tested, not proved**: there is no model of Python in Chyp. `tests/test_translate.py` compares both
 on made-up programs, in byssus's interpreter and compiled. They are not the same in two ways:
 
-- where Python stops with an error, Chyp goes on: dividing by 0 gives 0. The tests leave such programs out;
+- where Python joins or compares pairs, as in `(1, 2) + (3, 4)` and `(1, 2) < (3, 4)`, the translation stops. It stops too where Python stops with an error: dividing by 0, a sum
+  with a pair and a number, `p[0]` of a number. `py.number`, `py.divisor` and `py.pair` check that, once for each variable, and before a loop where that is enough. Values that are
+  surely numbers are not checked, nor what comes from C. Where the file gives its own function such values, it calls a second one without the checks, `NAME_known`;
 - numbers in Python have no limit. A compiled program stops when one does not fit in 64 bits, and the interpreter prints such a number wrong.
 
 ## What is proved
@@ -59,7 +63,7 @@ proves four equations in 498 steps, and Chyp accepts them without byssus:
 - It rests on the 46 rules of `isomorphism_laws.chyp`, which are **tested, not proved**. The most important ones are about the translator: that a
   translation keeps the program that it was made from, that a Chyp program and its Python give the same answer, and that the translator ends. It also rests on 20 rules of byssus's library, such as those about pairs.
 - What a Python program means there is *defined* by its translation to Chyp. So the proof says nothing about Python itself.
-- `chi` covers small Python, with `for` and `break`. `print`, new names and refusals are outside the proof: `front.py` does them, before and after the translator.
+- `chi` covers small Python, with `for` and `break`. `print`, new names and refusals are outside the proof: `byssus/python/front.py` does them, before and after the translator.
   A text that is not small Python, such as one with `print`, counts there as a program that answers 0.
 
 ## The files
@@ -67,7 +71,7 @@ proves four equations in 498 steps, and Chyp accepts them without byssus:
 | | |
 |---|---|
 | `translate.py` | the command |
-| `front.py` | refusals with line and reason, `print`, names that clash |
+| `byssus/python/` | what the commands use: `front.py` has refusals with line and reason, `print` and names that clash, and `translator.py` is `python/` in one file |
 | `python/` | the translator, in the small Python that it translates |
 | `values`, `to_python`, `to_chyp.chyp` | the translator in Chyp, made by itself. The Python is above each definition |
 | `isomorphism.chyp`, `_laws`, `_proof` | `kappa` and `chi`, what they rest on, and the proof |

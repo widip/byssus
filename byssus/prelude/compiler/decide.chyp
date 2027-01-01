@@ -46,6 +46,7 @@ gen s.x86_low16 : 0 -> 1
 gen s.x86_low32 : 0 -> 1
 gen s.x86_low8 : 0 -> 1
 gen s.x86_max64 : 0 -> 1
+gen s.x86_uhigh64 : 0 -> 1
 gen s.x86_min64 : 0 -> 1
 gen s.x86_mul32 : 0 -> 1
 gen s.x86_mul64 : 0 -> 1
@@ -60,16 +61,8 @@ gen s.x86_zero16 : 0 -> 1
 gen s.x86_zero32 : 0 -> 1
 gen s.x86_zero8 : 0 -> 1
 gen s.yes : 0 -> 1
-gen s.x86_umin64 : 0 -> 1
-gen s.x86_umax64 : 0 -> 1
-gen s.choose_equal_same : 0 -> 1
-gen s.choose_equal_other : 0 -> 1
-gen n.m9223372036854775808 : 0 -> 1
-gen n.9223372036854775807 : 0 -> 1
 
 # used before they are defined
-gen quote.decide.pick : 0 -> 1
-gen quote.decide.not.picked : 0 -> 1
 gen quote.decide.equal : 0 -> 1
 gen quote.decide.min : 0 -> 1
 gen quote.decide.max : 0 -> 1
@@ -118,7 +111,7 @@ let decide.fits  = id * (s.fits * id ; cons) * n.0 ; ite                  # cond
 let decide.or    = copy * id ; pairp * id * id ; ite                      # the first answer, or the second if there is none
 
 # --- the box of a cut -> the numbers that it leaves as they are, or 0
-def decide.limits.2 = (s.x86_low16 * (n.0 ; spans.low16) ; cons) * (s.x86_low32 * (n.0 ; spans.low32) ; cons) * n.0 ; pair3
+def decide.limits.2 = (s.x86_low16 * (n.0 ; spans.low16) ; cons) * (s.x86_low32 * (n.0 ; spans.low32) ; cons) ; list2
 def decide.limits = (s.x86_zero8 * (n.0 ; spans.zero8) ; cons) * (s.x86_zero16 * (n.0 ; spans.zero16) ; cons) * (s.x86_zero32 * (n.0 ; spans.zero32) ; cons) * (s.x86_low8 * (n.0 ; spans.low8) ; cons) * decide.limits.2 ; pair5
 let decide.cut = id * decide.limits ; assoc
 
@@ -158,7 +151,7 @@ def decide.min = copy3 ; decide.turn * ((decide.if.left ; id * s.first ; decide.
 def decide.max = copy3 ; decide.turn * ((decide.if.right ; id * s.first ; decide.says) * (decide.if.left ; id * s.second ; decide.says) ; decide.or) ; decide.or
 
 # ------------------------------------------------------------ box, inputs, span of the whole -> which rule
-def decide.table.6 = (s.x86_equal * quote.decide.equal ; cons) * (s.x86_min64 * quote.decide.min ; cons) * (s.x86_max64 * quote.decide.max ; cons) * n.0 ; pair4
+def decide.table.6 = (s.x86_equal * quote.decide.equal ; cons) * ((s.x86_min64 * quote.decide.min ; cons) * (s.x86_max64 * quote.decide.max ; cons) * (s.x86_uhigh64 * quote.decide.only ; cons) ; id * list2 ; cons) ; cons
 def decide.table.5 = (s.x86_sar64 * quote.decide.only ; cons) * (s.x86_choose * quote.decide.only ; cons) * (s.x86_less * quote.decide.less ; cons) * (s.x86_below * quote.decide.below ; cons) * decide.table.6 ; pair5
 def decide.table.4 = (s.x86_and * quote.decide.and ; cons) * (s.x86_rem * quote.decide.left ; cons) * (s.x86_urem64 * quote.decide.left ; cons) * (s.x86_shr64 * quote.decide.only ; cons) * decide.table.5 ; pair5
 def decide.table.3 = (s.x86_mul32 * quote.decide.wide ; cons) * (s.x86_equal32 * quote.decide.tests ; cons) * (s.x86_less32 * quote.decide.tests ; cons) * (s.x86_below32 * quote.decide.tests ; cons) * decide.table.4 ; pair5
@@ -182,7 +175,7 @@ def decide.both = del ; s.choose ; list1
 def decide.full = del ; s.full ; list1
 let decide.fine = fst ; copy ; pairp * (fst ; id * n.0 ; lt ; is.zero) ; band            # the first span is known, and not negative
 def decide.signs.known = decide.fine * (s.positive * n.1 ; cons) * (s.plain ; list1) ; ite
-def decide.proofs.8 = (s.x86_choose * quote.decide.both ; cons) ; list1
+def decide.proofs.8 = (s.x86_choose * quote.decide.both ; cons) * (s.x86_uhigh64 * quote.decide.two.inputs ; cons) ; list2
 def decide.proofs.7 = (s.x86_min64 * quote.decide.two.inputs ; cons) * (s.x86_max64 * quote.decide.two.inputs ; cons) * (s.x86_shr64 * quote.decide.signs.known ; cons) * (s.x86_rem * quote.decide.signs.known ; cons) * decide.proofs.8 ; pair5
 def decide.proofs.6 = (s.x86_urem64 * quote.decide.none ; cons) * (s.x86_add64 * quote.decide.two.inputs ; cons) * (s.x86_sub64 * quote.decide.two.inputs ; cons) * (s.x86_mul64 * quote.decide.two.inputs ; cons) * decide.proofs.7 ; pair5
 def decide.proofs.5 = (s.x86_less32 * quote.decide.none ; cons) * (s.x86_below32 * quote.decide.none ; cons) * (s.x86_not * quote.decide.none ; cons) * (s.x86_and * quote.decide.none ; cons) * decide.proofs.6 ; pair5
@@ -193,23 +186,3 @@ def decide.proofs = (s.x86_zero8 * quote.decide.none ; cons) * (s.x86_zero16 * q
 let decide.any  = unpair ; (id * spans.wholes ; assoc) * (fst ; id * spans.full ; eq) ; band
 def decide.kind = unpair ; (id * decide.proofs ; assoc ; copy ; id * id * quote.decide.first) * snd ; branch
 def decide.proof = pair3 ; copy ; decide.any * quote.decide.full * quote.decide.kind * id ; branch
-
-# ------------------------------------------------------------ test ? x : y. On (box . ((x, y of the test) . (x, y that are given)))
-let decide.picks.table = (s.x86_less * s.x86_min64 * s.x86_max64 ; pair3) * (s.x86_below * s.x86_umin64 * s.x86_umax64 ; pair3) * (s.x86_equal * s.choose_equal_same * s.choose_equal_other ; pair3) * n.0 ; pair4
-let decide.picks.straight = snd ; unpair ; eq
-let decide.picks.round = snd ; unpair ; id * list.turn ; eq
-def decide.not.picked = del ; n.0
-# --- ((the two rules, or 0) . all that)
-def decide.pick = copy ; (copy ; (snd ; decide.picks.straight) * (fst ; unpair) ; ite) * (snd ; decide.picks.straight ; is.zero) ; cons
-let decide.picked = unpair ; pairp * (copy ; decide.picks.straight * decide.picks.round ; bor) ; band
-def decide.picks = pair3 ; copy ; (fst ; id * decide.picks.table ; assoc) * id ; cons ; copy ; decide.picked * quote.decide.pick * quote.decide.not.picked * id ; branch
-
-# ------------------------------------------------------------ whether to turn a comparison round. On (box . (one . (two . alike)))
-let decide.is.less = fst ; id * s.x86_less ; eq
-let decide.is.below = fst ; id * s.x86_below ; eq
-let decide.lowest = decide.is.less ; id * n.m9223372036854775808 * n.0 ; ite
-let decide.one.fits = copy ; (copy ; (snd ; fst) * decide.lowest ; lt ; is.zero) * (snd ; fst ; id * n.9223372036854775807 ; lt) ; band
-let decide.one.known = copy ; (snd ; fst ; pairp ; is.zero) * (snd ; snd ; fst ; pairp) ; band
-let decide.either.box = copy ; decide.is.less * decide.is.below ; bor
-let decide.not.alike = copy ; decide.is.less * (snd ; snd ; snd) ; band ; is.zero
-def decide.turns = pair4 ; copy4 ; (decide.either.box * decide.one.known ; band) * (decide.one.fits * decide.not.alike ; band) ; band

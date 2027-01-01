@@ -1,0 +1,65 @@
+# The flags of a processor and its jumps, for words of any size: n, the number of bits, is an input. Nothing here is about one processor.
+#
+# The flags are one wire: (overflow . (carry . (zero . minus))), each 0 or 1, and one box makes them, `word.flags`. The arithmetic is done on whole
+# numbers, once with a sign and once without. Overflow and carry then ask the same question of the two answers: did cutting it to n bits change it?
+#
+# Every jump is one box too, `word.jump`. What it asks of the flags is an input, a program that reads them, such as `ask.less`.
+#
+# A processor is a layer on top. It says how long its words are, which flags each instruction writes, what each of its conditions asks, and how long
+# an instruction is: x86/flags/conditions.chyp is the one of x86-64.
+# What is proved about these boxes is in machine/derived/flags.chyp, and with it what the conditions mean after a comparison.
+import lib.pure.wires
+import lib.run
+import lib.bits
+
+gen n.0 : 0 -> 1
+gen n.1 : 0 -> 1
+
+let flag.no = id * n.0 ; eq                                      # 0 -> 1, anything else -> 0
+let flag.or = id * n.1 * id ; ite
+def flag.changed = eq ; flag.no                                       # a number after the cut, before -> 1 if they are not the same
+
+def word.unsigned = sw ; id * (n.1 * id ; shl) ; mod          # n, x -> x cut to n bits without a sign, from 0 to 2^n - 1
+
+# ------------------------------------------------------------ the flags
+def flag.over = id * copy ; wrap * id ; copy * id ; id * flag.changed                     # n, x -> cut, 1 if x is no number of n bits with a sign
+def flag.carry = id * copy ; word.unsigned * id ; flag.changed                              # n, u -> 1 if u is no number of n bits without a sign
+def flag.zero.minus = copy ; flag.no * (id * n.0 ; lt) ; cons                            # cut -> (zero . minus)
+# --- n, the exact answer with a sign, the exact one without -> the answer cut to n bits, overflow, the other flags
+def word.flags.apart = copy * id * id ; id * sw * id ; flag.over * flag.carry ; id * sw ; copy * id * id ; id * flag.zero.minus * id * id ; id * sw[2, 1, 0] ; id * id * cons
+# --- n, the exact answer with a sign, the exact one without -> the answer cut to n bits, the flags
+def word.flags = word.flags.apart ; id * cons
+
+# ------------------------------------------------------------ what the arithmetic gives it
+# An adder looks at n bits of each number, and so do these, with a sign and without one
+let both.ways = copy * copy ; id * sw * id ; wrap * word.unsigned                       # n, x -> x with a sign, x without
+let asked.two = (copy ; id * copy) * id * id ; id * id * sw * id ; id * both.ways * both.ways ; id * id * sw * id       # n, a, b -> n, both with a sign, both without
+let asked.three = id * id * id * copy ; asked.two * id * id ; id * id * id * sw[2, 0, 1] * id
+# --- n, a, b -> n, the exact answer with a sign, without one
+def word.exact.add = asked.two ; id * add * add
+def word.exact.sub = asked.two ; id * sub * sub
+# --- the same with a carry c that comes in, 0 or 1: a + b + c and a - b - c
+def word.exact.adc = asked.three ; id * (add * id ; add) * (add * id ; add)
+def word.exact.sbb = asked.three ; id * (sub * id ; sub) * (sub * id ; sub)
+# --- the answer of something that never overflows, such as `band`: both ways it is the same bits
+def word.exact.same = copy * copy ; id * copy * id * id ; sw[0, 1, 3, 2, 4] ; id * wrap * word.unsigned         # n, x
+# --- n, ... -> the answer, the flags
+def add.flags = word.exact.add ; word.flags
+def sub.flags = word.exact.sub ; word.flags
+def adc.flags = word.exact.adc ; word.flags
+def sbb.flags = word.exact.sbb ; word.flags
+def same.flags = word.exact.same ; word.flags
+
+# ------------------------------------------------------------ what a jump can ask: flags -> 1 or 0
+def ask.over = fst
+def ask.carry = snd ; fst                                   # after a difference: below, that is less without a sign
+def ask.zero = snd ; snd ; fst                              # after a difference: equal
+def ask.minus = snd ; snd ; snd
+def ask.less = copy ; ask.minus * ask.over ; flag.changed        # the sign is wrong exactly when there was an overflow
+def ask.not.above = copy ; ask.zero * ask.carry ; flag.or
+def ask.not.greater = copy ; ask.zero * ask.less ; flag.or
+def ask.always = del ; n.1
+
+# ------------------------------------------------------------ the jump
+# --- what it asks (a program), address, the counter of the next instruction, flags -> the next counter
+def word.jump = id * sw[2, 0, 1] ; run * id * id ; ite

@@ -1,0 +1,216 @@
+# What the known theorems speak of: primes, powers modulo n, and the numbers that each test looks at.
+#
+# Every definition here is also worked out in the textbook way by tests/test_prime_choice.py, and compared. The comment above each `def` is the same as a term.
+import lib.machine.common
+import lib.run
+
+gen try : 1 -> 1
+gen power.by : 1 -> 1
+gen power.step : 3 -> 1
+gen rest.by : 1 -> 1
+gen rest.step : 4 -> 1
+gen gcd.of : 1 -> 1
+gen factor.good : 3 -> 1
+gen pocklington.fits : 2 -> 1
+gen strong.by : 1 -> 1
+gen strong.first : 1 -> 1
+gen strong.square : 2 -> 1
+gen answer.of : 2 -> 1
+gen strong.each : 1 -> 1
+gen psi.table : 1 -> 1
+gen quote.answer.no : 0 -> 1
+gen quote.answer.yes : 0 -> 1
+gen quote.try.start : 0 -> 1
+gen quote.try.small : 0 -> 1
+gen quote.try.one : 0 -> 1
+gen quote.try.next : 0 -> 1
+gen quote.bits.more : 0 -> 1
+gen quote.power.more : 0 -> 1
+gen quote.rest.end : 0 -> 1
+gen quote.rest.more : 0 -> 1
+gen quote.gcd.end : 0 -> 1
+gen quote.gcd.more : 0 -> 1
+gen quote.rounds.end : 0 -> 1
+gen quote.rounds.more : 0 -> 1
+gen quote.part.more : 0 -> 1
+gen quote.factors.good : 0 -> 1
+gen quote.factors.look : 0 -> 1
+gen quote.fermat.wrong : 0 -> 1
+gen quote.pocklington.power : 0 -> 1
+gen quote.strong.odd : 0 -> 1
+gen quote.strong.even : 0 -> 1
+gen quote.strong.none : 0 -> 1
+gen quote.strong.more : 0 -> 1
+gen quote.strong.each : 0 -> 1
+gen quote.strong.one : 0 -> 1
+gen n.3 : 0 -> 1
+gen n.4 : 0 -> 1
+gen n.5 : 0 -> 1
+gen n.6 : 0 -> 1
+gen n.7 : 0 -> 1
+gen n.8 : 0 -> 1
+gen n.9 : 0 -> 1
+gen n.10 : 0 -> 1
+gen n.11 : 0 -> 1
+gen n.12 : 0 -> 1
+gen n.13 : 0 -> 1
+gen n.17 : 0 -> 1
+gen n.19 : 0 -> 1
+gen n.23 : 0 -> 1
+gen n.29 : 0 -> 1
+gen n.31 : 0 -> 1
+gen n.37 : 0 -> 1
+gen n.41 : 0 -> 1
+gen n.2047 : 0 -> 1
+gen n.1373653 : 0 -> 1
+gen n.25326001 : 0 -> 1
+gen n.3215031751 : 0 -> 1
+gen n.2152302898747 : 0 -> 1
+gen n.3474749660383 : 0 -> 1
+gen n.341550071728321 : 0 -> 1
+gen n.3825123056546413051 : 0 -> 1
+gen n.318665857834031151167461 : 0 -> 1
+gen n.3317044064679887385961981 : 0 -> 1
+
+# ------------------------------------------------------------ prime
+# 1 if n is prime and 0 if not, by trying every divisor d with d d <= n. That this is what prime means: mathlib, Nat.prime_def_le_sqrt
+# is.prime(n) = if(lt(1, n), 'try.start, 'answer.no, n)
+def is.prime = copy ; (n.1 * id ; lt) * quote.try.start * quote.answer.no * id ; branch
+# answer.no(x) = snd(cons(x, 0))
+def answer.no = (id * n.0 ; cons) ; snd
+# answer.yes(x) = snd(cons(x, 1))
+def answer.yes = (id * n.1 ; cons) ; snd
+# try.start(n) = try(cons(n, 2))
+def try.start = (id * n.2 ; cons) ; try
+# try.below[n, d] = lt(d, n)
+let try.below = unpair ; sw ; lt
+# try(x) = if(try.below(x), 'try.small, 'answer.yes, x)
+def try = copy ; try.below * quote.try.small * quote.answer.yes * id ; branch
+# try.past[n, d] = lt(n, mul(d, d))
+let try.past = unpair ; id * copy ; id * mul ; lt
+# try.small(x) = if(try.past(x), 'answer.yes, 'try.one, x)
+def try.small = copy ; try.past * quote.answer.yes * quote.try.one * id ; branch
+# try.rest[n, d] = mod(n, d)
+let try.rest = unpair ; mod
+# try.one(x) = if(try.rest(x), 'try.next, 'answer.no, x)
+def try.one = copy ; try.rest * quote.try.next * quote.answer.no * id ; branch
+# try.next[n, d] = try(cons(n, add(d, 1)))
+def try.next = unpair ; (id * (id * n.1 ; add) ; cons) ; try
+
+# ------------------------------------------------------------ powers, by squaring. A number is taken apart into its bits first, the last bit first: 6 is (0 . (1 . (1 . 0)))
+# bits(k) = if(lt(0, k), 'bits.more, 'answer.no, k)
+def bits = copy ; (n.0 * id ; lt) * quote.bits.more * quote.answer.no * id ; branch
+# bits.more(k) = cons(mod(k, 2), bits(div(k, 2)))
+def bits.more = copy ; (id * n.2 ; mod) * ((id * n.2 ; div) ; bits) ; cons
+# power(a, k) = a^k, and 1 for k < 0
+# power(a, k) = power.by(cons(bits(k), a))
+def power = sw ; (bits * id ; cons) ; power.by
+# power.by(x) = if(pairp(fst(x)), 'power.more, 'answer.yes, x)
+def power.by = copy ; (fst ; pairp) * quote.power.more * quote.answer.yes * id ; branch
+# power.more[l, a] = power.step(a, fst(l), power.by(cons(snd(l), a)))
+def power.more = unpair ; copy * copy ; sw[2, 0, 1, 3] ; id * fst * ((snd * id ; cons) ; power.by) ; power.step
+# power.step(a, b, r) = mul(mul(r, r), ite(b, a, 1))
+def power.step = id * id * copy ; sw[2, 3, 1, 0] ; mul * (id * id * n.1 ; ite) ; mul
+# rest(n, a, k) = a^k mod n, without ever making a number above n n
+# rest(n, a, k) = rest.by(pair(bits(k), n, a))
+def rest = sw[2, 0, 1] ; (bits * cons ; cons) ; rest.by
+# rest.by(x) = if(pairp(fst(x)), 'rest.more, 'rest.end, x)
+def rest.by = copy ; (fst ; pairp) * quote.rest.more * quote.rest.end * id ; branch
+# rest.end[l, n, a] = mod(1, n)
+def rest.end = unpair3 ; del * id * del ; n.1 * id ; mod
+# rest.more[l, n, a] = rest.step(n, a, fst(l), rest.by(pair(snd(l), n, a)))
+def rest.more = unpair3 ; copy * copy * copy ; sw[2, 4, 0, 1, 3, 5] ; id * id * fst * ((snd * cons ; cons) ; rest.by) ; rest.step
+# rest.step(n, a, b, r) = mod(mul(mod(mul(r, r), n), ite(b, a, 1)), n)
+def rest.step = copy * id * id * copy ; sw[4, 5, 0, 3, 2, 1] ; ((mul * id ; mod) * (id * id * n.1 ; ite) ; mul) * id ; mod
+# the largest number that divides both
+# gcd(a, b) = gcd.of(cons(a, b))
+def gcd = cons ; gcd.of
+# gcd.of(x) = if(snd(x), 'gcd.more, 'gcd.end, x)
+def gcd.of = copy ; snd * quote.gcd.more * quote.gcd.end * id ; branch
+# gcd.end[a, b] = a
+def gcd.end = unpair ; id * del
+# gcd.more[a, b] = gcd.of(cons(b, mod(a, b)))
+def gcd.more = unpair ; id * copy ; sw[1, 0, 2] ; (id * mod ; cons) ; gcd.of
+
+# ------------------------------------------------------------ Lucas and Lehmer: S(0) = 4 and S(i + 1) = S(i)^2 - 2
+# mersenne(p) = sub(power(2, p), 1)
+def mersenne = (n.2 * id ; power) * n.1 ; sub
+# (m . (k . s)): k rounds from s, modulo m
+# rounds.left[m, k, s] = lt(0, k)
+let rounds.left = unpair3 ; del * id * del ; n.0 * id ; lt
+# rounds(x) = if(rounds.left(x), 'rounds.more, 'rounds.end, x)
+def rounds = copy ; rounds.left * quote.rounds.more * quote.rounds.end * id ; branch
+# rounds.end[m, k, s] = s
+def rounds.end = unpair3 ; del * del * id
+# rounds.more[m, k, s] = rounds(pair(m, sub(k, 1), mod(sub(mul(s, s), 2), m)))
+def rounds.more = unpair3 ; copy * id * copy ; sw[0, 2, 3, 4, 1] ; (id * ((id * n.1 ; sub) * ((mul * n.2 ; sub) * id ; mod) ; cons) ; cons) ; rounds
+# 1 if 2^p - 1 divides S(p - 2)
+# lucas.passes(p) = eq(rounds(pair(mersenne(p), sub(p, 2), 4)), 0)
+def lucas.passes = copy ; ((mersenne * ((id * n.2 ; sub) * n.4 ; cons) ; cons) ; rounds) * n.0 ; eq
+
+# ------------------------------------------------------------ Pocklington: l is a list of (q . e), and stands for the product of all q^e, a part of n - 1 that is known in factors
+# part(l) = if(pairp(l), 'part.more, 'answer.yes, l)
+def part = copy ; pairp * quote.part.more * quote.answer.yes * id ; branch
+# part.more(l) = mul(power(fst(fst(l)), snd(fst(l))), part(snd(l)))
+def part.more = (copy ; id * copy) ; ((fst ; fst) * (fst ; snd) ; power) * (snd ; part) ; mul
+# each q is prime, and a^((n - 1) / q) - 1 has no factor in common with n
+# factors.good(x) = if(pairp(fst(x)), 'factors.look, 'answer.yes, x)
+def factors.good = copy ; (fst ; pairp) * quote.factors.look * quote.answer.yes * id ; branch
+# factors.look[l, n, a] = if(factor.good(fst(fst(l)), n, a), 'factors.good, 'answer.no, pair(snd(l), n, a))
+def factors.look = unpair3 ; copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; ((fst ; fst) * id * id ; factor.good) * quote.factors.good * quote.answer.no * (snd * cons ; cons) ; branch
+# factor.good(q, n, a) = and(is.prime(q), eq(gcd(n, sub(rest(n, a, div(sub(n, 1), q)), 1)), 1))
+def factor.good = copy * (copy ; id * copy) * id ; sw[0, 2, 3, 5, 4, 1] ; is.prime * ((id * ((id * id * ((id * n.1 ; sub) * id ; div) ; rest) * n.1 ; sub) ; gcd) * n.1 ; eq) * n.0 ; ite
+# fermat.holds(n, a) = eq(rest(n, a, sub(n, 1)), 1)
+def fermat.holds = copy * id ; sw[0, 2, 1] ; (id * id * (id * n.1 ; sub) ; rest) * n.1 ; eq
+# 0 < a < n, and a^(n - 1) is not 1 modulo n
+# fermat.fails(n, a) = if(and(lt(0, a), lt(a, n)), 'fermat.wrong, 'answer.no, cons(n, a))
+def fermat.fails = copy * (copy ; id * copy) ; sw[2, 3, 0, 1, 4] ; ((n.0 * id ; lt) * lt * n.0 ; ite) * quote.fermat.wrong * quote.answer.no * cons ; branch
+# fermat.wrong[n, a] = not(fermat.holds(n, a))
+def fermat.wrong = unpair ; fermat.holds * n.0 ; eq
+# n > 1, part(l) divides n - 1, n <= part(l)^2: this costs next to nothing, so it is asked first. Then a^(n - 1) = 1 modulo n, and all factors are good
+# pocklington[n, a, l] = if(pocklington.fits(n, part(l)), 'pocklington.power, 'answer.no, pair(n, a, l))
+def pocklington = unpair3 ; copy * id * copy ; sw[0, 3, 1, 2, 4] ; (id * part ; pocklington.fits) * quote.pocklington.power * quote.answer.no * (id * cons ; cons) ; branch
+# pocklington.fits(n, f) = and(lt(1, n), and(eq(mod(sub(n, 1), f), 0), lt(n, add(mul(f, f), 1))))
+def pocklington.fits = (copy ; id * copy) * (copy ; id * copy) ; sw[0, 1, 3, 2, 4, 5] ; (n.1 * id ; lt) * ((((id * n.1 ; sub) * id ; mod) * n.0 ; eq) * (id * (mul * n.1 ; add) ; lt) * n.0 ; ite) * n.0 ; ite
+# pocklington.power[n, a, l] = if(fermat.holds(n, a), 'factors.good, 'answer.no, pair(l, n, a))
+def pocklington.power = unpair3 ; copy * copy * id ; sw[0, 2, 4, 1, 3] ; fermat.holds * quote.factors.good * quote.answer.no * (id * cons ; cons) ; branch
+
+# ------------------------------------------------------------ strong tests. n - 1 = 2^s d with d odd: a^d = 1, or a^(2^r d) = -1 for some r below s, modulo n
+# strong(n, a) = snd(strong.by(pair(bits(sub(n, 1)), n, a)))
+def strong = copy * id ; ((((id * n.1 ; sub) ; bits) * cons ; cons) ; strong.by) ; snd
+# the bits that are left stand for k, gives (a^k mod n . 1 if one of the above holds for the numbers up to k)
+# strong.by(x) = if(fst(fst(x)), 'strong.odd, 'strong.even, x)
+def strong.by = copy ; (fst ; fst) * quote.strong.odd * quote.strong.even * id ; branch
+# strong.odd(x) = strong.first(rest.by(x))
+def strong.odd = rest.by ; strong.first
+# strong.first(r) = cons(r, eq(r, 1))
+def strong.first = copy ; id * (id * n.1 ; eq) ; cons
+# strong.even(x) = if(pairp(fst(x)), 'strong.more, 'strong.none, x)
+def strong.even = copy ; (fst ; pairp) * quote.strong.more * quote.strong.none * id ; branch
+# strong.none(x) = pair(1, answer.no(x))
+def strong.none = n.1 * answer.no ; cons
+# strong.more[l, n, a] = strong.square(n, strong.by(pair(snd(l), n, a)))
+def strong.more = unpair3 ; id * copy * id ; sw[1, 0, 2, 3] ; id * ((snd * cons ; cons) ; strong.by) ; strong.square
+# strong.square(n, y) = cons(mod(mul(fst(y), fst(y)), n), ite(eq(fst(y), sub(n, 1)), 1, snd(y)))
+def strong.square = copy * (copy ; id * copy ; id * id * copy) ; sw[2, 3, 0, 4, 1, 5] ; ((fst * fst ; mul) * id ; mod) * ((fst * (id * n.1 ; sub) ; eq) * n.1 * snd ; ite) ; cons
+# strong to the first m of the prime bases 2, 3, 5 ... 41
+# bases(x) = answer.of(x, pair(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 0))
+def bases = id * (n.2 * (n.3 * (n.5 * (n.7 * (n.11 * (n.13 * (n.17 * (n.19 * (n.23 * (n.29 * (n.31 * (n.37 * (n.41 * n.0 ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; answer.of
+# answer.of(x, y) = snd(cons(x, y))
+def answer.of = cons ; snd
+# strong.all(n, m) = eq(strong.each(pair(bases(m), m, n)), 1)
+def strong.all = id * copy ; sw[1, 2, 0] ; ((bases * cons ; cons) ; strong.each) * n.1 ; eq
+# strong.left[l, m, n] = lt(0, m)
+let strong.left = unpair3 ; del * id * del ; n.0 * id ; lt
+# strong.each(x) = if(strong.left(x), 'strong.one, 'answer.yes, x)
+def strong.each = copy ; strong.left * quote.strong.one * quote.answer.yes * id ; branch
+# strong.one[l, m, n] = if(strong(n, fst(l)), 'strong.each, 'answer.no, pair(snd(l), sub(m, 1), n))
+def strong.one = unpair3 ; copy * id * copy ; sw[3, 0, 1, 2, 4] ; (id * fst ; strong) * quote.strong.each * quote.answer.no * (snd * ((id * n.1 ; sub) * id ; cons) ; cons) ; branch
+# the smallest number that is not prime and strong to the first m prime bases, for m from 1 to 13. 0 for any other m
+# psi(m) = assoc(m, psi.table(m))
+def psi = copy ; id * psi.table ; assoc
+# psi.table(m) = answer.of(m, pair(cons(1, 2047), cons(2, 1373653), cons(3, 25326001), cons(4, 3215031751), cons(5, 2152302898747), cons(6, 3474749660383), cons(7, 341550071728321), cons(8, 341550071728321), cons(9, 3825123056546413051), cons(10, 3825123056546413051), cons(11, 3825123056546413051), cons(12, 318665857834031151167461), cons(13, 3317044064679887385961981), 0))
+def psi.table = id * ((n.1 * n.2047 ; cons) * ((n.2 * n.1373653 ; cons) * ((n.3 * n.25326001 ; cons) * ((n.4 * n.3215031751 ; cons) * ((n.5 * n.2152302898747 ; cons) * ((n.6 * n.3474749660383 ; cons) * ((n.7 * n.341550071728321 ; cons) * ((n.8 * n.341550071728321 ; cons) * ((n.9 * n.3825123056546413051 ; cons) * ((n.10 * n.3825123056546413051 ; cons) * ((n.11 * n.3825123056546413051 ; cons) * ((n.12 * n.318665857834031151167461 ; cons) * ((n.13 * n.3317044064679887385961981 ; cons) * n.0 ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; cons) ; answer.of
+# 41 < n < psi(m), and n is odd
+# strong.fits(n, m) = and(mod(n, 2), and(lt(41, n), lt(n, psi(m))))
+def strong.fits = (copy ; id * copy) * id ; (id * n.2 ; mod) * ((n.41 * id ; lt) * (id * psi ; lt) * n.0 ; ite) * n.0 ; ite

@@ -11,6 +11,8 @@ import lib.x86.flags.choices
 
 gen quote.x86_given_below : 0 -> 1
 gen quote.x86_given_below_last : 0 -> 1
+gen quote.x86_given_below32 : 0 -> 1
+gen quote.x86_given_below32_last : 0 -> 1
 gen quote.x86_given_equal : 0 -> 1
 gen quote.x86_given_equal_last : 0 -> 1
 gen quote.x86_given_less : 0 -> 1
@@ -29,6 +31,8 @@ def x86_when_less = copy * copy * n.1 ; id * sw * id * id ; x86_less * id * sub 
 def x86_when_not_less = copy * copy ; id * sw[1, 2, 0] ; x86_less * x86_low64 * id ; ite
 # x, c -> x, which is from 0 to c - 1
 def x86_when_below = copy * id * n.0 ; id * sw * id ; x86_below * id * id ; ite
+# x, c -> x, whose low 32 bits are from 0 to c - 1
+def x86_when_below32 = copy * id * n.0 ; id * sw * id ; (x86_low32 * id ; x86_below) * id * id ; ite
 # --- and about two numbers that are both unknown
 # x, y -> x, and x < y
 def x86_when_less_1 = copy * id * n.0 ; id * sw * id ; x86_less * id * id ; ite
@@ -45,6 +49,8 @@ def x86_given_not_less = copy ; snd * copy ; fst * fst * snd ; x86_low64 * id * 
 def x86_given_not_less_last = copy ; snd * fst ; x86_low64 * id ; x86_when_not_less
 def x86_given_below = copy ; snd * copy ; fst * fst * snd ; x86_low64 * id * snd ; x86_when_below * id ; cons
 def x86_given_below_last = copy ; snd * fst ; x86_low64 * id ; x86_when_below
+def x86_given_below32 = copy ; snd * copy ; fst * fst * snd ; id * id * snd ; x86_when_below32 * id ; cons
+def x86_given_below32_last = copy ; snd * fst ; x86_when_below32
 def x86_given_equal = unpair ; id * snd ; cons
 def x86_given_equal_last = fst
 # (x, (y, rest)), or (x, y)
@@ -77,6 +83,15 @@ rule path_equal_last :
 rule path_less_two_last :
   x86_low64 * x86_low64 * id * id ; copy * copy * id * id ; id * sw[1, 3, 0, 2] * id ; x86_less * id * cons * id ; id * id * sw ; ite * id ; run
   = id * sw * id ; x86_low64 * quote.x86_given_less_two_last * id * x86_low64 * quote.x86_given_not_less_two_last * id ; copy * comp * copy * comp ; id * sw[2, 1, 4, 0, 3] ; x86_less * id * id * cons ; ite * id ; run
+# --- a test of the low 32 bits: the branch may be given a number that is 0 where the test fails
+rule path_below32 :
+  copy * id * id * id * id ; sw[0, 2, 3, 4, 1, 5] ; ((x86_low32 * id ; x86_below) * id * id ; ite) * cons ; run
+  = copy * copy * id * id * id ; sw[0, 2, 3, 4, 5, 1, 6] ; ((x86_low32 * id ; x86_below) * ((quote.x86_given_below32 * id ; pev) * id ; comp) * id ; ite) * cons ; run
+rule path_below32_last :
+  copy * id * id * id ; sw[0, 2, 3, 4, 1] ; ((x86_low32 * id ; x86_below) * id * id ; ite) * id ; run
+  = copy * copy * id * id ; sw[0, 2, 3, 4, 5, 1] ; ((x86_low32 * id ; x86_below) * ((quote.x86_given_below32_last * id ; pev) * id ; comp) * id ; ite) * id ; run
+rule low32_when_below32 : x86_when_below32 ; x86_low32 = x86_low32 * id ; x86_when_below
+rule zero32_when_below32 : x86_when_below32 ; x86_zero32 = (x86_low32 * id ; x86_when_below) ; x86_zero32
 # ------------------------------------------------------------ the same test again
 rule again_less :
   copy * copy ; id * sw * id ; x86_low64 * x86_low64 * x86_low64 * x86_low64 ; x86_when_less_1 * x86_when_less_2 ; x86_low64 * x86_low64 ; x86_less

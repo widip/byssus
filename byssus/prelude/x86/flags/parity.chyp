@@ -1,0 +1,41 @@
+# What a test of the last bit has shown, used in the branches after it.
+#
+# After `if (x & 1)`, the branch for yes may be given x86_when_odd (x) instead of x, and the one for no x86_when_even (x). That is x itself
+# whenever the branch is taken, as in paths.chyp. Then the same test is not made again, and an odd x is not 0. So a loop that starts with such
+# a test starts behind it. The assembly is written with x itself.
+#
+# These rules are proved in x86/flags/derived/parity.chyp, from what odd and even mean for words of any size (machine/derived/parity.chyp), and that from
+# whole numbers (category/numbers/odd.chyp). They are tested too (tests/test_parity.py, tests/test_z3_laws.py).
+import lib.x86.flags.paths
+
+gen quote.x86_given_odd : 0 -> 1
+gen quote.x86_given_odd_last : 0 -> 1
+gen quote.x86_given_even : 0 -> 1
+gen quote.x86_given_even_last : 0 -> 1
+
+let parity.bit = id * n.1 ; x86_and
+# x -> x, which is odd
+def x86_when_odd = copy ; (parity.bit) * id * n.1 ; ite
+# x -> x, which is even
+def x86_when_even = copy ; (parity.bit) * n.0 * id ; ite
+# the same for what a branch is given: (x, rest), or x
+def x86_given_odd = unpair ; (x86_low64 ; x86_when_odd) * id ; cons
+def x86_given_odd_last = x86_low64 ; x86_when_odd
+def x86_given_even = unpair ; (x86_low64 ; x86_when_even) * id ; cons
+def x86_given_even_last = x86_low64 ; x86_when_even
+
+# ------------------------------------------------------------ the rules: a branch may be given that instead
+# A, B, x, rest: A if x is even, and otherwise B
+let parity.even = parity.bit ; id * n.0 ; x86_equal
+rule path_parity :
+  id * id * (x86_low64 ; copy) * id ; id * id * (parity.even) * cons ; sw[2, 0, 1] * id ; ite * id ; run
+  = id * id * (x86_low64 ; copy) * id ; (quote.x86_given_even * id ; comp) * (quote.x86_given_odd * id ; comp) * (parity.even) * cons ; sw[2, 0, 1] * id ; ite * id ; run
+rule path_parity_last :
+  id * id * (x86_low64 ; copy) ; id * id * (parity.even) * id ; sw[2, 0, 1] * id ; ite * id ; run
+  = id * id * (x86_low64 ; copy) ; (quote.x86_given_even_last * id ; comp) * (quote.x86_given_odd_last * id ; comp) * (parity.even) * id ; sw[2, 0, 1] * id ; ite * id ; run
+# ------------------------------------------------------------ what follows
+rule odd_bit : x86_when_odd ; parity.bit = del ; n.1
+rule even_bit : x86_when_even ; parity.bit = del ; n.0
+rule odd_is_not_0 : x86_when_odd ; id * n.0 ; x86_equal = del ; n.0
+rule odd_low : x86_when_odd ; x86_low64 = x86_low64 ; x86_when_odd
+rule even_low : x86_when_even ; x86_low64 = x86_low64 ; x86_when_even

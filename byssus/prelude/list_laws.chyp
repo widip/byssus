@@ -1,0 +1,207 @@
+# Laws of the list boxes, for all lists and all programs that end. They are theorems, written as rules to be used in other proofs: the proofs are
+# in theorems/algebra/lists, 1,091 steps from the definitions in list.chyp and one induction, `list_loop`.
+#
+# Every loop down a list is a fold (list.turn_fold, list.size_is, list.map_is, list.keep_is), and a fold goes through each of them: over a joined list it is two folds, one
+# after the other (list.fold_join), over a mapped or a filtered list it is a fold with another step (list.fold_map, list.fold_keep). The rest follows:
+# joining two maps, filters, or one of each, lengths, and turning round. Some laws of Haskell's lists say `list` where these say `list, then n.0 ;
+# list.join`: that is the list with 0 at its end, whatever was there. For a list that ends in 0 it changes nothing, but a box here takes any value.
+import lib.laws
+import lib.list
+import lib.category.numbers.induction
+
+gen list.back.from : 1 -> 1
+gen list.loop.from : 1 -> 1
+gen quote.list.back.more : 0 -> 1
+gen quote.list.back.end : 0 -> 1
+gen quote.list.loop.look : 0 -> 1
+gen quote.list.loop.next : 0 -> 1
+gen quote.list.loop.stop : 0 -> 1
+gen quote.list.loop.none : 0 -> 1
+gen quote.loop.fold_start : 0 -> 1
+gen quote.list.stay : 0 -> 1
+gen quote.list.no : 0 -> 1
+gen quote.list.put : 0 -> 1
+gen quote.list.count : 0 -> 1
+gen quote.list.same : 0 -> 1
+gen quote.list.turned : 0 -> 1
+gen quote.list.put.map : 0 -> 1
+gen quote.list.put.keep : 0 -> 1
+gen quote.list.after.map : 0 -> 1
+gen quote.list.after.keep : 0 -> 1
+gen quote.list.both : 0 -> 1
+
+# ------------------------------------------------------------ from the last item to the first: Haskell's foldr. The program gets (item . what the items after it gave)
+def list.back.end = snd ; snd
+def list.back.more = copy ; snd * copy ; fst * fst * copy ; id * fst * fst * snd ; id * id * snd * id ; id * id * cons ; id * id * list.back.from ; id * cons ; run
+def list.back.from = copy ; (fst ; pairp) * quote.list.back.more * quote.list.back.end * id ; branch
+def list.back = sw[2, 0, 1] ; pair3 ; list.back.from                         # program, start, list -> what program(item . so far) gives at the end                         # program, start, list
+
+# ------------------------------------------------------------ programs that the laws speak about
+# (so far . x) -> so far
+def list.stay = fst
+# x -> 0
+def list.no = n.0 * del
+# (so far . x) -> (x . so far)
+def list.put = copy ; snd * fst ; cons
+# (so far . x) -> one more
+def list.count = fst * n.1 ; add
+# x -> x
+def list.same = id
+# (p . (so far . x)) -> what p gives for (x . so far)
+def list.turned = copy ; fst * copy ; id * snd * snd ; id * snd * fst ; id * cons ; run
+# (f . (so far . x)) -> (f(x) . so far)
+def list.put.map = copy ; fst * copy ; id * snd * snd ; id * snd * fst ; run * id ; cons
+# (p . (so far . x)) -> (x . so far) if p(x) is not 0
+def list.put.keep = copy ; fst * copy ; id * snd * copy ; id * snd * snd * copy ; run * snd * snd * snd ; id * id * fst * fst ; id * cons * id ; ite
+# ((p . f) . (so far . x)) -> p(so far . f(x))
+def list.after.map = copy ; fst * copy ; fst * snd * copy ; id * fst * fst * snd ; id * id * snd * snd ; id * id * run ; id * cons ; run
+# ((p . q) . (so far . x)) -> p(so far . x) if q(x) is not 0
+def list.after.keep = copy * quote.list.stay ; fst * copy * id ; snd * snd * copy * id ; id * id * id * sw ; id * snd * fst * id * snd ; run * fst * id * id ; ite * id ; run
+# ((p . q) . x) -> q(x) if p(x) is not 0
+def list.both = copy * quote.list.no ; fst * copy * id ; fst * snd * copy * id ; id * id * id * sw ; run * fst * id * snd ; id * snd * id * id ; ite * id ; run
+
+# ------------------------------------------------------------ the one induction, which is tested and not proved
+# A loop is a program h that takes (list . state). It follows the step n if h((x . rest) . s) = h(rest . n(s . x)).
+# h, n, x, rest, s -> 1 if h follows n there. And the same for m = ((x . rest) . s)
+def list.loop.at = copy * id * copy * copy * copy ; id * id * sw[1, 3, 5, 0, 4, 6, 2] ; id * id * cons * id * id * id * cons ; id * id * id * id * sw * id ; id * id * cons * id * run ; id * sw * id * id ; run * id * cons ; id * run ; eq
+def list.loop.holds = id * id * copy ; id * id * fst * copy ; id * id * fst * fst * snd ; id * id * id * snd * id ; list.loop.at
+# (list . (s . (h . n))) -> the first place on the way down the list where h does not follow n, as (what is left of the list . s), or 0 if there is none
+def list.loop.next = copy ; fst * copy ; snd * snd * copy ; id * snd * snd * copy ; id * snd * fst * fst * snd ; id * id * id * fst * snd ; id * id * cons * id ; id * run * id ; id * cons ; cons ; list.loop.from
+def list.loop.stop = copy ; fst * snd ; id * fst ; cons
+def list.loop.none = del ; n.0
+def list.loop.look = copy ; (copy ; snd * copy ; snd * snd * copy ; fst * snd * fst * copy ; id * snd * fst * fst * snd ; id * id * id * snd * fst ; list.loop.at) * quote.list.loop.next * quote.list.loop.stop * id ; branch
+def list.loop.from = copy ; (fst ; pairp) * quote.list.loop.look * quote.list.loop.none * id ; branch
+def list.loop.where = sw[2, 3, 0, 1] ; id * id * cons ; id * cons ; cons ; list.loop.from
+rule list_loop : id * del * cons ; run
+  = copy * copy * copy * copy ; id * sw * sw * sw * id ; id * id * copy * id * copy * id * copy * copy ; id * id * id * sw[2, 1, 4, 0, 5, 3] * sw * id ; id * id * list.loop.where * copy * list.end * id * id * copy * id ; id * id * id * id * sw * id * id * id * id * id ; list.loop.holds * id * id * id * list.fold * cons ; id * id * id * sw * id ; id * id * cons * run ; id * run * id ; ite
+
+# p, k, m -> 1 if p(p(k . s) . x) = p(k . p(s . x)) at the place m = ((x . rest) . s)
+def list.group.at = copy * copy * copy ; id * id * id * sw * id ; id * copy * id * snd * id * copy ; id * id * copy * cons * id * fst * copy ; id * sw * sw[1, 3, 2, 0] * id * id ; id * id * run * fst * id * id * snd * fst ; id * id * cons * id * id * id * fst ; id * sw * id * id * id * id ; run * id * id * id * cons ; id * id * id * run ; id * id * cons ; id * run ; eq
+def loop.fold_start = copy ; fst * copy ; fst * fst * copy ; id * fst * fst * copy ; id * id * snd * snd * snd ; id * id * id * snd * fst ; id * id * cons * id ; id * run * id ; list.fold
+
+# ------------------------------------------------------------ the theorems
+rule list.join_next : cons * id ; list.join
+  = id * list.join ; cons
+
+rule list.join_0 : n.0 * id ; list.join
+  = id
+
+rule list.join_end : list.end * id ; list.join
+  = del * id
+
+rule list.onto_next : cons * id ; cons ; list.turn.onto
+  = sw * id ; id * cons ; cons ; list.turn.onto
+
+rule list.onto_0 : n.0 * id ; cons ; list.turn.onto
+  = id
+
+rule list.map_next : id * cons ; list.map
+  = copy * id * id ; id * sw * id ; run * list.map ; cons
+
+rule list.map_0 : id * n.0 ; list.map
+  = n.0 * del
+
+rule list.map_end : id * list.end ; list.map
+  = n.0 * del * del
+
+rule list.keep_next : id * cons ; list.keep
+  = copy * copy * copy ; id * sw[1, 2, 0] * id * id ; run * id * copy * id * id ; id * id * id * sw * id ; id * id * list.keep * list.keep ; id * cons * id ; ite
+
+rule list.keep_0 : id * n.0 ; list.keep
+  = n.0 * del
+
+rule list.keep_end : id * list.end ; list.keep
+  = n.0 * del * del
+
+# The first item goes into the start
+rule list.fold_next : id * id * cons ; list.fold
+  = copy * cons * id ; id * run * id ; list.fold
+
+rule list.fold_0 : id * id * n.0 ; list.fold
+  = del * id
+
+rule list.fold_end : id * id * list.end ; list.fold
+  = del * id * del
+
+rule list.back_next : id * id * cons ; list.back
+  = id * sw * id ; copy * id * id * id ; id * sw * id * id ; id * id * list.back ; id * cons ; run
+
+rule list.back_0 : id * id * n.0 ; list.back
+  = del * id
+
+rule list.back_end : id * id * list.end ; list.back
+  = del * id * del
+
+# From the last item to the first is from the first to the last, turned round
+rule list.back_turn : quote.list.turned * id * id * list.turn ; pev * id * id ; list.fold
+  = list.back
+
+rule list.turn_fold : cons ; list.turn.onto
+  = sw ; quote.list.put * id * id ; list.fold
+
+rule list.size_is : list.size
+  = quote.list.count * n.0 * id ; list.fold
+
+rule list.map_is : list.map
+  = quote.list.put.map * id * n.0 * id ; pev * id * id ; list.fold ; list.turn
+
+rule list.keep_is : list.keep
+  = quote.list.put.keep * id * n.0 * id ; pev * id * id ; list.fold ; list.turn
+
+rule list.fold_join : id * sw[2, 1, 0] ; id * id * list.join ; list.fold
+  = id * sw[2, 1, 0] ; copy * id * id * id ; id * list.fold * id ; list.fold
+
+rule list.fold_map : id * sw[2, 0, 1] ; id * id * list.map ; list.fold
+  = id * id * sw ; quote.list.after.map * cons * id * id ; pev * id * id ; list.fold
+
+rule list.fold_keep : id * sw[2, 0, 1] ; id * id * list.keep ; list.fold
+  = id * id * sw ; quote.list.after.keep * cons * id * id ; pev * id * id ; list.fold
+
+# For an associative program the start can be put in front of the whole fold
+rule list.fold_start : id * id * sw ; copy * cons * id ; id * run * id ; list.fold
+  = quote.loop.fold_start * copy * copy * copy * copy ; sw * id * id * id * id * id * id * id ; id * id * copy * id * copy * id * copy * id * copy ; id * id * id * sw[2, 1, 0] * sw * id * sw[1, 2, 0] * id ; id * id * cons * id * copy * id * copy * id * id * id * id * id ; id * id * id * id * id * sw * id * sw[2, 1, 3, 0] * sw ; id * pev * id * id * id * copy * id * id * id * id * cons * id ; id * sw * id * id * sw[3, 0, 2, 1] * id * id * id * id ; id * id * list.loop.where * id * id * copy * id * id * id * id ; id * id * id * id * id * id * sw[2, 1, 0] * id * id ; list.group.at * id * id * list.fold * copy * id * id ; id * id * cons * id * run * id ; id * run * list.fold ; ite
+
+# Joining is associative
+rule list.join_group : list.join * id ; list.join
+  = id * list.join ; list.join
+
+rule list.join_back : list.join
+  = sw ; quote.list.same * id * id ; list.back
+
+# Turning a joined list round joins the two, turned round, the other way
+rule list.turn_join : list.join ; list.turn
+  = sw ; list.turn * list.turn ; list.join
+
+# Turning round twice leaves the list, with 0 at its end
+rule list.turn_twice : list.turn ; list.turn
+  = id * n.0 ; list.join
+
+rule list.turn_thrice : list.turn ; list.turn ; list.turn
+  = list.turn
+
+# Mapping f and then g is mapping "f, then g" once
+rule list.map_map : sw * id ; id * list.map ; list.map
+  = comp * id ; list.map
+
+# Keeping twice is keeping once what passes both
+rule list.keep_keep : sw * id ; id * list.keep ; list.keep
+  = quote.list.both * cons * id ; pev * id ; list.keep
+
+# What f gives can be tested before or after
+rule list.keep_map : id * list.map ; list.keep
+  = sw * id ; copy * id * id ; id * comp * id ; id * list.keep ; list.map
+
+rule list.map_join : id * list.join ; list.map
+  = copy * id * id ; id * sw * id ; list.map * list.map ; list.join
+
+rule list.keep_join : id * list.join ; list.keep
+  = copy * id * id ; id * sw * id ; list.keep * list.keep ; list.join
+
+rule list.size_map : list.map ; list.size
+  = del * list.size
+
+rule list.size_join : list.join ; list.size
+  = list.size * list.size ; add
+
+rule list.size_number : list.size * n.0 ; add
+  = list.size

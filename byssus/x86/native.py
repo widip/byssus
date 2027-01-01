@@ -25,11 +25,14 @@ from ..ends import erasable, not_to_be_left_out
 from ..kernel.graph import Graph
 from ..loader import LIBRARY, Loaded, ProgramError, Translator, components, constant, home, prim_name, topological
 from ..rewriter import names
-from ..runtime import Runtime
+from ..runtime import Runtime, at_length
 from ..partly import fill, pack, pack_shape, shape, unpack
+from ..numbers import power_of_two
 from ..shapes import ANY_SHAPE, ATOMS, CELL_SHAPE, PROGRAMS, ROW_SHAPE, join, kinds, programs, size, small
 from ..values import Name
 from .known import NO_SIZE, as_number, as_pairs, extent, is_pair, known_as, lighter, rows_read
+from .convention import ARGUMENTS
+from .moves import WORD
 from .pieces import CALLS, CLIB, DEVICES, PLACES, Held, Hints, Piece, outside
 from ..needed import alive
 from .users import reached
@@ -39,7 +42,7 @@ if TYPE_CHECKING:
 
 TOO_BIG = 3                                      # the trouble, as in native.chyp
 TOO_DEEP = 4                                     # as in process.chyp
-TROUBLES = set(range(1, 9))                      # all that process.chyp has a message for
+TROUBLES = set(range(1, 10))                     # all that process.chyp has a message for
 NOT_EQUAL = 7                                    # as in native.chyp
 UNKNOWN = 6                                      # as in process.chyp
 CELL = 32                                        # bytes of a pair, as in heap.chyp
@@ -49,19 +52,23 @@ FEW = 4                                          # numbers of an array that are 
 OFTEN = 50_000                                   # how many times a piece is drawn, with those that are drawn again
 LARGEST = 200                                    # parts of a value that are followed while compiling
 MANY = (12, 8, 5)                                # numbers handed to a piece, before pairs go to memory: the first that works
-ARGS = ['rdi', 'rsi', 'rdx', 'rcx', 'r8', 'r9', 'r10', 'r11']
+ARGS = [*ARGUMENTS, 'r10', 'r11']                 # as in C, and two more for our own functions
 RESULTS = ['rax', 'rcx', 'rsi', 'rdi', 'r8', 'r9']
 LINUX = 'linux'                                  # the system, if nothing else is asked for
-ARRAYS = ('array.sized', 'array.size', 'array.at', 'array.in', 'array.stored', 'array.scan', 'array.outer', 'array.matmul', 'array.fold', 'heap.array.row')      # opened only for what is not such an array
+ARRAYS = ('array.sized', 'array.size', 'array.at', 'array.in', 'array.stored', 'array.scan', 'array.outer', 'array.matmul', 'array.fold', 'array.fold.rows', 'heap.array.row')      # opened only for what is not such an array
 # How the interpreter does calls and operations in a program that is running: what `heap.run` in interpreter.chyp gives to `heap.run.with`
 HOW = ('pair', ('quote', 'heap.run.enter'), ('pair', ('quote', 'heap.run.do'), ('quote', 'heap.run.nothing')))
-KEPT = ('write', 'write.some', 'write.text', 'write.symbol', 'read', 'exit', 'fits', 'truth', 'heap.words', 'heap.enter', 'jit.room', 'jit.taken', 'jit.byte',
+# numbers may be grouped in any way with these, and the start changes nothing: rows_flat in the library, theorems/arrays/loops
+GROUPED = {('quote', 'array.plus'): ('k', 0), ('quote', 'array.product'): ('k', 1)}
+KEPT = ('worked.out', 'write', 'write.some', 'write.text', 'write.symbol', 'read', 'exit', 'fits', 'truth', 'heap.words', 'heap.enter', 'jit.room', 'jit.taken', 'jit.byte',
         'jit.put.word', 'jit.letters', 'jit.file', 'jit.process', 'jit.fetch', 'jit.close', 'jit.name', 'jit.address', 'jit.interpreter', 'answers.save', 'answers.load',
         *PLACES)      # boxes that are not opened
 COUNTING = ('keep', 'drop', 'keep.pair', 'drop.pair', 'open', 'open.first', 'open.second')      # in heap.chyp: who uses a pair
 NUMBERS = ('add', 'sub', 'mul', 'div', 'mod')
 WORDS = ('band', 'bor', 'bxor')
 SHIFTS = ('shl', 'shr')
+FLAGGED = ('add.flags', 'sub.flags', 'adc.flags', 'sbb.flags', 'same.flags')      # of machine/flags.chyp
+PURE = ('div', 'mod', *WORDS, 'wrap', 'fits')        # one box is enough for the same inputs. A comparison is cheaper to make again than to keep
 Value = tuple            # ('w', wire), ('k', number), ('pair', a, b), ('quote', name), ('sym', text), ('mem', wire), ...
 #                          ('cell', address) is a pair in memory, and ('any', kind, word) may be anything.
 #                          ('array', size, program) is an array, see array_native.chyp. Where its numbers are in
@@ -72,14 +79,6 @@ Value = tuple            # ('w', wire), ('k', number), ('pair', a, b), ('quote',
 
 class TooMany(Unsupported):
     """There are not enough registers. With more of the pairs in memory there may be."""
-
-
-class NotLast(Unsupported):
-    """A definition calls itself before its last step. A loop is better, if it can be made one."""
-
-    def __init__(self, name: str) -> None:
-        super().__init__(f'{name} still has something to do after it calls itself')
-        self.name = name
 
 
 class Unknown(Exception):
@@ -130,18 +129,30 @@ def drawing(g: Graph) -> tuple[Any, ...]:
             tuple((e, str(g.edge_data(e).value), tuple(g.source(e)), tuple(g.target(e))) for e in g.edges()))
 
 
+@dataclass
+class Alone:
+    """A definition that is compiled as a function for programs in C and other languages, without a `main`."""
+    name: str
+    symbol: str                                  # its name there
+    wrapped: bool = False                        # whether something has to be done before it and after it, see `head_alone` in program.py
+
+
 class Compiler:
     def __init__(self, progs: list[Loaded], picker: Picker, renamed: dict[str, str], origin: dict[str, str],
-                 stack: set[str], many: int = MANY[0], system: str = LINUX) -> None:
+                 stack: set[str], many: int = MANY[0], system: str = LINUX, alone: Optional[Alone] = None) -> None:
         """Several files together. `renamed` says which definitions others took the place of,
-        and `origin` what the new ones were made from. Those in `stack` could not be made loops.
+        and `origin` what the new ones were made from. Those in `stack` could not be made loops. `asked` gets the
+        others that call themselves before their last step: they use the stack too, and build.py looks later if they can be loops.
         The defs of the system, such as qemu.write, take the place of those that they are named after."""
         self.system = system
+        self.alone = alone
+        self.root = alone.name if alone else 'main'
         self.replaced: set[str] = set()
         self.effects = False                     # whether there are system calls that take the memory, see `exit`
         self.libraries: dict[str, str] = {}      # function of a C library -> the library
         self.unnoticed = False                   # whether it writes with a library that does not look if that worked
-        self.stack = stack
+        self.stack = set(stack)
+        self.asked: list[str] = []
         self.many = many
         self.defs: dict[str, Graph] = {}
         self.where: dict[str, tuple[str, int]] = {}
@@ -177,7 +188,9 @@ class Compiler:
         self.text_out = ""
         self.symbols: dict[str, str] = {}
         self.cells: dict[Any, str] = {}          # pairs that are written in the file -> their labels
-        self.bodies = 'main' in self.defs and self.reads_programs()
+        self.data: dict[Any, str] = {}           # the same for the pairs that `worked.out` gives, each as kind and word of its two parts
+        self.known: dict[str, tuple[int, int | str]] = {}
+        self.bodies = self.root in self.defs and self.reads_programs()
         self.stays, self.endless = self.endings()
         self.running: set[str] = set()           # calls of functions that are not known to end
         self.troubles: Optional[set[int]] = None  # why the program may stop, once all of it is compiled
@@ -188,11 +201,15 @@ class Compiler:
         if self.kept(label) or label.startswith('x86'):
             return []
         if label in self.defs:
-            return [label]
+            return ['native_' + label] if self.stand_in(name, label) else [label]
         c = constant(label)
         if isinstance(c, Name):
             return [c.name] if c.name in self.defs else []
-        return ['native_' + label] if label in NUMBERS and not self.special(name) else []
+        return ['native_' + label] if (label in NUMBERS or self.stand_in(name, label)) and not self.special(name) else []
+
+    def stand_in(self, name: str, box: str) -> bool:
+        """Whether native.chyp has another way to do this box of machine/, with numbers of 64 bits on the way."""
+        return box in (*SHIFTS, 'wrap', *FLAGGED) and 'native_' + box in self.defs and not self.special(name)
 
     def endings(self) -> tuple[dict[str, set[int]], set[str]]:
         """The boxes in each definition that have to run although their result is erased, and the definitions that are not
@@ -228,8 +245,8 @@ class Compiler:
         return name in self.replaced or name.startswith(('native_', 'heap.', self.system + '.')) and not name.startswith('heap.run')
 
     def reached(self) -> set[str]:
-        """The definitions that `main` leads to."""
-        seen, todo = {'main'}, ['main']
+        """The definitions that `main` leads to, or the one that is compiled alone."""
+        seen, todo = {self.root}, [self.root]
         while todo:
             n = todo.pop()
             new = {t for l in names(self.defs[n]) for t in self.targets(n, l)} - seen
@@ -238,7 +255,7 @@ class Compiler:
         return seen
 
     def reads_programs(self) -> bool:
-        """Whether anything that `main` leads to, other than the interpreter, asks for the program of a definition."""
+        """Whether anything that is reached, other than the interpreter, asks for the program of a definition."""
         return any('body' in names(self.defs[n]) and not n.startswith('heap.') for n in self.reached())
 
     def found_troubles(self) -> set[int]:
@@ -277,6 +294,25 @@ class Compiler:
             self.cells[v] = f'.Lpair{len(self.cells) + 1}'
         return PAIR, self.cells[v]
 
+    def worked_out(self, name: str) -> tuple[int, int | str]:
+        """Kind and word of what a definition gives for 0. It is run now, and equal pairs in it are written once."""
+        if name not in self.known:
+            seen: dict[int, tuple[int, int | str]] = {}
+            whole = at_length(self.rt.prog, name, 0)
+            todo = [whole]
+            while todo:                          # not by calls: a long list is deep
+                v = todo[-1]
+                if not isinstance(v, tuple) or id(v) in seen:
+                    todo.pop()
+                elif inner := [x for x in v if isinstance(x, tuple) and id(x) not in seen]:
+                    todo += inner
+                else:
+                    row = tuple(seen[id(x)] if isinstance(x, tuple) else self.value(x) for x in v)
+                    seen[id(v)] = PAIR, self.data.setdefault(row, f'.Ldata{len(self.data) + 1}')
+                    todo.pop()
+            self.known[name] = seen[id(whole)] if isinstance(whole, tuple) else self.value(whole)
+        return self.known[name]
+
     # --- functions
     def function(self, program: Value, given: Value) -> tuple[Function, list[Value]]:
         leaves: list[Value] = []
@@ -287,7 +323,8 @@ class Compiler:
             f = self.functions[key]
             if key in self.open:
                 if program[0] == 'quote' and program[1] not in self.stack | self.origin.keys() and not self.library(program[1]):
-                    raise NotLast(program[1])
+                    self.stack.add(program[1])
+                    self.asked.append(program[1])
                 f.recurs = f.stops = True        # it may get too deep
             return f, leaves
         name = self.title(program)
@@ -444,7 +481,7 @@ class Compiler:
     def address(self, box: str) -> str:
         """The label that a box of ADDRESSES stands for."""
         kind, name = box.split('.', 1)
-        if kind in ('text', 'symbol'):
+        if kind in ('text', 'symbol', 'pair'):
             return '.L' + name
         if kind == 'code':
             return name
@@ -458,8 +495,14 @@ class Compiler:
         if name not in self.easy:
             have = names(self.defs[name])
             self.easy[name] = name not in self.cyclic and not have['run'] and not have['checked'] and not have['stop'] and all(
-                self.simple(self.renamed.get(t, t)) for l in have if not isinstance(constant(l), Name) and l != 'must.equal' for t in self.targets(name, l))
+                self.simple(self.renamed.get(t, t)) for l in have
+                if not isinstance(constant(l), Name) and l != 'must.equal' and not (l == 'wrap' and self.cuts(self.defs[name])) for t in self.targets(name, l))
         return self.easy[name]
+
+    def cuts(self, g: Graph) -> bool:
+        """Whether every `wrap` here is one instruction, as its size is a number that the processor has. See `one`."""
+        sizes = {v: constant(str(g.edge_data(e).value)) for e in g.edges() for v in g.target(e)}
+        return all(sizes.get(g.source(e)[0]) in (8, 16, 32, WORD) for e in g.edges() if str(g.edge_data(e).value) == 'wrap')
 
 
 class Drawing:
@@ -470,6 +513,11 @@ class Drawing:
         self.entered = False
         self.key = key
         self.parts: dict[tuple[Value, int], Value] = {}          # what was looked up in memory already
+        self.boxes: dict[tuple[Any, ...], list[Value]] = {}      # those of PURE, with their inputs -> what they give
+        self.sums: dict[Value, tuple[Any, ...]] = {}             # a number -> the sum, difference or product that it is
+        self.makers: dict[Value, tuple[str, list[Value]]] = {}   # a number -> the sum, difference or product that made it
+        self.exact: dict[Value, tuple[str, list[Value]]] = {}    # a number that was checked -> the box that made it, and of what: see `cut`
+        self.dividends: dict[tuple[Value, Value, str], Value] = {}   # a number and its divisor, see `divided`
         self.pairps: dict[int, Value] = {}       # the answer of a pairp -> the kind it looked at
         self.held: dict[int, tuple[Value, list[int], bool, Optional[int]]] = {}         # as Held, for the wires of words
         program, given = key
@@ -656,6 +704,8 @@ class Drawing:
             return self.matmul(a[:3], a[3], a[4])
         if box == 'array.fold':
             return self.fold(v, a[1], a[2], last)
+        if box == 'array.fold.rows':
+            return self.rows(*a)
         if v[0] != 'array':
             return None
         if box == 'array.size':
@@ -710,12 +760,17 @@ class Drawing:
         number that is there."""
         if v[0] == 'array' and v[1][0] != 'size' and v[2][0] == 'pev' and v[2][1] == ('quote', 'array.take.at') and v[2][2][0] == 'pair':
             _, start, b = v[2][2]
-            if b[0] == 'array' and b[2][0] == 'row' and b[1] != NO_SIZE:
+            p = b[2] if b[0] == 'array' else b
+            while p[0] == 'pev' and p[1] in (('quote', 'array.drop.at'), ('quote', 'array.reverse.at')) and p[2][0] == 'pair' and p[2][2][0] == 'array':
+                p = p[2][2][2]                   # these only say where to read, so a row of a matrix is a row too
+            if b[0] == 'array' and p[0] == 'row' and b[1] != NO_SIZE:
                 return start, extent(b), lighter(('pev', ('quote', 'array.drop.at'), v[2][2]))
         return None
 
     def fold(self, program: Value, start: Value, v: Value, last: bool) -> Optional[Value]:
-        """array.fold of what array.scan or array.outer gives, in one pass, and of what array.take gives, as three loops."""
+        """array.fold of what array.scan, array.outer or array.fold.rows gives, in one pass, and of what array.take gives, as three loops."""
+        if v[0] == 'later' and v[1] == 'rows':
+            return self.fold_rows(program, start, v, last)
         if v[0] == 'later':
             _, kind, inner, b, *more = v
             args = [extent(b), program, start, inner, lighter(b[2]), *(('array', extent(c), self.row(c)[2]) for c in more)]
@@ -729,10 +784,10 @@ class Drawing:
         return self.follow('heap.array.fold.parts', [v[1], at, size, program, ('array', NO_SIZE, inside), zeros, start], last)[0]
 
     def now(self, v: Value) -> Value:
-        """What array.scan and array.outer give is only worked out when something else than array.fold needs it."""
+        """What array.scan, array.outer and array.fold.rows give is only worked out when something else than array.fold needs it."""
         if v[0] != 'later':
             return v
-        return self.scan(*v[2:], now=True) if v[1] == 'scan' else self.outer(*v[2:], now=True)
+        return {'scan': self.scan, 'outer': self.outer, 'rows': self.rows}[v[1]](*v[2:], now=True)
 
     def scan(self, program: Value, v: Value, now: bool = False) -> Value:
         """All running totals of an array, or the same with another program than add."""
@@ -769,6 +824,34 @@ class Drawing:
             b = self.row(b)
         x = pack([n, rows, columns, program, lighter(b[2]), ('array', NO_SIZE, self.row(c)[2]), self.heap()])
         return ('array', n, ('row', self.apart(('quote', 'heap.array.outer'), x)[1]))
+
+    def rows(self, program: Value, start: Value, sizes: Value, b: Value, now: bool = False) -> Value:
+        """array.fold of each row of b. The sizes say how many numbers a row has."""
+        sizes, b = [self.row(v) if v[0] != 'array' or v[1][0] == 'size' else v for v in (sizes, b)]
+        if not now:
+            return ('later', 'rows', program, start, sizes, b)
+        n, *args = self.rows_loop([], program, start, sizes, b)
+        return ('array', n, ('row', self.apart(('quote', 'heap.array.rows'), pack([n, *args, self.heap()]))[1]))
+
+    def rows_loop(self, more: list[Value], program: Value, start: Value, sizes: Value, b: Value) -> list[Value]:
+        """How many rows, what stays the same, sizes and b, for a loop that begins with three more numbers, and these as well."""
+        def wide() -> bool:
+            return len(kinds(shape(pack([*more, *args]), []))) > len(ARGS) - 3
+        args = [extent(sizes), pack([program, start, extent(b)]), ('array', NO_SIZE, lighter(sizes[2])), ('array', NO_SIZE, lighter(b[2]))]
+        if wide():
+            args[2:] = [('array', NO_SIZE, self.row(v)[2]) for v in (sizes, b)]
+        if wide():                               # with pairs in memory for the program, its start and the size of b
+            args[1] = self.convert(args[1], CELL_SHAPE)
+        return args
+
+    def fold_rows(self, program: Value, so_far: Value, v: Value, last: bool) -> Value:
+        """array.fold of what array.fold.rows gives: nothing goes to memory. If the numbers may be grouped in any way, it is one loop over
+        all rows together."""
+        inner, start, sizes, b = v[2:]
+        args = self.rows_loop([program], inner, start, sizes, b)
+        if program == inner and GROUPED.get(program) == start and self.c.library(program[1]):
+            return self.call('heap.array.rows.fold', [self.number(so_far), args[1], args[0], *args[2:]], last)[0]
+        return self.call('array.rows', [program, so_far, args[1], args[0], *args[2:]], last)[0]
 
     def matmul(self, counts: list[Value], b: Value, c: Value) -> Value:
         """The products of the matrices in b with those in c, in a row of its own."""
@@ -870,7 +953,37 @@ class Drawing:
         raise Unsupported(f'{self.piece.name} uses something as a number that is none: {v[0]}')
 
     def box(self, label: str, args: list[Value], outs: int = 1) -> list[Value]:
-        return [('w', w) for w in self.d.box(label, [self.wire(a) for a in args], outs)]
+        # the same box of the same numbers is there already
+        same = (label, *(self.sums.get(a, a) for a in args))
+        if label not in PURE or same not in self.boxes:
+            self.boxes[same] = [('w', w) for w in self.d.box(label, [self.wire(a) for a in args], outs)]
+        if label in ('add', 'sub', 'mul'):       # what is asked of the answer, `fits` or `wrap`, is one instruction with it
+            self.sums[self.boxes[same][0]] = same
+            self.makers[self.boxes[same][0]] = label, args
+        if label in WORDS and any(a in self.exact for a in args):
+            self.exact[self.boxes[same][0]] = label, args
+        return self.boxes[same]
+
+    def cut(self, v: Value) -> Value:
+        """n.64 * id ; wrap. The overflow is wanted here, so a sum, difference or product that goes in is not checked, and neither are the ones that it is
+        made of: cut_add, cut_sub, cut_sub_r and cut_mul in machine/cuts.chyp and sizes.chyp. If something else needs the same number, that one is still checked."""
+        if v[0] == 'k':
+            return ('k', self.c.rt.op('wrap', (WORD, v[1])))
+        if v not in self.exact:
+            return v                             # every other number here fits
+        label, args = self.exact[v]
+        if label in WORDS:                       # cut_and, cut_or and cut_xor: of numbers that fit they give one that fits
+            return self.box(label, [self.cut(a) for a in args])[0]
+        return self.box('wrap', [('k', WORD), *self.box(label, [self.cut(a) for a in args])])[0]
+
+    def divided(self, p: str, x: Value, by: Value) -> list[Value]:
+        """x is in a register, so it has 64 bits: that is what the rules of x86/arithmetic/floor.chyp ask. For each divisor
+        it is said once, so that `both_10` in dividing.py finds a quotient and what is left of the same number. A power of 2
+        needs no division for either of them."""
+        key = x, by, p if power_of_two(by[1]) >= 0 else ''
+        if key not in self.dividends:
+            self.dividends[key] = ('w', self.d.box('x86_low64', [self.wire(x)])[0])
+        return self.box(p, [self.dividends[key], by])
 
     # --- running a program that is known
     def run(self, p: Value, x: Value, last: bool) -> Value:
@@ -939,7 +1052,9 @@ class Drawing:
         if f.result is None and f in [self.c.functions[k] for k in self.c.open]:
             raise Unknown(f)
         if f.result is None:
-            raise Unsupported(f'{f.name} never gives an answer')
+            if {b.end for b in f.pieces.values() if not b.to} != {'stop'}:
+                raise Unsupported(f'{f.name} never gives an answer')
+            f.result = shape(('w', 0), [])       # it always stops, and what it would give doesn't matter
         self.f.stops |= f.stops and not checked
         self.f.uses[f.first], self.f.calls[f.first] = f.result, f.label
         ks = kinds(f.result)
@@ -1043,6 +1158,10 @@ class Drawing:
             return [('mem', self.d.box(box, [*map(self.wire, a[:-1]), self.world(a[-1], 'mem')])[0])]
         if box.startswith('x86.'):
             return self.box(box, a, outs)
+        if box in FLAGGED and self.c.stand_in(name, box):
+            if a[0] == ('k', WORD):              # they cut both numbers first
+                a = [a[0], *(self.cut(self.number(v)) for v in a[1:3]), *a[3:]]
+            return self.call('native_' + box, a, last)
         if box in defs:
             return self.call(self.c.renamed.get(box, box), a, last)
         c = constant(box)
@@ -1090,19 +1209,34 @@ class Drawing:
             a = [self.number(v) for v in a]
         if p == 'add' and ('k', 0) in a:         # as array.number writes it
             return [a[a[0] == ('k', 0)]]
+        # these give a number that is there already, which has 64 bits, so there is nothing to check
+        if p == 'mul' and ('k', 1) in a:
+            return [a[a[0] == ('k', 1)]]
+        if (p, a[-1]) in (('sub', ('k', 0)), ('div', ('k', 1))):
+            return [a[0]]
+        if p == 'mul' and ('k', 0) in a or (p, a[-1]) == ('mod', ('k', 1)):
+            return [('k', 0)]
         if (p in NUMBERS or p in WORDS or p in SHIFTS or p == 'lt') and a[0][0] == a[1][0] == 'k' and -2**63 <= (
                 n := self.c.rt.op(p, (a[0][1], a[1][1]))) < 2**63:
             return [('k', n)]                    # as the Python runtime works it out
         if p in ('div', 'mod') and a[1][0] == 'k' and self.c.picker.knows(p, a[1][1]):
-            return self.box(p, a)
+            return self.divided(p, *a) if self.c.picker.dividing.works else self.box(p, a)
         if box == 'add' and name == 'counted.more' and self.c.library(name):
             # this only runs after a test that the number is less than another, so one more still fits: less_fits in machine/limits.chyp
             return self.box('wrap', [('k', 64), *self.box('add', a)])
         if p == 'wrap' and a[0][0] == 'k' and not self.c.special(name):          # the lower part of a number, such as an `int` of C
-            if a[0][1] == 64:
-                return [self.number(a[1])]       # every number here fits
+            if a[0][1] == WORD:
+                return [self.cut(self.number(a[1]))]
             if a[0][1] in (8, 16, 32):
-                return self.box(p, a)
+                return self.box(p, [a[0], self.cut(self.number(a[1]))])
+            if 0 < a[0][1] < WORD:
+                a = [a[0], self.cut(self.number(a[1]))]
+        if p == 'wrap' and self.c.stand_in(name, p):
+            return self.call('native_wrap', [self.number(v) for v in a], last)
+        if p == 'wrap' and a[0] == ('k', WORD) and a[1] not in self.sums and a[1][0] in ('k', 'w'):
+            return [a[1]]                        # the sum was worked out already, as x - 0 is x. It is in a register, so it has 64 bits
+        if p == 'shl' and not self.c.special(name) and a[1][0] == 'k' and 0 < a[1][1] < WORD - 1:
+            p, a = 'mul', [a[0], ('k', 1 << a[1][1])]          # shl_power in machine/derived: so `cut` sees a product
         if p in NUMBERS and not self.c.special(name) or p in SHIFTS and 'native_' + p in defs:
             return self.call('native_' + p, a, last)
         if p in NUMBERS or p in WORDS or p == 'lt' or p == 'wrap' and self.c.special(name):
@@ -1198,12 +1332,26 @@ class Drawing:
 
     def world(self, v: Value, kind: str) -> int:
         if v[0] != kind:
+            if self.c.alone:
+                raise Unsupported(f'{self.piece.name} reads, prints or uses memory, so it needs the world, and only a program with a `main` gets one')
             n = len(self.c.defs['main'].inputs())
             start = f'. main takes argc, argv, world, and here it has {n} input{"s" * (n != 1)}: start it with `no.arguments` or `app.arguments`' if n != 3 else ''
             raise Unsupported(f'{self.c.spot("main") if start else ""}{self.piece.name} uses something else as the world{start}')
         return int(v[1])
 
+    def worked_out(self, program: Value) -> Value:
+        if program[0] != 'quote':
+            raise Unsupported(f'{self.piece.name}: worked.out needs a definition that is known while compiling, as in `quote.f ; worked.out`')
+        kind, word = self.c.worked_out(self.c.spoken(program[1]))
+        if kind == NUMBER:
+            return ('k', word)
+        if kind == PAIR:
+            return ('any', ('k', PAIR), ('w', self.d.box('pair.' + str(word)[2:], [])[0]))
+        raise Unsupported(f'{self.piece.name}: {program[1]} gives a symbol or a name, and `worked.out` is for numbers and pairs')
+
     def kept(self, box: str, a: list[Value]) -> Value:
+        if box == 'worked.out':
+            return self.worked_out(a[0])
         if box == 'fits' and a[0][0] == 'k':
             return a[0]
         if box == 'heap.words':
@@ -1211,7 +1359,10 @@ class Drawing:
         if box == 'heap.enter':
             self.enter(self.any(a[0]), self.any(a[1]))
         if box in ('fits', 'truth') or box in PLACES:
-            return self.box(box, a)[0]
+            [v] = self.box(box, a)
+            if box == 'fits' and a[0] in self.makers:
+                self.exact[v] = self.makers[a[0]]
+            return v
         if box.startswith('jit.'):
             return self.machine(box, a)
         if box == 'answers.save':                # its kind and word as numbers, so the value still belongs to this piece

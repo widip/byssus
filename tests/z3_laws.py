@@ -7,7 +7,7 @@ This is a model of the boxes of its own, not the Python runtime: every number is
 With a width above 64 it looks for rules that are only true for numbers of 64 bits, and tries what z3 finds
 in the runtime. AW is the number of bits of an address (130; it has to be larger than the width).
 
-Not covered: programs (`run`), pairs, arrays, and shifts by an amount without a limit.
+Not covered: programs (`run`), pairs other than the flags, arrays, and shifts by an amount without a limit.
 """
 
 import os
@@ -175,6 +175,8 @@ def box(p, a):
     if p in ("fst", "snd", "cons", "pairp", "run", "pev", "comp", "assoc", "body", "stop", "checked"):
         if p == "cons":
             return ("pair", a[0], a[1])
+        if p in ("fst", "snd") and isinstance(a[0], tuple):
+            return a[0][1 if p == "fst" else 2]
         raise Unsup(p)
     if p == "peek":
         w, m = a
@@ -320,14 +322,34 @@ def memin(f, g, seen=()):
     return [i for i, x in enumerate(g.inputs()) if x in mem]
 
 
+def flagsin(g):
+    """Which inputs are the wire with all flags: a condition reads them."""
+    read = {v for e in g.edges() if str(g.edge_data(e).value).startswith(("x86.if_", "x86_if_")) for v in g.source(e)}
+    return {i for i, v in enumerate(g.inputs()) if v in read}
+
+
+def differ(x, y):
+    if isinstance(x, tuple) and isinstance(y, tuple):
+        return z3.Or(differ(x[1], y[1]), differ(x[2], y[2]))
+    if not (isinstance(x, N) and isinstance(y, N)):
+        raise Unsup("kinds differ")
+    W = max(x.w, y.w)
+    return x.low(W) != y.low(W)
+
+
 def prove(f, n, width=64, timeout=8000, assume=None):
     r = f.rules.get(n) or f.prog.state.rules[n]
     k = len(r.lhs.inputs())
     mem = set(memin(f, r.lhs)) | set(memin(f, r.rhs))
+    flags = flagsin(r.lhs) | flagsin(r.rhs)
     ins = []
     raw = []
     for i in range(k):
-        if i in mem:
+        if i in flags:
+            a = [z3.Bool(f"x{i}.{j}") for j in range(4)]
+            ins.append(("pair", B(a[0]), ("pair", B(a[1]), ("pair", B(a[2]), B(a[3])))))
+            raw.append(z3.Concat(*[z3.If(b, z3.BitVecVal(1, 1), z3.BitVecVal(0, 1)) for b in a]))
+        elif i in mem:
             a = z3.Array(f"m{i}", z3.BitVecSort(AW), z3.BitVecSort(8))
             ins.append(M(a))
             raw.append(a)
@@ -344,11 +366,8 @@ def prove(f, n, width=64, timeout=8000, assume=None):
         if isinstance(x, M):
             q = z3.BitVec("q", AW)
             bad.append(z3.Select(x.arr, q) != z3.Select(y.arr, q))
-        elif isinstance(x, N) and isinstance(y, N):
-            W = max(x.w, y.w)
-            bad.append(x.low(W) != y.low(W))
         else:
-            raise Unsup("pair")
+            bad.append(differ(x, y))
     s = z3.Solver()
     s.set("timeout", timeout)
     if assume:

@@ -8,16 +8,16 @@ working out that the places are apart. The chyp kernel checks all of it.
 """
 from __future__ import annotations
 
-from typing import Iterator, Optional
+from typing import Any, Callable, Iterator, Optional
 
+from ..backed import as_list, items
 from ..diagram import Diagram, Unsupported, term
 from ..kernel.graph import Graph
 from ..kernel.matcher import find_iso
 from ..kernel.rule import Rule
 from ..prove import ProofFailed, Prover, Step, by_lines
 from ..rewriter import Try
-from .terms import first_copy
-from .places import Bytes, goes_up, hidden, known_apart
+from . import walks
 
 MAX_LEMMA = 500                 # steps
 STORES = ('x86_store8', 'x86_store16', 'x86_store32', 'x86_store64')
@@ -32,26 +32,29 @@ class Memory(Prover):
     lemma_steps = 0
     said_apart: tuple[tuple[tuple[int, ...], int], ...] = ()        # what the caller says about pointers
 
-    def bytes_at(self, at: str, box: str) -> Bytes:
-        """The bytes that this box loads or stores at a known address: a number, or a Place of overlap.py."""
-        v = self.const_value(at)[1]
-        return ((0, v) if isinstance(v, int) else (v.pointer, v.offset)), size(box)
+    # --- where a law can be used: walks.py says where, and here it gets its rule
+    def walk(self, g: Graph, boxes: tuple[str, ...], entry: Callable[..., Any], fn: Callable[..., Any], *more: Any) -> Any:
+        return self.walk_on(g, as_list(e for e in sorted(g.edges()) if str(g.edge_data(e).value).startswith(boxes)), entry, fn, *more)
 
-    def apart_from(self, one: str, a: str, two: str, b: str) -> bool:
-        """Whether these boxes work on bytes that are known to be apart."""
-        return known_apart(self.bytes_at(a, one), self.bytes_at(b, two), self.said_apart)
+    def walk_on(self, g: Graph, edges: Any, entry: Callable[..., Any], fn: Callable[..., Any], *more: Any) -> Any:
+        said = as_list((as_list(p), n) for p, n in self.said_apart)
+        return walks.look(entry, fn, g, self.const_value, edges, *more, said)
 
-    # --- where a law can be used
+    def step(self, g: Graph, what: str, x: Any) -> Try:
+        """The rule for a `step` or a `dup` of walks.py, for choices too."""
+        if what == 'step':
+            rule, (back, boxes) = x
+            return '-' * back + rule, tuple(items(boxes))
+        e, place = x
+        return self.dup(str(g.edge_data(e).value), len(g.source(e))), tuple(items(place))
+
     def unsorted(self, g: Graph) -> Optional[tuple[str, tuple[int, ...]]]:
-        for e in sorted(g.edges()):
-            top = self.store_at(g, e)
-            f = next(iter(g.in_edges(g.source(e)[2])), None) if top else None
-            below = self.store_at(g, f) if f is not None else None
-            if top and below and f is not None:
-                a, b = [self.bytes_at(at, box) for box, at in (top, below)]
-                if goes_up(a, b) and self.apart_from(*top, *below):
-                    return self.swap(top, below), (e, f)
-        return None
+        found = self.walk(g, STORES, walks.order, walks.unsorted)
+        if not found:
+            return None
+        top, below = [self.store_at(g, e) for e in found]
+        assert top and below
+        return self.swap(top, below), found
 
     def fresh(self, memory: str, box: str, at: str) -> Optional[str]:
         """Memory that was never written reads as 0, so storing a 0 there changes nothing."""
@@ -64,94 +67,47 @@ class Memory(Prover):
 
     def memory(self, g: Graph) -> Iterator[Try]:
         """Loads that look at a store: at the same address, or at one it does not touch."""
-        turn: Optional[int] = None
-
-        def producer(v: int) -> Optional[int]:
-            return next(iter(g.in_edges(v)), None)
-
-        for e in sorted(g.edges()):
-            box = str(g.edge_data(e).value)
-            if not box.startswith('x86_load'):
-                continue
-            where, mem = g.source(e)
-            at, store = producer(where), producer(mem)
-            split = store if store is not None and str(g.edge_data(store).value) == 'copy' else None
-            if split is not None:
-                store = producer(g.source(split)[0])
-            if at is None or store is None or not str(g.edge_data(store).value).startswith('x86_store'):
-                continue
-            to = producer(g.source(store)[1])
-            if to is None:
-                continue
-            offset = self.apart(g, at)
-            if offset is not None:
-                rule = self.past_stack(box, offset, str(g.edge_data(store).value), str(g.edge_data(to).value),
-                                       '' if split is None else 'first' if g.target(split)[0] == mem else 'second')
-                if rule:
-                    yield rule
-                continue
-            a, b = str(g.edge_data(at).value), str(g.edge_data(to).value)
-            if not (self.const_value(a)[0] and self.const_value(b)[0]):
-                continue
-            put = str(g.edge_data(store).value)
-            shared = split is not None
-            same = a == b and box[len('x86_load'):] == put[len('x86_store'):]
-            if not same and not self.apart_from(box, a, put, b):
-                continue
-            if split is not None and g.target(split)[0] != mem:
-                turn = split
-            elif same:
-                yield self.same_place(box[len('x86_load'):], a, shared)
-            else:
-                yield self.other_place(box, a, put, b, shared)
-        if turn is not None:
+        edges, turn = as_list(e for e in sorted(g.edges()) if str(g.edge_data(e).value).startswith('x86_load')), 0
+        while True:
+            found, (edges, turn) = self.walk_on(g, edges, walks.load, walks.next_look, turn)
+            if not found:
+                break
+            yield self.looked(g, *found)
+        if turn:
             # the rules want the load on the other side of this copy
-            yield '-copy_comm', (turn,)
-        yield from self.lift(g)
+            yield '-copy_comm', (turn[0],)
+        # A load that could look past a store, but reads the last of several copies of that memory: turn the copies until it reads the first one
+        if found := self.walk(g, ('x86_load',), walks.lift, walks.next_lifted):
+            step, past = found
+            if past:
+                self.looked(g, *past)
+            if step:
+                yield self.step(g, 'step', step)
 
-    def lift(self, g: Graph) -> Iterator[Try]:
-        """A load that could look past a store, but reads the last of several copies of
-        that memory: turn the copies until it reads the first one."""
-        for e in sorted(g.edges()):
-            box = str(g.edge_data(e).value)
-            if not box.startswith('x86_load'):
-                continue
-            where, v = g.source(e)
-            way: list[tuple[int, int]] = []           # the copies above the load, the last one first
-            while (f := next(iter(g.in_edges(v)), None)) is not None and str(g.edge_data(f).value) == 'copy':
-                way.append((f, list(g.target(f)).index(v)))
-                v = g.source(f)[0]
-            at = next(iter(g.in_edges(where)), None)
-            place = self.store_at(g, f) if f is not None else None
-            if len(way) < 2 or at is None or place is None:
-                continue
-            offset = self.apart(g, at)
-            if offset is not None and not self.past_stack(box, offset, *place, ''):
-                continue
-            if offset is None:
-                here = str(g.edge_data(at).value)
-                same = here == place[1] and size(box) == size(place[0])
-                if not self.const_value(here)[0] or not same and not self.apart_from(box, here, *place):
-                    continue
-            if step := first_copy(way[::-1]):
-                yield '-' * step[1] + step[0], tuple(step[2])
-            return
+    def looked(self, g: Graph, what: str, x: Any) -> str:
+        """The rule for a load that looks at a store."""
+        load, (store, how) = x
+        box, put = [str(g.edge_data(e).value) for e in (load, store)]
+        a, b = [self.label(g, v) for v in (g.source(load)[0], g.source(store)[1])]
+        if what == 'past':
+            far, copied = how
+            return self.past_stack(box, far, put, b, ('', 'first', 'second')[copied])
+        if what == 'here':
+            return self.same_place(box[len('x86_load'):], a, bool(how))
+        return self.other_place(box, a, put, b, bool(how))
 
     def overwritten(self, g: Graph) -> Iterator[Try]:
         """A store makes an earlier one at the same address useless, whatever was
         stored elsewhere in between."""
-        for e in sorted(g.edges()):
-            top = self.store_at(g, e)
-            if top is None:
-                continue
-            stores: list[tuple[str, str]] = []       # the ones below, the last one first
-            v = g.source(e)[2]
-            while (f := next(iter(g.in_edges(v)), None)) is not None and (below := self.store_at(g, f)) is not None:
-                stores.append(below)
-                v = g.source(f)[2]
-            k = hidden(self.bytes_at(top[1], top[0]), [self.bytes_at(at, box) for box, at in stores], [(list(p), n) for p, n in self.said_apart])
-            if k >= 0:
-                yield self.overwrite(top, stores[:k])
+        edges = as_list(e for e in sorted(g.edges()) if str(g.edge_data(e).value) in STORES)
+        while found := self.walk_on(g, edges, walks.hides, walks.next_useless):
+            e, (k, edges) = found
+            stores = [self.store_at(g, e)]                # the last one first
+            while len(stores) <= k:
+                e = next(iter(g.in_edges(g.source(e)[2])))
+                stores.append(self.store_at(g, e))
+            top, *between = [s for s in stores if s]
+            yield self.overwrite(top, between)
 
     def store_at(self, g: Graph, e: int) -> Optional[tuple[str, str]]:
         box = str(g.edge_data(e).value)
@@ -252,23 +208,9 @@ class Memory(Prover):
                             [*([self.dup(put, 3)] if shared else []), self.load_past(box, put)])
 
     # --- pointers
-    def apart(self, g: Graph, e: int) -> Optional[int]:
-        """How far the address made by e lies after a pointer that leads away from the stack."""
-        if str(g.edge_data(e).value) == 'x86_apart':
-            return 0
-        if str(g.edge_data(e).value) == 'x86_add64':
-            a, b = [self.label(g, v) for v in g.source(e)]
-            if a == 'x86_apart' and self.const_value(b)[0]:
-                return int(self.const_value(b)[1])
-        return None
-
-    def past_stack(self, box: str, offset: int, put: str, at: str, shared: str) -> Optional[str]:
+    def past_stack(self, box: str, offset: int, put: str, at: str, shared: str) -> str:
         """What is read from the caller's data does not depend on a store to the stack.
         `shared` says which end of a copy of the memory is read, if it is copied."""
-        known, y = self.const_value(at)
-        if not known or not -2**62 <= y <= -(int(put[len('x86_store'):]) // 8) or not 0 <= offset < 2**62:
-            return None
-
         def load(d: Diagram, m: int) -> int:
             p = d.box('x86_apart', [d.inputs[0]])[0]
             if offset:

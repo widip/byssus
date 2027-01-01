@@ -9,6 +9,7 @@ import pytest
 from byssus.cli import main
 from byssus.runtime import deeply
 from byssus.x86 import build, meaning
+from byssus.x86.native import Compiler
 
 EXAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'examples', 'native')
 
@@ -106,10 +107,42 @@ def f2 = copy ; ((fst ; n.0 * id ; lt) * quote.f2.on * quote.f2.end ; ite) * id 
 def main = two.arguments ; (cons ; copy ; (snd ; id * n.7 ; mod) * snd ; cons ; f0) * id ; print.value
 """
 
+NO_PAIR = """import lib.process
+gen quote.either : 0 -> 1
+gen quote.equal : 0 -> 1
+gen quote.f0.end : 0 -> 1
+gen quote.f0.on : 0 -> 1
+gen quote.f1.end : 0 -> 1
+gen quote.f1.on : 0 -> 1
+gen quote.longer : 0 -> 1
+gen quote.one : 0 -> 1
+gen quote.the.same : 0 -> 1
+gen quote.second : 0 -> 1
+gen s.tree : 0 -> 1
+gen f0 : 1 -> 1
+gen f1 : 1 -> 1
+def second = (snd ; fst)
+def longer = (copy ; ((copy ; (fst ; id * n.1 ; sub) * ((copy ; (snd ; fst) * (copy ; ((snd)) * (copy ; (copy ; (snd ; snd ; snd ; fst) * (fst) ; cons) * ((copy ; (copy ; copy * id ; (copy ; (del ; s.tree) * (snd ; snd ; snd ; fst) ; eq) * (fst) * (snd ; snd ; snd ; snd ; snd) ; ite) * (snd ; fst) ; mul)) ; cons) ; cons) ; cons)) ; cons) ; f1) * (((snd ; snd ; snd ; fst) ; pairp)) ; cons)
+def one = (del ; n.1)
+def either = (copy ; ((snd ; fst) * quote.second * quote.longer ; ite) * id ; run)
+def the.same = id
+def equal = (((snd) ; f0))
+def f0.on = (copy ; (((del ; s.tree) ; pairp) * quote.one * quote.either ; ite) * id ; run)
+def f0.end = id
+def f0 = copy ; ((fst ; n.0 * id ; lt) * quote.f0.on * quote.f0.end ; ite) * id ; run
+def f1.on = (copy ; (((del ; n.1) ; pairp) * quote.the.same * quote.equal ; ite) * id ; run)
+def f1.end = (snd)
+def f1 = copy ; ((fst ; n.0 * id ; lt) * quote.f1.on * quote.f1.end ; ite) * id ; run
+def f = cons ; id ; f0
+def main = two.arguments ; f * id ; print.value
+"""
+
 
 @pytest.mark.parametrize('text, on', [
     (UNUSED, 'sub'),           # the sum never fits, so the program doesn't need nil, and its diagram still has it
-    (WAITING, 'bor')], ids=['unused', 'waiting'])         # which of two functions is called waits for a test, and one of them gives no number
+    (WAITING, 'bor'),          # which of two functions is called waits for a test, and one of them gives no number
+    (NO_PAIR, 'mul')],         # a value is a pair, so it isn't a symbol
+    ids=['unused', 'waiting', 'no pair'])
 def test_right_programs_that_were_refused(compiled, monkeypatch, text, on):
     c = compiled('small', text)
     r = compared(c)
@@ -181,7 +214,7 @@ def main = two.arguments ; (cons ; f) * id ; print
 
 
 @pytest.mark.parametrize('text', [
-    'copy ; (snd ; n.64 * id ; wrap) * ((fst ; id * n.62 ; shl) ; n.64 * id ; wrap) ; sub',
+    'copy ; (snd ; n.64 * id ; wrap) * ((fst ; id * n.62 ; shl) ; n.64 * id ; wrap) ; sub',          # it stops at a sum that is only cut in the source
     'copy ; (copy ; fst * snd ; mul) * snd ; add ; n.64 * id ; wrap',
     'copy ; (copy ; fst * snd ; sub ; n.32 * id ; wrap) * snd ; shr',
 ])
@@ -190,19 +223,12 @@ def test_sums_that_are_cut(compiled, text):
     assert not r.unread and not r.differ
 
 
-def test_what_cuts_is_refused_with_inputs(compiled):
-    c = compiled('cuts', """import lib.process
-gen quote.on : 0 -> 1
-gen quote.end : 0 -> 1
-gen f : 1 -> 1
-def end = snd
-def on = copy ; (fst ; id * n.1 ; sub) * (copy ; fst * snd ; add ; n.32 * id ; wrap) ; cons ; f
-def f = copy ; ((fst ; n.0 * id ; lt) * quote.on * quote.end ; ite) * id ; run
-def main = two.arguments ; (cons ; f) * id ; print
-""")
-    assert not compared(c).unread
-    changes = [(f, p) for f in c.functions.values() for p in f.pieces.values() if f.label == 'f' and box('n.32', 'n.16')(p)]
-    assert len(changes) == 1
+def test_what_shifts_is_refused_with_inputs(compiled, monkeypatch):
+    real = Compiler.simple
+    monkeypatch.setattr(Compiler, 'simple', lambda self, name: name != 'f' and real(self, name))          # a function of its own, although it is short
+    c = compiled('cuts', CUTS % 'copy ; (fst ; n.64 * id ; wrap ; n.32 * id ; wrap) * (snd ; n.8 * id ; wrap) ; add')
+    f = next(f for f in c.functions.values() if f.label == 'f')
+    assert [box('n.32', 'n.16')(p) for p in f.pieces.values()] == [True]
     r = compared(c, 'f')
     assert [w.startswith('if the inputs are (') for _, w in r.differ] == [True]
 

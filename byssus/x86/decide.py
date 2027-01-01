@@ -6,12 +6,11 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from ..backed import backed
-from ..shapes import there
 from .spans import ALWAYS, BOTH, FULL, SIGNED, WHOLE, Span
 
 FILE = '../prelude/compiler/decide.chyp'
 CUTS = {f'x86_{n}{b}': s for b in SIGNED for n, s in (('zero', (0, 2**b - 1)), ('low', SIGNED[b]))}
-ONLY = ('x86_and', 'x86_shr64', 'x86_sar64', 'x86_choose')
+ONLY = ('x86_and', 'x86_uhigh64', 'x86_shr64', 'x86_sar64', 'x86_choose')
 WIDE = {f'x86_{n}32': f'x86_{n}64' for n in ('add', 'sub', 'mul')}
 TESTS = {'x86_equal32': 'x86_equal', 'x86_less32': 'x86_less', 'x86_below32': 'x86_below'}
 DECIDED = ('x86_less', 'x86_below', 'x86_equal', 'x86_min64', 'x86_max64')
@@ -79,26 +78,3 @@ def proof(box: str, whole: Optional[Span], inputs: list[Optional[Span]]) -> tupl
     if box in ('x86_shr64', 'x86_rem'):
         return ('positive', 1) if inputs[0] and inputs[0][0] >= 0 else ('plain', 0)
     return 'plain', 2 if box in BOTH else 1
-
-
-# ------------------------------------------------------------ x86_choose, for choices.py
-LARGEST = 2**63 - 1
-PICKS = {'x86_less': ('x86_min64', 'x86_max64'), 'x86_below': ('x86_umin64', 'x86_umax64'), 'x86_equal': ('choose_equal_same', 'choose_equal_other')}
-
-
-@backed(FILE, 'decide.picks', ((lambda v: v), lambda v: v or None))
-def picks(box: str, asked: list[int | str], given: list[int | str]) -> Optional[tuple[str, int]]:
-    """What `test ? x : y` is, where the test compares x and y: the rule, and 1 if they are given the other way round."""
-    if box not in PICKS or asked not in (given, given[::-1]):
-        return None
-    turned = int(asked != given)
-    return PICKS[box][turned], turned
-
-
-@backed(FILE, 'decide.turns', (there, bool))
-def turns(box: str, one: Tree, two: Tree, alike: bool) -> bool:
-    """Whether to turn a comparison of a known number `one` with something else round, as 5 < x is not x < 6. The
-    numbers are trees as in sums.py. `alike` says that it chooses between the two that it compares: x86_min64 or x86_max64."""
-    if box not in ('x86_less', 'x86_below') or not isinstance(one, int) or isinstance(two, int):
-        return False
-    return (0 if box == 'x86_below' else -LARGEST - 1) <= one < LARGEST and not (alike and box == 'x86_less')

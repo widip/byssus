@@ -12,6 +12,7 @@ from byssus.x86.build import compile_program
 from byssus.x86.moves import PARTS, SPANS, span
 from byssus.x86.program import reads
 from byssus.x86.readback import Differs, read_back
+from edges import HIGH, LOW, ask
 
 HEAD = """import lib.process
 gen n.m1 : 0 -> 1
@@ -81,7 +82,7 @@ def test_an_int_of_c(made, name):
 @pytest.mark.parametrize('bits', [8, 16, 32])
 def test_the_lower_part(made, bits):
     _, run, _ = made((f'gen n.{bits} : 0 -> 1\n' if bits != 32 else '') + f'def main = one.argument ; (n.{bits} * id ; wrap) * id ; print')
-    for n in (0, 1, -1, 2**(bits - 1) - 1, 2**(bits - 1), 2**bits - 1, 2**bits, 2**63 - 1, -2**63):
+    for n in (0, 1, -1, HIGH, LOW, *ask('word.limits', bits), *ask('word.beyond', bits)):
         assert run(n).stdout == f'{(n + 2**(bits - 1)) % 2**bits - 2**(bits - 1)}\n', n
 
 

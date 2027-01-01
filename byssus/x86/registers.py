@@ -11,14 +11,14 @@ for _r in WIDE:
     else:
         _names = [_r, 'e' + _n, _n, _n[0] + 'l' if _n[1] == 'x' else _n + 'l']
     REG.update({n: (_r, b) for n, b in zip(_names, (64, 32, 16, 8))})
-ARGUMENTS = ['rdi', 'rsi', 'rdx', 'rcx', 'r8', 'r9']
 MEM = 'mem'
-FLAGS = ['fa', 'fb', 'fo', 'fs']       # see x86/flags/conditions.chyp
-CARRY = 'fc'                          # only where an instruction reads the carry flag itself
-ORDER = [*WIDE, *FLAGS, MEM]
+FLAGS = 'flags'                       # one wire, (overflow . (carry . (zero . sign))): see x86/flags/conditions.chyp
+PARTS = ['flags.o', 'flags.b', 'flags.e', 'flags.s']       # each of them, to know which ones have no value. They are no wires
+SAID = dict(zip(PARTS, ('the overflow flag', 'the carry flag', 'the zero flag', 'the sign flag')))
+ORDER = [*WIDE, FLAGS, MEM]
 LANES = [f'xmm{i}.{k}' for i in range(16) for k in range(4)]     # 8 bytes each; the last two are the upper half of ymm
 SUFFIX = {'b': 8, 'w': 16, 'l': 32, 'q': 64}
 # conditions by their other names; what they mean is in x86/flags/conditions.chyp
-CONDITIONS = {c: c for c in ('e', 'ne', 's', 'ns', 'l', 'ge', 'g', 'le', 'b', 'ae', 'a', 'be')}
+CONDITIONS = {c: c for c in ('o', 'no', 'e', 'ne', 's', 'ns', 'l', 'ge', 'g', 'le', 'b', 'ae', 'a', 'be')}
 CONDITIONS.update({'z': 'e', 'nz': 'ne', 'c': 'b', 'nc': 'ae', 'nb': 'ae', 'nae': 'b', 'na': 'be', 'nbe': 'a',
                    'nge': 'l', 'nl': 'ge', 'ng': 'le', 'nle': 'g'})

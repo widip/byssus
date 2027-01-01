@@ -14,7 +14,9 @@ SHORT = range(-2**31, 2**31)
 
 def straight(steps, nows, start, test, ends, spill):
     """(lines, where the ends are, places on the stack), or None if there are not enough registers."""
-    ops = [(i, (kind, ((as_list(args), rest), (as_list(outs), (as_list(uses), (as_list(now), as_list(later)))))))
+    def told(kind, rest):                        # the order of the arguments comes along: x86/convention.py reads it in Chyp
+        return (as_list(ARGS), rest) if kind in ('call', 'small') else as_list(LINUX) if kind == 'sys' else as_list(GIVES) if kind == 'lib' else rest
+    ops = [(i, (kind, ((as_list(args), told(kind, rest)), (as_list(outs), (as_list(uses), (as_list(now), as_list(later)))))))
            for i, ((uses, kind, args, outs, rest), now, later) in enumerate(zip(steps, nows, nows[1:]))]
     with backend('both'):
         found = placing.straight(as_list(ops), as_list(start), as_list(nows[-1]), (0, (0, tuple(test))) if test else 0,

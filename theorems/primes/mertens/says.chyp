@@ -1,0 +1,341 @@
+import primes.mertens.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.high_place : high_place ; copy = copy ; high_place * high_place
+rule drop.high_place : high_place ; del = del
+rule dup.spared : spared ; copy = copy ; spared * spared
+rule drop.spared : spared ; del = del
+rule dup.weighed : weighed ; copy = copy ; weighed * weighed
+rule drop.weighed : weighed ; del = del
+rule dup.shrink : shrink ; copy = copy ; shrink * shrink
+rule drop.shrink : shrink ; del = del
+rule dup.passing : passing ; copy = copy ; passing * passing
+rule drop.passing : passing ; del = del
+
+# r.add(r.neg(x), r.add(x, y)) = y
+rule add_back : copy * id ; r.neg * r.add ; r.add
+  = del * id
+
+# r.max(x, r.max(x, y)) = r.max(x, y)
+rule max_again : copy * id ; id * r.max ; r.max
+  = r.max
+
+# r.max(x, r.max(y, r.max(x, z))) = r.max(y, r.max(x, z))
+rule max_mid : copy * id * id ; id * sw * id ; id * id * r.max ; id * r.max ; r.max
+  = sw * id ; id * r.max ; r.max
+
+# r.add(r.max(y, z), x) = r.max(r.add(y, x), r.add(z, x))
+rule r.max_add : r.max * id ; r.add
+  = id * id * copy ; id * sw * id ; r.add * r.add ; r.max
+
+# r.max(r.add(x, y), r.add(r.max(x, u), r.max(y, v))) = r.add(r.max(x, u), r.max(y, v))
+rule r.add_up : copy * copy * id * id ; id * sw * sw * id ; r.add * r.max * r.max ; id * r.add ; r.max
+  = id * sw * id ; r.max * r.max ; r.add
+
+# two = plus(one, one)
+rule two_ones : two
+  = one * one ; plus
+
+# r.mul(r.1, x) = x
+rule r.one_mul : r.1 * id ; r.mul
+  = id
+
+# r.add(r.inv(real(plus(one, one))), r.inv(real(plus(one, one)))) = r.1
+rule half_one : one * one * one * one ; plus * plus ; real * real ; r.inv * r.inv ; r.add
+  = r.1
+
+# r.add(r.inv(real(two)), r.inv(real(two))) = r.1
+rule two_halves : two * two ; real * real ; r.inv * r.inv ; r.add
+  = r.1
+
+# r.exp(r.neg(r.log(real(two)))) = r.inv(real(two))
+rule exp_two : two ; real ; r.log ; r.neg ; r.exp
+  = two ; real ; r.inv
+
+# r.max(r.add(r.1, r.neg(r.log(real(two)))), r.inv(real(two))) = r.inv(real(two))
+rule half_low_one : r.1 * two * two ; id * real * real ; id * r.log * r.inv ; id * r.neg * id ; r.add * id ; r.max
+  = two ; real ; r.inv
+
+# r.max(r.1, r.add(r.inv(real(two)), r.log(real(two)))) = r.add(r.inv(real(two)), r.log(real(two)))
+rule half_low_sum : r.1 * two * two ; id * real * real ; id * r.inv * r.log ; id * r.add ; r.max
+  = two * two ; real * real ; r.inv * r.log ; r.add
+
+# r.add(r.inv(real(two)), r.max(r.inv(real(two)), r.log(real(two)))) = r.add(r.inv(real(two)), r.log(real(two)))
+rule half_low_add : two * two * two ; real * real * real ; r.inv * r.inv * r.log ; id * r.max ; r.add
+  = two * two ; real * real ; r.inv * r.log ; r.add
+
+# r.max(r.inv(real(two)), r.log(real(two))) = r.log(real(two))
+rule half_low : two * two ; real * real ; r.inv * r.log ; r.max
+  = two ; real ; r.log
+
+# r.max(r.1, r.log(real(product(two, two)))) = r.log(real(product(two, two)))
+rule log_four : r.1 * two * two ; id * product ; id * real ; id * r.log ; r.max
+  = two * two ; product ; real ; r.log
+
+# r.mul(real(n), r.max(y, z)) = r.max(r.mul(real(n), y), r.mul(real(n), z))
+rule mul_real_max : real * r.max ; r.mul
+  = copy * id * id ; id * sw * id ; real * id * real * id ; r.mul * r.mul ; r.max
+
+# r.mul(r.exp(x), r.max(y, z)) = r.max(r.mul(r.exp(x), y), r.mul(r.exp(x), z))
+rule mul_exp_max : r.exp * r.max ; r.mul
+  = copy * id * id ; id * sw * id ; r.exp * id * r.exp * id ; r.mul * r.mul ; r.max
+
+# r.max(real(n), r.log(real(power(product(two, two), n)))) = r.log(real(power(product(two, two), n)))
+rule power_low : two * copy * two ; sw * sw ; real * product * id ; id * power ; id * real ; id * r.log ; r.max
+  = two * two * id ; product * id ; power ; real ; r.log
+
+# r.exp(r.max(x, r.log(r.max(r.exp(x), y)))) = r.max(r.exp(x), y)
+rule log_up_one : copy * id ; id * r.exp * id ; id * r.max ; id * r.log ; r.max ; r.exp
+  = r.exp * id ; r.max
+
+# r.max(x, r.log(r.max(r.exp(x), y))) = r.log(r.max(r.exp(x), y))
+rule log_up : copy * id ; id * r.exp * id ; id * r.max ; id * r.log ; r.max
+  = r.exp * id ; r.max ; r.log
+
+# r.max(real(power(product(two, two), c)), r.log(real(plus(high_place(c), k)))) = r.log(real(plus(high_place(c), k)))
+rule place_log : two * two * copy * id ; product * id * high_place * id ; power * plus ; real * real ; id * r.log ; r.max
+  = high_place * id ; plus ; real ; r.log
+
+# r.max(r.log(real(power(product(two, two), c))), r.log(r.log(real(plus(high_place(c), k))))) = r.log(r.log(real(plus(high_place(c), k))))
+rule place_up : two * two * copy * id ; product * id * high_place * id ; power * plus ; real * real ; r.log * r.log ; id * r.log ; r.max
+  = high_place * id ; plus ; real ; r.log ; r.log
+
+# r.max(real(c), r.log(r.log(real(plus(high_place(c), k))))) = r.log(r.log(real(plus(high_place(c), k))))
+rule place_loglog : copy * id ; real * high_place * id ; id * plus ; id * real ; id * r.log ; id * r.log ; r.max
+  = high_place * id ; plus ; real ; r.log ; r.log
+
+# r.max(r.add(r.1, real(c)), over_primes(plus(high_place(c), k))) = over_primes(plus(high_place(c), k))
+rule no_bound_at : r.1 * copy * id ; id * real * high_place * id ; r.add * plus ; id * over_primes ; r.max
+  = high_place * id ; plus ; over_primes
+
+# most(two, plus(n, m)) = plus(n, m)
+rule two_below : two * plus ; most
+  = plus
+
+# r.max(r.log(real(two)), r.log(real(plus(n, m)))) = r.log(real(plus(n, m)))
+rule log_above : two * plus ; real * real ; r.log * r.log ; r.max
+  = plus ; real ; r.log
+
+# r.max(r.inv(real(two)), r.log(real(plus(n, m)))) = r.log(real(plus(n, m)))
+rule log_half : two * plus ; real * real ; r.inv * r.log ; r.max
+  = plus ; real ; r.log
+
+# r.exp(r.log(r.log(real(plus(n, m))))) = r.log(real(plus(n, m)))
+rule log_is_exp : plus ; real ; r.log ; r.log ; r.exp
+  = plus ; real ; r.log
+
+# r.log(r.mul(real(x), r.log(real(plus(n, m))))) = r.add(r.log(real(x)), r.log(r.log(real(plus(n, m)))))
+rule log_times : real * plus ; id * real ; id * r.log ; r.mul ; r.log
+  = real * plus ; r.log * real ; id * r.log ; id * r.log ; r.add
+
+# r.log(r.log(real(power(plus(n, m), two)))) = r.add(r.log(real(two)), r.log(r.log(real(plus(n, m)))))
+rule loglog_square : plus * two ; power ; real ; r.log ; r.log
+  = two * plus ; real * real ; r.log * r.log ; id * r.log ; r.add
+
+# power(x, two) = product(x, x)
+rule square_times : id * two ; power
+  = copy ; product
+
+# r.max(over_primes(product(x, plus(n, m))), r.add(real(two), r.log(r.log(real(product(x, plus(n, m))))))) = r.add(real(two), r.log(r.log(real(product(x, plus(n, m))))))
+rule square_split : two * copy * copy * copy ; sw * sw[1, 3, 0, 2] * id ; id * real * plus * id * plus ; id * sw * id * id ; product * id * product ; over_primes * id * real ; id * id * r.log ; id * id * r.log ; id * r.add ; r.max
+  = two * id * plus ; real * product ; id * real ; id * r.log ; id * r.log ; r.add
+
+# r.max(over_primes(power(plus(n, m), two)), r.add(real(two), r.log(r.log(real(power(plus(n, m), two)))))) = r.add(real(two), r.log(r.log(real(power(plus(n, m), two)))))
+rule square_high : two * two * copy * two * copy ; id * sw[1, 4, 0, 3, 2] * id ; id * plus * real * id * plus ; sw * id * sw ; power * id * power ; over_primes * id * real ; id * id * r.log ; id * id * r.log ; id * r.add ; r.max
+  = two * plus * two ; real * power ; id * real ; id * r.log ; id * r.log ; r.add
+
+# real(two) = r.add(r.1, r.1)
+rule real_two : two ; real
+  = r.1 * r.1 ; r.add
+
+# r.add(r.add(r.1, r.1), r.add(x, y)) = r.add(r.add(r.1, x), r.add(r.1, y))
+rule regroup : r.1 * r.1 * r.add ; r.add * id ; r.add
+  = r.1 * id * r.1 * id ; r.add * r.add ; r.add
+
+# r.max(over_primes(power(plus(n, m), two)), r.add(r.add(r.1, r.log(real(two))), r.add(r.1, r.log(r.log(real(plus(n, m))))))) = r.add(r.add(r.1, r.log(real(two))), r.add(r.1, r.log(r.log(real(plus(n, m))))))
+rule square_in : two * r.1 * copy * two * r.1 * copy ; id * sw[1, 5, 0, 3, 4, 2] * id ; id * plus * id * real * id * plus ; sw * id * id * id * id ; power * id * r.log * id * real ; over_primes * r.add * id * r.log ; id * id * id * r.log ; id * id * r.add ; id * r.add ; r.max
+  = r.1 * two * r.1 * plus ; id * real * id * real ; id * r.log * id * r.log ; r.add * id * r.log ; id * r.add ; r.add
+
+# r.max(r.add(x, r.add(r.1, r.log(r.log(real(plus(n, m)))))), r.add(x, over_primes(plus(n, m)))) = r.add(x, over_primes(plus(n, m)))
+rule low_add : r.1 * copy * copy * copy ; sw * sw[1, 3, 0, 2] * id ; id * id * plus * id * plus ; id * id * real * id * over_primes ; id * id * r.log * r.add ; id * id * r.log * id ; id * r.add * id ; r.add * id ; r.max
+  = id * plus ; id * over_primes ; r.add
+
+# r.max(over_primes(power(plus(n, m), two)), r.add(r.add(r.1, r.log(real(two))), over_primes(plus(n, m)))) = r.add(r.add(r.1, r.log(real(two))), over_primes(plus(n, m)))
+rule up_to_squares : two * r.1 * copy * two * copy ; id * sw[1, 4, 0, 3, 2] * id ; id * plus * id * real * plus ; sw * id * id * id ; power * id * r.log * over_primes ; over_primes * r.add * id ; id * r.add ; r.max
+  = r.1 * two * plus ; id * real * over_primes ; id * r.log * id ; r.add * id ; r.add
+
+# r.mul(when(x, y, z, w), v) = when(x, y, r.mul(z, v), r.mul(w, v))
+rule mul_when : when * id ; r.mul
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * r.mul * r.mul ; when
+
+# r.mul(when(x, y, z, w), when(x, y, u, v)) = when(x, y, r.mul(z, u), r.mul(w, v))
+rule mul_whens : id * sw * id * id * id ; copy * id * copy * id * id * id ; id * sw[2, 1, 4, 0, 3] * id * id ; when * when ; r.mul
+  = id * id * id * sw * id ; id * id * r.mul * r.mul ; when
+
+# r.max(when(x, y, z, w), v) = when(x, y, r.max(z, v), r.max(w, v))
+rule max_choice : when * id ; r.max
+  = id * id * id * id * copy ; id * id * id * sw * id ; id * id * r.max * r.max ; when
+
+# r.max(v, when(x, y, z, w)) = when(x, y, r.max(v, z), r.max(v, w))
+rule max_choice_second : id * when ; r.max
+  = sw[1, 2, 0] * id * id ; id * id * copy * id * id ; id * id * id * sw * id ; id * id * r.max * r.max ; when
+
+# r.mul(r.mul(x, y), r.mul(z, w)) = r.mul(r.mul(x, z), r.mul(y, w))
+rule swap_mid : r.mul * r.mul ; r.mul
+  = id * sw * id ; r.mul * r.mul ; r.mul
+
+# ratio(product(x, y), product(z, w)) = r.mul(ratio(x, z), ratio(y, w))
+rule ratio_times : product * product ; ratio
+  = id * sw * id ; ratio * ratio ; r.mul
+
+# spared(plus(n, one)) = when(factor(plus(n, one)), plus(n, one), r.mul(ratio(totient(plus(n, one)), plus(n, one)), spared(n)), spared(n))
+rule spared_next : id * one ; plus ; spared
+  = one * one * copy * one * one ; sw[2, 0, 1] * sw[1, 2, 0] ; plus * id * id * id * copy ; id * sw[3, 0, 1, 2] * id ; factor * plus * id * id * copy ; id * id * sw[2, 0, 1] * id ; id * id * plus * id * copy ; id * id * id * sw * id ; id * id * totient * plus * copy ; id * id * ratio * spared * spared ; id * id * r.mul * id ; when
+
+# r.exp(over_primes(plus(n, one))) = when(factor(plus(n, one)), plus(n, one), r.mul(r.exp(over_primes(n)), r.exp(r.inv(real(plus(n, one))))), r.exp(over_primes(n)))
+rule exp_over : id * one ; plus ; over_primes ; r.exp
+  = one * copy * one * one ; sw * id * id * id ; plus * copy * id * id ; id * sw * id * id ; factor * copy * plus * id ; id * id * sw * id ; id * over_primes * id * copy * id ; id * id * id * id * sw ; id * r.exp * id * plus * over_primes ; id * id * id * real * r.exp ; id * id * id * r.inv * id ; id * id * id * r.exp * id ; id * sw * id * id ; id * id * r.mul * id ; when
+
+# r.mul(r.mul(x, y), r.mul(z, w)) = r.mul(r.mul(x, w), r.mul(y, z))
+rule swap_over : r.mul * r.mul ; r.mul
+  = id * sw[2, 0, 1] ; r.mul * r.mul ; r.mul
+
+# r.mul(passing(q), x) = when(factor(q), q, r.mul(shrink(q), x), x)
+rule passing_times : passing * id ; r.mul
+  = copy * copy ; factor * copy * id * id ; id * id * shrink * id * id ; id * id * r.mul * id ; when
+
+# weighed(plus(n, one)) = when(factor(plus(n, one)), plus(n, one), r.mul(r.mul(ratio(totient(plus(n, one)), plus(n, one)), spared(n)), r.mul(r.exp(over_primes(n)), r.exp(r.inv(real(plus(n, one)))))), r.mul(spared(n), r.exp(over_primes(n))))
+rule weighed_choice : id * one ; plus ; weighed
+  = one * one * copy * one * one * one ; sw[2, 0, 1] * sw[1, 2, 0] * id ; plus * id * id * id * copy * id ; id * sw[3, 0, 1, 2] * sw ; factor * plus * id * id * id * copy ; id * id * sw[3, 0, 1, 2] * id ; id * id * plus * id * id * copy ; id * id * id * sw[2, 0, 1] * id ; id * id * totient * plus * id * copy ; id * id * id * id * sw * id ; id * id * ratio * spared * id * copy ; id * id * id * id * sw * id ; id * id * r.mul * over_primes * id * copy ; id * id * id * id * sw * id ; id * id * id * r.exp * plus * copy ; id * id * id * id * real * spared * over_primes ; id * id * id * id * r.inv * id * r.exp ; id * id * id * id * r.exp * r.mul ; id * id * id * r.mul * id ; id * id * r.mul * id ; when
+
+# weighed(plus(n, one)) = r.mul(passing(plus(n, one)), weighed(n))
+rule weighed_next : id * one ; plus ; weighed
+  = one * copy ; sw * id ; plus * weighed ; passing * id ; r.mul
+
+# r.add(ratio(totient(factor(x)), factor(x)), r.inv(real(factor(x)))) = r.1
+rule part_left : copy ; factor * copy ; totient * factor * factor ; ratio * real ; id * r.inv ; r.add
+  = r.1 * del
+
+# r.add(r.1, r.neg(r.inv(real(factor(x))))) = ratio(totient(factor(x)), factor(x))
+rule part_less : r.1 * factor ; id * real ; id * r.inv ; id * r.neg ; r.add
+  = copy ; factor * factor ; totient * id ; ratio
+
+# r.max(ratio(totient(factor(x)), factor(x)), r.exp(r.neg(r.inv(real(factor(x)))))) = r.exp(r.neg(r.inv(real(factor(x)))))
+rule part_exp : copy ; factor * copy ; totient * factor * factor ; ratio * real ; id * r.inv ; id * r.neg ; id * r.exp ; r.max
+  = factor ; real ; r.inv ; r.neg ; r.exp
+
+# r.max(shrink(factor(x)), r.1) = r.1
+rule shrink_small : factor * r.1 ; shrink * id ; r.max
+  = r.1 * del
+
+# shrink(when(x, y, z, w)) = when(x, y, shrink(z), shrink(w))
+rule shrink_choice : when ; shrink
+  = id * id * shrink * shrink ; when
+
+# when(x, y, shrink(y), w) = when(x, y, shrink(x), w)
+rule shrink_put : id * copy * id ; id * id * shrink * id ; when
+  = copy * id * id ; id * sw * id ; id * id * shrink * id ; when
+
+# r.max(passing(q), r.1) = r.1
+rule passing_small : passing * r.1 ; r.max
+  = r.1 * del
+
+# r.max(r.0, r.mul(r.max(r.0, x), r.max(r.0, y))) = r.mul(r.max(r.0, x), r.max(r.0, y))
+rule positive_product : r.0 * r.0 * id * r.0 * id ; id * r.max * r.max ; id * r.mul ; r.max
+  = r.0 * id * r.0 * id ; r.max * r.max ; r.mul
+
+# r.max(r.0, ratio(x, y)) = ratio(x, y)
+rule ratio_positive : r.0 * ratio ; r.max
+  = ratio
+
+# r.max(r.0, spared(n)) = spared(n)
+rule spared_positive : r.0 * spared ; r.max
+  = spared
+
+# r.max(r.0, weighed(n)) = weighed(n)
+rule weighed_positive : r.0 * weighed ; r.max
+  = weighed
+
+# r.max(r.mul(r.max(r.0, x), y), r.max(r.0, x)) = r.mul(r.max(r.0, x), r.max(y, r.1))
+rule fall_times : r.0 * copy * r.0 * id ; id * id * sw[2, 1, 0] ; r.max * id * r.max ; r.mul * id ; r.max
+  = r.0 * id * r.1 * id ; id * id * sw ; r.max * r.max ; r.mul
+
+# r.max(weighed(plus(n, one)), weighed(n)) = weighed(n)
+rule weighed_falls : one * copy ; sw * id ; plus * weighed ; weighed * id ; r.max
+  = weighed
+
+# when(x, y, r.max(v, y), w) = when(x, y, r.max(v, x), w)
+rule put_max : id * copy * id * id ; id * id * sw * id ; id * id * r.max * id ; when
+  = copy * id * id * id ; id * sw[1, 2, 0] * id ; id * id * r.max * id ; when
+
+# when(r.max(weighed(n), v), v, r.max(weighed(plus(n, one)), v), v) = v
+rule below_e_step_at : copy * one * copy ; weighed * plus * id * copy ; id * sw * id * id ; r.max * weighed * id * copy ; id * sw * id * id ; id * id * r.max * id ; when
+  = del * id
+
+# product(totient(one), totient(x)) = totient(x)
+rule totient_first : one * totient ; totient * id ; product
+  = totient
+
+# totient(one) = one
+rule totient_one : one ; totient
+  = one
+
+# weighed(one) = r.exp(r.1)
+rule weighed_one : one ; weighed
+  = r.1 ; r.exp
+
+# at(below_e, one) = r.exp(r.1)
+rule below_e_first : below_e * one ; at
+  = r.1 ; r.exp
+
+# when(at(below_e, n), r.exp(r.1), at(below_e, plus(n, one)), r.exp(r.1)) = r.exp(r.1)
+rule below_e_step : below_e * r.1 * copy * below_e * one * r.1 ; id * sw * sw * id * id ; at * r.exp * id * plus * r.exp ; id * id * at * id ; when
+  = r.1 * del ; r.exp
+
+# at(below_e, last(below_e, r.exp(r.1))) = r.exp(r.1)
+rule below_e_last : below_e * below_e * r.1 ; id * id * r.exp ; id * last ; at
+  = r.1 ; r.exp
+
+# at(below_e, plus(last(below_e, r.exp(r.1)), one)) = r.exp(r.1)
+rule below_e_next : below_e * below_e * r.1 * one ; id * id * r.exp * id ; id * last * id ; id * plus ; at
+  = r.1 ; r.exp
+
+# at(below_e, n) = r.exp(r.1)
+rule below_e_all : below_e * id ; at
+  = r.1 * del ; r.exp
+
+# r.max(weighed(n), r.exp(r.1)) = r.exp(r.1)
+rule weighed_small : weighed * r.1 ; id * r.exp ; r.max
+  = r.1 * del ; r.exp
+
+# r.max(r.mul(r.exp(r.1), r.log(real(plus(n, m)))), r.exp(over_primes(plus(n, m)))) = r.exp(over_primes(plus(n, m)))
+rule low_exp : r.1 * copy * copy ; id * id * sw * id ; r.exp * plus * plus ; id * real * over_primes ; id * r.log * r.exp ; r.mul * id ; r.max
+  = plus ; over_primes ; r.exp
+
+# r.mul(spared(n), r.max(x, y)) = r.max(r.mul(spared(n), x), r.mul(spared(n), y))
+rule spared_max : spared * r.max ; r.mul
+  = copy * id * id ; id * sw * id ; spared * id * spared * id ; r.mul * r.mul ; r.max
+
+# r.max(r.mul(spared(plus(n, m)), r.mul(r.exp(r.1), r.log(real(plus(n, m))))), weighed(plus(n, m))) = weighed(plus(n, m))
+rule low_weighed : r.1 * copy * copy ; id * id * sw * id ; r.exp * plus * copy * copy ; sw * id * sw * id ; spared * id * plus * plus ; id * id * real * weighed ; id * id * r.log * id ; id * r.mul * id ; r.mul * id ; r.max
+  = plus ; weighed
+
+# r.max(r.mul(spared(plus(n, m)), r.mul(r.exp(r.1), r.log(real(plus(n, m))))), r.exp(r.1)) = r.exp(r.1)
+rule low_e : r.1 * copy * r.1 * copy ; sw[1, 4, 0, 3, 2] * id ; plus * r.exp * r.exp * plus ; spared * id * id * real ; id * id * id * r.log ; id * id * sw ; id * r.mul * id ; r.mul * id ; r.max
+  = r.1 * del * del ; r.exp
+
+# r.mul(x, r.mul(y, z)) = r.mul(y, r.mul(x, z))
+rule swap_first : id * r.mul ; r.mul
+  = sw * id ; id * r.mul ; r.mul
+
+# r.mul(r.exp(r.neg(r.1)), r.mul(r.exp(r.1), x)) = x
+rule e_out : r.1 * r.1 * id ; r.neg * r.exp * id ; r.exp * r.mul ; r.mul
+  = id
+
+# r.mul(r.exp(r.neg(r.1)), r.exp(r.1)) = r.1
+rule e_out_one : r.1 * r.1 ; r.neg * r.exp ; r.exp * id ; r.mul
+  = r.1
+
+# r.max(r.mul(spared(plus(n, m)), r.log(real(plus(n, m)))), r.1) = r.1
+rule few_are_left : copy * copy * r.1 ; id * sw * id * id ; plus * plus * id ; spared * real * id ; id * r.log * id ; r.mul * id ; r.max
+  = r.1 * del * del
