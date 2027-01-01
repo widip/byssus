@@ -50,7 +50,8 @@ The notion that did it: "one of the two, but not both" is the sum of a ring (`ov
 | `core/functions` | functions as values: constant, one after another, the one that changes nothing, and that a function is known by its values | 59 |
 | `core/fields` | any field, where 1/0 is 0 as in mathlib, and any field with an order | 220 |
 | `core/recursion` | the natural numbers: a program done N times, and induction as one equation. Folds, sums of two numbers and loops are cases of it | 6 |
-| `core/programs` | programs as values: running one, pairs of values, and the texts that both `unification/` and `computability/truths` use, defined once | 10 |
+| `core/texts` | programs as values: running one, pairs of values, and the texts that both `unification/` and `core/programs` use, defined once | 7 |
+| `core/programs` | the text that runs any program, also one that never ends | 3 |
 | `core/pairs` | pairs and their halves | 11 |
 | `core/categories` | categories, functors, and arrows with an inverse. A monoid is a category with one thing | 56 |
 | `core/orders` | any partial order, and any adjunction between two (Galois connection), which gives another one read from above. In a lattice, the join is the least thing above both | 80 |
@@ -239,15 +240,15 @@ For a map from the empty set the image isn't stated. An equation can't say that 
 
 | | What it is about | Steps |
 |---|---|---|
-| `unification/basics` | choices and equality: what follows from "a choice can be made before a program runs or after" and "if x = y, one can stand for the other" | 177 |
-| `unification/texts` | a program that is written as text, and running it: the 14 ways to build one | 58 |
+| `unification/basics` | choices and equality: what follows from "a choice can be made before a program runs or after" and "if x = y, one can stand for the other" | 178 |
+| `unification/texts` | a program that is written as text, and running it: the ways to build one, and which programs it may call | 62 |
 | `unification/running` | the programs that call themselves are made with one text, `text.rec`. They are what the case study says, and running the text of each part does what the part does | 259 |
-| `unification/quotes` | the same for the programs that only the proofs run | 19 |
+| `unification/quotes` | the same for the programs that only the proofs run | 11 |
 | `unification/trees` | one induction for any claim about all terms, `by_halves`, with the claim as the text of a program | 48 |
 | `unification/halves` | the same induction when the rest changes on the way down | 23 |
 | `unification/turns` | the copies of a wire may come in any order: the moves that several theories use | 67 |
 | `unification/ends` | the programs below end, if the 10 that call themselves do | 9 |
-| `unification/choices` | choices inside choices: a condition that is known may be asked again, and conditions may change places | 21 |
+| `unification/choices` | choices inside choices: a condition that is known may be asked again, and conditions may change places | 19 |
 | `unification/guards` | a condition that was asked further out can be left out further in | 10 |
 | `unification/filling` | what the programs do on pairs, variables and constants | 186 |
 | `unification/substitutions` | filling in keeps a list of bindings one, and what is solved in it stays solved | 78 |
@@ -267,6 +268,9 @@ proving a step about bits and numbers alone, before the terms are filled in; and
 
 What to judge here is in three files, and `tools/check.py unification.answer --rules` lists it.
 - `unification/machine.chyp`: the boxes that compute. Their values can be copied and erased, and there are a few laws about choices, equality, pairs and whole numbers, and two inductions.
+  A choice may stand before a run or after it, also when one of its two runs would not end. That is so only because a program here can call nothing but named programs that end.
+- `unification/texts/calls.chyp`: those programs, one rule each: calling it is running it. Were that so for any program, x = y would follow (`tests/contradictions/liar.chyp`), so no theory may
+  import both `unification/machine` and `core/programs`, where a program can run any program.
 - `unification/texts/given.chyp`: how programs are written as text. There are 15 ways to build a text (one after the other, side by side, always the same value, a program that calls itself, and
   one for each box that computes), and for each one the rules say what running it does, and that it can be copied and erased. All programs are made of them. A program that calls itself is
   `text.rec` of a program that gets, in front of its input, the text to call again. So `unification/program.chyp` has definitions only, and nothing in it speaks of itself. The equations of the
@@ -585,7 +589,7 @@ and `tools/knit.py` joins neighbouring steps into one `simp`. Where the two side
 
 ## What is missing
 
-- **Size.** 203 theories and 4,962 theorems, with 20,289 steps and 75 granted theorems. mathlib's page says 301,380 theorems.
+- **Size.** 204 theories and 4,958 theorems, with 20,284 steps and 75 granted theorems. mathlib's page says 301,380 theorems.
 - **Axioms of sets.** For sets that are programs: extensionality, regularity, the empty set, pairs, union, infinity, separation, and replacement when a program
   finds y from x. The power set is there with the parts that a program can find. The full one needs somebody outside the programs (`person` in `sets/power`), and
   is there for one level: not the power set of a power set. Full replacement and choice are missing.

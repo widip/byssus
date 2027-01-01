@@ -1,0 +1,70 @@
+# Programs as data, and the one box that runs them ("Programs as Diagrams", arXiv 2208.03817v4). core/programs adds the program that runs any program.
+#
+# run(p, x) is what the program p gives for x. A program is a value, its text, and two values are one as a pair: cons(x, y), with the halves fst and snd.
+# Six texts are assumed to run as they say: p and then q, p beside q, a fixed value, what comes in, and its two halves.
+# No text here can run another one. So this much holds both where a run may never end (core/programs), and where every run gives something (unification/).
+# That a run can be erased is not said. Copying what it gives is running it twice: it gives the same each time.
+gen copy : 1 -> 2
+gen del : 1 -> 0
+rule copy_assoc : copy ; copy * id = copy ; id * copy
+rule copy_comm : copy ; sw = copy
+rule copy_del_l : copy ; del * id = id
+rule copy_del_r : copy ; id * del = id
+
+gen run : 2 -> 1
+gen cons : 2 -> 1
+gen fst : 1 -> 1
+gen snd : 1 -> 1
+gen text.then : 2 -> 1
+gen text.both : 2 -> 1
+gen text.always : 1 -> 1
+gen text.same : 0 -> 1
+gen text.fst : 0 -> 1
+gen text.snd : 0 -> 1
+
+# ------------------------------------------------------------ definitions
+# fst.of(p) = text.then(p, text.fst)
+def fst.of = id * text.fst ; text.then
+# snd.of(p) = text.then(p, text.snd)
+def snd.of = id * text.snd ; text.then
+# text.with(x, p) = text.then(text.both(text.always(x), text.same), p): p, with x in front of what comes in
+def text.with = (text.always * text.same ; text.both) * id ; text.then
+
+# ------------------------------------------------------------ axioms
+# fst(cons(x, y)) = x
+rule fst_cons : cons ; fst = id * del
+# snd(cons(x, y)) = y
+rule snd_cons : cons ; snd = del * id
+# run(text.then(p, q), x) = run(q, run(p, x))
+rule run_text.then : text.then * id ; run = sw * id ; id * run ; run
+# run(text.both(p, q), x) = cons(run(p, x), run(q, x))
+rule run_text.both : text.both * id ; run = id * id * copy ; id * sw * id ; run * run ; cons
+# run(text.always(x), y) = x
+rule run_text.always : text.always * id ; run = id * del
+# run(text.same, x) = x
+rule run_text.same : text.same * id ; run = id
+# run(text.fst, x) = fst(x)
+rule run_text.fst : text.fst * id ; run = fst
+# run(text.snd, x) = snd(x)
+rule run_text.snd : text.snd * id ; run = snd
+
+# ------------------------------------------------------------ values can be copied and erased
+rule copy_run : run ; copy = copy * copy ; id * sw * id ; run * run
+rule copy_cons : cons ; copy = copy * copy ; id * sw * id ; cons * cons
+rule del_cons : cons ; del = del * del
+rule copy_text.then : text.then ; copy = copy * copy ; id * sw * id ; text.then * text.then
+rule del_text.then : text.then ; del = del * del
+rule copy_text.both : text.both ; copy = copy * copy ; id * sw * id ; text.both * text.both
+rule del_text.both : text.both ; del = del * del
+rule copy_fst : fst ; copy = copy ; fst * fst
+rule del_fst : fst ; del = del
+rule copy_snd : snd ; copy = copy ; snd * snd
+rule del_snd : snd ; del = del
+rule copy_text.always : text.always ; copy = copy ; text.always * text.always
+rule del_text.always : text.always ; del = del
+rule copy_text.same : text.same ; copy = text.same * text.same
+rule del_text.same : text.same ; del = id0
+rule copy_text.fst : text.fst ; copy = text.fst * text.fst
+rule del_text.fst : text.fst ; del = id0
+rule copy_text.snd : text.snd ; copy = text.snd * text.snd
+rule del_text.snd : text.snd ; del = id0

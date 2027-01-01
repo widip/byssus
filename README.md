@@ -220,7 +220,7 @@ Most of the code was written by an AI, Claude, directed by a person.
 
 ## The theorems
 
-[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 203 theories and 4,962 theorems about logic, relations, programs,
+[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 204 theories and 4,958 theorems about logic, relations, programs,
 programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. 74 known theorems and one conjecture, Goldbach's, are [granted](theorems/granted): assumed, each with its source, and not proved by us. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it.
 
 ## The name
