@@ -598,8 +598,9 @@ def test_the_proofs_in_the_examples_fit_the_library():
 
 @pytest.mark.parametrize('part', range(8))
 def test_every_file_of_the_library_can_be_opened_alone(part):
-    """The files in lib/x86/ import `lib.x86...` too, and none of them defines something twice. In parts, for several processors."""
-    files = sorted(glob.glob('**/*.chyp', root_dir=PRELUDE, recursive=True), key=lambda f: -os.path.getsize(f'{PRELUDE}/{f}'))
+    """The files in lib/x86/ import `lib.x86...` too, and none of them defines something twice. In parts, for several processors.
+    test_derived_prelude checks the files in derived/."""
+    files = sorted((f for f in glob.glob('**/*.chyp', root_dir=PRELUDE, recursive=True) if not f.startswith('derived/')), key=lambda f: -os.path.getsize(f'{PRELUDE}/{f}'))
     assert len(files) > 200
     for f in files[part::8]:
         assert load(f'{PRELUDE}/{f}').errors == [], f

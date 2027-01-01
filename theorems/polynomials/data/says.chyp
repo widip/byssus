@@ -1,0 +1,141 @@
+import polynomials.data.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.node : node ; copy = copy * copy ; sw[0, 2, 1, 3] ; node * node
+rule drop.node : node ; del = del * del
+rule dup.open : open ; copy = copy * copy ; sw[0, 2, 1, 3] ; open * open
+rule drop.open : open ; del = del * del
+rule dup.nodes : nodes ; copy = copy ; nodes * nodes
+rule drop.nodes : nodes ; del = del
+rule dup.once : once ; copy = copy ; once * once
+rule drop.once : once ; del = del
+rule dup.in.half : in.half ; copy = copy * copy ; sw[0, 2, 1, 3] ; in.half * in.half
+rule drop.in.half : in.half ; del = del * del
+rule dup.split : split ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; split * split
+rule drop.split : split ; del = del * del * del
+rule dup.whole.in : whole.in ; copy = copy ; whole.in * whole.in
+rule drop.whole.in : whole.in ; del = del
+rule dup.with.whole : with.whole ; copy = copy * copy ; sw[0, 2, 1, 3] ; with.whole * with.whole
+rule drop.with.whole : with.whole ; del = del * del
+rule dup.obeys : obeys ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; obeys * obeys
+rule drop.obeys : obeys ; del = del * del * del * del
+rule dup.asked : asked ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; asked * asked
+rule drop.asked : asked ; del = del * del * del
+rule dup.meeting : meeting ; copy = copy * copy * copy * copy ; sw[0, 2, 4, 6, 1, 3, 5, 7] ; meeting * meeting
+rule drop.meeting : meeting ; del = del * del * del * del
+rule dup.fuses : fuses ; copy = copy * copy * copy * copy * copy ; sw[0, 2, 4, 6, 8, 1, 3, 5, 7, 9] ; fuses * fuses
+rule drop.fuses : fuses ; del = del * del * del * del * del
+rule dup.tidier : tidier ; copy = copy ; tidier * tidier
+rule drop.tidier : tidier ; del = del
+rule dup.tidy : tidy ; copy = copy * copy ; sw[0, 2, 1, 3] ; tidy * tidy
+rule drop.tidy : tidy ; del = del * del
+rule dup.rebuilt : rebuilt ; copy = copy * copy ; sw[0, 2, 1, 3] ; rebuilt * rebuilt
+rule drop.rebuilt : rebuilt ; del = del * del
+
+# answer(nodes(s), x, w) = node(s, x)
+rule answer_nodes : nodes * id * id ; answer
+  = node * del
+
+# node(s, tagged(c, x, y)) = choice(c, node(s, in.left(x)), node(s, in.right(y)))
+rule node_tagged : id * tagged ; node
+  = sw * id * id ; id * copy * in.left * in.right ; id * id * sw * id ; id * node * node ; choice
+
+# value(once(a), x) = answer(a, x, x)
+rule value_once : once * id ; value
+  = id * copy ; answer
+
+# value(in.half(s, h), couple(x, w)) = lift(s, h, x)
+rule in_half : in.half * couple ; value
+  = lift * del
+
+# value(whole.in(s), couple(x, w)) = node(s, lift(s, ones, x))
+rule whole_in : whole.in * couple ; value
+  = id * sw ; copy * del * ones * id ; id * lift ; node
+
+# answer(split(s, a, b), x, w) = couple(answer(a, lift(s, ones, x), w), answer(b, lift(s, others, x), w))
+rule answer_split : split * id * id ; answer
+  = sw * id * id * id ; id * ones * copy * others * id * copy * copy ; id * sw * sw[3, 5, 2, 0, 1, 4] * id ; id * lift * id * id * lift * id ; answer * answer ; couple
+
+# answer(with.whole(s, a), x, w) = couple(node(s, lift(s, ones, x)), answer(a, lift(s, others, x), node(s, lift(s, ones, x))))
+rule answer_with.whole : with.whole * id * id ; answer
+  = id * sw[2, 0, 1] ; ones * copy * others * del * ones * id * copy ; sw * sw * sw[2, 0, 1] * id ; id * id * id * copy * id * id * id * copy ; id * sw[2, 0, 4, 1, 3] * id * sw * id ; id * lift * id * copy * id * id * id * id ; id * id * sw * sw[2, 3, 1, 0] * id ; node * lift * id * id * copy * id ; id * id * id * sw[1, 2, 0] * id ; id * id * id * id * lift ; id * id * id * node ; id * sw * id ; id * answer ; couple
+
+# value(rec(data(s), a), node(data(s), x)) = answer(a, lift(data(s), rec(data(s), a), x), node(data(s), x))
+rule rec_node : copy * id * id ; id * sw * id ; data * id * data * id ; rec * node ; value
+  = copy * copy * copy ; data * copy * id * id * id * id ; id * id * sw[1, 2, 0] * id * id ; id * data * id * id * data * id * id ; id * sw * id * sw * id ; id * id * rec * id * node ; sw * id * id * id ; id * lift * id ; answer
+
+# choice(obeys(data(s), a, h, w), choice(all.at(data(s), agrees(h, rec(data(s), a)), open(data(s), w)), value(agrees(h, rec(data(s), a)), w), holds), holds) = holds
+rule rec_same : holds * holds * copy * copy * copy * copy ; id * id * sw * id * sw * sw * id ; id * id * copy * data * id * id * copy * id * copy * copy ; id * sw * id * id * id * id * sw[2, 0, 3, 1] * sw * id ; id * data * id * copy * obeys * id * id * id * id * id * id ; id * id * sw[1, 3, 4, 0, 2] * id * id * id * id * id ; id * id * data * id * id * id * copy * id * id * id * id * id ; id * id * sw * id * sw[1, 3, 0, 2] * sw * id * id ; id * id * id * rec * data * id * id * data * id * id * id * id ; id * sw * sw[2, 0, 1] * sw[2, 0, 1] * id * id * id ; id * id * id * agrees * open * id * rec * id * id ; sw * id * id * id * sw[2, 1, 0] * id ; id * id * all.at * agrees * id * id ; id * sw * id * sw ; id * id * id * value * id ; id * id * sw * id ; id * choice * id ; choice
+  = holds * del * del * del * del
+
+# choice(obeys(data(s), a, h, asked(data(s), a, h)), value(agrees(h, rec(data(s), a)), x), holds) = holds
+rule rec_there : copy * holds * copy * copy * id ; id * sw[2, 1, 0] * sw * id * id ; data * id * id * copy * id * copy * copy * id ; id * id * sw[1, 3, 0, 4, 2] * sw * id * id ; id * id * data * id * id * id * data * id * id * id * id ; id * id * sw * sw[1, 3, 0, 2] * id * id * id ; id * id * id * asked * id * rec * id * id ; id * id * id * id * sw[2, 1, 0] * id ; obeys * agrees * id * id ; id * id * sw ; id * value * id ; choice
+  = holds * del * del * del * del
+
+# choice(obeys(data(s), a, h, asked(data(s), a, h)), value(h, x), value(rec(data(s), a), x)) = value(rec(data(s), a), x)
+rule rec_only : copy * copy * copy * copy ; id * sw * sw * id * id * id ; data * id * copy * id * copy * copy * id * id ; id * id * id * sw[1, 2, 0] * sw * id * id * id ; id * id * data * id * id * data * id * id * value * id ; id * id * sw * id * sw * id * id * id ; id * id * id * asked * rec * id * id ; id * id * id * id * sw * id ; obeys * id * value ; choice
+  = id * sw * id ; data * del * id * id ; rec * id ; value
+
+# choice(fuses(data(s), a, k, b, meeting(data(s), a, k, b)), value(k, value(rec(data(s), a), x)), value(rec(data(s), b), x)) = value(rec(data(s), b), x)
+rule rec_fuse : copy * copy * copy * copy * copy ; id * sw * sw * id * id * id * id * id ; data * id * copy * id * copy * copy * id * copy * id * id ; id * id * id * sw[1, 2, 0] * sw * sw[2, 1, 0] * id * id * id ; id * id * data * id * id * copy * id * id * id * id * id * id * id * id ; id * id * sw[1, 3, 0, 2] * sw[1, 3, 4, 2, 0] * id * id * id * id ; id * id * id * data * meeting * id * id * data * id * id * id * id ; id * id * id * sw[2, 1, 0] * id * sw * id * id * id ; fuses * rec * id * rec * id * id ; id * sw * sw * id ; id * id * value * value ; id * value * id ; choice
+  = data * del * del * id * id ; rec * id ; value
+
+# tidy(data(s), x) = node(data(s), lift(data(s), tidier(data(s)), open(data(s), x)))
+rule tidy_open : data * id ; tidy
+  = copy * id ; data * copy * id ; id * data * copy * id ; id * id * data * data * id ; id * id * tidier * open ; id * lift ; node
+
+# tidy(data(s), node(data(s), x)) = node(data(s), lift(data(s), tidier(data(s)), x))
+rule tidy_node : copy * id ; data * data * id ; id * node ; tidy
+  = copy * id ; data * copy * id ; id * data * data * id ; id * id * tidier * id ; id * lift ; node
+
+# fuses(data(s), nodes(data(s)), tidier(data(s)), nodes(data(s)), w) = holds
+rule again_fuses : copy * id ; data * copy * id ; id * data * copy * id ; id * nodes * data * data * id ; id * id * tidier * nodes * id ; fuses
+  = holds * del * del
+
+# tidy(data(s), tidy(data(s), x)) = tidy(data(s), x)
+rule tidy_again : copy * id ; data * data * id ; id * tidy ; tidy
+  = data * id ; tidy
+
+# answer(split(s, a, b), lift(s, pairing(f, g), x), w) = couple(answer(a, lift(s, f, x), w), answer(b, lift(s, g, x), w))
+rule answer_two : copy * id * id * pairing * id * id ; id * sw[1, 2, 0] * id * id * id ; split * lift * id ; answer
+  = sw * sw * sw * id ; id * copy * id * id * copy * id * copy ; id * id * sw[1, 3, 2, 6, 0, 5, 4] * id ; id * lift * id * id * lift * id ; id * id * sw * id * id ; answer * answer ; couple
+
+# obeys(data(s), split(data(s), a, b), pairing(rec(data(s), a), rec(data(s), b)), w) = holds
+rule split_obeys : copy * copy * copy * id ; id * id * id * sw * id * id ; data * copy * id * id * id * id * id ; id * id * sw[1, 2, 0] * id * id * id ; id * data * id * id * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * split * data * id * data * id * id ; id * id * rec * rec * id ; id * id * pairing * id ; obeys
+  = holds * del * del * del * del
+
+# value(rec(data(s), split(data(s), a, b)), x) = couple(value(rec(data(s), a), x), value(rec(data(s), b), x))
+rule two_folds : copy * id * id * id ; data * data * id * id * id ; id * split * id ; rec * id ; value
+  = copy * id * id * copy ; id * sw * sw * id ; data * id * data * id * id * id ; id * id * sw * id * id ; rec * id * rec * id ; value * value ; couple
+
+# answer(with.whole(s, a), lift(s, pairing(f, g), x), w) = couple(node(s, lift(s, f, x)), answer(a, lift(s, g, x), node(s, lift(s, f, x))))
+rule answer_whole : copy * id * pairing * id * id ; id * sw * id * id * id ; with.whole * lift * id ; answer
+  = id * sw[4, 0, 1, 2, 3] ; copy * del * id * copy * id * copy ; id * id * sw * sw[2, 1, 0] * id ; id * copy * id * id * id * id * id * copy ; id * id * sw[1, 3, 2, 0] * id * id * id * id ; id * lift * id * copy * id * id * id * id ; id * id * id * sw * id * sw * id ; node * id * copy * lift * id * id ; id * id * id * sw * id * id ; id * id * id * id * lift ; id * id * sw * id ; id * id * id * node ; id * answer ; couple
+
+# value(tidier(data(s)), x) = rebuilt(data(s), x)
+rule tidy_at : data * id ; tidier * id ; value
+  = data * id ; rebuilt
+
+# value(composed(tidier(data(s)), rec(data(s), a)), x) = answer(a, lift(data(s), composed(tidier(data(s)), rec(data(s), a)), open(data(s), x)), rebuilt(data(s), x))
+rule tidy_then : copy * id * id ; data * data * id * id ; tidier * rec * id ; composed * id ; value
+  = copy * copy * copy ; data * copy * id * id * id * id ; id * data * copy * id * id * id * id ; id * id * id * sw[1, 2, 0] * id * id ; id * tidier * data * id * id * copy * id * id ; id * id * sw * id * id * id * id * id ; id * id * id * rec * data * data * id * id ; id * sw * id * id * sw * id ; id * id * composed * open * rebuilt ; sw * id * id * id ; id * lift * id ; answer
+
+# answer(with.whole(data(s), a), lift(data(s), pairing(tidier(data(s)), g), open(data(s), w)), w) = couple(rebuilt(data(s), w), answer(a, lift(data(s), g, open(data(s), w)), rebuilt(data(s), w)))
+rule whole_step : copy * id * id * copy ; id * sw * id * id * id ; data * id * copy * id * id * id ; with.whole * data * copy * id * id * id ; id * id * id * sw * id * id ; id * id * data * id * data * id * id ; id * id * tidier * id * open * id ; id * id * pairing * id * id ; id * lift * id ; answer
+  = copy * id * id * copy ; id * id * id * sw * id ; data * copy * id * id * id * copy ; sw * sw[2, 1, 0] * id * id * id ; data * rebuilt * id * copy * id * id * id ; id * id * id * id * sw * id * id ; id * id * id * data * id * data * id * id ; sw * id * sw * sw * id ; id * id * id * id * open * rebuilt ; id * sw * id * id * id ; id * id * lift * id ; id * answer ; couple
+
+# value(pairing(tidier(data(s)), composed(tidier(data(s)), rec(data(s), a))), w) = answer(with.whole(data(s), a), lift(data(s), pairing(tidier(data(s)), composed(tidier(data(s)), rec(data(s), a))), open(data(s), w)), w)
+rule whole_there : copy * id * id ; data * copy * id * id ; tidier * data * data * id * id ; id * tidier * rec * id ; id * composed * id ; pairing * id ; value
+  = copy * copy * copy ; id * sw * id * id * id ; data * id * copy * id * id * id ; with.whole * data * copy * id * id * id ; id * id * data * copy * id * id * id ; id * id * tidier * data * copy * id * id * id ; id * id * id * id * id * sw * id * id ; id * id * id * tidier * data * id * data * id * id ; id * id * id * id * rec * open * id ; id * id * id * composed * id * id ; id * id * pairing * id * id ; id * lift * id ; answer
+
+# obeys(data(s), with.whole(data(s), a), pairing(tidier(data(s)), composed(tidier(data(s)), rec(data(s), a))), w) = holds
+rule whole_obeys : copy * copy * id ; data * copy * id * id * id ; id * id * sw * id * id ; id * data * id * copy * id * id ; id * with.whole * data * copy * id * id ; id * id * tidier * data * data * id * id ; id * id * id * tidier * rec * id ; id * id * id * composed * id ; id * id * pairing * id ; obeys
+  = holds * del * del * del
+
+# value(rec(data(s), with.whole(data(s), a)), x) = couple(tidy(data(s), x), value(rec(data(s), a), tidy(data(s), x)))
+rule whole_rec : copy * id * id ; data * data * id * id ; id * with.whole * id ; rec * id ; value
+  = copy * id * copy ; id * sw[2, 0, 1] * id ; data * id * copy * id * id ; id * id * id * sw * id ; tidy * data * id * data * id ; id * rec * tidy ; id * value ; couple
+
+# value(rec(data(s), a), tidy(data(s), x)) = other.half(value(rec(data(s), with.whole(data(s), a)), x))
+rule recursion_is_fold : copy * id * id ; id * sw * id ; data * id * data * id ; rec * tidy ; value
+  = copy * id * id ; data * data * id * id ; id * with.whole * id ; rec * id ; value ; other.half

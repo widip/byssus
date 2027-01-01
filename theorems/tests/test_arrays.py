@@ -147,7 +147,7 @@ BOXES = {
     'flat': lambda x: seq(lambda i: x), 'past': lambda f, m: seq(lambda i: f(m + i)), 'full': same, 'unit': unit, 'turning': same, 'source': lambda c: c.source, 'target': lambda c: c.target, 'send': send,
     'cell': lambda a, p: a(p), 'filled': lambda v: arr(lambda p: v), 'every': lambda l, a: arr(lambda p: l(a(p))), 'give': lambda l, a: l(a), 'move': lambda s, a: arr(lambda p: a(s(p))),
     'via': lambda s, p: s(p), 'unmoved': lambda: composing.unit, 'onto': composing.f, 'reader': lambda x: go(x.get), 'writer': lambda x, p: go(lambda q: x.put(q, p)),
-    'axes': same, 'get': lambda x, p: x.get(p), 'put': lambda x, q, p: x.put(q, p), 'nothing': lambda: (), 'one': lambda z: z[0], 'other': lambda z: z[1],
+    'axes': same, 'get': lambda x, p: x.get(p), 'put': lambda x, q, p: x.put(q, p), 'absent': lambda: (), 'one': lambda z: z[0], 'other': lambda z: z[1],
     'across': lambda x, a: arr(lambda p: a(x.get(p))), 'slice': part,
     'along': along, 'idle': lambda: Fun('give', same), 'chain': lambda k, l: Fun('give', lambda a: k(l(a))), 'working': lambda x, l: Fun('give', lambda a: along(x, l, a)),
     'whole': lambda: every(1, 0), 'nest': nest,

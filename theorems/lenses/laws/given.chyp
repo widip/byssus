@@ -3,14 +3,24 @@
 # Three laws are enough for all that follows. Two things that a lens is often asked for are not among them, because they are false for the
 # memory of a computer, for the low bits of a register and for a place of an array. What is read back may be less than what was put: that is
 # cut(L, A, S). And putting back what is there may tidy up the whole: that is clean(L, S). Both are defined here, and nothing is assumed of them.
+#
+# A lens is two functions (polynomials/shapes), a map between polynomials: getter(L) reads S, and putter(L) makes the new whole from the couple of S and A. lensing(L) is that
+# couple for L, and one fixed lens if L is none, so the laws are not false for other values. lens.in(L, M) is M inside L.
+import polynomials.shapes.given
 
-gen copy : 1 -> 2
-gen del : 1 -> 0
-gen put : 3 -> 1
-gen get : 2 -> 1
-gen nothing : 0 -> 1
+gen lensing : 1 -> 1
 
 # ------------------------------------------------------------ definitions
+# lens.in(l, m) = couple(composed(one.half(lensing(l)), one.half(lensing(m))), composed(pairing(ones, composed(pairing(composed(ones, one.half(lensing(l))), others), other.half(lensing(m)))), other.half(lensing(l))))
+def lens.in = ones * ones * others * copy * copy ; id * id * sw * id * id * id ; id * id * lensing * id * copy * lensing * lensing ; id * id * id * id * id * sw * id ; id * id * one.half * id * lensing * one.half * lensing * other.half ; id * id * id * sw[2, 1, 0] * sw ; id * id * composed * one.half * id * id * other.half ; id * sw * id * id * id * id ; id * id * composed * id * id * id ; id * id * pairing * id * id ; sw * id * id * id ; id * id * composed * id ; id * pairing * id ; id * composed ; couple
+# getter(l) = one.half(lensing(l))
+def getter = lensing ; one.half
+# putter(l) = other.half(lensing(l))
+def putter = lensing ; other.half
+# get(l, s) = value(getter(l), s)
+def get = getter * id ; value
+# put(l, a, s) = value(putter(l), couple(s, a))
+def put = id * sw ; putter * couple ; value
 # clean(x, y) = put(x, get(x, y), y)
 def clean = copy * copy ; id * get * id ; put
 # cut(x, y, z) = get(x, put(x, y, z))
@@ -25,13 +35,5 @@ rule put_is_clean : copy * copy * copy ; id * id * id * sw * id ; id * copy * id
 rule clean_reads : copy * copy ; id * copy * id * id ; id * id * get * id ; id * put ; get = get
 
 # ------------------------------------------------------------ values can be copied and erased
-rule copy_assoc : copy ; copy * id = copy ; id * copy
-rule copy_comm : copy ; sw = copy
-rule copy_del_l : copy ; del * id = id
-rule copy_del_r : copy ; id * del = id
-rule dup.put : put ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; put * put
-rule drop.put : put ; del = del * del * del
-rule dup.get : get ; copy = copy * copy ; sw[0, 2, 1, 3] ; get * get
-rule drop.get : get ; del = del * del
-rule dup.nothing : nothing ; copy = nothing * nothing
-rule drop.nothing : nothing ; del = id0
+rule dup.lensing : lensing ; copy = copy ; lensing * lensing
+rule drop.lensing : lensing ; del = del

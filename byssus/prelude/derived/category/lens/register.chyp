@@ -1,0 +1,138 @@
+# The low 8 or 16 bits of a register are a lens (see pair.chyp): reading them fills up with zeros, and writing them keeps
+# the other bits, as `movb` and `movw` do.
+#
+#     get = x86_zero8        put = x86_put8         old register, new bits -> register
+#
+# Reading what was just put gives the low bits of it, because the new value may have more. The first law is one of the optimizer's
+# rules, and the other two follow from it and from sums of numbers.
+# The third holds for a number, so it is stated for a register: a pair has no bits to put back.
+import lib.derived.x86.registers.width
+import lib.derived.x86.copying
+
+# --- copying and erasing them
+rewrite dup_x86_put8 : x86_put8 ; copy
+  = (copy ; id * (copy ; id * copy ; sw * id)) * copy ; (id * x86_zero8 ; sub) * (id * x86_zero8 ; sub) * x86_zero8 * x86_zero8 ; id * sw * id ; add * add by simp(+nodefs, x86_put8_def, x86_zero8_def, copy_add, copy_sub, copy_mod, dup_n.256, copy_assoc)
+  = (copy ; id * (copy ; id * copy)) * copy ; (id * x86_zero8 ; sub) * (id * x86_zero8 ; sub) * x86_zero8 * x86_zero8 ; id * sw * id ; add * add by copy_swap
+  = copy * copy ; id * sw * id ; x86_put8 * x86_put8 by simp(+nodefs, x86_put8_def, x86_zero8_def, copy_assoc)
+rewrite drop_x86_zero8 : x86_zero8 ; del
+  = del by simp(+nodefs, x86_zero8_def, del_mod, drop_n.256)
+rewrite dup_x86_put16 : x86_put16 ; copy
+  = (copy ; id * (copy ; id * copy ; sw * id)) * copy ; (id * x86_zero16 ; sub) * (id * x86_zero16 ; sub) * x86_zero16 * x86_zero16 ; id * sw * id ; add * add by simp(+nodefs, x86_put16_def, x86_zero16_def, copy_add, copy_sub, copy_mod, dup_n.65536, copy_assoc)
+  = (copy ; id * (copy ; id * copy)) * copy ; (id * x86_zero16 ; sub) * (id * x86_zero16 ; sub) * x86_zero16 * x86_zero16 ; id * sw * id ; add * add by copy_swap
+  = copy * copy ; id * sw * id ; x86_put16 * x86_put16 by simp(+nodefs, x86_put16_def, x86_zero16_def, copy_assoc)
+rewrite drop_x86_zero16 : x86_zero16 ; del
+  = del by simp(+nodefs, x86_zero16_def, del_mod, drop_n.65536)
+
+rewrite byte_put_get : x86_put8 ; x86_zero8
+  = del * x86_zero8 by zero8_put8
+rewrite byte_put_put : x86_put8 * id ; x86_put8
+  = x86_put8 * id ; copy * id ; (id * (id * n.256 ; mod) ; sub) * (id * n.256 ; mod) ; add by x86_put8_def
+  = copy * copy * id ; id * sw * id * id ; (x86_put8 * (x86_put8 * n.256 ; mod) ; sub) * (id * n.256 ; mod) ; add by simp(+nodefs, dup_x86_put8)
+  = copy * copy * id ; id * sw * id * id ; (x86_put8 * (x86_put8 ; x86_zero8) ; sub) * (id * n.256 ; mod) ; add by -x86_zero8_def
+  = copy * copy * id ; id * sw * id * id ; (x86_put8 * (x86_put8 ; x86_zero8) ; sub) * x86_zero8 ; add by -x86_zero8_def
+  = copy * copy * x86_zero8 ; id * sw * id * id ; x86_put8 * del * x86_zero8 * id ; sub * id ; add by zero8_put8
+  = id * copy * id ; (x86_put8 * x86_zero8 ; sub) * x86_zero8 ; add by simp(+nodefs, copy_del_r)
+  = copy * copy * id ; (((id * (id * n.256 ; mod) ; sub) * (id * n.256 ; mod) ; add) * x86_zero8 ; sub) * x86_zero8 ; add by x86_put8_def
+  = copy * copy * id ; (((id * x86_zero8 ; sub) * (id * n.256 ; mod) ; add) * x86_zero8 ; sub) * x86_zero8 ; add by -x86_zero8_def
+  = copy * copy * id ; (((id * x86_zero8 ; sub) * x86_zero8 ; add) * x86_zero8 ; sub) * x86_zero8 ; add by -x86_zero8_def
+  = copy * copy * id ; (((id * x86_zero8 ; sub) * x86_zero8 ; add) * (x86_zero8 * n.m1 ; mul) ; add) * x86_zero8 ; add by sub_is_add
+  = copy * copy * id ; ((id * x86_zero8 ; sub) * (x86_zero8 * (x86_zero8 * n.m1 ; mul) ; add) ; add) * x86_zero8 ; add by -regroup_add
+  = copy * copy * id ; id * id * sw * id ; ((id * x86_zero8 ; sub) * ((x86_zero8 * n.m1 ; mul) * x86_zero8 ; add) ; add) * x86_zero8 ; add by -turn_add
+  = copy * copy * id ; ((id * x86_zero8 ; sub) * ((x86_zero8 * n.m1 ; mul) * x86_zero8 ; add) ; add) * x86_zero8 ; add by copy_comm
+  = copy * id * id ; sw[2, 0, 1] * id ; x86_zero8 * id * id * id ; copy * id * id * id ; sw[2, 3, 0, 1] * id ; ((id * x86_zero8 ; sub) * ((id * n.m1 ; mul) * id ; add) ; add) * x86_zero8 ; add by simp(+nodefs, dup_x86_zero8)
+  = copy * id * id ; sw[2, 0, 1] * id ; x86_zero8 * id * id * id ; del * id * id * id ; ((id * x86_zero8 ; sub) * n.0 ; add) * x86_zero8 ; add by opposite
+  = copy * del * id ; ((id * x86_zero8 ; sub) * n.0 ; add) * x86_zero8 ; add by simp(+nodefs, drop_x86_zero8)
+  = copy * del * id ; (n.0 * (id * x86_zero8 ; sub) ; add) * x86_zero8 ; add by -turn_add
+  = copy * del * id ; (n.0 * (id * (x86_zero8 * n.m1 ; mul) ; add) ; add) * x86_zero8 ; add by sub_is_add
+  = copy * del * id ; ((n.0 * id ; add) * (x86_zero8 * n.m1 ; mul) ; add) * x86_zero8 ; add by regroup_add
+  = copy * del * id ; ((n.0 * id ; add) * x86_zero8 ; sub) * x86_zero8 ; add by -sub_is_add
+  = copy * del * id ; ((id * n.0 ; add) * x86_zero8 ; sub) * x86_zero8 ; add by turn_add
+  = copy * del * id ; ((id * n.0 ; add) * (x86_zero8 * n.m1 ; mul) ; add) * x86_zero8 ; add by sub_is_add
+  = copy * del * id ; sw * id ; ((x86_zero8 * n.m1 ; mul) * (id * n.0 ; add) ; add) * x86_zero8 ; add by turn_add
+  = copy * del * id ; sw * id ; (((x86_zero8 * n.m1 ; mul) * id ; add) * n.0 ; add) * x86_zero8 ; add by regroup_add
+  = copy * del * id ; sw * id ; ((x86_zero8 * n.m1 ; mul) * id ; add) * x86_zero8 ; add by sum_number
+  = copy * del * id ; (id * (x86_zero8 * n.m1 ; mul) ; add) * x86_zero8 ; add by -turn_add
+  = copy * del * id ; (id * x86_zero8 ; sub) * x86_zero8 ; add by -sub_is_add
+  = copy * del * id ; (id * x86_zero8 ; sub) * (id * n.256 ; mod) ; add by x86_zero8_def
+  = copy * del * id ; (id * (id * n.256 ; mod) ; sub) * (id * n.256 ; mod) ; add by x86_zero8_def
+  = id * del * id ; x86_put8 by -x86_put8_def
+rewrite byte_get_put : x86_low64 ; copy ; id * x86_zero8 ; x86_put8
+  = copy ; x86_low64 * (x86_low64 ; x86_zero8) ; x86_put8 by simp(+nodefs, dup_x86_low64)
+  = copy ; x86_low64 * id ; copy * id ; (id * (id * n.256 ; mod) ; sub) * ((x86_low64 ; x86_zero8) * n.256 ; mod) ; add by x86_put8_def
+  = (copy ; id * copy) ; (x86_low64 * (x86_low64 * n.256 ; mod) ; sub) * ((x86_low64 ; x86_zero8) * n.256 ; mod) ; add by simp(+nodefs, dup_x86_low64, copy_assoc)
+  = (copy ; id * copy) ; (x86_low64 * (x86_low64 ; x86_zero8) ; sub) * ((x86_low64 ; x86_zero8) * n.256 ; mod) ; add by -x86_zero8_def
+  = (copy ; id * copy) ; (x86_low64 * (x86_low64 ; x86_zero8) ; sub) * ((x86_low64 ; x86_zero8) ; x86_zero8) ; add by -x86_zero8_def
+  = (copy ; id * copy) ; (x86_low64 * (x86_low64 ; x86_zero8) ; sub) * (x86_low64 ; x86_zero8) ; add by zero8_zero8
+  = (copy ; id * copy) ; sw[2, 0, 1] ; (x86_low64 ; x86_zero8) * (x86_low64 * (x86_low64 ; x86_zero8) ; sub) ; add by -turn_add
+  = (copy ; id * copy) ; sw[2, 0, 1] ; (x86_low64 ; x86_zero8) * (x86_low64 * ((x86_low64 ; x86_zero8) * n.m1 ; mul) ; add) ; add by sub_is_add
+  = (copy ; id * copy) ; sw[2, 0, 1] ; ((x86_low64 ; x86_zero8) * x86_low64 ; add) * ((x86_low64 ; x86_zero8) * n.m1 ; mul) ; add by regroup_add
+  = (copy ; id * copy) ; sw[2, 0, 1] ; ((x86_low64 ; x86_zero8) * x86_low64 ; add) * (x86_low64 ; x86_zero8) ; sub by -sub_is_add
+  = (copy ; id * copy) ; id * sw ; (x86_low64 * (x86_low64 ; x86_zero8) ; add) * (x86_low64 ; x86_zero8) ; sub by -turn_add
+  = (copy ; id * copy) ; id * sw ; (x86_low64 * (x86_low64 ; x86_zero8) ; add) * ((x86_low64 ; x86_zero8) * n.m1 ; mul) ; add by sub_is_add
+  = (copy ; id * copy) ; id * sw ; x86_low64 * ((x86_low64 ; x86_zero8) * ((x86_low64 ; x86_zero8) * n.m1 ; mul) ; add) ; add by -regroup_add
+  = (copy ; id * copy) ; x86_low64 * (((x86_low64 ; x86_zero8) * n.m1 ; mul) * (x86_low64 ; x86_zero8) ; add) ; add by -turn_add
+  = copy ; sw ; (x86_low64 ; x86_zero8) * id ; copy * id ; sw[2, 0, 1] ; x86_low64 * ((id * n.m1 ; mul) * id ; add) ; add by simp(+nodefs, dup_x86_zero8, dup_x86_low64)
+  = copy ; sw ; (x86_low64 ; x86_zero8) * id ; del * id ; x86_low64 * n.0 ; add by opposite
+  = x86_low64 * n.0 ; add by simp(+nodefs, drop_x86_zero8, drop_x86_low64, copy_del_r)
+  = n.0 * x86_low64 ; add by -turn_add
+  = n.0 * (n.64 * id ; wrap) ; add by x86_low64_def
+  = (n.64 * id ; wrap) * n.0 ; add by -turn_add
+  = n.64 * id ; wrap by wrap_number
+  = x86_low64 by -x86_low64_def
+
+rewrite short_put_get : x86_put16 ; x86_zero16
+  = del * x86_zero16 by zero16_put16
+rewrite short_put_put : x86_put16 * id ; x86_put16
+  = x86_put16 * id ; copy * id ; (id * (id * n.65536 ; mod) ; sub) * (id * n.65536 ; mod) ; add by x86_put16_def
+  = copy * copy * id ; id * sw * id * id ; (x86_put16 * (x86_put16 * n.65536 ; mod) ; sub) * (id * n.65536 ; mod) ; add by simp(+nodefs, dup_x86_put16)
+  = copy * copy * id ; id * sw * id * id ; (x86_put16 * (x86_put16 ; x86_zero16) ; sub) * (id * n.65536 ; mod) ; add by -x86_zero16_def
+  = copy * copy * id ; id * sw * id * id ; (x86_put16 * (x86_put16 ; x86_zero16) ; sub) * x86_zero16 ; add by -x86_zero16_def
+  = copy * copy * x86_zero16 ; id * sw * id * id ; x86_put16 * del * x86_zero16 * id ; sub * id ; add by zero16_put16
+  = id * copy * id ; (x86_put16 * x86_zero16 ; sub) * x86_zero16 ; add by simp(+nodefs, copy_del_r)
+  = copy * copy * id ; (((id * (id * n.65536 ; mod) ; sub) * (id * n.65536 ; mod) ; add) * x86_zero16 ; sub) * x86_zero16 ; add by x86_put16_def
+  = copy * copy * id ; (((id * x86_zero16 ; sub) * (id * n.65536 ; mod) ; add) * x86_zero16 ; sub) * x86_zero16 ; add by -x86_zero16_def
+  = copy * copy * id ; (((id * x86_zero16 ; sub) * x86_zero16 ; add) * x86_zero16 ; sub) * x86_zero16 ; add by -x86_zero16_def
+  = copy * copy * id ; (((id * x86_zero16 ; sub) * x86_zero16 ; add) * (x86_zero16 * n.m1 ; mul) ; add) * x86_zero16 ; add by sub_is_add
+  = copy * copy * id ; ((id * x86_zero16 ; sub) * (x86_zero16 * (x86_zero16 * n.m1 ; mul) ; add) ; add) * x86_zero16 ; add by -regroup_add
+  = copy * copy * id ; id * id * sw * id ; ((id * x86_zero16 ; sub) * ((x86_zero16 * n.m1 ; mul) * x86_zero16 ; add) ; add) * x86_zero16 ; add by -turn_add
+  = copy * copy * id ; ((id * x86_zero16 ; sub) * ((x86_zero16 * n.m1 ; mul) * x86_zero16 ; add) ; add) * x86_zero16 ; add by copy_comm
+  = copy * id * id ; sw[2, 0, 1] * id ; x86_zero16 * id * id * id ; copy * id * id * id ; sw[2, 3, 0, 1] * id ; ((id * x86_zero16 ; sub) * ((id * n.m1 ; mul) * id ; add) ; add) * x86_zero16 ; add by simp(+nodefs, dup_x86_zero16)
+  = copy * id * id ; sw[2, 0, 1] * id ; x86_zero16 * id * id * id ; del * id * id * id ; ((id * x86_zero16 ; sub) * n.0 ; add) * x86_zero16 ; add by opposite
+  = copy * del * id ; ((id * x86_zero16 ; sub) * n.0 ; add) * x86_zero16 ; add by simp(+nodefs, drop_x86_zero16)
+  = copy * del * id ; (n.0 * (id * x86_zero16 ; sub) ; add) * x86_zero16 ; add by -turn_add
+  = copy * del * id ; (n.0 * (id * (x86_zero16 * n.m1 ; mul) ; add) ; add) * x86_zero16 ; add by sub_is_add
+  = copy * del * id ; ((n.0 * id ; add) * (x86_zero16 * n.m1 ; mul) ; add) * x86_zero16 ; add by regroup_add
+  = copy * del * id ; ((n.0 * id ; add) * x86_zero16 ; sub) * x86_zero16 ; add by -sub_is_add
+  = copy * del * id ; ((id * n.0 ; add) * x86_zero16 ; sub) * x86_zero16 ; add by turn_add
+  = copy * del * id ; ((id * n.0 ; add) * (x86_zero16 * n.m1 ; mul) ; add) * x86_zero16 ; add by sub_is_add
+  = copy * del * id ; sw * id ; ((x86_zero16 * n.m1 ; mul) * (id * n.0 ; add) ; add) * x86_zero16 ; add by turn_add
+  = copy * del * id ; sw * id ; (((x86_zero16 * n.m1 ; mul) * id ; add) * n.0 ; add) * x86_zero16 ; add by regroup_add
+  = copy * del * id ; sw * id ; ((x86_zero16 * n.m1 ; mul) * id ; add) * x86_zero16 ; add by sum_number
+  = copy * del * id ; (id * (x86_zero16 * n.m1 ; mul) ; add) * x86_zero16 ; add by -turn_add
+  = copy * del * id ; (id * x86_zero16 ; sub) * x86_zero16 ; add by -sub_is_add
+  = copy * del * id ; (id * x86_zero16 ; sub) * (id * n.65536 ; mod) ; add by x86_zero16_def
+  = copy * del * id ; (id * (id * n.65536 ; mod) ; sub) * (id * n.65536 ; mod) ; add by x86_zero16_def
+  = id * del * id ; x86_put16 by -x86_put16_def
+rewrite short_get_put : x86_low64 ; copy ; id * x86_zero16 ; x86_put16
+  = copy ; x86_low64 * (x86_low64 ; x86_zero16) ; x86_put16 by simp(+nodefs, dup_x86_low64)
+  = copy ; x86_low64 * id ; copy * id ; (id * (id * n.65536 ; mod) ; sub) * ((x86_low64 ; x86_zero16) * n.65536 ; mod) ; add by x86_put16_def
+  = (copy ; id * copy) ; (x86_low64 * (x86_low64 * n.65536 ; mod) ; sub) * ((x86_low64 ; x86_zero16) * n.65536 ; mod) ; add by simp(+nodefs, dup_x86_low64, copy_assoc)
+  = (copy ; id * copy) ; (x86_low64 * (x86_low64 ; x86_zero16) ; sub) * ((x86_low64 ; x86_zero16) * n.65536 ; mod) ; add by -x86_zero16_def
+  = (copy ; id * copy) ; (x86_low64 * (x86_low64 ; x86_zero16) ; sub) * ((x86_low64 ; x86_zero16) ; x86_zero16) ; add by -x86_zero16_def
+  = (copy ; id * copy) ; (x86_low64 * (x86_low64 ; x86_zero16) ; sub) * (x86_low64 ; x86_zero16) ; add by zero16_zero16
+  = (copy ; id * copy) ; sw[2, 0, 1] ; (x86_low64 ; x86_zero16) * (x86_low64 * (x86_low64 ; x86_zero16) ; sub) ; add by -turn_add
+  = (copy ; id * copy) ; sw[2, 0, 1] ; (x86_low64 ; x86_zero16) * (x86_low64 * ((x86_low64 ; x86_zero16) * n.m1 ; mul) ; add) ; add by sub_is_add
+  = (copy ; id * copy) ; sw[2, 0, 1] ; ((x86_low64 ; x86_zero16) * x86_low64 ; add) * ((x86_low64 ; x86_zero16) * n.m1 ; mul) ; add by regroup_add
+  = (copy ; id * copy) ; sw[2, 0, 1] ; ((x86_low64 ; x86_zero16) * x86_low64 ; add) * (x86_low64 ; x86_zero16) ; sub by -sub_is_add
+  = (copy ; id * copy) ; id * sw ; (x86_low64 * (x86_low64 ; x86_zero16) ; add) * (x86_low64 ; x86_zero16) ; sub by -turn_add
+  = (copy ; id * copy) ; id * sw ; (x86_low64 * (x86_low64 ; x86_zero16) ; add) * ((x86_low64 ; x86_zero16) * n.m1 ; mul) ; add by sub_is_add
+  = (copy ; id * copy) ; id * sw ; x86_low64 * ((x86_low64 ; x86_zero16) * ((x86_low64 ; x86_zero16) * n.m1 ; mul) ; add) ; add by -regroup_add
+  = (copy ; id * copy) ; x86_low64 * (((x86_low64 ; x86_zero16) * n.m1 ; mul) * (x86_low64 ; x86_zero16) ; add) ; add by -turn_add
+  = copy ; sw ; (x86_low64 ; x86_zero16) * id ; copy * id ; sw[2, 0, 1] ; x86_low64 * ((id * n.m1 ; mul) * id ; add) ; add by simp(+nodefs, dup_x86_zero16, dup_x86_low64)
+  = copy ; sw ; (x86_low64 ; x86_zero16) * id ; del * id ; x86_low64 * n.0 ; add by opposite
+  = x86_low64 * n.0 ; add by simp(+nodefs, drop_x86_zero16, drop_x86_low64, copy_del_r)
+  = n.0 * x86_low64 ; add by -turn_add
+  = n.0 * (n.64 * id ; wrap) ; add by x86_low64_def
+  = (n.64 * id ; wrap) * n.0 ; add by -turn_add
+  = n.64 * id ; wrap by wrap_number
+  = x86_low64 by -x86_low64_def

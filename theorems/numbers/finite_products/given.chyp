@@ -1,0 +1,42 @@
+# Finite products of real numbers (mathlib: Finset.prod over Finset.range, in Mathlib/Algebra/BigOperators and Mathlib/Algebra/Order/BigOperators).
+#
+# at(seq.products(F), n) is F(1) F(2) ... F(n). The theorems are those of numbers/finite_sums: products_mul (Finset.prod_mul_distrib), products_split, products_same (Finset.prod_congr), products_keep for factors left out by a
+# condition, where a factor left out is 1. Two are new: products_less, for factors that are at least 0, where seq.pos(F) is any sequence of such numbers, and products_exp: the product of exp(F(n)) is exp of the sum
+# (Real.exp_sum).
+# So the product of 1 - 1/(p - 1) over the primes p up to z is at(seq.products(seq.keep.times(S, v, F)), z), where S(p) = v says that p is one of these primes and F(p) is the factor.
+import numbers.finite_sums.given
+gen seq.exp : 1 -> 1
+rule dup.seq.products : seq.products ; copy = copy ; seq.products * seq.products
+rule drop.seq.products : seq.products ; del = del
+# seq.keep.times(s, v, f) = seq.choose(s, v, f, seq.same(r.1))
+def seq.keep.times = id * id * r.1 * id ; id * id * seq.same * id ; id * id * sw ; seq.choose
+# seq.leave.times(s, v, f) = seq.choose(s, v, seq.same(r.1), f)
+def seq.leave.times = id * r.1 * id * id ; id * seq.same * id * id ; id * sw * id ; seq.choose
+# seq.pos(f) = seq.max(seq.same(r.0), f)
+def seq.pos = r.0 * id ; seq.same * id ; seq.max
+# times.gap(f, g) = seq.minus(seq.products(seq.mul(f, g)), seq.mul(seq.products(f), seq.products(g)))
+def times.gap = copy * copy ; id * sw * id ; seq.mul * seq.products * seq.products ; seq.products * seq.mul ; seq.minus
+# like.times(f, g) = seq.minus(seq.products(like(f, g)), seq.products(g))
+def like.times = id * copy ; like * seq.products ; seq.products * id ; seq.minus
+# pos.gap(f) = seq.minus(seq.max(seq.same(r.0), seq.products(seq.pos(f))), seq.products(seq.pos(f)))
+def pos.gap = r.0 * copy ; seq.same * seq.pos * seq.pos ; id * seq.products * seq.products ; seq.max * id ; seq.minus
+# max.times(f, g) = seq.minus(seq.max(seq.products(seq.pos(f)), seq.products(seq.pos(seq.max(f, g)))), seq.products(seq.pos(seq.max(f, g))))
+def max.times = copy * copy ; seq.pos * copy * id * id ; id * id * sw * id ; seq.products * seq.max * seq.max ; id * seq.pos * seq.pos ; id * seq.products * seq.products ; seq.max * id ; seq.minus
+# split.times(f, m) = seq.minus(seq.from(seq.products(f), m), seq.mul(seq.same(at(seq.products(f), m)), seq.products(seq.from(f, m))))
+def split.times = copy * copy ; id * sw * id ; seq.products * id * copy * copy ; id * id * id * sw * id ; seq.from * seq.products * id * seq.from ; id * at * seq.products ; id * seq.same * id ; id * seq.mul ; seq.minus
+# keep.times(s, v, f) = seq.minus(seq.mul(seq.products(seq.keep.times(s, v, f)), seq.products(seq.leave.times(s, v, f))), seq.products(f))
+def keep.times = copy * copy * copy ; id * sw[1, 3, 0, 2] * id ; seq.keep.times * id * id * copy ; seq.products * seq.leave.times * seq.products ; id * seq.products * id ; seq.mul * id ; seq.minus
+# exp.gap(f) = seq.minus(seq.products(seq.exp(f)), seq.exp(seq.sums(f)))
+def exp.gap = copy ; seq.exp * seq.sums ; seq.products * seq.exp ; seq.minus
+# ones.gap = seq.minus(seq.products(seq.same(r.1)), seq.same(r.1))
+def ones.gap = r.1 * r.1 ; seq.same * seq.same ; seq.products * id ; seq.minus
+# at(seq.products(f), one) = at(f, one)
+rule products_one : seq.products * one ; at = id * one ; at
+# at(seq.products(f), plus(n, one)) = r.mul(at(seq.products(f), n), at(f, plus(n, one)))
+rule products_next : seq.products * id * one ; id * plus ; at = copy * copy * one ; id * sw * id * id ; seq.products * id * id * plus ; at * at ; r.mul
+# at(seq.exp(f), n) = r.exp(at(f, n))
+rule at_exp : seq.exp * id ; at = at ; r.exp
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.seq.exp : seq.exp ; copy = copy ; seq.exp * seq.exp
+rule drop.seq.exp : seq.exp ; del = del

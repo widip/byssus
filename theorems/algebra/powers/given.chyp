@@ -1,0 +1,80 @@
+# power of byssus (examples/basics/power.chyp), by repeated squaring: on a whole number N and any X it ends and gives X multiplied N times, from 1 on: X * (X * ... (X * 1)).
+#
+# When N is even, the program goes on with N / 2 and X * X, and when it is odd, with N - 1 and X, so N gets smaller in two ways and X changes. So the induction is on a bound of N and says for every N below it and every X at once (polynomials/anything).
+#   power_program   power ends and gives raised(X, N)
+#   raised_squared  raised(X * X, N) = raised(X, N + N). All that is asked of mul is that it is associative
+# Of our own: what the boxes mul and mod give, that mul is associative, and that N mod 2 is 0 if the two halves of N are the same and 1 if not.
+import algebra.halves.given
+import polynomials.anything.given
+gen text.mul : 0 -> 1
+gen text.mod : 0 -> 1
+gen mul : 2 -> 1
+gen mod : 2 -> 1
+# value(running(text.mul), x) = in.left(mul(fst(x), snd(x)))
+rule running_mul : text.mul * id ; running * id ; value = copy ; fst * snd ; mul ; in.left
+# value(running(text.mod), x) = in.left(mod(fst(x), snd(x)))
+rule running_mod : text.mod * id ; running * id ; value = copy ; fst * snd ; mod ; in.left
+# mul(mul(x, y), z) = mul(x, mul(y, z))
+rule mul_group : mul * id ; mul = id * mul ; mul
+# mod(numeral(n), n.2) = choice(alike(low(n), high(n)), n.0, n.1)
+rule mod_two : numeral * n.2 ; mod = n.0 * copy * n.1 ; sw * id * id ; low * id * high * id ; id * sw * id ; alike * id * id ; choice
+# power.zero = text.always(n.1)
+def power.zero = n.1 ; text.always
+# power.odd = text.then(text.both(text.then(text.snd, text.snd), text.then(text.both(text.fst, text.both(text.then(text.both(text.then(text.snd, text.fst), text.always(n.1)), text.sub), text.then(text.snd, text.snd))), text.run)), text.mul)
+def power.odd = text.snd * text.snd * text.fst * text.snd * text.fst * n.1 * text.sub * text.snd * text.snd * text.run * text.mul ; text.then * id * text.then * text.always * id * text.then * id * id ; id * id * text.both * id * id * id * id ; id * id * text.then * id * id * id ; id * id * text.both * id * id ; id * text.both * id * id ; id * text.then * id ; text.both * id ; text.then
+# power.even = text.then(text.both(text.fst, text.both(text.then(text.both(text.then(text.snd, text.fst), text.always(n.2)), text.div), text.then(text.both(text.then(text.snd, text.snd), text.then(text.snd, text.snd)), text.mul))), text.run)
+def power.even = text.fst * text.snd * text.fst * n.2 * text.div * text.snd * text.snd * text.snd * text.snd * text.mul * text.run ; id * text.then * text.always * id * text.then * text.then * id * id ; id * text.both * id * text.both * id * id ; id * text.then * text.then * id ; id * text.both * id ; text.both * id ; text.then
+# power.step = text.then(text.both(text.then(text.both(text.then(text.both(text.then(text.snd, text.fst), text.always(n.2)), text.mod), text.both(text.then(text.both(text.always(power.odd), text.fst), text.pev), text.then(text.both(text.always(power.even), text.fst), text.pev))), text.ite), text.snd), text.run)
+def power.step = text.snd * text.fst * n.2 * text.mod * power.odd * text.fst * text.pev * power.even * text.fst * text.pev * text.ite * text.snd * text.run ; text.then * text.always * id * text.always * id * id * text.always * id * id * id * id * id ; text.both * id * text.both * id * text.both * id * id * id * id ; text.then * text.then * text.then * id * id * id ; id * text.both * id * id * id ; text.both * id * id * id ; text.then * id * id ; text.both * id ; text.then
+# power = text.rec(text.then(text.both(text.then(text.both(text.then(text.both(text.then(text.snd, text.fst), text.then(text.snd, text.snd)), text.fst), text.both(text.then(text.both(text.always(power.step), text.fst), text.pev), text.always(power.zero))), text.ite), text.both(text.then(text.snd, text.fst), text.then(text.snd, text.snd))), text.run))
+def power = text.snd * text.fst * text.snd * text.snd * text.fst * power.step * text.fst * text.pev * power.zero * text.ite * text.snd * text.fst * text.snd * text.snd * text.run ; text.then * text.then * id * text.always * id * id * text.always * id * text.then * text.then * id ; text.both * id * text.both * id * id * id * text.both * id ; text.then * text.then * id * id * id * id ; id * text.both * id * id * id ; text.both * id * id * id ; text.then * id * id ; text.both * id ; text.then ; text.rec
+# times(x) = composed(composed(pairing(gives(x), as.is), conses), composed(running(text.mul), parts))
+def times = gives * as.is * conses * text.mul * parts ; pairing * id * running * id ; composed * composed ; composed
+# raised(x, n) = again(times(x), n.1, n)
+def raised = times * n.1 * id ; again
+# mulling = composed(conses, composed(running(text.mul), parts))
+def mulling = conses * text.mul * parts ; id * running * id ; id * composed ; composed
+# multiplying = pairing(ones, mulling)
+def multiplying = ones * mulling ; pairing
+# doubling = composed(pairing(as.is, as.is), begun(number, nexts))
+def doubling = as.is * as.is * number * nexts ; pairing * begun ; composed
+# raises = composed(composed(pairing(pairing(others, gives(n.1)), ones), begun(number, moves(multiplying))), composed(others, to.left))
+def raises = others * n.1 * ones * number * multiplying * others * to.left ; id * gives * id * id * moves * composed ; pairing * id * begun * id ; pairing * id * id ; composed * id ; composed
+# powers = composed(composed(pairing(composed(ones, numerals), others), conses), running(power))
+def powers = ones * numerals * others * conses * power ; composed * id * id * running ; pairing * id * id ; composed * id ; composed
+# powers.right = agrees(powers, raises)
+def powers.right = powers * raises ; agrees
+# bounded = composed(pairing(composed(others, ones), ones), composed(begun(number, moves(lowering)), composed(opening(number), lefts)))
+def bounded = others * ones * ones * number * lowering * number * lefts ; composed * id * id * moves * opening * id ; pairing * begun * composed ; id * composed ; composed
+# bounded.right = one.or(bounded, composed(others, powers.right), gives(holds))
+def bounded.right = bounded * others * powers.right * holds ; id * composed * gives ; one.or
+# pair.tidied = pairing(composed(pairing(gives(none), ones), begun(number, nexts)), others)
+def pair.tidied = none * ones * number * nexts * others ; gives * id * begun * id ; pairing * id * id ; composed * id ; pairing
+# tidied = pairing(ones, composed(others, pair.tidied))
+def tidied = ones * others * pair.tidied ; id * composed ; pairing
+# powers.ready = composed(tidied, bounded.right)
+def powers.ready = tidied * bounded.right ; composed
+# below = composed(composed(pairing(gives(n.0), as.is), conses), composed(running(text.lt), parts))
+def below = n.0 * as.is * conses * text.lt * parts ; gives * id * id * running * id ; pairing * id * composed ; composed * id ; composed
+# odd.end(x) = composed(composed(pairing(gives(in.left(x)), as.is), with.both), going(running(text.mul)))
+def odd.end = in.left * as.is * with.both * text.mul ; gives * id * id * running ; pairing * id * going ; composed * id ; composed
+# powers.heir = one.or(composed(ones, as.is), gives(holds), composed(others, composed(counted(none, nexts), tests(with.against(powers.ready)))))
+def powers.heir = ones * as.is * holds * others * none * nexts * powers.ready ; composed * gives * id * counted * with.against ; id * id * id * id * tests ; id * id * id * composed ; id * id * composed ; one.or
+# ---- the square
+# ---- the functions of a couple
+# ---- the lines of the program
+# ---- low, when there is one more
+# ---- one round: if it holds for low(next(n)) and for n, it holds for next(n)
+# ---- the bounds
+# ---- the induction
+# ---- what was to be proved
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.text.mul : text.mul ; copy = text.mul * text.mul
+rule drop.text.mul : text.mul ; del = id0
+rule dup.text.mod : text.mod ; copy = text.mod * text.mod
+rule drop.text.mod : text.mod ; del = id0
+rule dup.mul : mul ; copy = copy * copy ; sw[0, 2, 1, 3] ; mul * mul
+rule drop.mul : mul ; del = del * del
+rule dup.mod : mod ; copy = copy * copy ; sw[0, 2, 1, 3] ; mod * mod
+rule drop.mod : mod ; del = del * del

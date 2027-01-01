@@ -614,6 +614,9 @@ class StepReport:
     detail: str = ''
 
 
+NO_STEPS = 'the proof has no steps yet: `byssus moves FILE NAME --to DIAGRAM` shows the rules that fit'
+
+
 def check_proofs(st: ProgramState) -> list[StepReport]:
     """Run the chyp kernel over every proof stated in this file."""
     before = len(st.errors)
@@ -628,7 +631,7 @@ def check_proofs(st: ProgramState) -> list[StepReport]:
             r = out.setdefault((p.name, 0), StepReport(p.name, p.line, True))
             if p.status != Part.VALID and r.ok:
                 r.ok, r.line = False, p.line
-                r.detail = 'no proof steps' if p.stub else f'step by {" ".join(p.tactic_args) or p.tactic} does not hold: delete it and what follows, and `byssus moves` shows the rules that fit there'
+                r.detail = NO_STEPS if p.stub else f'step by {" ".join(p.tactic_args) or p.tactic} does not hold: delete it and what follows, and `byssus moves` shows the rules that fit there'
         elif isinstance(p, TheoremPart):
             ok = p.status == Part.VALID
             theorem = StepReport(p.name, p.line, ok, '' if ok else 'the proof is missing or incomplete')
@@ -636,7 +639,7 @@ def check_proofs(st: ProgramState) -> list[StepReport]:
     extra = st.errors[before:]
     for _, line, msg in extra:
         for r in out.values():
-            if not r.ok and r.line == line:
+            if not r.ok and r.line == line and r.detail != NO_STEPS:
                 r.detail = msg
     return list(out.values())
 

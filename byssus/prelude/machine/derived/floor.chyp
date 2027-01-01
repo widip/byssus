@@ -3,6 +3,7 @@
 # For a number x below 0, -(x + 1) is not below 0, and x / d is -((-(x + 1)) / d + 1). In two's complement -(x + 1) is x with every bit turned, which is
 # `xor` with the sign of x. So the theorem about numbers from 0 on (machine/derived/signed.chyp) is enough.
 import lib.machine.derived.shifted
+import lib.category.numbers.derived.turned
 
 # --- the copies of a value in another order
 rewrite floor.turn_2_0_3_1_4 :
@@ -94,7 +95,27 @@ rewrite pick_uhigh_2 :
   = copy * id * id * id * copy ; id * copy * id * id * id * id * id ; id * id * copy * id * id * id * id * id ; id * id * id * copy * id * id * id * id * id ; sw[5, 0, 6, 8, 1, 2, 7, 3, 9, 4] ; id * (copy * id * id ; id * copy * id * id ; id * id * copy * id * id ; sw[0, 1, 4, 2, 5, 3] ; id * ((word.plain * word.plain ; mul) * id ; shr) ; wrap) * (id * ((word.plain * word.plain ; mul) * id ; shr) ; wrap) ; ite by simp(+nodefs, +nobound, copy.turned_def, word.uhigh_def, pick_wrap_2, pick_mul_1, pick_plain_2, pick_shr_1, copy_word.plain, copy_assoc)
   = sw * id * id * id ; id * copy * id * id * copy ; id * id * sw[1, 3, 0, 2] * id ; id * word.uhigh * word.uhigh ; ite by simp(+nodefs, +nobound, -word.uhigh_def, copy_assoc)
 # --- every bit turned: what `xor` with ...111 is, for whole numbers of any size
-rule xor_ones : id * n.m1 ; bxor = id * n.1 ; add ; whole.neg
+rewrite xor_ones.sum :
+  n.m1 * id ; sub
+  = n.m1 * (id * n.m1 ; mul) ; from_0.box by simp(+nodefs, +nobound, from_0.box_def, sub_is_add, copy_assoc)
+  = (n.0 * n.m1 ; add) * (id * n.m1 ; product_from_0.box) ; add by simp(+nodefs, +nobound, product_from_0.box_def, from_0.box_is)
+  = n.0 * n.m1 * id * n.m1 ; add * mul ; add by simp(+nodefs, +nobound, sum_number, regroup_add, product_from_0.box_is, copy_assoc)
+  = n.0 * n.0 * n.m1 * id * n.m1 ; add * id * mul ; add * id ; add by -fact.add_0_0
+  = n.0 * n.0 * n.m1 * id * n.m1 ; id * add * mul ; id * add ; add by simp(+nodefs, +nobound, -regroup_add, copy_assoc)
+  = n.0 * n.0 * n.m1 * n.0 * id * n.m1 ; id * add * id * mul ; id * add * id ; id * add ; add by -sum_number
+  = n.0 * n.0 * n.m1 * id * n.m1 ; id * add * mul ; id * add ; add by simp(+nodefs, +nobound, -product_from_0, -regroup_add, copy_assoc)
+  = n.0 * n.m1 * n.0 * n.0 * id * n.m1 ; id * id * add * mul ; id * sw * id ; id * add * id ; id * add ; add by -fact.add_0_0
+  = n.0 * n.0 * n.0 * n.m1 * id * n.m1 ; id * id * add * mul ; id * add * id ; id * add ; add by simp(+nodefs, +nobound, -regroup_add, copy_assoc)
+  = n.0 * n.0 * n.m1 * n.0 * n.0 * id * n.m1 ; id * add * id * id * mul ; id * add * id * id ; id * sw * id ; id * add * id ; id * add ; add by -sum_number
+  = n.0 * (((n.m1 ; del ; n.0) * (n.1 * n.m1 ; mul) ; add) * (id * n.m1 ; mul) ; add) ; add by simp(+nodefs, +nobound, -from_0, -one_mul, drop_n.m1, copy_assoc)
+  = n.0 * ((n.0 * n.1 * n.m1 ; id * id * copy ; sw[0, 2, 1, 3] ; mul * mul ; add) * (id * n.m1 ; mul) ; add) ; add by simp(+nodefs, +nobound, -none_mul, dup_n.m1, copy_assoc)
+  = n.0 * ((n.0 * n.1 * n.m1 ; add * id ; mul) * (id * n.m1 ; mul) ; add) ; add by simp(+nodefs, +nobound, -mul_over_add, copy_assoc)
+  = n.0 * ((n.0 * n.1 ; add) * id * n.m1 ; id * id * copy ; sw[0, 2, 1, 3] ; mul * mul ; add) ; add by simp(+nodefs, +nobound, dup_n.m1, copy_assoc)
+  = n.0 * ((n.0 * id * n.1 ; add_swap.box) * n.m1 ; mul) ; add by simp(+nodefs, +nobound, -mul_over_add, add_swap.box_is, copy_assoc)
+  = n.0 * id * n.1 ; id * add ; sub by simp(+nodefs, +nobound, add_swap.box_def, -from_0, -sub_is_add, copy_assoc)
+rewrite xor_ones :
+  id * n.m1 ; bxor
+  = id * n.1 ; add ; whole.neg by simp(+nodefs, +nobound, -whole.neg_def, xor_all, xor_ones.sum, copy_assoc)
 rewrite floor.turned_lo_sum :
   del * id * id ; copy * copy ; sw[0, 2, 1, 3] ; ((id * n.1 ; add) * id ; mul) * (((id * n.1 ; add) ; whole.neg) * id ; mul) ; add
   = del * n.0 * n.1 * copy * n.1 * copy ; id * sw * sw[2, 0, 1] * id ; add * id * id * add * id ; add * id * whole.neg * id ; mul * mul ; add by from_0

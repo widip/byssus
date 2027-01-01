@@ -88,7 +88,7 @@ writes a page with one diagram for each step. `--in` draws it in one of Peter Se
 
 ## One file, without Python
 
-    mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.1.0/byssus-linux-x86_64
+    mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.2.0/byssus-linux-x86_64
     chmod +x ~/.local/bin/byssus && ~/.local/bin/byssus
 
 `byssus` is also one native program of about 3.0 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
@@ -222,8 +222,8 @@ Most of the code was written by an AI, Claude, directed by a person.
 
 ## The theorems
 
-[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 217 theories and 5,440 theorems about logic, relations, programs,
-programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. 79 known theorems and one conjecture, Goldbach's, are [granted](theorems/granted): assumed, each with its source, and not proved by us. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it. One of the known theorems, that a whole number is known by its binary digits, is in byssus's own library too: two laws about turning bytes round rest on it.
+[`theorems`](theorems) is a library of pure mathematics in Chyp, like mathlib for Lean but small: 249 theories and 8,700 theorems about logic, relations, programs,
+programs with a state, sets, orders, algebra and categories. People read what is assumed and what is stated. 89 known theorems and one conjecture, Goldbach's, are [granted](theorems/granted): assumed, each with its source, and not proved by us. Chyp reads the proofs. It doesn't need byssus, and byssus doesn't need it. Five known theorems about the binary digits of whole numbers are in byssus's own library too, and some laws about words rest on them.
 
 ## The name
 

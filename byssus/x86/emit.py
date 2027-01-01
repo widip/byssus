@@ -36,6 +36,11 @@ SECOND = ('x86_when_less_2', 'x86_when_not_less_2')
 STORE = 'x86_store'
 
 
+KEPT = '''this function puts numbers on its own stack, such as registers that it saves, and has a loop that reads from a pointer that it was given.
+If no such pointer ever gets to the function's own stack, however far the loop goes, say so with --away. C takes that for granted,
+but it can't be proved from the code: with a length that is large enough, the loop would read there'''
+
+
 @dataclass
 class Choice:
     """One rule of x86/pick.chyp: the boxes on its left, written as the instructions on its right."""
@@ -149,6 +154,7 @@ class Block:
     # (box, left, right, then, else): go to `then` when the box gives 1
     branch: Optional[tuple[str, Value, Value, 'Block', 'Block']] = None
     jump: Optional[tuple[str, list[Value]]] = None               # to a loop, with its inputs
+    leaves: Optional[Var] = None                                 # the memory that a loop or both sides of the test are given
 
     def after(self) -> set[Var]:
         """What is needed once the operations are done."""
@@ -168,7 +174,7 @@ class Block:
 class Program:
     def __init__(self, parts: list[Part], rules: Picks, reads: bool = False, share: bool = True, fit: bool = True,
                  order: Optional[Random] = None, tall: bool = False, pointers: Sequence[int] = (),
-                 apart: Sequence[Apart] = ()) -> None:
+                 apart: Sequence[Apart] = (), away: bool = False) -> None:
         self.parts = {p.name: p for p in parts}
         self.rules = rules
         self.share = share                  # keep large constants in registers
@@ -179,15 +185,19 @@ class Program:
         self.pointers = {k: Var() for k in pointers}         # the arguments that are boxes, p.1, p.2, ...
         self.numbers = {v: k for k, v in self.pointers.items()}
         self.groups = tuple((a.pointers, a.size) for a in apart)
+        self.place: dict[str, int] = {}      # which input of a loop is the memory
+        self.away: set[Var] = set(self.pointers.values())    # what leads away from the function's own stack
         self.main = self.fresh(self.name)
         if reads:
-            if self.loops:
-                raise Unsupported('loops that stay cannot be written yet in a function that reads memory')
             self.memory = self.main.inputs.pop(0)
-            if fit:
-                self.reading_all(self.main)
         self.blocks = {n: self.fresh(n) for n in self.loops}
+        self.left_out = self.forget_stack() if reads and self.loops else 0
+        if self.left_out and not away:
+            raise Unsupported(KEPT)
         self.drop_inputs()
+        if reads and fit:
+            for b, memory in self.memories():
+                self.reading_all(b, memory)
         if fit:
             for b in self.every_block():
                 self.fuse(b)
@@ -203,17 +213,87 @@ class Program:
         b.inputs = inputs
         return b
 
-    def reading_all(self, b: Block) -> None:
+    def forget_stack(self) -> int:
+        """Leave out what the function puts on its own stack, such as registers that it saves, if it never reads from there, and say
+        how many stores that were. This is not proved in Chyp: it takes for granted that a pointer of the caller never comes to the
+        function's stack, however far a loop moves it. x86_apart says so only for where it starts. So the user has to say it: --away."""
+        blocks = self.every_block()
+        made = {out: (box, args) for b in blocks for box, out, args in b.ops}
+        given = {v: [b.jump[1][i] for b in blocks if b.jump and b.jump[0] == n] for n, l in self.blocks.items() for i, v in enumerate(l.inputs)}
+        away = self.away | set(given)
+
+        def leads_away(v: Value) -> bool:
+            if isinstance(v, Var) and v not in away and (op := made.get(v)):
+                if op[0] not in ('x86_add64', 'x86_sub64'):
+                    return False
+                sides = [leads_away(x) for x in op[1]]
+                return sides == [True, False] or op[0] == 'x86_add64' and sides == [False, True]
+            return isinstance(v, Var) and v in away
+        while wrong := {v for v, all_of_them in given.items() if v in away and v not in self.away and not all(map(leads_away, all_of_them))}:
+            away -= wrong
+        puts = {out: args[2] for box, out, args in (op for b in blocks for op in b.ops) if box.startswith(STORE) and isinstance(args[1], int) and args[1] < 0}
+        if not puts or not all(leads_away(args[0]) for box, args in made.values() if box.startswith('x86_load')):
+            return 0
+
+        def before(v: Value) -> Value:
+            while isinstance(v, Var) and v in puts:
+                v = puts[v]
+            return (before(v[0]), before(v[1])) if isinstance(v, tuple) else v
+        for b in blocks:
+            b.ops = [(box, out, list(map(before, args))) for box, out, args in b.ops if out not in puts]
+            b.result = before(b.result)
+            if b.jump:
+                b.jump = (b.jump[0], list(map(before, b.jump[1])))
+        return len(puts)
+
+    def memories(self) -> list[tuple[Block, Var]]:
+        """The function and its loops, each with the memory it is given. That is no input of a loop any more: there is only one memory,
+        and what is stored is there when the loop starts."""
+        found = [(self.main, self.memory)]
+        seen = {self.name}
+        for b, memory in found:                      # grows while it is read
+            todo = [(b, memory)]
+            while todo:
+                c, m = todo.pop()
+                m = self.newest(c, m)
+                if c.branch:
+                    todo += [(arm, m) for arm in c.branch[3:]]
+                if not c.jump or m not in c.jump[1]:
+                    continue
+                loop, args = c.jump
+                at = args.index(m)
+                if loop not in seen:
+                    seen.add(loop)
+                    self.place[loop] = at
+                    found.append((self.blocks[loop], self.blocks[loop].inputs.pop(at)))
+                if self.place[loop] != at:
+                    raise Unsupported('a loop is given its memory in two ways')
+                c.jump = (loop, [*args[:at], *args[at + 1:]])
+                c.leaves = m
+        return found
+
+    @staticmethod
+    def newest(b: Block, memory: Value) -> Value:
+        """The memory after the stores of this block."""
+        for box, out, args in b.ops:
+            if box.startswith(STORE) and args[2] is memory:
+                memory = out
+        return memory
+
+    def reading_all(self, b: Block, memory: Value) -> None:
         """The branches first: afterwards they do not ask for memory any more."""
         if b.branch:
+            after = self.newest(b, memory)
             for arm in b.branch[3:]:
-                self.reading_all(arm)
-        self.reading(b)
+                self.reading_all(arm, after)
+            if after is not memory:
+                b.leaves = after
+        self.reading(b, memory)
 
-    def reading(self, b: Block) -> None:
+    def reading(self, b: Block, given: Value) -> None:
         """Fit loads and products to the processor's instructions."""
         made = {out: (box, args) for box, out, args in b.ops}
-        stores, since = self.stored(b, made)
+        stores, since = self.stored(b, made, given)
 
         def place(box: str, address: Value, after: int = 0) -> Place:
             box2, args = made.get(address, ('', []))
@@ -336,21 +416,22 @@ class Program:
             found.append((what, args[1 - k], to))
         return found
 
-    def stored(self, b: Block, made: dict[Var, tuple[str, list[Value]]]) -> tuple[list[tuple[str, Value, Value]], dict[Value, int]]:
+    def stored(self, b: Block, made: dict[Var, tuple[str, list[Value]]], given: Value) -> tuple[list[tuple[str, Value, Value]], dict[Value, int]]:
         """The stores, in their order: which box, what and where. And how many of them were done in every memory
         that something is read from. Takes memory out of the block."""
         found: list[tuple[str, Value, Value]] = []
-        memory = b.result[1] if isinstance(b.result, tuple) else b.result
+        memory = b.leaves if b.leaves is not None else b.result[1] if isinstance(b.result, tuple) else b.result
         chain: list[Value] = []
         while isinstance(memory, Var) and memory in made and made[memory][0].startswith(STORE):
             chain.insert(0, memory)
             v, at, memory = made[memory][1]
             found.insert(0, (made[chain[0]][0], v, at))
-        since: dict[Value, int] = {self.memory: 0}
-        if chain and memory is not self.memory:
+        since: dict[Value, int] = {given: 0}
+        if chain and memory is not given:
             raise Unsupported('the memory that comes back is not the one that was given')
-        if memory is self.memory:
-            b.result = b.result[0] if isinstance(b.result, tuple) else None
+        if memory is given:
+            if b.leaves is None:
+                b.result = b.result[0] if isinstance(b.result, tuple) else None
             since.update({m: i for i, m in enumerate(chain, 1)})
         for box, out, args in b.ops:
             if box.startswith('x86_load') and args[1] not in since or box.startswith(STORE) and out not in since:
@@ -475,6 +556,9 @@ class Program:
                 value[out[0]] = (src[0], src[1])
             elif box in ('fst', 'snd') and isinstance(src[0], tuple):
                 value[out[0]] = src[0][box == 'snd']
+            elif box == 'x86_apart' and isinstance(src[0], Var):
+                self.away.add(src[0])
+                value[out[0]] = src[0]
             elif box in ('x86_low64', 'x86_apart', 'x86_memory', 'x86_kept') or box.startswith('x86_when_'):
                 value[out[0]] = src[box in SECOND]       # which it is, in the branches where it is used
             elif box == 'ite':
@@ -761,10 +845,15 @@ class Emitter:
 
     def text(self, lines: list[Line]) -> str:
         name = self.p.name
-        saved = given_back(lines)
-        body = ''.join((t if t.endswith(':') else '\t' + t.replace(' ', '\t', 1)) + '\n' for t in [
-            *(f'pushq {register(r)}' for r in saved),
-            *(t for l in reversed(lines) for t in [*(f'popq {register(r)}' for r in reversed(saved) if l[1][1][0] == 'ret'), self.line(l)])])
+        saved, start, needing = saving(lines)
+        told: list[str] = []
+        for i, l in enumerate(reversed(lines)):
+            if i == start:
+                told += [f'pushq {register(r)}' for r in saved]
+            if i in needing and l[1][1][0] == 'ret':
+                told += [f'popq {register(r)}' for r in reversed(saved)]
+            told.append(self.line(l))
+        body = ''.join((t if t.endswith(':') else '\t' + t.replace(' ', '\t', 1)) + '\n' for t in told)
         return (f'\t.text\n\t.globl\t{name}\n\t.type\t{name}, @function\n{name}:\n{body}'
                 f'\t.size\t{name}, .-{name}\n\t.section\t.note.GNU-stack,"",@progbits\n')
 
@@ -807,17 +896,57 @@ def given_back(lines: list[Line]) -> list[int]:
     return sorted({r for _, (r, _) in lines if len(FREE) < r < STACK})
 
 
+def goes_to(lines: list[Line]) -> list[list[int]]:
+    """Where each of these lines may go on, the first line first."""
+    words = [l[1][1] for l in lines]
+    labels = {x: i for i, (word, x) in enumerate(words) if word == 'label'}
+    return [[] if word == 'ret' else [labels[x]] if word == 'jump' else [i + 1, labels[x[1][1]]] if word in ('if', 'unless') else [i + 1]
+            for i, (word, x) in enumerate(words)]
+
+
+def saving(lines: list[Line]) -> tuple[list[int], int, set[int]]:
+    """The registers to put on the stack, before which line, and the lines from there on, which give them back before they return. The first line
+    is 0 here. That is not always the start: where a test leads to a part that needs these registers and one that does not, only the first
+    saves them. No way leads into that part but through its start, and only there are numbers on the stack."""
+    saved = given_back(lines)
+    if not saved:
+        return [], 0, set()
+    lines = lines[::-1]
+    after = goes_to(lines)
+    uses = {i for i, (_, (r, _)) in enumerate(lines) if len(FREE) < r < STACK or r >= STACK}
+    best = 0, set(range(len(lines)))
+    for i, (_, (_, (word, _))) in enumerate(lines[:-1]):
+        if word not in ('if', 'unless', 'label'):
+            continue
+        part: set[int] = set()
+        todo = [i + 1]
+        while todo:
+            if (k := todo.pop()) not in part:
+                part.add(k)
+                todo += after[k]
+        if uses <= part and i not in part and len(part) < len(best[1]) and all(
+                (j, k) == (i, i + 1) for j, ks in enumerate(after) if j not in part for k in ks if k in part):
+            best = i + 1, part
+    return saved, *best
+
+
 def keeps(name: str) -> int:
     return 2 if name in KEEPS_FLAGS else 0
 
 
 def price(lines: list[Line]) -> int:
     """`cost` of these lines, the last one first, and of putting registers on the stack and back."""
-    saves = len(given_back(lines)) * (1 + sum(word == 'ret' for _, (_, (word, _)) in lines))
+    saved, _, needing = saving(lines)
+    saves = len(saved) * (1 + sum(word == 'ret' for i, (_, (_, (word, _))) in enumerate(reversed(lines)) if i in needing))
     lines = lines[::-1]
     labels = {x: i for i, (_, (_, (word, x))) in enumerate(lines) if word == 'label'}
     return saves + weight(tuple((3 if word == 'swap' else int(word != 'label'),
                          labels[x] if word == 'jump' else labels[x[1][1]] if word in ('if', 'unless') else -1) for _, (_, (word, x)) in lines))
+
+
+def on_stack(parts: list[Part], rules: Picks, pointers: Sequence[int] = ()) -> int:
+    """How many stores to the function's own stack are left out without a proof, in a function with a loop."""
+    return Program(parts, rules, True, fit=False, pointers=pointers, away=True).left_out
 
 
 TRIES = 1000
@@ -826,15 +955,16 @@ BELOW = 128 // SLOT             # numbers fit in the 128 bytes below rsp that a 
 LIMITS = range(11, 16)          # how many registers may be in use before a number goes to the stack
 
 
-def assembly(parts: list[Part], rules: Picks, reads: bool = False, pointers: Sequence[int] = (), apart: Sequence[Apart] = ()) -> str:
+def assembly(parts: list[Part], rules: Picks, reads: bool = False, pointers: Sequence[int] = (), apart: Sequence[Apart] = (),
+             away: bool = False) -> str:
     """The program, with the registers that need the fewest instructions among many tries.
     Which register holds a value changes nothing in the diagram: it is where a wire is drawn."""
-    programs = [Program(parts, rules, reads, pointers=pointers, apart=apart)]
+    programs = [Program(parts, rules, reads, pointers=pointers, apart=apart, away=away)]
     if reads:
         # sharing constants and the order of the steps decide how many registers are in use
-        programs += [Program(parts, rules, reads, share, order=Random(k) if k else None, tall=k % 2 == 0, pointers=pointers, apart=apart)
+        programs += [Program(parts, rules, reads, share, order=Random(k) if k else None, tall=k % 2 == 0, pointers=pointers, apart=apart, away=away)
                      for share in (True, False) for k in range(ORDERS)]
-        programs.insert(1, Program(parts, rules, reads, share=False, pointers=pointers, apart=apart))
+        programs.insert(1, Program(parts, rules, reads, share=False, pointers=pointers, apart=apart, away=away))
     emitters = []
     for k, program in enumerate(programs):
         try:
@@ -843,7 +973,7 @@ def assembly(parts: list[Part], rules: Picks, reads: bool = False, pointers: Seq
             if not reads:
                 raise
     if not reads and emitters:                   # the same steps in another order
-        program = Program(parts, rules, pointers=pointers, apart=apart)
+        program = Program(parts, rules, pointers=pointers, apart=apart, away=away)
         if program.frugal():
             emitters.append((Emitter(program), TRIES))
     # first with the registers that a C function may use. Only if they are not enough, also those that it has to give back, and the stack
@@ -1006,10 +1136,10 @@ def matches(left: Sequence[str], right: Sequence[str], used: tuple[int, ...] = (
 
 
 def same_program(first: list[Part], second: list[Part], rules: Picks, reads: bool = False,
-                 pointers: Sequence[int] = ()) -> bool:
+                 pointers: Sequence[int] = (), away: bool = False) -> bool:
     """Whether they compute the same values, take the same tests and go round the
     same loops, up to the order of operands and of a loop's inputs."""
-    p, q = [Program(parts, rules, reads, fit=False, pointers=pointers) for parts in (first, second)]
+    p, q = [Program(parts, rules, reads, fit=False, pointers=pointers, away=away) for parts in (first, second)]
     pairs: dict[tuple[str, str], tuple[int, ...]] = {}
 
     digest = naming(rules)

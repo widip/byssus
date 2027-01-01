@@ -24,7 +24,7 @@ import chyp.parser as CP
 
 # D is data: numbers, places, states, pairs, texts. Seq(a), Arr(a): at each D an a. Op: an operation on things of any kind. Map(a,b): a map that keeps operations.
 # Prog(a,b): makes of an a and a b an a. Move, Change: from D to D. Doing(a): from Arr(a) to Arr(a). Way(f,x): reads an f as a function from x to x.
-# Table(t): reads things of the family t, which is seq or arr. Small letters are any kind. each(...) is an overloaded box: see below
+# Fn(a,b): a function from a to b (polynomials/shapes). Lens: a couple of two of them. Table(t): reads things of the family t, which is seq or arr. Small letters are any kind. each(...) is an overloaded box: see below
 BOXES = """
 copy: a -> a a              del: a ->                copy.turned: a -> a a      copy.crossed: a -> a a
 alike: a a -> Bool          holds: -> Bool           choice: Bool b b -> b
@@ -43,9 +43,9 @@ back: Seq(a) D -> Seq(a)    backs: Op a Seq(a) -> Seq(a)
 some_numbers: -> Ring       place: D -> Map(Seq(a),a)                           sum_to: D -> Map(Seq(a),a)
 spread: Seq(a) -> Seq(Seq(a))                        product: D Seq(Seq(a)) Seq(Seq(a)) -> Seq(Seq(a))                        blend_by: D Seq(Seq(a)) -> Map(Seq(a),Seq(a))
 
-nothing: -> D               get: Lens D -> D         put: Lens D D -> D
-fit: Lens D -> D            fitted: Lens -> Change   some_changes: -> Way(Change,D)
-one: Lens -> Lens           other: Lens -> Lens      outer: Lens -> Lens        inner: Lens -> Lens    within: Lens -> Lens
+value: Fn(a,b) a -> b       as.is: -> Fn(a,a)        gives: b -> Fn(a,b)     composed: Fn(a,b) Fn(b,c) -> Fn(a,c)     pairing: Fn(a,b) Fn(a,c) -> Fn(a,Two(b,c))
+couple: a b -> Two(a,b)     ones: -> Fn(Two(a,b),a)  others: -> Fn(Two(a,b),b)                       agrees: Fn(a,b) Fn(a,b) -> Fn(a,Bool)   absent: -> D
+lensing: Lens -> Lens       outer: Lens -> Lens      inner: Lens -> Lens     one: Lens -> Lens       other: Lens -> Lens
 
 every: Doing(a) Arr(Arr(a)) -> Arr(Arr(a))           move: Move Arr(a) -> Arr(a)                       reader: Lens -> Move   writer: Lens D -> Move
 axes: Lens -> Lens          some_arrays: -> Table(arr)                          some_moves: -> Way(Move,D)                    some_doings: -> Way(Doing(a),Arr(a))
@@ -58,12 +58,6 @@ nesting: -> Op              tail: -> Lens            push: D D -> D             
 spot: Op D -> Map(Arr(a),a) sum_over: Ring Shape -> Map(Arr(a),a)               visit: Shape Arr(a) -> Seq(a)                 nth: Shape D -> D      size: Shape -> D
 ever: Map(a,b) Arr(a) -> Arr(b)                      contract: Ring Lens Shape Arr(a) -> Arr(a)        steady: Lens Arr(a) -> Arr(a)
 planes: Lens Lens D Arr(a) -> Arr(Arr(a))
-
-pure: Change -> Change      beside: Change -> Change aside: Change -> Change    neat: Change -> Change file: D -> Lens        loading: -> Change     saving: -> Change
-small: Change -> Change     seen: Change -> Change   large: Change -> Change    on_state: Change -> Change                    reads: Lens -> Change
-look: Change -> Change      forget: -> Change        twice: -> Change           say: -> Change         after_text: D -> Change                       join_both: -> Change
-some_joining: -> Op         round: Change Change -> Change                      on_right: Change -> Change                    mine: -> Lens          theirs: -> Lens
-through: Lens Change -> Change                       kept: Lens -> Change
 """
 # flat(x) is x at each number, and filled(x) is x in each cell. For an operation, a map or a ring it is also the one that works on sequences (arrays) place by place. Which one
 # is meant is told by the kind of what comes out
@@ -71,6 +65,9 @@ EACH = {'flat': 'seq', 'filled': 'arr'}
 
 
 class Mixed(Exception): pass
+
+
+class Unknown(Exception): pass
 
 
 class Kinds:
@@ -116,10 +113,14 @@ class Kinds:
         return (kind[0], *(self.fresh(x, names) for x in kind[1:]))
 
 
+LENS = ('Two', ('Fn', ('D',), ('D',)), ('Fn', ('Two', ('D',), ('D',)), ('D',)))           # one function that reads, and one that writes
+
+
 def read_kind(tok):
     name = tok.pop(0); parts = []
     if tok and tok[0] == '(':
         while tok.pop(0) != ')' and tok: parts.append(read_kind(tok))
+    if name == 'Lens': return LENS
     if name in ('Seq', 'Arr'): return ('Fam', (name.lower(),), *parts)
     return name if re.fullmatch('[a-z]', name) else (name, *parts)
 
@@ -167,7 +168,9 @@ class Theory:
             self.rules.update(state.rules)
         self.own = [n for n in re.findall(r'^rule ([^\s]+)', given, re.M)]; self.says = [n for n in re.findall(r'^rule ([^\s]+)', says, re.M)]
         for n, r in self.rules.items():                                        # definitions, the lower ones first
-            if n.endswith('_def') and n[:-4] not in self.signs and n[:-4] not in EACH: self.define(n[:-4], r.rhs)
+            if n.endswith('_def') and n[:-4] not in self.signs and n[:-4] not in EACH:
+                try: self.define(n[:-4], r.rhs)
+                except Unknown: pass                                           # nothing is lost: whatever uses this box stops with that error
     def define(self, box, g):
         k = Kinds(); ends = self.lay(k, g); k.each(last=True); names = {}
         def out(x):
@@ -180,7 +183,7 @@ class Theory:
         for e in g.edges():
             d = g.edge_data(e)
             if d.value in EACH: k.late.append((EACH[d.value], wire[d.s[0]], wire[d.t[0]])); continue
-            if d.value not in self.signs: raise Exception(f'{self.name}: say in BOXES what kinds {d.value} has')
+            if d.value not in self.signs: raise Unknown(f'{self.name}: say in BOXES what kinds {d.value} has')
             names = {}; s, t = self.signs[d.value]
             if (len(s), len(t)) != (len(d.s), len(d.t)): raise Exception(f'{self.name}: {d.value} has other wires in BOXES: {s} {t}')
             for v, x in zip([*d.s, *d.t], [*s, *t]):

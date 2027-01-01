@@ -18,7 +18,7 @@ from .draw import STYLE, svg
 from .files import Problem
 from .kernel.graph import Graph
 from .kernel.matcher import find_iso
-from .moves import Move, Work, moves, numbered, take, undo, work
+from .moves import LEFT, Move, Work, drawings, moves, numbered, rest, take, undo, work
 
 
 def picture(g: Graph, new: set[int] = frozenset()) -> str:           # type: ignore[assignment]
@@ -40,7 +40,7 @@ def sides(w: Work, expr: str) -> list[str]:
 
 
 def shown(m: Move) -> dict[str, Any]:
-    return {'rule': m.rule, 'places': m.places, 'term': term(m.result), 'done': m.done}
+    return {'rule': m.rule, 'places': m.places, 'term': term(m.result), 'done': m.done, 'same': bool(m.drawing)}
 
 
 def state(path: str, name: str, goal: str) -> dict[str, Any]:
@@ -51,13 +51,18 @@ def state(path: str, name: str, goal: str) -> dict[str, Any]:
     return {'name': name, 'file': os.path.basename(path), 'text': text or term(w.now), 'svg': picture(w.now), 'steps': w.steps,
             'goal': svg(w.goal, style=False) if w.goal else '', 'goalTerm': goal,
             'finished': w.goal is not None and find_iso(w.now, w.goal) is not None,
-            'moves': [shown(m) for m in found], 'rules': {m.rule: sides(w, m.rule) for m in found}}
+            'left': LEFT[drawings(w)(w.now)] if w.goal else '', 'moves': [shown(m) for m in found], 'rules': {m.rule: sides(w, m.rule) for m in found}}
 
 
 def act(path: str, name: str, goal: str, what: dict[str, Any]) -> None:
     w = work(path, name, goal)
     if what.get('undo'):
         undo(w)
+        return
+    if what.get('finish'):
+        for m in rest(w):
+            take(w, m)
+            w = work(path, name, goal)
         return
     move = next((m for m in moves(w) if m.rule == what.get('rule') and term(m.result) == what.get('term')), None)
     if move is None:
@@ -151,8 +156,8 @@ def everything(path: str, name: str, goal: str, limit: int = 2000) -> dict[str, 
                 near.append(to)
                 graphs.append(m.result)
             rules.setdefault(m.rule, sides(w, m.rule))
-            found.append({'rule': m.rule, 'places': m.places, 'to': to, 'done': m.done})
-        out.append({'svg': picture(w.now), 'term': term(w.now), 'moves': found,
+            found.append({'rule': m.rule, 'places': m.places, 'to': to, 'done': m.done, 'same': bool(m.drawing)})
+        out.append({'svg': picture(w.now), 'term': term(w.now), 'moves': found, 'left': LEFT[drawings(w)(w.now)] if w.goal else '',
                     'finished': w.goal is not None and find_iso(w.now, w.goal) is not None})
     return {'name': name, 'file': os.path.basename(path), 'start': term(first), 'goal': svg(w.goal, style=False) if w.goal else '',
             'goalTerm': goal, 'rules': rules, 'diagrams': out}
@@ -201,7 +206,7 @@ pre{background:var(--soft);padding:14px;margin:0 0 12px;white-space:pre-wrap;ove
 </style></head><body>
 <header><h1 id="title"></h1><p id="how">Click boxes to choose a part of the diagram. The list shows the rules that fit there.</p>
 <div class="ends"><div><h2>Now</h2><div class="art" id="now"></div></div><div><h2>Goal</h2><div class="art" id="goal"></div></div></div>
-<div class="bar"><button id="undo">Undo</button><button id="again">Start again</button><button id="none">Choose nothing</button><p id="say" role="status"></p></div></header>
+<div class="bar"><button id="finish" hidden>Finish</button><button id="undo">Undo</button><button id="again">Start again</button><button id="none">Choose nothing</button><p id="say" role="status"></p></div></header>
 <main><section><h2 id="count"></h2><div id="moves"></div></section>
 <section><h2>The proof in Chyp</h2><pre id="text"></pre><button id="copy">Copy</button></section></main>
 <script>{
@@ -220,7 +225,7 @@ const list=()=>{
   $('count').textContent=s.finished?'The two diagrams are the same':`${found.length} rule${found.length===1?' fits':'s fit'}${on.size?' the boxes that you chose':''}`;
   $('none').disabled=!on.size;$('moves').textContent='';
   for(const m of found){const b=document.createElement('button'),r=document.createElement('div'),c=document.createElement('code');
-    c.textContent=m.rule+(m.done?', reaches the goal':'');if(m.done)b.className='done';
+    c.textContent=m.rule+(m.done?', reaches the goal':m.same?', same drawing':'');if(m.done)b.className='done';
     r.className='rule';r.innerHTML=s.rules[m.rule].join('<b>=</b>');b.append(c,r);
     const p=new Set(fits(m));b.onmouseenter=b.onfocus=()=>mark('may',p);b.onmouseleave=b.onblur=()=>mark('may',new Set);
     b.onclick=()=>go(m);$('moves').append(b)}};
@@ -228,8 +233,8 @@ const draw=t=>{
   if(t.problem){$('say').textContent=t.problem;return}
   const same=JSON.stringify(t);if(same===last)return;last=same;s=t;on=new Set;
   $('title').textContent=s.name;$('now').innerHTML=s.svg;$('goal').innerHTML=s.goal||'<p>No goal was given: add --to DIAGRAM.</p>';
-  $('say').textContent=s.finished?`Proved in ${s.steps} steps.`:`${s.steps} step${s.steps===1?'':'s'} so far.`;
-  $('undo').disabled=!s.steps;$('again').hidden=!DATA;$('again').disabled=!s.steps;
+  $('say').textContent=s.finished?`Proved in ${s.steps} steps.`:`${s.steps} step${s.steps===1?'':'s'} so far. ${s.left.replaceAll('`','')}`;
+  $('finish').hidden=!!DATA||s.finished||!s.left.startsWith('The same');$('undo').disabled=!s.steps;$('again').hidden=!DATA;$('again').disabled=!s.steps;
   $('text').textContent=DATA?`rewrite ${s.name} :\n  ${DATA.start}`+walk.map(m=>`\n  = ${m.term} by ${m.rule}`).join(''):s.text;
   for(const b of boxes()){if(b.classList.contains('dot')&&!b.classList.contains('hit'))continue;
     b.tabIndex=0;b.setAttribute('role','button');b.setAttribute('aria-label','Box '+b.dataset.n);
@@ -237,7 +242,7 @@ const draw=t=>{
     b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.onclick()}}}
   list()};
 const go=async what=>{if(busy)return;busy=true;try{draw(await ask(what))}catch{$('say').textContent='byssus has ended. Start it again to go on.'}busy=false};
-$('undo').onclick=()=>go({undo:1});$('again').onclick=()=>go({again:1});$('none').onclick=()=>{on.clear();list()};
+$('undo').onclick=()=>go({undo:1});$('finish').onclick=()=>go({finish:1});$('again').onclick=()=>go({again:1});$('none').onclick=()=>{on.clear();list()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('text').textContent);$('copy').textContent='Copied'}catch{$('copy').textContent='Select the text to copy it'}};
 go();if(!DATA)setInterval(()=>go(),1000)
 }</script></body></html>

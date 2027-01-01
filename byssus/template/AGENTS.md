@@ -197,13 +197,25 @@ such as `add * add ; add = id * sw * id ; add * add ; add`.
 For others: `grep -rnE '^(rule|rewrite) .*add' lib/`.
 
 **Look at the diagram** when a step does not hold, when you don't know which rule comes next, or when more than about four wires are around.
-Put in the file only the steps that you are sure of, and ask
+Put in the file only the steps that you are sure of, or none (`rewrite scale_copy : scale ; copy`), and ask
 
     byssus moves hello.chyp scale_copy --to 'mul ; id * n.1 ; copy * copy ; id * sw * id ; add * add'
 
 It shows the diagram after the last step as a table of boxes and wires, and every imported rule that fits, with the boxes that it replaces and the
 diagram that it gives. `--near 3,4` keeps the rules that replace those boxes, `--by=-double_def` only that rule, and `--take 2` writes
 move 2 of the same list into the file, with the wires right. Repeat until a move says `REACHES IT`.
+
+With `--to`, `moves` also says what kind of law is missing, by comparing the two diagrams as drawings in Selinger's graphical languages:
+
+- "Another drawing than the goal": the proof needs a law about what the boxes do, such as `regroup_add`, or the definition of a
+  program that calls itself. Look for that one first.
+- "The same drawing as the goal": only laws that copy or erase something, and definitions, are left. Choose moves marked `same drawing`: the others lead
+  away. Or add `--finish`, which writes all the steps that are left. That can be more steps than needed, and `byssus check` still decides.
+
+So a proof often needs only its laws by hand, such as `regroup_add`: write those steps, and let `--finish` do the copying, erasing and opening.
+
+To see it, or to show it to a person: `byssus draw FILE RULE --in computer` draws both sides of a rule side by side, where boxes move freely through the dots of
+`copy` and `del`. `--in center` moves only the dots, and `--in loops` draws a recursion as a wire that goes back.
 
 Compare both ends before you start. Often it works to open definitions (`f_def`), move copies towards the inputs (`copy_add`),
 regroup, and close the definitions (`-f_def`).

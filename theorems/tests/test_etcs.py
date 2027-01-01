@@ -226,7 +226,7 @@ THEORIES = ['core/limits', 'core/fixed_points', 'etcs/axioms', 'etcs/sets', 'etc
 def test_all_that_is_assumed_and_said(theory):
     random.seed(theory)
     # granted/function_of_choice speaks of the boxes of other theories too
-    others = {'less', 'factor', 'sigma', 'core', 'mers', 'whole', 'on', 'add', 'mod', 'rise', 'fall', 'cofactor', 'most', 'minus', 'factorial', 'totient', 'r.exp', 'tested', 'real', 'inverse.in', 'product', 'plus', 'power', 'gcd', 'over', 'square'}
+    others = {'less', 'factor', 'sigma', 'core', 'mers', 'whole', 'on', 'add', 'mod', 'rise', 'fall', 'cofactor', 'most', 'minus', 'factorial', 'totient', 'r.exp', 'tested', 'real', 'inverse.in', 'at', 'lim', 'seq.sums', 'prime_weight', 'r.log', 'seq.products', 'send', 'in.part', 'product', 'plus', 'power', 'gcd', 'over', 'square'}
     rules = [r for r, (a, b) in CASES[theory].equations.items() if r not in CASES[theory].boxes and not r.startswith(('dup.', 'drop.')) and not boxes(a) & others]
     assert len(rules) >= 6
     for r in rules: assert tried(theory, r) is not False, r

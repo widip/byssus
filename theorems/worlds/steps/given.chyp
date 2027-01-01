@@ -10,33 +10,18 @@
 import lenses.fitted.given
 import lenses.pairs.given
 
-gen pure : 1 -> 1
-gen beside : 1 -> 1
-gen aside : 1 -> 1
-gen neat : 1 -> 1
-
 # ------------------------------------------------------------ definitions
-# state_after(x, y, z) = first(do(x, pair(y, z)))
-def state_after = id * pair ; do ; first
-# answer(x, y, z) = second(do(x, pair(y, z)))
-def answer = id * pair ; do ; second
-
-# ------------------------------------------------------------ axioms
-# do(pure(x), pair(y, z)) = pair(y, do(x, z))
-rule do_pure : pure * pair ; do = sw * id ; id * do ; pair
-# do(beside(x), pair(y, pair(z, w))) = pair(first(do(x, pair(y, z))), pair(second(do(x, pair(y, z))), w))
-rule do_beside : beside * id * pair ; id * pair ; do = copy * copy * copy * id ; id * sw[1, 3, 0, 2] * id * id ; id * pair * id * pair * id ; do * do * id ; first * second * id ; id * pair ; pair
-# do(aside(x), pair(y, pair(z, w))) = pair(first(do(x, pair(y, w))), pair(z, second(do(x, pair(y, w)))))
-rule do_aside : aside * id * pair ; id * pair ; do = copy * copy * id * copy ; id * sw[1, 4, 0, 3, 2] * id ; id * pair * id * id * pair ; id * id * sw * id ; do * id * do ; first * id * second ; id * pair ; pair
-# do(neat(x), y) = pair(first(do(x, y)), second(do(x, y)))
-rule do_neat : neat * id ; do = copy * copy ; id * sw * id ; do * do ; first * second ; pair
-
-# ------------------------------------------------------------ values can be copied and erased
-rule dup.pure : pure ; copy = copy ; pure * pure
-rule drop.pure : pure ; del = del
-rule dup.beside : beside ; copy = copy ; beside * beside
-rule drop.beside : beside ; del = del
-rule dup.aside : aside ; copy = copy ; aside * aside
-rule drop.aside : aside ; del = del
-rule dup.neat : neat ; copy = copy ; neat * neat
-rule drop.neat : neat ; del = del
+# regroups = pairing(composed(ones, ones), pairing(composed(ones, others), others))
+def regroups = ones * ones * ones * others * others ; composed * composed * id ; id * pairing ; pairing
+# pure(f) = pairing(ones, composed(others, f))
+def pure = ones * others * id ; id * composed ; pairing
+# beside(p) = composed(pairing(composed(pairing(ones, composed(others, ones)), p), composed(others, others)), regroups)
+def beside = ones * others * ones * id * others * others * regroups ; id * composed * id * composed * id ; pairing * id * id * id ; composed * id * id ; pairing * id ; composed
+# aside(p) = composed(pairing(composed(pairing(ones, composed(others, others)), p), composed(others, ones)), pairing(composed(ones, ones), pairing(others, composed(ones, others))))
+def aside = ones * others * others * others * ones * ones * ones * id * others * ones * others ; id * composed * composed * composed * id * id * composed ; id * id * id * sw * id * id ; pairing * id * id * id * pairing ; id * sw * id * id ; composed * id * pairing ; pairing * id ; composed
+# neat(p) = composed(p, pairing(ones, others))
+def neat = id * ones * others ; id * pairing ; composed
+# state_after(x, y, z) = one.half(value(x, couple(y, z)))
+def state_after = id * couple ; value ; one.half
+# reply(x, y, z) = other.half(value(x, couple(y, z)))
+def reply = id * couple ; value ; other.half

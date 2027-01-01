@@ -1,0 +1,133 @@
+# Induction, the way category theory states it: a recursion has only one solution.
+#
+# If h(0) = k(0), and both h(m + 1) = g(m . h(m)) and k(m + 1) = g(m . k(m)), then h = k. That is what makes
+# the whole numbers a "natural numbers object", and lists an "initial algebra". But it says "if", and Chyp's
+# rules are equations. So these rules ask first, at one place m:
+#
+#     h(n) = ite (h(0) = k(0), and both satisfy it at m ; k(n) ; h(n))
+#
+# The program nat.where finds m: the first place below n where h or k does not satisfy it. If there is none, h(n) = k(n)
+# by ordinary induction. If there is one, the rule says h(n) = h(n). So the rule holds for all programs
+# h, k and g that end. In a proof m is a wire like any other: what is proved for every m holds for this one, the test
+# becomes 1, and h(n) = k(n) is left.
+#
+# The two rules `induction_...` are not proved. `byssus check` runs them, and tests/test_induction.py does so on random programs.
+# An example is examples/basics/sum_proof.chyp.
+#
+# They need programs that end, and `byssus check` looks for that: name h, k and g in the proof, as quote.something.
+import lib.machine.common
+import lib.derived.laws
+import lib.derived.category.numbers.whole
+
+gen quote.nat.where.stop : 0 -> 1
+gen nat.where.from : 1 -> 1
+gen quote.nat.where.next : 0 -> 1
+gen quote.nat.where.look : 0 -> 1
+gen quote.nat.where.none : 0 -> 1
+gen list.end : 1 -> 1
+gen quote.list.end.on : 0 -> 1
+gen quote.list.end.here : 0 -> 1
+gen quote.list.where.stop : 0 -> 1
+gen list.where.from : 1 -> 1
+gen quote.list.where.next : 0 -> 1
+gen quote.list.where.look : 0 -> 1
+gen quote.list.where.none : 0 -> 1
+
+# ------------------------------------------------------------ whole numbers
+# a number; what is below 0 counts as 0
+def nat = n.0 * copy * n.0 ; lt * id * id ; ite
+def succ = id * n.1 ; add
+# h, g, m -> 1 if h(m + 1) = g(m . h(m))
+rewrite dup_nat : nat ; copy
+  = n.0 * n.0 * n.0 * copy * n.0 ; id * id * sw * sw ; id * lt * id * id * copy ; sw * id * sw[1, 2, 0] ; id * id * lt * copy * id ; id * sw[2, 0, 1] * id * id ; ite * ite by simp(+nodefs, nat_def, copy_ite, copy_lt, copy_n0, copy_assoc)
+  = n.0 * n.0 * n.0 * copy * n.0 ; id * sw[2, 0, 1] * sw ; lt * id * id * id * copy ; id * sw[3, 0, 2, 1] * id ; ite * id * id * copy ; id * id * sw * id ; id * lt * id * id ; id * id * sw ; id * ite by copy_swap
+  = copy ; nat * nat by simp(+nodefs, nat_def, copy_assoc)
+rewrite drop_nat : nat ; del
+  = del by simp(+nodefs, nat_def, del_ite, del_lt, del_n0, copy_del_l)
+rewrite dup_succ : succ ; copy
+  = copy ; succ * succ by simp(+nodefs, succ_def, copy_add, copy_n1)
+rewrite drop_succ : succ ; del
+  = del by simp(+nodefs, succ_def, del_add, del_n1, copy_del_r)
+def nat.step = copy * id * copy ; id * sw[2, 1, 0] * id ; id * succ * id * id * copy ; id * id * id * sw[2, 0, 1] ; run * id * id * run ; id * id * cons ; id * run ; eq
+# h, k, g, m -> 1 if both do
+def nat.steps = id * id * copy * copy ; id * sw[1, 3, 0, 2] * id ; nat.step * nat.step ; mul
+# (h . (k . (g . (m . n)))) -> the first m, from this one and below n, where one of them does not. If there is none, 0
+def nat.where.stop = snd ; snd ; snd ; fst
+def nat.where.next = unpair5 ; id * id * id * succ * id ; pair5 ; nat.where.from
+def nat.where.look = copy3 ; (fst * (snd ; unpair3 ; id * id * fst) ; nat.steps) * quote.nat.where.next * quote.nat.where.stop * id ; branch
+def nat.where.none = del * n.0
+def nat.where.from = copy ; (snd ; snd ; snd ; unpair ; lt) * quote.nat.where.look * quote.nat.where.none * id ; branch
+def nat.where = id * id * n.0 * id * id ; id * id * sw * id ; pair5 ; nat.where.from
+# h, k, g, m -> 1 if h(0) = k(0) and both satisfy the recursion at m
+def nat.holds = n.0 * copy * n.0 * copy * id * id ; sw * sw[2, 1, 0] * id * id * id ; run * run * nat.steps ; eq * id ; mul
+# h, k, g, n
+rule induction_nat : id * del * del * nat ; run
+  = copy * copy * copy * copy ; sw[1, 3, 5, 0, 2, 4] * id * id ; copy * copy * id * nat.where * nat ; id * sw[1, 3, 4, 2, 0] * id ; id * id * id * nat * id * id * copy ; id * id * id * id * id * sw * id ; nat.holds * run * run ; ite
+
+# ------------------------------------------------------------ lists: (a . (b . (c . 0)))
+def list.end.on = snd ; list.end
+def list.end.here = id
+# what is at the end of a list, usually 0. It is not a pair
+def list.end = copy * quote.list.end.on * quote.list.end.here ; id * sw * id ; pairp * id * id * id ; id * id * sw ; branch
+# h, g, a, rest -> 1 if h(a . rest) = g(a . (rest . h(rest)))
+def list.step = sw * id * id ; id * copy * copy * copy ; sw * sw[1, 3, 0, 2] * id ; id * id * cons * id * id * copy ; id * sw * sw * id * id ; run * id * id * run * id ; id * id * id * sw ; id * id * pair3 ; id * run ; eq
+# h, k, g, a, rest -> 1 if both do
+def list.steps = id * sw * id * id ; id * copy * id * copy * copy ; id * id * sw[2, 4, 1, 0, 3] * id ; list.step * list.step ; mul
+# (h . (k . (g . x))) -> the first pair along x where one of them does not. If there is none, 0
+def list.where.stop = snd ; snd ; snd
+def list.where.next = unpair4 ; id * id * id * snd ; pair4 ; list.where.from
+def list.where.look = copy3 ; (fst * (snd ; unpair4) ; list.steps) * quote.list.where.next * quote.list.where.stop * id ; branch
+def list.where.none = del * n.0
+def list.where.from = copy ; (snd ; snd ; snd ; pairp) * quote.list.where.look * quote.list.where.none * id ; branch
+def list.where = pair4 ; list.where.from
+# h, k, g, end, a, rest -> 1 if h(end) = k(end) and both satisfy the recursion at (a . rest)
+def list.holds = id * id * sw * id * id ; copy * copy * copy * id * id * id ; id * sw[3, 1, 4, 0, 2] * id * id * id ; run * run * list.steps ; eq * id ; mul
+# h, k, g, x
+rule induction_list : sw * sw ; del * run * del
+  = copy * copy * copy * copy ; sw[1, 3, 0, 2] * id * sw * id ; copy * copy * list.where * id * copy ; id * sw[1, 4, 3, 5, 2, 0] * id ; id * id * id * copy * list.end * id * id * copy ; id * id * id * id * sw * id * sw * id ; id * id * id * fst * id * snd * run * run ; id * id * id * sw * id * id * id ; list.holds * id * id ; ite
+
+# ------------------------------------------------------------ what proofs need to know besides
+rewrite nat_nat : nat ; nat
+  = nat ; copy ; (n.0 * id ; lt) * id * n.0 ; ite by nat_def
+  = copy ; (n.0 * nat ; lt) * nat * n.0 ; ite by simp(+nodefs, dup_nat)
+  = (copy ; copy * id) ; (n.0 * ((n.0 * id ; lt) * id * n.0 ; ite) ; lt) * nat * n.0 ; ite by nat_def
+  = (copy ; id * copy) ; (n.0 * ((n.0 * id ; lt) * id * n.0 ; ite) ; lt) * nat * n.0 ; ite by simp(+nodefs, copy_assoc)
+  = (copy ; id * copy) ; n.0 * id * id * id ; copy * id * id * id ; sw[2, 0, 3, 1] * id ; ((n.0 * id ; lt) * lt * (id * n.0 ; lt) ; ite) * nat * n.0 ; ite by ite_less
+  = (copy ; id * copy) ; ((n.0 * id ; lt) * (n.0 * id ; lt) * (n.0 * n.0 ; lt) ; ite) * nat * n.0 ; ite by simp(+nodefs, copy_n0)
+  = (copy ; id * copy) ; ((n.0 * id ; lt) * (n.0 * id ; lt) * n.0 ; ite) * nat * n.0 ; ite by fact.lt_0_0
+  = (copy ; id * copy) ; (n.0 * id ; lt) * id * id ; copy * id * id ; id * sw * id ; (id * (n.0 * id ; lt) * id ; ite) * nat * n.0 ; ite by -ite_zero_else
+  = (copy ; id * (copy ; id * copy)) ; id * sw * id ; ((n.0 * id ; lt) * (n.0 * id ; lt) * (n.0 * id ; lt) ; ite) * nat * n.0 ; ite by simp(+nodefs, copy_lt, copy_n0, copy_assoc)
+  = (copy ; id * (copy ; id * copy)) ; ((n.0 * id ; lt) * (n.0 * id ; lt) * (n.0 * id ; lt) ; ite) * nat * n.0 ; ite by copy_swap
+  = (copy ; id * copy) ; sw * id ; (n.0 * id ; lt) * id * id ; copy * id * id ; sw[2, 0, 1] * id ; ((n.0 * id ; lt) * id * id ; ite) * nat * n.0 ; ite by simp(+nodefs, copy_lt, copy_n0, copy_assoc)
+  = (copy ; id * copy) ; (n.0 * id ; lt) * id * id ; del * id * id ; (n.0 * id ; lt) * nat * n.0 ; ite by ite_same
+  = copy ; (n.0 * id ; lt) * nat * n.0 ; ite by simp(+nodefs, del_lt, del_n0, copy_del_l)
+  = (copy ; id * copy) ; (n.0 * id ; lt) * ((n.0 * id ; lt) * id * n.0 ; ite) * n.0 ; ite by nat_def
+  = copy ; (n.0 * id ; lt) * id ; copy * id ; id * (id * id * n.0 ; ite) * n.0 ; ite by simp(+nodefs, copy_lt, copy_n0, copy_assoc)
+  = copy ; n.0 * id * id ; del * id * id ; (n.0 * id ; lt) * id * n.0 ; ite by ite_then_then
+  = copy ; (n.0 * id ; lt) * id * n.0 ; ite by simp(+nodefs, del_n0)
+  = nat by -nat_def
+rewrite zero_nat : n.0 ; nat
+  = n.0 ; copy ; (n.0 * id ; lt) * id * n.0 ; ite by nat_def
+  = (n.0 * n.0 ; lt) * n.0 * n.0 ; ite by simp(+nodefs, copy_n0)
+  = n.0 ; copy ; (n.0 * n.0 ; lt) * id * id ; ite by simp(+nodefs, copy_n0)
+  = (n.0 * n.0 ; lt) ; del ; n.0 by ite_same
+  = n.0 by simp(+nodefs, del_lt, del_n0)
+rule succ_more : nat ; succ ; n.0 * id ; lt = del ; n.1
+rewrite nat_plain : nat ; id * n.0 ; add
+  = n.0 * nat ; add by -turn_add
+  = copy ; n.0 * ((n.0 * id ; lt) * id * n.0 ; ite) ; add by nat_def
+  = copy ; ((n.0 * id ; lt) * id * n.0 ; ite) * n.0 ; add by -turn_add
+  = copy ; n.0 * id * id ; copy * id * id ; sw[2, 3, 0, 1] ; (n.0 * id ; lt) * add * (n.0 * id ; add) ; ite by ite_add
+  = copy ; (n.0 * id ; lt) * (id * n.0 ; add) * (n.0 * n.0 ; add) ; ite by simp(+nodefs, copy_n0)
+  = copy ; (n.0 * id ; lt) * (id * n.0 ; add) * n.0 ; ite by fact.add_0_0
+  = copy ; (n.0 * id ; lt) * id * n.0 ; ite by positive_number
+  = nat by -nat_def
+rewrite succ_back : nat ; succ ; id * n.1 ; sub
+  = (nat * n.1 ; add) * n.1 ; sub by succ_def
+  = (nat * n.1 ; add) * (n.1 * n.m1 ; mul) ; add by sub_is_add
+  = nat * (n.1 * (n.1 * n.m1 ; mul) ; add) ; add by -regroup_add
+  = nat * (n.1 * n.1 ; sub) ; add by -sub_is_add
+  = nat * n.0 ; add by fact.sub_1_1
+  = nat by nat_plain
+rule end_pairp : list.end ; pairp = del ; n.0
+rule one_one   : n.1 * n.1 ; mul = n.1

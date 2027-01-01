@@ -1,0 +1,147 @@
+import polynomials.trees.given
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.tree : tree ; copy = tree * tree
+rule drop.tree : tree ; del = id0
+rule dup.reads : reads ; copy = reads * reads
+rule drop.reads : reads ; del = id0
+rule dup.singles : singles ; copy = singles * singles
+rule drop.singles : singles ; del = id0
+rule dup.plants : plants ; copy = plants * plants
+rule drop.plants : plants ; del = id0
+rule dup.meets : meets ; copy = copy ; meets * meets
+rule drop.meets : meets ; del = del
+rule dup.turns : turns ; copy = turns * turns
+rule drop.turns : turns ; del = id0
+rule dup.leaf : leaf ; copy = copy ; leaf * leaf
+rule drop.leaf : leaf ; del = del
+rule dup.fork.of : fork.of ; copy = copy * copy ; sw[0, 2, 1, 3] ; fork.of * fork.of
+rule drop.fork.of : fork.of ; del = del * del
+rule dup.treed : treed ; copy = copy * copy ; sw[0, 2, 1, 3] ; treed * treed
+rule drop.treed : treed ; del = del * del
+rule dup.fold.tree : fold.tree ; copy = copy * copy ; sw[0, 2, 1, 3] ; fold.tree * fold.tree
+rule drop.fold.tree : fold.tree ; del = del * del
+rule dup.leaves : leaves ; copy = copy ; leaves * leaves
+rule drop.leaves : leaves ; del = del
+rule dup.mirror : mirror ; copy = copy ; mirror * mirror
+rule drop.mirror : mirror ; del = del
+rule dup.is.leaf : is.leaf ; copy = copy ; is.leaf * is.leaf
+rule drop.is.leaf : is.leaf ; del = del
+rule dup.value.in : value.in ; copy = copy ; value.in * value.in
+rule drop.value.in : value.in ; del = del
+rule dup.left.in : left.in ; copy = copy ; left.in * left.in
+rule drop.left.in : left.in ; del = del
+rule dup.right.in : right.in ; copy = copy ; right.in * right.in
+rule drop.right.in : right.in ; del = del
+
+# answer(reads, x, w) = x
+rule answer_reads : reads * id * id ; answer
+  = id * del
+
+# value(putting, couple(x, l)) = put.on(x, l)
+rule value_putting : putting * couple ; value
+  = put.on
+
+# answer(singles, x, w) = put.on(x, nil)
+rule answer_singles : singles * id * id ; answer
+  = id * del * nil ; put.on
+
+# answer(plants, x, w) = leaf(x)
+rule answer_plants : plants * id * id ; answer
+  = leaf * del
+
+# answer(meets(k), couple(x, y), w) = with(k, x, y)
+rule answer_meets : meets * couple * id ; answer
+  = with * del
+
+# answer(turns, couple(x, y), w) = fork.of(y, x)
+rule answer_turns : turns * couple * id ; answer
+  = sw * id ; fork.of * del
+
+# data(tree) = tree
+rule data_tree : tree ; data
+  = tree
+
+# lift(tree, f, x) = tagged(is.left(x), part(x), couple(value(f, one.half(part(x))), value(f, other.half(part(x)))))
+rule lift_tree : tree * id * id ; lift
+  = copy * copy ; id * sw * id ; id * is.left * id * copy ; id * id * id * part * copy ; id * id * sw * id * id ; id * id * id * id * part * part ; sw * id * id * id * id ; id * id * id * id * one.half * other.half ; id * sw * sw * id ; id * id * value * value ; id * id * couple ; tagged
+
+# lift(tree, f, in.left(x)) = in.left(x)
+rule lift_leaf : tree * id * in.left ; lift
+  = del * in.left
+
+# lift(tree, f, in.right(couple(x, y))) = in.right(couple(value(f, x), value(f, y)))
+rule lift_fork : tree * id * couple ; id * id * in.right ; lift
+  = copy * id * id ; id * sw * id ; value * value ; couple ; in.right
+
+# value(rec(tree, a), node(tree, x)) = answer(a, lift(tree, rec(tree, a), x), node(tree, x))
+rule rec_tree : tree * id * tree * id ; rec * node ; value
+  = tree * tree * copy * tree * copy ; id * sw * id * sw * id ; id * id * rec * id * node ; sw * id * id * id ; id * lift * id ; answer
+
+# value(treed(z, g), leaf(x)) = answer(z, x, leaf(x))
+rule treed_leaf : treed * leaf ; value
+  = id * del * copy ; id * id * leaf ; answer
+
+# value(treed(z, g), fork.of(l, r)) = answer(g, couple(value(treed(z, g), l), value(treed(z, g), r)), fork.of(l, r))
+rule treed_fork : treed * fork.of ; value
+  = copy * copy * copy * copy ; id * sw * id * id * sw * id ; id * id * id * copy * id * id * fork.of ; sw * sw[1, 3, 0, 2] * id * id ; id * treed * id * treed * id * id ; id * value * value * id ; id * couple * id ; answer
+
+# fold.tree(k, leaf(x)) = x
+rule fold_leaf : id * leaf ; fold.tree
+  = del * id
+
+# fold.tree(k, fork.of(l, r)) = with(k, fold.tree(k, l), fold.tree(k, r))
+rule fold_fork : id * fork.of ; fold.tree
+  = copy * id * id ; id * copy * id * id ; id * id * sw * id ; id * fold.tree * fold.tree ; with
+
+# leaves(leaf(x)) = put.on(x, nil)
+rule leaves_leaf : leaf ; leaves
+  = id * nil ; put.on
+
+# leaves(fork.of(l, r)) = append(leaves(l), leaves(r))
+rule leaves_fork : fork.of ; leaves
+  = leaves * leaves ; append
+
+# mirror(leaf(x)) = leaf(x)
+rule mirror_leaf : leaf ; mirror
+  = leaf
+
+# mirror(fork.of(l, r)) = fork.of(mirror(r), mirror(l))
+rule mirror_fork : fork.of ; mirror
+  = sw ; mirror * mirror ; fork.of
+
+# lift(tree, f, open(tree, w)) = tagged(is.leaf(w), value.in(w), couple(value(f, left.in(w)), value(f, right.in(w))))
+rule tree_open : tree * id * tree * id ; id * id * open ; lift
+  = copy * copy ; id * sw * id ; id * is.leaf * id * copy ; id * id * id * value.in * copy ; sw * sw * id * id ; id * id * id * id * left.in * right.in ; id * sw * sw * id ; id * id * value * value ; id * id * couple ; tagged
+
+# fuses(tree, cases(z, g), k, cases(y, h), w) = alike(choice(is.leaf(w), answer(y, value.in(w), w), answer(h, couple(value(k, value(treed(z, g), left.in(w))), value(k, value(treed(z, g), right.in(w)))), w)), choice(is.leaf(w), value(k, answer(z, value.in(w), w)), value(k, answer(g, couple(value(treed(z, g), left.in(w)), value(treed(z, g), right.in(w))), w))))
+rule tree_fuses : tree * cases * id * cases * id ; fuses
+  = id * id * id * sw * id ; copy * copy * copy * id * id * copy ; id * sw * id * id * id * sw[2, 0, 1] * id ; treed * copy * copy * id * copy * is.leaf * id * id * copy ; id * sw * id * id * id * id * id * id * id * id * id * id ; id * copy * treed * copy * id * id * copy * id * id * id * value.in * copy ; sw[1, 4, 0, 3, 2] * id * id * id * sw * id * id * sw[3, 0, 1, 2] ; id * id * id * id * copy * copy * id * id * id * id * id * id * copy * answer ; sw * sw[2, 4, 0, 1, 6, 7, 3, 5] * sw[4, 0, 1, 2, 3] * id * id ; id * id * treed * id * id * id * id * treed * left.in * id * id * id * id * copy * id ; id * sw * sw[2, 0, 5, 1, 3, 6, 4] * sw[3, 1, 0, 2] * sw ; id * id * id * id * value * id * id * id * id * right.in * id * id * id * id * copy ; id * id * sw[1, 2, 0] * sw[2, 1, 0] * sw * id * sw * id * id * id ; id * id * value * id * id * id * value * id * id * id * id * id * id * copy ; id * id * id * sw[1, 2, 3, 0] * sw * id * sw * id * id * id ; id * id * id * id * value * id * id * id * id * id * id * id * is.leaf * copy ; id * id * sw[1, 4, 0, 2, 6, 7, 3, 5] * id * id * sw * id ; id * id * id * id * couple * id * id * id * id * id * id * value.in * id * copy ; id * sw[1, 2, 0] * sw[2, 1, 0] * sw[3, 2, 1, 0] * id * sw * id ; id * id * id * id * id * answer * id * id * answer * id * copy ; id * id * id * sw[1, 2, 0] * id * sw[1, 2, 0] * id * id ; id * id * choice * id * value * id * id * left.in * copy ; sw * id * sw[2, 1, 0] * sw * id * id ; id * id * id * id * id * value * id * right.in * id ; id * sw * id * id * id * id * id * id ; id * id * id * id * id * id * value * id ; sw * sw[1, 2, 0] * id * id * id ; id * id * id * id * id * couple * id ; id * sw[1, 2, 0] * id * id * id ; id * id * id * id * answer ; id * id * id * value ; id * choice ; alike
+
+# choice(fuses(tree, cases(z, g), k, cases(y, h), meeting(tree, cases(z, g), k, cases(y, h))), value(k, value(treed(z, g), t)), value(treed(y, h), t)) = value(treed(y, h), t)
+rule tree_fuse : tree * tree * copy * copy * copy * copy * copy * copy ; id * id * id * sw[1, 3, 0, 2] * id * id * sw * id * id * id ; id * id * cases * id * copy * copy * copy * cases * copy * copy * id * id ; id * sw * id * id * sw[1, 3, 6, 8, 5, 0, 2, 4, 10, 7, 9] * id ; id * id * id * id * cases * id * cases * id * treed * id * id * treed * id ; id * id * sw * id * id * id * id * sw * id * id * id ; id * id * id * meeting * id * id * value * value ; id * id * id * sw * id * id * id ; fuses * value * id ; choice
+  = del * del * del * treed * id ; value
+
+# value(listed(unit(k), joins(full(k))), append(l, m)) = with(full(k), value(listed(unit(k), joins(full(k))), l), value(listed(unit(k), joins(full(k))), m))
+rule fold_two_at : copy * append ; unit * full * id ; id * joins * id ; listed * id ; value
+  = copy * id * id ; full * copy * id * id ; id * unit * copy * id * id ; id * id * full * copy * id * id ; id * id * id * id * sw * id ; id * id * joins * unit * id * full * id ; id * id * id * sw * id * id ; id * listed * id * id * joins * id ; id * value * listed * id ; id * id * value ; with
+
+# fuses(tree, cases(singles, appends), listed(unit(k), joins(full(k))), cases(reads, meets(full(k))), w) = holds
+rule leaves_fuses : tree * singles * appends * reads * copy * id ; id * id * id * sw * id * id ; id * cases * unit * id * copy * id ; id * id * id * id * full * full * id ; id * id * id * id * joins * meets * id ; id * id * id * sw * id * id ; id * id * listed * cases * id ; fuses
+  = holds * del * del
+
+# fold.list(full(k), unit(k), leaves(t)) = fold.tree(full(k), t)
+rule fold_leaves : copy * leaves ; full * unit * id ; fold.list
+  = full * id ; fold.tree
+
+# fuses(tree, cases(plants, turns), treed(reads, meets(turning(k))), cases(reads, meets(turning(k))), w) = alike(choice(is.leaf(w), value.in(w), with(turning(k), value(treed(reads, meets(turning(k))), value(treed(plants, turns), left.in(w))), value(treed(reads, meets(turning(k))), value(treed(plants, turns), right.in(w))))), choice(is.leaf(w), value.in(w), with(turning(k), value(treed(reads, meets(turning(k))), value(treed(plants, turns), right.in(w))), value(treed(reads, meets(turning(k))), value(treed(plants, turns), left.in(w))))))
+rule turned_form : tree * plants * turns * reads * reads * copy * id ; id * id * id * id * sw * id * id ; id * cases * id * turning * id * turning * id ; id * id * id * meets * id * meets * id ; id * id * treed * cases * id ; fuses
+  = plants * turns * reads * plants * turns * reads * reads * plants * turns * copy * plants * turns * reads * copy ; id * id * id * id * id * id * id * id * id * id * id * id * id * sw * id ; treed * id * treed * id * id * treed * turning * copy * treed * is.leaf * id * copy ; id * id * id * sw[4, 1, 0, 3, 2] * sw * id * id * sw ; id * id * id * turning * id * id * id * id * id * copy * id * id * copy * value.in ; id * id * sw * id * sw * id * id * id * sw[3, 0, 1, 2] * id * id ; id * id * meets * id * id * id * id * id * id * turning * left.in * copy * id * id * copy * id ; id * id * id * sw[2, 1, 0] * sw[4, 0, 3, 2, 1] * id * sw[3, 1, 0, 2] * sw ; id * treed * id * id * value * id * meets * id * id * turning * right.in * id * copy * id * id * copy ; sw[2, 1, 4, 0, 3] * sw * id * sw[2, 1, 3, 0] * id * sw[2, 1, 0] * id * id ; id * value * id * treed * id * value * id * id * id * turning * id * id * turning * is.leaf * copy ; id * id * sw[1, 3, 0, 4, 5, 2] * sw[2, 1, 3, 0] * id * id * sw ; id * id * value * id * id * id * id * id * meets * id * id * meets * id * copy * value.in ; id * id * id * sw[2, 1, 4, 0, 6, 5, 9, 3, 8, 7] * id * id * id ; with * id * id * id * id * treed * id * treed * id * right.in * left.in * id ; sw[1, 3, 0, 2] * sw[2, 1, 0] * sw[2, 0, 1] * id * id ; choice * id * id * id * value * id * value * id ; id * id * id * value * value * id ; id * sw * id * id * id ; id * id * with * id ; id * id * sw ; id * choice ; alike
+
+# fuses(tree, cases(plants, turns), treed(reads, meets(turning(k))), cases(reads, meets(turning(k))), w) = holds
+rule turned_fuses : tree * plants * turns * reads * reads * copy * id ; id * id * id * id * sw * id * id ; id * cases * id * turning * id * turning * id ; id * id * id * meets * id * meets * id ; id * id * treed * cases * id ; fuses
+  = holds * del * del
+
+# fold.tree(turning(k), mirror(t)) = fold.tree(turning(k), t)
+rule fold_mirror : turning * mirror ; fold.tree
+  = turning * id ; fold.tree

@@ -23,13 +23,15 @@ import small_worlds
 
 HERE = os.path.join(collapse_relations.ROOT, 'lean')
 NOT_YET = {'primes/primitive_sets'}     # tables of weights
+ALONE = ['granted/bombieri_vinogradov', 'granted/bombieri_vinogradov_primes']     # granted theorems about numbers that no theory imports yet
 BELIEVED = {'Goldbach': "Goldbach's conjecture", 'GoldbachChecked': 'the check of Goldbach up to 4 * 10^18', 'Ladder': 'the check of the gaps between primes up to 10^27',
-            'TernaryLarge': 'the theorem on three primes above 10^27', 'Chen': "Chen's three sieves"}
+            'TernaryLarge': 'the theorem on three primes above 10^27', 'Chen': "Chen's three sieves", 'BrunTitchmarsh': 'the theorem of Brun and Titchmarsh', 'FirstModuli': 'the bounds for primes in classes, for moduli up to 1200',
+            'BombieriVinogradov': 'the theorem of Bombieri and Vinogradov', 'BombieriVinogradovPrimes': 'the theorem of Bombieri and Vinogradov for the number of primes'}
 OPTIONS = ''.join(f'set_option linter.{x} false\n' for x in ('unusedVariables', 'style.nameCheck', 'all')) + 'set_option maxRecDepth 100000\n'
 PARTS = 4
 
 
-def theories(): return [t for t in collapse_relations.theories() if t.split('/')[0] in ('numbers', 'primes', 'mersenne') and t not in NOT_YET]
+def theories(): return [t for t in collapse_relations.theories() if t.split('/')[0] in ('numbers', 'primes', 'mersenne') and t not in NOT_YET] + ALONE
 
 
 # ------------------------------------------------------------ the laws, as Lean says them
@@ -97,14 +99,14 @@ def boxes(formulas, writer):
     defined = []
     for n, f in formulas.items():
         inside = f[2] if f[0] == '!' else f
-        if not re.search(r"_def('\d+)?$", n) or inside[0] != 'equal' or not all(isinstance(x, str) for x in inside[1][1]): continue
+        if not re.search(r"_(def|is)('\d+)?$", n) or inside[0] != 'equal' or not all(isinstance(x, str) for x in inside[1][1]): continue
         name, given = writer.box(inside[1][0], len(inside[1][1])), ' '.join(inside[1][1]).lower()
         if name in meaning: continue
         meaning[name] = f"noncomputable def {name}{f' ({given} : ℕ+)' if given else ''} : ℕ+ := {writer.term(inside[2], True)}"; defined.append(n)
     for name in {b: 1 for s in said.values() for b in re.findall(r'\bb_\w+', s)}:
         if name not in meaning:
             meaning[name] = f"/-- the laws ask nothing more of it -/\nopaque {name} : {'ℕ+ → ' * writer.arity.get(name, writer.arity.get(name.rsplit('_', 1)[0], 0))}ℕ+"
-    order, home = {}, {n: piece for piece, text in meaning.items() for n in re.findall(r'(?m)^(?:noncomputable )?(?:def|inductive) (\w+)', text)}
+    order, home = {}, {n: piece for piece, text in meaning.items() for n in re.findall(r'(?m)^(?:noncomputable )?(?:def|inductive|opaque) (\w+)', text)}
 
     def put(name, above=()):
         if name in order: return
@@ -142,7 +144,7 @@ def write(out, some):
             how = f'first | exact ⟨rfl, rfl⟩ | rfl | trivial | {numbers.format("b_add, b_mul, b_sub, b_mod, b_lt, b_pow")}'
         else: how = 'first | sums | (ints; done) | choices | (simp only [when_eq]; grind)'
         parts[f"Auto{zlib.crc32(n.split(chr(39))[0].encode()) % PARTS}"].append(f'{head}; intros; {how}')
-    texts = {'Boxes': ''.join(f'import Mathlib.{m}\n' for m in ('Tactic', 'NumberTheory.Primorial', 'Data.Nat.Totient', 'Data.ZMod.Basic', 'NumberTheory.Divisors', 'Data.Int.Bitwise', 'Analysis.SpecialFunctions.Log.Basic', 'Algebra.Order.Floor.Semiring', 'Data.Finset.SymmDiff'))
+    texts = {'Boxes': ''.join(f'import Mathlib.{m}\n' for m in ('Tactic', 'NumberTheory.Primorial', 'Data.Nat.Totient', 'Data.ZMod.Basic', 'NumberTheory.Divisors', 'NumberTheory.ArithmeticFunction.VonMangoldt', 'Data.Int.Bitwise', 'Analysis.SpecialFunctions.Log.Basic', 'Algebra.Order.Floor.Semiring', 'Topology.MetricSpace.Basic', 'Data.Finset.SymmDiff'))
              + OPTIONS + '/-! what each box means -/\nnamespace Numbers\n' + '\n'.join(meaning) + '\nend Numbers\n',
              'Laws': f'import Boxes\n{OPTIONS}/-! what each law says -/\nnamespace Numbers.Law\n' + '\n'.join(f'def {lean_name(n)} : Prop := {s}' for n, s in said.items()) + '\nend Numbers.Law\n',
              **{name.capitalize(): open(os.path.join(HERE, name + '.txt'), encoding='utf-8').read() for name in ('base', 'mertens')}}

@@ -1,0 +1,43 @@
+# Sums of series (mathlib: HasSum and tsum; for a sum from the first term on, HasSum.tendsto_sum_nat in Mathlib/Topology/Algebra/InfiniteSum/NatInt.lean).
+#
+# seq.sums(F) is the sequence F(1), F(1) + F(2), F(1) + F(2) + F(3) ... and F has the sum L if this sequence goes to L: limit.fails(seq.sums(F), L) = 0. Mathlib's HasSum asks for the same sum in every order. Ours is the sum in this
+# order only, as in a first course on analysis.
+#   series(F)      the sum of F if it has one, and 0 if not
+#   summing(F)     any sequence that has a sum: F itself if it has one, and 0, 0, 0 ... if not
+#   seq.step(F)    F(2) - F(1), F(3) - F(2), ... Its sum is the limit of F less F(1) (step_lim), so each limit gives a sum
+#   one.by.next    1/(1 2), 1/(2 3), 1/(3 4) ... with the sum 1 (series_by_next)
+# An equation between two sequences at every n is proved by induction on their difference, here called a gap: it is 0 at 1, and the same at n + 1 as at n.
+import numbers.limits_of_products.given
+rule dup.seq.sums : seq.sums ; copy = copy ; seq.sums * seq.sums
+rule drop.seq.sums : seq.sums ; del = del
+gen seq.from : 2 -> 1
+# seq.next(f) = seq.from(f, one)
+def seq.next = id * one ; seq.from
+# seq.minus(f, g) = seq.add(f, seq.mul(seq.same(r.neg(r.1)), g))
+def seq.minus = id * r.1 * id ; id * r.neg * id ; id * seq.same * id ; id * seq.mul ; seq.add
+# seq.step(f) = seq.minus(seq.next(f), f)
+def seq.step = copy ; seq.next * id ; seq.minus
+# summing(f) = when(limit.fails(seq.sums(f), lim(seq.sums(f))), r.0, f, seq.same(r.0))
+def summing = copy * r.0 * r.0 ; seq.sums * copy * id * seq.same ; id * id * sw * id ; id * seq.sums * id * id * id ; id * lim * id * id * id ; limit.fails * id * id * id ; when
+# series(f) = when(limit.fails(seq.sums(f), lim(seq.sums(f))), r.0, lim(seq.sums(f)), r.0)
+def series = copy * r.0 * r.0 ; seq.sums * copy * id * id ; id * id * sw * id ; id * seq.sums * id * seq.sums * id ; id * lim * id * lim * id ; limit.fails * id * id * id ; when
+# add.gap(f, g) = seq.minus(seq.sums(seq.add(f, g)), seq.add(seq.sums(f), seq.sums(g)))
+def add.gap = copy * copy ; id * sw * id ; seq.add * seq.sums * seq.sums ; seq.sums * seq.add ; seq.minus
+# mul.gap(x, f) = seq.minus(seq.sums(seq.mul(seq.same(x), f)), seq.mul(seq.same(x), seq.sums(f)))
+def mul.gap = copy * copy ; id * sw * id ; seq.same * id * seq.same * seq.sums ; seq.mul * seq.mul ; seq.sums * id ; seq.minus
+# step.gap(f) = seq.minus(seq.sums(seq.step(f)), seq.minus(seq.next(f), seq.same(at(f, one))))
+def step.gap = copy * one ; seq.step * copy * id ; seq.sums * seq.next * at ; id * id * seq.same ; id * seq.minus ; seq.minus
+# one.by.next = seq.mul(one.over, seq.next(one.over))
+def one.by.next = one.over * one.over ; id * seq.next ; seq.mul
+# next.gap = seq.minus(seq.sums(one.by.next), seq.minus(seq.same(r.1), seq.next(one.over)))
+def next.gap = one.by.next * r.1 * one.over ; seq.sums * seq.same * seq.next ; id * seq.minus ; seq.minus
+# at(seq.from(f, m), n) = at(f, plus(n, m))
+rule at_from : seq.from * id ; at = id * sw ; id * plus ; at
+# at(seq.sums(f), one) = at(f, one)
+rule sums_one : seq.sums * one ; at = id * one ; at
+# at(seq.sums(f), plus(n, one)) = r.add(at(seq.sums(f), n), at(f, plus(n, one)))
+rule sums_next : seq.sums * id * one ; id * plus ; at = copy * copy * one ; id * sw * id * id ; seq.sums * id * id * plus ; at * at ; r.add
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.seq.from : seq.from ; copy = copy * copy ; sw[0, 2, 1, 3] ; seq.from * seq.from
+rule drop.seq.from : seq.from ; del = del * del

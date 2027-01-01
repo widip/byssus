@@ -1,5 +1,27 @@
 import lenses.laws.given
 
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.lens.in : lens.in ; copy = copy * copy ; sw[0, 2, 1, 3] ; lens.in * lens.in
+rule drop.lens.in : lens.in ; del = del * del
+
+# value(one.half(lens.in(l, m)), s) = get(m, get(l, s))
+rule reads_in : lens.in * id ; one.half * id ; value
+  = sw * id ; id * get ; get
+
+# value(other.half(lens.in(l, m)), couple(s, a)) = put(l, put(m, a, get(l, s)), s)
+rule puts_in : lens.in * couple ; other.half * id ; value
+  = copy * id * copy * id ; id * sw * id * sw ; id * id * get * id * id ; id * id * sw * id ; id * put * id ; put
+
+# ------------------------------------------------------------ values can be copied and erased
+rule dup.getter : getter ; copy = copy ; getter * getter
+rule drop.getter : getter ; del = del
+rule dup.putter : putter ; copy = copy ; putter * putter
+rule drop.putter : putter ; del = del
+rule dup.get : get ; copy = copy * copy ; sw[0, 2, 1, 3] ; get * get
+rule drop.get : get ; del = del * del
+rule dup.put : put ; copy = copy * copy * copy ; sw[0, 2, 4, 1, 3, 5] ; put * put
+rule drop.put : put ; del = del * del * del
+
 # put(x, cut(x, y, z), z) = put(x, y, z)
 rule put_cut : copy * id * copy ; id * cut * id ; put
   = put
@@ -32,16 +54,16 @@ rule clean_clean : copy * id ; id * clean ; clean
 rule put_clean : copy * id * id ; id * sw * id ; id * id * clean ; put
   = put
 
-# put(x, nothing, put(x, y, z)) = put(x, nothing, z)
-rule rest_put : nothing * copy * id * id ; sw * id * id * id ; id * id * put ; put
-  = id * del * nothing * id ; put
+# put(x, absent, put(x, y, z)) = put(x, absent, z)
+rule rest_put : absent * copy * id * id ; sw * id * id * id ; id * id * put ; put
+  = id * del * absent * id ; put
 
-# put(x, y, put(x, nothing, z)) = put(x, y, z)
-rule put_rest : copy * id * nothing * id ; id * sw * id * id ; id * id * put ; put
+# put(x, y, put(x, absent, z)) = put(x, y, z)
+rule put_rest : copy * id * absent * id ; id * sw * id * id ; id * id * put ; put
   = put
 
-# put(x, get(x, y), put(x, nothing, y)) = clean(x, y)
-rule part_and_rest : copy * nothing * copy ; id * id * sw * id ; id * copy * id * id * id ; id * id * sw * id * id ; id * get * put ; put
+# put(x, get(x, y), put(x, absent, y)) = clean(x, y)
+rule part_and_rest : copy * absent * copy ; id * id * sw * id ; id * copy * id * id * id ; id * id * sw * id * id ; id * get * put ; put
   = clean
 
 # ------------------------------------------------------------ values can be copied and erased

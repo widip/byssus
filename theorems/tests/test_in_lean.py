@@ -25,9 +25,9 @@ def test_lean_has_checked_what_the_laws_say_now():
 
 
 def test_what_is_believed():
-    """only five results are taken on trust, and the theories on other primes don't need them"""
+    """a few results are taken on trust, and most theories don't need them"""
     need = {t: on for t, (_, _, on) in now().items() if on}
-    assert set(need) <= {'primes/chen', 'primes/goldbach_follows', 'primes/sums_of_primes', 'primes/ternary', 'primes/three_primes'} and set().union(*need.values()) == set(in_lean.BELIEVED)
+    assert set(need) <= {*in_lean.ALONE, 'primes/chen', 'primes/class_bounds', 'primes/goldbach_follows', 'primes/sums_of_primes', 'primes/ternary', 'primes/ternary_grh', 'primes/three_primes'} and set().union(*need.values()) == set(in_lean.BELIEVED)
     base = open(os.path.join(in_lean.HERE, 'base.txt'), encoding='utf-8').read()
     for name in in_lean.BELIEVED: assert len(re.findall(rf'(?m)^def {name} : Prop', base)) == 1
     for file in 'base.txt', 'boxes.txt', 'mertens.txt', 'proofs.txt':                      # nothing that lets Lean believe more
