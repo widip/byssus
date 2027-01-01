@@ -8,6 +8,7 @@ import itertools
 import math
 import os
 import random
+import re
 import sys
 
 import pytest
@@ -266,10 +267,11 @@ def test_false_laws_of_functions_and_pairs(theory, law, box, wrong):
 def test_tables_have_no_one_after_another():
     """A sequence or an array is read with entry.at, and no law may say what "one after another" (chaining) does there: with the laws of algebra/sums all values
     would be the same. R = with(chaining(some_sequences), up, own) has at(R, N) = next(at(N, N)) for each N, so next(T) = T for T = at(R, R)."""
-    for theory, case in CASES.items():
-        for name, rule in case.rules.items():
-            boxes = {g.edge_data(e).value for g in (rule.lhs, rule.rhs) for e in g.edges()}
-            assert not (boxes & {'entry.at', 'some_sequences', 'some_arrays'} and boxes & {'chaining', 'chained', 'still'}), (theory, name)
+    for where, _, files in os.walk(ROOT):
+        for file in {'given.chyp', 'says.chyp'} & set(files):
+            for name, rule in re.findall(r'^rule (\S+) :(.*?)(?=^#|^rule |^gen |^def |\Z)', open(os.path.join(where, file)).read(), re.S | re.M):
+                boxes = set(re.findall(r'[\w.]+', rule))
+                assert not (boxes & {'entry.at', 'some_sequences', 'some_arrays'} and boxes & {'chaining', 'chained', 'still'}), (where, name)
 
 
 # core/recursion: a value is a number from 0 to 4, a sequence is its first 40 of them, and a program (a, b, c) makes a X X + b X + c I of X in round I, all modulo 5
