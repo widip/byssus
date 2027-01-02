@@ -4,7 +4,7 @@ permissions:
   contents: read
   actions: read
 jobs:
-  # A tag is mostly put on a commit that has passed already. Then there is nothing to do
+  # A tag, or main, mostly gets a commit that has passed already on a branch. Then there is nothing to do
   before:
     runs-on: ubuntu-24.04
     outputs:
@@ -14,10 +14,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          passed=0
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count)
-          fi
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count)
           echo "runs of this commit that passed: $passed"
           echo "passed=$passed" >> "$GITHUB_OUTPUT"
   # The native program takes 7 to 16 minutes to compile, and nearly every part of the tests needs it. So it is compiled once, with the first test about it
@@ -98,9 +95,24 @@ jobs:
         run: PYTHONPATH=upstream python tools/upstream_check.py examples/*/*_proof.chyp examples/linux/*_run.chyp
       - name: Wrong proofs are refused
         run: PYTHONPATH=upstream python -m pytest -q --noconftest tests/test_upstream_check.py
-      - name: The theorems hold
-        working-directory: theorems
-        run: PYTHONPATH=../upstream python tools/check.py
       - name: Wrong theories are refused
         working-directory: theorems
         run: PYTHONPATH=../upstream python -m pytest -q tests
+  theorems:
+    needs: before
+    if: needs.before.outputs.passed == '0'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+        with:
+          repository: akissinger/chyp
+          ref: 3d2848361e261b07a86daaacf70b2b4b018affcf
+          path: upstream
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
+        with:
+          python-version: '3.13'
+      - run: pip install -c .github/versions.txt lark numpy python-sat pytest pytest-xdist
+      - name: The theorems hold
+        working-directory: theorems
+        run: PYTHONPATH=../upstream python tools/check.py
