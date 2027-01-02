@@ -62,7 +62,7 @@ thin layers over Linux, tested but not proved.
 
 ## Try it
 
-Install byssus with the line at the top. It needs Python 3.10 or later and is tested on Linux only: on Windows, use WSL. Native programs also need `as` and `ld`, on x86-64 Linux.
+Install byssus with the line at the top. It needs Python 3.11 or later and is tested on Linux with Python 3.13: on Windows, use WSL. Native programs also need `as` and `ld`, on x86-64 Linux.
 The line makes an environment of its own in `.venv`, because Ubuntu and Debian don't let pip install outside of one. There it needs `apt install python3-venv` first.
 The commands below are for the folder of the clone, and in a new terminal `. .venv/bin/activate` comes first.
 
@@ -91,7 +91,7 @@ writes a page with one diagram for each step. `--in` draws it in one of Peter Se
     mkdir -p ~/.local/bin && curl -fLo ~/.local/bin/byssus https://github.com/widip/byssus/releases/download/v1.3.0/byssus-linux-x86_64
     chmod +x ~/.local/bin/byssus && ~/.local/bin/byssus
 
-`byssus` is also one native program of about 3.0 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
+`byssus` is also one native program of about 45 MB for Linux on x86-64 that needs nothing installed, written in Chyp ([`examples/shell`](examples/shell)):
 
 - `byssus` opens a live shell, and `byssus FILE.chyp` opens it with a file. It runs what you type, and loads the file again when you save it.
 - `byssus run FILE NAME INPUTS` runs a definition, and `byssus FILE -c DIAGRAM` one line, for scripts and agents.

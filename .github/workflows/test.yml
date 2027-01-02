@@ -2,13 +2,60 @@ name: test
 on: [push, pull_request]
 permissions:
   contents: read
+  actions: read
 jobs:
-  test:
+  # A tag is mostly put on a commit that has passed already. Then there is nothing to do
+  before:
+    runs-on: ubuntu-24.04
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count)
+          fi
+          echo "runs of this commit that passed: $passed"
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+  # The native program takes 7 to 16 minutes to compile, and nearly every part of the tests needs it. So it is compiled once, with the first test about it
+  native:
+    needs: before
+    if: needs.before.outputs.passed == '0'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.10', '3.13']
+        python: ['3.13']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -c .github/versions.txt -e '.[laws,test]'
+      - name: Compile the native program, and try it
+        run: |
+          python -m pytest --collect-only -q tests/test_shell.py > all.txt || { tail -n 30 all.txt; exit 1; }
+          python -m pytest -q "$(grep -m 1 :: all.txt)"
+          test "$(ls /tmp/byssus-*/m/build/byssus | wc -l)" = 1
+          mkdir native && cp /tmp/byssus-*/m/build/byssus native/ && sha256sum native/byssus
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        with:
+          name: native-${{ matrix.python }}
+          path: native/
+          if-no-files-found: error
+          retention-days: 1
+  test:
+    needs: native
+    runs-on: ubuntu-24.04
+    env:
+      BYSSUS_SHELL: ${{ github.workspace }}/native/byssus
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.13']
         part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]       # all tests take about four hours on one core
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
@@ -16,21 +63,25 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -c .github/versions.txt -e '.[laws,test]'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
+        with:
+          name: native-${{ matrix.python }}
+          path: native/
+      - run: chmod +x native/byssus
       - name: One twelfth of the tests
         run: |
           # a file that Python can't read must fail here, and not just be left out
           python -m pytest --collect-only -q > all.txt || { tail -n 30 all.txt; exit 1; }
           grep :: all.txt | awk 'NR % 12 == ${{ matrix.part }}' > part.txt
           test -s part.txt
-          # the native program first, alone: compiling it beside other tests takes more memory than the machine has
-          grep -m 1 '^tests/test_shell.py' part.txt > first.txt || true
-          if [ -s first.txt ]; then python -m pytest -q @first.txt; fi
-          # then 80 at a time, each time in new processes: they keep what they read of the library, and 250 tests in one go take more memory than the machine has
+          # 80 at a time, each time in new processes: they keep what they read of the library, and 250 tests in one go take more memory than the machine has
           split -l 80 part.txt some.
           bad=0
           for some in some.*; do python -m pytest -n 3 -q @$some || bad=1; done
           exit $bad
   second-opinion:
+    needs: before
+    if: needs.before.outputs.passed == '0'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0

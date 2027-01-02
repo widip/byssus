@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- byssus needs Python 3.11 or later. 1.3.0 is the last version for Python 3.10.
+
 ## 1.3.0
 
 **Theorems**
@@ -77,7 +81,7 @@
 - A loop over the rows of an array, with `array.fold.rows`, is compiled to one flat loop, also when the rows have different lengths.
 - `examples/primes` is a program that chooses which test for prime numbers to use, and proves what it chose. It rests on four granted theorems, in its own folder.
 - The native program `byssus-linux-x86_64` checks proofs too: without Python, `byssus check FILE` checks a file with proofs, and `byssus specialize` checks the proof that it wrote. Importing the
-  library takes 2% to 32% of the time, as the program read it when it was built. The file is larger: about 42 MB.
+  library takes 2% to 32% of the time, as the program read it when it was built. The file is larger: about 45 MB.
 
 **Prove**
 
